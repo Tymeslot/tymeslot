@@ -150,7 +150,17 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitCompositionTest do
     })
     |> render_submit()
 
-    drained = :sys.get_state(view.pid)
+    # The bounce-back clears the lost time and queues the day's reload, which
+    # queues the fetch in turn. Wait for the fetch to land: read between the
+    # two hops, the list is empty whatever the reload is about to offer.
+    drained =
+      eventually(
+        fn ->
+          state = :sys.get_state(view.pid)
+          if state.socket.assigns.loading_slots, do: false, else: state
+        end,
+        timeout: 5_000
+      )
 
     rendered = render(view)
     assert rendered =~ "select a different time"
@@ -162,10 +172,10 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitCompositionTest do
     assert drained.socket.assigns.selected_time == nil
     refute has_element?(view, "form[phx-submit='submit']")
 
-    # The day's slots are reloaded on the bounce-back (the queued
-    # {:load_slots, date} was drained by :sys.get_state above); with the whole
-    # day blocked the just-taken time is gone, so the booker sees a fresh,
-    # empty slot list rather than the stale slot they lost the race on.
+    # The day's slots are reloaded on the bounce-back. The clash told us the
+    # cached events were stale, so the reload reads the calendar again: with
+    # the whole day blocked the just-taken time is gone, rather than offered
+    # back from the cache the booker lost the race on.
     assert drained.socket.assigns.available_slots == []
   end
 
