@@ -121,6 +121,10 @@ config :tymeslot, TymeslotWeb.Endpoint,
   session_signing_salt: "test_session_signing_salt",
   server: false
 
+# Cheap proof-of-work so tests solve challenges instantly.
+config :tymeslot, Tymeslot.Security.Captcha.Altcha,
+  costs: %{"low" => 1, "standard" => 1, "high" => 2}
+
 # Data-at-rest encryption key, decoupled from SECRET_KEY_BASE. A fixed default is
 # used in test; production supplies DATA_ENCRYPTION_KEY via runtime.exs.
 config :tymeslot, Tymeslot.Security.Encryption,

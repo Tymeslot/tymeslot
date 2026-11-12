@@ -480,6 +480,17 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               operation: "healthcheck",
               log: false
             ],
+            # ALTCHA challenges: one booking needs one, so 30 a minute is generous;
+            # the refusal is logged nowhere because a flood would write a warning
+            # per request.
+            altcha_challenge: [
+              prefix: "altcha:challenge",
+              scope: :source,
+              limit: 30,
+              window_ms: @minute,
+              operation: "altcha challenge",
+              log: false
+            ],
             # Analytics ingestion: a real visitor cannot click 30 times a minute, and
             # the per-source cap catches clients that cycle user agents to defeat the
             # visitor fingerprint. Refusals drop events silently.

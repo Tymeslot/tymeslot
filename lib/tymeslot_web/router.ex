@@ -12,6 +12,10 @@ defmodule TymeslotWeb.Router do
     pipe_through :api
 
     get "/healthcheck", HealthcheckController, :index
+
+    # Proof-of-work challenges for the booking widget; the booking embed is
+    # same-origin, so no CORS and no session.
+    get "/altcha/challenge", AltchaChallengeController, :show
   end
 
   # Public free/busy feed — token-gated, declared early so it wins over the

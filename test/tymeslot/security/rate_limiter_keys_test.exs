@@ -85,6 +85,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     freebusy: {@ip, ["freebusy:203.0.113.9"]},
     meeting_ics: {@ip, ["meeting_ics:203.0.113.9"]},
     healthcheck: {@ip, ["healthcheck:203.0.113.9"]},
+    altcha_challenge: {@ip, ["altcha:challenge:203.0.113.9"]},
     analytics_visitor: {"abc123", ["analytics:visitor:abc123"]},
     analytics_ip: {@ip, ["analytics:ip:203.0.113.9"]},
     username_change: {"user:42", ["username_change:user:42"]},
