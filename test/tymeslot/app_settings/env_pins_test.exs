@@ -137,4 +137,35 @@ defmodule Tymeslot.AppSettings.EnvPinsTest do
                unrecognised(%{"RECAPTCHA_BOOKING_ENABLED" => "1"})
     end
   end
+
+  describe "CAPTCHA_PROVIDER and ALTCHA_DIFFICULTY" do
+    test "CAPTCHA_PROVIDER=altcha pins the provider" do
+      assert pins(%{"CAPTCHA_PROVIDER" => "altcha"}) == %{captcha_provider: "CAPTCHA_PROVIDER"}
+
+      for value <- ~w(none recaptcha),
+          do: assert(Map.has_key?(pins(%{"CAPTCHA_PROVIDER" => value}), :captcha_provider))
+    end
+
+    test "CAPTCHA_PROVIDER=both is ignored and reported" do
+      assert EnvPins.from_env(%{"CAPTCHA_PROVIDER" => "both"}) ==
+               {%{},
+                [%{var: "CAPTCHA_PROVIDER", value: "both", accepted: "none, recaptcha, altcha"}]}
+    end
+
+    test "values are case-sensitive but surrounding whitespace is trimmed" do
+      assert [%{value: "ALTCHA"}] = unrecognised(%{"CAPTCHA_PROVIDER" => "ALTCHA"})
+      assert pins(%{"CAPTCHA_PROVIDER" => " altcha "}) == %{captcha_provider: "CAPTCHA_PROVIDER"}
+    end
+
+    test "ALTCHA_DIFFICULTY pins the difficulty" do
+      for value <- ~w(low standard high) do
+        assert pins(%{"ALTCHA_DIFFICULTY" => value}) == %{altcha_difficulty: "ALTCHA_DIFFICULTY"}
+      end
+    end
+
+    test "an unknown ALTCHA_DIFFICULTY is reported and does not pin" do
+      assert {%{}, [%{var: "ALTCHA_DIFFICULTY", value: "extreme"}]} =
+               EnvPins.from_env(%{"ALTCHA_DIFFICULTY" => "extreme"})
+    end
+  end
 end

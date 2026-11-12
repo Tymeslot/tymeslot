@@ -16,11 +16,16 @@ defmodule Tymeslot.AppSettings.EnvPins do
 
   Values are compared untrimmed, as the parses read them: `"true "` is not
   `"true"` to them, so it is not recognised here either. Blank counts as
-  unset.
+  unset. The exception is `{:one_of, values}`, which trims first because
+  `config/runtime.exs` stores the trimmed value.
   """
+
+  alias Tymeslot.AppSettings.Choices
 
   @booleans ~w(true false)
   @boolean_words ~w(true 1 yes false 0 no)
+  @captcha_providers Choices.captcha_providers()
+  @altcha_difficulties Choices.altcha_difficulties()
 
   # {setting key, environment variable(s), the values its parse recognises}
   #
@@ -36,6 +41,8 @@ defmodule Tymeslot.AppSettings.EnvPins do
     {:captcha_signup_enabled, ["CAPTCHA_SIGNUP_ENABLED", "RECAPTCHA_SIGNUP_ENABLED"], :boolean},
     {:captcha_booking_enabled, ["CAPTCHA_BOOKING_ENABLED", "RECAPTCHA_BOOKING_ENABLED"],
      :boolean},
+    {:captcha_provider, "CAPTCHA_PROVIDER", {:one_of, @captcha_providers}},
+    {:altcha_difficulty, "ALTCHA_DIFFICULTY", {:one_of, @altcha_difficulties}},
     {:recaptcha_signup_min_score, "RECAPTCHA_SIGNUP_MIN_SCORE", :score},
     {:recaptcha_booking_min_score, "RECAPTCHA_BOOKING_MIN_SCORE", :score},
     {:admin_alerts_enabled, "ADMIN_ALERTS_ENABLED", :boolean_word},
@@ -102,6 +109,9 @@ defmodule Tymeslot.AppSettings.EnvPins do
   defp recognised?(:boolean_word, value), do: value in @boolean_words
   defp recognised?(:boolean_word_any_case, value), do: String.downcase(value) in @boolean_words
 
+  # Trimmed, as runtime.exs trims before it stores the value; case-sensitive.
+  defp recognised?({:one_of, values}, value), do: String.trim(value) in values
+
   defp recognised?(:score, value) do
     case Float.parse(value) do
       {score, ""} -> score >= 0.0 and score <= 1.0
@@ -112,5 +122,6 @@ defmodule Tymeslot.AppSettings.EnvPins do
   defp accepted(:boolean), do: "true or false"
   defp accepted(:boolean_word), do: "true, 1, yes, false, 0 or no"
   defp accepted(:boolean_word_any_case), do: "true, 1, yes, false, 0 or no, in any case"
+  defp accepted({:one_of, values}), do: Enum.join(values, ", ")
   defp accepted(:score), do: "a number from 0.0 to 1.0"
 end

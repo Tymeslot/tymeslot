@@ -42,6 +42,19 @@ defmodule Tymeslot.AppSettingsEnvPinsTest do
       refute match?({:error, :registration_disabled, _msg}, register())
     end
 
+    test "CAPTCHA_PROVIDER outranks a provider stored on the admin page" do
+      {:ok, _settings} = AppSettings.update(%{captcha_provider: "none"})
+      assert AppSettings.get(:captcha_provider) == "none"
+
+      captcha = Application.get_env(:tymeslot, :captcha, [])
+      on_exit(fn -> Application.put_env(:tymeslot, :captcha, captcha) end)
+      Application.put_env(:tymeslot, :captcha, Keyword.put(captcha, :provider, "altcha"))
+      pin_setting(:captcha_provider, "CAPTCHA_PROVIDER")
+      AppSettings.load!()
+
+      assert AppSettings.get(:captcha_provider) == "altcha"
+    end
+
     test "saving an unrelated setting does not overwrite a pinned top-level setting" do
       {:ok, _settings} = AppSettings.update(%{registration_enabled: false})
       boot_with_registration_pinned_open()

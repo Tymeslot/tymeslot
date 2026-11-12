@@ -840,16 +840,14 @@ if config_env() != :test do
   config :tymeslot, :captcha,
     signup_enabled: captcha_flag.(["CAPTCHA_SIGNUP_ENABLED", "RECAPTCHA_SIGNUP_ENABLED"]),
     booking_enabled: captcha_flag.(["CAPTCHA_BOOKING_ENABLED", "RECAPTCHA_BOOKING_ENABLED"])
-end
 
-# Admin-editable settings whose environment variable the operator has set.
-# A pinned setting outranks a value saved on the admin settings page, which
-# shows it greyed out and names the variable. Only a value the variable's
-# parse above explicitly recognises pins it; an unrecognised one (say
-# REGISTRATION_ENABLED=1) is logged at boot and leaves the admin page in
-# charge. Not seeded in test, for the same reason as the bot-protection flags
-# above: tests pin settings explicitly.
-if config_env() != :test do
+  # Admin-editable settings whose environment variable the operator has set.
+  # A pinned setting outranks a value saved on the admin settings page, which
+  # shows it greyed out and names the variable. Only a value the variable's
+  # parse above explicitly recognises pins it; an unrecognised one (say
+  # REGISTRATION_ENABLED=1) is logged at boot and leaves the admin page in
+  # charge. Not seeded in test, for the same reason as the bot-protection flags
+  # above: tests pin settings explicitly.
   {env_pinned_settings, env_unrecognised_settings} =
     Tymeslot.AppSettings.EnvPins.from_env(System.get_env())
 
@@ -857,6 +855,14 @@ if config_env() != :test do
     env_pinned_settings: env_pinned_settings,
     env_unrecognised_settings: env_unrecognised_settings,
     env_deprecated_vars: Tymeslot.AppSettings.EnvPins.deprecated(System.get_env())
+
+  # Provider and difficulty are set only when the variable holds a recognised
+  # value (see EnvPins); otherwise they stay unset so the saved admin value or
+  # the computed default applies.
+  for {key, child} <- [captcha_provider: :provider, altcha_difficulty: :altcha_difficulty],
+      var = env_pinned_settings[key] do
+    config :tymeslot, :captcha, [{child, var |> System.get_env() |> String.trim()}]
+  end
 end
 
 # Webhook base URL for inbound push notifications from calendar providers.

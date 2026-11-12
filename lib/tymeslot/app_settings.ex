@@ -61,6 +61,8 @@ defmodule Tymeslot.AppSettings do
           | :captcha_booking_enabled
           | :recaptcha_signup_min_score
           | :recaptcha_booking_min_score
+          | :captcha_provider
+          | :altcha_difficulty
           | :admin_alerts_enabled
           | :admin_alert_email
           | :meeting_payments_enabled

@@ -300,14 +300,19 @@ defmodule TymeslotWeb.AdminLive.Formatters do
     * `:logo` — image upload with a preview and a remove action.
     * `:locale` — select over the supported languages, with a blank option
       meaning "no override".
+    * `:choice` — one of a short list of strings (bot-protection provider and
+      difficulty). The generic settings page has no control for it; the
+      bot-protection panel renders these.
   """
-  @spec kind(atom()) :: :boolean | :score | :email | :colour | :text | :logo | :locale
+  @spec kind(atom()) :: :boolean | :score | :email | :colour | :text | :logo | :locale | :choice
   def kind(:recaptcha_signup_min_score), do: :score
   def kind(:recaptcha_booking_min_score), do: :score
   def kind(:admin_alert_email), do: :email
   def kind(:email_brand_accent), do: :colour
   def kind(:email_brand_name), do: :text
   def kind(:email_logo_path), do: :logo
+  def kind(:captcha_provider), do: :choice
+  def kind(:altcha_difficulty), do: :choice
   def kind(:admin_default_locale), do: :locale
   def kind(:booking_default_locale), do: :locale
   def kind(_other), do: :boolean
@@ -319,6 +324,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   @spec section(atom()) ::
           :authentication
           | :recaptcha
+          | :bot_protection
           | :payments
           | :analytics
           | :admin_alerts
@@ -333,6 +339,10 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def section(:captcha_booking_enabled), do: :recaptcha
   def section(:recaptcha_signup_min_score), do: :recaptcha
   def section(:recaptcha_booking_min_score), do: :recaptcha
+  # Not in any tab yet, so the generic settings page does not render these two
+  # (it has no control for a choice); the bot-protection panel places them.
+  def section(:captcha_provider), do: :bot_protection
+  def section(:altcha_difficulty), do: :bot_protection
   def section(:meeting_payments_enabled), do: :payments
   def section(:booking_analytics_enabled), do: :analytics
   def section(:admin_alerts_enabled), do: :admin_alerts
