@@ -185,7 +185,10 @@ config :tymeslot,
     {"0 7 * * *", Tymeslot.Workers.AdminAlertDigestWorker},
     # Run daily at 04:20 UTC to queue any account deletion that is overdue
     # because its own job was lost or gave up
-    {"20 4 * * *", Tymeslot.Workers.AccountDeletionSweepWorker}
+    {"20 4 * * *", Tymeslot.Workers.AccountDeletionSweepWorker},
+    # Hourly: delete expired spent ALTCHA challenges (a missed run only
+    # lets a small table grow)
+    {"17 * * * *", Tymeslot.Workers.AltchaSpentChallengePurgeWorker}
   ],
 
   # Additional Oban crontab entries - none by default. An external layer adds
