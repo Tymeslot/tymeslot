@@ -17,10 +17,12 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def humanise(:google_auth_enabled), do: dgettext("dashboard_admin", "Google login")
   def humanise(:github_auth_enabled), do: dgettext("dashboard_admin", "GitHub login")
   def humanise(:oauth_auth_enabled), do: dgettext("dashboard_admin", "Generic OIDC login")
-  def humanise(:recaptcha_signup_enabled), do: dgettext("dashboard_admin", "reCAPTCHA on signup")
 
-  def humanise(:recaptcha_booking_enabled),
-    do: dgettext("dashboard_admin", "reCAPTCHA on booking")
+  def humanise(:captcha_signup_enabled),
+    do: dgettext("dashboard_admin", "Bot protection on signup")
+
+  def humanise(:captcha_booking_enabled),
+    do: dgettext("dashboard_admin", "Bot protection on booking forms")
 
   def humanise(:recaptcha_signup_min_score), do: dgettext("dashboard_admin", "Signup min score")
   def humanise(:recaptcha_booking_min_score), do: dgettext("dashboard_admin", "Booking min score")
@@ -81,17 +83,17 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def toggled(:oauth_auth_enabled, false),
     do: dgettext("dashboard_admin", "Generic OIDC login turned off.")
 
-  def toggled(:recaptcha_signup_enabled, true),
-    do: dgettext("dashboard_admin", "reCAPTCHA on signup turned on.")
+  def toggled(:captcha_signup_enabled, true),
+    do: dgettext("dashboard_admin", "Bot protection on signup turned on.")
 
-  def toggled(:recaptcha_signup_enabled, false),
-    do: dgettext("dashboard_admin", "reCAPTCHA on signup turned off.")
+  def toggled(:captcha_signup_enabled, false),
+    do: dgettext("dashboard_admin", "Bot protection on signup turned off.")
 
-  def toggled(:recaptcha_booking_enabled, true),
-    do: dgettext("dashboard_admin", "reCAPTCHA on booking turned on.")
+  def toggled(:captcha_booking_enabled, true),
+    do: dgettext("dashboard_admin", "Bot protection on booking forms turned on.")
 
-  def toggled(:recaptcha_booking_enabled, false),
-    do: dgettext("dashboard_admin", "reCAPTCHA on booking turned off.")
+  def toggled(:captcha_booking_enabled, false),
+    do: dgettext("dashboard_admin", "Bot protection on booking forms turned off.")
 
   def toggled(:admin_alerts_enabled, true),
     do: dgettext("dashboard_admin", "Admin alerts turned on.")
@@ -154,14 +156,14 @@ defmodule TymeslotWeb.AdminLive.Formatters do
     )
   end
 
-  def describe(:recaptcha_signup_enabled) do
+  def describe(:captcha_signup_enabled) do
     dgettext(
       "dashboard_admin",
       "Require a passing reCAPTCHA v3 score on the public signup form. Requires RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY to be set in the environment - when keys are missing the toggle is honoured but verification is silently skipped."
     )
   end
 
-  def describe(:recaptcha_booking_enabled) do
+  def describe(:captcha_booking_enabled) do
     dgettext(
       "dashboard_admin",
       "Require a passing reCAPTCHA v3 score on the public booking form. Requires RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY to be set in the environment - when keys are missing the toggle is honoured but verification is silently skipped."
@@ -327,8 +329,8 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def section(:google_auth_enabled), do: :authentication
   def section(:github_auth_enabled), do: :authentication
   def section(:oauth_auth_enabled), do: :authentication
-  def section(:recaptcha_signup_enabled), do: :recaptcha
-  def section(:recaptcha_booking_enabled), do: :recaptcha
+  def section(:captcha_signup_enabled), do: :recaptcha
+  def section(:captcha_booking_enabled), do: :recaptcha
   def section(:recaptcha_signup_min_score), do: :recaptcha
   def section(:recaptcha_booking_min_score), do: :recaptcha
   def section(:meeting_payments_enabled), do: :payments

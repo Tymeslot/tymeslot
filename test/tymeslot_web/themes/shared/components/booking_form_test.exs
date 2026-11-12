@@ -16,10 +16,12 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
 
   setup do
     old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
     old_env = Map.new(~w(RECAPTCHA_SITE_KEY RECAPTCHA_SECRET_KEY), &{&1, System.get_env(&1)})
 
     on_exit(fn ->
       Application.put_env(:tymeslot, :recaptcha, old_cfg)
+      Application.put_env(:tymeslot, :captcha, old_captcha_cfg)
 
       Enum.each(old_env, fn
         {name, nil} -> System.delete_env(name)
@@ -47,10 +49,9 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
   # As booking_recaptcha_test.exs enables it: `RecaptchaHelpers.booking_active?/0`
   # needs the flag, a site key and a secret key.
   defp enable_recaptcha do
-    Application.put_env(:tymeslot, :recaptcha,
-      booking_enabled: true,
-      booking_action: "booking_form"
-    )
+    Application.put_env(:tymeslot, :captcha, booking_enabled: true)
+
+    Application.put_env(:tymeslot, :recaptcha, booking_action: "booking_form")
 
     System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
     System.put_env("RECAPTCHA_SECRET_KEY", "test_secret_key")
@@ -100,7 +101,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
   end
 
   test "with reCAPTCHA off, renders none of it" do
-    Application.put_env(:tymeslot, :recaptcha, booking_enabled: false)
+    Application.put_env(:tymeslot, :captcha, booking_enabled: false)
     doc = Floki.parse_document!(render_form())
 
     assert Floki.find(doc, "form#booking-form[phx-hook]") == []

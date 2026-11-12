@@ -30,6 +30,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
 
     # Save original config and env vars
     old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
     old_site_key = System.get_env("RECAPTCHA_SITE_KEY")
     old_secret_key = System.get_env("RECAPTCHA_SECRET_KEY")
 
@@ -75,6 +76,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
 
     on_exit(fn ->
       Application.put_env(:tymeslot, :recaptcha, old_cfg)
+      Application.put_env(:tymeslot, :captcha, old_captcha_cfg)
 
       if old_site_key,
         do: System.put_env("RECAPTCHA_SITE_KEY", old_site_key),
@@ -90,8 +92,9 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
 
   # Helper to enable reCAPTCHA for tests
   defp enable_recaptcha do
+    Application.put_env(:tymeslot, :captcha, booking_enabled: true)
+
     Application.put_env(:tymeslot, :recaptcha,
-      booking_enabled: true,
       booking_min_score: 0.3,
       booking_action: "booking_form",
       expected_hostnames: []
@@ -136,7 +139,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
     event_type: event_type
   } do
     # Disable reCAPTCHA for this test
-    Application.put_env(:tymeslot, :recaptcha, booking_enabled: false)
+    Application.put_env(:tymeslot, :captcha, booking_enabled: false)
 
     view = navigate_to_booking_form(conn, profile, event_type)
 
@@ -163,8 +166,9 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
     event_type: event_type
   } do
     # Enable reCAPTCHA but don't set keys (should fail-open)
+    Application.put_env(:tymeslot, :captcha, booking_enabled: true)
+
     Application.put_env(:tymeslot, :recaptcha,
-      booking_enabled: true,
       booking_min_score: 0.3,
       booking_action: "booking_form",
       expected_hostnames: []
@@ -396,7 +400,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
     event_type: event_type
   } do
     # Ensure reCAPTCHA is disabled
-    Application.put_env(:tymeslot, :recaptcha, booking_enabled: false)
+    Application.put_env(:tymeslot, :captcha, booking_enabled: false)
 
     view = navigate_to_booking_form(conn, profile, event_type)
     html = render(view)

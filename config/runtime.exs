@@ -824,13 +824,22 @@ config :tymeslot, :recaptcha,
   expected_hostnames: recaptcha_expected_hostnames
 
 # The enabled flags are seeded from env in non-test environments only — test
-# config sets them explicitly in config/test.exs so the
-# developer shell can't accidentally enable reCAPTCHA for tests by exporting
-# RECAPTCHA_SIGNUP_ENABLED.
+# config sets them explicitly in config/test.exs so the developer shell can't
+# accidentally enable bot protection for tests by exporting
+# CAPTCHA_SIGNUP_ENABLED. The deprecated RECAPTCHA_*_ENABLED names are read
+# when the CAPTCHA_* one is unset. The :captcha parent is shared with the other
+# provider-neutral keys, so every write to it merges into the existing keyword.
 if config_env() != :test do
-  config :tymeslot, :recaptcha,
-    signup_enabled: System.get_env("RECAPTCHA_SIGNUP_ENABLED", "false") == "true",
-    booking_enabled: System.get_env("RECAPTCHA_BOOKING_ENABLED", "false") == "true"
+  captcha_flag = fn vars ->
+    case Tymeslot.AppSettings.EnvPins.first_set(System.get_env(), vars) do
+      {_var, value} -> value == "true"
+      nil -> false
+    end
+  end
+
+  config :tymeslot, :captcha,
+    signup_enabled: captcha_flag.(["CAPTCHA_SIGNUP_ENABLED", "RECAPTCHA_SIGNUP_ENABLED"]),
+    booking_enabled: captcha_flag.(["CAPTCHA_BOOKING_ENABLED", "RECAPTCHA_BOOKING_ENABLED"])
 end
 
 # Admin-editable settings whose environment variable the operator has set.
@@ -838,7 +847,7 @@ end
 # shows it greyed out and names the variable. Only a value the variable's
 # parse above explicitly recognises pins it; an unrecognised one (say
 # REGISTRATION_ENABLED=1) is logged at boot and leaves the admin page in
-# charge. Not seeded in test, for the same reason as the reCAPTCHA flags
+# charge. Not seeded in test, for the same reason as the bot-protection flags
 # above: tests pin settings explicitly.
 if config_env() != :test do
   {env_pinned_settings, env_unrecognised_settings} =
@@ -846,7 +855,8 @@ if config_env() != :test do
 
   config :tymeslot,
     env_pinned_settings: env_pinned_settings,
-    env_unrecognised_settings: env_unrecognised_settings
+    env_unrecognised_settings: env_unrecognised_settings,
+    env_deprecated_vars: Tymeslot.AppSettings.EnvPins.deprecated(System.get_env())
 end
 
 # Webhook base URL for inbound push notifications from calendar providers.

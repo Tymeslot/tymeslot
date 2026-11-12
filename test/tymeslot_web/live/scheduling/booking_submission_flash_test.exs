@@ -44,13 +44,20 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     # Disable reCAPTCHA by default so tests targeting the other gates stay
     # hermetic regardless of env configuration. The two reCAPTCHA tests
     # re-enable it via `enable_recaptcha/0`, so restore the keys too.
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
+    old_recaptcha_cfg = Application.get_env(:tymeslot, :recaptcha, [])
     old_site_key = System.get_env("RECAPTCHA_SITE_KEY")
     old_secret_key = System.get_env("RECAPTCHA_SECRET_KEY")
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(old_cfg, :booking_enabled, false))
+
+    Application.put_env(
+      :tymeslot,
+      :captcha,
+      Keyword.put(old_captcha_cfg, :booking_enabled, false)
+    )
 
     on_exit(fn ->
-      Application.put_env(:tymeslot, :recaptcha, old_cfg)
+      Application.put_env(:tymeslot, :captcha, old_captcha_cfg)
+      Application.put_env(:tymeslot, :recaptcha, old_recaptcha_cfg)
       restore_env("RECAPTCHA_SITE_KEY", old_site_key)
       restore_env("RECAPTCHA_SECRET_KEY", old_secret_key)
     end)
@@ -206,7 +213,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
 
       # The booker retries and this time clears the gate. Standing in for a
       # passing score, which needs a live Google verification round-trip.
-      Application.put_env(:tymeslot, :recaptcha, booking_enabled: false)
+      Application.put_env(:tymeslot, :captcha, booking_enabled: false)
 
       assert_retry_succeeds(view, "retry-captcha@example.com")
     end
@@ -245,7 +252,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       _drain = :sys.get_state(view.pid)
       assert render(view) =~ "Security verification is currently unavailable"
 
-      Application.put_env(:tymeslot, :recaptcha, booking_enabled: false)
+      Application.put_env(:tymeslot, :captcha, booking_enabled: false)
 
       assert_retry_succeeds(view, "retry-blocked@example.com")
     end
@@ -282,8 +289,9 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
   defp restore_env(name, value), do: System.put_env(name, value)
 
   defp enable_recaptcha do
+    Application.put_env(:tymeslot, :captcha, booking_enabled: true)
+
     Application.put_env(:tymeslot, :recaptcha,
-      booking_enabled: true,
       booking_min_score: 0.3,
       booking_action: "booking_form",
       expected_hostnames: []

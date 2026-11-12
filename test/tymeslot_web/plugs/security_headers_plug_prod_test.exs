@@ -161,7 +161,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
     end
 
     defp enable_recaptcha(flags) do
-      setup_config(:tymeslot, :recaptcha, flags)
+      setup_config(:tymeslot, :captcha, flags)
       System.put_env("RECAPTCHA_SITE_KEY", "site-key")
       System.put_env("RECAPTCHA_SECRET_KEY", "secret-key")
     end
@@ -170,7 +170,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
       conn: conn,
       socket_origin: socket_origin
     } do
-      setup_config(:tymeslot, :recaptcha, booking_enabled: false, signup_enabled: false)
+      setup_config(:tymeslot, :captcha, booking_enabled: false, signup_enabled: false)
 
       {directives, nonce} = directives(conn)
 
@@ -208,7 +208,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
     end
 
     test "leaves the reCAPTCHA origins out while it is enabled but has no keys", %{conn: conn} do
-      setup_config(:tymeslot, :recaptcha, booking_enabled: true, signup_enabled: true)
+      setup_config(:tymeslot, :captcha, booking_enabled: true, signup_enabled: true)
       System.delete_env("RECAPTCHA_SITE_KEY")
       System.delete_env("RECAPTCHA_SECRET_KEY")
 

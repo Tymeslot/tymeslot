@@ -26,9 +26,9 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   @doc """
   Whether signup reCAPTCHA checks are enabled.
 
-  Fixed by `RECAPTCHA_SIGNUP_ENABLED` when that variable is set; otherwise
-  changeable at runtime from the admin settings UI (`Tymeslot.AppSettings`),
-  which is useful for emergency disables during outages without a redeploy.
+  Fixed by `CAPTCHA_SIGNUP_ENABLED` (or the deprecated `RECAPTCHA_SIGNUP_ENABLED`) when
+  either is set; otherwise changeable at runtime from the admin settings UI
+  (`Tymeslot.AppSettings`), which is useful for emergency disables during outages without a redeploy.
 
   This is a *feature flag*; if enabled but keys are missing, signup verification is
   automatically disabled (and logged) so legitimate signups aren't blocked by misconfiguration.
@@ -36,7 +36,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   @spec signup_enabled?() :: boolean()
   def signup_enabled? do
     :tymeslot
-    |> Application.get_env(:recaptcha, [])
+    |> Application.get_env(:captcha, [])
     |> Keyword.get(:signup_enabled, false)
   end
 
@@ -66,8 +66,8 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   @doc """
   Whether booking reCAPTCHA checks are enabled.
 
-  Set the same way as `signup_enabled?/0`, from `RECAPTCHA_BOOKING_ENABLED`
-  or the admin settings UI.
+  Set the same way as `signup_enabled?/0`, from `CAPTCHA_BOOKING_ENABLED`
+  (or the deprecated `RECAPTCHA_BOOKING_ENABLED`) or the admin settings UI.
 
   This is a *feature flag*; if enabled but keys are missing, booking verification is
   automatically disabled (and logged) so legitimate bookings aren't blocked by misconfiguration.
@@ -75,7 +75,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   @spec booking_enabled?() :: boolean()
   def booking_enabled? do
     :tymeslot
-    |> Application.get_env(:recaptcha, [])
+    |> Application.get_env(:captcha, [])
     |> Keyword.get(:booking_enabled, false)
   end
 

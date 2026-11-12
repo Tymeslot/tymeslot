@@ -256,19 +256,19 @@ defmodule Tymeslot.AppSettingsTest do
       assert Keyword.get(social_auth, :oauth_enabled) == true
     end
 
-    test "recaptcha_signup_enabled flips RecaptchaHelpers.signup_enabled?/0" do
-      {:ok, _settings} = AppSettings.update(%{recaptcha_signup_enabled: true})
+    test "a DB override of captcha_signup_enabled flips signup_enabled?" do
+      {:ok, _settings} = AppSettings.update(%{captcha_signup_enabled: true})
       assert RecaptchaHelpers.signup_enabled?()
 
-      {:ok, _settings} = AppSettings.update(%{recaptcha_signup_enabled: false})
+      {:ok, _settings} = AppSettings.update(%{captcha_signup_enabled: false})
       refute RecaptchaHelpers.signup_enabled?()
     end
 
-    test "recaptcha_booking_enabled flips RecaptchaHelpers.booking_enabled?/0" do
-      {:ok, _settings} = AppSettings.update(%{recaptcha_booking_enabled: true})
+    test "a DB override of captcha_booking_enabled flips booking_enabled?" do
+      {:ok, _settings} = AppSettings.update(%{captcha_booking_enabled: true})
       assert RecaptchaHelpers.booking_enabled?()
 
-      {:ok, _settings} = AppSettings.update(%{recaptcha_booking_enabled: false})
+      {:ok, _settings} = AppSettings.update(%{captcha_booking_enabled: false})
       refute RecaptchaHelpers.booking_enabled?()
     end
 
@@ -378,10 +378,23 @@ defmodule Tymeslot.AppSettingsTest do
       assert Keyword.get(Application.get_env(:tymeslot, :social_auth), :google_enabled) == true
     end
 
-    test "recaptcha_signup_enabled writes into :recaptcha keyword list" do
-      {:ok, _settings} = AppSettings.update(%{recaptcha_signup_enabled: true})
+    test "captcha_signup_enabled writes into :captcha keyword list" do
+      {:ok, _settings} = AppSettings.update(%{captcha_signup_enabled: true})
 
-      assert Keyword.get(Application.get_env(:tymeslot, :recaptcha), :signup_enabled) == true
+      assert Keyword.get(Application.get_env(:tymeslot, :captcha), :signup_enabled) == true
+    end
+
+    test "a toggle write keeps the other keys under :captcha" do
+      original_captcha = Application.get_env(:tymeslot, :captcha, [])
+      on_exit(fn -> Application.put_env(:tymeslot, :captcha, original_captcha) end)
+
+      Application.put_env(:tymeslot, :captcha, Keyword.put(original_captcha, :provider, "x"))
+
+      {:ok, _settings} = AppSettings.update(%{captcha_booking_enabled: true})
+
+      captcha = Application.get_env(:tymeslot, :captcha)
+      assert Keyword.get(captcha, :booking_enabled) == true
+      assert Keyword.get(captcha, :provider) == "x"
     end
 
     test "resetting recaptcha_signup_min_score restores the captured baseline" do

@@ -50,9 +50,9 @@ defmodule TymeslotWeb.ReadOnlyCalDAVCalendarJourneyTest do
     AvailabilityCache.clear_all()
     ProviderBreakers.reset_all_hosts()
 
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, recaptcha) end)
+    recaptcha = Application.get_env(:tymeslot, :captcha, [])
+    Application.put_env(:tymeslot, :captcha, Keyword.put(recaptcha, :booking_enabled, false))
+    on_exit(fn -> Application.put_env(:tymeslot, :captcha, recaptcha) end)
 
     # What the rota holds, changed by a test while the page is open.
     {:ok, rota} = Agent.start_link(fn -> [] end)

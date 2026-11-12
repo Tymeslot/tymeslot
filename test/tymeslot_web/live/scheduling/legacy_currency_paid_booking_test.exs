@@ -44,9 +44,9 @@ defmodule TymeslotWeb.Live.Scheduling.LegacyCurrencyPaidBookingTest do
       meeting_payments_enabled: true
     )
 
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_cfg) end)
+    old_cfg = Application.get_env(:tymeslot, :captcha, [])
+    Application.put_env(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
+    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_cfg) end)
 
     TestMocks.setup_all_mocks()
 

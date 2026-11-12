@@ -39,9 +39,9 @@ defmodule TymeslotWeb.InvitationBookingTest do
     AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_cfg) end)
+    old_cfg = Application.get_env(:tymeslot, :captcha, [])
+    Application.put_env(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
+    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_cfg) end)
 
     %{user: user, profile: profile} =
       BookingTestHelpers.seed_booking_account("1", @username, @timezone)

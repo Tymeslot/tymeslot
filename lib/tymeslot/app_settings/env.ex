@@ -43,8 +43,8 @@ defmodule Tymeslot.AppSettings.Env do
   def default_for(:google_auth_enabled), do: false
   def default_for(:github_auth_enabled), do: false
   def default_for(:oauth_auth_enabled), do: false
-  def default_for(:recaptcha_signup_enabled), do: false
-  def default_for(:recaptcha_booking_enabled), do: false
+  def default_for(:captcha_signup_enabled), do: false
+  def default_for(:captcha_booking_enabled), do: false
   def default_for(:recaptcha_signup_min_score), do: 0.3
   def default_for(:recaptcha_booking_min_score), do: 0.3
   def default_for(:admin_alerts_enabled), do: false
@@ -135,7 +135,7 @@ defmodule Tymeslot.AppSettings.Env do
   @doc """
   Applies all setting overrides from `settings` to the Application env in a
   way that avoids the TOCTOU window for nested keys. Keys that share a parent
-  keyword list (e.g. :social_auth, :recaptcha) are merged together before
+  keyword list (e.g. :social_auth, :recaptcha, :captcha) are merged together before
   being written, so each parent key receives exactly one `Application.put_env`
   call rather than a sequence of read-modify-write operations that concurrent
   updates could interleave. Pinned keys are left untouched.
@@ -217,8 +217,8 @@ defmodule Tymeslot.AppSettings.Env do
   defp config_path(:google_auth_enabled), do: [:social_auth, :google_enabled]
   defp config_path(:github_auth_enabled), do: [:social_auth, :github_enabled]
   defp config_path(:oauth_auth_enabled), do: [:social_auth, :oauth_enabled]
-  defp config_path(:recaptcha_signup_enabled), do: [:recaptcha, :signup_enabled]
-  defp config_path(:recaptcha_booking_enabled), do: [:recaptcha, :booking_enabled]
+  defp config_path(:captcha_signup_enabled), do: [:captcha, :signup_enabled]
+  defp config_path(:captcha_booking_enabled), do: [:captcha, :booking_enabled]
   defp config_path(:recaptcha_signup_min_score), do: [:recaptcha, :signup_min_score]
   defp config_path(:recaptcha_booking_min_score), do: [:recaptcha, :booking_min_score]
   defp config_path(key), do: [key]

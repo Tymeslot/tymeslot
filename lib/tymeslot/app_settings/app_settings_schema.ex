@@ -23,8 +23,8 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
           google_auth_enabled: boolean() | nil,
           github_auth_enabled: boolean() | nil,
           oauth_auth_enabled: boolean() | nil,
-          recaptcha_signup_enabled: boolean() | nil,
-          recaptcha_booking_enabled: boolean() | nil,
+          captcha_signup_enabled: boolean() | nil,
+          captcha_booking_enabled: boolean() | nil,
           recaptcha_signup_min_score: float() | nil,
           recaptcha_booking_min_score: float() | nil,
           admin_alerts_enabled: boolean() | nil,
@@ -47,8 +47,8 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
     :google_auth_enabled,
     :github_auth_enabled,
     :oauth_auth_enabled,
-    :recaptcha_signup_enabled,
-    :recaptcha_booking_enabled,
+    :captcha_signup_enabled,
+    :captcha_booking_enabled,
     :recaptcha_signup_min_score,
     :recaptcha_booking_min_score,
     :admin_alerts_enabled,
@@ -101,8 +101,8 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
     field(:google_auth_enabled, :boolean)
     field(:github_auth_enabled, :boolean)
     field(:oauth_auth_enabled, :boolean)
-    field(:recaptcha_signup_enabled, :boolean)
-    field(:recaptcha_booking_enabled, :boolean)
+    field(:captcha_signup_enabled, :boolean)
+    field(:captcha_booking_enabled, :boolean)
     field(:recaptcha_signup_min_score, :float)
     field(:recaptcha_booking_min_score, :float)
     field(:admin_alerts_enabled, :boolean)

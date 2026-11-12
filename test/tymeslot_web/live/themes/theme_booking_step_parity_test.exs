@@ -95,10 +95,12 @@ defmodule TymeslotWeb.Live.Themes.ThemeBookingStepParityTest do
     @tag :capture_log
     test "theme #{theme.slug}: the booking form carries the anti-spam fields", %{conn: conn} do
       old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+      old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
       old_env = Map.new(~w(RECAPTCHA_SITE_KEY RECAPTCHA_SECRET_KEY), &{&1, System.get_env(&1)})
 
       on_exit(fn ->
         Application.put_env(:tymeslot, :recaptcha, old_cfg)
+        Application.put_env(:tymeslot, :captcha, old_captcha_cfg)
 
         Enum.each(old_env, fn
           {name, nil} -> System.delete_env(name)
@@ -106,10 +108,9 @@ defmodule TymeslotWeb.Live.Themes.ThemeBookingStepParityTest do
         end)
       end)
 
-      Application.put_env(:tymeslot, :recaptcha,
-        booking_enabled: true,
-        booking_action: "booking_form"
-      )
+      Application.put_env(:tymeslot, :captcha, booking_enabled: true)
+
+      Application.put_env(:tymeslot, :recaptcha, booking_action: "booking_form")
 
       System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
       System.put_env("RECAPTCHA_SECRET_KEY", "test_secret_key")

@@ -146,8 +146,8 @@ The settings page at `/admin` controls sign-up, sign-in methods, reCAPTCHA, admi
 | `google_auth_enabled` | `ENABLE_GOOGLE_AUTH` | Sign-in with Google |
 | `github_auth_enabled` | `ENABLE_GITHUB_AUTH` | Sign-in with GitHub |
 | `oauth_auth_enabled` | `ENABLE_OAUTH_AUTH` | Sign-in with a generic OpenID Connect provider |
-| `recaptcha_signup_enabled` | `RECAPTCHA_SIGNUP_ENABLED` | reCAPTCHA on the sign-up form |
-| `recaptcha_booking_enabled` | `RECAPTCHA_BOOKING_ENABLED` | reCAPTCHA on the booking form |
+| `captcha_signup_enabled` | `CAPTCHA_SIGNUP_ENABLED` | Bot protection on the sign-up form (the old `RECAPTCHA_SIGNUP_ENABLED` name still works but is deprecated) |
+| `captcha_booking_enabled` | `CAPTCHA_BOOKING_ENABLED` | Bot protection on the booking form (the old `RECAPTCHA_BOOKING_ENABLED` name still works but is deprecated) |
 | `recaptcha_signup_min_score` | `RECAPTCHA_SIGNUP_MIN_SCORE` | Minimum reCAPTCHA score accepted at sign-up |
 | `recaptcha_booking_min_score` | `RECAPTCHA_BOOKING_MIN_SCORE` | Minimum reCAPTCHA score accepted when booking |
 | `admin_alerts_enabled` | `ADMIN_ALERTS_ENABLED` | Whether operational alerts are emailed |

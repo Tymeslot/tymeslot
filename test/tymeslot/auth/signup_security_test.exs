@@ -281,11 +281,13 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
 
   defp enable_recaptcha(_context) do
     old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
     old_site_key = System.get_env("RECAPTCHA_SITE_KEY")
     old_secret_key = System.get_env("RECAPTCHA_SECRET_KEY")
 
+    Application.put_env(:tymeslot, :captcha, signup_enabled: true)
+
     Application.put_env(:tymeslot, :recaptcha,
-      signup_enabled: true,
       signup_min_score: 0.3,
       signup_action: "signup_form",
       expected_hostnames: []
@@ -296,6 +298,7 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
 
     on_exit(fn ->
       Application.put_env(:tymeslot, :recaptcha, old_cfg)
+      Application.put_env(:tymeslot, :captcha, old_captcha_cfg)
 
       if old_site_key,
         do: System.put_env("RECAPTCHA_SITE_KEY", old_site_key),

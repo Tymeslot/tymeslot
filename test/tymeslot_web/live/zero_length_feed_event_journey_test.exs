@@ -55,9 +55,9 @@ defmodule TymeslotWeb.ZeroLengthFeedEventJourneyTest do
     RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, recaptcha) end)
+    recaptcha = Application.get_env(:tymeslot, :captcha, [])
+    Application.put_env(:tymeslot, :captcha, Keyword.put(recaptcha, :booking_enabled, false))
+    on_exit(fn -> Application.put_env(:tymeslot, :captcha, recaptcha) end)
 
     tomorrow = Date.add(Date.utc_today(), 1)
     user = insert(:user, onboarding_completed_at: DateTime.utc_now())

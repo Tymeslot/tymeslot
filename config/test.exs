@@ -307,8 +307,8 @@ config :tymeslot, :calendar_providers, %{
   debug: [enabled: false]
 }
 
-# Configure reCAPTCHA for tests
-config :tymeslot, :recaptcha, signup_enabled: false, booking_enabled: false
+# Bot protection is off in tests unless a test turns it on
+config :tymeslot, :captcha, signup_enabled: false, booking_enabled: false
 
 # Payment system configuration for tests
 config :tymeslot, :stripe_provider, Tymeslot.Payments.StripeMock

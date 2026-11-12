@@ -61,7 +61,7 @@ defmodule TymeslotWeb.AdminLiveTest do
       assert html =~ "Admin"
       # The first tab's own sections, not another tab's.
       assert html =~ "Password authentication"
-      assert html =~ "reCAPTCHA on signup"
+      assert html =~ "Bot protection on signup"
       refute html =~ "Booking analytics"
     end
 

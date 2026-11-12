@@ -96,4 +96,45 @@ defmodule Tymeslot.AppSettings.EnvPinsTest do
   test "unrelated variables are ignored" do
     assert EnvPins.from_env(%{"PATH" => "/usr/bin"}) == {%{}, []}
   end
+
+  describe "CAPTCHA_*_ENABLED" do
+    test "CAPTCHA_BOOKING_ENABLED pins the booking toggle" do
+      assert pins(%{"CAPTCHA_BOOKING_ENABLED" => "true"}) ==
+               %{captcha_booking_enabled: "CAPTCHA_BOOKING_ENABLED"}
+    end
+
+    test "the legacy RECAPTCHA_BOOKING_ENABLED still pins it" do
+      assert pins(%{"RECAPTCHA_BOOKING_ENABLED" => "true"}) ==
+               %{captcha_booking_enabled: "RECAPTCHA_BOOKING_ENABLED"}
+
+      assert EnvPins.deprecated(%{"RECAPTCHA_BOOKING_ENABLED" => "true"}) ==
+               [%{var: "RECAPTCHA_BOOKING_ENABLED", replacement: "CAPTCHA_BOOKING_ENABLED"}]
+    end
+
+    test "the legacy signup variable still pins the signup toggle" do
+      assert pins(%{"RECAPTCHA_SIGNUP_ENABLED" => "false"}) ==
+               %{captcha_signup_enabled: "RECAPTCHA_SIGNUP_ENABLED"}
+    end
+
+    test "the new name wins over the legacy one" do
+      env = %{"CAPTCHA_BOOKING_ENABLED" => "false", "RECAPTCHA_BOOKING_ENABLED" => "true"}
+
+      assert pins(env) == %{captcha_booking_enabled: "CAPTCHA_BOOKING_ENABLED"}
+      assert EnvPins.deprecated(env) == []
+
+      assert EnvPins.first_set(env, ["CAPTCHA_BOOKING_ENABLED", "RECAPTCHA_BOOKING_ENABLED"]) ==
+               {"CAPTCHA_BOOKING_ENABLED", "false"}
+    end
+
+    test "a blank new name falls back to the legacy one" do
+      env = %{"CAPTCHA_SIGNUP_ENABLED" => " ", "RECAPTCHA_SIGNUP_ENABLED" => "true"}
+
+      assert pins(env) == %{captcha_signup_enabled: "RECAPTCHA_SIGNUP_ENABLED"}
+    end
+
+    test "an unrecognised value is reported under the variable that carried it" do
+      assert [%{var: "RECAPTCHA_BOOKING_ENABLED", value: "1"}] =
+               unrecognised(%{"RECAPTCHA_BOOKING_ENABLED" => "1"})
+    end
+  end
 end

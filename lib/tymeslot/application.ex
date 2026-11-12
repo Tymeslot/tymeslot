@@ -246,6 +246,7 @@ defmodule Tymeslot.Application do
 
     # A variable set to a value it does not recognise fixes nothing.
     AppSettings.warn_unrecognised_env_values()
+    AppSettings.warn_deprecated_env_vars()
 
     # A variable outranks what an admin saved, so an old `.env` line can
     # silently undo it.

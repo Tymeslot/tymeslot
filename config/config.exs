@@ -20,6 +20,10 @@ config :tymeslot,
   # as `%{var:, value:, accepted:}` maps. Filled by config/runtime.exs and
   # logged as warnings at boot.
   env_unrecognised_settings: [],
+  # Deprecated environment variables that are in effect, as
+  # `%{var:, replacement:}` maps. Filled by config/runtime.exs and logged as
+  # warnings at boot.
+  env_deprecated_vars: [],
   # Controls whether the self-host admin UI is mounted. SaaS overrides this
   # to false so the /admin scope 404s in the cloud deployment.
   enable_admin_ui: true,

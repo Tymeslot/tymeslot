@@ -29,9 +29,9 @@ defmodule TymeslotWeb.BookingHoneypotTest do
 
     # Disable reCAPTCHA so these tests focus on honeypot detection only,
     # regardless of RECAPTCHA_BOOKING_ENABLED environment variable.
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_cfg) end)
+    old_cfg = Application.get_env(:tymeslot, :captcha, [])
+    Application.put_env(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
+    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_cfg) end)
 
     TestMocks.setup_calendar_mocks()
     TestMocks.setup_email_mocks()
