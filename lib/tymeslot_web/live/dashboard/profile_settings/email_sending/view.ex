@@ -38,7 +38,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
         title={dgettext("dashboard_email_sending", "Email sending")}
         title_id="email-sending-heading"
       >
-        <div class="space-y-6">
+        <%!-- A flex gap, not space-y: info_box carries a bottom margin of its own. --%>
+        <div class="flex flex-col gap-6">
           <div id="smtp-status" data-state={@state}>
             <.setting_row
               id="use-custom-smtp"
@@ -119,7 +120,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
               <fieldset
                 id={"smtp-fields-#{@form_generation}"}
                 disabled={@pending != nil}
-                class="space-y-6"
+                class="flex flex-col gap-6"
               >
                 <legend class="sr-only">
                   {dgettext("dashboard_email_sending", "SMTP settings")}
@@ -216,6 +217,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                 <.action_button
                   id="smtp-test-save"
                   type="submit"
+                  class="self-start"
                   disabled={@pending != nil || !@verified}
                 >
                   <%= if @pending do %>
