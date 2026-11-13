@@ -120,6 +120,12 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
              )
 
     assert Floki.attribute(wrapper, "data-altcha-src") == ["/assets/altcha.js"]
+    assert Floki.attribute(wrapper, "data-altcha-css") == ["/assets/altcha.css"]
+
+    assert Floki.attribute(wrapper, "data-altcha-worker-src") == [
+             "/assets/altcha-pbkdf2-worker.js"
+           ]
+
     assert [strings] = Floki.attribute(wrapper, "data-altcha-strings")
     assert %{"label" => _label, "verified" => _verified} = Jason.decode!(strings)
 

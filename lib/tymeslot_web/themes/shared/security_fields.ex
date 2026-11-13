@@ -68,6 +68,8 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
       phx-update="ignore"
       phx-hook="Altcha"
       data-altcha-src={~p"/assets/altcha.js"}
+      data-altcha-css={~p"/assets/altcha.css"}
+      data-altcha-worker-src={~p"/assets/altcha-pbkdf2-worker.js"}
       data-altcha-strings={altcha_strings(@form)}
     >
       <altcha-widget

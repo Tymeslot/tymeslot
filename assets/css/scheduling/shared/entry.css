@@ -13,11 +13,6 @@
 @import "./brand-tokens.css";
 @import "./background-motion.css";
 
-/* The ALTCHA widget's own stylesheet (vendored, outside this tree, so the
-   token checks leave its literals alone). Its colours come from the theme's
-   tokens, set on .altcha-field in shared/components/booking-fields.css. */
-@import "../../../vendor/altcha/altcha.css";
-
 /* ===========================================================================
    Tailwind v4 CSS-first configuration
    ---------------------------------------------------------------------------

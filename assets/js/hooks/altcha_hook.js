@@ -5,11 +5,13 @@
  * widget (`phx-update="ignore"`, so LiveView never patches the widget's own
  * markup or its hidden payload input). It acts on the closest `<form>`.
  *
- * The widget script (`data-altcha-src`, built from js/altcha.js) is not fetched
- * until the visitor first focuses or types in the form (or mounts the hook with
- * a field of the form already focused), and is inserted once
- * per page however many forms carry the hook. Once it has loaded the widget
- * starts verifying straight away, since the visitor is already in the form.
+ * The widget script (`data-altcha-src`, built from js/altcha.js) and its
+ * stylesheet (`data-altcha-css`) are not fetched until the visitor first
+ * focuses or types in the form (or the hook mounts with a field of the form
+ * already focused), and are inserted once per page however many forms carry
+ * the hook. The worker's address (`data-altcha-worker-src`) is handed to the
+ * script through `$tymeslotAltchaWorker`. Once it has loaded the widget starts
+ * verifying straight away, since the visitor is already in the form.
  *
  * A submit made before the widget reports `verified` is held back (see
  * held_submit.js) and sent again once it does. It is released anyway on a
@@ -41,14 +43,28 @@ import { HeldSubmit } from './held_submit';
 // Upper bound on how long a submit made before verification is held back.
 const PENDING_SUBMIT_TIMEOUT_MS = 15 * 1000;
 
-// One script per page, however many forms ask for it.
+// One script and one stylesheet per page, however many forms ask for them.
 let scriptLoad = null;
 
-function loadAltchaScript(src) {
+// `assets` is the wrapper's dataset: altchaSrc (the script), altchaCss (its
+// stylesheet) and altchaWorkerSrc (the proof-of-work worker), each the
+// server's (digested) address.
+function loadAltchaScript(assets) {
   if (!scriptLoad) {
+    // Read by js/altcha.js when it registers the worker.
+    if (assets.altchaWorkerSrc) globalThis.$tymeslotAltchaWorker = assets.altchaWorkerSrc;
+
+    // style-src allows 'self', so the stylesheet needs no nonce.
+    if (assets.altchaCss) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = assets.altchaCss;
+      document.head.appendChild(link);
+    }
+
     scriptLoad = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = src;
+      script.src = assets.altchaSrc;
 
       const nonce = document.querySelector('meta[name="csp-nonce"]')?.content;
       if (nonce) {
@@ -105,6 +121,7 @@ export const AltchaHook = {
   },
 
   destroyed() {
+    this.isDestroyed = true;
     if (!this.heldSubmit) return;
 
     this.heldSubmit.cancel();
@@ -117,13 +134,15 @@ export const AltchaHook = {
   // Resolves true once the widget is defined, false when the script failed.
   load() {
     if (!this.loading) {
-      this.loading = loadAltchaScript(this.el.dataset.altchaSrc).then(
+      this.loading = loadAltchaScript(this.el.dataset).then(
         () => {
+          if (this.isDestroyed) return false;
           this.applyStrings();
           this.startVerification();
           return true;
         },
         (error) => {
+          if (this.isDestroyed) return false;
           console.error('Failed to load the ALTCHA widget (blocked by CSP, network, or extension).', error);
           this.unavailable = true;
           this.heldSubmit.release();
@@ -137,21 +156,21 @@ export const AltchaHook = {
 
   onSubmit(event) {
     // Our own re-dispatch of a held submit: let LiveView have it.
-    if (this.heldSubmit.resubmitting) return;
+    if (this.isDestroyed || this.heldSubmit.resubmitting) return;
     // Verified, or the widget cannot run here: the server decides.
     if (this.state === 'verified' || this.unavailable) return;
 
     if (!this.heldSubmit.hold(event)) return;
 
     if (this.loading) {
-      this.loading.then((loaded) => loaded && this.startVerification());
+      this.loading.then((loaded) => loaded && !this.isDestroyed && this.startVerification());
     } else {
       this.load();
     }
   },
 
   onStateChange(state) {
-    if (!state) return;
+    if (!state || this.isDestroyed) return;
     this.state = state;
 
     if (state === 'verified' || state === 'error') {
@@ -163,6 +182,7 @@ export const AltchaHook = {
 
   // Starts the proof of work unless it is running or done.
   startVerification() {
+    if (this.isDestroyed) return;
     const state = this.widget.getState ? this.widget.getState() : this.state;
     if (state === 'verifying' || state === 'verified') return;
 

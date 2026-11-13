@@ -299,8 +299,8 @@
 }
 
 /* ===== ALTCHA widget (Shared.SecurityFields.captcha_field/1) =====
-   The widget's stylesheet (vendor/altcha/altcha.css, imported by entry.css)
-   defines its --altcha-* properties on :root; set here on the wrapper, they
+   The widget's stylesheet (vendor/altcha/altcha.css, loaded with the widget
+   by the Altcha hook) defines its --altcha-* properties on :root; set here on the wrapper, they
    follow the theme's roles, so the widget takes each theme's surface, inks
    and lines, light or dark, and its primary, success and danger colours. */
 
@@ -328,9 +328,9 @@
   --altcha-color-primary: var(--theme-primary);
   --altcha-color-primary-content: var(--theme-on-primary);
   --altcha-color-success: var(--theme-success);
-  --altcha-color-success-content: var(--chrome-ink);
+  --altcha-color-success-content: var(--on-success);
   --altcha-color-error: var(--theme-danger);
-  --altcha-color-error-content: var(--chrome-ink);
+  --altcha-color-error-content: var(--on-danger);
 }
 
 /* ===== Privacy notice (Shared.Components.BookingForm) =====

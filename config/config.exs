@@ -427,12 +427,13 @@ config :esbuild,
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => esbuild_node_path}
   ],
-  # The vendored ALTCHA widget and its proof-of-work worker, loaded on demand
-  # by the Altcha hook (never part of a page bundle). The worker is a file of
-  # its own on this origin, which `script-src 'self'` already allows.
+  # The vendored ALTCHA widget, its stylesheet and its proof-of-work worker,
+  # loaded on demand by the Altcha hook (never part of a page bundle). The
+  # worker is a file of its own on this origin, which `script-src 'self'`
+  # already allows.
   altcha: [
     args:
-      ~w(altcha=js/altcha.js altcha-pbkdf2-worker=vendor/altcha/pbkdf2-worker.js --bundle --target=es2017 --outdir=../priv/static/assets),
+      ~w(altcha=js/altcha.js altcha=vendor/altcha/altcha.css altcha-pbkdf2-worker=vendor/altcha/pbkdf2-worker.js --bundle --target=es2017 --outdir=../priv/static/assets),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => esbuild_node_path}
   ]

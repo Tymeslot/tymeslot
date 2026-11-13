@@ -20,6 +20,9 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const SCRIPT_SRC = '/assets/altcha.js';
 const scriptSelector = `script[src="${SCRIPT_SRC}"]`;
+const CSS_HREF = '/assets/altcha-0123abcd.css';
+const linkSelector = `link[rel="stylesheet"][href="${CSS_HREF}"]`;
+const WORKER_SRC = '/assets/altcha-pbkdf2-worker-0123abcd.js';
 
 class FakeWidget extends HTMLElement {
   constructor() {
@@ -66,6 +69,8 @@ function makeForm({ id = 'booking-form', prefix = 'booking' } = {}) {
   const wrapper = document.createElement('div');
   wrapper.id = `${prefix}-altcha`;
   wrapper.dataset.altchaSrc = SCRIPT_SRC;
+  wrapper.dataset.altchaCss = CSS_HREF;
+  wrapper.dataset.altchaWorkerSrc = WORKER_SRC;
   wrapper.dataset.altchaStrings = JSON.stringify({ label: 'Ich bin kein Roboter' });
 
   const widget = document.createElement('altcha-widget');
@@ -117,8 +122,9 @@ describe('AltchaHook', () => {
     submits.stop();
     vi.useRealTimers();
     document.body.innerHTML = '';
-    document.head.querySelectorAll('script, meta').forEach((el) => el.remove());
+    document.head.querySelectorAll('script, meta, link').forEach((el) => el.remove());
     delete globalThis.$altcha;
+    delete globalThis.$tymeslotAltchaWorker;
   });
 
   describe('loading on interaction', () => {
@@ -143,6 +149,21 @@ describe('AltchaHook', () => {
       mountHook(wrapper);
 
       expect(document.head.querySelectorAll(scriptSelector)).toHaveLength(1);
+    });
+
+    test('the stylesheet is linked and the worker address handed over with the script', () => {
+      const { wrapper, field } = makeForm();
+      mountHook(wrapper);
+
+      expect(document.head.querySelectorAll(linkSelector)).toHaveLength(0);
+      expect(globalThis.$tymeslotAltchaWorker).toBeUndefined();
+
+      field.focus();
+      field.blur();
+      field.focus();
+
+      expect(document.head.querySelectorAll(linkSelector)).toHaveLength(1);
+      expect(globalThis.$tymeslotAltchaWorker).toBe(WORKER_SRC);
     });
 
     test('two forms on one page share the one script', () => {
@@ -253,6 +274,23 @@ describe('AltchaHook', () => {
 
       form.requestSubmit();
       expect(submits.posted).toEqual(['booking-form', 'booking-form']);
+    });
+  });
+
+  describe('after the hook is destroyed', () => {
+    test('a submit is not held and no verification starts', async () => {
+      const { form, wrapper, widget, field } = makeForm();
+      const hook = mountHook(wrapper);
+      field.focus();
+
+      hook.destroyed();
+      loadScript();
+      await flush();
+
+      form.requestSubmit();
+
+      expect(submits.posted).toEqual(['booking-form']);
+      expect(widget.verifyCalls).toBe(0);
     });
   });
 

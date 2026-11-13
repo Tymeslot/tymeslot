@@ -387,7 +387,7 @@ Themes use a **modular CSS architecture** located in `assets/css/scheduling/`:
 ```
 assets/css/scheduling/
 ├── shared/                        # Shared by every theme
-│   ├── entry.css                 # Imported first by every theme.css: Tailwind, primitives, the ALTCHA widget's stylesheet, variants, @source
+│   ├── entry.css                 # Imported first by every theme.css: Tailwind, primitives, variants, @source
 │   ├── tokens.css                # The token contract and the derived tokens
 │   ├── reset.css                 # CSS reset
 │   ├── fonts.css                 # Self-hosted @font-face rules and the --font-stack-<id> / --font-heading-<id> stacks
