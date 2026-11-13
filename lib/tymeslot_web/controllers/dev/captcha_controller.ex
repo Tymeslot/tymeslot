@@ -10,10 +10,18 @@ defmodule TymeslotWeb.Dev.CaptchaController do
   default" does. The values are saved through `Tymeslot.AppSettings.update/1`,
   exactly as the admin settings page saves them, and the answer is `200`
   with the effective values as JSON, in the same vocabulary, and where each
-  comes from (`env`, `db`, `config` or `default`):
+  comes from (`env`, `db`, `config` or `default`), plus the PBKDF2 cost each
+  ALTCHA difficulty issues:
 
       {"provider": "altcha", "booking": "on", "signup": "off",
-       "source": {"provider": "db", "booking": "db", "signup": "config"}}
+       "source": {"provider": "db", "booking": "db", "signup": "config"},
+       "costs": {"low": 5000, "standard": 10000, "high": 30000}}
+
+  `cost` (an integer from 1 to 1000000) prices every ALTCHA difficulty at
+  that cost, for timing the widget's solve in a browser at candidate costs.
+  It changes the running node's application environment, not a stored
+  setting, so it lasts until the server restarts or `cost=default` puts back
+  the configured costs.
 
   With no parameters it changes nothing and only reports, so a caller can
   read the values first and put back afterwards exactly what it changed: a
@@ -35,6 +43,8 @@ defmodule TymeslotWeb.Dev.CaptchaController do
   use TymeslotWeb, :controller
 
   alias Tymeslot.AppSettings
+  alias Tymeslot.AppSettings.Choices
+  alias Tymeslot.Security.Captcha.Altcha
 
   @providers ~w(none recaptcha altcha)
   @switches [{"on", true}, {"off", false}]
@@ -48,10 +58,20 @@ defmodule TymeslotWeb.Dev.CaptchaController do
     "signup" => {:captcha_signup_enabled, @switches ++ [@default]}
   }
 
+  @max_cost 1_000_000
+  # Where the first override keeps the configured costs, for `cost=default` to
+  # put back. Not `compile_env`: the code reloader compiles this module inside
+  # the running node, whose environment may already carry an override.
+  @configured_costs_key {__MODULE__, :configured_costs}
+
   @spec update(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def update(conn, params) do
-    with {:ok, attrs} <- parse(params),
+    {cost_param, params} = Map.pop(params, "cost")
+
+    with {:ok, costs} <- parse_cost(cost_param),
+         {:ok, attrs} <- parse(params),
          :ok <- save(attrs) do
+      put_costs(costs)
       json(conn, current())
     else
       {:error, {:bad_request, detail}} ->
@@ -78,6 +98,50 @@ defmodule TymeslotWeb.Dev.CaptchaController do
         _unknown -> {:halt, {:error, {:bad_request, bad_param(name)}}}
       end
     end)
+  end
+
+  defp parse_cost(nil), do: {:ok, :unchanged}
+  defp parse_cost("default"), do: {:ok, :configured}
+
+  defp parse_cost(value) do
+    case Integer.parse(value) do
+      {cost, ""} when cost in 1..@max_cost ->
+        {:ok, Map.new(Choices.altcha_difficulties(), &{&1, cost})}
+
+      _invalid ->
+        {:error, {:bad_request, "cost must be an integer from 1 to #{@max_cost}, or default"}}
+    end
+  end
+
+  defp put_costs(:unchanged), do: :ok
+
+  defp put_costs(:configured) do
+    case :persistent_term.get(@configured_costs_key, :none) do
+      :none ->
+        :ok
+
+      {:configured, costs} ->
+        put_costs_env(costs)
+        :persistent_term.erase(@configured_costs_key)
+    end
+  end
+
+  defp put_costs(costs) do
+    if :persistent_term.get(@configured_costs_key, :none) == :none do
+      configured = Application.get_env(:tymeslot, Altcha, [])[:costs]
+      :persistent_term.put(@configured_costs_key, {:configured, configured})
+    end
+
+    put_costs_env(costs)
+  end
+
+  defp put_costs_env(costs) do
+    env = Application.get_env(:tymeslot, Altcha, [])
+
+    env =
+      if costs, do: Keyword.put(env, :costs, costs), else: Keyword.delete(env, :costs)
+
+    Application.put_env(:tymeslot, Altcha, env)
   end
 
   defp bad_param(name) do
@@ -120,7 +184,8 @@ defmodule TymeslotWeb.Dev.CaptchaController do
         provider: source.(:captcha_provider),
         booking: source.(:captcha_booking_enabled),
         signup: source.(:captcha_signup_enabled)
-      }
+      },
+      costs: Map.new(Choices.altcha_difficulties(), &{&1, Altcha.cost(&1)})
     }
   end
 

@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
   import Tymeslot.AppSettingsEnvHelpers
 
   alias Tymeslot.AppSettings
+  alias Tymeslot.Security.Captcha.Altcha
   alias TymeslotWeb.Dev.CaptchaController
   alias TymeslotWeb.Router
 
@@ -25,7 +26,14 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
 
   setup do
     old_captcha = Application.get_env(:tymeslot, :captcha, [])
-    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_captcha) end)
+    old_altcha = Application.get_env(:tymeslot, Altcha, [])
+
+    on_exit(fn ->
+      Application.put_env(:tymeslot, :captcha, old_captcha)
+      Application.put_env(:tymeslot, Altcha, old_altcha)
+      :persistent_term.erase({CaptchaController, :configured_costs})
+    end)
+
     :ok
   end
 
@@ -44,7 +52,8 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
              "provider" => "altcha",
              "booking" => "on",
              "signup" => "off",
-             "source" => %{"provider" => "db", "booking" => "db", "signup" => "config"}
+             "source" => %{"provider" => "db", "booking" => "db", "signup" => "config"},
+             "costs" => %{"low" => 1, "standard" => 1, "high" => 2}
            }
 
     assert AppSettings.get(:captcha_provider) == "altcha"
@@ -123,5 +132,55 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
              json_response(conn, 400)
 
     assert AppSettings.get(:captcha_provider) == "none"
+  end
+
+  describe "cost" do
+    test "prices every difficulty at the cost asked for, and the next challenge carries it" do
+      conn = request(%{"cost" => "20000"})
+
+      assert %{"costs" => %{"low" => 20_000, "standard" => 20_000, "high" => 20_000}} =
+               json_response(conn, 200)
+
+      assert Altcha.create_challenge().parameters.cost == 20_000
+    end
+
+    test "default puts back the configured costs, however many overrides came before" do
+      request(%{"cost" => "20000"})
+      request(%{"cost" => "30000"})
+
+      conn = request(%{"cost" => "default"})
+
+      assert %{"costs" => %{"low" => 1, "standard" => 1, "high" => 2}} =
+               json_response(conn, 200)
+    end
+
+    test "default with no override before it changes nothing" do
+      conn = request(%{"cost" => "default"})
+
+      assert %{"costs" => %{"low" => 1, "standard" => 1, "high" => 2}} =
+               json_response(conn, 200)
+    end
+
+    test "a cost that is not a whole number in range answers 400 and changes nothing" do
+      for bad <- ["0", "-5", "1000001", "12.5", "fast", ""] do
+        conn = request(%{"cost" => bad, "provider" => "altcha"})
+
+        assert json_response(conn, 400) == %{
+                 "error" => "cost must be an integer from 1 to 1000000, or default"
+               }
+      end
+
+      assert Altcha.cost("standard") == 1
+      assert AppSettings.get(:captcha_provider) == "none"
+    end
+
+    test "a rejected switch leaves the costs as they were" do
+      pin_setting(:captcha_provider, "CAPTCHA_PROVIDER")
+
+      conn = request(%{"cost" => "20000", "provider" => "altcha"})
+
+      assert json_response(conn, 409)["error"] == "pinned"
+      assert Altcha.cost("standard") == 1
+    end
   end
 end

@@ -130,7 +130,7 @@ defmodule Tymeslot.Security.Captcha.AltchaTest do
     Application.delete_env(:tymeslot, Altcha)
 
     assert {Altcha.cost("low"), Altcha.cost("standard"), Altcha.cost("high")} ==
-             {5_000, 10_000, 30_000}
+             {2_500, 5_000, 15_000}
   end
 
   describe "secret_key_base handling" do

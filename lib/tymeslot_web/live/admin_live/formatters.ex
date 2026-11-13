@@ -171,7 +171,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def describe(:altcha_difficulty) do
     dgettext(
       "dashboard_admin",
-      "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer on slow phones."
+      "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second and a half for Standard, and a few seconds for High."
     )
   end
 

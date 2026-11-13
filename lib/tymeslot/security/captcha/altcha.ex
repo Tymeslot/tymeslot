@@ -37,7 +37,13 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   @expiry_slack_seconds 60
   @max_payload_bytes 10_000
   @secret_salt "tymeslot altcha challenge v1"
-  @default_costs %{"low" => 5_000, "standard" => 10_000, "high" => 30_000}
+  # PBKDF2 iterations per attempt. A solve tries counters until a derived key
+  # starts with one zero byte, 256 attempts on average, so its time grows in
+  # proportion to the cost and varies widely between solves. Chosen from
+  # browser timings on a budget-phone stand-in (Chromium with 6x CPU
+  # throttling and four workers on one core): medians of about 0.9 s, 1.4 s
+  # and 2.2 s.
+  @default_costs %{"low" => 2_500, "standard" => 5_000, "high" => 15_000}
 
   @doc "Seconds a challenge stays valid after it is issued."
   @spec expires_in_seconds() :: pos_integer()

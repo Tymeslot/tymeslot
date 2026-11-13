@@ -665,11 +665,6 @@ msgstr "Hoch"
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
-msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer on slow phones."
-msgstr "Wie viel Rechenarbeit der Browser eines Besuchers leistet, bevor ein Formular gesendet wird. Höher hält mehr automatisierte Einsendungen ab, dauert auf langsamen Handys aber länger."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
 msgid "Low"
 msgstr "Niedrig"
 
@@ -702,3 +697,8 @@ msgstr "Welche Prüfung die unten eingeschalteten Formulare schützt. ALTCHA lö
 #, elixir-autogen, elixir-format
 msgid "Use the default for %{name}"
 msgstr "Standard für %{name} verwenden"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second and a half for Standard, and a few seconds for High."
+msgstr "Wie viel Rechenarbeit der Browser eines Besuchers leistet, bevor ein Formular gesendet wird. Höher hält mehr automatisierte Einsendungen ab, dauert aber länger: Auf einem günstigen Handy sind es etwa eine Sekunde bei Niedrig, anderthalb Sekunden bei Mittel und einige Sekunden bei Hoch."
