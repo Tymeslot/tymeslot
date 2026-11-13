@@ -112,4 +112,15 @@ defmodule Tymeslot.AppSettingsEnvHelpers do
     pins = Application.get_env(:tymeslot, :env_pinned_settings, %{})
     Application.put_env(:tymeslot, :env_pinned_settings, Map.put(pins, key, var))
   end
+
+  @doc """
+  Removes any pin on `key`, so the admin settings page may change it whatever
+  the developer's shell exports. `restore_app_settings_env/1` restores the
+  pins on exit.
+  """
+  @spec unpin_setting(atom()) :: :ok
+  def unpin_setting(key) do
+    pins = Application.get_env(:tymeslot, :env_pinned_settings, %{})
+    Application.put_env(:tymeslot, :env_pinned_settings, Map.delete(pins, key))
+  end
 end

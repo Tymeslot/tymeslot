@@ -37,7 +37,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsComponent do
   @impl Phoenix.LiveComponent
   def update(assigns, socket) do
     socket = assign(socket, assigns)
-    {:ok, assign(socket, :smtp_enabled, smtp_available?(socket.assigns[:current_user]))}
+
+    {:ok,
+     assign(socket, :custom_sender_available, smtp_available?(socket.assigns[:current_user]))}
   end
 
   defp smtp_available?(%{id: user_id}), do: EmailSending.available?(user_id)
@@ -132,7 +134,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsComponent do
         </.card>
 
         <.live_component
-          :if={@smtp_enabled && Map.get(@shared_data, :smtp_settings_loaded, false)}
+          :if={@custom_sender_available && Map.get(@shared_data, :smtp_settings_loaded, false)}
           module={EmailSendingComponent}
           id="email-sending-settings"
           current_user={@current_user}

@@ -9,10 +9,11 @@ defmodule Tymeslot.Mailer.CustomSenderRuntimeConfigTest do
   # Runtime config reads the OS environment; these tests must run synchronously.
   use ExUnit.Case, async: false
 
-  @moduletag :mailer
+  @moduletag :emails
   @moduletag :unit
 
   alias Config.Reader
+  alias Tymeslot.AppSettings.EnvPins
 
   @env_var "CUSTOM_SENDER_ENABLED"
   @runtime_exs Path.expand("../../../config/runtime.exs", __DIR__)
@@ -56,6 +57,20 @@ defmodule Tymeslot.Mailer.CustomSenderRuntimeConfigTest do
       System.put_env(@env_var, value)
       config = runtime_config()
       refute Keyword.has_key?(config, :custom_sender_enabled)
+    end
+  end
+
+  # A value that pins the setting must also be one the runtime parse applies,
+  # or the admin page would show a pinned value that never took effect; and a
+  # value the parse applies must pin, or the admin page could override it.
+  test "a value pins the setting exactly when runtime.exs applies it" do
+    for value <- ["TRUE", "No", "1", "on", " true", "  ", ""] do
+      System.put_env(@env_var, value)
+      {pins, _unrecognised} = EnvPins.from_env(%{@env_var => value})
+
+      assert Map.has_key?(pins, :custom_sender_enabled) ==
+               Keyword.has_key?(runtime_config(), :custom_sender_enabled),
+             "pin and runtime config disagree for #{inspect(value)}"
     end
   end
 

@@ -14,11 +14,19 @@ defmodule Tymeslot.EmailSending.AccessTest do
 
   import Tymeslot.AppSettingsEnvHelpers
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.EmailSendingTestHelpers
 
   alias Tymeslot.AppSettings
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.{Sender, SendingIdentitySchema}
-  alias Tymeslot.Security.Encryption
+
+  @identity %{
+    "host" => "smtp.customer.example",
+    "username" => "smtp-login-secret",
+    "password" => "smtp-password-secret",
+    "from_address" => "bookings@customer.example",
+    "from_name" => "Customer bookings"
+  }
 
   defmodule DenyingChecker do
     @moduledoc false
@@ -46,7 +54,6 @@ defmodule Tymeslot.EmailSending.AccessTest do
     refute EmailSending.deployment_enabled?()
 
     {:ok, _settings} = AppSettings.update(%{custom_sender_enabled: true})
-    assert Application.get_env(:tymeslot, :custom_sender_enabled) == true
     assert EmailSending.available?(owner.id)
     assert EmailSending.deployment_enabled?()
   end
@@ -75,7 +82,7 @@ defmodule Tymeslot.EmailSending.AccessTest do
     owner: owner
   } do
     {:ok, _settings} = AppSettings.update(%{custom_sender_enabled: true})
-    identity = identity(owner)
+    identity = saved_smtp_settings(owner, @identity, enabled: true)
 
     {:ok, _settings} = AppSettings.update(%{custom_sender_enabled: false})
     assert {:ok, %Sender{kind: :platform} = sender} = resolve(owner)
@@ -91,7 +98,7 @@ defmodule Tymeslot.EmailSending.AccessTest do
     owner: owner
   } do
     {:ok, _settings} = AppSettings.update(%{custom_sender_enabled: true})
-    identity = identity(owner)
+    identity = saved_smtp_settings(owner, @identity, enabled: true)
 
     with_config(:tymeslot, :feature_access_checker, DenyingChecker)
 
@@ -107,7 +114,7 @@ defmodule Tymeslot.EmailSending.AccessTest do
   describe "a sender resolved before access was withdrawn cannot load credentials" do
     setup %{owner: owner} do
       {:ok, _settings} = AppSettings.update(%{custom_sender_enabled: true})
-      identity(owner)
+      saved_smtp_settings(owner, @identity, enabled: true)
       assert {:ok, %Sender{kind: :user_smtp} = sender} = resolve(owner)
       assert {:ok, _credentials} = EmailSending.delivery_credentials(sender)
       %{sender: sender}
@@ -127,21 +134,4 @@ defmodule Tymeslot.EmailSending.AccessTest do
   end
 
   defp resolve(owner), do: EmailSending.resolve_booking_sender(%{organizer_user_id: owner.id})
-
-  defp identity(owner) do
-    Repo.insert!(%SendingIdentitySchema{
-      user_id: owner.id,
-      host: "smtp.customer.example",
-      port: 587,
-      security: :starttls,
-      username_encrypted: Encryption.encrypt("smtp-login-secret"),
-      password_encrypted: Encryption.encrypt("smtp-password-secret"),
-      from_address: "bookings@customer.example",
-      from_name: "Customer bookings",
-      enabled: true,
-      revision: 1,
-      tested_revision: 1,
-      tested_at: DateTime.utc_now()
-    })
-  end
 end

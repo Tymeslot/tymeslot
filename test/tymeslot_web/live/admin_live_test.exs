@@ -6,6 +6,7 @@ defmodule TymeslotWeb.AdminLiveTest do
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory
+  import Tymeslot.AppSettingsEnvHelpers
   import Tymeslot.AuthTestHelpers
 
   alias Phoenix.Flash
@@ -169,8 +170,11 @@ defmodule TymeslotWeb.AdminLiveTest do
     end
 
     test "the admin email tab shows the custom sender setting and toggles it", %{conn: conn} do
-      previous = Application.get_env(:tymeslot, :custom_sender_enabled)
-      on_exit(fn -> restore_env(:custom_sender_enabled, previous) end)
+      # A CUSTOM_SENDER_ENABLED exported in the shell reaches the test BEAM
+      # through runtime.exs; start from the shipped default, unpinned.
+      restore_app_settings_env(%{})
+      unpin_setting(:custom_sender_enabled)
+      Application.put_env(:tymeslot, :custom_sender_enabled, false)
       user = insert(:user)
 
       {:ok, lv, html} = live(conn, ~p"/admin/email")
