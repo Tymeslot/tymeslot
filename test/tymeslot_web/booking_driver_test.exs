@@ -30,6 +30,7 @@ defmodule TymeslotWeb.BookingDriverTest do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.CaptchaTestHelpers
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
@@ -396,6 +397,28 @@ defmodule TymeslotWeb.BookingDriverTest do
 
       assert {:stuck, _reason} = BookingDriver.choice_move(html, "long-talk", "quick-chat")
       assert {:stuck, _reason} = BookingDriver.choice_move(html, nil, "quick-chat")
+    end
+  end
+
+  describe "captcha params" do
+    @tag :capture_log
+    test "submit/2 sends captcha params the form does not render",
+         %{conn: conn} do
+      CaptchaTestHelpers.use_provider(:altcha)
+
+      %{profile: refused} = seed_booking_account("99", "drive-captcha-refused", @timezone)
+      %{profile: allowed} = seed_booking_account("99", "drive-captcha-allowed", @timezone)
+
+      view = open(conn, refused)
+      BookingDriver.book(view, until: :submitted)
+
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+
+      conn
+      |> open(allowed)
+      |> BookingDriver.book(captcha: CaptchaTestHelpers.booking_captcha_params(:altcha))
+
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 1
     end
   end
 

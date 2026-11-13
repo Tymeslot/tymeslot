@@ -1,0 +1,150 @@
+defmodule TymeslotWeb.Live.Themes.ThemeBotProtectionTest do
+  @moduledoc """
+  A visitor books on every registered theme under each bot-protection
+  provider: the page carries the markup the provider needs, and a booking
+  submitted with what the provider's browser code adds is confirmed. On the
+  shipped themes, the refusals: ALTCHA without a payload and with a replayed
+  one, and a reCAPTCHA token Google rejects.
+  """
+  use TymeslotWeb.LiveCase, async: false
+
+  @moduletag :themes
+  @moduletag :bookings
+  @moduletag :security
+
+  import Mox
+  import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.TestHelpers.Eventually
+  import Tymeslot.Test.CaptchaTestHelpers
+
+  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Repo
+  alias Tymeslot.Test.AltchaHelpers
+  alias Tymeslot.TestMocks
+  alias TymeslotWeb.BookingDriver
+  alias TymeslotWeb.ThemeTestMatrix
+
+  @timezone "Etc/UTC"
+  @unavailable "Security verification is currently unavailable"
+  @failed "Security verification failed"
+
+  setup :verify_on_exit!
+
+  # The sync modules' setup clears the rate limiter before each test
+  # (`DataCase.reset_stateful_components/1`), so every booking here starts
+  # from an empty bucket for the test IP.
+  setup tags do
+    Mox.set_mox_from_context(tags)
+    AvailabilityCache.clear_all()
+    TestMocks.setup_email_mocks()
+    TestMocks.setup_subscription_mocks()
+
+    Tymeslot.CalendarMock
+    |> stub(:get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)
+    |> stub(:get_booking_integration_info, fn _user_id -> {:error, :no_integration} end)
+
+    :ok
+  end
+
+  for theme <- ThemeTestMatrix.registered(), provider <- [:none, :recaptcha, :altcha] do
+    @theme theme
+    @provider provider
+
+    @tag :capture_log
+    test "#{theme.slug}: a visitor books with bot protection #{provider}", %{conn: conn} do
+      use_provider(@provider)
+      if @provider == :recaptcha, do: expect_recaptcha_pass()
+
+      %{user: user, profile: profile} =
+        seed_booking_account(@theme.id, "protected-#{@theme.slug}-#{@provider}", @timezone)
+
+      view = open(conn, profile)
+
+      assert_markup(BookingDriver.book(view, until: :attendee), @provider)
+
+      BookingDriver.book(view, captcha: booking_captcha_params(@provider))
+
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 1
+      assert Repo.get_by!(MeetingSchema, organizer_user_id: user.id).status == :confirmed
+    end
+  end
+
+  for theme <- ThemeTestMatrix.all() do
+    @theme theme
+
+    @tag :capture_log
+    test "#{theme.slug}: ALTCHA refuses a booking without a payload", %{conn: conn} do
+      use_provider(:altcha)
+      %{profile: profile} = seed_booking_account(@theme.id, "nopayload-#{@theme.slug}", @timezone)
+
+      view = open(conn, profile)
+      BookingDriver.book(view, until: :submitted)
+
+      eventually(fn -> assert render(view) =~ @unavailable end)
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+    end
+
+    @tag :capture_log
+    test "#{theme.slug}: ALTCHA refuses a replayed payload", %{conn: conn} do
+      use_provider(:altcha)
+      %{profile: profile} = seed_booking_account(@theme.id, "replay-#{@theme.slug}", @timezone)
+      captcha = %{"altcha" => AltchaHelpers.solved_payload()}
+
+      view = open(conn, profile)
+      BookingDriver.book(view, captcha: captcha)
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 1
+
+      BookingDriver.restart(view)
+
+      BookingDriver.book(view,
+        until: :submitted,
+        captcha: captcha,
+        attendee: %{name: "Second Visitor", email: "second-#{@theme.slug}@example.com"}
+      )
+
+      eventually(fn -> assert render(view) =~ @failed end)
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 1
+    end
+
+    @tag :capture_log
+    test "#{theme.slug}: reCAPTCHA refuses a token Google rejects", %{conn: conn} do
+      use_provider(:recaptcha)
+      expect_recaptcha_reject()
+      %{profile: profile} = seed_booking_account(@theme.id, "rejected-#{@theme.slug}", @timezone)
+
+      view = open(conn, profile)
+
+      BookingDriver.book(view,
+        until: :submitted,
+        captcha: booking_captcha_params(:recaptcha)
+      )
+
+      eventually(fn -> assert render(view) =~ @failed end)
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+    end
+  end
+
+  defp assert_markup(html, :altcha) do
+    assert html =~ "<altcha-widget"
+    refute html =~ "recaptcha-notice"
+    refute html =~ "g-recaptcha-response"
+  end
+
+  defp assert_markup(html, :recaptcha) do
+    assert html =~ ~s(name="booking[g-recaptcha-response]")
+    assert html =~ "recaptcha-notice"
+    refute html =~ "<altcha-widget"
+  end
+
+  defp assert_markup(html, :none) do
+    refute html =~ "<altcha-widget"
+    refute html =~ "recaptcha-notice"
+    refute html =~ "g-recaptcha-response"
+  end
+
+  defp open(conn, profile) do
+    {:ok, view, _html} = live(conn, "/#{profile.username}?timezone=#{@timezone}")
+    view
+  end
+end
