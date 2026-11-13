@@ -235,6 +235,7 @@ msgstr "Ce site est protégé par reCAPTCHA. La %{privacy_link} et les %{terms_l
 #: lib/tymeslot_web/themes/folio/scheduling/components/you_moment.ex
 #: lib/tymeslot_web/themes/quill/scheduling/components/booking_component.ex
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/booking_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verifying..."
 msgstr "Vérification..."
@@ -903,3 +904,33 @@ msgstr "%{page} avec %{name}"
 #, elixir-autogen, elixir-format
 msgid "We'll email you a link to confirm this booking."
 msgstr "Nous vous enverrons par e-mail un lien pour confirmer cette réservation."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "I'm not a robot"
+msgstr "Je ne suis pas un robot"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification expired. Try again."
+msgstr "La vérification a expiré. Veuillez réessayer."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification failed. Try again later."
+msgstr "La vérification a échoué. Veuillez réessayer plus tard."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification required!"
+msgstr "Vérification requise !"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verified"
+msgstr "Vérifié"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verifying... please wait."
+msgstr "Vérification... veuillez patienter."

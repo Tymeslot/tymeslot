@@ -69,6 +69,7 @@ config :tymeslot, TymeslotWeb.Endpoint,
       esbuild_embed: {Esbuild, :install_and_run, [:embed, ~w(--sourcemap=inline --watch)]},
       esbuild_iframe_embed:
         {Esbuild, :install_and_run, [:iframe_embed, ~w(--sourcemap=inline --watch)]},
+      esbuild_altcha: {Esbuild, :install_and_run, [:altcha, ~w(--watch)]},
       tailwind: {Tailwind, :install_and_run, [:tymeslot, ~w(--watch)]}
     ] ++
       for(

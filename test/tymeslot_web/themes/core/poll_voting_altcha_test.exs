@@ -1,0 +1,81 @@
+defmodule TymeslotWeb.Themes.Core.PollVotingAltchaTest do
+  @moduledoc """
+  The poll voting page's link request under the ALTCHA provider: the widget
+  posts flat (`altcha`), a solved payload registers the voter, and a refused
+  request resets the widget, since the payload it spent is accepted only once.
+  """
+  use TymeslotWeb.LiveCase, async: false
+
+  @moduletag :polls
+  @moduletag :security
+
+  import Ecto.Query
+  import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
+  import Tymeslot.Factory
+  import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+
+  alias Tymeslot.Polls.PollParticipantSchema
+  alias Tymeslot.Repo
+  alias Tymeslot.Security.Captcha.Altcha
+  alias Tymeslot.Test.AltchaHelpers
+
+  setup %{conn: conn} do
+    setup_config(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
+
+    %{user: user, profile: profile} = seed_booking_account("1", "altcha-host", "Etc/UTC")
+    poll = insert(:poll, user: user, title: "Altcha poll")
+    insert(:poll_time_slot, poll: poll)
+
+    {:ok, view, _html} = live(conn, "/#{profile.username}/poll/#{poll.token}")
+    %{view: view, poll: poll}
+  end
+
+  test "poll form uses the flat altcha name", %{view: view} do
+    assert has_element?(
+             view,
+             "form#poll-register-form div#poll-altcha[phx-update='ignore'][phx-hook='Altcha'] altcha-widget[name='altcha']"
+           )
+
+    refute has_element?(view, "form#poll-register-form[phx-hook]")
+    refute has_element?(view, ".recaptcha-notice")
+  end
+
+  test "a solved payload registers the participant", %{view: view, poll: poll} do
+    register_with_payload(view, "ada@example.com", AltchaHelpers.solved_payload())
+
+    assert participant_count(poll) == 1
+  end
+
+  test "a replayed payload is refused and the widget is reset", %{view: view, poll: poll} do
+    payload = AltchaHelpers.solved_payload()
+    :ok = Altcha.verify(payload)
+
+    html = register_with_payload(view, "ada@example.com", payload)
+
+    assert html =~ "Security verification failed"
+    assert_push_event(view, "captcha:reset", %{})
+    assert participant_count(poll) == 0
+  end
+
+  test "a refused address after a passed check resets the widget", %{view: view, poll: poll} do
+    register_with_payload(view, "not-an-address", AltchaHelpers.solved_payload())
+
+    assert_push_event(view, "captcha:reset", %{})
+    assert participant_count(poll) == 0
+  end
+
+  # The widget writes its hidden input on the client, so the event is sent the
+  # way the browser posts the form.
+  defp register_with_payload(view, email, payload) do
+    render_submit(view, "register_participant", %{
+      "name" => "Ada Lovelace",
+      "email" => email,
+      "altcha" => payload
+    })
+  end
+
+  defp participant_count(poll) do
+    Repo.aggregate(from(p in PollParticipantSchema, where: p.poll_id == ^poll.id), :count)
+  end
+end

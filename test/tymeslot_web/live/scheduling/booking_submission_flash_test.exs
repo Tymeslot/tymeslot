@@ -31,6 +31,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Security.Captcha.Altcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.TestMocks
@@ -294,11 +295,36 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       wait_until(fn -> render(view) =~ "Meeting Confirmed!" end)
       assert Repo.aggregate(MeetingSchema, :count, :id) == 1
     end
+
+    test "a failed ALTCHA booking submit pushes captcha:reset", %{view: view} do
+      payload = AltchaHelpers.solved_payload()
+      :ok = Altcha.verify(payload)
+
+      html = submit_booking(view, "altcha-replay@example.com", payload)
+
+      assert html =~ "Security verification failed"
+      assert_push_event(view, "captcha:reset", %{})
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+    end
+
+    test "a validation error after a passed check pushes captcha:reset", %{view: view} do
+      submit_booking(view, "not-an-address", AltchaHelpers.solved_payload())
+
+      assert_push_event(view, "captcha:reset", %{})
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+    end
+
+    test "a booking that goes through pushes no reset", %{view: view} do
+      submit_booking(view, "altcha-booked@example.com", AltchaHelpers.solved_payload())
+
+      wait_until(fn -> render(view) =~ "Meeting Confirmed!" end)
+      refute_push_event(view, "captcha:reset", %{})
+    end
   end
 
   # Submits the booking form and returns the parent view's markup once the
   # handler's async `{:flash, _}` message has been processed.
-  defp submit_booking(view, email) do
+  defp submit_booking(view, email, altcha_payload \\ nil) do
     params = %{
       "name" => "Retry Booker",
       "email" => email,
@@ -306,9 +332,13 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       "website" => ""
     }
 
+    # The ALTCHA widget writes its hidden input on the client, so the payload
+    # is sent beside the fields the form helper can see.
+    extra = if altcha_payload, do: %{"booking" => %{"altcha" => altcha_payload}}, else: %{}
+
     view
     |> form("form[data-testid='booking-form']", %{"booking" => params})
-    |> render_submit()
+    |> render_submit(extra)
 
     _drain = :sys.get_state(view.pid)
     render(view)

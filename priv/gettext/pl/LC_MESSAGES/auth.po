@@ -197,7 +197,7 @@ msgstr "Hasło jest wymagane"
 msgid "Please enter your email and password."
 msgstr "Podaj adres e-mail i hasło."
 
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Privacy Policy"
 msgstr "Polityka prywatności"
@@ -288,7 +288,7 @@ msgstr "Umawiaj spotkania bez wysiłku. Żadnych utrudnień, pełna kontrola."
 msgid "Success!"
 msgstr "Gotowe!"
 
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Terms of Service"
 msgstr "Regulamin"
@@ -496,7 +496,7 @@ msgstr "Sesja wygasła. Zaloguj się ponownie."
 msgid "I accept the %{terms} and %{privacy_policy}"
 msgstr "Akceptuję %{terms} i %{privacy_policy}"
 
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "This site is protected by reCAPTCHA and the Google %{privacy_policy} and %{terms} apply."
 msgstr "Tę stronę chroni reCAPTCHA – obowiązują %{privacy_policy} i %{terms} Google."
@@ -799,3 +799,38 @@ msgid_plural "Welcome back. Your account has been restored, but %{names} need re
 msgstr[0] "Witaj z powrotem. Konto zostało przywrócone, ale integracja %{names} wymaga ponownego połączenia. Dopóki nie połączysz jej ponownie, strona rezerwacji może nie oferować terminów ani przyjmować rezerwacji."
 msgstr[1] "Witaj z powrotem. Konto zostało przywrócone, ale integracje %{names} wymagają ponownego połączenia. Dopóki nie połączysz ich ponownie, strona rezerwacji może nie oferować terminów ani przyjmować rezerwacji."
 msgstr[2] "Witaj z powrotem. Konto zostało przywrócone, ale integracje %{names} wymagają ponownego połączenia. Dopóki nie połączysz ich ponownie, strona rezerwacji może nie oferować terminów ani przyjmować rezerwacji."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "I'm not a robot"
+msgstr "Nie jestem robotem"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification expired. Try again."
+msgstr "Weryfikacja wygasła. Spróbuj ponownie."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification failed. Try again later."
+msgstr "Weryfikacja nie powiodła się. Spróbuj ponownie później."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification required!"
+msgstr "Wymagana weryfikacja!"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verified"
+msgstr "Zweryfikowano"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verifying..."
+msgstr "Weryfikacja..."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verifying... please wait."
+msgstr "Weryfikacja... proszę czekać."

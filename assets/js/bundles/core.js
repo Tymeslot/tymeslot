@@ -16,6 +16,7 @@ import { PageReload, VideoHoverPreview, ModalFocusTrap, SidebarEscape } from "..
 import { Flash, ConnectionStatus, AutoFocus, ScrollReset, CopyOnClick, scrollPageToTop, shouldScrollToTopOnNavigate } from "../utility_hooks"
 import { ClipboardCopy } from "../clipboard_hook"
 import { RecaptchaV3Hook } from "../hooks/recaptcha_v3_hook"
+import { AltchaHook } from "../hooks/altcha_hook"
 import { EmailLogoUpload } from "../hooks/email_logo_upload"
 import { CustomColourPicker } from "../hooks/custom_colour_picker"
 import { AutoUpload } from "../hooks/auto_upload"
@@ -72,6 +73,8 @@ const CoreHooks = {
   // (auth signup, public booking, contact forms), so registering it globally is
   // free on pages without such a form.
   RecaptchaV3: RecaptchaV3Hook,
+  // ALTCHA: on the wrapper around the widget, loading it on first use
+  Altcha: AltchaHook,
 
   // Analytics (view-on-mount beacon; click tracking is delegated, not a hook)
   AnalyticsView,

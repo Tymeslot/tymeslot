@@ -81,7 +81,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
              )
   end
 
-  test "with reCAPTCHA on, carries the hook, the token input and the notice" do
+  test "reCAPTCHA booking form is unchanged" do
     enable_recaptcha()
     doc = Floki.parse_document!(render_form())
 
@@ -105,6 +105,58 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
     doc = Floki.parse_document!(render_form())
 
     assert Floki.find(doc, "form#booking-form[phx-hook]") == []
+    assert Floki.find(doc, "[name='booking[g-recaptcha-response]']") == []
+    assert Floki.find(doc, ".recaptcha-notice") == []
+  end
+
+  test "ALTCHA booking form renders the widget and no Google notice" do
+    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
+    doc = Floki.parse_document!(render_form())
+
+    assert [wrapper] =
+             Floki.find(
+               doc,
+               "form#booking-form div#booking-altcha[phx-update='ignore'][phx-hook='Altcha']"
+             )
+
+    assert Floki.attribute(wrapper, "data-altcha-src") == ["/assets/altcha.js"]
+    assert [strings] = Floki.attribute(wrapper, "data-altcha-strings")
+    assert %{"label" => _label, "verified" => _verified} = Jason.decode!(strings)
+
+    assert [widget] = Floki.find(wrapper, "altcha-widget[name='booking[altcha]']")
+    assert Floki.attribute(widget, "challenge") == ["/altcha/challenge"]
+    assert Floki.attribute(widget, "auto") == ["onfocus"]
+
+    assert Floki.find(doc, "form#booking-form[phx-hook]") == []
+    assert Floki.find(doc, ".recaptcha-notice") == []
+    assert Floki.find(doc, "[data-site-key]") == []
+    assert Floki.find(doc, "[name='booking[g-recaptcha-response]']") == []
+  end
+
+  test "the ALTCHA widget speaks the page's language" do
+    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
+
+    doc =
+      Gettext.with_locale(TymeslotWeb.Gettext, "de", fn ->
+        Floki.parse_document!(render_form())
+      end)
+
+    assert Floki.attribute(Floki.find(doc, "altcha-widget"), "language") == ["de"]
+
+    assert [strings] =
+             doc |> Floki.find("#booking-altcha") |> Floki.attribute("data-altcha-strings")
+
+    assert Jason.decode!(strings)["verified"] == "Verifiziert"
+  end
+
+  test "no provider renders neither" do
+    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "none")
+    System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
+    System.put_env("RECAPTCHA_SECRET_KEY", "test_secret_key")
+    doc = Floki.parse_document!(render_form())
+
+    assert Floki.find(doc, "altcha-widget") == []
+    assert Floki.find(doc, "[phx-hook]") == []
     assert Floki.find(doc, "[name='booking[g-recaptcha-response]']") == []
     assert Floki.find(doc, ".recaptcha-notice") == []
   end

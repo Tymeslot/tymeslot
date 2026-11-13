@@ -1,0 +1,194 @@
+/**
+ * Phoenix LiveView hook for the ALTCHA proof-of-work widget.
+ *
+ * Mounted on the wrapper `SecurityFields.captcha_field/1` renders around the
+ * widget (`phx-update="ignore"`, so LiveView never patches the widget's own
+ * markup or its hidden payload input). It acts on the closest `<form>`.
+ *
+ * The widget script (`data-altcha-src`, built from js/altcha.js) is not fetched
+ * until the visitor first focuses or types in the form (or mounts the hook with
+ * a field of the form already focused), and is inserted once
+ * per page however many forms carry the hook. Once it has loaded the widget
+ * starts verifying straight away, since the visitor is already in the form.
+ *
+ * A submit made before the widget reports `verified` is held back (see
+ * held_submit.js) and sent again once it does. It is released anyway on a
+ * widget `error`, after PENDING_SUBMIT_TIMEOUT_MS, or when the script fails to
+ * load (CSP, an extension): the form then posts without a payload and the
+ * server answers with its "verification unavailable" message rather than the
+ * page hanging.
+ *
+ * Each payload is accepted once. The server pushes `captcha:reset` after a
+ * submit that spent one without completing (a validation error, a taken slot),
+ * and the hook resets the widget, so the corrected submit carries a new one.
+ *
+ * Widget interface used (altcha 3.5.0, vendor/altcha/altcha.js; the element's
+ * attributes are auto, challenge, configuration, display, form, language,
+ * name, theme, type and workers):
+ *   - attributes `challenge`, `name`, `auto="onfocus"`, `language` (the page
+ *     locale) and `configuration` (JSON: `hideLogo`, `hideFooter`), rendered
+ *     by the server;
+ *   - methods `verify()`, `reset()` and `getState()`;
+ *   - the `statechange` event, `detail.state` one of unverified, verifying,
+ *     verified, expired, error (and code for code challenges, unused here);
+ *   - the global `$altcha.i18n` store: v3 has no `strings` attribute, so the
+ *     wrapper's `data-altcha-strings` (the server's translations) is set as the
+ *     strings for the widget's `language`, over the built-in English.
+ */
+
+import { HeldSubmit } from './held_submit';
+
+// Upper bound on how long a submit made before verification is held back.
+const PENDING_SUBMIT_TIMEOUT_MS = 15 * 1000;
+
+// One script per page, however many forms ask for it.
+let scriptLoad = null;
+
+function loadAltchaScript(src) {
+  if (!scriptLoad) {
+    scriptLoad = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+
+      const nonce = document.querySelector('meta[name="csp-nonce"]')?.content;
+      if (nonce) {
+        script.nonce = nonce;
+        script.setAttribute('nonce', nonce);
+      }
+
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('ALTCHA script failed to load'));
+      document.head.appendChild(script);
+    }).then(() => customElements.whenDefined('altcha-widget'));
+  }
+
+  return scriptLoad;
+}
+
+// For tests: forget the page's script so each test starts from a fresh page.
+export function resetAltchaScriptForTests() {
+  scriptLoad = null;
+}
+
+export const AltchaHook = {
+  mounted() {
+    this.form = this.el.closest('form');
+    this.widget = this.el.querySelector('altcha-widget');
+    this.state = 'unverified';
+    this.unavailable = false;
+    this.loading = null;
+
+    if (!this.form || !this.widget) return;
+
+    this.heldSubmit = new HeldSubmit(this.form, {
+      timeoutMs: PENDING_SUBMIT_TIMEOUT_MS,
+      onTimeout: () => {
+        console.warn('ALTCHA did not verify within 15 seconds; submitting without it');
+        this.heldSubmit.release();
+      }
+    });
+
+    this.handleInteraction = () => this.load();
+    this.handleSubmit = (event) => this.onSubmit(event);
+    this.handleStateChange = (event) => this.onStateChange(event.detail?.state);
+
+    this.form.addEventListener('focusin', this.handleInteraction);
+    this.form.addEventListener('input', this.handleInteraction);
+    this.form.addEventListener('submit', this.handleSubmit);
+    this.widget.addEventListener('statechange', this.handleStateChange);
+
+    this.handleEvent('captcha:reset', () => this.reset());
+
+    // A field focused before the hook mounted (autofocus, or a step that
+    // mounts with the caret already in it) sent its focusin too early.
+    if (this.form.contains(document.activeElement)) this.load();
+  },
+
+  destroyed() {
+    if (!this.heldSubmit) return;
+
+    this.heldSubmit.cancel();
+    this.form.removeEventListener('focusin', this.handleInteraction);
+    this.form.removeEventListener('input', this.handleInteraction);
+    this.form.removeEventListener('submit', this.handleSubmit);
+    this.widget.removeEventListener('statechange', this.handleStateChange);
+  },
+
+  // Resolves true once the widget is defined, false when the script failed.
+  load() {
+    if (!this.loading) {
+      this.loading = loadAltchaScript(this.el.dataset.altchaSrc).then(
+        () => {
+          this.applyStrings();
+          this.startVerification();
+          return true;
+        },
+        (error) => {
+          console.error('Failed to load the ALTCHA widget (blocked by CSP, network, or extension).', error);
+          this.unavailable = true;
+          this.heldSubmit.release();
+          return false;
+        }
+      );
+    }
+
+    return this.loading;
+  },
+
+  onSubmit(event) {
+    // Our own re-dispatch of a held submit: let LiveView have it.
+    if (this.heldSubmit.resubmitting) return;
+    // Verified, or the widget cannot run here: the server decides.
+    if (this.state === 'verified' || this.unavailable) return;
+
+    if (!this.heldSubmit.hold(event)) return;
+
+    if (this.loading) {
+      this.loading.then((loaded) => loaded && this.startVerification());
+    } else {
+      this.load();
+    }
+  },
+
+  onStateChange(state) {
+    if (!state) return;
+    this.state = state;
+
+    if (state === 'verified' || state === 'error') {
+      this.heldSubmit.release();
+    } else if (state === 'expired' && this.heldSubmit.active) {
+      this.startVerification();
+    }
+  },
+
+  // Starts the proof of work unless it is running or done.
+  startVerification() {
+    const state = this.widget.getState ? this.widget.getState() : this.state;
+    if (state === 'verifying' || state === 'verified') return;
+
+    Promise.resolve(this.widget.verify()).catch((error) => {
+      console.error('ALTCHA verification error:', error);
+    });
+  },
+
+  // The server spent this payload without completing the submit.
+  reset() {
+    this.state = 'unverified';
+    if (typeof this.widget.reset === 'function') this.widget.reset();
+  },
+
+  applyStrings() {
+    const language = this.widget.getAttribute('language');
+    const i18n = globalThis.$altcha?.i18n;
+    if (!language || !i18n) return;
+
+    let strings;
+    try {
+      strings = JSON.parse(this.el.dataset.altchaStrings || '{}');
+    } catch {
+      return;
+    }
+
+    i18n.set(language, { ...(i18n.get('en') || {}), ...strings });
+  }
+};

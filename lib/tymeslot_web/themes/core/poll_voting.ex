@@ -48,6 +48,7 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
   alias TymeslotWeb.Live.Shared.PollDeadlineTimer
   alias TymeslotWeb.Live.Shared.RateLimit
   alias TymeslotWeb.Themes.Shared.PollVotingComponents
+  alias TymeslotWeb.Themes.Shared.SecurityFields
 
   @type socket :: Phoenix.LiveView.Socket.t()
 
@@ -169,13 +170,22 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
     end
   end
 
+  # A refused request leaves the form up; it may have spent the ALTCHA
+  # payload, which is accepted once, so the widget starts again.
   defp register_participant(socket, params) do
     with_poll_limit(socket, :poll_register, fn socket ->
-      case verify_captcha(socket, params) do
-        :ok -> do_register(socket, params)
-        {:error, message} -> {:noreply, put_flash(socket, :error, message)}
+      case attempt_registration(socket, params) do
+        {:ok, socket} -> {:noreply, socket}
+        {:error, socket} -> {:noreply, SecurityFields.push_captcha_reset(socket, :booking)}
       end
     end)
+  end
+
+  defp attempt_registration(socket, params) do
+    case verify_captcha(socket, params) do
+      :ok -> do_register(socket, params)
+      {:error, message} -> {:error, put_flash(socket, :error, message)}
+    end
   end
 
   # Registration is unauthenticated and writes a row plus an addressable email,
@@ -216,10 +226,10 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
 
     case Voting.request_link(socket.assigns.poll, attrs) do
       {:ok, outcome} ->
-        {:noreply, assign(socket, link_request: outcome)}
+        {:ok, assign(socket, link_request: outcome)}
 
       {:error, %Ecto.Changeset{} = changeset} ->
-        {:noreply,
+        {:error,
          show_field_errors(
            socket,
            changeset,
@@ -227,7 +237,7 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
          )}
 
       {:error, reason} ->
-        {:noreply, flash_after_reload(socket, reason, &register_error_message/1)}
+        {:error, flash_after_reload(socket, reason, &register_error_message/1)}
     end
   end
 

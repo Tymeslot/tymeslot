@@ -27,6 +27,7 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
   alias Tymeslot.Auth
   alias TymeslotWeb.AuthLive.{SecurityHelper, StateHelper}
   alias TymeslotWeb.Helpers.ClientIP
+  alias TymeslotWeb.Themes.Shared.SecurityFields
 
   @typedoc "A LiveView `handle_event/3` return value."
   @type reply :: {:noreply, Phoenix.LiveView.Socket.t()}
@@ -54,7 +55,7 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
 
   @doc """
   Submits the signup form once CSRF passes. The anti-abuse gate (honeypot,
-  rate limit, reCAPTCHA) runs in the domain, as part of registering.
+  rate limit, bot check) runs in the domain, as part of registering.
   """
   @spec submit(map(), Phoenix.LiveView.Socket.t()) :: reply()
   def submit(%{"user" => user_params} = params, socket) do
@@ -79,11 +80,19 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
         pretend_registered(socket, message, user_params)
 
       {:error, :input, errors} when is_map(errors) ->
-        {:noreply, SecurityHelper.set_errors(socket, errors)}
+        {:noreply, refuse(socket, errors)}
 
       {:error, _reason, message} ->
-        {:noreply, SecurityHelper.set_errors(socket, %{general: message})}
+        {:noreply, refuse(socket, %{general: message})}
     end
+  end
+
+  # The form stays up with the errors. The submit may have spent its ALTCHA
+  # payload, which is accepted once, so the widget starts again.
+  defp refuse(socket, errors) do
+    socket
+    |> SecurityHelper.set_errors(errors)
+    |> SecurityFields.push_captcha_reset(:signup)
   end
 
   # A new account and a taken address are answered identically; only the

@@ -1,0 +1,31 @@
+/* ==========================================================================
+   ALTCHA widget (Shared.SecurityFields.captcha_field/1) on the app's own
+   pages: signup today. The booking themes do not load app.css; they import
+   the widget's stylesheet in scheduling/shared/entry.css and take its colours
+   from each theme's tokens in shared/components/booking-fields.css.
+
+   The vendored stylesheet (vendor/altcha/altcha.css) defines the widget's
+   --altcha-* custom properties on :root. They are set again here on the
+   wrapper, so the widget inherits the design tokens instead.
+   ========================================================================== */
+
+@import "../vendor/altcha/altcha.css";
+
+.altcha-field {
+  display: block;
+  margin-top: var(--spacing-4);
+
+  --altcha-max-width: 100%;
+  --altcha-border-radius: var(--radius-lg);
+  --altcha-color-base: var(--color-neutral-50);
+  --altcha-color-base-content: var(--color-neutral-700);
+  --altcha-border-color: var(--color-neutral-300);
+  --altcha-color-neutral: var(--color-neutral-300);
+  --altcha-color-neutral-content: var(--color-neutral-500);
+  --altcha-checkbox-border-color: var(--color-neutral-300);
+  --altcha-checkbox-outline-color: var(--color-primary-500);
+  --altcha-color-primary: var(--color-primary-500);
+  --altcha-color-success: var(--color-success);
+  --altcha-color-error: var(--color-error);
+  --altcha-spinner-color: var(--color-primary-500);
+}

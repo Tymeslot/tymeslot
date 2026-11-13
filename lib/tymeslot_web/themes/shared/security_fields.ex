@@ -1,6 +1,20 @@
 defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   @moduledoc """
-  Shared reCAPTCHA field components for booking forms.
+  The bot-check markup of the public forms (booking, poll registration,
+  signup), for whichever provider `Tymeslot.Security.Captcha` runs.
+
+  A form renders `captcha_field/1` inside itself, `captcha_notice/1` where its
+  notice belongs, and spreads `captcha_form_attrs/3` on the `<form>`; none of
+  them names a provider:
+
+    * reCAPTCHA: a hidden `g-recaptcha-response` input, the `RecaptchaV3`
+      hook's attributes on the form, and Google's privacy notice;
+    * ALTCHA: the `<altcha-widget>` inside a wrapper carrying the `Altcha` hook
+      (`assets/js/hooks/altcha_hook.js`), nothing on the form, no notice;
+    * none, or the form's check switched off: nothing at all.
+
+  After a submit that spent an ALTCHA payload without completing, the form's
+  handler calls `push_captcha_reset/2`: each payload is accepted once.
 
   The honeypot these forms also carry is
   `TymeslotWeb.Components.CoreComponents.Forms.honeypot_field/1`, shared with every
@@ -9,49 +23,190 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
+  use TymeslotWeb, :verified_routes
+
+  import TymeslotWeb.Components.CoreComponents.TranslatedLink, only: [link_html: 2]
+
+  alias Phoenix.LiveView
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
+  alias Tymeslot.Security.Captcha
+
+  @typedoc "A form with a bot check of its own (`Captcha.form/0`, less `:contact`)."
+  @type form :: :booking | :signup
+
+  # The widget's own logo and its English "Protected by ALTCHA" footer stay
+  # off: neither is translatable, and the label already says what it does.
+  @altcha_configuration Jason.encode!(%{hideLogo: true, hideFooter: true})
 
   @doc """
-  Renders only the hidden reCAPTCHA token input (no notice).
+  The provider's token field for `form`, or nothing when no check runs there.
 
-  Use this inside the booking `<.form>` when the privacy notice needs to be
-  positioned separately (e.g. below a sibling field). Pair with
-  `recaptcha_notice_block/1`.
+  `param_root` nests the field (`booking[altcha]`); `nil` posts it flat
+  (`altcha`), as the poll form does. `id_prefix` must be unique on the page:
+  the ALTCHA wrapper is `phx-update="ignore"` and needs a stable id.
   """
+  attr :form, :atom, required: true, values: [:booking, :signup]
   attr :id_prefix, :string, required: true
-  attr :param_root, :string, required: true
+  attr :param_root, :string, default: nil
 
-  @spec recaptcha_token_field(map()) :: Phoenix.LiveView.Rendered.t()
-  def recaptcha_token_field(assigns) do
+  @spec captcha_field(map()) :: Phoenix.LiveView.Rendered.t()
+  def captcha_field(assigns) do
+    assigns = assign(assigns, :provider, active_provider(assigns.form))
+
     ~H"""
     <input
-      :if={RecaptchaHelpers.booking_active?()}
+      :if={@provider == :recaptcha}
       type="hidden"
-      name={"#{@param_root}[g-recaptcha-response]"}
-      id={"#{@id_prefix}-g-recaptcha-response"}
+      name={field_name(@param_root, "g-recaptcha-response")}
+      id={recaptcha_input_id(@id_prefix, @param_root)}
       value=""
     />
+    <div
+      :if={@provider == :altcha}
+      id={"#{@id_prefix}-altcha"}
+      class="altcha-field"
+      phx-update="ignore"
+      phx-hook="Altcha"
+      data-altcha-src={~p"/assets/altcha.js"}
+      data-altcha-strings={altcha_strings(@form)}
+    >
+      <altcha-widget
+        challenge={~p"/altcha/challenge"}
+        name={field_name(@param_root, "altcha")}
+        auto="onfocus"
+        language={Gettext.get_locale(TymeslotWeb.Gettext)}
+        configuration={altcha_configuration()}
+      >
+      </altcha-widget>
+    </div>
     """
   end
 
   @doc """
-  Renders only the reCAPTCHA privacy notice (no hidden input).
-
-  Position this wherever the notice should appear in the layout; the token
-  input from `recaptcha_token_field/1` must still live inside the form.
-  Its inks are each theme's, through the `--recaptcha-notice-*` tokens
-  (`shared/components/booking-fields.css`).
+  The attributes the `<form>` carries for its check: the `RecaptchaV3` hook's
+  under reCAPTCHA (`action` is the reCAPTCHA action the verifier expects,
+  `param_root` where the hook finds the token input), `%{}` otherwise.
   """
-  @spec recaptcha_notice_block(map()) :: Phoenix.LiveView.Rendered.t()
-  def recaptcha_notice_block(assigns) do
+  @spec captcha_form_attrs(form(), String.t(), String.t()) :: map()
+  def captcha_form_attrs(form, action, param_root) do
+    if active_provider(form) == :recaptcha do
+      %{
+        :"data-site-key" => RecaptchaHelpers.site_key(),
+        :"data-recaptcha-action" => action,
+        :"data-recaptcha-event" => submit_event(form),
+        :"data-recaptcha-param-root" => param_root,
+        :"data-recaptcha-require-token" => "true",
+        :"phx-hook" => "RecaptchaV3"
+      }
+    else
+      %{}
+    end
+  end
+
+  @doc """
+  The notice the provider requires beside the form: Google's privacy notice
+  under reCAPTCHA, nothing for ALTCHA or when no check runs.
+
+  The booking pages' notice takes each theme's inks, through the
+  `--recaptcha-notice-*` tokens (`shared/components/booking-fields.css`).
+  """
+  attr :form, :atom, required: true, values: [:booking, :signup]
+
+  @spec captcha_notice(map()) :: Phoenix.LiveView.Rendered.t()
+  def captcha_notice(%{form: :signup} = assigns) do
     ~H"""
     <div
-      :if={RecaptchaHelpers.booking_active?()}
+      :if={active_provider(:signup) == :recaptcha}
+      class="text-xs text-tymeslot-500 text-center mt-3"
+    >
+      {Phoenix.HTML.raw(signup_recaptcha_notice())}
+    </div>
+    """
+  end
+
+  def captcha_notice(assigns) do
+    ~H"""
+    <div
+      :if={active_provider(@form) == :recaptcha}
       class="recaptcha-notice text-xs text-center"
     >
       {Phoenix.HTML.raw(recaptcha_notice())}
     </div>
     """
+  end
+
+  @doc """
+  Tells the form's ALTCHA widget to start again, after a submit that spent
+  its payload without completing. Leaves the socket as it is otherwise.
+  """
+  @spec push_captcha_reset(LiveView.Socket.t(), form()) :: LiveView.Socket.t()
+  def push_captcha_reset(socket, form) do
+    if active_provider(form) == :altcha,
+      do: LiveView.push_event(socket, "captcha:reset", %{}),
+      else: socket
+  end
+
+  defp active_provider(form) do
+    if Captcha.active?(form), do: Captcha.provider(), else: :none
+  end
+
+  defp field_name(nil, field), do: field
+  defp field_name(param_root, field), do: "#{param_root}[#{field}]"
+
+  # The RecaptchaV3 hook finds a flat token input by this id.
+  defp recaptcha_input_id(_id_prefix, nil), do: "g-recaptcha-response"
+  defp recaptcha_input_id(id_prefix, _param_root), do: "#{id_prefix}-g-recaptcha-response"
+
+  defp submit_event(:signup), do: "submit_signup"
+  defp submit_event(_form), do: "submit"
+
+  defp altcha_configuration, do: @altcha_configuration
+
+  # Every line the widget can show for a proof-of-work check, in the page's
+  # language (the code-challenge strings never appear: the server issues none).
+  defp altcha_strings(:signup) do
+    Jason.encode!(%{
+      label: dgettext("auth", "I'm not a robot"),
+      verifying: dgettext("auth", "Verifying..."),
+      verified: dgettext("auth", "Verified"),
+      error: dgettext("auth", "Verification failed. Try again later."),
+      expired: dgettext("auth", "Verification expired. Try again."),
+      waitAlert: dgettext("auth", "Verifying... please wait."),
+      verificationRequired: dgettext("auth", "Verification required!")
+    })
+  end
+
+  defp altcha_strings(_booking_or_poll) do
+    Jason.encode!(%{
+      label: dgettext("booking", "I'm not a robot"),
+      verifying: dgettext("booking", "Verifying..."),
+      verified: dgettext("booking", "Verified"),
+      error: dgettext("booking", "Verification failed. Try again later."),
+      expired: dgettext("booking", "Verification expired. Try again."),
+      waitAlert: dgettext("booking", "Verifying... please wait."),
+      verificationRequired: dgettext("booking", "Verification required!")
+    })
+  end
+
+  defp signup_recaptcha_notice do
+    dgettext(
+      "auth",
+      "This site is protected by reCAPTCHA and the Google %{privacy_policy} and %{terms} apply.",
+      privacy_policy:
+        link_html(dgettext("auth", "Privacy Policy"),
+          href: "https://policies.google.com/privacy",
+          target: "_blank",
+          rel: "noopener noreferrer",
+          class: "text-turquoise-600 underline hover:text-turquoise-700"
+        ),
+      terms:
+        link_html(dgettext("auth", "Terms of Service"),
+          href: "https://policies.google.com/terms",
+          target: "_blank",
+          rel: "noopener noreferrer",
+          class: "text-turquoise-600 underline hover:text-turquoise-700"
+        )
+    )
   end
 
   defp recaptcha_notice do
@@ -69,34 +224,5 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
       privacy_link: privacy_link,
       terms_link: terms_link
     )
-  end
-
-  @doc """
-  Returns map of reCAPTCHA data attributes for form element if active.
-
-  Use this on the form tag to enable reCAPTCHA v3 via the RecaptchaV3 hook.
-
-  ## Example
-
-      <.form
-        for={@form}
-        phx-submit="submit"
-        {recaptcha_form_attrs("booking_form", "booking")}
-      >
-  """
-  @spec recaptcha_form_attrs(String.t(), String.t()) :: map()
-  def recaptcha_form_attrs(action, param_root) do
-    if RecaptchaHelpers.booking_active?() do
-      %{
-        :"data-site-key" => RecaptchaHelpers.site_key(),
-        :"data-recaptcha-action" => action,
-        :"data-recaptcha-event" => "submit",
-        :"data-recaptcha-param-root" => param_root,
-        :"data-recaptcha-require-token" => "true",
-        :"phx-hook" => "RecaptchaV3"
-      }
-    else
-      %{}
-    end
   end
 end

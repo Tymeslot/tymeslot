@@ -230,7 +230,13 @@ defmodule Tymeslot.MixProject do
       "assets.build":
         ["tailwind tymeslot"] ++
           Enum.map(theme_stylesheets(), &"tailwind #{&1}") ++
-          ["esbuild tymeslot", "esbuild bundles", "esbuild embed", "esbuild iframe_embed"],
+          [
+            "esbuild tymeslot",
+            "esbuild bundles",
+            "esbuild embed",
+            "esbuild iframe_embed",
+            "esbuild altcha"
+          ],
       # The minified build on its own, without digesting. Split out of
       # `assets.deploy` so that a project consuming this one as a path
       # dependency can build these assets and then digest them from its own
@@ -245,7 +251,8 @@ defmodule Tymeslot.MixProject do
             "esbuild tymeslot --minify",
             "esbuild bundles --minify",
             "esbuild embed --minify",
-            "esbuild iframe_embed --minify"
+            "esbuild iframe_embed --minify",
+            "esbuild altcha --minify"
           ],
       "assets.deploy": ["assets.minify", "phx.digest"]
     ]
