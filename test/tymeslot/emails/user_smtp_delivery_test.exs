@@ -290,8 +290,16 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
       host: "smtp.example.com",
       port: 587,
       security: :starttls,
-      username_encrypted: Encryption.encrypt("smtp-user-#{user.id}"),
-      password_encrypted: Encryption.encrypt("smtp-password-secret"),
+      username_encrypted:
+        Encryption.encrypt(
+          "smtp-user-#{user.id}",
+          SendingIdentitySchema.credential_context(user.id, :username)
+        ),
+      password_encrypted:
+        Encryption.encrypt(
+          "smtp-password-secret",
+          SendingIdentitySchema.credential_context(user.id, :password)
+        ),
       from_address: "bookings@example.com",
       from_name: "Custom booking sender",
       enabled: true,

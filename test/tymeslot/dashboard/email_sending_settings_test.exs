@@ -85,8 +85,16 @@ defmodule Tymeslot.Dashboard.EmailSendingSettingsTest do
       host: "smtp.example.com",
       port: 587,
       security: :starttls,
-      username_encrypted: Encryption.encrypt("smtp-owner"),
-      password_encrypted: Encryption.encrypt("smtp-password"),
+      username_encrypted:
+        Encryption.encrypt(
+          "smtp-owner",
+          SendingIdentitySchema.credential_context(user.id, :username)
+        ),
+      password_encrypted:
+        Encryption.encrypt(
+          "smtp-password",
+          SendingIdentitySchema.credential_context(user.id, :password)
+        ),
       from_address: from_address,
       from_name: "Booking team"
     })

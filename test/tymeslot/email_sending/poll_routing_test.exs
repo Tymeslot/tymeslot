@@ -291,8 +291,16 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
       host: "smtp.example.com",
       port: 587,
       security: :starttls,
-      username_encrypted: Encryption.encrypt("smtp-login"),
-      password_encrypted: Encryption.encrypt("smtp-password"),
+      username_encrypted:
+        Encryption.encrypt(
+          "smtp-login",
+          SendingIdentitySchema.credential_context(owner.id, :username)
+        ),
+      password_encrypted:
+        Encryption.encrypt(
+          "smtp-password",
+          SendingIdentitySchema.credential_context(owner.id, :password)
+        ),
       from_address: address,
       from_name: "Poll brand",
       enabled: true,

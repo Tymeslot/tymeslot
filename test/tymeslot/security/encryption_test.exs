@@ -3,6 +3,7 @@ defmodule Tymeslot.Security.EncryptionTest do
   @moduletag :security
 
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Security.Encryption.Keyring
   alias Tymeslot.Test.LegacyCiphertext
 
   describe "encrypt/1 and decrypt/1" do
@@ -186,6 +187,61 @@ defmodule Tymeslot.Security.EncryptionTest do
       assert is_binary(collision), "expected at least one leading-byte collision in the sample"
       assert Encryption.decrypt(collision) == "collide"
       refute Encryption.current?(collision)
+    end
+  end
+
+  describe "context binding" do
+    test "a context value decrypts only under the same context" do
+      ciphertext = Encryption.encrypt("smtp-secret", "user_sending_identities:password:1")
+
+      assert Encryption.decrypt_with_status(ciphertext, "user_sending_identities:password:1") ==
+               {:ok, "smtp-secret"}
+
+      assert Encryption.current?(ciphertext, "user_sending_identities:password:1")
+      assert Encryption.key_version(ciphertext, "user_sending_identities:password:1") == {:ok, 1}
+    end
+
+    test "context decryption fails for a different context" do
+      ciphertext = Encryption.encrypt("smtp-secret", "user_sending_identities:password:1")
+
+      for other <- ["user_sending_identities:password:2", "user_sending_identities:username:1"] do
+        assert Encryption.decrypt_with_status(ciphertext, other) ==
+                 {:error, :requires_reencryption}
+
+        refute Encryption.current?(ciphertext, other)
+      end
+
+      assert Encryption.decrypt_with_status(ciphertext) == {:error, :requires_reencryption}
+    end
+
+    test "an unbound value does not open under a context" do
+      ciphertext = Encryption.encrypt("token")
+
+      assert Encryption.decrypt_with_status(ciphertext, "user_sending_identities:password:1") ==
+               {:error, :requires_reencryption}
+    end
+
+    test "arity-1 values still decrypt" do
+      # Built by hand with the associated data every stored credential was
+      # written with, so a change to the unbound AAD fails here.
+      key = Map.fetch!(Keyring.build!().keys, 1)
+      nonce = :crypto.strong_rand_bytes(12)
+
+      {ciphertext, tag} =
+        :crypto.crypto_one_time_aead(
+          :aes_256_gcm,
+          key,
+          nonce,
+          "stored-token",
+          "Tymeslot.Encryption",
+          true
+        )
+
+      stored = <<1>> <> nonce <> tag <> ciphertext
+
+      assert Encryption.decrypt_with_status(stored) == {:ok, "stored-token"}
+      assert Encryption.decrypt(stored) == "stored-token"
+      assert Encryption.decrypt_with_status(LegacyCiphertext.encrypt("legacy")) == {:ok, "legacy"}
     end
   end
 end

@@ -16,6 +16,7 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
   @type t :: %__MODULE__{}
   @fields [:host, :port, :security, :username, :password, :from_address, :from_name]
   @credentials [:username_encrypted, :password_encrypted]
+  @credential_fields [username: :username_encrypted, password: :password_encrypted]
   @controls ~r/[\x00-\x1f\x7f]/u
 
   schema "user_sending_identities" do
@@ -64,26 +65,68 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
     |> foreign_key_constraint(:user_id)
   end
 
-  @doc "Encrypts valid credential changes immediately before persistence."
+  @doc """
+  Encrypts valid credential changes immediately before persistence, each
+  bound to its owner and field (`credential_context/2`).
+  """
   @spec encrypt_credentials(Ecto.Changeset.t()) :: Ecto.Changeset.t()
   def encrypt_credentials(%Ecto.Changeset{valid?: true} = changeset) do
-    Enum.reduce([username: :username_encrypted, password: :password_encrypted], changeset, fn
-      {plain, encrypted}, acc ->
-        case fetch_change(acc, plain) do
-          {:ok, value} ->
-            acc |> put_change(encrypted, Encryption.encrypt(value)) |> delete_change(plain)
+    user_id = get_field(changeset, :user_id)
 
-          :error ->
-            acc
-        end
+    Enum.reduce(@credential_fields, changeset, fn {plain, encrypted}, acc ->
+      case fetch_change(acc, plain) do
+        {:ok, value} ->
+          ciphertext = Encryption.encrypt(value, credential_context(user_id, plain))
+          acc |> put_change(encrypted, ciphertext) |> delete_change(plain)
+
+        :error ->
+          acc
+      end
     end)
   end
 
   def encrypt_credentials(changeset), do: changeset
 
+  @doc """
+  Decrypts a stored credential (`:username` or `:password`) under its owner's
+  context. A ciphertext moved from another user's row or the other column
+  reports `{:error, :requires_reencryption}`.
+  """
+  @spec decrypt_credential(t(), :username | :password) ::
+          {:ok, binary() | nil} | {:error, :requires_reencryption}
+  def decrypt_credential(%__MODULE__{user_id: user_id} = settings, field) do
+    encrypted = Keyword.fetch!(@credential_fields, field)
+
+    Encryption.decrypt_with_status(
+      Map.fetch!(settings, encrypted),
+      credential_context(user_id, field)
+    )
+  end
+
+  @doc """
+  The encryption context binding a credential to its owner and field. Bound
+  to the user rather than the row, which has no id yet when a new identity's
+  credentials are encrypted; a user owns one identity.
+  """
+  @spec credential_context(pos_integer(), :username | :password) :: String.t()
+  def credential_context(user_id, field)
+      when is_integer(user_id) and user_id > 0 and field in [:username, :password],
+      do: "user_sending_identities:#{field}:#{user_id}"
+
   @doc "The ciphertext columns included in the credential rotation sweep."
   @spec encrypted_credential_fields() :: [atom()]
   def encrypted_credential_fields, do: @credentials
+
+  @doc """
+  The ciphertext columns as the rotation sweep reads them: each with the row
+  field and function computing its context.
+  """
+  @spec encrypted_storage_columns() :: [Tymeslot.Security.EncryptedStorage.column()]
+  def encrypted_storage_columns do
+    for {plain, encrypted} <- @credential_fields do
+      {encrypted, {[:user_id], &credential_context(&1.user_id, plain)}}
+    end
+  end
 
   # Credentials belong to the server they were entered for. A host or port
   # change drops the stored ciphertexts so the new server only ever receives

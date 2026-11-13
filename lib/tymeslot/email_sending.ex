@@ -28,7 +28,6 @@ defmodule Tymeslot.EmailSending do
   }
 
   alias Tymeslot.Features
-  alias Tymeslot.Security.Encryption
   alias Tymeslot.Security.RateLimiter
 
   @type result :: {:ok, Settings.t()} | {:error, term()}
@@ -293,8 +292,7 @@ defmodule Tymeslot.EmailSending do
   @doc "The SMTP ciphertext columns included in key rotation and key reports."
   @spec encrypted_storage() :: Tymeslot.Security.EncryptedStorage.table()
   def encrypted_storage do
-    {SendingIdentitySchema.__schema__(:source),
-     SendingIdentitySchema.encrypted_credential_fields()}
+    {SendingIdentitySchema.__schema__(:source), SendingIdentitySchema.encrypted_storage_columns()}
   end
 
   defp owner_id(%UserSchema{id: id}) when is_integer(id) and id > 0 and id <= @max_id,
@@ -376,8 +374,8 @@ defmodule Tymeslot.EmailSending do
   end
 
   defp transport_credentials(candidate) do
-    with {:ok, username} <- credential(candidate.username, candidate.username_encrypted),
-         {:ok, password} <- credential(candidate.password, candidate.password_encrypted) do
+    with {:ok, username} <- credential(candidate, :username),
+         {:ok, password} <- credential(candidate, :password) do
       {:ok,
        %{
          host: candidate.host,
@@ -389,10 +387,17 @@ defmodule Tymeslot.EmailSending do
     end
   end
 
-  defp credential(value, _encrypted) when is_binary(value) and value != "", do: {:ok, value}
+  # A submitted credential wins. A blank one falls back to the stored value,
+  # which the changeset has already cleared when the server changed.
+  defp credential(candidate, field) do
+    case Map.fetch!(candidate, field) do
+      value when is_binary(value) and value != "" -> {:ok, value}
+      _blank -> stored_credential(candidate, field)
+    end
+  end
 
-  defp credential(_value, encrypted) do
-    case Encryption.decrypt_with_status(encrypted) do
+  defp stored_credential(candidate, field) do
+    case SendingIdentitySchema.decrypt_credential(candidate, field) do
       {:ok, plaintext} when is_binary(plaintext) and plaintext != "" -> {:ok, plaintext}
       _unavailable -> {:error, :credentials_unavailable}
     end

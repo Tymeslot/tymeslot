@@ -11,15 +11,19 @@ defmodule Tymeslot.Test.LegacyCiphertext do
   @aad "Tymeslot.Encryption"
   @nonce_size 12
 
-  @doc "Encrypts `plaintext` under the legacy key, in the legacy format."
-  @spec encrypt(binary()) :: binary()
-  def encrypt(plaintext) when is_binary(plaintext) do
+  @doc """
+  Encrypts `plaintext` under the legacy key, in the legacy format, bound to
+  `context` as `Tymeslot.Security.Encryption.encrypt/2` binds it when given one.
+  """
+  @spec encrypt(binary(), String.t() | nil) :: binary()
+  def encrypt(plaintext, context \\ nil) when is_binary(plaintext) do
     secret_base = Application.fetch_env!(:tymeslot, TymeslotWeb.Endpoint)[:secret_key_base]
     legacy_key = :crypto.hash(:sha256, secret_base <> @aad)
     nonce = :crypto.strong_rand_bytes(@nonce_size)
+    aad = if context, do: @aad <> ":" <> context, else: @aad
 
     {ciphertext, tag} =
-      :crypto.crypto_one_time_aead(:aes_256_gcm, legacy_key, nonce, plaintext, @aad, true)
+      :crypto.crypto_one_time_aead(:aes_256_gcm, legacy_key, nonce, plaintext, aad, true)
 
     nonce <> tag <> ciphertext
   end

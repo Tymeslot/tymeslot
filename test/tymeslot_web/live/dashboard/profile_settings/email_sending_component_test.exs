@@ -25,7 +25,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
   alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailSending.Settings
   alias Tymeslot.Repo
-  alias Tymeslot.Security.Encryption
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.FakeSmtpRelay
   alias Tymeslot.Workers.EmailWorker
@@ -167,8 +166,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     assert current.tested_revision == current.revision
 
     row = Repo.get!(SendingIdentitySchema, current.id)
-    assert Encryption.decrypt(row.username_encrypted) == @attrs["username"]
-    assert Encryption.decrypt(row.password_encrypted) == @attrs["password"]
+    assert SendingIdentitySchema.decrypt_credential(row, :username) == {:ok, @attrs["username"]}
+    assert SendingIdentitySchema.decrypt_credential(row, :password) == {:ok, @attrs["password"]}
   end
 
   test "validation reports invalid settings without reflecting submitted credentials", context do

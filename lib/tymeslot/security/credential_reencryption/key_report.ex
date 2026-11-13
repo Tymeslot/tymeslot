@@ -19,7 +19,7 @@ defmodule Tymeslot.Security.CredentialReencryption.KeyReport do
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Security.CredentialReencryption
-  alias Tymeslot.Security.CredentialReencryptionQueries, as: Queries
+  alias Tymeslot.Security.EncryptedStorage
   alias Tymeslot.Security.Encryption
 
   @default_batch_size 200
@@ -51,7 +51,7 @@ defmodule Tymeslot.Security.CredentialReencryption.KeyReport do
     batch_size = Keyword.get(opts, :batch_size, @default_batch_size)
 
     tables =
-      CredentialReencryption.covered_tables()
+      CredentialReencryption.covered_storage()
       |> Map.new(fn {table, columns} -> {table, count_table(table, columns, batch_size)} end)
       |> Map.put("oban_jobs", %{email_links: count_values(LinkArg.pending_ciphertexts())})
 
@@ -99,29 +99,36 @@ defmodule Tymeslot.Security.CredentialReencryption.KeyReport do
   end
 
   defp count_table(table, columns, batch_size) do
-    empty = Map.new(columns, &{&1, %{}})
+    empty = Map.new(columns, &{EncryptedStorage.column_name(&1), %{}})
 
     table
-    |> Queries.stream_rows(columns, batch_size)
+    |> CredentialReencryption.stream_rows(columns, batch_size)
     |> Enum.reduce(empty, fn row, acc ->
-      Enum.reduce(columns, acc, fn column, acc ->
-        Map.update!(acc, column, &tally(&1, Map.get(row, column)))
+      Enum.reduce(columns, acc, fn spec, acc ->
+        column = EncryptedStorage.column_name(spec)
+        context = EncryptedStorage.context(spec, row)
+        Map.update!(acc, column, &tally(&1, Map.get(row, column), context))
       end)
     end)
   end
 
-  defp count_values(values), do: Enum.reduce(values, %{}, &tally(&2, &1))
+  defp count_values(values), do: Enum.reduce(values, %{}, &tally(&2, &1, nil))
 
-  defp tally(counts, value) do
-    case Encryption.key_version(value) do
-      :empty -> counts
-      {:ok, version} -> Map.update(counts, version, 1, &(&1 + 1))
-      {:error, :requires_reencryption} -> Map.update(counts, unreadable_key(value), 1, &(&1 + 1))
+  defp tally(counts, value, context) do
+    case Encryption.key_version(value, context) do
+      :empty ->
+        counts
+
+      {:ok, version} ->
+        Map.update(counts, version, 1, &(&1 + 1))
+
+      {:error, :requires_reencryption} ->
+        Map.update(counts, unreadable_key(value, context), 1, &(&1 + 1))
     end
   end
 
-  defp unreadable_key(value) do
-    case Encryption.absent_key_version(value) do
+  defp unreadable_key(value, context) do
+    case Encryption.absent_key_version(value, context) do
       {:ok, version} -> version
       :error -> :unreadable
     end

@@ -240,8 +240,16 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
       host: "smtp.customer.example",
       port: 587,
       security: :starttls,
-      username_encrypted: Encryption.encrypt("booking-user"),
-      password_encrypted: Encryption.encrypt("booking-password"),
+      username_encrypted:
+        Encryption.encrypt(
+          "booking-user",
+          SendingIdentitySchema.credential_context(owner.id, :username)
+        ),
+      password_encrypted:
+        Encryption.encrypt(
+          "booking-password",
+          SendingIdentitySchema.credential_context(owner.id, :password)
+        ),
       from_address: "bookings@customer.example",
       from_name: "Customer bookings",
       enabled: true,

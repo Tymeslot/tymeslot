@@ -259,8 +259,16 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
       host: "smtp.example.com",
       port: 587,
       security: :starttls,
-      username_encrypted: Encryption.encrypt("refund-login"),
-      password_encrypted: Encryption.encrypt("refund-secret"),
+      username_encrypted:
+        Encryption.encrypt(
+          "refund-login",
+          SendingIdentitySchema.credential_context(owner.id, :username)
+        ),
+      password_encrypted:
+        Encryption.encrypt(
+          "refund-secret",
+          SendingIdentitySchema.credential_context(owner.id, :password)
+        ),
       from_address: "refunds@brand.example.com",
       from_name: "Refund brand",
       enabled: true,

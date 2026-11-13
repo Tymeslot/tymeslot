@@ -21,8 +21,7 @@ defmodule Tymeslot.EmailSendingTest do
 
   alias Ecto.Changeset
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.{SendingIdentityQueries, SendingIdentitySchema, Settings}
-  alias Tymeslot.Security.Encryption
+  alias Tymeslot.EmailSending.{Sender, SendingIdentityQueries, SendingIdentitySchema, Settings}
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.FakeSmtpRelay
 
@@ -73,7 +72,7 @@ defmodule Tymeslot.EmailSendingTest do
     refute Map.has_key?(Map.from_struct(settings), :password_encrypted)
 
     persisted = SendingIdentityQueries.get_for_user(user.id)
-    assert Encryption.decrypt(persisted.password_encrypted) == "smtp-secret"
+    assert SendingIdentitySchema.decrypt_credential(persisted, :password) == {:ok, "smtp-secret"}
     assert persisted.password == nil
   end
 
@@ -177,8 +176,10 @@ defmodule Tymeslot.EmailSendingTest do
     assert changed.from_name == "New sender"
     assert changed.tested_revision == changed.revision
 
-    assert Encryption.decrypt(SendingIdentityQueries.get_for_user(user.id).password_encrypted) ==
-             "smtp-secret"
+    assert SendingIdentitySchema.decrypt_credential(
+             SendingIdentityQueries.get_for_user(user.id),
+             :password
+           ) == {:ok, "smtp-secret"}
   end
 
   test "a saved configuration without a successful test cannot be enabled", %{user: user} do
@@ -268,8 +269,10 @@ defmodule Tymeslot.EmailSendingTest do
 
     assert {:ok, ^enabled} = EmailSending.get_settings(user)
 
-    assert Encryption.decrypt(SendingIdentityQueries.get_for_user(user.id).password_encrypted) ==
-             "smtp-secret"
+    assert SendingIdentitySchema.decrypt_credential(
+             SendingIdentityQueries.get_for_user(user.id),
+             :password
+           ) == {:ok, "smtp-secret"}
   end
 
   test "unavailable encryption keys fail closed before testing or overwriting", %{user: user} do
@@ -314,6 +317,25 @@ defmodule Tymeslot.EmailSendingTest do
     assert %{username: ["can't be blank"], password: ["can't be blank"]} = errors_on(changeset)
     refute_received {:smtp_relay, {:auth, _mechanism}}
     assert SendingIdentityQueries.get_for_user(user.id).host == "smtp.example.com"
+  end
+
+  test "a ciphertext moved to another user's row does not decrypt", %{user: user} do
+    other = insert(:user, verified_at: DateTime.utc_now(:second))
+    attacker_attrs = %{attrs() | password: "attacker-secret"}
+
+    assert {:ok, _victim} = save(user)
+    assert {:ok, saved} = EmailSending.test_and_save_settings(other, attacker_attrs, :new)
+    assert {:ok, _enabled} = EmailSending.enable_settings(other, Settings.version(saved))
+    sender = Sender.from_settings(SendingIdentityQueries.get_for_user(other.id))
+    assert {:ok, %{password: "attacker-secret"}} = EmailSending.delivery_credentials(sender)
+
+    stolen = SendingIdentityQueries.get_for_user(user.id).password_encrypted
+
+    Repo.update_all(from(s in SendingIdentitySchema, where: s.user_id == ^other.id),
+      set: [password_encrypted: stolen]
+    )
+
+    assert {:error, :credentials_unavailable} = EmailSending.delivery_credentials(sender)
   end
 
   test "disable and delete remain available when the feature is disabled", %{user: user} do

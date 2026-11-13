@@ -17,10 +17,14 @@ defmodule Tymeslot.EmailSending.StorageTest do
     assert stats.migrated_values == 2
 
     migrated = Repo.get!(SendingIdentitySchema, settings.id)
-    assert Encryption.current?(migrated.username_encrypted)
-    assert Encryption.current?(migrated.password_encrypted)
-    assert Encryption.decrypt(migrated.username_encrypted) == "legacy-smtp-user"
-    assert Encryption.decrypt(migrated.password_encrypted) == "legacy-smtp-password"
+    assert Encryption.current?(migrated.username_encrypted, context(migrated, :username))
+    assert Encryption.current?(migrated.password_encrypted, context(migrated, :password))
+
+    assert SendingIdentitySchema.decrypt_credential(migrated, :username) ==
+             {:ok, "legacy-smtp-user"}
+
+    assert SendingIdentitySchema.decrypt_credential(migrated, :password) ==
+             {:ok, "legacy-smtp-password"}
 
     assert {:ok, %{tables: %{"user_sending_identities" => %{migrated_values: 0}}}} =
              CredentialReencryption.run()
@@ -50,14 +54,20 @@ defmodule Tymeslot.EmailSending.StorageTest do
     assert Repo.get(SendingIdentitySchema, settings.id) == nil
   end
 
+  defp context(%SendingIdentitySchema{user_id: user_id}, field),
+    do: "user_sending_identities:#{field}:#{user_id}"
+
+  defp context(user, field), do: "user_sending_identities:#{field}:#{user.id}"
+
   defp insert_settings(user, overrides \\ []) do
     %SendingIdentitySchema{
       user_id: user.id,
       host: "smtp.example.com",
       port: 587,
       security: :starttls,
-      username_encrypted: LegacyCiphertext.encrypt("legacy-smtp-user"),
-      password_encrypted: LegacyCiphertext.encrypt("legacy-smtp-password"),
+      username_encrypted: LegacyCiphertext.encrypt("legacy-smtp-user", context(user, :username)),
+      password_encrypted:
+        LegacyCiphertext.encrypt("legacy-smtp-password", context(user, :password)),
       from_address: "bookings@example.com",
       from_name: "Bookings"
     }

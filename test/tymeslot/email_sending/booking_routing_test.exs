@@ -159,8 +159,16 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
       host: "smtp.example.com",
       port: 587,
       security: :starttls,
-      username_encrypted: Encryption.encrypt(username),
-      password_encrypted: Encryption.encrypt(password),
+      username_encrypted:
+        Encryption.encrypt(
+          username,
+          SendingIdentitySchema.credential_context(owner.id, :username)
+        ),
+      password_encrypted:
+        Encryption.encrypt(
+          password,
+          SendingIdentitySchema.credential_context(owner.id, :password)
+        ),
       from_address: address,
       from_name: "Booking brand",
       enabled: true,

@@ -218,7 +218,7 @@ defmodule Tymeslot.Security.CredentialReencryptionTest do
       assert implementers != []
 
       declared = Enum.flat_map(implementers, &List.wrap(&1.encrypted_storage()))
-      assert Enum.sort(declared) == Enum.sort(CredentialReencryption.covered_tables())
+      assert Enum.sort(declared) == Enum.sort(CredentialReencryption.covered_storage())
     end
 
     test "every encrypted_credential_fields/0 matches its schema's *_encrypted fields", %{

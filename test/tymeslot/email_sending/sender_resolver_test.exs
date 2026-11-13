@@ -212,8 +212,16 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
           tested_revision: 2,
           tested_at: DateTime.utc_now(),
           host: "smtp.changed.example",
-          username_encrypted: Encryption.encrypt("updated-login"),
-          password_encrypted: Encryption.encrypt("updated-password"),
+          username_encrypted:
+            Encryption.encrypt(
+              "updated-login",
+              SendingIdentitySchema.credential_context(owner.id, :username)
+            ),
+          password_encrypted:
+            Encryption.encrypt(
+              "updated-password",
+              SendingIdentitySchema.credential_context(owner.id, :password)
+            ),
           from_address: "updated@customer.example"
         )
         |> Repo.update!()
@@ -316,8 +324,16 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
       host: "smtp.customer.example",
       port: 587,
       security: :starttls,
-      username_encrypted: Encryption.encrypt("smtp-login-secret"),
-      password_encrypted: Encryption.encrypt("smtp-password-secret"),
+      username_encrypted:
+        Encryption.encrypt(
+          "smtp-login-secret",
+          SendingIdentitySchema.credential_context(owner.id, :username)
+        ),
+      password_encrypted:
+        Encryption.encrypt(
+          "smtp-password-secret",
+          SendingIdentitySchema.credential_context(owner.id, :password)
+        ),
       from_address: "bookings@customer.example",
       from_name: "Customer bookings",
       enabled: true,

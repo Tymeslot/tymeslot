@@ -34,8 +34,16 @@ defmodule Tymeslot.EmailSendingTestHelpers do
       host: Map.fetch!(attrs, "host"),
       port: 587,
       security: :starttls,
-      username_encrypted: Encryption.encrypt(Map.fetch!(attrs, "username")),
-      password_encrypted: Encryption.encrypt(Map.fetch!(attrs, "password")),
+      username_encrypted:
+        Encryption.encrypt(
+          Map.fetch!(attrs, "username"),
+          SendingIdentitySchema.credential_context(user.id, :username)
+        ),
+      password_encrypted:
+        Encryption.encrypt(
+          Map.fetch!(attrs, "password"),
+          SendingIdentitySchema.credential_context(user.id, :password)
+        ),
       from_address: Map.fetch!(attrs, "from_address"),
       from_name: Map.fetch!(attrs, "from_name"),
       enabled: false,

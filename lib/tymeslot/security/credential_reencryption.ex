@@ -5,7 +5,8 @@ defmodule Tymeslot.Security.CredentialReencryption do
 
   Walks every encrypted column across the integration tables, decrypts each value
   under whichever key its version prefix indicates, and rewrites it with the
-  current primary key. The sweep is:
+  current primary key, under the same context when the domain binds a column's
+  values to their row (see `Tymeslot.Security.EncryptedStorage`). The sweep is:
 
     * **idempotent / resumable** — values already at the current version are left
       untouched, so a re-run (or a run after a crash) is a no-op for migrated data;
@@ -30,6 +31,7 @@ defmodule Tymeslot.Security.CredentialReencryption do
   alias Tymeslot.Profiles
   alias Tymeslot.Security.CredentialReencryption.KeyReport
   alias Tymeslot.Security.CredentialReencryptionQueries, as: Queries
+  alias Tymeslot.Security.EncryptedStorage
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Slack
   alias Tymeslot.Telegram
@@ -90,7 +92,7 @@ defmodule Tymeslot.Security.CredentialReencryption do
     with :ok <- check_configured(),
          :ok <- check_batch_size(batch_size) do
       tables =
-        Map.new(covered_tables(), fn {table, columns} ->
+        Map.new(covered_storage(), fn {table, columns} ->
           {table, sweep_table(table, columns, batch_size)}
         end)
 
@@ -116,21 +118,48 @@ defmodule Tymeslot.Security.CredentialReencryption do
   @doc "The tables and encrypted columns the sweep covers."
   @spec covered_tables() :: [{String.t(), [atom()]}]
   def covered_tables do
+    Enum.map(covered_storage(), fn {table, columns} ->
+      {table, Enum.map(columns, &EncryptedStorage.column_name/1)}
+    end)
+  end
+
+  @doc """
+  The tables and encrypted columns the sweep covers, as each domain declares
+  them: a column bound to its row carries how to compute its context.
+  """
+  @spec covered_storage() :: [EncryptedStorage.table()]
+  def covered_storage do
     Enum.flat_map(@contexts, &List.wrap(&1.encrypted_storage()))
+  end
+
+  @doc """
+  Streams a covered table's rows with the columns and the row fields their
+  contexts need, `batch_size` rows per query.
+  """
+  @spec stream_rows(String.t(), [EncryptedStorage.column()], pos_integer()) :: Enumerable.t()
+  def stream_rows(table, columns, batch_size) do
+    fields =
+      Enum.uniq(
+        Enum.map(columns, &EncryptedStorage.column_name/1) ++
+          EncryptedStorage.row_fields(columns)
+      )
+
+    Queries.stream_rows(table, fields, batch_size)
   end
 
   defp sweep_table(table, columns, batch_size) do
     table
-    |> Queries.stream_rows(columns, batch_size)
+    |> stream_rows(columns, batch_size)
     |> Enum.reduce(empty_stats(), &sweep_row(table, columns, &1, &2))
   end
 
   defp sweep_row(table, columns, row, stats) do
     {updates, stats} =
-      Enum.reduce(columns, {[], stats}, fn column, {updates, acc} ->
+      Enum.reduce(columns, {[], stats}, fn spec, {updates, acc} ->
+        column = EncryptedStorage.column_name(spec)
         old_value = Map.get(row, column)
 
-        case reencrypt_value(old_value) do
+        case reencrypt_value(old_value, EncryptedStorage.context(spec, row)) do
           :skip -> {updates, acc}
           :already_current -> {updates, bump(acc, :already_current)}
           :unrecoverable -> {updates, bump(acc, :unrecoverable)}
@@ -149,16 +178,16 @@ defmodule Tymeslot.Security.CredentialReencryption do
     end
   end
 
-  defp reencrypt_value(nil), do: :skip
+  defp reencrypt_value(nil, _context), do: :skip
 
-  defp reencrypt_value(value) when is_binary(value) do
-    if Encryption.current?(value) do
+  defp reencrypt_value(value, context) when is_binary(value) do
+    if Encryption.current?(value, context) do
       :already_current
     else
-      case Encryption.decrypt_with_status(value) do
+      case Encryption.decrypt_with_status(value, context) do
         # Too short to be real ciphertext — leave untouched.
         {:ok, nil} -> :skip
-        {:ok, plaintext} -> {:migrated, Encryption.encrypt(plaintext)}
+        {:ok, plaintext} -> {:migrated, Encryption.encrypt(plaintext, context)}
         {:error, :requires_reencryption} -> :unrecoverable
       end
     end

@@ -308,8 +308,16 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
       host: "smtp.example.com",
       port: 587,
       security: :starttls,
-      username_encrypted: Encryption.encrypt("calendar-account"),
-      password_encrypted: Encryption.encrypt("calendar-secret"),
+      username_encrypted:
+        Encryption.encrypt(
+          "calendar-account",
+          SendingIdentitySchema.credential_context(owner.id, :username)
+        ),
+      password_encrypted:
+        Encryption.encrypt(
+          "calendar-secret",
+          SendingIdentitySchema.credential_context(owner.id, :password)
+        ),
       from_address: from_address,
       from_name: "Calendar brand",
       enabled: true,

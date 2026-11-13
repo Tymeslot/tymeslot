@@ -45,8 +45,16 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
         host: "smtp.example.com",
         port: 587,
         security: :starttls,
-        username_encrypted: Encryption.encrypt("stored-login-secret"),
-        password_encrypted: Encryption.encrypt("stored-password-secret"),
+        username_encrypted:
+          Encryption.encrypt(
+            "stored-login-secret",
+            SendingIdentitySchema.credential_context(owner.id, :username)
+          ),
+        password_encrypted:
+          Encryption.encrypt(
+            "stored-password-secret",
+            SendingIdentitySchema.credential_context(owner.id, :password)
+          ),
         from_address: "bookings@example.com",
         from_name: "Booking brand",
         enabled: true,
@@ -171,7 +179,9 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
     refute message =~ context.owner.email
 
     stored = SendingIdentityQueries.get_for_user(context.owner.id)
-    assert Encryption.decrypt(stored.password_encrypted) == "submitted-password-secret"
+
+    assert SendingIdentitySchema.decrypt_credential(stored, :password) ==
+             {:ok, "submitted-password-secret"}
   end
 
   test "a formerly verified socket cannot test or enable after account verification is removed",

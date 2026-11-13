@@ -155,25 +155,21 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchemaTest do
 
   test "encrypts secrets and removes virtual plaintext before insertion" do
     changeset =
-      %SendingIdentitySchema{}
+      %SendingIdentitySchema{user_id: 7}
       |> SendingIdentitySchema.changeset(attrs())
       |> SendingIdentitySchema.encrypt_credentials()
 
     settings = Changeset.apply_changes(changeset)
 
-    assert Encryption.decrypt(settings.username_encrypted) == "smtp-user"
-    assert Encryption.decrypt(settings.password_encrypted) == "smtp-secret"
+    assert SendingIdentitySchema.decrypt_credential(settings, :username) == {:ok, "smtp-user"}
+    assert SendingIdentitySchema.decrypt_credential(settings, :password) == {:ok, "smtp-secret"}
     assert settings.username == nil
     assert settings.password == nil
     refute inspect(changeset) =~ "smtp-secret"
   end
 
   test "blank credential edits preserve ciphertext" do
-    settings =
-      %SendingIdentitySchema{}
-      |> SendingIdentitySchema.changeset(attrs())
-      |> SendingIdentitySchema.encrypt_credentials()
-      |> Changeset.apply_changes()
+    settings = stored_settings()
 
     changeset =
       settings
@@ -185,24 +181,6 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchemaTest do
     assert changeset.valid?
     assert saved.username_encrypted == settings.username_encrypted
     assert saved.password_encrypted == settings.password_encrypted
-  end
-
-  test "bounds fields by storage bytes" do
-    changeset =
-      SendingIdentitySchema.changeset(
-        %SendingIdentitySchema{},
-        Map.merge(attrs(), %{
-          from_name: String.duplicate("é", 128),
-          username: String.duplicate("u", 1025),
-          password: String.duplicate("p", 4097)
-        })
-      )
-
-    assert %{
-             from_name: [_name_error | _name_errors],
-             username: [_username_error | _username_errors],
-             password: [_password_error | _password_errors]
-           } = errors_on(changeset)
   end
 
   test "changing the host requires new credentials" do
@@ -238,8 +216,8 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchemaTest do
       |> SendingIdentitySchema.encrypt_credentials()
       |> Changeset.apply_changes()
 
-    assert Encryption.decrypt(saved.username_encrypted) == "new-user"
-    assert Encryption.decrypt(saved.password_encrypted) == "new-secret"
+    assert SendingIdentitySchema.decrypt_credential(saved, :username) == {:ok, "new-user"}
+    assert SendingIdentitySchema.decrypt_credential(saved, :password) == {:ok, "new-secret"}
   end
 
   test "a display-name edit keeps the stored credentials" do
@@ -258,11 +236,53 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchemaTest do
     assert saved.password_encrypted == settings.password_encrypted
   end
 
+  test "binds each credential to its owner and field" do
+    saved = stored_settings()
+
+    assert Encryption.decrypt_with_status(
+             saved.password_encrypted,
+             "user_sending_identities:password:7"
+           ) == {:ok, "smtp-secret"}
+
+    assert {:error, :requires_reencryption} =
+             Encryption.decrypt_with_status(saved.password_encrypted)
+
+    assert {:error, :requires_reencryption} =
+             Encryption.decrypt_with_status(
+               saved.password_encrypted,
+               "user_sending_identities:username:7"
+             )
+
+    assert {:error, :requires_reencryption} =
+             Encryption.decrypt_with_status(
+               saved.password_encrypted,
+               "user_sending_identities:password:8"
+             )
+  end
+
   # A persisted identity of user 7 with both ciphertexts stored.
   defp stored_settings do
     %SendingIdentitySchema{id: 1, user_id: 7}
     |> SendingIdentitySchema.changeset(attrs())
     |> SendingIdentitySchema.encrypt_credentials()
     |> Changeset.apply_changes()
+  end
+
+  test "bounds fields by storage bytes" do
+    changeset =
+      SendingIdentitySchema.changeset(
+        %SendingIdentitySchema{},
+        Map.merge(attrs(), %{
+          from_name: String.duplicate("é", 128),
+          username: String.duplicate("u", 1025),
+          password: String.duplicate("p", 4097)
+        })
+      )
+
+    assert %{
+             from_name: [_name_error | _name_errors],
+             username: [_username_error | _username_errors],
+             password: [_password_error | _password_errors]
+           } = errors_on(changeset)
   end
 end
