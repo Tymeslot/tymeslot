@@ -154,6 +154,20 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
                json_response(conn, 200)
     end
 
+    test "default puts back no costs when config set none, so the shipped presets apply" do
+      Application.put_env(
+        :tymeslot,
+        Altcha,
+        Keyword.delete(Application.get_env(:tymeslot, Altcha, []), :costs)
+      )
+
+      request(%{"cost" => "20000"})
+      request(%{"cost" => "default"})
+
+      assert Application.get_env(:tymeslot, Altcha)[:costs] == nil
+      assert Altcha.cost("standard") == 5_000
+    end
+
     test "default with no override before it changes nothing" do
       conn = request(%{"cost" => "default"})
 

@@ -38,12 +38,17 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   @max_payload_bytes 10_000
   @secret_salt "tymeslot altcha challenge v1"
   # PBKDF2 iterations per attempt. A solve tries counters until a derived key
-  # starts with one zero byte, 256 attempts on average, so its time grows in
-  # proportion to the cost and varies widely between solves. Chosen from
-  # browser timings on a budget-phone stand-in (Chromium with 6x CPU
-  # throttling and four workers on one core): medians of about 1.4 s for
-  # standard and 2.2 s for high. Low was not measured at 2,500; it lies between
-  # 2,000 (0.9 s) and 3,000 (1.6 s), so roughly a second (interpolated).
+  # starts with one zero byte, 256 attempts on average, so the work grows with
+  # the cost; solve time grows roughly with it, on top of the widget's 500 ms
+  # minimum and a fixed overhead, and varies widely between solves.
+  #
+  # Chosen from browser timings on a budget-phone stand-in (Chromium, 6x CPU
+  # throttling, four workers pinned to one core), median / p90 over pooled runs:
+  # 2,000: 0.9 / 1.7 s (30 runs); 3,000: 1.6 / 2.3 s (20); 5,000: 1.4 / 3.4 s
+  # (30); 15,000: 2.2 / 6.9 s (20). Low's 2,500 was not measured. The runs were
+  # noisy (a shared, loaded machine). To measure again, price every difficulty
+  # alike with the dev route's `cost` parameter (`TymeslotWeb.Dev.CaptchaController`)
+  # and time the widget from its `verifying` to its `verified` state change.
   @default_costs %{"low" => 2_500, "standard" => 5_000, "high" => 15_000}
 
   @doc "Seconds a challenge stays valid after it is issued."

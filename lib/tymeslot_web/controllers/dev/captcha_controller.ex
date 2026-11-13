@@ -126,6 +126,9 @@ defmodule TymeslotWeb.Dev.CaptchaController do
     end
   end
 
+  # Check-then-put is not atomic: two first overrides arriving at once could
+  # both save, the second saving the first's override as configured. Accepted:
+  # this is a dev-only route whose caller (one timing script) is sequential.
   defp put_costs(costs) do
     if :persistent_term.get(@configured_costs_key, :none) == :none do
       configured = Application.get_env(:tymeslot, Altcha, [])[:costs]
