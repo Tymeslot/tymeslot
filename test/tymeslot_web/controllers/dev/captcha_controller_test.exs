@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
 
   alias Tymeslot.AppSettings
   alias TymeslotWeb.Dev.CaptchaController
+  alias TymeslotWeb.Router
 
   @moduletag :security
   @moduletag :dev_support
@@ -42,7 +43,8 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
     assert json_response(conn, 200) == %{
              "provider" => "altcha",
              "booking" => "on",
-             "signup" => "off"
+             "signup" => "off",
+             "source" => %{"provider" => "db", "booking" => "db", "signup" => "config"}
            }
 
     assert AppSettings.get(:captcha_provider) == "altcha"
@@ -52,11 +54,11 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
   test "with no parameters it reports the values and changes nothing" do
     {:ok, _settings} = AppSettings.update(%{captcha_provider: "recaptcha"})
 
-    assert json_response(request(%{}), 200) == %{
+    assert %{
              "provider" => "recaptcha",
              "booking" => "off",
-             "signup" => "off"
-           }
+             "source" => %{"provider" => "db", "booking" => "config"}
+           } = json_response(request(%{}), 200)
 
     assert AppSettings.get!().captcha_provider == "recaptcha"
   end
@@ -75,6 +77,26 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
     assert AppSettings.get(:captcha_provider) == "none"
   end
 
+  test "default clears a stored value, so the config value applies again" do
+    {:ok, _settings} = AppSettings.update(%{captcha_provider: "altcha"})
+
+    conn = request(%{"provider" => "default"})
+
+    assert %{"provider" => "none", "source" => %{"provider" => "config"}} =
+             json_response(conn, 200)
+
+    assert AppSettings.get!().captcha_provider == nil
+  end
+
+  test "the route is compiled only under dev_routes, which test config leaves off" do
+    refute Application.get_env(:tymeslot, :dev_routes, false)
+
+    refute Enum.any?(
+             Router.__routes__(),
+             &String.starts_with?(&1.path, "/dev/captcha")
+           )
+  end
+
   test "a pinned setting asked for the value it already has is no conflict" do
     pin_setting(:captcha_booking_enabled, "CAPTCHA_BOOKING_ENABLED")
 
@@ -88,7 +110,7 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
     conn = request(%{"provider" => "hcaptcha"})
 
     assert json_response(conn, 400) == %{
-             "error" => "provider must be one of altcha, none, recaptcha"
+             "error" => "provider must be one of none, recaptcha, altcha, default"
            }
 
     assert AppSettings.get(:captcha_provider) == "none"
