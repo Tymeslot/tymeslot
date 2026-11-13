@@ -217,11 +217,13 @@ default booking/poll allowance; an explicit operator timeout override still appl
 
 ## Incident response
 
-If the stored SMTP credentials may have been exposed (a leaked database backup, a compromised encryption key, a suspected breach of the server), purge them all from a release shell:
+If the stored SMTP credentials may have been exposed (a leaked database backup, a compromised encryption key, a suspected breach of the server), purge them all on the running server:
 
 ```sh
-bin/tymeslot eval "Tymeslot.EmailSending.purge_all_credentials()"
+bin/tymeslot rpc 'Tymeslot.Release.purge_custom_sender_credentials()'
 ```
+
+Use `rpc`, never `eval`: the purge needs the live node's database connection and job queue, and under `eval` it refuses with "needs the running node".
 
 For every saved identity that still holds credentials, the purge:
 
@@ -230,14 +232,14 @@ For every saved identity that still holds credentials, the purge:
 - moves it to a new revision, so a send already holding the old identity fails to load its credentials instead of sending with them;
 - emails the owner that the operator removed the credentials, and asks them to change that email password or app password before setting up custom sending again.
 
-The settings record itself is kept: the owner's host, port and From values stay filled in, and they only enter fresh credentials and run **Test and save** to come back. Identities are processed in batches of 500, each committed together with its owners' emails, so nobody is purged without being told. The command logs one line with the number of identities purged and owners notified, and returns the same counts, for example `{:ok, %{purged: 42, notified: 42}}`.
+The settings record itself is kept: the owner's host, port and From values stay filled in, and they only enter fresh credentials and run **Test and save** to come back. Identities are processed in batches of 500, each committed together with its owners' emails, so nobody is purged without being told. The command prints one line with the number of identities purged and owners notified, for example `custom sender identities purged: 42, owners notified: 42`, and writes the same counts to the server log.
 
 It is safe to run again: identities already purged are skipped and are not emailed twice, so a second run only touches credentials saved since the first. If a run stops partway, the batches before the failure stay purged, and running it again finishes the rest.
 
 To rehearse on a copy of the database without emailing anyone, pass `notify: false`:
 
 ```sh
-bin/tymeslot eval "Tymeslot.EmailSending.purge_all_credentials(notify: false)"
+bin/tymeslot rpc 'Tymeslot.Release.purge_custom_sender_credentials(notify: false)'
 ```
 
 Purging removes the credentials Tymeslot stores; it cannot revoke them at the owners' mail providers, which is why the email asks each owner to change their password. If the encryption key itself is suspected, rotate it as well, following the [Docker encryption procedure](../README-Docker.md#data-at-rest-encryption). To stop all custom sending while you investigate, switch the feature off as described under *Disablement and recovery*.

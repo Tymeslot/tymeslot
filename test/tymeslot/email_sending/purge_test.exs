@@ -84,7 +84,9 @@ defmodule Tymeslot.EmailSending.PurgeTest do
     assert {:ok, %Sender{kind: :platform}} = EmailSending.resolve_booking_sender(owner)
   end
 
-  test "a send already holding the old sender can no longer load its credentials",
+  # Refused because the purged identity is disabled; the revision bump,
+  # pinned by the first test, is the second line of defence.
+  test "a send already holding the purged identity is refused, as it is now disabled",
        %{identities: [enabled | _]} do
     in_flight = Sender.from_settings(enabled)
     assert {:ok, %{password: "smtp-secret"}} = EmailSending.delivery_credentials(in_flight)

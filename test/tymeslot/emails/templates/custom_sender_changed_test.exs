@@ -39,14 +39,14 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChangedTest do
 
     test "has a sentence for every change an owner can make" do
       sentences =
-        for change <- CustomSenderChanged.changes() -- ["purged"] do
+        for change <- CustomSenderChanged.owner_changes() do
           CustomSenderChanged.render(@user, change, @at).text_body
           |> String.split("\n")
           |> Enum.find(&(&1 =~ "The custom sender for your booking emails was"))
         end
 
       assert Enum.all?(sentences)
-      assert length(Enum.uniq(sentences)) == length(CustomSenderChanged.changes()) - 1
+      assert length(Enum.uniq(sentences)) == length(CustomSenderChanged.owner_changes())
     end
 
     test "a purge by the operator asks the owner to act, not to check it was them" do
@@ -119,6 +119,15 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChangedTest do
           secret <- ~w(mailhost-secret login-secret password-secret bookings@owner.example) do
         refute body =~ secret
       end
+    end
+
+    test "the owner's path refuses a purge notice, which only the operator purge sends" do
+      owner = insert(:user)
+
+      assert {:error, :unknown_change} =
+               EmailScheduler.schedule_custom_sender_changed(owner.id, "purged")
+
+      assert all_enqueued(worker: EmailWorker) == []
     end
 
     test "dates the change by when its job was inserted, not when it was sent" do

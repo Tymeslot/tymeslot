@@ -18,6 +18,7 @@ defmodule Tymeslot.Release do
   alias Tymeslot.AppSettings.AppSettingsSchema
   alias Tymeslot.Auth
   alias Tymeslot.Auth.{AdminRoles, AdminUserQueries, UserQueries, UserSchema}
+  alias Tymeslot.EmailSending
   alias Tymeslot.Infrastructure.{FinchPool, ProxyVerifier}
   alias Tymeslot.Media.UploadMetadataSweep
 
@@ -158,6 +159,32 @@ defmodule Tymeslot.Release do
     with :ok <- ensure_admin_ui_enabled() do
       AppSettings.update(%{registration_enabled: true})
     end
+  end
+
+  @doc """
+  Removes every stored custom sender credential and emails each affected
+  owner, for an incident in which they may have been exposed. See
+  `Tymeslot.EmailSending.purge_all_credentials/1` and the operator guide's
+  *Incident response*.
+
+      bin/tymeslot rpc 'Tymeslot.Release.purge_custom_sender_credentials()'
+      bin/tymeslot rpc 'Tymeslot.Release.purge_custom_sender_credentials(notify: false)'
+
+  Prints the counts, which `rpc` shows in the caller's terminal, and returns
+  them.
+  """
+  @spec purge_custom_sender_credentials(keyword()) ::
+          {:ok, %{purged: non_neg_integer(), notified: non_neg_integer()}}
+  def purge_custom_sender_credentials(opts \\ []) do
+    ensure_running!()
+
+    {:ok, counts} = result = EmailSending.purge_all_credentials(opts)
+
+    IO.puts(
+      "custom sender identities purged: #{counts.purged}, owners notified: #{counts.notified}"
+    )
+
+    result
   end
 
   @doc """

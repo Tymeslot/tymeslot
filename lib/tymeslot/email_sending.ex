@@ -40,6 +40,9 @@ defmodule Tymeslot.EmailSending do
   @max_id 9_223_372_036_854_775_807
   @max_revision 2_147_483_646
   @purge_batch_size 500
+  # One batch's update and notice inserts take well under a second; the bound
+  # only stops a lock wait from hanging the incident command.
+  @purge_batch_timeout_ms 60_000
   @public_form_fields [:host, :port, :security, :from_address, :from_name]
   # Edits the owner is not emailed about: the display name cannot redirect
   # mail or credentials anywhere. Every other field notifies, including any
@@ -270,8 +273,9 @@ defmodule Tymeslot.EmailSending do
 
   @doc """
   Removes every stored custom sender credential, for an operator responding
-  to a suspected leak. Run it from a release:
-  `bin/tymeslot eval "Tymeslot.EmailSending.purge_all_credentials()"`.
+  to a suspected leak. A release runs it on the live node through
+  `Tymeslot.Release.purge_custom_sender_credentials/1`, which also prints
+  the counts.
 
   In batches of #{@purge_batch_size}, each identity still holding a credential
   (or enabled) is disabled, loses both credentials and its test evidence, and
@@ -301,7 +305,8 @@ defmodule Tymeslot.EmailSending do
   end
 
   defp purge_from(after_id, notify?, counts) do
-    {:ok, purged} = Repo.transaction(fn -> purge_batch(after_id, notify?) end, timeout: :infinity)
+    {:ok, purged} =
+      Repo.transaction(fn -> purge_batch(after_id, notify?) end, timeout: @purge_batch_timeout_ms)
 
     case List.last(purged) do
       nil ->

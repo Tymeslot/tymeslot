@@ -130,13 +130,14 @@ defmodule Tymeslot.Emails.EmailScheduler.AccountScheduler do
   end
 
   @doc """
-  Schedules the notice that the owner's custom sender was changed, `change`
-  being one of `CustomSenderChanged.changes/0`. Every change is its own email,
-  so there is no uniqueness window.
+  Schedules the notice that the owner changed their custom sender, `change`
+  being one of `CustomSenderChanged.owner_changes/0`; an operator purge has
+  `schedule_custom_sender_purged/1`. Every change is its own email, so there
+  is no uniqueness window.
   """
   @spec schedule_custom_sender_changed(pos_integer(), String.t()) :: :ok | {:error, term()}
   def schedule_custom_sender_changed(user_id, change) do
-    if change in CustomSenderChanged.changes() do
+    if change in CustomSenderChanged.owner_changes() do
       %{"action" => "send_custom_sender_changed", "user_id" => user_id, "change" => change}
       |> EmailWorker.new()
       |> Helpers.insert(user_id: user_id, change: change)

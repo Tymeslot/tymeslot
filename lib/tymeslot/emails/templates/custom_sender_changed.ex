@@ -64,11 +64,16 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
       )
   }
 
-  @changes ["purged" | Map.keys(@sentences)]
+  @owner_changes Map.keys(@sentences)
+  @changes ["purged" | @owner_changes]
 
   @doc "Every change this email can describe, as stored in its job's args."
   @spec changes() :: [String.t()]
   def changes, do: @changes
+
+  @doc "The changes an owner makes to their own sender: every change but `\"purged\"`."
+  @spec owner_changes() :: [String.t()]
+  def owner_changes, do: @owner_changes
 
   @doc """
   The email, addressed and rendered in the recipient's locale, saying that
