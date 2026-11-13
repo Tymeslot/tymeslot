@@ -2,17 +2,18 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChangedTest do
   # async: false: `:shared_test_process` is global, and the job test swaps the
   # email service for the real one.
   use Tymeslot.DataCase, async: false
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :emails
 
   import Mox
-  import Oban.Testing, only: [perform_job: 3]
   import Tymeslot.Test.ClockHelpers
 
+  alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Emails.Shared.MjmlEmail
   alias Tymeslot.Emails.Templates.CustomSenderChanged
   alias Tymeslot.EmailSendingTestHelpers
-  alias Tymeslot.Repo
+  alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
@@ -68,7 +69,6 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChangedTest do
     end
 
     test "emails the owner the change in their timezone, without host or username" do
-      freeze_clock(@at)
       owner = insert(:user, email: "owner@example.com")
       insert(:profile, user: owner, timezone: "Asia/Tokyo")
 
@@ -80,15 +80,17 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChangedTest do
         "from_name" => "Owner brand"
       })
 
+      args = %{
+        "action" => "send_custom_sender_changed",
+        "user_id" => owner.id,
+        "change" => "updated"
+      }
+
       assert :ok =
-               perform_job(
-                 EmailWorker,
-                 %{
-                   "action" => "send_custom_sender_changed",
-                   "user_id" => owner.id,
-                   "change" => "updated"
-                 },
-                 repo: Repo
+               EmailHandlers.execute_email_action(
+                 "send_custom_sender_changed",
+                 args,
+                 %Oban.Job{args: args, inserted_at: @at}
                )
 
       assert_received {:email, email}
@@ -102,6 +104,26 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChangedTest do
           secret <- ~w(mailhost-secret login-secret password-secret bookings@owner.example) do
         refute body =~ secret
       end
+    end
+
+    test "dates the change by when its job was inserted, not when it was sent" do
+      owner = insert(:user, email: "owner@example.com")
+      assert :ok = EmailScheduler.schedule_custom_sender_changed(owner.id, "deleted")
+
+      assert [job] =
+               all_enqueued(
+                 worker: EmailWorker,
+                 args: %{"action" => "send_custom_sender_changed"}
+               )
+
+      # A send delayed by years still reports the moment of the change.
+      freeze_clock(~U[2031-06-01 12:00:00Z])
+      assert :ok = EmailWorker.perform(job)
+
+      assert_received {:email, email}
+      assert email.text_body =~ "was deleted on "
+      assert email.text_body =~ Integer.to_string(job.inserted_at.year)
+      refute email.text_body =~ "2031"
     end
   end
 end

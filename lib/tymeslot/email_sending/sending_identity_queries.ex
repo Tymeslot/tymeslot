@@ -7,10 +7,15 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
   import Ecto.Query
 
   alias Ecto.Changeset
-  alias Tymeslot.EmailSending.DeliveryStatus
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.Repo
+
+  @write_deadline_ms 250
+
+  @doc "The bounded database budget for one status write, in milliseconds."
+  @spec write_deadline_ms() :: pos_integer()
+  def write_deadline_ms, do: @write_deadline_ms
 
   @doc "Returns the owner's settings, without decrypting credentials."
   @spec get_for_user(pos_integer()) :: SendingIdentitySchema.t() | nil
@@ -52,74 +57,104 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
   end
 
   @doc """
-  Records a failure only against the selected enabled, tested SMTP revision.
+  Records an already sanitised failure `code` only against the selected
+  enabled, tested SMTP revision.
 
-  Returns `:failing` when this failure is the first since the identity was
-  last healthy (it had no `last_error`), and `:ok` otherwise, including when
-  the sender no longer matches the saved row. Of two concurrent first failures
-  only one sees the healthy row.
+  An identity that is already failing is updated at most once per five
+  minutes, or at once when the reason changes. A healthy identity (no
+  `last_error`) becomes failing and owes its owner a notice
+  (`failing_notice_owed`), a debt that stays recorded until a notice is
+  claimed or a success clears it. Of two concurrent first failures only one
+  sees the healthy row.
 
-  Repeated failures update at most once per five minutes, or at once when the
-  reason changes. These operational fields do not change configuration
-  revisions or test evidence, so reporting the first failed copy cannot
-  invalidate its remaining copies. `opts` are the bounded status write's repo
-  options (`DeliveryStatus.repo_options/0`).
+  Returns `{:recorded, owed?, notified_at}` from the written row, or
+  `:unchanged` when nothing was written: a coalesced repeat, or a sender that
+  no longer matches the saved row. These operational fields do not change
+  configuration revisions or test evidence, so reporting the first failed
+  copy cannot invalidate its remaining copies.
+
+  The common case, an identity already failing, is one statement and no
+  transaction.
   """
-  @spec record_failure(Sender.t(), String.t(), DateTime.t(), keyword()) :: :failing | :ok
-  def record_failure(sender, code, now, opts) do
-    code = DeliveryStatus.sanitize(code)
-    changes = [set: [last_error: code, last_failed_at: now]]
+  @spec record_failure(Sender.t(), String.t(), DateTime.t()) ::
+          {:recorded, boolean(), DateTime.t() | nil} | :unchanged
+  def record_failure(sender, code, now) do
+    cutoff = DateTime.add(now, -5, :minute)
 
-    case sender
-         |> current_sender_query()
-         |> where([s], is_nil(s.last_error))
-         |> Repo.update_all(changes, opts) do
-      {1, _rows} -> :failing
-      {0, _rows} -> record_repeated_failure(sender, code, now, changes, opts)
+    repeated =
+      sender
+      |> current_sender_query()
+      |> where(
+        [s],
+        not is_nil(s.last_error) and
+          (s.last_error != ^code or is_nil(s.last_failed_at) or s.last_failed_at <= ^cutoff)
+      )
+
+    with :unchanged <- write_failure(repeated, last_error: code, last_failed_at: now) do
+      sender
+      |> current_sender_query()
+      |> where([s], is_nil(s.last_error))
+      |> write_failure(last_error: code, last_failed_at: now, failing_notice_owed: true)
     end
   end
 
-  defp record_repeated_failure(sender, code, now, changes, opts) do
-    cutoff = DateTime.add(now, -5, :minute)
+  defp write_failure(query, changes) do
+    written =
+      query
+      |> select([s], {s.failing_notice_owed, s.failing_notified_at})
+      |> Repo.update_all([set: changes], status_options())
 
-    sender
-    |> current_sender_query()
-    |> where(
-      [s],
-      s.last_error != ^code or is_nil(s.last_failed_at) or s.last_failed_at <= ^cutoff
-    )
-    |> Repo.update_all(changes, opts)
-
-    :ok
+    case written do
+      {1, [{owed, notified_at}]} -> {:recorded, owed, notified_at}
+      {0, []} -> :unchanged
+    end
   end
 
   @doc """
-  Claims the owner's failing-sender notice: true, and the claim stamped, when
-  no notice was claimed within the last `window_hours` hours.
+  Claims the owner's owed failing-sender notice: true, with the debt settled
+  and the claim stamped at `now`, when a notice is owed and none was claimed
+  after `cutoff`. Run inside `with_status_write/1` with the notice's insert.
   """
-  @spec claim_failing_notice(Sender.t(), DateTime.t(), pos_integer(), keyword()) :: boolean()
-  def claim_failing_notice(sender, now, window_hours, opts) do
-    cutoff = DateTime.add(now, -window_hours, :hour)
-
+  @spec claim_failing_notice(Sender.t(), DateTime.t(), DateTime.t()) :: boolean()
+  def claim_failing_notice(sender, cutoff, now) do
     query =
       from(s in SendingIdentitySchema,
         where:
           s.user_id == ^sender.owner_id and s.id == ^sender.settings_id and
+            s.failing_notice_owed and
             (is_nil(s.failing_notified_at) or s.failing_notified_at <= ^cutoff)
       )
 
-    {count, _rows} = Repo.update_all(query, [set: [failing_notified_at: now]], opts)
+    {count, _rows} =
+      Repo.update_all(
+        query,
+        [set: [failing_notice_owed: false, failing_notified_at: now]],
+        status_options()
+      )
 
     count == 1
   end
 
-  @doc "Clears a recorded account failure after actual relay acceptance, without revision changes."
+  @doc """
+  Runs `fun` in one bounded status transaction, rolling back on
+  `Repo.rollback/1`. Raises instead of waiting when the pool is saturated.
+  """
+  @spec with_status_write((-> result)) :: {:ok, result} | {:error, term()} when result: var
+  def with_status_write(fun), do: Repo.transaction(fun, status_options())
+
+  @doc """
+  Clears a recorded account failure, and any notice it still owed, after
+  actual relay acceptance, without revision changes.
+  """
   @spec clear_failure(Sender.t()) :: :ok
   def clear_failure(sender) do
     sender
     |> current_sender_query()
     |> where([s], not is_nil(s.last_error))
-    |> Repo.update_all([set: [last_error: nil, last_failed_at: nil]], DeliveryStatus.repo_options())
+    |> Repo.update_all(
+      [set: [last_error: nil, last_failed_at: nil, failing_notice_owed: false]],
+      status_options()
+    )
 
     :ok
   end
@@ -132,6 +167,21 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
           not is_nil(s.tested_at) and s.from_name == ^sender.from_name and
           s.from_address == ^sender.from_address
     )
+  end
+
+  # Status follows SMTP acceptance but precedes the recipient's durable claim.
+  # Never queue for a pool connection or consume its normal 15-second timeout:
+  # EmailWorker budgets this extra bound for every recipient, including calendar
+  # updates whose recipient count can exceed the booking and poll limits. A
+  # saturated pool raises instead, and the write (with any notice) is skipped.
+  defp status_options do
+    timeout = @write_deadline_ms
+
+    [
+      queue: false,
+      timeout: timeout,
+      deadline: System.monotonic_time(:millisecond) + timeout
+    ]
   end
 
   defp stale_result({:error, %Changeset{errors: errors} = invalid}) do

@@ -1,7 +1,8 @@
 defmodule Tymeslot.Emails.EmailService.AccountEmails do
   @moduledoc """
   Account management emails: email change verification, notification, and
-  confirmation, and the notices about the account's custom email sender. Each template builds its own email; this module delivers it.
+  confirmation, and the notices about the account's custom email sender.
+  Each template builds its own email; this module delivers it.
   """
 
   require Logger
@@ -102,16 +103,20 @@ defmodule Tymeslot.Emails.EmailService.AccountEmails do
   end
 
   @doc """
-  Tells the owner that their custom sender was changed (`change` is one of
-  `CustomSenderChanged.changes/0`). Sent through the platform mailer.
+  Tells the owner that their custom sender was changed at `changed_at`
+  (`change` is one of `CustomSenderChanged.changes/0`). Sent through the
+  platform mailer.
   """
-  @spec send_custom_sender_changed(Tymeslot.Emails.EmailService.user_map(), String.t()) ::
-          {:ok, any()} | {:error, any()}
-  def send_custom_sender_changed(user, change) do
+  @spec send_custom_sender_changed(
+          Tymeslot.Emails.EmailService.user_map(),
+          String.t(),
+          DateTime.t()
+        ) :: {:ok, any()} | {:error, any()}
+  def send_custom_sender_changed(user, change, changed_at) do
     Logger.info("Sending custom sender changed notice", user_id: user.id, change: change)
 
     user
-    |> CustomSenderChanged.render(change, Clock.utc_now())
+    |> CustomSenderChanged.render(change, changed_at)
     |> Delivery.deliver()
   end
 end

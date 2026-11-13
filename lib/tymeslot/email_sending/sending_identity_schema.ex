@@ -36,8 +36,13 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
     field(:last_error, :string)
     field(:last_failed_at, :utc_datetime_usec)
     field(:failing_notified_at, :utc_datetime_usec)
+    field(:failing_notice_owed, :boolean, default: false)
     timestamps(type: :utc_datetime_usec)
   end
+
+  @doc "The fields an owner edits: the server, the credentials and the From identity."
+  @spec fields() :: [atom()]
+  def fields, do: @fields
 
   @doc "Validates editable settings, retaining stored secrets for blank edits."
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

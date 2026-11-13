@@ -40,9 +40,10 @@ defmodule Tymeslot.EmailSending do
   @max_id 9_223_372_036_854_775_807
   @max_revision 2_147_483_646
   @public_form_fields [:host, :port, :security, :from_address, :from_name]
-  # Edits the owner is emailed about. The display name alone is not one: it
-  # cannot redirect mail or credentials anywhere.
-  @notified_fields [:host, :port, :security, :username, :password, :from_address]
+  # Edits the owner is not emailed about: the display name cannot redirect
+  # mail or credentials anywhere. Every other field notifies, including any
+  # added to the schema later, so a new field cannot change silently.
+  @silent_fields [:from_name]
 
   @doc """
   Whether the instance lets users send from their own email server at all:
@@ -344,12 +345,9 @@ defmodule Tymeslot.EmailSending do
   defp valid_version(_version), do: {:error, :invalid_version}
 
   defp delete_version(user_id, {id, revision}) do
-    with {:ok, :deleted} <-
-           with_change_notice(user_id, "deleted", fn ->
-             with :ok <- SendingIdentityQueries.delete(user_id, id, revision),
-                  do: {:ok, :deleted}
-           end),
-         do: :ok
+    with_change_notice(user_id, "deleted", fn ->
+      SendingIdentityQueries.delete(user_id, id, revision)
+    end)
   end
 
   defp delete_version(_user_id, :new), do: {:error, :not_found}
@@ -443,6 +441,7 @@ defmodule Tymeslot.EmailSending do
       # Force both clears even when they were nil in the pre-test snapshot.
       |> Changeset.force_change(:last_error, nil)
       |> Changeset.force_change(:last_failed_at, nil)
+      |> Changeset.force_change(:failing_notice_owed, false)
 
     if is_nil(settings.id),
       do: SendingIdentityQueries.insert(changeset),
@@ -474,23 +473,31 @@ defmodule Tymeslot.EmailSending do
   defp saved_change(%SendingIdentitySchema{id: nil}, _changeset), do: "added"
 
   defp saved_change(_settings, changeset) do
-    if Enum.any?(@notified_fields, &Changeset.changed?(changeset, &1)), do: "updated"
+    notified = SendingIdentitySchema.fields() -- @silent_fields
+    if Enum.any?(notified, &Changeset.changed?(changeset, &1)), do: "updated"
   end
 
   # Runs `write` and schedules the owner's change notice in one transaction,
-  # so a change never commits without its email. `nil` is no notice.
+  # so a change never commits without its email. `nil` is no notice. Returns
+  # what `write` returned: `{:ok, result}`, a bare `:ok`, or its error.
   defp with_change_notice(_user_id, nil, write), do: write.()
 
   defp with_change_notice(user_id, change, write) do
-    Repo.transaction(fn ->
-      with {:ok, result} <- write.(),
-           :ok <- EmailScheduler.schedule_custom_sender_changed(user_id, change) do
-        result
-      else
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
+    transaction =
+      Repo.transaction(fn ->
+        with {:ok, written} <- written(write.()),
+             :ok <- EmailScheduler.schedule_custom_sender_changed(user_id, change) do
+          written
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+
+    if transaction == {:ok, :ok}, do: :ok, else: transaction
   end
+
+  defp written(:ok), do: {:ok, :ok}
+  defp written(result), do: result
 
   # Activation changes invalidate older forms but do not change the tested
   # SMTP payload. Carry its test evidence to the new lifecycle revision.

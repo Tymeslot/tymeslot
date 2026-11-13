@@ -410,7 +410,9 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
 
     # The skipped write was this healthy identity's first failure: no notice.
     refute Repo.exists?(
-             from(j in Job, where: fragment("?->>'action'", j.args) == "send_custom_sender_failing")
+             from(j in Job,
+               where: fragment("?->>'action'", j.args) == "send_custom_sender_failing"
+             )
            )
   end
 

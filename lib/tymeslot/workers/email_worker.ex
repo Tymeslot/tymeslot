@@ -198,7 +198,7 @@ defmodule Tymeslot.Workers.EmailWorker do
            fn ->
              Delivery.with_ambiguous_timeouts(
                policy,
-               fn -> EmailHandlers.execute_email_action(action, args, job.id) end,
+               fn -> EmailHandlers.execute_email_action(action, args, job) end,
                on_ambiguous: fn -> record_ambiguous_retry(job, action) end
              )
            end,

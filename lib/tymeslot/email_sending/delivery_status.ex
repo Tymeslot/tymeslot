@@ -7,9 +7,11 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
   ambiguous timeout must remain a failure even when job policy assumes delivery.
 
   The first failure of a healthy identity is news its owner must hear: with
-  no fallback to the platform sender, their guests now receive nothing.
-  `record_failure/3` schedules the owner's notice in the transaction that
-  records that transition, at most once per 24 hours per owner.
+  no fallback to the platform sender, their guests now receive nothing. That
+  transition records a notice as owed, and `record_failure/3` sends an owed
+  notice once no other was sent in the last 24 hours. A notice refused by
+  that window is deferred, not dropped: the next recorded failure after the
+  window sends it, unless a success has settled the debt first.
   """
 
   alias Tymeslot.Emails.EmailScheduler
@@ -17,7 +19,6 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
   alias Tymeslot.EmailSending.SendingIdentityQueries
   alias Tymeslot.Repo
 
-  @write_deadline_ms 250
   @notice_window_hours 24
   @codes ~w(authentication_failed tls_required dns_failed invalid_destination
             credentials_unavailable invalid_settings not_tested session_timeout
@@ -38,55 +39,54 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
 
   @doc "The bounded database budget for recording one SMTP outcome, in milliseconds."
   @spec write_deadline_ms() :: pos_integer()
-  def write_deadline_ms, do: @write_deadline_ms
+  defdelegate write_deadline_ms(), to: SendingIdentityQueries
+
+  @doc "Every fixed status code a failure can be recorded under."
+  @spec codes() :: [String.t()]
+  def codes, do: @codes
 
   @doc """
-  The repo options for one bounded status write, transaction or statement.
+  Records `code` against the sender's exact revision and, when a notice is
+  owed and none went out in the last 24 hours, schedules it.
 
-  Status follows SMTP acceptance but precedes the recipient's durable claim.
-  Never queue for a pool connection or consume its normal 15-second timeout:
-  EmailWorker budgets this extra bound for every recipient, including calendar
-  updates whose recipient count can exceed the booking and poll limits. A
-  saturated pool raises instead, and the write (with any notice) is skipped.
-  """
-  @spec repo_options() :: keyword()
-  def repo_options do
-    [
-      queue: false,
-      timeout: @write_deadline_ms,
-      deadline: System.monotonic_time(:millisecond) + @write_deadline_ms
-    ]
-  end
-
-  @doc """
-  Records `code` against the sender's exact revision. When the identity was
-  healthy until now, and the owner has not been told within the last
-  24 hours, the failing notice is scheduled in the same transaction: a
-  status write that commits without its notice would leave the owner never
-  told, since every later failure finds the identity already failing.
-
-  A notice that cannot be inserted rolls the status write back too, so the
-  next failure tries again. Raises when the pool is saturated or the bound
-  is spent; the caller treats status as best-effort.
+  The debt is written with the status itself, so a crash before the notice
+  is scheduled leaves it owed for the next failure. The claim and the job
+  insert share one transaction: a job that cannot be inserted leaves the debt
+  unclaimed. An identity already failing, with nothing owed, costs one
+  statement and no transaction. Raises when the pool is saturated or the
+  bound is spent; the caller treats status as best-effort.
   """
   @spec record_failure(Sender.t(), String.t(), DateTime.t()) :: :ok
   def record_failure(%Sender{} = sender, code, now) do
-    opts = repo_options()
+    code = sanitize(code)
 
-    Repo.transaction(
-      fn ->
-        if SendingIdentityQueries.record_failure(sender, code, now, opts) == :failing and
-             SendingIdentityQueries.claim_failing_notice(sender, now, @notice_window_hours, opts),
-           do: notify_owner(sender, code)
-      end,
-      opts
-    )
+    case SendingIdentityQueries.record_failure(sender, code, now) do
+      {:recorded, true, notified_at} ->
+        if window_passed?(notified_at, now), do: send_owed_notice(sender, code, now)
+
+      _nothing_owed ->
+        :ok
+    end
 
     :ok
   end
 
+  defp window_passed?(nil, _now), do: true
+
+  defp window_passed?(notified_at, now),
+    do: DateTime.compare(notified_at, notice_cutoff(now)) != :gt
+
+  defp notice_cutoff(now), do: DateTime.add(now, -@notice_window_hours, :hour)
+
+  defp send_owed_notice(sender, code, now) do
+    SendingIdentityQueries.with_status_write(fn ->
+      if SendingIdentityQueries.claim_failing_notice(sender, notice_cutoff(now), now),
+        do: notify_owner(sender, code)
+    end)
+  end
+
   defp notify_owner(sender, code) do
-    case EmailScheduler.schedule_custom_sender_failing(sender.owner_id, sanitize(code)) do
+    case EmailScheduler.schedule_custom_sender_failing(sender.owner_id, code) do
       :ok -> :ok
       {:error, reason} -> Repo.rollback(reason)
     end

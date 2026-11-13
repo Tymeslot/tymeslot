@@ -94,6 +94,7 @@ defmodule Tymeslot.Emails.EmailActionsTest do
 
   defp exported?({module, fun}), do: loaded_export?(module, fun, 1)
   defp exported?({module, fun, :with_job_id}), do: loaded_export?(module, fun, 2)
+  defp exported?({module, fun, :with_job}), do: loaded_export?(module, fun, 2)
 
   defp loaded_export?(module, fun, arity) do
     Code.ensure_loaded?(module) and function_exported?(module, fun, arity)

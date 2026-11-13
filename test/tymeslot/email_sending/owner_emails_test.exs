@@ -112,6 +112,39 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
       fail(context)
       assert length(failing_jobs()) == 2
     end
+
+    test "a notice held back by the 24-hour window is sent once the window passes", context do
+      fail(context)
+      assert length(failing_jobs()) == 1
+
+      succeed(context)
+      freeze_clock(DateTime.add(@now, 1, :hour))
+      fail(context)
+      assert length(failing_jobs()) == 1
+
+      # Never recovered: the held-back notice goes out once the window passes.
+      freeze_clock(DateTime.add(@now, 25, :hour))
+      fail(context)
+      assert length(failing_jobs()) == 2
+
+      freeze_clock(DateTime.add(@now, 26, :hour))
+      fail(context)
+      freeze_clock(DateTime.add(@now, 50, :hour))
+      fail(context)
+      assert length(failing_jobs()) == 2
+    end
+
+    test "a success settles a held-back notice", context do
+      fail(context)
+      succeed(context)
+      freeze_clock(DateTime.add(@now, 1, :hour))
+      fail(context)
+      assert Repo.reload!(context.settings).failing_notice_owed
+
+      succeed(context)
+      refute Repo.reload!(context.settings).failing_notice_owed
+      assert length(failing_jobs()) == 1
+    end
   end
 
   describe "a changed custom sender" do
@@ -158,6 +191,36 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
                EmailSending.enable_settings(context.owner, {disabled.id, disabled.revision})
 
       assert changes(context.owner) == ["disabled", "enabled"]
+    end
+
+    test "moving to a new server emails the owner", context do
+      moved = FakeSmtpRelay.certificates(~c"smtp.example.net")
+      with_config(:tymeslot, user_smtp_cacertfile: moved.cacertfile)
+      use_relay(moved)
+
+      assert {:ok, saved} =
+               EmailSending.test_and_save_settings(
+                 context.owner,
+                 %{host: "smtp.example.net", username: "smtp-login", password: "smtp-secret"},
+                 version(context.settings)
+               )
+
+      assert saved.host == "smtp.example.net"
+      assert changes(context.owner) == ["updated"]
+    end
+
+    test "a new From address emails the owner", context do
+      use_relay(context.certificates)
+
+      assert {:ok, saved} =
+               EmailSending.test_and_save_settings(
+                 context.owner,
+                 %{from_address: "hello@example.com"},
+                 version(context.settings)
+               )
+
+      assert saved.from_address == "hello@example.com"
+      assert changes(context.owner) == ["updated"]
     end
 
     test "deleting the identity emails the owner", context do

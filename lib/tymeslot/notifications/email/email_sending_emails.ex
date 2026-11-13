@@ -12,6 +12,7 @@ defmodule Tymeslot.Notifications.Email.EmailSendingEmails do
   require Logger
 
   alias Tymeslot.Auth.UserQueries
+  alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Notifications.Email.DeliveryOutcome
@@ -36,15 +37,23 @@ defmodule Tymeslot.Notifications.Email.EmailSendingEmails do
     end
   end
 
-  @spec handle_custom_sender_changed(%{String.t() => term()}) ::
+  @doc """
+  Sends the changed notice. The job was inserted in the transaction that made
+  the change, so its `inserted_at` is when the change happened, whatever
+  retries delayed the send; without a persisted job, now stands in.
+  """
+  @spec handle_custom_sender_changed(%{String.t() => term()}, Oban.Job.t() | nil) ::
           :ok | {:error, term()} | {:discard, String.t()}
-  def handle_custom_sender_changed(%{"user_id" => user_id, "change" => change}) do
+  def handle_custom_sender_changed(%{"user_id" => user_id, "change" => change}, job) do
     with {:ok, user} <- fetch_user(user_id) do
       user
-      |> Config.email_service_module().send_custom_sender_changed(change)
+      |> Config.email_service_module().send_custom_sender_changed(change, changed_at(job))
       |> outcome(user, "custom sender changed notice")
     end
   end
+
+  defp changed_at(%Oban.Job{inserted_at: %DateTime{} = inserted_at}), do: inserted_at
+  defp changed_at(_unsaved_job), do: Clock.utc_now()
 
   defp fetch_user(user_id) do
     case UserQueries.get_user_with_profile(user_id) do

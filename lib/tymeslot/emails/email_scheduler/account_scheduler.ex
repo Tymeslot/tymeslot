@@ -3,6 +3,7 @@ defmodule Tymeslot.Emails.EmailScheduler.AccountScheduler do
 
   alias Tymeslot.Emails.EmailScheduler.{Helpers, LinkArg}
   alias Tymeslot.Emails.Templates.CustomSenderChanged
+  alias Tymeslot.EmailSending.DeliveryStatus
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
 
@@ -109,19 +110,23 @@ defmodule Tymeslot.Emails.EmailScheduler.AccountScheduler do
 
   @doc """
   Schedules the notice that the owner's custom sender is failing, with its
-  fixed status `category`.
+  fixed status `category` (one of `DeliveryStatus.codes/0`).
 
   Carries no uniqueness of its own: `Tymeslot.EmailSending.DeliveryStatus`
-  inserts it in the transaction that records the healthy-to-failing
-  transition and claims the owner's 24-hour notice window, which is the
-  guarantee that one transition sends one email.
+  inserts it in the transaction that claims the notice the identity owes and
+  the owner's 24-hour notice window, which is the guarantee that one failing
+  episode sends at most one email.
   """
   @spec schedule_custom_sender_failing(pos_integer(), String.t()) :: :ok | {:error, term()}
-  def schedule_custom_sender_failing(user_id, category) when is_binary(category) do
-    %{"action" => "send_custom_sender_failing", "user_id" => user_id, "category" => category}
-    |> EmailWorker.new(priority: 0)
-    |> Helpers.insert(user_id: user_id, category: category)
-    |> Helpers.ok()
+  def schedule_custom_sender_failing(user_id, category) do
+    if category in DeliveryStatus.codes() do
+      %{"action" => "send_custom_sender_failing", "user_id" => user_id, "category" => category}
+      |> EmailWorker.new(priority: 0)
+      |> Helpers.insert(user_id: user_id, category: category)
+      |> Helpers.ok()
+    else
+      {:error, :unknown_category}
+    end
   end
 
   @doc """

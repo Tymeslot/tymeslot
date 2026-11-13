@@ -18,7 +18,9 @@ defmodule Tymeslot.Emails.EmailActions do
   A handler is `{module, function}`, called with the args, or
   `{module, function, :with_job_id}`, also called with the Oban job id, which
   the handler passes to `Tymeslot.Workers.DeliveryClaims` so a rescued job
-  does not repeat a send it already made.
+  does not repeat a send it already made, or `{module, function, :with_job}`,
+  also called with the `Oban.Job` itself (or `nil` when there is none), for
+  an email that reports when its job was inserted.
   """
 
   alias Ecto.Changeset
@@ -38,7 +40,8 @@ defmodule Tymeslot.Emails.EmailActions do
   alias Tymeslot.Notifications.Email.RescheduleRequestEmails
   alias Tymeslot.Notifications.Email.SeatEmails
 
-  @type handler :: {module(), atom()} | {module(), atom(), :with_job_id}
+  @type handler ::
+          {module(), atom()} | {module(), atom(), :with_job_id} | {module(), atom(), :with_job}
 
   # The per-seat actions, named by atom at their call sites: `:seat_cancellation`
   # (a seat's own cancellation) and `:seat_meeting_cancellation` (a live
@@ -141,7 +144,7 @@ defmodule Tymeslot.Emails.EmailActions do
     "send_custom_sender_failing" =>
       {["user_id", "category"], {EmailSendingEmails, :handle_custom_sender_failing}},
     "send_custom_sender_changed" =>
-      {["user_id", "change"], {EmailSendingEmails, :handle_custom_sender_changed}},
+      {["user_id", "change"], {EmailSendingEmails, :handle_custom_sender_changed, :with_job}},
     # Integrations
     "send_integration_unhealthy_notification" =>
       {["user_id", "integration_id", "integration_type"],
