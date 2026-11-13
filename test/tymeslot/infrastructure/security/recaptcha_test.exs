@@ -239,6 +239,47 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaTest do
     end
   end
 
+  describe "siteverify address" do
+    setup do
+      old_recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
+      on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_recaptcha) end)
+      %{old_recaptcha: old_recaptcha}
+    end
+
+    test "goes to Google when nothing overrides it", %{old_recaptcha: old_recaptcha} do
+      Application.put_env(:tymeslot, :recaptcha, Keyword.delete(old_recaptcha, :verify_url))
+      expect_siteverify_at()
+
+      assert {:ok, _details} = Recaptcha.verify("token")
+      assert_received {:siteverify_url, "https://www.google.com/recaptcha/api/siteverify"}
+    end
+
+    test "recaptcha verify_url can be overridden", %{old_recaptcha: old_recaptcha} do
+      stub_url = "http://127.0.0.1:4198/siteverify"
+
+      Application.put_env(
+        :tymeslot,
+        :recaptcha,
+        Keyword.put(old_recaptcha, :verify_url, stub_url)
+      )
+
+      expect_siteverify_at()
+
+      assert {:ok, _details} = Recaptcha.verify("token")
+      assert_received {:siteverify_url, ^stub_url}
+    end
+  end
+
+  defp expect_siteverify_at do
+    test_pid = self()
+
+    expect(HTTPClientMock, :post, fn url, _body, _headers, _opts ->
+      send(test_pid, {:siteverify_url, url})
+
+      {:ok, %Req.Response{status: 200, body: Jason.encode!(%{"success" => true, "score" => 0.9})}}
+    end)
+  end
+
   describe "score logging" do
     setup do
       LogCapture.attach(logger_level: :info)
