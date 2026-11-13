@@ -18,6 +18,7 @@ defmodule Tymeslot.EmailSending do
   alias Ecto.Changeset
   alias Swoosh.Email
   alias Tymeslot.Auth
+  alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
@@ -163,6 +164,37 @@ defmodule Tymeslot.EmailSending do
       settings.from_address == sender.from_address
   end
 
+  @doc """
+  Whether the owner has acknowledged how sending from their own address
+  works. Read from the stored account, so an acknowledgement given in
+  another tab counts, and a stale struct cannot claim one.
+  """
+  @spec acknowledged?(UserSchema.t()) :: boolean()
+  def acknowledged?(user) do
+    with {:ok, user_id} <- owner_id(user),
+         {:ok, current} <- Auth.get_user(user_id) do
+      acknowledged_owner?(current)
+    else
+      _error -> false
+    end
+  end
+
+  @doc """
+  Records the owner's acknowledgement, required before the first test and
+  save. Keeps the first acknowledgement time; it outlives a deleted identity.
+  """
+  @spec acknowledge(UserSchema.t()) :: {:ok, UserSchema.t()} | {:error, term()}
+  def acknowledge(user) do
+    with {:ok, user_id} <- owner_id(user),
+         :ok <- require_available(user_id),
+         {:ok, acknowledged} <- UserQueries.stamp_custom_sender_acknowledged(user_id) do
+      {:ok, acknowledged}
+    else
+      {:error, :not_found} -> {:error, :invalid_user}
+      error -> error
+    end
+  end
+
   @doc "The owner's saved settings, with every credential omitted."
   @spec get_settings(UserSchema.t()) :: result()
   def get_settings(user) do
@@ -198,6 +230,8 @@ defmodule Tymeslot.EmailSending do
   Tests the candidate against the verified owner's address, then saves the
   tested revision. New settings are disabled; replacements retain activation.
   A failed test or stale revision leaves the saved configuration intact.
+  Refused with `{:error, :not_acknowledged}`, before any network work, until
+  the owner has acknowledged how custom sending works (`acknowledge/1`).
 
   `expected_version` is `:new` for a first configuration and `{id, revision}`
   for an existing one, so deleted settings cannot be replaced by a stale form. Stored credentials
@@ -212,6 +246,7 @@ defmodule Tymeslot.EmailSending do
     with {:ok, user_id} <- verified_owner_id(user),
          :ok <- require_available(user_id),
          {:ok, user} <- current_verified_owner(user_id),
+         :ok <- require_acknowledged(user),
          :ok <- valid_version(expected_version),
          {:ok, settings} <- load_revision(user_id, expected_version),
          changeset = SendingIdentitySchema.changeset(settings, attrs),
@@ -403,6 +438,14 @@ defmodule Tymeslot.EmailSending do
   defp require_available(user_id) do
     if available?(user_id), do: :ok, else: {:error, :feature_disabled}
   end
+
+  # `user` is the freshly loaded account, so the stored acknowledgement decides.
+  defp require_acknowledged(user) do
+    if acknowledged_owner?(user), do: :ok, else: {:error, :not_acknowledged}
+  end
+
+  defp acknowledged_owner?(%UserSchema{custom_sender_acknowledged_at: %DateTime{}}), do: true
+  defp acknowledged_owner?(%UserSchema{}), do: false
 
   defp valid_version(:new), do: :ok
 

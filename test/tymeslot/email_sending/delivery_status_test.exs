@@ -50,7 +50,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
     )
 
     freeze_clock(@now)
-    owner = insert(:user)
+    owner = EmailSendingTestHelpers.custom_sender_owner()
     settings = settings(owner)
     %{owner: owner, settings: settings, sender: Sender.from_settings(settings)}
   end
@@ -333,7 +333,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
     use_relay(context.certificates)
 
     with_connection_pool(2, fn pool ->
-      owner = insert(:user)
+      owner = EmailSendingTestHelpers.custom_sender_owner()
       on_exit(fn -> delete_committed_user(owner.id) end)
 
       settings =

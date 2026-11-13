@@ -56,7 +56,7 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
     )
 
     freeze_clock(@now)
-    owner = insert(:user, verified_at: @now)
+    owner = EmailSendingTestHelpers.custom_sender_owner(verified_at: @now)
 
     settings =
       EmailSendingTestHelpers.saved_smtp_settings(
@@ -163,7 +163,7 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
 
     test "saving a first custom sender emails the owner", context do
       use_relay(context.certificates)
-      owner = insert(:user, verified_at: @now)
+      owner = EmailSendingTestHelpers.custom_sender_owner(verified_at: @now)
 
       assert {:ok, _saved} =
                EmailSending.test_and_save_settings(

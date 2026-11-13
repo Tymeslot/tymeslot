@@ -102,6 +102,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages do
         "Verify your account email before testing or enabling custom SMTP."
       )
 
+  def message(:not_acknowledged),
+    do:
+      dgettext(
+        "dashboard_email_sending",
+        "Confirm how custom sending works before testing your settings."
+      )
+
   def message(reason) when reason in [:feature_disabled, :invalid_user] do
     dgettext(
       "dashboard_email_sending",

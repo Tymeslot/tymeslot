@@ -16,7 +16,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers
-  import Tymeslot.DashboardTestHelpers
   import Tymeslot.EmailSendingTestHelpers
   import Tymeslot.Factory
 
@@ -57,7 +56,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     %{certificates: FakeSmtpRelay.certificates(~c"smtp.example.com")}
   end
 
-  setup :setup_dashboard_user
+  setup :setup_custom_sender_dashboard_user
 
   setup %{certificates: certificates} do
     with_config(:tymeslot,

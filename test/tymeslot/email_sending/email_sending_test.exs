@@ -18,6 +18,7 @@ defmodule Tymeslot.EmailSendingTest do
   @moduletag :integration
 
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.EmailSendingTestHelpers, only: [custom_sender_owner: 1]
 
   @server_changed "must be entered again for the new server"
 
@@ -41,7 +42,7 @@ defmodule Tymeslot.EmailSendingTest do
       smtp_domain_test_port: relay.port
     )
 
-    %{user: insert(:user, verified_at: DateTime.utc_now(:second))}
+    %{user: custom_sender_owner(verified_at: DateTime.utc_now(:second))}
   end
 
   defp attrs do
@@ -111,6 +112,52 @@ defmodule Tymeslot.EmailSendingTest do
     assert {:error, :feature_disabled} = EmailSending.enable_settings(user, {1, 1})
     assert SendingIdentityQueries.get_for_user(user.id) == nil
     refute_received {:smtp_relay, :ehlo}
+  end
+
+  describe "acknowledgement" do
+    setup do
+      %{newcomer: insert(:user, verified_at: DateTime.utc_now(:second))}
+    end
+
+    test "test and save is refused without an acknowledgement", %{newcomer: newcomer} do
+      assert {:error, :not_acknowledged} = save(newcomer)
+      assert SendingIdentityQueries.get_for_user(newcomer.id) == nil
+      refute_received {:smtp_relay, :ehlo}
+      # The refusal spends nothing from the owner's test budget.
+      assert :ok = RateLimiter.consume(:user_smtp_test, newcomer.id, 5)
+    end
+
+    test "an acknowledgement claimed only by a stale struct is refused", %{newcomer: newcomer} do
+      stale = %{newcomer | custom_sender_acknowledged_at: DateTime.utc_now()}
+      refute EmailSending.acknowledged?(stale)
+      assert {:error, :not_acknowledged} = save(stale)
+      refute_received {:smtp_relay, :ehlo}
+    end
+
+    test "acknowledging is stored once and then allows test and save", %{newcomer: newcomer} do
+      refute EmailSending.acknowledged?(newcomer)
+
+      assert {:ok, %{custom_sender_acknowledged_at: %DateTime{} = first}} =
+               EmailSending.acknowledge(newcomer)
+
+      assert EmailSending.acknowledged?(newcomer)
+      assert {:ok, again} = EmailSending.acknowledge(newcomer)
+      assert again.custom_sender_acknowledged_at == first
+
+      assert {:ok, _settings} = save(newcomer)
+      assert_received {:smtp_relay, {:message, _message}}
+    end
+
+    test "acknowledging is refused while the feature is unavailable", %{newcomer: newcomer} do
+      with_config(:tymeslot, custom_sender_enabled: false)
+      assert {:error, :feature_disabled} = EmailSending.acknowledge(newcomer)
+      refute EmailSending.acknowledged?(newcomer)
+    end
+
+    test "acknowledging requires a stored account" do
+      assert {:error, :invalid_user} = EmailSending.acknowledge(%{id: 1})
+      assert {:error, :invalid_user} = EmailSending.acknowledge(build(:user, id: 9_999_999))
+    end
   end
 
   test "a verified account is required before test sends", %{user: user} do
@@ -322,7 +369,7 @@ defmodule Tymeslot.EmailSendingTest do
   end
 
   test "a ciphertext moved to another user's row does not decrypt", %{user: user} do
-    other = insert(:user, verified_at: DateTime.utc_now(:second))
+    other = custom_sender_owner(verified_at: DateTime.utc_now(:second))
     attacker_attrs = %{attrs() | password: "attacker-secret"}
 
     assert {:ok, _victim} = save(user)

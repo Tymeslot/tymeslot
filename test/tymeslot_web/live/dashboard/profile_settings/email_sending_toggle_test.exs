@@ -8,7 +8,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
   @moduletag :security
 
   import Tymeslot.ConfigTestHelpers
-  import Tymeslot.DashboardTestHelpers
   import Tymeslot.EmailSendingTestHelpers
 
   alias Ecto.Changeset
@@ -26,7 +25,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
     "from_name" => "Appointments"
   }
 
-  setup :setup_dashboard_user
+  setup :setup_custom_sender_dashboard_user
 
   setup do
     with_config(:tymeslot, custom_sender_enabled: true)

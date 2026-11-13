@@ -10,6 +10,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   New identities start with the profile name and an editable email-username
   suggestion for the public From address; saved identities stay authoritative.
   Closing setup cancels the pending operation and returns sending to the platform.
+  The first switch-on asks the owner to acknowledge how custom sending works;
+  setup opens only once that acknowledgement is stored.
   """
 
   use TymeslotWeb, :live_component
@@ -42,6 +44,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
        form_generation: 0,
        security_dropdown_open: false,
        custom_smtp_open: false,
+       acknowledgement_open: false,
+       acknowledgement_understood: false,
        pending: nil,
        confirm_delete: false,
        notice: nil,
@@ -68,7 +72,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       socket
       |> cancel_pending()
       |> apply_settings(nil)
-      |> assign(initialized_owner_id: nil, settings_loaded: false)
+      |> assign(
+        initialized_owner_id: nil,
+        settings_loaded: false,
+        acknowledgement_open: false,
+        acknowledgement_understood: false
+      )
     else
       socket
     end
@@ -94,6 +103,28 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   @impl Phoenix.LiveComponent
   def handle_event("toggle_custom_smtp", _params, socket),
     do: with_ready(socket, &toggle_custom_smtp/1, allow_pending: true, allow_closed: true)
+
+  def handle_event("custom_sending_acknowledgement_change", params, socket) do
+    with_ready(
+      socket,
+      &assign(&1, :acknowledgement_understood, understood?(params)),
+      allow_closed: true
+    )
+  end
+
+  def handle_event("continue_custom_sending", params, socket) do
+    with_ready(
+      socket,
+      fn socket ->
+        if understood?(params), do: acknowledge(socket), else: socket
+      end,
+      allow_closed: true
+    )
+  end
+
+  def handle_event("cancel_custom_sending_acknowledgement", _params, socket) do
+    with_ready(socket, &close_acknowledgement/1, allow_closed: true, allow_pending: true)
+  end
 
   def handle_event("validate_smtp", %{"smtp" => params} = event, socket) do
     with_ready(socket, fn socket ->
@@ -186,13 +217,14 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  # Opening setup never activates an identity. Closing it cancels tests and
-  # returns active sending to the platform through the existing version guard.
+  # Opening setup never activates an identity, and asks for the stored
+  # acknowledgement first. Closing it cancels tests and returns active sending
+  # to the platform through the existing version guard.
   @spec toggle_custom_smtp(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   defp toggle_custom_smtp(%{assigns: %{custom_smtp_open: false}} = socket) do
-    socket
-    |> apply_settings(socket.assigns.settings)
-    |> assign(:custom_smtp_open, true)
+    if EmailSending.acknowledged?(socket.assigns.current_user),
+      do: open_setup(socket),
+      else: assign(socket, acknowledgement_open: true, acknowledgement_understood: false)
   end
 
   defp toggle_custom_smtp(socket) do
@@ -221,6 +253,31 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
         failed(socket, reason)
     end
   end
+
+  defp open_setup(socket) do
+    socket
+    |> apply_settings(socket.assigns.settings)
+    |> assign(:custom_smtp_open, true)
+  end
+
+  defp understood?(%{"acknowledgement" => %{"understood" => "true"}}), do: true
+  defp understood?(_params), do: false
+
+  # Setup is already open when a test was refused for a missing
+  # acknowledgement; then continuing only closes the modal.
+  defp acknowledge(socket) do
+    case EmailSending.acknowledge(socket.assigns.current_user) do
+      {:ok, _user} ->
+        socket = assign(close_acknowledgement(socket), :error_message, nil)
+        if socket.assigns.custom_smtp_open, do: socket, else: open_setup(socket)
+
+      {:error, reason} ->
+        socket |> close_acknowledgement() |> failed(reason)
+    end
+  end
+
+  defp close_acknowledgement(socket),
+    do: assign(socket, acknowledgement_open: false, acknowledgement_understood: false)
 
   defp with_ready(socket, action, opts \\ []) do
     cond do
@@ -361,6 +418,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
 
   defp test_result(socket, {:ok, {:error, %Changeset{} = changeset}}),
     do: invalid_form(socket, changeset)
+
+  defp test_result(socket, {:ok, {:error, :not_acknowledged}}) do
+    socket
+    |> failed(:not_acknowledged)
+    |> assign(acknowledgement_open: true, acknowledgement_understood: false)
+  end
 
   defp test_result(socket, {:ok, {:error, reason}}), do: failed(socket, reason)
   defp test_result(socket, _unexpected), do: failed(socket, :unexpected_failure)

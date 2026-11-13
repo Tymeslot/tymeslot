@@ -12,7 +12,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingSecurityDropdownTest
   @moduletag :live
 
   import Tymeslot.ConfigTestHelpers
-  import Tymeslot.DashboardTestHelpers
   import Tymeslot.EmailSendingTestHelpers
 
   alias Tymeslot.EmailSending
@@ -26,7 +25,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingSecurityDropdownTest
     "from_name" => "Appointments"
   }
 
-  setup :setup_dashboard_user
+  setup :setup_custom_sender_dashboard_user
 
   setup do
     with_config(:tymeslot, custom_sender_enabled: true)

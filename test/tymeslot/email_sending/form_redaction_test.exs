@@ -37,7 +37,7 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
       user_smtp_cacertfile: certificates.cacertfile
     )
 
-    owner = insert(:user)
+    owner = EmailSendingTestHelpers.custom_sender_owner()
 
     settings =
       Repo.insert!(

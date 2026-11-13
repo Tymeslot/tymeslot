@@ -48,7 +48,7 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
       email_service_module: Tymeslot.Emails.EmailService
     )
 
-    owner = insert(:user)
+    owner = EmailSendingTestHelpers.custom_sender_owner()
     settings = settings(owner, "owner-account", "owner-secret", "bookings@owner.example.com")
     %{owner: owner, settings: settings}
   end

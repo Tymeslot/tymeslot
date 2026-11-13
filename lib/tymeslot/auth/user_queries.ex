@@ -277,6 +277,26 @@ defmodule Tymeslot.Auth.UserQueries do
   end
 
   @doc """
+  Stamps that the user acknowledged how sending from their own email server
+  works, keeping the first time when it is already set, and returns the
+  stored row.
+  """
+  @spec stamp_custom_sender_acknowledged(integer()) ::
+          {:ok, UserSchema.t()} | {:error, :not_found}
+  def stamp_custom_sender_acknowledged(user_id) when is_integer(user_id) do
+    query =
+      from(u in UserSchema,
+        where: u.id == ^user_id and is_nil(u.custom_sender_acknowledged_at),
+        select: u
+      )
+
+    case Repo.update_all(query, set: [custom_sender_acknowledged_at: DateTime.utc_now()]) do
+      {1, [updated]} -> {:ok, updated}
+      {0, []} -> get_user(user_id)
+    end
+  end
+
+  @doc """
   Whether any account, the caller's own included, signs in with `email`.
   """
   @spec email_registered?(String.t()) :: boolean()

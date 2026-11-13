@@ -47,6 +47,7 @@ defmodule Tymeslot.Auth.UserSchema do
           dashboard_tour_seen_at: DateTime.t() | nil,
           dashboard_setup_done_items: [String.t()],
           dashboard_setup_dismissed_at: DateTime.t() | nil,
+          custom_sender_acknowledged_at: DateTime.t() | nil,
           last_active_at: DateTime.t() | nil,
           is_admin: boolean(),
           deletion_requested_at: DateTime.t() | nil,
@@ -90,6 +91,8 @@ defmodule Tymeslot.Auth.UserSchema do
     field(:dashboard_tour_seen_at, :utc_datetime)
     field(:dashboard_setup_done_items, {:array, :string}, default: [])
     field(:dashboard_setup_dismissed_at, :utc_datetime)
+    # Set once the organiser accepts how custom sending works; see Tymeslot.EmailSending.
+    field(:custom_sender_acknowledged_at, :utc_datetime_usec)
     field(:last_active_at, :utc_datetime)
     field(:is_admin, :boolean, default: false)
     field(:locale, :string)

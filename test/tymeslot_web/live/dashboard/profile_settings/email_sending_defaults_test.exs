@@ -7,7 +7,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingDefaultsTest do
   @moduletag :live
 
   import Tymeslot.ConfigTestHelpers
-  import Tymeslot.DashboardTestHelpers
   import Tymeslot.EmailSendingTestHelpers
 
   alias Ecto.Changeset
@@ -23,7 +22,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingDefaultsTest do
     "from_name" => "Profile Sender"
   }
 
-  setup :setup_dashboard_user
+  setup :setup_custom_sender_dashboard_user
 
   setup context do
     with_config(:tymeslot, custom_sender_enabled: true)

@@ -270,3 +270,58 @@ msgstr "Połączenie SMTP działa prawidłowo. Ustawienia zapisane i aktywne."
 #, elixir-autogen, elixir-format
 msgid "Credentials are saved securely. Leave the username and password blank to keep them, unless you change the server or port."
 msgstr "Dane logowania są bezpiecznie zapisane. Aby je zachować, pozostaw nazwę użytkownika i hasło puste, chyba że zmieniasz serwer lub port."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/acknowledgement_modal.ex
+#, elixir-autogen, elixir-format
+msgid "A successful test means your provider accepted the message. Whether it reaches the inbox depends on your domain's SPF, DKIM and DMARC settings."
+msgstr "Udany test oznacza, że dostawca zaakceptował wiadomość. To, czy trafi ona do skrzynki odbiorczej, zależy od ustawień SPF, DKIM i DMARC twojej domeny."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Account and security emails still come from Tymeslot."
+msgstr "E-maile dotyczące konta i bezpieczeństwa nadal wysyła Tymeslot."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm how custom sending works before testing your settings."
+msgstr "Zanim przetestujesz ustawienia, potwierdź, że wiesz, jak działa wysyłka z własnego adresu."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/acknowledgement_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Continue to setup"
+msgstr "Przejdź do konfiguracji"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/acknowledgement_modal.ex
+#, elixir-autogen, elixir-format
+msgid "I understand that my email provider will deliver these emails."
+msgstr "Rozumiem, że te e-maile będzie dostarczać mój dostawca poczty."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/acknowledgement_modal.ex
+#, elixir-autogen, elixir-format
+msgid "If your provider rejects a message, it isn't sent. Tymeslot won't send it from its own address instead, and we'll email you if sending starts failing."
+msgstr "Jeśli dostawca odrzuci wiadomość, nie zostanie ona wysłana. Tymeslot nie wyśle jej zamiast tego z własnego adresu, a gdy wysyłanie zacznie kończyć się błędami, powiadomimy cię e-mailem."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/acknowledgement_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Send booking emails from your own address"
+msgstr "Wysyłaj e-maile o rezerwacjach z własnego adresu"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/acknowledgement_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Tip: use a dedicated sending login"
+msgstr "Wskazówka: używaj osobnego loginu do wysyłki"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/acknowledgement_modal.ex
+#, elixir-autogen, elixir-format
+msgid "We recommend an address used only for sending, such as bookings@yourdomain.com, or an app password instead of your main password. Your credentials are encrypted and only ever used to send your booking emails. A separate login keeps your main mailbox apart, and you can revoke it at any time without affecting anything else."
+msgstr "Zalecamy adres używany wyłącznie do wysyłki, np. bookings@yourdomain.com, albo hasło aplikacji zamiast głównego hasła. Dane logowania są szyfrowane i służą wyłącznie do wysyłania twoich e-maili o rezerwacjach. Osobny login oddziela twoją główną skrzynkę, a w każdej chwili możesz go unieważnić bez wpływu na cokolwiek innego."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/acknowledgement_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your guests' confirmations, reminders and cancellations will be sent by your email provider instead of Tymeslot."
+msgstr "Potwierdzenia, przypomnienia i powiadomienia o anulowaniu będzie wysyłać do twoich gości twój dostawca poczty zamiast Tymeslot."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/acknowledgement_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your provider's sending limits apply. Group events and polls can send many emails at once."
+msgstr "Obowiązują limity wysyłki twojego dostawcy. Wydarzenia grupowe i ankiety mogą wysyłać wiele e-maili naraz."

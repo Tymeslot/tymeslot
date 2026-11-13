@@ -5,13 +5,41 @@ defmodule Tymeslot.EmailSendingTestHelpers do
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
+  import Tymeslot.DashboardTestHelpers, only: [setup_dashboard_user: 1]
+  import Tymeslot.Factory, only: [insert: 2]
 
+  alias Ecto.Changeset
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
 
   @endpoint TymeslotWeb.Endpoint
+
+  @doc """
+  Inserts a custom sender owner who has already acknowledged how custom
+  sending works, so setup opens directly and test-and-save is allowed.
+  """
+  @spec custom_sender_owner(keyword()) :: UserSchema.t()
+  def custom_sender_owner(attrs \\ []) do
+    insert(:user, Keyword.put_new(attrs, :custom_sender_acknowledged_at, DateTime.utc_now()))
+  end
+
+  @doc """
+  `DashboardTestHelpers.setup_dashboard_user/1` for a custom sender owner who
+  has already acknowledged how custom sending works.
+  """
+  @spec setup_custom_sender_dashboard_user(map()) :: {:ok, keyword()}
+  def setup_custom_sender_dashboard_user(context) do
+    {:ok, setup} = setup_dashboard_user(context)
+
+    user =
+      setup[:user]
+      |> Changeset.change(custom_sender_acknowledged_at: DateTime.utc_now())
+      |> Repo.update!()
+
+    {:ok, Keyword.put(setup, :user, user)}
+  end
 
   @doc "Opens SMTP setup through its switch when the authenticated page starts collapsed."
   @spec open_smtp_settings(Plug.Conn.t()) :: {:ok, Phoenix.LiveViewTest.View.t(), String.t()}

@@ -5,7 +5,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
   Credential inputs always render empty. The browser preserves their values
   during validation; new input ids after submission or settings reload clear
   those values without retaining credentials in server state.
-  SMTP configuration is rendered only while custom sending setup is open.
+  SMTP configuration is rendered only while custom sending setup is open;
+  the first switch-on shows the acknowledgement modal instead.
   """
 
   use TymeslotWeb, :html
@@ -14,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.EmailSending.Settings
   alias TymeslotWeb.Components.CoreComponents.Forms
+  alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.AcknowledgementModal
   alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages
 
   @doc "Renders the owner's SMTP form, delivery state and lifecycle actions."
@@ -216,6 +218,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
               </fieldset>
             </.form>
 
+            <p id="smtp-account-emails-note" class="text-sm text-tymeslot-600">
+              {dgettext(
+                "dashboard_email_sending",
+                "Account and security emails still come from Tymeslot."
+              )}
+            </p>
+
             <div :if={@settings} class="border-t border-tymeslot-100 pt-6 space-y-4">
               <div class="flex flex-wrap gap-3">
                 <.action_button
@@ -267,6 +276,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
           </div>
         </div>
       </.card>
+
+      <AcknowledgementModal.acknowledgement_modal
+        :if={@visible and @acknowledgement_open}
+        understood={@acknowledgement_understood}
+        myself={@myself}
+      />
     </div>
     """
   end
