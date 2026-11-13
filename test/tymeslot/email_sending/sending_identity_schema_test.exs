@@ -204,4 +204,65 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchemaTest do
              password: [_password_error | _password_errors]
            } = errors_on(changeset)
   end
+
+  test "changing the host requires new credentials" do
+    changeset =
+      SendingIdentitySchema.changeset(stored_settings(), %{
+        host: "smtp.elsewhere.example",
+        username: "",
+        password: ""
+      })
+
+    assert %{username: ["can't be blank"], password: ["can't be blank"]} =
+             errors_on(changeset)
+  end
+
+  test "changing the port requires new credentials" do
+    changeset =
+      SendingIdentitySchema.changeset(stored_settings(), %{port: 465, security: :implicit_tls})
+
+    assert %{username: ["can't be blank"], password: ["can't be blank"]} =
+             errors_on(changeset)
+  end
+
+  test "a host change with new credentials stores only the new ones" do
+    settings = stored_settings()
+
+    saved =
+      settings
+      |> SendingIdentitySchema.changeset(%{
+        host: "smtp.elsewhere.example",
+        username: "new-user",
+        password: "new-secret"
+      })
+      |> SendingIdentitySchema.encrypt_credentials()
+      |> Changeset.apply_changes()
+
+    assert Encryption.decrypt(saved.username_encrypted) == "new-user"
+    assert Encryption.decrypt(saved.password_encrypted) == "new-secret"
+  end
+
+  test "a display-name edit keeps the stored credentials" do
+    settings = stored_settings()
+
+    changeset =
+      settings
+      |> SendingIdentitySchema.changeset(%{from_name: "Renamed bookings"})
+      |> SendingIdentitySchema.encrypt_credentials()
+
+    saved = Changeset.apply_changes(changeset)
+
+    assert changeset.valid?
+    assert saved.from_name == "Renamed bookings"
+    assert saved.username_encrypted == settings.username_encrypted
+    assert saved.password_encrypted == settings.password_encrypted
+  end
+
+  # A persisted identity of user 7 with both ciphertexts stored.
+  defp stored_settings do
+    %SendingIdentitySchema{id: 1, user_id: 7}
+    |> SendingIdentitySchema.changeset(attrs())
+    |> SendingIdentitySchema.encrypt_credentials()
+    |> Changeset.apply_changes()
+  end
 end

@@ -4,7 +4,7 @@ defmodule Tymeslot.EmailSendingTest.Destination do
   @doc "Returns the test relay endpoint without adding a user-controlled bypass."
   @spec resolve(String.t(), pos_integer()) ::
           {:ok, %{address: :inet.ip_address(), port: pos_integer()}}
-  def resolve("smtp.example.com", _port) do
+  def resolve(host, _port) when host in ["smtp.example.com", "smtp.example.net"] do
     {:ok,
      %{address: {127, 0, 0, 1}, port: Application.fetch_env!(:tymeslot, :smtp_domain_test_port)}}
   end
@@ -288,6 +288,32 @@ defmodule Tymeslot.EmailSendingTest do
 
     assert {:error, :credentials_unavailable} =
              EmailSending.enable_settings(user, Settings.version(settings))
+  end
+
+  test "test and save never sends stored credentials to a new host", %{user: user} do
+    assert {:ok, settings} = save(user)
+    assert_received {:smtp_relay, {:auth, _mechanism}}
+
+    # A relay that would accept any login for the new host, so stored
+    # credentials sent there would authenticate and be saved.
+    moved = FakeSmtpRelay.certificates(~c"smtp.example.net")
+    relay = FakeSmtpRelay.start(starttls: moved)
+
+    with_config(:tymeslot,
+      user_smtp_cacertfile: moved.cacertfile,
+      smtp_domain_test_port: relay.port
+    )
+
+    assert {:error, %Changeset{} = changeset} =
+             EmailSending.test_and_save_settings(
+               user,
+               %{host: "smtp.example.net", username: "", password: ""},
+               Settings.version(settings)
+             )
+
+    assert %{username: ["can't be blank"], password: ["can't be blank"]} = errors_on(changeset)
+    refute_received {:smtp_relay, {:auth, _mechanism}}
+    assert SendingIdentityQueries.get_for_user(user.id).host == "smtp.example.com"
   end
 
   test "disable and delete remain available when the feature is disabled", %{user: user} do

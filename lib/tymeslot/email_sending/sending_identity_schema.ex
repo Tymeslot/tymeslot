@@ -57,6 +57,7 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
     |> validate_security()
     |> Email.validate_email(:from_address)
     |> validate_host()
+    |> clear_credentials_on_server_change()
     |> require_credential(:username, :username_encrypted)
     |> require_credential(:password, :password_encrypted)
     |> unique_constraint(:user_id)
@@ -83,6 +84,19 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
   @doc "The ciphertext columns included in the credential rotation sweep."
   @spec encrypted_credential_fields() :: [atom()]
   def encrypted_credential_fields, do: @credentials
+
+  # Credentials belong to the server they were entered for. A host or port
+  # change drops the stored ciphertexts so the new server only ever receives
+  # credentials submitted with it. `security` follows `port`.
+  defp clear_credentials_on_server_change(changeset) do
+    if changed?(changeset, :host) or changed?(changeset, :port) do
+      changeset
+      |> force_change(:username_encrypted, nil)
+      |> force_change(:password_encrypted, nil)
+    else
+      changeset
+    end
+  end
 
   defp require_credential(changeset, plain, encrypted) do
     if get_field(changeset, encrypted), do: changeset, else: validate_required(changeset, [plain])
