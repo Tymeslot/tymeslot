@@ -209,15 +209,21 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
     refute Repo.get(UserSmtpSettingsSchema, context.settings.id)
   end
 
-  test "cancellation snapshots respect a host's pending account deletion", context do
+  test "cancellation snapshots still reach participants while the host's deletion is pending",
+       context do
+    with_config(:tymeslot, user_smtp_enabled: false)
     job = job("send_poll_cancelled", cancellation_args(context))
 
     context.owner
     |> Changeset.change(deletion_scheduled_at: DateTime.truncate(Clock.utc_now(), :second))
     |> Repo.update!()
 
-    assert {:discard, "host account pending deletion"} = run(job)
-    refute_email_sent()
+    assert :ok = run(job)
+
+    assert_email_sent(fn email ->
+      assert [{_name, address}] = email.to
+      assert address == context.participant.email
+    end)
   end
 
   test "a custom account authentication failure never falls back to platform delivery", context do

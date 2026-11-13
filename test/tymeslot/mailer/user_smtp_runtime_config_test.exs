@@ -1,5 +1,5 @@
 defmodule Tymeslot.Mailer.UserSmtpRuntimeConfigTest do
-  @moduledoc "Verifies the strict deployment opt-in for user-owned SMTP connections."
+  @moduledoc "Verifies the deployment opt-in for user-owned SMTP connections."
 
   # Runtime config reads the OS environment; these tests must run synchronously.
   use ExUnit.Case, async: false
@@ -22,24 +22,34 @@ defmodule Tymeslot.Mailer.UserSmtpRuntimeConfigTest do
     :ok
   end
 
-  test "unset preserves the default or overlay configuration" do
-    System.delete_env(@env_var)
-    refute Keyword.has_key?(runtime_config(), :user_smtp_enabled)
+  test "unset or empty preserves the default or overlay configuration" do
+    for value <- [nil, ""] do
+      if value, do: System.put_env(@env_var, value), else: System.delete_env(@env_var)
+      refute Keyword.has_key?(runtime_config(), :user_smtp_enabled)
+    end
   end
 
-  test "explicit true enables and false disables the boundary" do
-    System.put_env(@env_var, "true")
-    assert runtime_config()[:user_smtp_enabled] == true
-
-    System.put_env(@env_var, "false")
-    assert runtime_config()[:user_smtp_enabled] == false
+  test "on values enable the boundary, whatever their case or padding" do
+    for value <- ["true", "TRUE", " 1 ", "yes", "On"] do
+      System.put_env(@env_var, value)
+      assert runtime_config()[:user_smtp_enabled] == true, "expected #{inspect(value)} to enable"
+    end
   end
 
-  test "a typo or empty flag refuses startup" do
-    for value <- ["", "TRUE", "1", "yes", " false ", "flase"] do
+  test "off values disable the boundary, whatever their case or padding" do
+    for value <- ["false", "FALSE", " 0 ", "no", "Off"] do
       System.put_env(@env_var, value)
 
-      assert_raise RuntimeError, "USER_SMTP_ENABLED must be true or false", fn ->
+      assert runtime_config()[:user_smtp_enabled] == false,
+             "expected #{inspect(value)} to disable"
+    end
+  end
+
+  test "a value that is neither on nor off refuses startup" do
+    for value <- ["flase", "enabled", "2"] do
+      System.put_env(@env_var, value)
+
+      assert_raise RuntimeError, ~r/^USER_SMTP_ENABLED must be true or false, got: /, fn ->
         runtime_config()
       end
     end

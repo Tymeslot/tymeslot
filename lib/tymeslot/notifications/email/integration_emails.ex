@@ -326,7 +326,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   @spec handle_calendar_invitation(%{String.t() => term()}) ::
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_calendar_invitation(%{"user_id" => user_id} = args) do
-    with {:ok, user} <- active_calendar_user(user_id),
+    with {:ok, user} <- UserQueries.get_user(user_id),
          {:ok, details} <- CalendarEventDetails.invitation_details(user, args),
          {:ok, _email_result} <-
            Config.email_service_module().send_calendar_invitation(args["attendee_email"], details) do
@@ -340,9 +340,6 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
       {:error, :not_found} ->
         Logger.warning("User not found for calendar invitation", user_id: user_id)
         {:discard, @user_gone}
-
-      {:error, :account_pending_deletion} ->
-        {:discard, @deletion_pending}
 
       {:error, :owner_not_found} ->
         {:discard, @user_gone}
@@ -371,7 +368,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
         %{"event_uid" => event_uid, "integration_id" => integration_id} = args,
         job_id
       ) do
-    with {:ok, user} <- active_calendar_user(args["user_id"]),
+    with {:ok, user} <- UserQueries.get_user(args["user_id"]),
          {:ok, current_event} <- updated_event(args, integration_id, event_uid),
          changes = CalendarEventDetails.changes(current_event, args),
          false <- nothing_to_announce?(changes, args),
@@ -392,9 +389,6 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
 
         {:discard, @event_gone}
 
-      {:error, :account_pending_deletion} ->
-        {:discard, @deletion_pending}
-
       {:error, :owner_not_found} ->
         {:discard, @user_gone}
 
@@ -414,14 +408,6 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
 
       {:error, reason} ->
         DeliveryOutcome.from_error(reason, "Failed to prepare event update sender")
-    end
-  end
-
-  # Snapshot jobs outlive cached events, but never the user's right to send.
-  defp active_calendar_user(user_id) do
-    case UserQueries.get_user(user_id) do
-      {:ok, %{deletion_scheduled_at: %DateTime{}}} -> {:error, :account_pending_deletion}
-      result -> result
     end
   end
 

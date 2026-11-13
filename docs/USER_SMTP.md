@@ -5,9 +5,10 @@ under dashboard **Profile > Email sending**.
 
 ## Deployment opt in
 
-`USER_SMTP_ENABLED` defaults to `false`. It accepts exactly `true` or `false`;
-an empty value or typo fails startup. When it is unset, the application keeps
-its configured default, which an embedding application may override.
+`USER_SMTP_ENABLED` defaults to `false`. It accepts `true`/`1`/`yes`/`on` and
+`false`/`0`/`no`/`off`, in any case; any other value fails startup. When it is
+unset or empty, the application keeps its configured default, which an
+embedding application may override.
 
 Set the flag in the deployment environment or the `.env` file used by Docker
 Compose. The provided Compose configurations forward `.env` with `env_file`;

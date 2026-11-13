@@ -40,6 +40,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Templates.BookingPaymentRefunded
   alias Tymeslot.Emails.Templates.BookingPaymentRefunded.RefundContext
+  alias Tymeslot.EmailSending.Sender
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments
@@ -54,12 +55,11 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   # The payment is gone, or the recipient already raised its own alert;
   # missing ids and a payment without an attendee email are recorded.
   @payment_gone "booking_payment not found"
-  @host_gone "booking payment host not found"
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
     do:
-      reason in [@payment_gone, @host_gone] or
+      reason == @payment_gone or
         TransactionalEmailDelivery.recipient_rejected?(reason)
 
   @impl Oban.Worker
@@ -105,13 +105,6 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
 
         {:discard, "missing attendee_email"}
 
-      {:error, :owner_not_found} ->
-        Logger.info("Refund email skipped — booking payment host not found",
-          booking_payment_id: payment.id
-        )
-
-        {:discard, @host_gone}
-
       {:error, reason} ->
         TransactionalEmailDelivery.handle_failure(reason, "Refund sender resolution failed",
           booking_payment_id: payment.id,
@@ -132,17 +125,21 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   end
 
   # A payment deliberately retains its host ID after meeting/account deletion.
-  # Check the account even with routing disabled: an orphaned retention row must
-  # never recover credentials or infer a new owner from a recycled email address.
+  # A host who has left keeps no sending identity (their settings go with the
+  # account), and an orphaned retention row must never recover credentials or
+  # infer an owner from a recycled email address, so the attendee is told about
+  # their refund from the platform sender.
   defp prepare_sender(%BookingPaymentSchema{host_user_id: id, host_deleted_at: nil})
        when is_integer(id) and id > 0 do
     case Auth.get_user(id) do
       {:ok, _host} -> BookingDelivery.prepare(%{organizer_user_id: id})
-      {:error, :not_found} -> {:error, :owner_not_found}
+      {:error, :not_found} -> platform_sender()
     end
   end
 
-  defp prepare_sender(_payment), do: {:error, :owner_not_found}
+  defp prepare_sender(_payment), do: platform_sender()
+
+  defp platform_sender, do: {:ok, %{}, Sender.platform()}
 
   defp build_context(%BookingPaymentSchema{attendee_email: email}) when email in [nil, ""],
     do: {:error, :missing_attendee_email}

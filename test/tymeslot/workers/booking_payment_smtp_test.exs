@@ -123,7 +123,8 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
   end
 
   for enabled? <- [true, false] do
-    test "a deleted host is discarded even with feature enabled #{enabled?}", context do
+    test "a deleted host's refund reaches the attendee from the platform, feature enabled #{enabled?}",
+         context do
       payment = payment(context.owner)
       job = job(payment)
       Repo.delete!(context.owner)
@@ -131,32 +132,26 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
       settings(replacement)
       with_config(:tymeslot, :user_smtp_enabled, unquote(enabled?))
 
-      assert {:discard, reason} = SendBookingPaymentRefunded.perform(job)
-      assert reason == "booking payment host not found"
-      assert SendBookingPaymentRefunded.expected_outcome?(reason)
+      assert :ok = SendBookingPaymentRefunded.perform(job)
+      assert_platform_refund_sent()
       refute_received {:smtp_relay, _event}
-      refute_email_sent()
     end
   end
 
-  test "a retained payment explicitly marked host-deleted is never sent", context do
+  test "a retained payment explicitly marked host-deleted is sent from the platform", context do
     payment = payment(context.owner, host_deleted_at: DateTime.truncate(Clock.utc_now(), :second))
 
-    assert {:discard, "booking payment host not found"} =
-             SendBookingPaymentRefunded.perform(job(payment))
-
+    assert :ok = SendBookingPaymentRefunded.perform(job(payment))
+    assert_platform_refund_sent()
     refute_received {:smtp_relay, _event}
-    refute_email_sent()
   end
 
   test "an invalid retained host never selects the recipient's custom identity", context do
     payment = payment(context.owner, host_user_id: 0, attendee_email: context.owner.email)
 
-    assert {:discard, "booking payment host not found"} =
-             SendBookingPaymentRefunded.perform(job(payment))
-
+    assert :ok = SendBookingPaymentRefunded.perform(job(payment))
+    assert_platform_refund_sent(context.owner.email)
     refute_received {:smtp_relay, _event}
-    refute_email_sent()
   end
 
   test "failed custom SMTP never falls back and a repaired revision retries the unclaimed refund",
@@ -278,6 +273,14 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
   defp use_relay(certificates, options) do
     relay = FakeSmtpRelay.start(Keyword.put(options, :starttls, certificates))
     with_config(:tymeslot, refund_smtp_test_port: relay.port)
+  end
+
+  defp assert_platform_refund_sent(attendee_email \\ "customer@example.com") do
+    platform_address = :tymeslot |> Application.fetch_env!(:email) |> Keyword.fetch!(:from_email)
+
+    assert_received {:email, email}
+    assert {_name, ^platform_address} = email.from
+    assert email.to == [{"Customer", attendee_email}]
   end
 
   defp message do

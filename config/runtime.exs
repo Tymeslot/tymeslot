@@ -435,13 +435,24 @@ config :tymeslot, :email,
       System.get_env("CLOUDRON_APP_DOMAIN") ||
       "tymeslot.app"
 
-# User-owned SMTP identities are opt-in. Fail closed on typos rather than
-# accidentally enabling a user-controlled outbound connection boundary.
+# User-owned SMTP identities are opt-in. Unset or empty leaves the default
+# (off). A value that is neither on nor off fails the boot rather than guess
+# whether the operator meant to open a user-controlled outbound connection.
 case System.get_env("USER_SMTP_ENABLED") do
-  nil -> :ok
-  "true" -> config :tymeslot, user_smtp_enabled: true
-  "false" -> config :tymeslot, user_smtp_enabled: false
-  _other -> raise "USER_SMTP_ENABLED must be true or false"
+  value when value in [nil, ""] ->
+    :ok
+
+  value ->
+    case String.downcase(String.trim(value)) do
+      on when on in ["true", "1", "yes", "on"] ->
+        config :tymeslot, user_smtp_enabled: true
+
+      off when off in ["false", "0", "no", "off"] ->
+        config :tymeslot, user_smtp_enabled: false
+
+      _other ->
+        raise "USER_SMTP_ENABLED must be true or false, got: #{inspect(value)}"
+    end
 end
 
 # Error tracking: every exception, crash and discarded job is stored in the

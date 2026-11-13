@@ -267,17 +267,18 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
     refute_email_sent()
   end
 
-  test "organizers awaiting deletion cannot send calendar snapshots", context do
+  test "organizers awaiting deletion still send calendar snapshots", context do
+    with_config(:tymeslot, user_smtp_enabled: false)
+
     context.owner
     |> Changeset.change(deletion_scheduled_at: DateTime.utc_now(:second))
     |> Repo.update!()
 
     for args <- [invitation(context.owner), update(context)] do
       job = persisted_job(EmailWorker, args)
-      assert {:discard, "Account pending deletion"} = EmailWorker.perform(job)
+      assert :ok = EmailWorker.perform(job)
+      assert_email_sent()
     end
-
-    refute_email_sent()
   end
 
   test "external calendar alerts retain platform delivery while custom SMTP is broken", context do

@@ -326,7 +326,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
       {:ok, host} ->
         poll = %PollSchema{id: args["poll_id"], title: title, user_id: host.id, user: host}
 
-        with_host_staying(poll, "poll cancellation", fn poll ->
+        with_poll_sender(poll, fn poll ->
           recipients
           |> Enum.map(&deliver_cancellation(poll, recipient(&1), job_id))
           |> cancellation_outcome(poll)
@@ -344,7 +344,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
   def handle_cancelled(%{"poll_id" => poll_id}, job_id) do
     case PollQueries.get_with_host(poll_id) do
       %{status: :cancelled} = poll ->
-        with_host_staying(poll, "poll cancellation", fn poll ->
+        with_poll_sender(poll, fn poll ->
           poll.participants
           |> Enum.map(&deliver_cancellation(poll, &1, job_id))
           |> cancellation_outcome(poll)
@@ -457,8 +457,8 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
 
   # A host whose account is about to be deleted is told nothing more about
   # their polls (`Tymeslot.Auth.deletion_pending?/1`; the poll's user is
-  # preloaded, so this costs no query). Resolve one sending revision only after
-  # that check, and pass it to every copy so edits cannot mix sender accounts.
+  # preloaded, so this costs no query). Cancellations bypass this gate: the
+  # participants still need to know the poll is off.
   defp with_host_staying(poll, action, fun) do
     if Auth.deletion_pending?(poll.user) do
       Logger.info("Skipping poll email: host account pending deletion",
@@ -468,14 +468,20 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
 
       {:discard, @host_leaving}
     else
-      case BookingDelivery.prepare(%{
-             organizer_user_id: poll.user_id,
-             email_sender: poll.email_sender
-           }) do
-        {:ok, _resource, sender} -> fun.(%{poll | email_sender: sender})
-        {:error, :owner_not_found} -> {:discard, @host_gone}
-        {:error, _reason} = error -> error
-      end
+      with_poll_sender(poll, fun)
+    end
+  end
+
+  # Resolves one sending revision and passes it to every copy, so edits cannot
+  # mix sender accounts within one execution.
+  defp with_poll_sender(poll, fun) do
+    case BookingDelivery.prepare(%{
+           organizer_user_id: poll.user_id,
+           email_sender: poll.email_sender
+         }) do
+      {:ok, _resource, sender} -> fun.(%{poll | email_sender: sender})
+      {:error, :owner_not_found} -> {:discard, @host_gone}
+      {:error, _reason} = error -> error
     end
   end
 
