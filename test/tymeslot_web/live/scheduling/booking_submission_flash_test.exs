@@ -307,11 +307,38 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       assert Repo.aggregate(MeetingSchema, :count, :id) == 0
     end
 
-    test "a validation error after a passed check pushes captcha:reset", %{view: view} do
-      submit_booking(view, "not-an-address", AltchaHelpers.solved_payload())
+    # The recipient limit is the guard after the bot check, so this submit
+    # spends a valid payload and is then refused.
+    test "a guard refusing after a passed check pushes captcha:reset", %{view: view} do
+      email = "altcha-limited@example.com"
+      saturate_booking_recipient(email)
+      payload = AltchaHelpers.solved_payload()
+
+      assert submit_booking(view, email, payload) =~ "Too many booking attempts"
 
       assert_push_event(view, "captcha:reset", %{})
+      assert {:error, :replayed} = Altcha.verify(payload)
       assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+    end
+
+    test "a slot taken after a passed check pushes captcha:reset", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type,
+      view: view
+    } do
+      # A second visitor books the same time first (both walks pick
+      # tomorrow's first free time).
+      rival = navigate_to_booking_form(conn, profile, event_type)
+      submit_booking(rival, "altcha-rival@example.com", AltchaHelpers.solved_payload())
+      wait_until(fn -> Repo.aggregate(MeetingSchema, :count, :id) == 1 end)
+
+      payload = AltchaHelpers.solved_payload()
+      submit_booking(view, "altcha-second@example.com", payload)
+
+      assert_push_event(view, "captcha:reset", %{})
+      assert {:error, :replayed} = Altcha.verify(payload)
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 1
     end
 
     test "a booking that goes through pushes no reset", %{view: view} do
