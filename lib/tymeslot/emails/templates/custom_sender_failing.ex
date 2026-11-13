@@ -16,9 +16,18 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
 
   alias Swoosh.Email
   alias Tymeslot.Emails.RecipientLocale
-  alias Tymeslot.Emails.Shared.{Buttons, Callouts, Greeting, MjmlEmail, TemplateHelper, Text}
+
+  alias Tymeslot.Emails.Shared.{
+    Buttons,
+    Callouts,
+    Greeting,
+    MjmlEmail,
+    TemplateHelper,
+    Text,
+    Urls
+  }
+
   alias Tymeslot.EmailSending.DeliveryStatus
-  alias Tymeslot.Utils.UrlBuilder
 
   @intent :cancelled
 
@@ -96,7 +105,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
 
     #{Text.centered_text(copy.fix, padding: "16px 0 8px 0")}
 
-    #{Buttons.action_button(@intent, copy.button, settings_url(), full_width: true, size: :large)}
+    #{Buttons.action_button(@intent, copy.button, Urls.email_sending_settings_url(), full_width: true, size: :large)}
     """
 
     TemplateHelper.compile_system_template(
@@ -121,10 +130,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
 
     #{copy.fix}
 
-    #{copy.button}: #{settings_url()}
+    #{copy.button}: #{Urls.email_sending_settings_url()}
     """
   end
-
-  # Profile > Email sending, where the custom sender is fixed or removed.
-  defp settings_url, do: UrlBuilder.build_url("/dashboard/settings#email-sending-settings")
 end

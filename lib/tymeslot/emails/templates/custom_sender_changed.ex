@@ -20,8 +20,16 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
   alias Swoosh.Email
   alias Tymeslot.Emails.HostClock
   alias Tymeslot.Emails.RecipientLocale
-  alias Tymeslot.Emails.Shared.{Buttons, Callouts, Greeting, MjmlEmail, TemplateHelper, Text}
-  alias Tymeslot.Utils.UrlBuilder
+
+  alias Tymeslot.Emails.Shared.{
+    Buttons,
+    Callouts,
+    Greeting,
+    MjmlEmail,
+    TemplateHelper,
+    Text,
+    Urls
+  }
 
   @intent :alert
 
@@ -106,7 +114,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
 
     #{Callouts.alert_box(:cancelled, copy.if_not, title: dgettext("emails_account", "Wasn't you?"))}
 
-    #{Buttons.action_button(@intent, copy.button, settings_url(), full_width: true, size: :large)}
+    #{Buttons.action_button(@intent, copy.button, Urls.email_sending_settings_url(), full_width: true, size: :large)}
     """
 
     TemplateHelper.compile_system_template(
@@ -129,10 +137,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
 
     #{copy.if_not}
 
-    #{copy.button}: #{settings_url()}
+    #{copy.button}: #{Urls.email_sending_settings_url()}
     """
   end
-
-  # Profile > Email sending, where the custom sender is fixed or removed.
-  defp settings_url, do: UrlBuilder.build_url("/dashboard/settings#email-sending-settings")
 end
