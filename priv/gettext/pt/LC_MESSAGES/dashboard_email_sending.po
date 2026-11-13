@@ -193,8 +193,8 @@ msgstr "Verifique o e-mail da sua conta antes de testar ou ativar o SMTP persona
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
-msgid "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices. Account and security emails use the platform sender."
-msgstr "Sua identidade SMTP envia confirmações de agendamento, lembretes, cancelamentos, reagendamentos, aprovações e avisos para convidados e grupos. Os e-mails de conta e segurança usam o remetente da plataforma."
+msgid "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices."
+msgstr "Sua identidade SMTP envia confirmações de agendamento, lembretes, cancelamentos, reagendamentos, aprovações e avisos para convidados e grupos."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format

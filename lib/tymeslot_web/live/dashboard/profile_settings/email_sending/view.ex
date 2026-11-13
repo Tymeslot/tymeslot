@@ -63,7 +63,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
             <p class="text-sm text-tymeslot-600">
               {dgettext(
                 "dashboard_email_sending",
-                "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices. Account and security emails use the platform sender."
+                "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices."
               )}
             </p>
             <p class="text-sm text-tymeslot-600">

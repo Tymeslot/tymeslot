@@ -193,8 +193,8 @@ msgstr "Підтвердьте електронну адресу обліков�
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
-msgid "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices. Account and security emails use the platform sender."
-msgstr "Налаштування відправника SMTP використовуються для підтверджень бронювань, нагадувань, скасувань, перенесень, схвалень і сповіщень для гостей та груп. Листи щодо облікового запису й безпеки використовують відправника платформи."
+msgid "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices."
+msgstr "Налаштування відправника SMTP використовуються для підтверджень бронювань, нагадувань, скасувань, перенесень, схвалень і сповіщень для гостей та груп."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format

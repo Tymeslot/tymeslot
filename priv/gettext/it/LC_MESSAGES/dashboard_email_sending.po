@@ -193,8 +193,8 @@ msgstr "Verifica l’email del tuo account prima di testare o attivare l’invio
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
-msgid "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices. Account and security emails use the platform sender."
-msgstr "La tua identità SMTP invia conferme di prenotazione, promemoria, annullamenti, riprogrammazioni, approvazioni e avvisi per ospiti e gruppi. Le email relative all’account e alla sicurezza usano il mittente della piattaforma."
+msgid "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices."
+msgstr "La tua identità SMTP invia conferme di prenotazione, promemoria, annullamenti, riprogrammazioni, approvazioni e avvisi per ospiti e gruppi."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format

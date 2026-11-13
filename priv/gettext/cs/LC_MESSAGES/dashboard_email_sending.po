@@ -193,8 +193,8 @@ msgstr "Před testováním nebo zapnutím vlastního SMTP ověřte e-mailovou ad
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
-msgid "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices. Account and security emails use the platform sender."
-msgstr "Vaše identita SMTP odesílá potvrzení rezervací, připomínky, oznámení o zrušení, přesunutí a schválení i oznámení pro hosty a skupiny. E-maily týkající se účtu a zabezpečení používají odesílatele platformy."
+msgid "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices."
+msgstr "Vaše identita SMTP odesílá potvrzení rezervací, připomínky, oznámení o zrušení, přesunutí a schválení i oznámení pro hosty a skupiny."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format

@@ -193,8 +193,8 @@ msgstr "Potwierdź adres e-mail konta przed testowaniem lub włączeniem własne
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
-msgid "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices. Account and security emails use the platform sender."
-msgstr "Konfiguracja nadawcy SMTP służy do wysyłania potwierdzeń rezerwacji, przypomnień, anulowań, zmian terminów, zatwierdzeń oraz powiadomień dla gości i grup. E-maile dotyczące konta i bezpieczeństwa korzystają z nadawcy platformy."
+msgid "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices."
+msgstr "Konfiguracja nadawcy SMTP służy do wysyłania potwierdzeń rezerwacji, przypomnień, anulowań, zmian terminów, zatwierdzeń oraz powiadomień dla gości i grup."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
