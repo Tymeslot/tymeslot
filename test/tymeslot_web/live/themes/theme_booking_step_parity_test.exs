@@ -108,7 +108,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeBookingStepParityTest do
         end)
       end)
 
-      Application.put_env(:tymeslot, :captcha, booking_enabled: true)
+      Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
 
       Application.put_env(:tymeslot, :recaptcha, booking_action: "booking_form")
 

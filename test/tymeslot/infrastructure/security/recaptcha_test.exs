@@ -203,19 +203,32 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaTest do
     end
 
     test "is true when only booking checks are enabled" do
-      Application.put_env(:tymeslot, :captcha, booking_enabled: true, signup_enabled: false)
+      Application.put_env(:tymeslot, :captcha,
+        booking_enabled: true,
+        signup_enabled: false,
+        provider: "recaptcha"
+      )
 
       assert RecaptchaHelpers.any_active?()
     end
 
     test "is true when only signup checks are enabled" do
-      Application.put_env(:tymeslot, :captcha, booking_enabled: false, signup_enabled: true)
+      Application.put_env(:tymeslot, :captcha,
+        booking_enabled: false,
+        signup_enabled: true,
+        provider: "recaptcha"
+      )
 
       assert RecaptchaHelpers.any_active?()
     end
 
     test "is false when a check is enabled but the keys are missing" do
-      Application.put_env(:tymeslot, :captcha, booking_enabled: true, signup_enabled: true)
+      Application.put_env(:tymeslot, :captcha,
+        booking_enabled: true,
+        signup_enabled: true,
+        provider: "recaptcha"
+      )
+
       System.delete_env("RECAPTCHA_SITE_KEY")
 
       refute RecaptchaHelpers.any_active?()
@@ -364,7 +377,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaTest do
     setup do
       old_cfg = Application.get_env(:tymeslot, :captcha)
       old_site_key = System.get_env("RECAPTCHA_SITE_KEY")
-      Application.put_env(:tymeslot, :captcha, signup_enabled: true)
+      Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
       System.delete_env("RECAPTCHA_SITE_KEY")
       throttle = {RecaptchaHelpers, :missing_keys_logged_at, :signup}
       :persistent_term.erase(throttle)

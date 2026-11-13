@@ -312,8 +312,8 @@ config :tymeslot, :calendar_providers, %{
 }
 
 # Bot protection is off in tests unless a test turns it on
-# Provider "recaptcha" keeps the existing reCAPTCHA tests meaningful.
-config :tymeslot, :captcha, signup_enabled: false, booking_enabled: false, provider: "recaptcha"
+# Tests that exercise a provider set it themselves.
+config :tymeslot, :captcha, signup_enabled: false, booking_enabled: false, provider: "none"
 
 # Payment system configuration for tests
 config :tymeslot, :stripe_provider, Tymeslot.Payments.StripeMock

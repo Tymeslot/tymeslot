@@ -32,6 +32,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -207,9 +208,9 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       enable_recaptcha()
       view = navigate_to_booking_form(conn, profile, event_type)
 
-      # The form carries no token, so the score check rejects this attempt.
+      # The form carries no token: the browser never ran the check.
       assert submit_booking(view, "retry-captcha@example.com") =~
-               "Security verification failed"
+               "Security verification is currently unavailable"
 
       # The booker retries and this time clears the gate. Standing in for a
       # passing score, which needs a live Google verification round-trip.
@@ -258,6 +259,43 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     end
   end
 
+  describe "ALTCHA bot check" do
+    setup %{conn: conn, profile: profile, event_type: event_type} do
+      Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
+      %{view: navigate_to_booking_form(conn, profile, event_type)}
+    end
+
+    test "a submission without a payload is refused as unavailable and released", %{view: view} do
+      assert submit_booking(view, "altcha-none@example.com") =~
+               "Security verification is currently unavailable"
+
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+
+      # The submission was released, so the retry is judged on its merits.
+      Application.put_env(:tymeslot, :captcha, booking_enabled: false, provider: "altcha")
+      assert_retry_succeeds(view, "altcha-none@example.com")
+    end
+
+    test "a solved payload proceeds to the booking", %{view: view} do
+      send(
+        view.pid,
+        {:step_event, :booking, :submit,
+         %{
+           "name" => "Altcha Booker",
+           "email" => "altcha-ok@example.com",
+           "message" => "",
+           "website" => "",
+           "altcha" => AltchaHelpers.solved_payload()
+         }}
+      )
+
+      _drain = :sys.get_state(view.pid)
+
+      wait_until(fn -> render(view) =~ "Meeting Confirmed!" end)
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 1
+    end
+  end
+
   # Submits the booking form and returns the parent view's markup once the
   # handler's async `{:flash, _}` message has been processed.
   defp submit_booking(view, email) do
@@ -289,7 +327,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
   defp restore_env(name, value), do: System.put_env(name, value)
 
   defp enable_recaptcha do
-    Application.put_env(:tymeslot, :captcha, booking_enabled: true)
+    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
 
     Application.put_env(:tymeslot, :recaptcha,
       booking_min_score: 0.3,

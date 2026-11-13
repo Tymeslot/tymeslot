@@ -48,7 +48,7 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
 
   # Helper to enable reCAPTCHA for tests
   defp enable_recaptcha do
-    Application.put_env(:tymeslot, :captcha, signup_enabled: true)
+    Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
 
     Application.put_env(:tymeslot, :recaptcha,
       signup_min_score: 0.3,
@@ -76,7 +76,7 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
     |> render_submit()
 
     # Should stay on signup (not proceed)
-    assert render(view) =~ "Security verification failed"
+    assert render(view) =~ "Security verification unavailable"
     # Should not create user
     assert Repo.aggregate(UserSchema, :count, :id) == 0
   end
@@ -104,7 +104,7 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
 
   test "signup proceeds when reCAPTCHA is enabled but keys are missing", %{conn: conn} do
     # Enable reCAPTCHA but don't set keys (should fail-open)
-    Application.put_env(:tymeslot, :captcha, signup_enabled: true)
+    Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
 
     Application.put_env(:tymeslot, :recaptcha,
       signup_min_score: 0.3,
@@ -266,7 +266,7 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
   describe "Edge cases - Token and data handling" do
     test "token at exactly 5KB boundary passes size check" do
       # Enable reCAPTCHA
-      Application.put_env(:tymeslot, :captcha, signup_enabled: true)
+      Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
 
       Application.put_env(:tymeslot, :recaptcha,
         signup_min_score: 0.3,
@@ -290,7 +290,7 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
     end
 
     test "empty token is properly rejected with clear error" do
-      Application.put_env(:tymeslot, :captcha, signup_enabled: true)
+      Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
 
       Application.put_env(:tymeslot, :recaptcha,
         signup_min_score: 0.3,
@@ -308,7 +308,7 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
     end
 
     test "signup with nil token is rejected safely" do
-      Application.put_env(:tymeslot, :captcha, signup_enabled: true)
+      Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
 
       Application.put_env(:tymeslot, :recaptcha,
         signup_min_score: 0.3,

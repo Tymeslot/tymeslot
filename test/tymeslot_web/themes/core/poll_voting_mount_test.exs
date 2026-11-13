@@ -592,7 +592,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingMountTest do
   end
 
   defp enable_booking_recaptcha do
-    setup_config(:tymeslot, :captcha, booking_enabled: true)
+    setup_config(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
     setup_config(:tymeslot, :recaptcha, booking_action: "booking_form", expected_hostnames: [])
 
     for {name, value} <- [

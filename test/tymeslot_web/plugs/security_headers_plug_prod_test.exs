@@ -161,7 +161,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
     end
 
     defp enable_recaptcha(flags) do
-      setup_config(:tymeslot, :captcha, flags)
+      setup_config(:tymeslot, :captcha, Keyword.put(flags, :provider, "recaptcha"))
       System.put_env("RECAPTCHA_SITE_KEY", "site-key")
       System.put_env("RECAPTCHA_SECRET_KEY", "secret-key")
     end
@@ -170,7 +170,11 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
       conn: conn,
       socket_origin: socket_origin
     } do
-      setup_config(:tymeslot, :captcha, booking_enabled: false, signup_enabled: false)
+      setup_config(:tymeslot, :captcha,
+        booking_enabled: false,
+        signup_enabled: false,
+        provider: "recaptcha"
+      )
 
       {directives, nonce} = directives(conn)
 
@@ -207,8 +211,29 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
       assert directives["frame-src"] == "'self' https://www.google.com"
     end
 
+    test "altcha provider adds no Google origins", %{conn: conn} do
+      setup_config(:tymeslot, :captcha,
+        booking_enabled: true,
+        signup_enabled: true,
+        provider: "altcha"
+      )
+
+      System.put_env("RECAPTCHA_SITE_KEY", "site-key")
+      System.put_env("RECAPTCHA_SECRET_KEY", "secret-key")
+
+      {directives, _nonce} = directives(conn)
+
+      refute Enum.any?(Map.values(directives), &(&1 =~ "www.google.com"))
+      assert directives["frame-src"] == "'self'"
+    end
+
     test "leaves the reCAPTCHA origins out while it is enabled but has no keys", %{conn: conn} do
-      setup_config(:tymeslot, :captcha, booking_enabled: true, signup_enabled: true)
+      setup_config(:tymeslot, :captcha,
+        booking_enabled: true,
+        signup_enabled: true,
+        provider: "recaptcha"
+      )
+
       System.delete_env("RECAPTCHA_SITE_KEY")
       System.delete_env("RECAPTCHA_SECRET_KEY")
 

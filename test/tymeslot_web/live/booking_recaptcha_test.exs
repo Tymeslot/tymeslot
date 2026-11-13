@@ -92,7 +92,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
 
   # Helper to enable reCAPTCHA for tests
   defp enable_recaptcha do
-    Application.put_env(:tymeslot, :captcha, booking_enabled: true)
+    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
 
     Application.put_env(:tymeslot, :recaptcha,
       booking_min_score: 0.3,
@@ -128,7 +128,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
     # `send(self(), {:flash, …})` (see `TymeslotWeb.Live.Shared.Flash`). Both
     # that message and the resulting diff land after `render_submit/1` has
     # returned, so poll rather than reading the socket once.
-    eventually(fn -> assert render(view) =~ "Security verification failed" end)
+    eventually(fn -> assert render(view) =~ "Security verification is currently unavailable" end)
     # Should not create booking
     assert Repo.aggregate(MeetingSchema, :count, :id) == 0
   end
@@ -166,7 +166,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
     event_type: event_type
   } do
     # Enable reCAPTCHA but don't set keys (should fail-open)
-    Application.put_env(:tymeslot, :captcha, booking_enabled: true)
+    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
 
     Application.put_env(:tymeslot, :recaptcha,
       booking_min_score: 0.3,

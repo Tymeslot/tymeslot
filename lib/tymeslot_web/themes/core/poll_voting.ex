@@ -38,9 +38,9 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
   import Phoenix.LiveView, only: [connected?: 1, get_connect_params: 1, put_flash: 3]
 
   alias Tymeslot.Clock
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Polls
   alias Tymeslot.Polls.Voting
+  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.Honeypot
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
@@ -171,7 +171,7 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
 
   defp register_participant(socket, params) do
     with_poll_limit(socket, :poll_register, fn socket ->
-      case verify_recaptcha(socket, params) do
+      case verify_captcha(socket, params) do
         :ok -> do_register(socket, params)
         {:error, message} -> {:noreply, put_flash(socket, :error, message)}
       end
@@ -179,30 +179,27 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
   end
 
   # Registration is unauthenticated and writes a row plus an addressable email,
-  # so it clears the same reCAPTCHA gate as a booking. A no-op when reCAPTCHA is
-  # not configured.
-  defp verify_recaptcha(socket, params) do
+  # so it clears the same bot check as a booking. A no-op when none is active.
+  defp verify_captcha(socket, params) do
     metadata = %{
       ip: client_ip(socket),
       user_agent: ClientIP.get_user_agent(socket)
     }
 
-    token = Map.get(params, "g-recaptcha-response", "")
-
-    case RecaptchaHelpers.verify(:booking, token, metadata) do
+    case Captcha.verify(:booking, params, metadata) do
       :ok -> :ok
-      {:error, reason} -> {:error, recaptcha_error_message(reason)}
+      {:error, reason} -> {:error, captcha_error_message(reason)}
     end
   end
 
-  defp recaptcha_error_message(:recaptcha_script_blocked) do
+  defp captcha_error_message(:captcha_unavailable) do
     dgettext(
       "booking_polls",
       "Security verification is currently unavailable. This may be caused by JavaScript being disabled, browser privacy extensions (Privacy Badger, uBlock Origin, etc.), or network security policies. Please adjust your settings or contact support if the problem persists."
     )
   end
 
-  defp recaptcha_error_message(_reason),
+  defp captcha_error_message(_reason),
     do: dgettext("booking_polls", "Security verification failed. Please try again.")
 
   # The page's locale is the one the voter reads, so their emails use it too.

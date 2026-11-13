@@ -1,0 +1,148 @@
+defmodule Tymeslot.Security.Captcha do
+  @moduledoc """
+  The one entry point for bot checks on public forms.
+
+  An instance runs one provider (`AppSettings` key `:captcha_provider`):
+  `"none"` switches every check off whatever the per-form toggles say,
+  `"recaptcha"` verifies Google reCAPTCHA v3 tokens, `"altcha"` verifies
+  ALTCHA proof-of-work payloads. Forms and guards call `verify/3` and
+  `active?/1` and never name a provider.
+
+  Callers rate-limit before calling `verify/3`: an ALTCHA check costs one
+  PBKDF2 derivation per attempt.
+  """
+
+  alias Tymeslot.AppSettings
+  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
+  alias Tymeslot.Security.Captcha.Altcha
+  alias Tymeslot.Security.SecurityLogger
+
+  @type provider :: :none | :recaptcha | :altcha
+  @type form :: :signup | :booking | :contact
+  @type error :: :captcha_failed | :captcha_unavailable
+
+  @recaptcha_field "g-recaptcha-response"
+  @altcha_field "altcha"
+
+  @doc "The provider this instance runs."
+  @spec provider() :: provider()
+  def provider do
+    case AppSettings.get(:captcha_provider) do
+      "recaptcha" -> :recaptcha
+      "altcha" -> :altcha
+      _none -> :none
+    end
+  end
+
+  @doc """
+  Whether the check on `form` runs. `:contact` is active while either toggle
+  is on. Always false for provider `none`; under reCAPTCHA both keys must be
+  present too.
+  """
+  @spec active?(form()) :: boolean()
+  def active?(form) do
+    case provider() do
+      :none -> false
+      :recaptcha -> recaptcha_active?(form)
+      :altcha -> toggle_on?(form)
+    end
+  end
+
+  @doc "Whether the signup or the booking check runs."
+  @spec any_active?() :: boolean()
+  def any_active?, do: active?(:signup) or active?(:booking)
+
+  @doc "Whether pages must allow Google's origins (reCAPTCHA is in use)."
+  @spec loads_google?() :: boolean()
+  def loads_google?, do: provider() == :recaptcha and any_active?()
+
+  @doc "Name of the form field that carries the provider's token."
+  @spec field_name() :: String.t()
+  def field_name do
+    case provider() do
+      :altcha -> @altcha_field
+      _recaptcha_or_none -> @recaptcha_field
+    end
+  end
+
+  @doc """
+  Verifies the token in `params` for `form`.
+
+  `params` is the map that holds the token field. Returns `:ok` when the
+  check is off or passes, `{:error, :captcha_failed}` when the check ran and
+  failed (or a payload was replayed), and `{:error, :captcha_unavailable}`
+  when the visitor's browser could not run it (script blocked, no payload).
+  """
+  @spec verify(form(), map(), map()) :: :ok | {:error, error()}
+  def verify(form, params, metadata) do
+    case provider() do
+      :none -> :ok
+      :recaptcha -> verify_recaptcha(form, params, metadata)
+      :altcha -> if toggle_on?(form), do: verify_altcha(form, params, metadata), else: :ok
+    end
+  end
+
+  # reCAPTCHA
+
+  defp recaptcha_active?(:signup), do: RecaptchaHelpers.signup_active?()
+  defp recaptcha_active?(:booking), do: RecaptchaHelpers.booking_active?()
+  defp recaptcha_active?(:contact), do: RecaptchaHelpers.any_active?()
+
+  # Signup and booking go through `RecaptchaHelpers.verify/3`, which also
+  # logs (throttled) when a toggle is on but the keys are missing.
+  defp verify_recaptcha(:contact, params, metadata) do
+    if recaptcha_active?(:contact) do
+      token = params[@recaptcha_field]
+
+      recaptcha_result(
+        :contact,
+        token,
+        RecaptchaHelpers.verify_failing_open(token, "contact_recaptcha_unavailable", metadata)
+      )
+    else
+      :ok
+    end
+  end
+
+  defp verify_recaptcha(form, params, metadata) do
+    if toggle_on?(form) do
+      token = params[@recaptcha_field]
+      recaptcha_result(form, token, RecaptchaHelpers.verify(form, token, metadata))
+    else
+      :ok
+    end
+  end
+
+  defp recaptcha_result(_form, _token, :ok), do: :ok
+  defp recaptcha_result(_form, _token, {:ok, _details}), do: :ok
+
+  defp recaptcha_result(_form, token, {:error, reason}) do
+    if reason == :recaptcha_script_blocked or blank?(token),
+      do: {:error, :captcha_unavailable},
+      else: {:error, :captcha_failed}
+  end
+
+  # ALTCHA
+
+  defp verify_altcha(form, params, metadata) do
+    case Altcha.verify(params[@altcha_field]) do
+      :ok ->
+        :ok
+
+      {:error, reason} ->
+        SecurityLogger.log_security_event(
+          "captcha_failed",
+          Map.merge(%{provider: :altcha, form: form, reason: reason}, metadata)
+        )
+
+        {:error, if(reason == :missing, do: :captcha_unavailable, else: :captcha_failed)}
+    end
+  end
+
+  defp toggle_on?(:signup), do: RecaptchaHelpers.signup_enabled?()
+  defp toggle_on?(:booking), do: RecaptchaHelpers.booking_enabled?()
+  defp toggle_on?(:contact), do: toggle_on?(:signup) or toggle_on?(:booking)
+
+  defp blank?(token) when is_binary(token), do: String.trim(token) == ""
+  defp blank?(_token), do: true
+end

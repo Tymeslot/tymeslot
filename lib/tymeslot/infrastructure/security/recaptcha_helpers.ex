@@ -4,6 +4,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   """
 
   alias Tymeslot.Infrastructure.Security.Recaptcha
+  alias Tymeslot.Security.Captcha
   require Logger
 
   # Sent by `assets/js/hooks/recaptcha_v3_hook.js` in place of a token when the
@@ -60,7 +61,8 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
 
   @spec signup_active?() :: boolean()
   def signup_active? do
-    signup_enabled?() and key_present?(site_key()) and key_present?(secret_key())
+    Captcha.provider() == :recaptcha and signup_enabled?() and key_present?(site_key()) and
+      key_present?(secret_key())
   end
 
   @doc """
@@ -105,11 +107,13 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
 
   @spec booking_active?() :: boolean()
   def booking_active? do
-    booking_enabled?() and key_present?(site_key()) and key_present?(secret_key())
+    Captcha.provider() == :recaptcha and booking_enabled?() and key_present?(site_key()) and
+      key_present?(secret_key())
   end
 
   @doc """
-  Whether any reCAPTCHA check is active on this instance.
+  Whether any reCAPTCHA check is active on this instance (the provider is
+  reCAPTCHA, a toggle is on and the keys are present).
 
   The single answer to "does this instance use reCAPTCHA at all": the
   Content-Security-Policy allows Google's origins only while it is true, so a

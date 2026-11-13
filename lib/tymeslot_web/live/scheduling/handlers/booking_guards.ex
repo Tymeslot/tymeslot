@@ -41,7 +41,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
 
   import Phoenix.Component, only: [assign: 3]
 
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
+  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
   alias TymeslotWeb.Helpers.ClientIP
@@ -64,7 +64,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   def run(socket, sanitized_params, raw_params) do
     with {:ok, socket} <- check_duplicate_submission(socket),
          {:ok, socket} <- check_rate_limit(socket),
-         :ok <- verify_recaptcha(socket, raw_params) do
+         :ok <- verify_captcha(socket, raw_params) do
       check_recipient_rate_limit(socket, sanitized_params)
     end
   end
@@ -205,21 +205,19 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
     )
   end
 
-  defp verify_recaptcha(socket, raw_params) do
+  defp verify_captcha(socket, raw_params) do
     metadata = %{
       ip: ClientIP.get(socket),
       user_agent: ClientIP.get_user_agent(socket)
     }
 
-    token = Map.get(raw_params, "g-recaptcha-response", "")
-
-    case RecaptchaHelpers.verify(:booking, token, metadata) do
+    case Captcha.verify(:booking, raw_params, metadata) do
       :ok -> :ok
-      {:error, reason} -> {:error, recaptcha_error(socket, reason)}
+      {:error, reason} -> {:error, captcha_error(socket, reason)}
     end
   end
 
-  defp recaptcha_error(socket, :recaptcha_failed) do
+  defp captcha_error(socket, :captcha_failed) do
     socket
     |> release_submission()
     |> Flash.put_flash(
@@ -228,7 +226,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
     )
   end
 
-  defp recaptcha_error(socket, :recaptcha_script_blocked) do
+  defp captcha_error(socket, :captcha_unavailable) do
     socket
     |> release_submission()
     |> Flash.put_flash(
