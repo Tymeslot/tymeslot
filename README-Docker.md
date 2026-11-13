@@ -305,7 +305,7 @@ Email configuration is **required for production deployments** to enable:
 
 `EMAIL_ADAPTER` picks how mail leaves the container. Every option below is equally supported; the API adapters differ from SMTP mainly in reporting failures usefully and in not needing an outbound SMTP port.
 
-Users can send booking, poll and calendar emails from their own email server once an admin turns on **Let users send booking emails from their own email server** under Admin > Email. It is off by default. The optional `CUSTOM_SENDER_ENABLED` variable (`true`, `1`, `yes` or `false`, `0`, `no`, in any case) fixes the setting instead, and the admin page then shows it greyed out. Users manage, test and enable their identity under dashboard Profile > Email sending. Account/security messages retain the platform sender. See [Per user SMTP](docs/USER_SMTP.md) for its security, credential storage, testing, and rollback contracts.
+Users can send booking, poll and calendar emails from their own email server once an admin turns on **Let users send booking emails from their own email server** under Admin > Email. It is off by default, and the instance must be able to reach ports 465 and 587 outbound. The optional `CUSTOM_SENDER_ENABLED` variable (`true`, `1`, `yes` or `false`, `0`, `no`, in any case) fixes the setting instead, and the admin page then shows it greyed out. Users manage, test and enable their identity under dashboard Profile > Email sending. Account/security messages retain the platform sender. See [Custom email senders](docs/CUSTOM_SENDER.md) for the network requirement, provider notes, credential handling and the incident runbook.
 
 | `EMAIL_ADAPTER` | Additional variables |
 |---|---|
