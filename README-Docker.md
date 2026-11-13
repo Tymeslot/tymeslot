@@ -1093,7 +1093,7 @@ The online docs at **<https://tymeslot.app/docs>** stay in lock-step with each r
 - [Upgrading](https://tymeslot.app/docs/upgrading) — moving between versions safely
 - [SMTP](https://tymeslot.app/docs/email-smtp) / [Postmark](https://tymeslot.app/docs/email-postmark) — email delivery
 - [MiroTalk](https://tymeslot.app/docs/mirotalk) · [Jitsi Meet](https://tymeslot.app/docs/jitsi) · [Nextcloud Talk](https://tymeslot.app/docs/nextcloud-talk) · [kMeet](https://tymeslot.app/docs/kmeet) · [Custom video link](https://tymeslot.app/docs/custom-video-link)
-- [Generic OIDC / SSO](https://tymeslot.app/docs/oidc-sso) · [reCAPTCHA](https://tymeslot.app/docs/recaptcha) · [Telegram](https://tymeslot.app/docs/telegram)
+- [Generic OIDC / SSO](https://tymeslot.app/docs/oidc-sso) · [Bot protection](https://tymeslot.app/docs/bot-protection) · [reCAPTCHA](https://tymeslot.app/docs/recaptcha) · [Telegram](https://tymeslot.app/docs/telegram)
 
 ---
 
