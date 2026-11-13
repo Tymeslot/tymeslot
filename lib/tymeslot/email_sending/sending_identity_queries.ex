@@ -7,6 +7,7 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
   import Ecto.Query
 
   alias Ecto.Changeset
+  alias Tymeslot.Clock
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.Repo
@@ -54,6 +55,53 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
       {1, _deleted_rows} -> :ok
       {0, _deleted_rows} -> {:error, :stale}
     end
+  end
+
+  @doc """
+  Purges the next `limit` identities after `after_id`, in id order, that still
+  hold a credential or are enabled: disables each, removes both credentials,
+  its test evidence and its failure state, and bumps its revision, capped at
+  `revision_ceiling` so a row at the ceiling stays unusable rather than
+  growing. Rows are kept, so their host and From values survive. Returns the
+  purged rows' `{id, user_id}`, in id order. One statement, so a concurrent
+  owner save on any of these rows either wins first or goes stale.
+  """
+  @spec purge_credentials_batch(non_neg_integer(), pos_integer(), pos_integer()) ::
+          [{pos_integer(), pos_integer()}]
+  def purge_credentials_batch(after_id, limit, revision_ceiling) do
+    batch =
+      from(s in SendingIdentitySchema,
+        where:
+          s.id > ^after_id and
+            (s.enabled or not is_nil(s.username_encrypted) or not is_nil(s.password_encrypted)),
+        order_by: s.id,
+        limit: ^limit,
+        select: s.id,
+        lock: "FOR UPDATE"
+      )
+
+    purge =
+      from(s in SendingIdentitySchema,
+        where: s.id in subquery(batch),
+        select: {s.id, s.user_id},
+        update: [
+          set: [
+            enabled: false,
+            username_encrypted: nil,
+            password_encrypted: nil,
+            tested_revision: nil,
+            tested_at: nil,
+            last_error: nil,
+            last_failed_at: nil,
+            failing_notice_owed: false,
+            revision: fragment("LEAST(? + 1, ?)", s.revision, ^revision_ceiling),
+            updated_at: ^Clock.utc_now()
+          ]
+        ]
+      )
+
+    {_count, purged} = Repo.update_all(purge, [])
+    Enum.sort(purged)
   end
 
   @doc """

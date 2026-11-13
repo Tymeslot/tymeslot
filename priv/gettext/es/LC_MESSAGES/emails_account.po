@@ -931,3 +931,28 @@ msgstr "no se encontró la dirección del servidor"
 #, elixir-autogen, elixir-format
 msgid "the server's address is not a public mail server"
 msgstr "la dirección del servidor no corresponde a un servidor de correo público"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "As a security precaution, the operator of this Tymeslot instance removed the stored credentials for your custom sender."
+msgstr "Como medida de seguridad, el administrador de esta instancia de Tymeslot eliminó las credenciales guardadas de tu remitente personalizado."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "The credentials for your custom sender were removed"
+msgstr "Se eliminaron las credenciales de tu remitente personalizado"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "To be safe, change the email password or app password you used, then set up custom sending again."
+msgstr "Por seguridad, cambia la contraseña de correo o la contraseña de aplicación que usaste y vuelve a configurar el envío personalizado."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "What to do"
+msgstr "Qué hacer"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking emails are being sent by Tymeslot's sender for now."
+msgstr "Por ahora, tus correos de reservas se envían con el remitente de Tymeslot."

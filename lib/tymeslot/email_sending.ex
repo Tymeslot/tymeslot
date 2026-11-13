@@ -39,6 +39,7 @@ defmodule Tymeslot.EmailSending do
   @type result :: {:ok, Settings.t()} | {:error, term()}
   @max_id 9_223_372_036_854_775_807
   @max_revision 2_147_483_646
+  @purge_batch_size 500
   @public_form_fields [:host, :port, :security, :from_address, :from_name]
   # Edits the owner is not emailed about: the display name cannot redirect
   # mail or credentials anywhere. Every other field notifies, including any
@@ -265,6 +266,69 @@ defmodule Tymeslot.EmailSending do
          :ok <- valid_version(expected_version) do
       delete_version(user_id, expected_version)
     end
+  end
+
+  @doc """
+  Removes every stored custom sender credential, for an operator responding
+  to a suspected leak. Run it from a release:
+  `bin/tymeslot eval "Tymeslot.EmailSending.purge_all_credentials()"`.
+
+  In batches of #{@purge_batch_size}, each identity still holding a credential
+  (or enabled) is disabled, loses both credentials and its test evidence, and
+  moves to a new revision, so an in-flight send holding the old sender fails
+  `delivery_credentials/1` instead of using credentials it already loaded.
+  Rows are kept: the owner's host and From values stay for setting up again.
+  Each batch commits with its owners' `"purged"` notices, so no owner is
+  purged without being told. Already-purged identities are skipped, so a
+  re-run purges and emails only what was saved since.
+
+  `notify: false` sends no emails, for a trial run on a copy of the data.
+  A batch that fails raises and rolls back alone; earlier batches stay
+  purged, and running it again picks up where it stopped.
+  """
+  @spec purge_all_credentials(keyword()) ::
+          {:ok, %{purged: non_neg_integer(), notified: non_neg_integer()}}
+  def purge_all_credentials(opts \\ []) do
+    notify? = Keyword.get(opts, :notify, true)
+    counts = purge_from(0, notify?, %{purged: 0, notified: 0})
+
+    Logger.info("Custom sender credentials purged",
+      purged: counts.purged,
+      notified: counts.notified
+    )
+
+    {:ok, counts}
+  end
+
+  defp purge_from(after_id, notify?, counts) do
+    {:ok, purged} = Repo.transaction(fn -> purge_batch(after_id, notify?) end, timeout: :infinity)
+
+    case List.last(purged) do
+      nil ->
+        counts
+
+      {last_id, _user_id} ->
+        notified = if notify?, do: length(purged), else: 0
+
+        purge_from(last_id, notify?, %{
+          purged: counts.purged + length(purged),
+          notified: counts.notified + notified
+        })
+    end
+  end
+
+  defp purge_batch(after_id, notify?) do
+    purged =
+      SendingIdentityQueries.purge_credentials_batch(
+        after_id,
+        @purge_batch_size,
+        @max_revision + 1
+      )
+
+    if notify? and purged != [],
+      do: EmailScheduler.schedule_custom_sender_purged(Enum.map(purged, &elem(&1, 1)))
+
+    purged
   end
 
   @doc """

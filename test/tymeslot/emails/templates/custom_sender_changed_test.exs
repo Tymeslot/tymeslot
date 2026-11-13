@@ -37,16 +37,31 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChangedTest do
       end
     end
 
-    test "has a sentence for every change it accepts" do
+    test "has a sentence for every change an owner can make" do
       sentences =
-        for change <- CustomSenderChanged.changes() do
+        for change <- CustomSenderChanged.changes() -- ["purged"] do
           CustomSenderChanged.render(@user, change, @at).text_body
           |> String.split("\n")
           |> Enum.find(&(&1 =~ "The custom sender for your booking emails was"))
         end
 
       assert Enum.all?(sentences)
-      assert length(Enum.uniq(sentences)) == length(CustomSenderChanged.changes())
+      assert length(Enum.uniq(sentences)) == length(CustomSenderChanged.changes()) - 1
+    end
+
+    test "a purge by the operator asks the owner to act, not to check it was them" do
+      email = CustomSenderChanged.render(@user, "purged", @at)
+
+      assert email.subject == "The credentials for your custom sender were removed"
+
+      for body <- [email.html_body, email.text_body] do
+        assert body =~ "the operator of this Tymeslot instance removed the stored credentials"
+        assert body =~ "Your booking emails are being sent by Tymeslot"
+        assert body =~ "then set up custom sending again"
+        assert body =~ "/dashboard/settings#email-sending-settings"
+        refute body =~ "If this was you"
+        refute body =~ "change your Tymeslot password"
+      end
     end
 
     test "comes from the platform sender" do

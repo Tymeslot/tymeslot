@@ -931,3 +931,28 @@ msgstr "adresu serveru se nepodařilo najít"
 #, elixir-autogen, elixir-format
 msgid "the server's address is not a public mail server"
 msgstr "adresa serveru nepatří veřejnému poštovnímu serveru"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "As a security precaution, the operator of this Tymeslot instance removed the stored credentials for your custom sender."
+msgstr "Z bezpečnostních důvodů provozovatel této instance Tymeslotu odstranil uložené přihlašovací údaje vašeho vlastního odesílatele."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "The credentials for your custom sender were removed"
+msgstr "Přihlašovací údaje vašeho vlastního odesílatele byly odstraněny"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "To be safe, change the email password or app password you used, then set up custom sending again."
+msgstr "Pro jistotu změňte použité heslo k e-mailu nebo heslo aplikace a poté vlastní odesílání nastavte znovu."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "What to do"
+msgstr "Co dělat"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking emails are being sent by Tymeslot's sender for now."
+msgstr "Vaše e-maily k rezervacím se zatím odesílají přes odesílatele Tymeslotu."

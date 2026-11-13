@@ -1,0 +1,158 @@
+defmodule Tymeslot.EmailSending.PurgeTest do
+  @moduledoc """
+  The operator purge removes every stored custom sender credential, tells
+  each affected owner, and leaves bookings on the platform sender.
+  """
+
+  # async: false: `:shared_test_process` and the feature config are global.
+  use Tymeslot.DataCase, async: false
+  use Oban.Testing, repo: Tymeslot.Repo
+
+  @moduletag :emails
+  @moduletag :integration
+
+  import Mox
+  import Tymeslot.ConfigTestHelpers
+
+  alias Tymeslot.EmailSending
+  alias Tymeslot.EmailSending.{Sender, SendingIdentitySchema}
+  alias Tymeslot.EmailSendingTestHelpers
+  alias Tymeslot.Workers.EmailWorker
+
+  setup :verify_on_exit!
+
+  setup do
+    with_config(:tymeslot, custom_sender_enabled: true)
+
+    enabled = identity(enabled: true)
+    disabled = identity()
+    never_tested = identity(tested_revision: nil, tested_at: nil)
+
+    %{identities: [enabled, disabled, never_tested]}
+  end
+
+  test "purge disables every identity and removes every credential", %{identities: identities} do
+    assert {:ok, %{purged: 3, notified: 3}} = EmailSending.purge_all_credentials()
+
+    for before <- identities do
+      purged = Repo.get!(SendingIdentitySchema, before.id)
+
+      assert %{enabled: false, username_encrypted: nil, password_encrypted: nil} = purged
+      assert %{tested_revision: nil, tested_at: nil} = purged
+      assert purged.revision == before.revision + 1
+      # The owner keeps what they need to set up again.
+      assert {purged.host, purged.from_address, purged.from_name} ==
+               {before.host, before.from_address, before.from_name}
+    end
+  end
+
+  test "purge emails each affected owner", %{identities: identities} do
+    EmailSending.purge_all_credentials()
+
+    jobs = all_enqueued(worker: EmailWorker, args: %{"action" => "send_custom_sender_changed"})
+
+    assert Enum.map(jobs, & &1.args["change"]) == ["purged", "purged", "purged"]
+
+    assert jobs |> Enum.map(& &1.args["user_id"]) |> Enum.sort() ==
+             identities |> Enum.map(& &1.user_id) |> Enum.sort()
+  end
+
+  test "the owner receives the purge notice when its job runs", %{identities: [identity | _]} do
+    stub_with(Tymeslot.EmailServiceMock, Tymeslot.Emails.EmailService)
+    Application.put_env(:swoosh, :shared_test_process, self())
+    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
+
+    EmailSending.purge_all_credentials()
+
+    job =
+      [worker: EmailWorker, args: %{"user_id" => identity.user_id}]
+      |> all_enqueued()
+      |> hd()
+
+    assert :ok = perform_job(EmailWorker, job.args)
+    assert_received {:email, email}
+    assert email.subject == "The credentials for your custom sender were removed"
+    assert email.text_body =~ "the operator of this Tymeslot instance removed"
+  end
+
+  test "a purged identity resolves to the platform sender", %{identities: [enabled | _]} do
+    owner = %{organizer_user_id: enabled.user_id}
+    assert {:ok, %Sender{kind: :user_smtp}} = EmailSending.resolve_booking_sender(owner)
+
+    EmailSending.purge_all_credentials()
+
+    assert {:ok, %Sender{kind: :platform}} = EmailSending.resolve_booking_sender(owner)
+  end
+
+  test "a send already holding the old sender can no longer load its credentials",
+       %{identities: [enabled | _]} do
+    in_flight = Sender.from_settings(enabled)
+    assert {:ok, %{password: "smtp-secret"}} = EmailSending.delivery_credentials(in_flight)
+
+    EmailSending.purge_all_credentials()
+
+    assert {:error, :settings_changed} = EmailSending.delivery_credentials(in_flight)
+  end
+
+  test "notify: false sends nothing", %{identities: identities} do
+    assert {:ok, %{purged: 3, notified: 0}} = EmailSending.purge_all_credentials(notify: false)
+
+    assert all_enqueued(worker: EmailWorker) == []
+
+    assert SendingIdentitySchema
+           |> Repo.all()
+           |> Enum.map(& &1.username_encrypted)
+           |> Enum.all?(&is_nil/1)
+
+    assert Repo.aggregate(SendingIdentitySchema, :count) == length(identities)
+  end
+
+  test "running it again purges and emails only what was saved since" do
+    EmailSending.purge_all_credentials()
+    saved_since = identity(enabled: true)
+
+    assert {:ok, %{purged: 1, notified: 1}} = EmailSending.purge_all_credentials()
+
+    assert [_notice] =
+             all_enqueued(worker: EmailWorker, args: %{"user_id" => saved_since.user_id})
+
+    assert length(all_enqueued(worker: EmailWorker)) == 4
+    assert {:ok, %{purged: 0, notified: 0}} = EmailSending.purge_all_credentials()
+  end
+
+  test "the revision bump stops past the highest revision a sender may carry" do
+    at_ceiling = identity(revision: 2_147_483_646, tested_revision: 2_147_483_646)
+    beyond = identity(revision: 2_147_483_647, tested_revision: 2_147_483_647)
+
+    EmailSending.purge_all_credentials(notify: false)
+
+    assert Repo.get!(SendingIdentitySchema, at_ceiling.id).revision == 2_147_483_647
+    assert Repo.get!(SendingIdentitySchema, beyond.id).revision == 2_147_483_647
+  end
+
+  test "works through more identities than one batch holds" do
+    for _identity <- 1..498, do: identity()
+
+    assert {:ok, %{purged: 501, notified: 501}} = EmailSending.purge_all_credentials()
+    assert length(all_enqueued(worker: EmailWorker)) == 501
+
+    assert Repo.aggregate(
+             from(s in SendingIdentitySchema, where: not is_nil(s.username_encrypted)),
+             :count
+           ) == 0
+  end
+
+  defp identity(overrides \\ []) do
+    EmailSendingTestHelpers.saved_smtp_settings(
+      insert(:user),
+      %{
+        "host" => "smtp.example.com",
+        "username" => "smtp-login",
+        "password" => "smtp-secret",
+        "from_address" => "bookings@example.com",
+        "from_name" => "Booking brand"
+      },
+      overrides
+    )
+  end
+end

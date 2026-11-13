@@ -38,6 +38,35 @@ defmodule Tymeslot.EmailSending.StorageTest do
     end
   end
 
+  test "the database refuses one credential without the other" do
+    assert_raise Ecto.ConstraintError, ~r/user_sending_identities_credentials/, fn ->
+      insert_settings(insert(:user), username_encrypted: nil)
+    end
+  end
+
+  test "the database refuses test evidence without credentials" do
+    assert_raise Ecto.ConstraintError, ~r/user_sending_identities_credentials/, fn ->
+      insert_settings(insert(:user),
+        username_encrypted: nil,
+        password_encrypted: nil,
+        tested_revision: 1,
+        tested_at: DateTime.utc_now()
+      )
+    end
+  end
+
+  test "the database keeps an identity whose credentials were purged" do
+    settings =
+      insert_settings(insert(:user),
+        username_encrypted: nil,
+        password_encrypted: nil,
+        tested_revision: nil,
+        tested_at: nil
+      )
+
+    assert %{username_encrypted: nil} = Repo.get!(SendingIdentitySchema, settings.id)
+  end
+
   test "the database refuses two identities for the same user" do
     user = insert(:user)
     insert_settings(user)

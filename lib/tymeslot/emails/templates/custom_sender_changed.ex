@@ -9,8 +9,11 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
   timezone: never a host, username, password or From address. It is built with
   the platform sender (`base_email/0`), never through the identity it is about.
 
-  Each change is one whole sentence, so that it translates as one. A new kind
-  of change is one more row in `@sentences`.
+  Each change the owner can make is one whole sentence, so that it translates
+  as one, followed by "if this was you". A new kind of such change is one more
+  row in `@sentences`. `"purged"` is the exception: the instance's operator
+  removed the stored credentials, so the owner did not make it and is asked
+  to act instead (`EmailSending.purge_all_credentials/1`).
 
   Rendered in the recipient's locale.
   """
@@ -61,7 +64,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
       )
   }
 
-  @changes Map.keys(@sentences)
+  @changes ["purged" | Map.keys(@sentences)]
 
   @doc "Every change this email can describe, as stored in its job's args."
   @spec changes() :: [String.t()]
@@ -84,18 +87,45 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
     end)
   end
 
+  # Every copy has the same shape: a subject, the lead paragraphs, a callout
+  # and its title, and the settings button.
+  defp copy(_user, "purged", _changed_at) do
+    %{
+      subject: dgettext("emails_account", "The credentials for your custom sender were removed"),
+      lead: [
+        dgettext(
+          "emails_account",
+          "As a security precaution, the operator of this Tymeslot instance removed the stored credentials for your custom sender."
+        ),
+        dgettext(
+          "emails_account",
+          "Your booking emails are being sent by Tymeslot's sender for now."
+        )
+      ],
+      callout_title: dgettext("emails_account", "What to do"),
+      callout:
+        dgettext(
+          "emails_account",
+          "To be safe, change the email password or app password you used, then set up custom sending again."
+        ),
+      button: dgettext("emails_account", "Open email sending settings")
+    }
+  end
+
   defp copy(user, change, changed_at) do
     date =
       HostClock.format_datetime(changed_at, user.id, Gettext.get_locale(TymeslotWeb.Gettext))
 
     %{
       subject: dgettext("emails_account", "Your email sending settings were changed"),
-      changed:
+      lead: [
         Gettext.dgettext(TymeslotWeb.Gettext, "emails_account", Map.fetch!(@sentences, change),
           date: date
         ),
-      if_you: dgettext("emails_account", "If this was you, there's nothing to do."),
-      if_not:
+        dgettext("emails_account", "If this was you, there's nothing to do.")
+      ],
+      callout_title: dgettext("emails_account", "Wasn't you?"),
+      callout:
         dgettext(
           "emails_account",
           "If it wasn't, delete the custom sender under Profile > Email sending, change your Tymeslot password, and revoke the email password or app access you used."
@@ -105,14 +135,21 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
   end
 
   defp html_body(user, copy) do
+    last = length(copy.lead) - 1
+
+    lead_html =
+      copy.lead
+      |> Enum.with_index()
+      |> Enum.map_join("\n\n", fn {text, index} ->
+        Text.centered_text(text, padding: if(index == last, do: "0 0 20px 0", else: "0 0 8px 0"))
+      end)
+
     mjml_content = """
     #{Text.centered_html(Greeting.html(user), padding: "8px 0 4px 0", font_size: "16px")}
 
-    #{Text.centered_text(copy.changed, padding: "0 0 8px 0")}
+    #{lead_html}
 
-    #{Text.centered_text(copy.if_you, padding: "0 0 20px 0")}
-
-    #{Callouts.alert_box(:cancelled, copy.if_not, title: dgettext("emails_account", "Wasn't you?"))}
+    #{Callouts.alert_box(:cancelled, copy.callout, title: copy.callout_title)}
 
     #{Buttons.action_button(@intent, copy.button, Urls.email_sending_settings_url(), full_width: true, size: :large)}
     """
@@ -120,7 +157,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
     TemplateHelper.compile_system_template(
       mjml_content,
       copy.subject,
-      copy.changed,
+      hd(copy.lead),
       intent: @intent,
       eyebrow: dgettext("emails_account", "Security"),
       stage_title: copy.subject
@@ -133,9 +170,9 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
 
     #{Greeting.text(user)}
 
-    #{copy.changed} #{copy.if_you}
+    #{Enum.join(copy.lead, " ")}
 
-    #{copy.if_not}
+    #{copy.callout}
 
     #{copy.button}: #{Urls.email_sending_settings_url()}
     """

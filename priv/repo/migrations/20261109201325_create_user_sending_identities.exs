@@ -20,8 +20,10 @@ defmodule Tymeslot.Repo.Migrations.CreateUserSendingIdentities do
       add(:host, :string, size: 253, null: false)
       add(:port, :integer, null: false)
       add(:security, :string, null: false)
-      add(:username_encrypted, :binary, null: false)
-      add(:password_encrypted, :binary, null: false)
+      # Nullable only for an operator purge, which removes both and keeps the
+      # rest so the owner can set up again; `_credentials` below keeps them paired.
+      add(:username_encrypted, :binary)
+      add(:password_encrypted, :binary)
       add(:from_address, :string, size: 254, null: false)
       add(:from_name, :string, null: false)
       add(:enabled, :boolean, null: false, default: false)
@@ -58,6 +60,17 @@ defmodule Tymeslot.Repo.Migrations.CreateUserSendingIdentities do
       constraint(:user_sending_identities, :user_sending_identities_activation,
         check:
           "NOT enabled OR (tested_revision IS NOT NULL AND tested_revision = revision AND tested_at IS NOT NULL)"
+      )
+    )
+
+    # Credentials are present together or absent together, and absent ones
+    # carry no test evidence. With the activation check above, an identity
+    # without credentials can never be enabled.
+    create(
+      constraint(:user_sending_identities, :user_sending_identities_credentials,
+        check:
+          "(username_encrypted IS NULL) = (password_encrypted IS NULL) AND " <>
+            "(username_encrypted IS NOT NULL OR (tested_revision IS NULL AND tested_at IS NULL))"
       )
     )
   end
