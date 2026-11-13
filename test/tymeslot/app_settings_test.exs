@@ -15,6 +15,7 @@ defmodule Tymeslot.AppSettingsTest do
   alias Tymeslot.Infrastructure.AdminAlerts.EmailNotifier
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Locales
+  alias Tymeslot.Security.Captcha
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Helpers.ClientIP
 
@@ -259,18 +260,18 @@ defmodule Tymeslot.AppSettingsTest do
 
     test "a DB override of captcha_signup_enabled flips signup_enabled?" do
       {:ok, _settings} = AppSettings.update(%{captcha_signup_enabled: true})
-      assert RecaptchaHelpers.signup_enabled?()
+      assert Captcha.signup_enabled?()
 
       {:ok, _settings} = AppSettings.update(%{captcha_signup_enabled: false})
-      refute RecaptchaHelpers.signup_enabled?()
+      refute Captcha.signup_enabled?()
     end
 
     test "a DB override of captcha_booking_enabled flips booking_enabled?" do
       {:ok, _settings} = AppSettings.update(%{captcha_booking_enabled: true})
-      assert RecaptchaHelpers.booking_enabled?()
+      assert Captcha.booking_enabled?()
 
       {:ok, _settings} = AppSettings.update(%{captcha_booking_enabled: false})
-      refute RecaptchaHelpers.booking_enabled?()
+      refute Captcha.booking_enabled?()
     end
 
     test "booking_analytics_enabled flips Analytics.enabled?/0" do

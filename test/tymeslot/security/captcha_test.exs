@@ -189,5 +189,37 @@ defmodule Tymeslot.Security.CaptchaTest do
 
       assert Captcha.loads_google?()
     end
+
+    test "under recaptcha with keys, each toggle alone makes a check active" do
+      with_recaptcha_keys()
+
+      configure(provider: "recaptcha", signup_enabled: false, booking_enabled: false)
+      refute Captcha.any_active?()
+      refute Captcha.loads_google?()
+
+      configure(provider: "recaptcha", signup_enabled: false, booking_enabled: true)
+      assert {Captcha.active?(:booking), Captcha.active?(:signup)} == {true, false}
+
+      configure(provider: "recaptcha", signup_enabled: true, booking_enabled: false)
+      assert {Captcha.active?(:booking), Captcha.active?(:signup)} == {false, true}
+    end
+  end
+
+  describe "the per-form toggles" do
+    test "read the provider-neutral :captcha config, off when unset" do
+      configure(provider: "altcha", signup_enabled: true)
+
+      assert Captcha.signup_enabled?()
+      refute Captcha.booking_enabled?()
+    end
+
+    test "a toggle off skips reCAPTCHA verification without asking Google" do
+      configure(provider: "recaptcha", signup_enabled: false, booking_enabled: false)
+      with_recaptcha_keys()
+      expect(HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts -> :unused end)
+
+      assert :ok = Captcha.verify(:booking, %{"g-recaptcha-response" => "forged"}, %{})
+      assert :ok = Captcha.verify(:signup, %{}, %{})
+    end
   end
 end

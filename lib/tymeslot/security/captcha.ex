@@ -60,6 +60,21 @@ defmodule Tymeslot.Security.Captcha do
   @spec recaptcha_keys_present?() :: boolean()
   def recaptcha_keys_present?, do: ProviderDefault.keys_present?(ProviderDefault.key_env())
 
+  @doc """
+  Whether the signup check is switched on, whatever the provider.
+
+  Fixed by `CAPTCHA_SIGNUP_ENABLED` (or the deprecated
+  `RECAPTCHA_SIGNUP_ENABLED`) when either is set; otherwise changeable from
+  the admin settings (`Tymeslot.AppSettings`), for an emergency disable
+  without a redeploy. `active?/1` is the question a form asks.
+  """
+  @spec signup_enabled?() :: boolean()
+  def signup_enabled?, do: toggle(:signup_enabled)
+
+  @doc "Whether the booking check is switched on; see `signup_enabled?/0`."
+  @spec booking_enabled?() :: boolean()
+  def booking_enabled?, do: toggle(:booking_enabled)
+
   @doc "Whether the signup or the booking check runs."
   @spec any_active?() :: boolean()
   def any_active?, do: active?(:signup) or active?(:booking)
@@ -96,12 +111,12 @@ defmodule Tymeslot.Security.Captcha do
 
   # reCAPTCHA
 
-  defp recaptcha_active?(:signup), do: RecaptchaHelpers.signup_active?()
-  defp recaptcha_active?(:booking), do: RecaptchaHelpers.booking_active?()
-  defp recaptcha_active?(:contact), do: RecaptchaHelpers.any_active?()
+  # A switched-on check without both keys does not run: misconfiguration
+  # must not block legitimate visitors.
+  defp recaptcha_active?(form), do: toggle_on?(form) and recaptcha_keys_present?()
 
-  # Signup and booking go through `RecaptchaHelpers.verify/3`, which also
-  # logs (throttled) when a toggle is on but the keys are missing.
+  # Signup and booking go through `RecaptchaHelpers.verify/3` while their
+  # toggle is on, which also logs (throttled) when the keys are missing.
   defp verify_recaptcha(:contact, params, metadata) do
     if recaptcha_active?(:contact) do
       token = params[@recaptcha_field]
@@ -115,10 +130,13 @@ defmodule Tymeslot.Security.Captcha do
     end
   end
 
-  # Returns :ok itself while the form's toggle is off.
   defp verify_recaptcha(form, params, metadata) do
-    token = params[@recaptcha_field]
-    recaptcha_result(token, RecaptchaHelpers.verify(form, token, metadata))
+    if toggle_on?(form) do
+      token = params[@recaptcha_field]
+      recaptcha_result(token, RecaptchaHelpers.verify(form, token, metadata))
+    else
+      :ok
+    end
   end
 
   defp recaptcha_result(_token, :ok), do: :ok
@@ -147,9 +165,15 @@ defmodule Tymeslot.Security.Captcha do
     end
   end
 
-  defp toggle_on?(:signup), do: RecaptchaHelpers.signup_enabled?()
-  defp toggle_on?(:booking), do: RecaptchaHelpers.booking_enabled?()
-  defp toggle_on?(:contact), do: toggle_on?(:signup) or toggle_on?(:booking)
+  defp toggle_on?(:signup), do: signup_enabled?()
+  defp toggle_on?(:booking), do: booking_enabled?()
+  defp toggle_on?(:contact), do: signup_enabled?() or booking_enabled?()
+
+  defp toggle(key) do
+    :tymeslot
+    |> Application.get_env(:captcha, [])
+    |> Keyword.get(key, false)
+  end
 
   defp blank?(token) when is_binary(token), do: String.trim(token) == ""
   defp blank?(_token), do: true

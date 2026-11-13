@@ -46,7 +46,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
     render_component(&BookingForm.booking_form/1, assigns)
   end
 
-  # As booking_recaptcha_test.exs enables it: `RecaptchaHelpers.booking_active?/0`
+  # As booking_recaptcha_test.exs enables it: `Captcha.active?(:booking)`
   # needs the flag, a site key and a secret key.
   defp enable_recaptcha do
     Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
