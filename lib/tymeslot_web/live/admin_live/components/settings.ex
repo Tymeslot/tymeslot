@@ -210,6 +210,7 @@ defmodule TymeslotWeb.AdminLive.Components.Settings do
         key={@key}
         muted={@muted}
         pinned_by={@effective.env_var}
+        effective={@effective}
         warning={Formatters.warning(@key, @effective)}
       />
 

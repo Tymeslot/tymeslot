@@ -20,6 +20,10 @@ defmodule TymeslotWeb.AdminLive.Components.SettingRow do
   attr :pinned_by, :string, default: nil
   attr :warning, :string, default: nil
 
+  attr :effective, :map,
+    default: nil,
+    doc: "the setting's effective entry, for a description that depends on its value"
+
   # The warning and the pinned note sit outside the muted wrapper so they
   # stay legible on a setting whose value is off.
   @spec row_header(map()) :: Phoenix.LiveView.Rendered.t()
@@ -31,7 +35,7 @@ defmodule TymeslotWeb.AdminLive.Components.SettingRow do
           {Formatters.humanise(@key)}
         </h4>
         <p class="mt-1 text-token-sm text-tymeslot-600 font-medium leading-relaxed">
-          {Formatters.describe(@key)}
+          {Formatters.describe(@key, @effective)}
         </p>
         <.recommended_chip
           :if={Formatters.recommended(@key) != nil}

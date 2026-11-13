@@ -163,15 +163,10 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   end
 
   def describe(:captcha_provider) do
-    base =
-      dgettext(
-        "dashboard_admin",
-        "Which check protects the forms switched on below. ALTCHA runs a short proof-of-work in the visitor's browser and contacts no third party. reCAPTCHA needs RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY and loads Google's script."
-      )
-
-    if AppSettings.built_in_default?(:captcha_provider),
-      do: base <> " " <> provider_default_note(Captcha.default_reason()),
-      else: base
+    dgettext(
+      "dashboard_admin",
+      "Which check protects the forms switched on below. ALTCHA runs a short proof-of-work in the visitor's browser and contacts no third party. reCAPTCHA needs RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY and loads Google's script."
+    )
   end
 
   def describe(:altcha_difficulty) do
@@ -275,6 +270,24 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   end
 
   def describe(_other), do: ""
+
+  @doc """
+  `describe/1` followed by what the setting's current value adds to it.
+  Takes the setting's entry from `AppSettings.effective_values/0` (or `nil`
+  for a row without one), so a row rendering it is redrawn whenever a save
+  changes that entry.
+
+  The provider row names its computed default and why, while nothing (env
+  pin, admin override or config) sets the provider.
+  """
+  @spec describe(atom(), map() | nil) :: String.t()
+  def describe(:captcha_provider = key, %{env_var: nil, db_value: nil}) do
+    if AppSettings.built_in_default?(key),
+      do: describe(key) <> " " <> provider_default_note(Captcha.default_reason()),
+      else: describe(key)
+  end
+
+  def describe(key, _effective), do: describe(key)
 
   defp provider_default_note(:recaptcha_keys_present),
     do: dgettext("dashboard_admin", "Default: reCAPTCHA, because reCAPTCHA keys are set.")

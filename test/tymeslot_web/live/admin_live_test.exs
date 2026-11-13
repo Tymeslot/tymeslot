@@ -6,6 +6,7 @@ defmodule TymeslotWeb.AdminLiveTest do
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory
+  import Tymeslot.AppSettingsEnvHelpers, only: [without_config_baseline: 1]
   import Tymeslot.AuthTestHelpers
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
   import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
@@ -468,6 +469,35 @@ defmodule TymeslotWeb.AdminLiveTest do
 
       assert html =~ "Default: ALTCHA, because no reCAPTCHA keys are set."
       assert has_element?(lv, ~s|#admin-setting-captcha_provider-altcha[aria-pressed="true"]|)
+    end
+
+    test "the default note follows the provider in the same page", %{conn: conn} do
+      setup_config(:tymeslot, :captcha, [])
+      without_config_baseline(:captcha_provider)
+      without_recaptcha_keys()
+      note = "Default: ALTCHA, because no reCAPTCHA keys are set."
+
+      {:ok, lv, html} = live(conn, ~p"/admin/settings")
+      assert html =~ note
+
+      lv |> element("#admin-setting-captcha_provider-recaptcha") |> render_click()
+      refute render(lv) =~ note
+
+      lv |> element("#admin-setting-captcha_provider-reset") |> render_click()
+      assert render(lv) =~ note
+    end
+
+    test "the missing-keys warning follows the provider in the same page", %{conn: conn} do
+      without_recaptcha_keys()
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+      refute has_element?(lv, "#setting-warning-captcha_provider")
+
+      lv |> element("#admin-setting-captcha_provider-recaptcha") |> render_click()
+      assert has_element?(lv, "#setting-warning-captcha_provider")
+
+      lv |> element("#admin-setting-captcha_provider-altcha") |> render_click()
+      refute has_element?(lv, "#setting-warning-captcha_provider")
     end
 
     test "a provider set in config names no default", %{conn: conn} do

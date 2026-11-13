@@ -112,4 +112,25 @@ defmodule Tymeslot.AppSettingsEnvHelpers do
     pins = Application.get_env(:tymeslot, :env_pinned_settings, %{})
     Application.put_env(:tymeslot, :env_pinned_settings, Map.put(pins, key, var))
   end
+
+  @doc """
+  Makes `key`'s boot-time config snapshot empty for the current test, as on
+  an install whose config never set it, so clearing an admin override
+  removes the config value instead of restoring the test config's. Restores
+  the snapshot on exit.
+  """
+  @spec without_config_baseline(atom()) :: :ok
+  def without_config_baseline(key) do
+    # The term `Tymeslot.AppSettings.Env` keeps its snapshot under.
+    term = {Tymeslot.AppSettings.Env, :baseline, key}
+    original = :persistent_term.get(term, :not_captured)
+    :persistent_term.put(term, :error)
+
+    on_exit(fn ->
+      case original do
+        :not_captured -> :persistent_term.erase(term)
+        value -> :persistent_term.put(term, value)
+      end
+    end)
+  end
 end
