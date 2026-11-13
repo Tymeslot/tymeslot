@@ -63,7 +63,11 @@ defmodule TymeslotWeb.Live.Themes.ThemeBotProtectionTest do
 
       assert_markup(BookingDriver.book(view, until: :attendee), @provider)
 
-      BookingDriver.book(view, captcha: booking_captcha_params(@provider))
+      BookingDriver.submit(view, %{name: "Ada Lovelace", email: "ada@example.com"},
+        captcha: booking_captcha_params(@provider)
+      )
+
+      BookingDriver.await_confirmation(view)
 
       assert Repo.aggregate(MeetingSchema, :count, :id) == 1
       assert Repo.get_by!(MeetingSchema, organizer_user_id: user.id).status == :confirmed

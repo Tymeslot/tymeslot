@@ -9,6 +9,7 @@ defmodule Tymeslot.Test.CaptchaTestHelpers do
   mode, as the LiveView process is not the test process).
   """
 
+  import ExUnit.Assertions, only: [assert: 1]
   import ExUnit.Callbacks, only: [on_exit: 1]
   import Mox, only: [expect: 3]
 
@@ -19,7 +20,9 @@ defmodule Tymeslot.Test.CaptchaTestHelpers do
 
   @type provider :: :none | :recaptcha | :altcha
 
-  @fallback_hostname "localhost"
+  # The host the LiveView tests run on (`config/test.exs`).
+  @hostname "localhost"
+  @token "test-token"
 
   @doc """
   Sets the captcha provider and its toggles for the current test, and for
@@ -53,7 +56,7 @@ defmodule Tymeslot.Test.CaptchaTestHelpers do
         Keyword.merge(old_recaptcha,
           booking_min_score: 0.3,
           booking_action: "booking_form",
-          expected_hostnames: []
+          expected_hostnames: [@hostname]
         )
       )
 
@@ -67,11 +70,13 @@ defmodule Tymeslot.Test.CaptchaTestHelpers do
   @spec booking_captcha_params(provider()) :: map()
   def booking_captcha_params(:none), do: %{}
   def booking_captcha_params(:altcha), do: %{"altcha" => AltchaHelpers.solved_payload()}
-  def booking_captcha_params(:recaptcha), do: %{"g-recaptcha-response" => "test-token"}
+  def booking_captcha_params(:recaptcha), do: %{"g-recaptcha-response" => @token}
 
   @doc """
-  Expects one siteverify call, answered as Google answers a human: success,
-  score 0.9, the booking action and the hostname the tests use.
+  Expects one siteverify call carrying the token `booking_captcha_params/1`
+  submits, answered as Google answers a human: success, score 0.9, the
+  booking action and the hostname the tests use (`:score` and `:hostname`
+  override).
   """
   @spec expect_recaptcha_pass(keyword()) :: :ok
   def expect_recaptcha_pass(opts \\ []) do
@@ -79,7 +84,8 @@ defmodule Tymeslot.Test.CaptchaTestHelpers do
       "success" => true,
       "score" => Keyword.get(opts, :score, 0.9),
       "action" => RecaptchaHelpers.booking_action(),
-      "hostname" => List.first(RecaptchaHelpers.expected_hostnames()) || @fallback_hostname
+      "hostname" =>
+        Keyword.get(opts, :hostname, List.first(RecaptchaHelpers.expected_hostnames()))
     }
 
     expect_siteverify(body)
@@ -92,7 +98,8 @@ defmodule Tymeslot.Test.CaptchaTestHelpers do
   end
 
   defp expect_siteverify(body) do
-    expect(HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+    expect(HTTPClientMock, :post, fn _url, request_body, _headers, _opts ->
+      assert URI.decode_query(request_body)["response"] == @token
       {:ok, %Req.Response{status: 200, body: Jason.encode!(body)}}
     end)
 

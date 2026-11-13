@@ -21,6 +21,7 @@ defmodule TymeslotWeb.BookingDriverTest do
   @moduletag :integration
 
   import Mox
+  import Tymeslot.TestHelpers.Eventually, only: [eventually: 1]
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
   alias Ecto.Changeset
@@ -402,7 +403,7 @@ defmodule TymeslotWeb.BookingDriverTest do
 
   describe "captcha params" do
     @tag :capture_log
-    test "submit/2 sends captcha params the form does not render",
+    test "submit/3 sends captcha params the form does not render",
          %{conn: conn} do
       CaptchaTestHelpers.use_provider(:altcha)
 
@@ -411,6 +412,10 @@ defmodule TymeslotWeb.BookingDriverTest do
 
       view = open(conn, refused)
       BookingDriver.book(view, until: :submitted)
+
+      eventually(fn ->
+        assert render(view) =~ "Security verification is currently unavailable"
+      end)
 
       assert Repo.aggregate(MeetingSchema, :count, :id) == 0
 

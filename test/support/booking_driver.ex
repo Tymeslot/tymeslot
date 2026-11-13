@@ -53,19 +53,20 @@ defmodule TymeslotWeb.BookingDriver do
   import TymeslotWeb.BookingDriver.Page
 
   alias Phoenix.LiveViewTest.View
+  alias TymeslotWeb.BookingDriver.Page
   alias TymeslotWeb.BookingDriver.Walk
 
-  @meeting_type "[data-fact='meeting_type']:not([data-alternate])"
-  @length "[data-fact='length']:not([data-alternate])"
+  @meeting_type Page.selector(:meeting_type)
+  @length Page.selector(:length)
   @date "[data-fact='date']:not([data-alternate])"
   @time "[data-fact='time']:not([data-alternate])"
   @slot "[data-fact='slot']:not([data-alternate])"
-  @answer "[data-fact='answer']:not([data-alternate])"
-  @attendee "form[data-fact='attendee']:not([data-alternate])"
+  @answer Page.selector(:answer)
+  @attendee Page.selector(:attendee)
   @continue "[data-intent='continue']:not([data-alternate])"
   @back "[data-intent='back']:not([data-alternate])"
   @edit "[data-intent='edit']:not([data-alternate])"
-  @restart "[data-intent='restart']:not([data-alternate])"
+  @restart Page.selector(:restart)
   @earlier "[data-intent='earlier']:not([data-alternate])"
   @later "[data-intent='later']:not([data-alternate])"
   @enabled ":not([disabled])"
@@ -380,6 +381,10 @@ defmodule TymeslotWeb.BookingDriver do
   @spec restart(View.t()) :: :ok
   def restart(view), do: click(view, @restart)
 
+  @doc "Waits for the outcome offering a fresh start, then returns the page."
+  @spec await_confirmation(View.t()) :: String.t()
+  defdelegate await_confirmation(view), to: Walk
+
   # The attendee
 
   @doc "Types `attrs` into the booking form, as the visitor typing would (`phx-change`)."
@@ -427,7 +432,7 @@ defmodule TymeslotWeb.BookingDriver do
   map of question id to value; a question with no entry is left as it is),
   then the way on, until the page asks for the attendee. There it stops
   (`until: :attendee`), or submits `:attendee` (default
-  `%{name: "Test Booker", email: "booker@example.com", message: ""}`) and returns what `submit/2` returned
+  `Walk.default_attendee/0`) and returns what `submit/2` returned
   (`until: :submitted`), or waits for the outcome's fresh start
   (`until: :confirmation`, the default) and returns the page. `:captcha`
   (default `%{}`) is extra booking params merged at submit, as `submit/3`

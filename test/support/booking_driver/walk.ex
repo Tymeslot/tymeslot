@@ -10,12 +10,13 @@ defmodule TymeslotWeb.BookingDriver.Walk do
 
   alias Phoenix.LiveViewTest.View
   alias TymeslotWeb.BookingDriver
+  alias TymeslotWeb.BookingDriver.Page
 
-  @meeting_type "[data-fact='meeting_type']:not([data-alternate])"
-  @length "[data-fact='length']:not([data-alternate])"
-  @answer "[data-fact='answer']:not([data-alternate])"
-  @attendee "form[data-fact='attendee']:not([data-alternate])"
-  @restart "[data-intent='restart']:not([data-alternate])"
+  @meeting_type Page.selector(:meeting_type)
+  @length Page.selector(:length)
+  @answer Page.selector(:answer)
+  @attendee Page.selector(:attendee)
+  @restart Page.selector(:restart)
 
   @max_moves 24
   @outcome_wait_ms 10_000
@@ -106,14 +107,24 @@ defmodule TymeslotWeb.BookingDriver.Walk do
       :confirmation ->
         _page = BookingDriver.submit(view, attendee, captcha: captcha)
 
-        wait(
-          fn -> has_element?(view, @restart) end,
-          "the booking never reached an outcome offering a fresh start",
-          @outcome_wait_ms
-        )
-
-        render(view)
+        await_confirmation(view)
     end
+  end
+
+  @doc "The attendee `book/2` submits unless `:attendee` is given."
+  @spec default_attendee() :: map()
+  def default_attendee, do: @default_attendee
+
+  @doc "Waits for the outcome offering a fresh start, then returns the page."
+  @spec await_confirmation(View.t()) :: String.t()
+  def await_confirmation(view) do
+    wait(
+      fn -> has_element?(view, @restart) end,
+      "the booking never reached an outcome offering a fresh start",
+      @outcome_wait_ms
+    )
+
+    render(view)
   end
 
   defp first_meeting_type(view) do
