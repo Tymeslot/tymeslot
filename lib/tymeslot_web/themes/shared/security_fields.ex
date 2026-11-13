@@ -112,17 +112,20 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   The booking pages' notice takes each theme's inks, through the
   `--recaptcha-notice-*` tokens (`shared/components/booking-fields.css`).
 
-  A page that words and styles the notice itself passes it as the inner
-  block, which is then rendered in place of the default under reCAPTCHA.
+  A page that words and styles the notice itself passes it as the
+  `:recaptcha` slot, rendered in place of the default under reCAPTCHA and
+  not at all otherwise.
   """
   attr :form, :atom, required: true, values: [:booking, :signup, :contact]
-  slot :inner_block
+
+  slot :recaptcha,
+    doc: "The page's own wording of Google's notice, shown only under reCAPTCHA."
 
   @spec captcha_notice(map()) :: Phoenix.LiveView.Rendered.t()
-  def captcha_notice(%{inner_block: [_slot | _rest]} = assigns) do
+  def captcha_notice(%{recaptcha: [_slot | _rest]} = assigns) do
     ~H"""
     <%= if active_provider(@form) == :recaptcha do %>
-      {render_slot(@inner_block)}
+      {render_slot(@recaptcha)}
     <% end %>
     """
   end
