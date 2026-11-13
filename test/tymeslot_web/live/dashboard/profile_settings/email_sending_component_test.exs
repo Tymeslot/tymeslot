@@ -222,6 +222,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     on_exit(fn -> send(relay, {:ack, reference}) end)
 
     assert_state(view, "testing")
+
+    assert has_element?(
+             view,
+             "#smtp-testing-announcement[role='status']",
+             "Testing SMTP settings"
+           )
+
     refute has_element?(view, "#app-flash-group-info")
     refute has_element?(view, "#app-flash-group-error")
     assert Enum.all?(initial_ids, &(not has_element?(view, "##{&1}")))
@@ -243,6 +250,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     send(relay, {:ack, reference})
     render_async(view, 5_000)
     assert_state(view, "enabled")
+
+    # The outcome is the toast's to announce: the status panel is no live region,
+    # and the testing announcement empties.
+    refute has_element?(view, "#smtp-delivery-status[role]")
+    refute has_element?(view, "#smtp-delivery-status[aria-live]")
+    refute has_element?(view, "#smtp-testing-announcement", "Testing SMTP settings")
   end
 
   test "switching off cancels an initial test without saving an identity", context do
@@ -528,7 +541,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
       context.user |> Changeset.change(verified_at: nil) |> Repo.update!()
       context.finish.()
 
-      refute match?({:ok, %Settings{enabled: true}}, EmailSending.get_settings(context.user))
+      # The test saved its tested revision, disabled; only activation is refused.
+      {:ok, current} = EmailSending.get_settings(context.user)
+      refute current.enabled
+      assert current.id == context.original.id
+      assert current.revision == context.original.revision + 1
+      assert current.tested_revision == current.revision
 
       assert has_element?(
                context.view,
@@ -543,7 +561,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
       with_config(:tymeslot, custom_sender_enabled: false)
       context.finish.()
 
-      refute match?({:ok, %Settings{enabled: true}}, EmailSending.get_settings(context.user))
+      # The test saved its tested revision, disabled; only activation is refused.
+      {:ok, current} = EmailSending.get_settings(context.user)
+      refute current.enabled
+      assert current.id == context.original.id
+      assert current.revision == context.original.revision + 1
+      assert current.tested_revision == current.revision
 
       assert has_element?(
                context.view,

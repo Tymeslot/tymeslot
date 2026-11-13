@@ -8,8 +8,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
   SMTP configuration is rendered only while custom sending setup is open;
   the first switch-on shows the acknowledgement modal instead.
 
-  Outcomes are announced by their toasts, so the inline notice and error carry
-  no live-region role and a screen reader hears each outcome once.
+  Outcomes are announced by their toasts, so the inline notice, error and
+  delivery status carry no live-region role and a screen reader hears each
+  outcome once. A visually hidden status region announces only that a test
+  has started.
   """
 
   use TymeslotWeb, :html
@@ -72,12 +74,15 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
               )}
             </p>
 
+            <%!-- Only the start of a test is announced here; its outcome is the toast. --%>
+            <p id="smtp-testing-announcement" role="status" class="sr-only">
+              {if @state == "testing", do: status_title("testing")}
+            </p>
+
             <div
               :if={@state != "platform"}
               id="smtp-delivery-status"
               data-state={@state}
-              role="status"
-              aria-live="polite"
               class="rounded-token-xl bg-tymeslot-50 p-4 space-y-2"
             >
               <h3 class="text-base font-semibold text-tymeslot-900">{status_title(@state)}</h3>
@@ -134,6 +139,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                     name="smtp[security]"
                     value={@form_values["security"]}
                     options={security_options()}
+                    data-port={@form_values["port"]}
                     label={dgettext("dashboard_email_sending", "Connection security")}
                     errors={
                       Enum.uniq(

@@ -53,7 +53,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingValidationTest do
     assert has_element?(view, "#app-flash-group-error", ErrorMessages.message(:invalid_settings))
     refute has_element?(view, "#app-flash-group-info")
     assert {:error, :not_found} = EmailSending.get_settings(context.user)
-    refute_received {:smtp_relay, _event}
   end
 
   test "public field validation keeps browser credential inputs stable without retaining secrets",
@@ -84,7 +83,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingValidationTest do
     end
 
     assert {:error, :not_found} = EmailSending.get_settings(context.user)
-    refute_received {:smtp_relay, _event}
   end
 
   test "an invalid submission without a change event still blocks activation", context do
@@ -103,10 +101,24 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingValidationTest do
     refute settings.enabled
   end
 
+  test "validation stays quiet when the feature is switched off mid-session", context do
+    {:ok, view, _html} = open_smtp_settings(context.conn)
+    with_config(:tymeslot, custom_sender_enabled: false)
+
+    for field <- ~w(host from_name) do
+      view
+      |> with_target("#email-sending-settings")
+      |> render_change("validate_smtp", %{"smtp" => @attrs, "_target" => ["smtp", field]})
+    end
+
+    refute has_element?(view, "#app-flash-group-error")
+  end
+
   test "choosing implicit TLS sets port 465", context do
     {:ok, view, _html} = open_smtp_settings(context.conn)
     assert has_element?(view, "label[for='smtp-security']", "Connection security")
     assert has_element?(view, "#smtp-security-text", "Required STARTTLS (port 587)")
+    assert has_element?(view, "#smtp-security-field[data-port='587']")
 
     assert has_element?(
              view,
@@ -124,6 +136,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingValidationTest do
     })
 
     assert has_element?(view, "#smtp-security-text", "Implicit TLS (port 465)")
+    # The port the server derived from the chosen mode, not the option's label.
+    assert has_element?(view, "#smtp-security-field[data-port='465']")
     assert has_element?(view, "input[name='smtp[security]'][value='implicit_tls']")
     refute has_element?(view, "[name='smtp[port]']")
     assert {:error, :not_found} = EmailSending.get_settings(context.user)

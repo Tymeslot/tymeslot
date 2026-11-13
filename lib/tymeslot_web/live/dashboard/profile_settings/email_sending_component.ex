@@ -120,46 +120,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   def handle_event("cancel_custom_sending_acknowledgement", _params, socket),
     do: with_acknowledgement_open(socket, &cancel_acknowledgement/1, allow_pending: true)
 
-  def handle_event("validate_smtp", %{"smtp" => params} = event, socket) do
-    with_ready(socket, fn socket ->
-      socket =
-        if event["_target"] == ["smtp", "from_address"],
-          do: assign(socket, :from_address_edited, true),
-          else: socket
-
-      attrs = form_attributes(socket, params, event["_target"])
-
-      case EmailSending.change_settings(socket.assigns.current_user, attrs) do
-        {:ok, changeset} ->
-          errors =
-            FormValidationHelpers.clear_target_error(
-              socket.assigns.form_errors,
-              event["_target"],
-              FormInput.fields()
-            )
-
-          # Changing a source field also corrects the public field it derives:
-          # the security picker owns the port, and a new username can fill From.
-          errors =
-            cond do
-              event["_target"] == ["smtp", "security"] ->
-                Map.delete(errors, :port)
-
-              event["_target"] == ["smtp", "username"] and
-                is_nil(socket.assigns.settings) and not socket.assigns.from_address_edited ->
-                Map.delete(errors, :from_address)
-
-              true ->
-                errors
-            end
-
-          assign(socket, form_values: FormInput.values(changeset), form_errors: errors)
-
-        {:error, reason} ->
-          failed(socket, reason)
-      end
-    end)
-  end
+  # Validation runs on every keystroke, so its failures stay inline, unannounced.
+  def handle_event("validate_smtp", %{"smtp" => params} = event, socket),
+    do: with_ready(socket, &validate(&1, params, event["_target"]), quiet: true)
 
   def handle_event("test_and_save_smtp", %{"smtp" => params}, socket) do
     with_ready(socket, fn socket ->
@@ -179,6 +142,45 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   def handle_event("delete_smtp", _params, socket), do: with_ready(socket, &delete_settings/1)
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp validate(socket, params, target) do
+    socket =
+      if target == ["smtp", "from_address"],
+        do: assign(socket, :from_address_edited, true),
+        else: socket
+
+    attrs = form_attributes(socket, params, target)
+
+    case EmailSending.change_settings(socket.assigns.current_user, attrs) do
+      {:ok, changeset} ->
+        errors =
+          FormValidationHelpers.clear_target_error(
+            socket.assigns.form_errors,
+            target,
+            FormInput.fields()
+          )
+
+        # Changing a source field also corrects the public field it derives:
+        # the security picker owns the port, and a new username can fill From.
+        errors =
+          cond do
+            target == ["smtp", "security"] ->
+              Map.delete(errors, :port)
+
+            target == ["smtp", "username"] and
+              is_nil(socket.assigns.settings) and not socket.assigns.from_address_edited ->
+              Map.delete(errors, :from_address)
+
+            true ->
+              errors
+          end
+
+        assign(socket, form_values: FormInput.values(changeset), form_errors: errors)
+
+      {:error, reason} ->
+        failed(socket, reason, quiet: true)
+    end
+  end
 
   # Opening setup never activates an identity, and asks for the stored
   # acknowledgement first. Closing it cancels tests and returns active sending
@@ -260,7 +262,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp with_ready(socket, action, opts \\ []) do
     cond do
       not authorized?(socket) or not socket.assigns.settings_loaded ->
-        {:noreply, socket |> cancel_pending() |> failed(:feature_disabled)}
+        {:noreply,
+         socket
+         |> cancel_pending()
+         |> failed(:feature_disabled, Keyword.take(opts, [:quiet]))}
 
       not socket.assigns.custom_smtp_open and not Keyword.get(opts, :allow_closed, false) ->
         {:noreply, socket}
@@ -431,8 +436,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
        ) do
     case EmailSending.delete_settings(socket.assigns.current_user, Settings.version(settings)) do
       :ok ->
+        # The delete button that held focus is gone; move it to the switch.
         socket
         |> apply_settings(nil)
+        |> push_event("focus", %{id: "use-custom-smtp"})
         |> Flash.put_flash(
           :info,
           dgettext(
@@ -462,8 +469,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       {:error, :not_found} ->
         apply_settings(socket, nil)
 
-      {:error, reason} ->
-        assign(socket, error_message: ErrorMessages.message(reason), notice: nil)
+      # The caller, failed/3, reports the original failure.
+      {:error, _reason} ->
+        socket
     end
   end
 
@@ -483,13 +491,18 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     )
   end
 
-  defp failed(socket, reason) do
+  # `quiet: true` keeps the error inline without a toast, for validation.
+  defp failed(socket, reason, opts \\ []) do
     socket =
       if reason in [:stale, :invalid_version, :settings_changed, :not_found],
         do: reload_settings(socket),
         else: socket
 
-    show_error(socket, ErrorMessages.message(reason))
+    message = ErrorMessages.message(reason)
+
+    if Keyword.get(opts, :quiet, false),
+      do: assign(socket, error_message: message, notice: nil),
+      else: show_error(socket, message)
   end
 
   defp invalid_form(socket, changeset) do

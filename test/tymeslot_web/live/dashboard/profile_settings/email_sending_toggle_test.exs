@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
   alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailSending.Settings
   alias Tymeslot.Repo
+  alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages
 
   @attrs %{
     "host" => "smtp.example.com",
@@ -192,8 +193,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
     assert has_element?(view, "#use-custom-smtp[aria-checked='true']")
     assert has_element?(view, "#user-smtp-form")
     # The toast announces the failure; the inline copy is not a second live region.
-    assert has_element?(view, "#app-flash-group-error")
-    assert has_element?(view, "#smtp-error")
+    assert has_element?(view, "#app-flash-group-error", ErrorMessages.message(:stale))
+    assert has_element?(view, "#smtp-error", ErrorMessages.message(:stale))
     refute has_element?(view, "#smtp-error[role]")
     {:ok, after_attempt} = EmailSending.get_settings(context.user)
     assert after_attempt.enabled

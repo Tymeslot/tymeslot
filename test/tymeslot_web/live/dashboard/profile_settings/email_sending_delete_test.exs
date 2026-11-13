@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingDeleteTest do
 
   @moduletag :emails
   @moduletag :live
+  @moduletag :security
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.EmailSendingTestHelpers
@@ -50,6 +51,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingDeleteTest do
     view |> element(@delete_confirm) |> render_click()
     assert {:error, :not_found} = EmailSending.get_settings(context.user)
     refute has_element?(view, "#smtp-delete-modal")
+    assert_push_event(view, "focus", %{id: "use-custom-smtp"})
     assert_state(view, "platform")
     assert has_element?(view, "#use-custom-smtp[aria-checked='false']")
     refute has_element?(view, "#user-smtp-form")

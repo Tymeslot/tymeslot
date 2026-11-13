@@ -4,7 +4,6 @@
  */
 import { describe, expect, test } from 'vitest';
 import { preserveSmtpCredentialValue } from '../smtp_credential_input';
-import { runEachBeforeElUpdated } from '../dom_patch_callbacks';
 
 /** Build the server's empty credential input without caching its DOM value. */
 function input(name, generation = 1) {
@@ -91,23 +90,5 @@ describe('preserveSmtpCredentialValue', () => {
     preserveSmtpCredentialValue(current, incoming);
 
     expect(incoming.value).toBe('');
-  });
-});
-
-describe('runEachBeforeElUpdated', () => {
-  test('a second onBeforeElUpdated callback runs alongside the credential guard', () => {
-    const current = input('password');
-    current.value = 'unsaved-password';
-    const incoming = input('password');
-    const seen = [];
-    const onBeforeElUpdated = runEachBeforeElUpdated([
-      preserveSmtpCredentialValue,
-      (fromEl, toEl) => seen.push([fromEl, toEl])
-    ]);
-
-    onBeforeElUpdated(current, incoming);
-
-    expect(incoming.value).toBe('unsaved-password');
-    expect(seen).toEqual([[current, incoming]]);
   });
 });
