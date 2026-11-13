@@ -11,7 +11,7 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
   alias Ecto.Changeset
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.{SettingsQueries, UserSmtpSettingsSchema}
+  alias Tymeslot.EmailSending.{SendingIdentityQueries, SendingIdentitySchema}
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.FakeSmtpRelay
 
@@ -32,7 +32,7 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
 
   setup %{certificates: certificates} do
     with_config(:tymeslot,
-      user_smtp_enabled: true,
+      custom_sender_enabled: true,
       user_smtp_destination_module: Destination,
       user_smtp_cacertfile: certificates.cacertfile
     )
@@ -40,7 +40,7 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
     owner = insert(:user)
 
     settings =
-      Repo.insert!(%UserSmtpSettingsSchema{
+      Repo.insert!(%SendingIdentitySchema{
         user_id: owner.id,
         host: "smtp.example.com",
         port: 587,
@@ -170,7 +170,7 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
     assert message =~ new_email
     refute message =~ context.owner.email
 
-    stored = SettingsQueries.get_for_user(context.owner.id)
+    stored = SendingIdentityQueries.get_for_user(context.owner.id)
     assert Encryption.decrypt(stored.password_encrypted) == "submitted-password-secret"
   end
 

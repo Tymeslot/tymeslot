@@ -10,12 +10,12 @@ defmodule Tymeslot.Dashboard.EmailSendingSettingsTest do
 
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Dashboard.DashboardContext
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailSending.Settings
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
   alias Tymeslot.Security.Encryption
 
   setup do
-    with_config(:tymeslot, user_smtp_enabled: true)
+    with_config(:tymeslot, custom_sender_enabled: true)
     %{user: insert(:user)}
   end
 
@@ -51,7 +51,7 @@ defmodule Tymeslot.Dashboard.EmailSendingSettingsTest do
         handler,
         [:tymeslot, :repo, :query],
         fn _event, _measurements, metadata, pid ->
-          if metadata.query =~ "user_smtp_settings", do: send(pid, :smtp_query)
+          if metadata.query =~ "user_sending_identities", do: send(pid, :smtp_query)
         end,
         test_pid
       )
@@ -74,13 +74,13 @@ defmodule Tymeslot.Dashboard.EmailSendingSettingsTest do
 
     assert DashboardContext.get_dashboard_data_for_action(user, "Etc/UTC", :integrations) == %{}
 
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
     assert DashboardContext.get_dashboard_data_for_action(user, "Etc/UTC", :settings) == %{}
     refute_received :smtp_query
   end
 
   defp settings(user, from_address) do
-    Repo.insert!(%UserSmtpSettingsSchema{
+    Repo.insert!(%SendingIdentitySchema{
       user_id: user.id,
       host: "smtp.example.com",
       port: 587,

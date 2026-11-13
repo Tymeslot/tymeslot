@@ -168,7 +168,7 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
   end
 
   defp with_sender(meeting, fun) do
-    if EmailSending.enabled?() do
+    if EmailSending.deployment_enabled?() do
       case EmailSending.resolve_booking_sender(meeting) do
         {:ok, sender} -> fun.(%{meeting | email_sender: sender})
         {:error, :owner_not_found} -> {:discard, @meeting_gone}

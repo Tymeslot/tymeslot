@@ -19,7 +19,7 @@ defmodule TymeslotWeb.AdminLive.Tabs do
   # sections render top to bottom.
   @settings_tabs [
     authentication: [:authentication, :recaptcha],
-    email: [:admin_alerts, :email_branding],
+    email: [:admin_alerts, :email_branding, :custom_sender],
     general: [:payments, :analytics, :localisation]
   ]
 

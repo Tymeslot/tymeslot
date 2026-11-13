@@ -435,26 +435,6 @@ config :tymeslot, :email,
       System.get_env("CLOUDRON_APP_DOMAIN") ||
       "tymeslot.app"
 
-# User-owned SMTP identities are opt-in. Unset or empty leaves the default
-# (off). A value that is neither on nor off fails the boot rather than guess
-# whether the operator meant to open a user-controlled outbound connection.
-case System.get_env("USER_SMTP_ENABLED") do
-  value when value in [nil, ""] ->
-    :ok
-
-  value ->
-    case String.downcase(String.trim(value)) do
-      on when on in ["true", "1", "yes", "on"] ->
-        config :tymeslot, user_smtp_enabled: true
-
-      off when off in ["false", "0", "no", "off"] ->
-        config :tymeslot, user_smtp_enabled: false
-
-      _other ->
-        raise "USER_SMTP_ENABLED must be true or false, got: #{inspect(value)}"
-    end
-end
-
 # Error tracking: every exception, crash and discarded job is stored in the
 # application database (ErrorTracker) with its request, LiveView or job
 # context. On by default; ERROR_TRACKING_ENABLED=false switches recording off
@@ -541,6 +521,21 @@ end
 case String.downcase(System.get_env("MEETING_PAYMENTS_ENABLED", "false")) do
   truthy when truthy in ["true", "1", "yes"] ->
     config :tymeslot, :meeting_payments_enabled, true
+
+  _ ->
+    :ok
+end
+
+# Whether users may send booking emails from their own email server. Unset
+# leaves it to the admin settings page; a recognised value pins the setting
+# there (Tymeslot.AppSettings.EnvPins), and any other value is reported at
+# boot and changes nothing.
+case String.downcase(System.get_env("CUSTOM_SENDER_ENABLED", "")) do
+  truthy when truthy in ["true", "1", "yes"] ->
+    config :tymeslot, :custom_sender_enabled, true
+
+  falsy when falsy in ["false", "0", "no"] ->
+    config :tymeslot, :custom_sender_enabled, false
 
   _ ->
     :ok

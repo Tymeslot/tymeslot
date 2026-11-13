@@ -27,6 +27,10 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def humanise(:admin_alerts_enabled), do: dgettext("dashboard_admin", "Admin alerts")
   def humanise(:admin_alert_email), do: dgettext("dashboard_admin", "Admin alert recipient")
   def humanise(:meeting_payments_enabled), do: dgettext("dashboard_admin", "Meeting payments")
+
+  def humanise(:custom_sender_enabled),
+    do: dgettext("dashboard_admin", "Let users send booking emails from their own email server")
+
   def humanise(:booking_analytics_enabled), do: dgettext("dashboard_admin", "Booking analytics")
   def humanise(:email_brand_accent), do: dgettext("dashboard_admin", "Email accent colour")
   def humanise(:email_brand_name), do: dgettext("dashboard_admin", "Email brand name")
@@ -104,6 +108,20 @@ defmodule TymeslotWeb.AdminLive.Formatters do
 
   def toggled(:meeting_payments_enabled, false),
     do: dgettext("dashboard_admin", "Meeting payments turned off.")
+
+  def toggled(:custom_sender_enabled, true),
+    do:
+      dgettext(
+        "dashboard_admin",
+        "Users can now send booking emails from their own email server."
+      )
+
+  def toggled(:custom_sender_enabled, false),
+    do:
+      dgettext(
+        "dashboard_admin",
+        "Users can no longer send booking emails from their own email server."
+      )
 
   def toggled(:booking_analytics_enabled, true),
     do: dgettext("dashboard_admin", "Booking analytics turned on.")
@@ -200,6 +218,13 @@ defmodule TymeslotWeb.AdminLive.Formatters do
     dgettext(
       "dashboard_admin",
       "Let hosts on this instance take payment from bookers via Stripe Connect. Requires STRIPE_SECRET_KEY and STRIPE_CONNECT_WEBHOOK_SECRET to be set in the environment: without them the toggle stays locked. Hosts connect their Stripe account with STRIPE_CONNECT_CLIENT_ID: without it, hosts who are already connected keep taking payments, but no new host can connect, and a host who disconnects keeps Tymeslot's access to their Stripe account until it is set."
+    )
+  end
+
+  def describe(:custom_sender_enabled) do
+    dgettext(
+      "dashboard_admin",
+      "Users can connect their own SMTP server for booking, poll and calendar emails. Off hides the option entirely."
     )
   end
 
@@ -321,6 +346,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
           | :analytics
           | :admin_alerts
           | :email_branding
+          | :custom_sender
           | :localisation
   def section(:registration_enabled), do: :authentication
   def section(:password_auth_enabled), do: :authentication
@@ -338,6 +364,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def section(:email_brand_accent), do: :email_branding
   def section(:email_brand_name), do: :email_branding
   def section(:email_logo_path), do: :email_branding
+  def section(:custom_sender_enabled), do: :custom_sender
   def section(:admin_default_locale), do: :localisation
   def section(:booking_default_locale), do: :localisation
 
@@ -349,6 +376,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def section_label(:analytics), do: dgettext("dashboard_admin", "Analytics")
   def section_label(:admin_alerts), do: dgettext("dashboard_admin", "Admin alerts")
   def section_label(:email_branding), do: dgettext("dashboard_admin", "Email branding")
+  def section_label(:custom_sender), do: dgettext("dashboard_admin", "Email sending")
   def section_label(:localisation), do: dgettext("dashboard_admin", "Localisation")
 
   @doc """

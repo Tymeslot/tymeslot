@@ -26,7 +26,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingDefaultsTest do
   setup :setup_dashboard_user
 
   setup context do
-    with_config(:tymeslot, user_smtp_enabled: true)
+    with_config(:tymeslot, custom_sender_enabled: true)
     profile = context.profile |> Changeset.change(full_name: "Profile Sender") |> Repo.update!()
     %{profile: profile}
   end

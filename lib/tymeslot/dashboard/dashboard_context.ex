@@ -163,7 +163,7 @@ defmodule Tymeslot.Dashboard.DashboardContext do
 
   def get_dashboard_data_for_action(%UserSchema{id: id} = user, _timezone, :settings)
       when is_integer(id) and id > 0 do
-    if EmailSending.enabled?() do
+    if EmailSending.available?(id) do
       case EmailSending.get_settings(user) do
         {:ok, settings} -> %{smtp_settings: settings, smtp_settings_loaded: true}
         {:error, :not_found} -> %{smtp_settings: nil, smtp_settings_loaded: true}

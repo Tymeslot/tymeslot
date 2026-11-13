@@ -7,6 +7,7 @@ defmodule Tymeslot.EmailSending.Destination do
   calendar integration policy, this boundary has no private-network opt-out.
   """
 
+  alias Tymeslot.EmailSending
   alias Tymeslot.Security.{DnsResolution, PrivateIPv4, PrivateIPv6, UrlValidation}
 
   @type endpoint :: %{address: :inet.ip_address(), port: 465 | 587}
@@ -18,7 +19,7 @@ defmodule Tymeslot.EmailSending.Destination do
   @spec resolve(term(), term()) :: {:ok, endpoint()} | {:error, error()}
   def resolve(host, port) do
     cond do
-      Application.get_env(:tymeslot, :user_smtp_enabled, false) != true ->
+      not EmailSending.deployment_enabled?() ->
         {:error, :feature_disabled}
 
       not valid_host?(host) or port not in [465, 587] ->

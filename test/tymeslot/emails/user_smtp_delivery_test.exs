@@ -20,7 +20,7 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
   alias Tymeslot.Clock
   alias Tymeslot.Emails.Delivery
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.{Breakers, Connections, Sender, UserSmtpSettingsSchema}
+  alias Tymeslot.EmailSending.{Breakers, Connections, Sender, SendingIdentitySchema}
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Security.Encryption
@@ -54,7 +54,7 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
 
   setup %{certificates: certificates} do
     with_config(:tymeslot,
-      user_smtp_enabled: true,
+      custom_sender_enabled: true,
       user_smtp_destination_module: Destination,
       user_smtp_cacertfile: certificates.cacertfile
     )
@@ -236,7 +236,7 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
     use_relay(context.certificates)
     sender = context.sender
 
-    Repo.update_all(from(s in UserSmtpSettingsSchema, where: s.id == ^sender.settings_id),
+    Repo.update_all(from(s in SendingIdentitySchema, where: s.id == ^sender.settings_id),
       set: [enabled: false, revision: 2]
     )
 
@@ -256,7 +256,7 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
     use_relay(context.certificates)
     sender = %{context.sender | from_name: "Customer  booking sender"}
 
-    Repo.update_all(from(s in UserSmtpSettingsSchema, where: s.id == ^sender.settings_id),
+    Repo.update_all(from(s in SendingIdentitySchema, where: s.id == ^sender.settings_id),
       set: [from_name: sender.from_name]
     )
 
@@ -273,7 +273,7 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
       assert {:error, :authentication_failed} = Delivery.deliver(email(sender), sender: sender)
     end
 
-    Repo.update_all(from(s in UserSmtpSettingsSchema, where: s.id == ^sender.settings_id),
+    Repo.update_all(from(s in SendingIdentitySchema, where: s.id == ^sender.settings_id),
       set: [revision: 2, tested_revision: 2]
     )
 
@@ -285,7 +285,7 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
   end
 
   defp sender(user) do
-    %UserSmtpSettingsSchema{
+    %SendingIdentitySchema{
       user_id: user.id,
       host: "smtp.example.com",
       port: 587,

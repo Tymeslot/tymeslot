@@ -632,3 +632,28 @@ msgstr "Defina STRIPE_SECRET_KEY e STRIPE_CONNECT_WEBHOOK_SECRET no ambiente par
 #, elixir-autogen, elixir-format
 msgid "Let hosts on this instance take payment from bookers via Stripe Connect. Requires STRIPE_SECRET_KEY and STRIPE_CONNECT_WEBHOOK_SECRET to be set in the environment: without them the toggle stays locked. Hosts connect their Stripe account with STRIPE_CONNECT_CLIENT_ID: without it, hosts who are already connected keep taking payments, but no new host can connect, and a host who disconnects keeps Tymeslot's access to their Stripe account until it is set."
 msgstr "Permite que os anfitriões desta instância recebam pagamentos de quem agenda pelo Stripe Connect. Exige STRIPE_SECRET_KEY e STRIPE_CONNECT_WEBHOOK_SECRET definidos no ambiente; sem essas variáveis, a opção fica bloqueada. Os anfitriões conectam a conta Stripe com STRIPE_CONNECT_CLIENT_ID; sem essa variável, os anfitriões já conectados continuam recebendo pagamentos, mas nenhum novo anfitrião consegue se conectar, e, se um anfitrião se desconectar, o Tymeslot mantém o acesso à conta Stripe dele até que ela seja definida."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Email sending"
+msgstr "Envio de e-mails"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Let users send booking emails from their own email server"
+msgstr "Permitir que os usuários enviem os e-mails de reservas do seu próprio servidor de e-mail"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can connect their own SMTP server for booking, poll and calendar emails. Off hides the option entirely."
+msgstr "Os usuários podem conectar seu próprio servidor SMTP para os e-mails de reservas, enquetes e calendário. Desativado oculta a opção por completo."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can no longer send booking emails from their own email server."
+msgstr "Os usuários não podem mais enviar os e-mails de reservas do seu próprio servidor de e-mail."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can now send booking emails from their own email server."
+msgstr "Os usuários já podem enviar os e-mails de reservas do seu próprio servidor de e-mail."

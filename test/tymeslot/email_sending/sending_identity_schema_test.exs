@@ -1,4 +1,4 @@
-defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
+defmodule Tymeslot.EmailSending.SendingIdentitySchemaTest do
   @moduledoc "Validates user SMTP inputs and the persistence boundary for secrets."
   use Tymeslot.DataCase, async: true
 
@@ -6,7 +6,7 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
   @moduletag :schema
 
   alias Ecto.Changeset
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.Security.Encryption
 
   defp attrs do
@@ -23,8 +23,8 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
 
   test "normalizes a public hostname and accepts required STARTTLS" do
     changeset =
-      UserSmtpSettingsSchema.changeset(
-        %UserSmtpSettingsSchema{},
+      SendingIdentitySchema.changeset(
+        %SendingIdentitySchema{},
         Map.put(attrs(), :host, " SMTP.EXAMPLE.COM ")
       )
 
@@ -33,14 +33,14 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
   end
 
   test "accepts implicit TLS on 465 and refuses mismatched transport or other ports" do
-    assert UserSmtpSettingsSchema.changeset(
-             %UserSmtpSettingsSchema{},
+    assert SendingIdentitySchema.changeset(
+             %SendingIdentitySchema{},
              Map.merge(attrs(), %{port: 465, security: :implicit_tls})
            ).valid?
 
     for invalid <- [%{port: 465}, %{security: :implicit_tls}, %{port: 25}, %{security: "none"}] do
       changeset =
-        UserSmtpSettingsSchema.changeset(%UserSmtpSettingsSchema{}, Map.merge(attrs(), invalid))
+        SendingIdentitySchema.changeset(%SendingIdentitySchema{}, Map.merge(attrs(), invalid))
 
       refute changeset.valid?
     end
@@ -63,7 +63,7 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
           "smtp..example.com"
         ] do
       changeset =
-        UserSmtpSettingsSchema.changeset(%UserSmtpSettingsSchema{}, Map.put(attrs(), :host, host))
+        SendingIdentitySchema.changeset(%SendingIdentitySchema{}, Map.put(attrs(), :host, host))
 
       assert %{host: [_host_error | _host_errors]} = errors_on(changeset), host
     end
@@ -74,8 +74,8 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
       value = Map.fetch!(attrs(), field) <> "\r\nBcc: other@example.com"
 
       changeset =
-        UserSmtpSettingsSchema.changeset(
-          %UserSmtpSettingsSchema{},
+        SendingIdentitySchema.changeset(
+          %SendingIdentitySchema{},
           Map.put(attrs(), field, value)
         )
 
@@ -90,8 +90,8 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
           from_name: "Sender"
         ] do
       changeset =
-        UserSmtpSettingsSchema.changeset(
-          %UserSmtpSettingsSchema{},
+        SendingIdentitySchema.changeset(
+          %SendingIdentitySchema{},
           Map.put(attrs(), field, value <> "\r\n")
         )
 
@@ -101,8 +101,8 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
 
   test "requires a mailbox instead of a display-name header" do
     changeset =
-      UserSmtpSettingsSchema.changeset(
-        %UserSmtpSettingsSchema{},
+      SendingIdentitySchema.changeset(
+        %SendingIdentitySchema{},
         Map.put(attrs(), :from_address, "Someone <booking@example.com>")
       )
 
@@ -112,8 +112,8 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
   test "rejects malformed UTF-8 before normalizing or validating string fields" do
     for field <- [:host, :from_address, :from_name, :username, :password] do
       changeset =
-        UserSmtpSettingsSchema.changeset(
-          %UserSmtpSettingsSchema{},
+        SendingIdentitySchema.changeset(
+          %SendingIdentitySchema{},
           Map.put(attrs(), field, <<255>>)
         )
 
@@ -125,8 +125,8 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
 
   test "requires both initial credentials" do
     changeset =
-      UserSmtpSettingsSchema.changeset(
-        %UserSmtpSettingsSchema{},
+      SendingIdentitySchema.changeset(
+        %SendingIdentitySchema{},
         Map.drop(attrs(), [:username, :password])
       )
 
@@ -143,7 +143,7 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
         tested_at: DateTime.utc_now()
       })
 
-    changeset = UserSmtpSettingsSchema.changeset(%UserSmtpSettingsSchema{user_id: 7}, attrs)
+    changeset = SendingIdentitySchema.changeset(%SendingIdentitySchema{user_id: 7}, attrs)
     settings = Changeset.apply_changes(changeset)
 
     assert settings.user_id == 7
@@ -155,9 +155,9 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
 
   test "encrypts secrets and removes virtual plaintext before insertion" do
     changeset =
-      %UserSmtpSettingsSchema{}
-      |> UserSmtpSettingsSchema.changeset(attrs())
-      |> UserSmtpSettingsSchema.encrypt_credentials()
+      %SendingIdentitySchema{}
+      |> SendingIdentitySchema.changeset(attrs())
+      |> SendingIdentitySchema.encrypt_credentials()
 
     settings = Changeset.apply_changes(changeset)
 
@@ -170,15 +170,15 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
 
   test "blank credential edits preserve ciphertext" do
     settings =
-      %UserSmtpSettingsSchema{}
-      |> UserSmtpSettingsSchema.changeset(attrs())
-      |> UserSmtpSettingsSchema.encrypt_credentials()
+      %SendingIdentitySchema{}
+      |> SendingIdentitySchema.changeset(attrs())
+      |> SendingIdentitySchema.encrypt_credentials()
       |> Changeset.apply_changes()
 
     changeset =
       settings
-      |> UserSmtpSettingsSchema.changeset(%{username: "", password: ""})
-      |> UserSmtpSettingsSchema.encrypt_credentials()
+      |> SendingIdentitySchema.changeset(%{username: "", password: ""})
+      |> SendingIdentitySchema.encrypt_credentials()
 
     saved = Changeset.apply_changes(changeset)
 
@@ -189,8 +189,8 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchemaTest do
 
   test "bounds fields by storage bytes" do
     changeset =
-      UserSmtpSettingsSchema.changeset(
-        %UserSmtpSettingsSchema{},
+      SendingIdentitySchema.changeset(
+        %SendingIdentitySchema{},
         Map.merge(attrs(), %{
           from_name: String.duplicate("é", 128),
           username: String.duplicate("u", 1025),

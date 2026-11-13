@@ -12,7 +12,7 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
   alias Ecto.Changeset
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.EmailSending.Sender
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
@@ -26,7 +26,7 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
 
   setup do
     with_config(:tymeslot,
-      user_smtp_enabled: true,
+      custom_sender_enabled: true,
       email_service_module: EmailServiceMock
     )
 
@@ -34,7 +34,7 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
   end
 
   test "the disabled feature leaves legacy ownerless payloads untouched" do
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
     meeting = insert(:meeting)
 
     assert {:ok, loaded} =
@@ -235,7 +235,7 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
   # propagation. The transport's TLS/authentication lifecycle is covered in
   # EmailSendingTest; an enabled row still satisfies its database invariants.
   defp settings(owner, attrs \\ %{}) do
-    %UserSmtpSettingsSchema{
+    %SendingIdentitySchema{
       user_id: owner.id,
       host: "smtp.customer.example",
       port: 587,

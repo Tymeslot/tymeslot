@@ -1,4 +1,4 @@
-defmodule Tymeslot.EmailSending.UserSmtpSettingsSchema do
+defmodule Tymeslot.EmailSending.SendingIdentitySchema do
   @moduledoc """
   One SMTP identity owned by a user. Submitted attributes cannot change
   ownership, activation, revision, or evidence that a test succeeded.
@@ -18,7 +18,7 @@ defmodule Tymeslot.EmailSending.UserSmtpSettingsSchema do
   @credentials [:username_encrypted, :password_encrypted]
   @controls ~r/[\x00-\x1f\x7f]/u
 
-  schema "user_smtp_settings" do
+  schema "user_sending_identities" do
     belongs_to(:user, Tymeslot.Auth.UserSchema)
     field(:host, :string)
     field(:port, :integer)

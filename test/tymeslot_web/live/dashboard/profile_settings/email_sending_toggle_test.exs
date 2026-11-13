@@ -13,8 +13,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
 
   alias Ecto.Changeset
   alias Tymeslot.EmailSending
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailSending.Settings
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
   alias Tymeslot.Repo
 
   @attrs %{
@@ -29,7 +29,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
   setup :setup_dashboard_user
 
   setup do
-    with_config(:tymeslot, user_smtp_enabled: true)
+    with_config(:tymeslot, custom_sender_enabled: true)
     :ok
   end
 
@@ -39,7 +39,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
   end
 
   test "hides the section when deployment has not enabled the feature", %{conn: conn} do
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
     {:ok, view, html} = live(conn, ~p"/dashboard/settings")
     refute html =~ "user-smtp-form"
     refute has_element?(view, "#email-sending-settings")
@@ -147,7 +147,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
 
     view |> element("#use-custom-smtp") |> render_click()
     refute has_element?(view, "#user-smtp-form")
-    row = Repo.get!(UserSmtpSettingsSchema, original.id)
+    row = Repo.get!(SendingIdentitySchema, original.id)
     assert row.revision == original.revision + 1
     assert row.tested_revision == row.revision
     assert row.username_encrypted == original.username_encrypted
@@ -169,7 +169,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
     view |> element("#use-custom-smtp") |> render_click()
     assert has_element?(view, "#use-custom-smtp[aria-checked='false']")
     refute has_element?(view, "#user-smtp-form")
-    row = Repo.get!(UserSmtpSettingsSchema, original.id)
+    row = Repo.get!(SendingIdentitySchema, original.id)
     refute row.enabled
     assert row.revision == original.revision + 1
     assert row.username_encrypted == original.username_encrypted

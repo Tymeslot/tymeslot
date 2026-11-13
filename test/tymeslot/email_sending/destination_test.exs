@@ -22,7 +22,7 @@ defmodule Tymeslot.EmailSending.DestinationTest do
 
   setup do
     with_config(:tymeslot,
-      user_smtp_enabled: true,
+      custom_sender_enabled: true,
       dns_resolver_module: Resolver,
       smtp_destination_test_owner: self(),
       smtp_destination_test_result: {:ok, [{93, 184, 216, 34}]}
@@ -32,7 +32,7 @@ defmodule Tymeslot.EmailSending.DestinationTest do
   end
 
   test "disabled feature refuses before DNS resolution" do
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
 
     assert {:error, :feature_disabled} = Destination.resolve("smtp.example.com", 587)
     refute_received {:resolved, _url}

@@ -36,13 +36,15 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsComponent do
 
   @impl Phoenix.LiveComponent
   def update(assigns, socket) do
-    {:ok, assign(socket, assigns)}
+    socket = assign(socket, assigns)
+    {:ok, assign(socket, :smtp_enabled, smtp_available?(socket.assigns[:current_user]))}
   end
+
+  defp smtp_available?(%{id: user_id}), do: EmailSending.available?(user_id)
+  defp smtp_available?(_user), do: false
 
   @impl Phoenix.LiveComponent
   def render(assigns) do
-    assigns = assign(assigns, :smtp_enabled, EmailSending.enabled?())
-
     ~H"""
     <div>
       <.dashboard_page

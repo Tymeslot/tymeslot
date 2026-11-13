@@ -21,12 +21,13 @@ defmodule Tymeslot.EmailSending do
     Connections,
     DeliveryStatus,
     Sender,
+    SendingIdentityQueries,
+    SendingIdentitySchema,
     Settings,
-    SettingsQueries,
-    Transport,
-    UserSmtpSettingsSchema
+    Transport
   }
 
+  alias Tymeslot.Features
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Security.RateLimiter
 
@@ -35,9 +36,26 @@ defmodule Tymeslot.EmailSending do
   @max_revision 2_147_483_646
   @public_form_fields [:host, :port, :security, :from_address, :from_name]
 
-  @doc "Whether the operator enabled the per-user SMTP feature."
-  @spec enabled?() :: boolean()
-  def enabled?, do: Application.get_env(:tymeslot, :user_smtp_enabled, false) == true
+  @doc """
+  Whether the instance lets users send from their own email server at all:
+  the `:custom_sender_enabled` admin setting, pinned by `CUSTOM_SENDER_ENABLED`
+  when the operator sets it. The check for boundaries that have no user.
+  """
+  @spec deployment_enabled?() :: boolean()
+  def deployment_enabled?,
+    do: Application.get_env(:tymeslot, :custom_sender_enabled, false) == true
+
+  @doc """
+  Whether `user_id` may send from their own email server: the instance allows
+  it and the feature checker grants them `:custom_sender`. When it is false,
+  their saved identity is kept but unused, and nothing about it is shown.
+  """
+  @spec available?(term()) :: boolean()
+  def available?(user_id) when is_integer(user_id) and user_id > 0 do
+    deployment_enabled?() and Features.check_access(user_id, :custom_sender) == :ok
+  end
+
+  def available?(_user_id), do: false
 
   @doc """
   Resolves a scheduling resource's authoritative owner to a credential-free sender.
@@ -81,9 +99,9 @@ defmodule Tymeslot.EmailSending do
       when is_integer(owner_id) and owner_id > 0 and owner_id <= @max_id and
              is_integer(id) and id > 0 and id <= @max_id and
              is_integer(revision) and revision > 0 and revision <= @max_revision do
-    with :ok <- require_enabled(),
-         %UserSmtpSettingsSchema{} = settings <-
-           SettingsQueries.get_for_user(sender.owner_id),
+    with :ok <- require_available(owner_id),
+         %SendingIdentitySchema{} = settings <-
+           SendingIdentityQueries.get_for_user(sender.owner_id),
          true <- current_sender?(settings, sender),
          :ok <- tested?(settings) do
       transport_credentials(settings)
@@ -98,7 +116,7 @@ defmodule Tymeslot.EmailSending do
 
   defp resolve_owner_sender(owner_id) do
     cond do
-      not enabled?() ->
+      not deployment_enabled?() ->
         {:ok, Sender.platform(owner_id)}
 
       not (is_integer(owner_id) and owner_id > 0 and owner_id <= @max_id) ->
@@ -106,20 +124,23 @@ defmodule Tymeslot.EmailSending do
 
       true ->
         case Auth.get_user(owner_id) do
-          {:ok, _owner} ->
-            case SettingsQueries.get_for_user(owner_id) do
-              %UserSmtpSettingsSchema{enabled: true} = settings ->
-                with :ok <- tested?(settings) do
-                  {:ok, Sender.from_settings(settings)}
-                end
-
-              _missing_or_disabled ->
-                {:ok, Sender.platform(owner_id)}
-            end
-
-          {:error, :not_found} ->
-            {:error, :owner_not_found}
+          {:ok, _owner} -> owner_sender(owner_id)
+          {:error, :not_found} -> {:error, :owner_not_found}
         end
+    end
+  end
+
+  # Withdrawn access sends from the platform and leaves the saved identity
+  # untouched, so it is used again, as it was, once access returns.
+  defp owner_sender(owner_id) do
+    with true <- available?(owner_id),
+         %SendingIdentitySchema{enabled: true} = settings <-
+           SendingIdentityQueries.get_for_user(owner_id),
+         :ok <- tested?(settings) do
+      {:ok, Sender.from_settings(settings)}
+    else
+      {:error, _reason} = error -> error
+      _unavailable_missing_or_disabled -> {:ok, Sender.platform(owner_id)}
     end
   end
 
@@ -133,7 +154,7 @@ defmodule Tymeslot.EmailSending do
   @spec get_settings(UserSchema.t()) :: result()
   def get_settings(user) do
     with {:ok, user_id} <- owner_id(user),
-         %UserSmtpSettingsSchema{} = settings <- SettingsQueries.get_for_user(user_id) do
+         %SendingIdentitySchema{} = settings <- SendingIdentityQueries.get_for_user(user_id) do
       {:ok, Settings.from_schema(settings)}
     else
       nil -> {:error, :not_found}
@@ -152,9 +173,9 @@ defmodule Tymeslot.EmailSending do
   def change_settings(user, attrs) when is_map(attrs) do
     with {:ok, user_id} <- owner_id(user) do
       settings =
-        SettingsQueries.get_for_user(user_id) || %UserSmtpSettingsSchema{user_id: user_id}
+        SendingIdentityQueries.get_for_user(user_id) || %SendingIdentitySchema{user_id: user_id}
 
-      {:ok, settings |> UserSmtpSettingsSchema.changeset(attrs) |> redact_form()}
+      {:ok, settings |> SendingIdentitySchema.changeset(attrs) |> redact_form()}
     end
   end
 
@@ -175,12 +196,12 @@ defmodule Tymeslot.EmailSending do
   """
   @spec test_and_save_settings(UserSchema.t(), map(), :new | Settings.version()) :: result()
   def test_and_save_settings(user, attrs, expected_version) when is_map(attrs) do
-    with :ok <- require_enabled(),
-         {:ok, user_id} <- verified_owner_id(user),
+    with {:ok, user_id} <- verified_owner_id(user),
+         :ok <- require_available(user_id),
          {:ok, user} <- current_verified_owner(user_id),
          :ok <- valid_version(expected_version),
          {:ok, settings} <- load_revision(user_id, expected_version),
-         changeset = UserSmtpSettingsSchema.changeset(settings, attrs),
+         changeset = SendingIdentitySchema.changeset(settings, attrs),
          {:ok, candidate} <- Changeset.apply_action(changeset, :validate),
          {:ok, _receipt} <- test_candidate(user, candidate),
          {:ok, saved} <- persist_tested(settings, changeset) do
@@ -196,8 +217,8 @@ defmodule Tymeslot.EmailSending do
   @doc "Enables only the owner's current successfully tested revision."
   @spec enable_settings(UserSchema.t(), Settings.version()) :: result()
   def enable_settings(user, expected_version) do
-    with :ok <- require_enabled(),
-         {:ok, user_id} <- verified_owner_id(user),
+    with {:ok, user_id} <- verified_owner_id(user),
+         :ok <- require_available(user_id),
          {:ok, _current_user} <- current_verified_owner(user_id),
          :ok <- valid_version(expected_version),
          {:ok, settings} <- load_existing_revision(user_id, expected_version),
@@ -252,8 +273,8 @@ defmodule Tymeslot.EmailSending do
              is_integer(id) and id > 0 and id <= @max_id and
              is_integer(revision) and revision > 0 and revision <= @max_revision do
     case DeliveryStatus.outcome(result) do
-      :healthy -> SettingsQueries.clear_failure(sender)
-      {:failure, code} -> SettingsQueries.record_failure(sender, code, Clock.utc_now())
+      :healthy -> SendingIdentityQueries.clear_failure(sender)
+      {:failure, code} -> SendingIdentityQueries.record_failure(sender, code, Clock.utc_now())
       :ignore -> :ok
     end
   rescue
@@ -272,8 +293,8 @@ defmodule Tymeslot.EmailSending do
   @doc "The SMTP ciphertext columns included in key rotation and key reports."
   @spec encrypted_storage() :: Tymeslot.Security.EncryptedStorage.table()
   def encrypted_storage do
-    {UserSmtpSettingsSchema.__schema__(:source),
-     UserSmtpSettingsSchema.encrypted_credential_fields()}
+    {SendingIdentitySchema.__schema__(:source),
+     SendingIdentitySchema.encrypted_credential_fields()}
   end
 
   defp owner_id(%UserSchema{id: id}) when is_integer(id) and id > 0 and id <= @max_id,
@@ -299,8 +320,8 @@ defmodule Tymeslot.EmailSending do
     end
   end
 
-  defp require_enabled do
-    if enabled?(), do: :ok, else: {:error, :feature_disabled}
+  defp require_available(user_id) do
+    if available?(user_id), do: :ok, else: {:error, :feature_disabled}
   end
 
   defp valid_version(:new), do: :ok
@@ -312,7 +333,9 @@ defmodule Tymeslot.EmailSending do
 
   defp valid_version(_version), do: {:error, :invalid_version}
 
-  defp delete_version(user_id, {id, revision}), do: SettingsQueries.delete(user_id, id, revision)
+  defp delete_version(user_id, {id, revision}),
+    do: SendingIdentityQueries.delete(user_id, id, revision)
+
   defp delete_version(_user_id, :new), do: {:error, :not_found}
 
   defp charge_test(user_id) do
@@ -323,11 +346,11 @@ defmodule Tymeslot.EmailSending do
   end
 
   defp load_revision(user_id, expected_version) do
-    case {SettingsQueries.get_for_user(user_id), expected_version} do
+    case {SendingIdentityQueries.get_for_user(user_id), expected_version} do
       {nil, :new} ->
-        {:ok, %UserSmtpSettingsSchema{user_id: user_id}}
+        {:ok, %SendingIdentitySchema{user_id: user_id}}
 
-      {%UserSmtpSettingsSchema{id: id, revision: revision} = settings, {id, revision}} ->
+      {%SendingIdentitySchema{id: id, revision: revision} = settings, {id, revision}} ->
         {:ok, settings}
 
       _missing_or_changed ->
@@ -341,9 +364,9 @@ defmodule Tymeslot.EmailSending do
   # Resolve credentials before charging the test budget, then reserve capacity
   # before opening a socket. The user is the fresh verified account, so only
   # its current email can be selected as the test recipient.
-  @spec test_candidate(UserSchema.t(), UserSmtpSettingsSchema.t()) ::
+  @spec test_candidate(UserSchema.t(), SendingIdentitySchema.t()) ::
           {:ok, term()} | {:error, term()}
-  defp test_candidate(%UserSchema{id: user_id} = user, %UserSmtpSettingsSchema{} = candidate) do
+  defp test_candidate(%UserSchema{id: user_id} = user, %SendingIdentitySchema{} = candidate) do
     with {:ok, transport} <- transport_credentials(candidate),
          :ok <- charge_test(user_id) do
       Connections.with_owner(user_id, fn ->
@@ -388,7 +411,7 @@ defmodule Tymeslot.EmailSending do
 
     changeset =
       changeset
-      |> UserSmtpSettingsSchema.encrypt_credentials()
+      |> SendingIdentitySchema.encrypt_credentials()
       |> Changeset.change(
         tested_revision: revision,
         tested_at: Clock.utc_now()
@@ -399,11 +422,11 @@ defmodule Tymeslot.EmailSending do
       |> Changeset.force_change(:last_failed_at, nil)
 
     if is_nil(settings.id),
-      do: SettingsQueries.insert(changeset),
-      else: SettingsQueries.update(changeset)
+      do: SendingIdentityQueries.insert(changeset),
+      else: SendingIdentityQueries.update(changeset)
   end
 
-  defp tested?(%UserSmtpSettingsSchema{
+  defp tested?(%SendingIdentitySchema{
          revision: revision,
          tested_revision: revision,
          tested_at: %DateTime{}
@@ -418,9 +441,9 @@ defmodule Tymeslot.EmailSending do
     if changeset.data.tested_revision == changeset.data.revision do
       changeset
       |> Changeset.change(tested_revision: changeset.data.revision + 1)
-      |> SettingsQueries.update()
+      |> SendingIdentityQueries.update()
     else
-      SettingsQueries.update(changeset)
+      SendingIdentityQueries.update(changeset)
     end
   end
 

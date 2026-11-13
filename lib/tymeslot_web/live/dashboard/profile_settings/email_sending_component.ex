@@ -240,7 +240,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
 
   defp authorized?(%{assigns: %{current_user: %UserSchema{id: id}}})
        when is_integer(id) and id > 0,
-       do: EmailSending.enabled?()
+       do: EmailSending.available?(id)
 
   defp authorized?(_socket), do: false
 

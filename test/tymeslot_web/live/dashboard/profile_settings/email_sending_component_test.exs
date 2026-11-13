@@ -22,8 +22,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
 
   alias Ecto.Changeset
   alias Tymeslot.EmailSending
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailSending.Settings
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Security.RateLimiter
@@ -62,7 +62,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
 
   setup %{certificates: certificates} do
     with_config(:tymeslot,
-      user_smtp_enabled: true,
+      custom_sender_enabled: true,
       user_smtp_destination_module: Destination,
       user_smtp_cacertfile: certificates.cacertfile,
       email_service_module: Tymeslot.Emails.EmailService
@@ -166,7 +166,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     assert current.revision > original.revision
     assert current.tested_revision == current.revision
 
-    row = Repo.get!(UserSmtpSettingsSchema, current.id)
+    row = Repo.get!(SendingIdentitySchema, current.id)
     assert Encryption.decrypt(row.username_encrypted) == @attrs["username"]
     assert Encryption.decrypt(row.password_encrypted) == @attrs["password"]
   end
@@ -403,8 +403,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     })
 
     render_async(view, 5_000)
-    assert Repo.get!(UserSmtpSettingsSchema, own.id).enabled
-    refute Repo.get!(UserSmtpSettingsSchema, foreign.id).enabled
+    assert Repo.get!(SendingIdentitySchema, own.id).enabled
+    refute Repo.get!(SendingIdentitySchema, foreign.id).enabled
   end
 
   test "deletion requires confirmation and removes the saved identity", context do
@@ -448,7 +448,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
   test "a forged mutation is rejected after feature disablement", context do
     saved(context.user)
     {:ok, view, _html} = open_smtp_settings(context.conn)
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
 
     view
     |> with_target("#email-sending-settings")

@@ -13,7 +13,7 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
   alias Ecto.Changeset
   alias Tymeslot.Clock
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Polls.PollQueries
   alias Tymeslot.Security.Encryption
@@ -39,7 +39,7 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
 
   setup %{certificates: certificates} do
     with_config(:tymeslot,
-      user_smtp_enabled: true,
+      custom_sender_enabled: true,
       user_smtp_destination_module: Destination,
       user_smtp_cacertfile: certificates.cacertfile
     )
@@ -201,17 +201,17 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
        context do
     job = job("send_poll_cancelled", cancellation_args(context))
     Repo.delete!(context.owner)
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
 
     assert {:discard, "poll host not found"} = run(job)
     refute_email_sent()
     refute_received {:smtp_relay, _event}
-    refute Repo.get(UserSmtpSettingsSchema, context.settings.id)
+    refute Repo.get(SendingIdentitySchema, context.settings.id)
   end
 
   test "cancellation snapshots still reach participants while the host's deletion is pending",
        context do
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
     job = job("send_poll_cancelled", cancellation_args(context))
 
     context.owner
@@ -239,7 +239,7 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
   test "feature disablement restores the platform sender for queued poll mail", context do
     use_relay(context.certificates)
     job = job("send_poll_invitation", %{"participant_id" => context.participant.id})
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
 
     assert :ok = run(job)
     platform = Application.fetch_env!(:tymeslot, :email)[:from_email]
@@ -286,7 +286,7 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
   end
 
   defp settings(owner, address \\ "polls@brand.example.com") do
-    Repo.insert!(%UserSmtpSettingsSchema{
+    Repo.insert!(%SendingIdentitySchema{
       user_id: owner.id,
       host: "smtp.example.com",
       port: 587,

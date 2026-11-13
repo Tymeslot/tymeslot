@@ -492,7 +492,7 @@ defmodule Tymeslot.Meetings.Approval do
     # Freeze this release's delivery decision before side effects. The same
     # boolean reaches the queued outcome, even if the operator flips the flag
     # while calendar/refund work runs or before the email job executes.
-    notify_guests = EmailSending.enabled?()
+    notify_guests = EmailSending.deployment_enabled?()
 
     best_effort(meeting, "cancel request notifications", fn ->
       Orchestrator.cancel_request_notifications(meeting)

@@ -13,7 +13,7 @@ defmodule Tymeslot.Notifications.Email.ApprovalReleaseGuestTest do
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.Sender
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.Guests
@@ -24,11 +24,11 @@ defmodule Tymeslot.Notifications.Email.ApprovalReleaseGuestTest do
   setup :verify_on_exit!
 
   setup do
-    with_config(:tymeslot, user_smtp_enabled: true, email_service_module: EmailServiceMock)
+    with_config(:tymeslot, custom_sender_enabled: true, email_service_module: EmailServiceMock)
     owner = insert(:user)
 
     settings =
-      Repo.insert!(%UserSmtpSettingsSchema{
+      Repo.insert!(%SendingIdentitySchema{
         user_id: owner.id,
         host: "smtp.customer.example",
         port: 587,
@@ -137,7 +137,7 @@ defmodule Tymeslot.Notifications.Email.ApprovalReleaseGuestTest do
         assert {:ok, _disabled} =
                  EmailSending.disable_settings(owner, {settings.id, settings.revision})
       else
-        with_config(:tymeslot, user_smtp_enabled: false)
+        with_config(:tymeslot, custom_sender_enabled: false)
       end
 
       expected_sender =

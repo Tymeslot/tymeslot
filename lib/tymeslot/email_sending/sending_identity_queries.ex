@@ -1,4 +1,4 @@
-defmodule Tymeslot.EmailSending.SettingsQueries do
+defmodule Tymeslot.EmailSending.SendingIdentityQueries do
   @moduledoc """
   Owner-scoped SMTP settings persistence. Revision checks happen again at the
   write boundary after network tests finish, so stale tests cannot win edits.
@@ -9,15 +9,15 @@ defmodule Tymeslot.EmailSending.SettingsQueries do
   alias Ecto.Changeset
   alias Tymeslot.EmailSending.DeliveryStatus
   alias Tymeslot.EmailSending.Sender
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.Repo
 
   @doc "Returns the owner's settings, without decrypting credentials."
-  @spec get_for_user(pos_integer()) :: UserSmtpSettingsSchema.t() | nil
-  def get_for_user(user_id), do: Repo.get_by(UserSmtpSettingsSchema, user_id: user_id)
+  @spec get_for_user(pos_integer()) :: SendingIdentitySchema.t() | nil
+  def get_for_user(user_id), do: Repo.get_by(SendingIdentitySchema, user_id: user_id)
 
   @doc "Inserts a new tested configuration, translating a concurrent create to stale."
-  @spec insert(Changeset.t()) :: {:ok, UserSmtpSettingsSchema.t()} | {:error, term()}
+  @spec insert(Changeset.t()) :: {:ok, SendingIdentitySchema.t()} | {:error, term()}
   def insert(changeset) do
     case Repo.insert(changeset) do
       {:error, %Changeset{errors: errors} = invalid} ->
@@ -29,7 +29,7 @@ defmodule Tymeslot.EmailSending.SettingsQueries do
   end
 
   @doc "Updates a loaded owner-scoped row only while its revision still matches."
-  @spec update(Changeset.t()) :: {:ok, UserSmtpSettingsSchema.t()} | {:error, term()}
+  @spec update(Changeset.t()) :: {:ok, SendingIdentitySchema.t()} | {:error, term()}
   def update(changeset) do
     changeset
     |> Changeset.optimistic_lock(:revision)
@@ -41,7 +41,7 @@ defmodule Tymeslot.EmailSending.SettingsQueries do
   @spec delete(pos_integer(), pos_integer(), pos_integer()) :: :ok | {:error, :stale}
   def delete(user_id, id, revision) do
     query =
-      from(s in UserSmtpSettingsSchema,
+      from(s in SendingIdentitySchema,
         where: s.user_id == ^user_id and s.id == ^id and s.revision == ^revision
       )
 
@@ -87,7 +87,7 @@ defmodule Tymeslot.EmailSending.SettingsQueries do
   end
 
   defp current_sender_query(sender) do
-    from(s in UserSmtpSettingsSchema,
+    from(s in SendingIdentitySchema,
       where:
         s.user_id == ^sender.owner_id and s.id == ^sender.settings_id and
           s.revision == ^sender.revision and s.enabled and s.tested_revision == s.revision and

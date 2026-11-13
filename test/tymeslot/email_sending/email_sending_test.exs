@@ -21,7 +21,7 @@ defmodule Tymeslot.EmailSendingTest do
 
   alias Ecto.Changeset
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.{Settings, SettingsQueries, UserSmtpSettingsSchema}
+  alias Tymeslot.EmailSending.{SendingIdentityQueries, SendingIdentitySchema, Settings}
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.FakeSmtpRelay
@@ -34,7 +34,7 @@ defmodule Tymeslot.EmailSendingTest do
     relay = FakeSmtpRelay.start(starttls: certs)
 
     with_config(:tymeslot,
-      user_smtp_enabled: true,
+      custom_sender_enabled: true,
       user_smtp_destination_module: Tymeslot.EmailSendingTest.Destination,
       user_smtp_cacertfile: certs.cacertfile,
       smtp_domain_test_port: relay.port
@@ -72,7 +72,7 @@ defmodule Tymeslot.EmailSendingTest do
     refute inspect(settings) =~ "smtp-secret"
     refute Map.has_key?(Map.from_struct(settings), :password_encrypted)
 
-    persisted = SettingsQueries.get_for_user(user.id)
+    persisted = SendingIdentityQueries.get_for_user(user.id)
     assert Encryption.decrypt(persisted.password_encrypted) == "smtp-secret"
     assert persisted.password == nil
   end
@@ -92,7 +92,7 @@ defmodule Tymeslot.EmailSendingTest do
     assert {:ok, settings} = EmailSending.test_and_save_settings(user, attrs, :new)
     refute settings.enabled
     assert settings.revision == 1
-    assert SettingsQueries.get_for_user(other.id) == nil
+    assert SendingIdentityQueries.get_for_user(other.id) == nil
     assert_received {:smtp_relay, {:message, message}}
     assert message =~ user.email
     refute message =~ other.email
@@ -105,10 +105,10 @@ defmodule Tymeslot.EmailSendingTest do
   end
 
   test "gates testing and activation before network access when disabled", %{user: user} do
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
     assert {:error, :feature_disabled} = save(user)
     assert {:error, :feature_disabled} = EmailSending.enable_settings(user, {1, 1})
-    assert SettingsQueries.get_for_user(user.id) == nil
+    assert SendingIdentityQueries.get_for_user(user.id) == nil
     refute_received {:smtp_relay, :ehlo}
   end
 
@@ -120,7 +120,7 @@ defmodule Tymeslot.EmailSendingTest do
   test "charges test attempts to the owner before opening an SMTP connection", %{user: user} do
     assert :ok = RateLimiter.consume(:user_smtp_test, user.id, 5)
     assert {:error, :rate_limited} = save(user)
-    assert SettingsQueries.get_for_user(user.id) == nil
+    assert SendingIdentityQueries.get_for_user(user.id) == nil
     refute_received {:smtp_relay, :ehlo}
   end
 
@@ -143,7 +143,7 @@ defmodule Tymeslot.EmailSendingTest do
       assert "must be valid UTF-8" in Map.fetch!(errors_on(changeset), field)
     end
 
-    assert SettingsQueries.get_for_user(user.id) == nil
+    assert SendingIdentityQueries.get_for_user(user.id) == nil
     refute_received {:smtp_relay, :ehlo}
   end
 
@@ -177,22 +177,22 @@ defmodule Tymeslot.EmailSendingTest do
     assert changed.from_name == "New sender"
     assert changed.tested_revision == changed.revision
 
-    assert Encryption.decrypt(SettingsQueries.get_for_user(user.id).password_encrypted) ==
+    assert Encryption.decrypt(SendingIdentityQueries.get_for_user(user.id).password_encrypted) ==
              "smtp-secret"
   end
 
   test "a saved configuration without a successful test cannot be enabled", %{user: user} do
     changeset =
-      %UserSmtpSettingsSchema{user_id: user.id}
-      |> UserSmtpSettingsSchema.changeset(attrs())
-      |> UserSmtpSettingsSchema.encrypt_credentials()
+      %SendingIdentitySchema{user_id: user.id}
+      |> SendingIdentitySchema.changeset(attrs())
+      |> SendingIdentitySchema.encrypt_credentials()
 
-    assert {:ok, untested} = SettingsQueries.insert(changeset)
+    assert {:ok, untested} = SendingIdentityQueries.insert(changeset)
 
     assert {:error, :not_tested} =
              EmailSending.enable_settings(user, {untested.id, untested.revision})
 
-    refute SettingsQueries.get_for_user(user.id).enabled
+    refute SendingIdentityQueries.get_for_user(user.id).enabled
   end
 
   test "a stale test candidate cannot replace current settings", %{user: user} do
@@ -213,15 +213,15 @@ defmodule Tymeslot.EmailSendingTest do
     user: user
   } do
     assert {:ok, settings} = save(user)
-    before_test = SettingsQueries.get_for_user(user.id)
+    before_test = SendingIdentityQueries.get_for_user(user.id)
     assert {:ok, disabled} = EmailSending.disable_settings(user, Settings.version(settings))
 
     candidate =
       before_test
-      |> UserSmtpSettingsSchema.changeset(%{from_name: "Stale candidate"})
+      |> SendingIdentitySchema.changeset(%{from_name: "Stale candidate"})
       |> Changeset.change(tested_revision: before_test.revision + 1)
 
-    assert {:error, :stale} = SettingsQueries.update(candidate)
+    assert {:error, :stale} = SendingIdentityQueries.update(candidate)
     assert {:ok, ^disabled} = EmailSending.get_settings(user)
   end
 
@@ -268,14 +268,14 @@ defmodule Tymeslot.EmailSendingTest do
 
     assert {:ok, ^enabled} = EmailSending.get_settings(user)
 
-    assert Encryption.decrypt(SettingsQueries.get_for_user(user.id).password_encrypted) ==
+    assert Encryption.decrypt(SendingIdentityQueries.get_for_user(user.id).password_encrypted) ==
              "smtp-secret"
   end
 
   test "unavailable encryption keys fail closed before testing or overwriting", %{user: user} do
     assert {:ok, settings} = save(user)
 
-    Repo.update_all(from(s in UserSmtpSettingsSchema, where: s.user_id == ^user.id),
+    Repo.update_all(from(s in SendingIdentitySchema, where: s.user_id == ^user.id),
       set: [password_encrypted: :crypto.strong_rand_bytes(80)]
     )
 
@@ -292,7 +292,7 @@ defmodule Tymeslot.EmailSendingTest do
 
   test "disable and delete remain available when the feature is disabled", %{user: user} do
     assert {:ok, settings} = save(user)
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
     assert {:ok, disabled} = EmailSending.disable_settings(user, Settings.version(settings))
     assert :ok = EmailSending.delete_settings(user, Settings.version(disabled))
     assert {:error, :not_found} = EmailSending.get_settings(user)
@@ -310,17 +310,17 @@ defmodule Tymeslot.EmailSendingTest do
   test "deleting a user cascades to the SMTP credentials", %{user: user} do
     assert {:ok, _settings} = save(user)
     Repo.delete!(user)
-    assert SettingsQueries.get_for_user(user.id) == nil
+    assert SendingIdentityQueries.get_for_user(user.id) == nil
   end
 
   test "database enforces one configuration per owner", %{user: user} do
     assert {:ok, _settings} = save(user)
 
     changeset =
-      %UserSmtpSettingsSchema{user_id: user.id}
-      |> UserSmtpSettingsSchema.changeset(attrs())
-      |> UserSmtpSettingsSchema.encrypt_credentials()
+      %SendingIdentitySchema{user_id: user.id}
+      |> SendingIdentitySchema.changeset(attrs())
+      |> SendingIdentitySchema.encrypt_credentials()
 
-    assert {:error, :stale} = SettingsQueries.insert(changeset)
+    assert {:error, :stale} = SendingIdentityQueries.insert(changeset)
   end
 end

@@ -27,7 +27,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingStatusTest do
   setup :setup_dashboard_user
 
   setup do
-    with_config(:tymeslot, user_smtp_enabled: true)
+    with_config(:tymeslot, custom_sender_enabled: true)
     :ok
   end
 

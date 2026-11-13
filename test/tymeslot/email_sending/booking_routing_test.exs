@@ -13,7 +13,7 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
 
   alias Tymeslot.Clock
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.{Breakers, UserSmtpSettingsSchema}
+  alias Tymeslot.EmailSending.{Breakers, SendingIdentitySchema}
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.FakeSmtpRelay
@@ -42,7 +42,7 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
 
   setup %{certificates: certificates} do
     with_config(:tymeslot,
-      user_smtp_enabled: true,
+      custom_sender_enabled: true,
       user_smtp_destination_module: Destination,
       user_smtp_cacertfile: certificates.cacertfile,
       email_service_module: Tymeslot.Emails.EmailService
@@ -154,7 +154,7 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
   end
 
   defp settings(owner, username, password, address) do
-    settings = %UserSmtpSettingsSchema{
+    settings = %SendingIdentitySchema{
       user_id: owner.id,
       host: "smtp.example.com",
       port: 587,

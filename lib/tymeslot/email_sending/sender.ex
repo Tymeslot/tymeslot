@@ -33,7 +33,7 @@ defmodule Tymeslot.EmailSending.Sender do
   end
 
   @doc "Snapshots the public identity and version of an enabled settings row."
-  @spec from_settings(Tymeslot.EmailSending.UserSmtpSettingsSchema.t()) :: t()
+  @spec from_settings(Tymeslot.EmailSending.SendingIdentitySchema.t()) :: t()
   def from_settings(settings) do
     %__MODULE__{
       kind: :user_smtp,

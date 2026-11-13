@@ -123,18 +123,8 @@ msgstr "Nazwa użytkownika SMTP"
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
-msgid "Connection security"
-msgstr "Bezpieczeństwo połączenia"
-
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
-#, elixir-autogen, elixir-format
 msgid "Test and save"
 msgstr "Przetestuj i zapisz"
-
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
-#, elixir-autogen, elixir-format
-msgid "Test and save your SMTP settings to activate this sending identity."
-msgstr "Przetestuj i zapisz ustawienia SMTP, aby aktywować tę konfigurację nadawcy."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
 #, elixir-autogen, elixir-format
@@ -161,11 +151,6 @@ msgstr "Nie udało się rozpoznać nazwy hosta SMTP. Sprawdź ją i spróbuj pon
 msgid "The SMTP operation could not be completed. Check the settings and try again."
 msgstr "Nie udało się zakończyć operacji SMTP. Sprawdź ustawienia i spróbuj ponownie."
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending_component.ex
-#, elixir-autogen, elixir-format
-msgid "The SMTP server accepted the test and your sending identity is now active. Acceptance does not confirm inbox delivery."
-msgstr "Serwer SMTP zaakceptował wiadomość testową i konfiguracja nadawcy jest teraz aktywna. Akceptacja nie potwierdza dostarczenia do skrzynki odbiorczej."
-
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The SMTP server did not respond in time. Try again shortly."
@@ -180,11 +165,6 @@ msgstr "Serwer SMTP odrzucił dane logowania. Sprawdź nazwę użytkownika i has
 #, elixir-autogen, elixir-format
 msgid "The SMTP server timed out. It may have accepted the message; check before trying again."
 msgstr "Upłynął czas oczekiwania na serwer SMTP. Wiadomość mogła zostać zaakceptowana; sprawdź to przed kolejną próbą."
-
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
-#, elixir-autogen, elixir-format
-msgid "The required TLS connection failed. Check the SMTP hostname and connection security."
-msgstr "Wymagane połączenie TLS nie powiodło się. Sprawdź nazwę hosta SMTP i bezpieczeństwo połączenia."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending_component.ex
 #, elixir-autogen, elixir-format
@@ -210,11 +190,6 @@ msgstr "Zbyt wiele testów lub połączeń SMTP. Poczekaj kilka minut i spróbuj
 #, elixir-autogen, elixir-format
 msgid "Use a public SMTP server with authenticated TLS. Your provider must authorize the From address and manage SPF, DKIM, and DMARC for its domain."
 msgstr "Użyj publicznego serwera SMTP z uwierzytelnianiem i szyfrowaniem TLS. Dostawca musi zezwalać na używanie adresu nadawcy oraz obsługiwać SPF, DKIM i DMARC dla jego domeny."
-
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
-#, elixir-autogen, elixir-format
-msgid "Use custom sending email"
-msgstr "Używaj własnego adresu e-mail do wysyłania"
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
 #, elixir-autogen, elixir-format
@@ -265,6 +240,31 @@ msgstr "Wiadomości dotyczące planowania spotkań korzystają z tej tożsamośc
 #, elixir-autogen, elixir-format
 msgid "This removes the saved credentials. Scheduling emails will use the platform sender."
 msgstr "Spowoduje to usunięcie zapisanych danych logowania. Wiadomości dotyczące planowania spotkań będą korzystać z nadawcy platformy."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Connection security"
+msgstr "Bezpieczeństwo połączenia"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The required TLS connection failed. Check the SMTP hostname and connection security."
+msgstr "Wymagane połączenie TLS nie powiodło się. Sprawdź nazwę hosta SMTP i bezpieczeństwo połączenia."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Use custom sending email"
+msgstr "Używaj własnego adresu e-mail do wysyłania"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Test and save your SMTP settings to activate this sending identity."
+msgstr "Przetestuj i zapisz ustawienia SMTP, aby aktywować tę konfigurację nadawcy."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending_component.ex
+#, elixir-autogen, elixir-format
+msgid "The SMTP server accepted the test and your sending identity is now active. Acceptance does not confirm inbox delivery."
+msgstr "Serwer SMTP zaakceptował wiadomość testową i konfiguracja nadawcy jest teraz aktywna. Akceptacja nie potwierdza dostarczenia do skrzynki odbiorczej."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending_component.ex
 #, elixir-autogen, elixir-format

@@ -14,7 +14,7 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
   alias Ecto.Changeset
   alias Tymeslot.Clock
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.{Breakers, Sender, Settings, UserSmtpSettingsSchema}
+  alias Tymeslot.EmailSending.{Breakers, Sender, SendingIdentitySchema, Settings}
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.FakeSmtpRelay
@@ -39,7 +39,7 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
 
   setup %{certificates: certificates} do
     with_config(:tymeslot,
-      user_smtp_enabled: true,
+      custom_sender_enabled: true,
       user_smtp_destination_module: Destination,
       user_smtp_cacertfile: certificates.cacertfile
     )
@@ -78,7 +78,7 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
       job = job(payment)
 
       case unquote(disabled) do
-        :deployment -> with_config(:tymeslot, :user_smtp_enabled, false)
+        :deployment -> with_config(:tymeslot, :custom_sender_enabled, false)
         :identity -> Repo.update!(Changeset.change(context.settings, enabled: false))
       end
 
@@ -130,7 +130,7 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
       Repo.delete!(context.owner)
       replacement = insert(:user, email: context.owner.email)
       settings(replacement)
-      with_config(:tymeslot, :user_smtp_enabled, unquote(enabled?))
+      with_config(:tymeslot, :custom_sender_enabled, unquote(enabled?))
 
       assert :ok = SendBookingPaymentRefunded.perform(job)
       assert_platform_refund_sent()
@@ -254,7 +254,7 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
     do: persisted_job(SendBookingPaymentRefunded, %{"booking_payment_id" => payment.id})
 
   defp settings(owner) do
-    Repo.insert!(%UserSmtpSettingsSchema{
+    Repo.insert!(%SendingIdentitySchema{
       user_id: owner.id,
       host: "smtp.example.com",
       port: 587,

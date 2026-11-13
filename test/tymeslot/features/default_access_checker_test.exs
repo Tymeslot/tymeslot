@@ -33,6 +33,20 @@ defmodule Tymeslot.Features.DefaultAccessCheckerTest do
     end
   end
 
+  describe "check_access/2 :custom_sender" do
+    test "returns :ok when custom_sender_enabled is true" do
+      with_config(:tymeslot, :custom_sender_enabled, true)
+
+      assert :ok = DefaultAccessChecker.check_access(1, :custom_sender)
+    end
+
+    test "returns {:error, :feature_disabled} when custom_sender_enabled is false" do
+      with_config(:tymeslot, :custom_sender_enabled, false)
+
+      assert {:error, :feature_disabled} = DefaultAccessChecker.check_access(1, :custom_sender)
+    end
+  end
+
   describe "check_access/2 ungated features" do
     test "returns :ok for any other feature regardless of config" do
       assert :ok = DefaultAccessChecker.check_access(1, :any_other_feature)

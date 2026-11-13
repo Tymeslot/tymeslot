@@ -45,7 +45,7 @@ defmodule Tymeslot.EmailSending.TransportTest do
 
   setup do
     with_config(:tymeslot,
-      user_smtp_enabled: true,
+      custom_sender_enabled: true,
       user_smtp_destination_module: TestDestination
     )
 
@@ -53,7 +53,7 @@ defmodule Tymeslot.EmailSending.TransportTest do
   end
 
   test "feature disabled refuses before opening a connection" do
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
     assert {:error, :feature_disabled} = Transport.deliver(email(), candidate())
   end
 

@@ -6,8 +6,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.FormInputTest do
   @moduletag :emails
 
   alias Ecto.Changeset
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailSending.Settings
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
   alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.FormInput
 
   test "supported security modes determine their ports regardless of submitted port" do
@@ -60,7 +60,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.FormInputTest do
 
     for name <- ["Custom sender", "", nil] do
       saved = %Settings{from_name: name}
-      validated = Changeset.change(%UserSmtpSettingsSchema{}, from_name: name)
+      validated = Changeset.change(%SendingIdentitySchema{}, from_name: name)
       expected = name || ""
       assert FormInput.values(saved, "Profile Name")["from_name"] == expected
       assert FormInput.values(validated, "Profile Name")["from_name"] == expected

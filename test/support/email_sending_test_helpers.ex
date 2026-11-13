@@ -7,7 +7,7 @@ defmodule Tymeslot.EmailSendingTestHelpers do
   import Phoenix.LiveViewTest
 
   alias Tymeslot.Auth.UserSchema
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
 
@@ -27,7 +27,7 @@ defmodule Tymeslot.EmailSendingTestHelpers do
   end
 
   @doc "Inserts a tested, disabled identity with caller-supplied fixture credentials."
-  @spec saved_smtp_settings(UserSchema.t(), map(), keyword()) :: UserSmtpSettingsSchema.t()
+  @spec saved_smtp_settings(UserSchema.t(), map(), keyword()) :: SendingIdentitySchema.t()
   def saved_smtp_settings(user, attrs, overrides \\ []) do
     settings = %{
       user_id: user.id,
@@ -44,6 +44,6 @@ defmodule Tymeslot.EmailSendingTestHelpers do
       tested_at: DateTime.utc_now()
     }
 
-    Repo.insert!(struct!(UserSmtpSettingsSchema, Map.merge(settings, Map.new(overrides))))
+    Repo.insert!(struct!(SendingIdentitySchema, Map.merge(settings, Map.new(overrides))))
   end
 end

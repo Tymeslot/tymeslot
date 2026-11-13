@@ -10,6 +10,7 @@ defmodule Tymeslot.EmailSending.Transport do
   """
 
   alias Swoosh.Email
+  alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.Destination
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Mailer.{SMTPAdapter, SMTPConfig, SMTPResult}
@@ -48,7 +49,7 @@ defmodule Tymeslot.EmailSending.Transport do
   @spec deliver_classified(Email.t(), map()) :: {:ok, :accepted} | {:error, classified_error()}
   def deliver_classified(email, candidate) do
     cond do
-      Application.get_env(:tymeslot, :user_smtp_enabled, false) != true ->
+      not EmailSending.deployment_enabled?() ->
         {:error, :feature_disabled}
 
       not valid_email?(email) or not valid_candidate?(candidate) ->

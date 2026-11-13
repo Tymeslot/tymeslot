@@ -11,12 +11,12 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
   alias Ecto.Changeset
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.Sender
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.Security.Encryption
 
   setup do
     with_config(:tymeslot,
-      user_smtp_enabled: true,
+      custom_sender_enabled: true,
       email: [from_name: "Platform bookings", from_email: "bookings@platform.example"]
     )
 
@@ -26,7 +26,7 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
   describe "resolve_booking_sender/1" do
     test "feature-off legacy resources and configured users use the platform", %{owner: owner} do
       settings(owner)
-      with_config(:tymeslot, user_smtp_enabled: false)
+      with_config(:tymeslot, custom_sender_enabled: false)
 
       assert {:ok, %Sender{kind: :platform, owner_id: nil}} =
                EmailSending.resolve_booking_sender(%{attendee_email: "guest@example.com"})
@@ -295,7 +295,7 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
       settings(owner)
       booking = resource(owner)
       assert {:ok, sender} = EmailSending.resolve_booking_sender(booking)
-      with_config(:tymeslot, user_smtp_enabled: false)
+      with_config(:tymeslot, custom_sender_enabled: false)
 
       assert {:ok, ^sender} =
                EmailSending.resolve_booking_sender(Map.put(booking, :email_sender, sender))
@@ -311,7 +311,7 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
   # Resolution does not test SMTP: seed the same tested-row invariants as the
   # settings lifecycle so these boundary tests need no network fixture.
   defp settings(owner, attrs \\ %{}) do
-    %UserSmtpSettingsSchema{
+    %SendingIdentitySchema{
       user_id: owner.id,
       host: "smtp.customer.example",
       port: 587,

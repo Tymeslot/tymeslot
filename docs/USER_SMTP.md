@@ -5,19 +5,13 @@ under dashboard **Profile > Email sending**.
 
 ## Deployment opt in
 
-`USER_SMTP_ENABLED` defaults to `false`. It accepts `true`/`1`/`yes`/`on` and
-`false`/`0`/`no`/`off`, in any case; any other value fails startup. When it is
-unset or empty, the application keeps its configured default, which an
-embedding application may override.
+An instance admin switches the feature on or off for every user with **Let users send booking emails from their own email server** under Admin > Email. It is off by default, and a change takes effect immediately, without a restart.
 
-Set the flag in the deployment environment or the `.env` file used by Docker
-Compose. The provided Compose configurations forward `.env` with `env_file`;
-the Docker and Railway images also default the flag to `false`.
+The `CUSTOM_SENDER_ENABLED` environment variable fixes the setting instead: `true`, `1` or `yes` turns it on and `false`, `0` or `no` turns it off, in any case. The admin page then shows the setting greyed out and names the variable. Any other value is logged at boot and leaves the admin page in charge. The Docker and Railway images do not set it.
 
-The flag guards testing, activation, scheduling routing and the transport boundary.
-Enable it to expose the dashboard controls and route scheduling email through
-users' tested, enabled identities.
-The platform mailer and account recovery mail retain their deployment settings.
+On top of the instance setting, each user must be granted the `:custom_sender` feature by the configured feature access checker. The default checker grants it to everyone while the instance setting is on; an embedding application may restrict it to some users.
+
+The setting guards testing, activation, scheduling routing and the transport boundary. Off means invisible: the dashboard controls are hidden, scheduling email uses the platform sender, and no user SMTP connection is opened. Saved identities are kept, so switching the setting back on restores each user's enabled identity as it was. The platform mailer and account recovery mail retain their deployment settings.
 
 ## Message coverage
 
@@ -189,12 +183,7 @@ nodes or lock-manager restarts require additional coordination.
 
 ## Disablement and recovery
 
-Set `USER_SMTP_ENABLED=false` and restart to disable all user SMTP connection
-and activation operations. New scheduling executions use the platform sender.
-An SMTP transaction already in progress may finish with its selected identity.
-The additive table and encrypted values can remain in place across a code
-rollback. Existing platform SMTP/API-provider delivery
-continues to follow its deployment configuration.
+Switch the admin setting off (or set `CUSTOM_SENDER_ENABLED=false` and restart) to disable all user SMTP connection and activation operations. New scheduling executions use the platform sender, and an execution that resolved a user's identity before the switch fails safely and resolves to the platform on retry. An SMTP transaction already in progress may finish with its selected identity. Saved identities and their encrypted values are kept. The additive table can remain in place across a code rollback. Existing platform SMTP/API-provider delivery continues to follow its deployment configuration.
 
 Repair credentials with **Test and save** while **Use custom sending email** is
 on; a successful test automatically activates the tested revision. Retain

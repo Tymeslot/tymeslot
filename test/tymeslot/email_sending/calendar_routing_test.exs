@@ -13,8 +13,8 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
   alias Tymeslot.Emails.EmailService.CalendarEmails
   alias Tymeslot.Emails.Templates.{CalendarInvitation, EventUpdateNotification}
   alias Tymeslot.EmailSending
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailSending.Settings
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
   alias Tymeslot.Notifications.Email.CalendarEventDetails
@@ -45,7 +45,7 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
 
   setup %{certificates: certificates} do
     with_config(:tymeslot,
-      user_smtp_enabled: true,
+      custom_sender_enabled: true,
       user_smtp_destination_module: Destination,
       user_smtp_cacertfile: certificates.cacertfile,
       email_service_module: Tymeslot.Emails.EmailService
@@ -204,7 +204,7 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
 
     assert {:error, _reason} = EmailWorker.perform(job)
     message()
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
     assert :ok = EmailWorker.perform(%{job | attempt: 2})
 
     assert_email_sent(fn email ->
@@ -213,7 +213,7 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
     end)
 
     refute_received {:smtp_relay, {:message, _more}}
-    with_config(:tymeslot, user_smtp_enabled: true)
+    with_config(:tymeslot, custom_sender_enabled: true)
     use_relay(context.certificates)
     next_job = persisted_job(EmailWorker, invitation(context.owner))
     assert :ok = EmailWorker.perform(next_job)
@@ -259,16 +259,16 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
     invitation = persisted_job(EmailWorker, invitation(context.owner))
     update = persisted_job(EmailWorker, update(context))
     Repo.delete!(context.owner)
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
 
     assert {:discard, "User not found"} = EmailWorker.perform(invitation)
     assert {:discard, "Event or user not found"} = EmailWorker.perform(update)
-    assert Repo.get(UserSmtpSettingsSchema, context.settings.id) == nil
+    assert Repo.get(SendingIdentitySchema, context.settings.id) == nil
     refute_email_sent()
   end
 
   test "organizers awaiting deletion still send calendar snapshots", context do
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
 
     context.owner
     |> Changeset.change(deletion_scheduled_at: DateTime.utc_now(:second))
@@ -303,7 +303,7 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
   end
 
   defp settings(owner, from_address) do
-    Repo.insert!(%UserSmtpSettingsSchema{
+    Repo.insert!(%SendingIdentitySchema{
       user_id: owner.id,
       host: "smtp.example.com",
       port: 587,

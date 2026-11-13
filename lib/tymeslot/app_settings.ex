@@ -64,6 +64,7 @@ defmodule Tymeslot.AppSettings do
           | :admin_alerts_enabled
           | :admin_alert_email
           | :meeting_payments_enabled
+          | :custom_sender_enabled
           | :booking_analytics_enabled
           | :email_brand_name
           | :email_brand_accent

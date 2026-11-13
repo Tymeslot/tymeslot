@@ -32,7 +32,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingCompletionTest do
   }
 
   setup do
-    with_config(:tymeslot, user_smtp_enabled: true)
+    with_config(:tymeslot, custom_sender_enabled: true)
     user = insert(:user, verified_at: DateTime.utc_now())
     saved_smtp_settings(user, @attrs)
     {:ok, settings} = EmailSending.get_settings(user)
@@ -150,7 +150,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingCompletionTest do
   end
 
   test "deployment disablement prevents activation after a completed test", context do
-    with_config(:tymeslot, user_smtp_enabled: false)
+    with_config(:tymeslot, custom_sender_enabled: false)
     {:noreply, socket} = complete(context)
     {:ok, current} = EmailSending.get_settings(context.user)
     refute current.enabled

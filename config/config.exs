@@ -34,6 +34,9 @@ config :tymeslot,
   # Self-hosters opt in by setting :meeting_payments_enabled to true.
   # A downstream overlay may override this in its own config.
   meeting_payments_enabled: false,
+  # Whether users may send booking emails from their own email server.
+  # An admin setting (Tymeslot.AppSettings), pinned by CUSTOM_SENDER_ENABLED.
+  custom_sender_enabled: false,
   # Application fee charged on top of meeting payments, in basis points
   # (1 bp = 0.01%). 0 = no fee. SaaS may override per environment.
   payment_application_fee_bp: 0,
@@ -67,8 +70,6 @@ config :tymeslot,
 
   # Default email settings for standalone use
   email_adapter_default: "smtp",
-  # Opt-in user-owned SMTP identities and dashboard controls for scheduling notifications.
-  user_smtp_enabled: false,
   trial_ending_reminder_template: nil,
   refund_processed_template: nil,
   dispute_alert_template: nil,

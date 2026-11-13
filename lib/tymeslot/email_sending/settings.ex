@@ -5,7 +5,7 @@ defmodule Tymeslot.EmailSending.Settings do
   """
 
   alias Tymeslot.EmailSending.DeliveryStatus
-  alias Tymeslot.EmailSending.UserSmtpSettingsSchema
+  alias Tymeslot.EmailSending.SendingIdentitySchema
 
   @type t :: %__MODULE__{}
   @type version :: {pos_integer(), pos_integer()}
@@ -26,8 +26,8 @@ defmodule Tymeslot.EmailSending.Settings do
   ]
 
   @doc "Builds the public settings view from an internal persistence record."
-  @spec from_schema(UserSmtpSettingsSchema.t()) :: t()
-  def from_schema(%UserSmtpSettingsSchema{} = settings) do
+  @spec from_schema(SendingIdentitySchema.t()) :: t()
+  def from_schema(%SendingIdentitySchema{} = settings) do
     %__MODULE__{
       id: settings.id,
       host: settings.host,

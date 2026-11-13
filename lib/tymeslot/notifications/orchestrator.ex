@@ -135,7 +135,7 @@ defmodule Tymeslot.Notifications.Orchestrator do
   @spec send_request_outcome_notifications(%{atom() => term()}, :declined | :expired, keyword()) ::
           {:ok, :notifications_scheduled} | {:error, term()}
   def send_request_outcome_notifications(meeting, variant, opts \\ []) do
-    notify_guests = Keyword.get(opts, :notify_guests, EmailSending.enabled?())
+    notify_guests = Keyword.get(opts, :notify_guests, EmailSending.deployment_enabled?())
 
     with :ok <-
            EmailScheduler.schedule_request_outcome(meeting.id, variant,

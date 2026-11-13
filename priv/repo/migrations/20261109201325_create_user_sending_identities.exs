@@ -1,4 +1,4 @@
-defmodule Tymeslot.Repo.Migrations.CreateUserSmtpSettings do
+defmodule Tymeslot.Repo.Migrations.CreateUserSendingIdentities do
   @moduledoc """
   Adds opt-in user SMTP identities without changing existing mail delivery.
   Credentials and test evidence share the same revisioned ownership boundary.
@@ -15,7 +15,7 @@ defmodule Tymeslot.Repo.Migrations.CreateUserSmtpSettings do
 
   @doc "Creates the owned settings table and its lifecycle invariants."
   def change do
-    create table(:user_smtp_settings) do
+    create table(:user_sending_identities) do
       add(:user_id, references(:users, on_delete: :delete_all), null: false)
       add(:host, :string, size: 253, null: false)
       add(:port, :integer, null: false)
@@ -34,17 +34,17 @@ defmodule Tymeslot.Repo.Migrations.CreateUserSmtpSettings do
       timestamps(type: :utc_datetime_usec)
     end
 
-    create(unique_index(:user_smtp_settings, [:user_id]))
+    create(unique_index(:user_sending_identities, [:user_id]))
 
     create(
-      constraint(:user_smtp_settings, :user_smtp_settings_transport,
+      constraint(:user_sending_identities, :user_sending_identities_transport,
         check:
           "(port = 465 AND security = 'implicit_tls') OR (port = 587 AND security = 'starttls')"
       )
     )
 
     create(
-      constraint(:user_smtp_settings, :user_smtp_settings_revision,
+      constraint(:user_sending_identities, :user_sending_identities_revision,
         check:
           "revision > 0 AND (tested_revision IS NULL OR (tested_revision > 0 AND tested_revision <= revision))"
       )
@@ -53,7 +53,7 @@ defmodule Tymeslot.Repo.Migrations.CreateUserSmtpSettings do
     # SQL CHECK treats NULL as satisfied; test evidence needs explicit IS NOT
     # NULL checks so an enabled row can never bypass activation validation.
     create(
-      constraint(:user_smtp_settings, :user_smtp_settings_activation,
+      constraint(:user_sending_identities, :user_sending_identities_activation,
         check:
           "NOT enabled OR (tested_revision IS NOT NULL AND tested_revision = revision AND tested_at IS NOT NULL)"
       )
