@@ -38,18 +38,20 @@ defmodule TymeslotWeb.E2E.BookerSteps do
 
     # The Back the overflow checks are meant to prove: one that never
     # rendered would leave only the primary action to measure. A continuous
-    # page (Folio) has no page to go back to.
-    if has?(session, css(".journey--continuous")),
-      do: session,
-      else: assert_has(session, css("[data-testid='back-step']"))
+    # page (Folio) has no page to go back to. The schedule is showing, so
+    # its wrapper is already there: `all/2` reads it once, where `has?/2`
+    # would wait out the full timeout on every paged theme.
+    if all(session, css(".journey--continuous")) == [],
+      do: assert_has(session, css("[data-testid='back-step']")),
+      else: session
   end
 
   @doc """
   Picks the first available day and then its first time, leaving the booker
   on the step that follows the schedule. A paged theme moves on through its
-  Next; Paper and Folio open the details on the same page, with no Next.
-  Folio's times sit below the fold, so the page's smooth scrolling is turned
-  off first, for the reason `click_next_step/1` gives.
+  Next; a theme that opens the details on the same page has no Next, and is
+  left there. The times may sit below the fold, so the page's smooth
+  scrolling is turned off first, for the reason `click_next_step/1` gives.
   """
   @spec pick_first_slot(Wallaby.Session.t()) :: Wallaby.Session.t()
   def pick_first_slot(session) do
@@ -58,11 +60,14 @@ defmodule TymeslotWeb.E2E.BookerSteps do
       |> execute_script("document.documentElement.style.scrollBehavior = 'auto';")
       |> pick_first("[data-testid='calendar-day']:not([disabled])")
       |> pick_first("[data-testid='time-slot']")
-      |> assert_has(css("[data-testid='next-step'], [data-testid='booking-form']", minimum: 1))
 
-    if has?(session, css("[data-testid='booking-form']")),
-      do: session,
-      else: click_next_step(session)
+    # Whichever of the two shows up is the way on.
+    details_open? =
+      session
+      |> find(css("[data-testid='next-step'], [data-testid='booking-form']", minimum: 1))
+      |> Enum.any?(&(Element.attr(&1, "data-testid") == "booking-form"))
+
+    if details_open?, do: session, else: click_next_step(session)
   end
 
   @doc """
@@ -106,13 +111,15 @@ defmodule TymeslotWeb.E2E.BookerSteps do
   late, after a time is picked). The widget's root carries its state in
   `data-state`, which `assert_has/2` polls. The bare `<altcha-widget>` has no
   size until its script defines it, so both queries accept hidden elements.
+  The widget is server-rendered with the form, so `all/2` checks for it once
+  rather than waiting out the timeout on a page without one.
   """
   @spec wait_for_captcha(Wallaby.Session.t()) :: Wallaby.Session.t()
   def wait_for_captcha(session) do
-    if has?(session, css("altcha-widget", visible: :any)) do
-      assert_has(session, css("altcha-widget [data-state='verified']", visible: :any))
-    else
+    if all(session, css("altcha-widget", visible: :any)) == [] do
       session
+    else
+      assert_has(session, css("altcha-widget [data-state='verified']", visible: :any))
     end
   end
 

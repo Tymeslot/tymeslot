@@ -129,6 +129,29 @@ defmodule TymeslotWeb.Live.Themes.ThemeBotProtectionTest do
     end
   end
 
+  # The ALTCHA widget's script and its proof-of-work worker are same-origin
+  # files, so the policy needs no third-party origin and no `blob:` for them.
+  # With no worker-src or child-src directive, a worker falls back to
+  # script-src. The browser suite (`bot_protection_booking_test.exs`) books
+  # under this same policy.
+  test "an ALTCHA booking page is served under a same-origin script policy", %{conn: conn} do
+    use_provider(:altcha)
+    theme = hd(ThemeTestMatrix.all())
+    %{profile: profile} = seed_booking_account(theme.id, "csp-#{theme.slug}", @timezone)
+
+    conn = get(conn, "/#{profile.username}")
+
+    # The form, and with it the widget, mounts later in the walk; this is
+    # the page whose policy it runs under.
+    assert html_response(conn, 200)
+    assert [policy] = get_resp_header(conn, "content-security-policy")
+    directives = String.split(policy, "; ")
+
+    assert "default-src 'self'" in directives
+    assert Enum.any?(directives, &(&1 =~ ~r/\Ascript-src 'self' 'nonce-[^' ]+'\z/))
+    refute Enum.any?(directives, &String.starts_with?(&1, ["worker-src", "child-src"]))
+  end
+
   defp assert_markup(html, :altcha) do
     assert html =~ "<altcha-widget"
     refute html =~ "recaptcha-notice"

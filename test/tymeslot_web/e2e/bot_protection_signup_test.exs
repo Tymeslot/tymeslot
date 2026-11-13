@@ -15,6 +15,7 @@ defmodule TymeslotWeb.E2E.BotProtectionSignupTest do
 
   @moduletag :e2e
   @moduletag :auth
+  @moduletag :security
 
   feature "a visitor signs up with ALTCHA", %{session: session} do
     use_provider(:altcha, booking_enabled: false, signup_enabled: true)
