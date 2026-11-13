@@ -1,6 +1,6 @@
 defmodule Tymeslot.EmailSending.WithdrawnAccessRetryTest do
   @moduledoc """
-  The promise in `docs/USER_SMTP.md`: an execution that resolved a user's
+  The promise in `docs/CUSTOM_SENDER.md` (switching it off): an execution that resolved a user's
   sending identity before access was withdrawn fails safely, and its retry
   sends from the platform. Runs the real email worker; access is withdrawn
   between sender resolution and the first credential load, the window a
