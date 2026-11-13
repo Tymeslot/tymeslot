@@ -147,14 +147,16 @@ The settings page at `/admin` controls sign-up, sign-in methods, bot protection,
 | `github_auth_enabled` | `ENABLE_GITHUB_AUTH` | Sign-in with GitHub |
 | `oauth_auth_enabled` | `ENABLE_OAUTH_AUTH` | Sign-in with a generic OpenID Connect provider |
 | `captcha_provider` | `CAPTCHA_PROVIDER` | Which bot check runs: `none`, `recaptcha` or `altcha`. `none` switches every check off whatever the two toggles below say. Left unset, it is `recaptcha` when both `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` are set and `altcha` otherwise |
-| `captcha_signup_enabled` | `CAPTCHA_SIGNUP_ENABLED` | Bot protection on the sign-up form, under whichever provider runs (the old `RECAPTCHA_SIGNUP_ENABLED` name is still read while this one is unset, and logs a deprecation warning at boot) |
+| `captcha_signup_enabled` | `CAPTCHA_SIGNUP_ENABLED` | Bot protection on the signup form, under whichever provider runs (the old `RECAPTCHA_SIGNUP_ENABLED` name is still read while this one is unset, and logs a deprecation warning at boot) |
 | `captcha_booking_enabled` | `CAPTCHA_BOOKING_ENABLED` | Bot protection on the booking form and meeting poll registration, under whichever provider runs (the old `RECAPTCHA_BOOKING_ENABLED` name is still read while this one is unset, and logs a deprecation warning at boot) |
 | `altcha_difficulty` | `ALTCHA_DIFFICULTY` | How much proof-of-work ALTCHA asks of a visitor's browser: `low`, `standard` (the default) or `high`. On a budget phone, about a second for `low`, a second or two for `standard`, and a few seconds for `high` |
-| `recaptcha_signup_min_score` | `RECAPTCHA_SIGNUP_MIN_SCORE` | Minimum reCAPTCHA score accepted at sign-up |
+| `recaptcha_signup_min_score` | `RECAPTCHA_SIGNUP_MIN_SCORE` | Minimum reCAPTCHA score accepted at signup |
 | `recaptcha_booking_min_score` | `RECAPTCHA_BOOKING_MIN_SCORE` | Minimum reCAPTCHA score accepted when booking |
 | `admin_alerts_enabled` | `ADMIN_ALERTS_ENABLED` | Whether operational alerts are emailed |
 | `admin_alert_email` | `ADMIN_ALERT_EMAIL` | Where operational alerts are sent |
 | `meeting_payments_enabled` | `MEETING_PAYMENTS_ENABLED` | Whether hosts can take payment for meetings |
+
+The table lists only the settings the admin page can change. The other bot-protection variables (`RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`, the `RECAPTCHA_*_ACTION` names and `RECAPTCHA_EXPECTED_HOSTNAMES`) are environment-only; [`.env.example`](../.env.example) lists them with their defaults.
 
 Each setting takes its value from the first of these layers that provides one:
 
