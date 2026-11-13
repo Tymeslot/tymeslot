@@ -700,5 +700,5 @@ msgstr "Usa il predefinito per %{name}"
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
-msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second and a half for Standard, and a few seconds for High."
-msgstr "Quanto lavoro svolge il browser del visitatore prima dell’invio di un modulo. Un livello più alto blocca più invii automatici, ma richiede più tempo: su un telefono economico, circa un secondo con Bassa, un secondo e mezzo con Standard e qualche secondo con Alta."
+msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second or two for Standard, and a few seconds for High."
+msgstr "Quanto lavoro svolge il browser del visitatore prima dell’invio di un modulo. Un livello più alto blocca più invii automatici, ma richiede più tempo: su un telefono economico, circa un secondo con Bassa, uno o due secondi con Standard e qualche secondo con Alta."

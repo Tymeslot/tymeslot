@@ -15,7 +15,7 @@ defmodule TymeslotWeb.Dev.CaptchaController do
 
       {"provider": "altcha", "booking": "on", "signup": "off",
        "source": {"provider": "db", "booking": "db", "signup": "config"},
-       "costs": {"low": 5000, "standard": 10000, "high": 30000}}
+       "costs": {"low": 2500, "standard": 5000, "high": 15000}}
 
   `cost` (an integer from 1 to 1000000) prices every ALTCHA difficulty at
   that cost, for timing the widget's solve in a browser at candidate costs.

@@ -700,5 +700,5 @@ msgstr "Скинути до типового: %{name}"
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
-msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second and a half for Standard, and a few seconds for High."
-msgstr "Скільки роботи виконує браузер відвідувача перед надсиланням форми. Вищий рівень зупиняє більше автоматичних надсилань, але триває довше: на бюджетному телефоні приблизно секунду для рівня Низька, півтори секунди для Стандартна і кілька секунд для Висока."
+msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second or two for Standard, and a few seconds for High."
+msgstr "Скільки роботи виконує браузер відвідувача перед надсиланням форми. Вищий рівень зупиняє більше автоматичних надсилань, але триває довше: на бюджетному телефоні приблизно секунду для рівня Низька, одну-дві секунди для Стандартна і кілька секунд для Висока."

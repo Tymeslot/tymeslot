@@ -696,5 +696,5 @@ msgstr "Przywróć domyślne: %{name}"
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
-msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second and a half for Standard, and a few seconds for High."
-msgstr "Ile pracy wykonuje przeglądarka odwiedzającego przed wysłaniem formularza. Wyższy poziom zatrzymuje więcej automatycznych zgłoszeń, ale trwa dłużej: na tanim telefonie około sekundy przy ustawieniu Niska, półtorej sekundy przy Standardowa i kilka sekund przy Wysoka."
+msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second or two for Standard, and a few seconds for High."
+msgstr "Ile pracy wykonuje przeglądarka odwiedzającego przed wysłaniem formularza. Wyższy poziom zatrzymuje więcej automatycznych zgłoszeń, ale trwa dłużej: na tanim telefonie około sekundy przy ustawieniu Niska, sekundę lub dwie przy Standardowa i kilka sekund przy Wysoka."
