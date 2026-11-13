@@ -46,14 +46,23 @@ defmodule TymeslotWeb.E2E.BookerSteps do
 
   @doc """
   Picks the first available day and then its first time, leaving the booker
-  on the step that follows the schedule.
+  on the step that follows the schedule. A paged theme moves on through its
+  Next; Paper and Folio open the details on the same page, with no Next.
+  Folio's times sit below the fold, so the page's smooth scrolling is turned
+  off first, for the reason `click_next_step/1` gives.
   """
   @spec pick_first_slot(Wallaby.Session.t()) :: Wallaby.Session.t()
   def pick_first_slot(session) do
-    session
-    |> pick_first("[data-testid='calendar-day']:not([disabled])")
-    |> pick_first("[data-testid='time-slot']")
-    |> click_next_step()
+    session =
+      session
+      |> execute_script("document.documentElement.style.scrollBehavior = 'auto';")
+      |> pick_first("[data-testid='calendar-day']:not([disabled])")
+      |> pick_first("[data-testid='time-slot']")
+      |> assert_has(css("[data-testid='next-step'], [data-testid='booking-form']", minimum: 1))
+
+    if has?(session, css("[data-testid='booking-form']")),
+      do: session,
+      else: click_next_step(session)
   end
 
   @doc """
@@ -64,11 +73,47 @@ defmodule TymeslotWeb.E2E.BookerSteps do
   @spec submit_booking_form(Wallaby.Session.t()) :: Wallaby.Session.t()
   def submit_booking_form(session) do
     session
+    |> fill_booking_form()
+    |> click_submit_booking()
+    |> assert_has(css("[data-testid='confirmation-heading']"))
+  end
+
+  @doc """
+  Fills the booking form's name and email (`email` defaults to
+  `jane@example.com`), leaving the focus in the email field: a submit need not
+  wait for the server to see the typed values.
+  """
+  @spec fill_booking_form(Wallaby.Session.t(), String.t()) :: Wallaby.Session.t()
+  def fill_booking_form(session, email \\ "jane@example.com") do
+    session
     |> assert_has(css("[data-testid='booking-form']"))
     |> fill_in(css("input[name='booking[name]']"), with: "Jane Doe")
-    |> fill_in(css("input[name='booking[email]']"), with: "jane@example.com")
-    |> click(css("[data-testid='submit-booking']"))
-    |> assert_has(css("[data-testid='confirmation-heading']"))
+    |> fill_in(css("input[name='booking[email]']"), with: email)
+  end
+
+  @doc "Clicks the booking form's submit button."
+  @spec click_submit_booking(Wallaby.Session.t()) :: Wallaby.Session.t()
+  def click_submit_booking(session) do
+    click(session, css("[data-testid='submit-booking']"))
+  end
+
+  @doc """
+  When the page carries an ALTCHA widget, waits until it reports `verified`;
+  otherwise returns the session as it is.
+
+  The widget loads on the first focus or input in its form, so call this
+  after the form has been touched (on every shipped theme the details mount
+  late, after a time is picked). The widget's root carries its state in
+  `data-state`, which `assert_has/2` polls. The bare `<altcha-widget>` has no
+  size until its script defines it, so both queries accept hidden elements.
+  """
+  @spec wait_for_captcha(Wallaby.Session.t()) :: Wallaby.Session.t()
+  def wait_for_captcha(session) do
+    if has?(session, css("altcha-widget", visible: :any)) do
+      assert_has(session, css("altcha-widget [data-state='verified']", visible: :any))
+    else
+      session
+    end
   end
 
   @doc """
