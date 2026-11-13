@@ -95,7 +95,6 @@ defmodule Tymeslot.Security.Captcha do
       token = params[@recaptcha_field]
 
       recaptcha_result(
-        :contact,
         token,
         RecaptchaHelpers.verify_failing_open(token, "contact_recaptcha_unavailable", metadata)
       )
@@ -104,19 +103,16 @@ defmodule Tymeslot.Security.Captcha do
     end
   end
 
+  # Returns :ok itself while the form's toggle is off.
   defp verify_recaptcha(form, params, metadata) do
-    if toggle_on?(form) do
-      token = params[@recaptcha_field]
-      recaptcha_result(form, token, RecaptchaHelpers.verify(form, token, metadata))
-    else
-      :ok
-    end
+    token = params[@recaptcha_field]
+    recaptcha_result(token, RecaptchaHelpers.verify(form, token, metadata))
   end
 
-  defp recaptcha_result(_form, _token, :ok), do: :ok
-  defp recaptcha_result(_form, _token, {:ok, _details}), do: :ok
+  defp recaptcha_result(_token, :ok), do: :ok
+  defp recaptcha_result(_token, {:ok, _details}), do: :ok
 
-  defp recaptcha_result(_form, token, {:error, reason}) do
+  defp recaptcha_result(token, {:error, reason}) do
     if reason == :recaptcha_script_blocked or blank?(token),
       do: {:error, :captcha_unavailable},
       else: {:error, :captcha_failed}
@@ -132,7 +128,7 @@ defmodule Tymeslot.Security.Captcha do
       {:error, reason} ->
         SecurityLogger.log_security_event(
           "captcha_failed",
-          Map.merge(%{provider: :altcha, form: form, reason: reason}, metadata)
+          Map.merge(metadata, %{provider: :altcha, form: form, reason: reason})
         )
 
         {:error, if(reason == :missing, do: :captcha_unavailable, else: :captcha_failed)}

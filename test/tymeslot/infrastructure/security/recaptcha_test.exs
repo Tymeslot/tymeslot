@@ -222,6 +222,18 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaTest do
       assert RecaptchaHelpers.any_active?()
     end
 
+    test "is false under the altcha provider even with toggles on and keys present" do
+      Application.put_env(:tymeslot, :captcha,
+        booking_enabled: true,
+        signup_enabled: true,
+        provider: "altcha"
+      )
+
+      refute RecaptchaHelpers.signup_active?()
+      refute RecaptchaHelpers.booking_active?()
+      refute RecaptchaHelpers.any_active?()
+    end
+
     test "is false when a check is enabled but the keys are missing" do
       Application.put_env(:tymeslot, :captcha,
         booking_enabled: true,

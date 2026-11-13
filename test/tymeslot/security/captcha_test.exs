@@ -129,6 +129,38 @@ defmodule Tymeslot.Security.CaptchaTest do
     end
   end
 
+  describe ":contact form" do
+    test "altcha with only the signup toggle on and no payload is unavailable" do
+      configure(provider: "altcha", signup_enabled: true, booking_enabled: false)
+
+      assert {:error, :captcha_unavailable} = Captcha.verify(:contact, %{}, %{})
+    end
+
+    test "recaptcha with a refused token is :captcha_failed" do
+      configure(provider: "recaptcha", signup_enabled: true, booking_enabled: false)
+      with_recaptcha_keys()
+
+      expect(HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok,
+         %Req.Response{
+           status: 200,
+           body: Jason.encode!(%{"success" => false, "error-codes" => ["invalid-input-response"]})
+         }}
+      end)
+
+      assert {:error, :captcha_failed} =
+               Captcha.verify(:contact, %{"g-recaptcha-response" => "forged"}, %{})
+    end
+
+    test "recaptcha with toggles on but no keys is :ok" do
+      configure(provider: "recaptcha", signup_enabled: true, booking_enabled: true)
+      System.delete_env("RECAPTCHA_SITE_KEY")
+      System.delete_env("RECAPTCHA_SECRET_KEY")
+
+      assert :ok = Captcha.verify(:contact, %{}, %{})
+    end
+  end
+
   describe "active?/1" do
     test "active?(:contact) follows either toggle" do
       configure(provider: "altcha", signup_enabled: true, booking_enabled: false)
