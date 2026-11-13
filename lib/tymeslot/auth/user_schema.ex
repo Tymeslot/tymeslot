@@ -92,7 +92,7 @@ defmodule Tymeslot.Auth.UserSchema do
     field(:dashboard_setup_done_items, {:array, :string}, default: [])
     field(:dashboard_setup_dismissed_at, :utc_datetime)
     # Set once the organiser accepts how custom sending works; see Tymeslot.EmailSending.
-    field(:custom_sender_acknowledged_at, :utc_datetime_usec)
+    field(:custom_sender_acknowledged_at, :utc_datetime)
     field(:last_active_at, :utc_datetime)
     field(:is_admin, :boolean, default: false)
     field(:locale, :string)

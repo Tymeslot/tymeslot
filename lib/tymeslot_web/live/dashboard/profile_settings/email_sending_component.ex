@@ -105,26 +105,20 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     do: with_ready(socket, &toggle_custom_smtp/1, allow_pending: true, allow_closed: true)
 
   def handle_event("custom_sending_acknowledgement_change", params, socket) do
-    with_ready(
+    with_acknowledgement_open(
       socket,
-      &assign(&1, :acknowledgement_understood, understood?(params)),
-      allow_closed: true
+      &assign(&1, :acknowledgement_understood, understood?(params))
     )
   end
 
   def handle_event("continue_custom_sending", params, socket) do
-    with_ready(
-      socket,
-      fn socket ->
-        if understood?(params), do: acknowledge(socket), else: socket
-      end,
-      allow_closed: true
-    )
+    with_acknowledgement_open(socket, fn socket ->
+      if understood?(params), do: acknowledge(socket), else: socket
+    end)
   end
 
-  def handle_event("cancel_custom_sending_acknowledgement", _params, socket) do
-    with_ready(socket, &close_acknowledgement/1, allow_closed: true, allow_pending: true)
-  end
+  def handle_event("cancel_custom_sending_acknowledgement", _params, socket),
+    do: with_acknowledgement_open(socket, &cancel_acknowledgement/1, allow_pending: true)
 
   def handle_event("validate_smtp", %{"smtp" => params} = event, socket) do
     with_ready(socket, fn socket ->
@@ -278,6 +272,21 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
 
   defp close_acknowledgement(socket),
     do: assign(socket, acknowledgement_open: false, acknowledgement_understood: false)
+
+  # A test refused for a missing acknowledgement reopens the modal over open
+  # setup; declining it there switches custom sending off as the switch would.
+  defp cancel_acknowledgement(socket) do
+    socket = close_acknowledgement(socket)
+    if socket.assigns.custom_smtp_open, do: toggle_custom_smtp(socket), else: socket
+  end
+
+  # Modal events count only while the modal is open, so a forged event can
+  # neither record an acknowledgement nor switch setup on or off.
+  defp with_acknowledgement_open(socket, action, opts \\ []) do
+    if socket.assigns.acknowledgement_open,
+      do: with_ready(socket, action, [allow_closed: true] ++ opts),
+      else: {:noreply, socket}
+  end
 
   defp with_ready(socket, action, opts \\ []) do
     cond do

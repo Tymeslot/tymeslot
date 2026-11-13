@@ -290,7 +290,7 @@ defmodule Tymeslot.Auth.UserQueries do
         select: u
       )
 
-    case Repo.update_all(query, set: [custom_sender_acknowledged_at: DateTime.utc_now()]) do
+    case Repo.update_all(query, set: [custom_sender_acknowledged_at: DateTime.utc_now(:second)]) do
       {1, [updated]} -> {:ok, updated}
       {0, []} -> get_user(user_id)
     end

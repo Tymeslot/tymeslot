@@ -108,15 +108,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAcknowledgementTest 
     assert has_element?(view, "#user-smtp-form")
   end
 
-  test "a test refused for a missing acknowledgement asks for it again", %{
-    conn: conn,
-    user: user
-  } do
+  # Acknowledges, withdraws the acknowledgement as another session could, and
+  # submits a test with setup open, leaving the modal reopened over setup.
+  defp refused_test(conn, user) do
     view = switch_on(conn)
     tick(view, "true")
     view |> form(@form, acknowledgement: %{understood: "true"}) |> render_submit()
 
-    # Another session withdraws it while setup is open.
     {:ok, acknowledged} = Auth.get_user(user.id)
     acknowledged |> Changeset.change(custom_sender_acknowledged_at: nil) |> Repo.update!()
 
@@ -134,8 +132,42 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAcknowledgementTest 
     |> render_submit()
 
     render_async(view, 5_000)
+    view
+  end
+
+  test "a test refused for a missing acknowledgement asks for it again", %{
+    conn: conn,
+    user: user
+  } do
+    view = refused_test(conn, user)
+
     assert has_element?(view, @modal)
     assert has_element?(view, "#smtp-error", "Confirm how custom sending works")
     assert {:error, :not_found} = EmailSending.get_settings(user)
+  end
+
+  test "cancelling after a refused test switches custom sending off", %{conn: conn, user: user} do
+    view = refused_test(conn, user)
+    assert has_element?(view, "#user-smtp-form")
+
+    view |> element("#{@modal} button", "Cancel") |> render_click()
+
+    refute has_element?(view, @modal)
+    refute has_element?(view, "#user-smtp-form")
+    assert has_element?(view, "#use-custom-smtp[aria-checked='false']")
+    refute EmailSending.acknowledged?(user)
+  end
+
+  test "a continue sent while the modal is closed records nothing", %{conn: conn, user: user} do
+    {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
+    component = with_target(view, "#email-sending-settings")
+    understood = %{"acknowledgement" => %{"understood" => "true"}}
+
+    render_hook(component, "custom_sending_acknowledgement_change", understood)
+    render_hook(component, "continue_custom_sending", understood)
+
+    refute EmailSending.acknowledged?(user)
+    refute has_element?(view, "#user-smtp-form")
+    assert has_element?(view, "#use-custom-smtp[aria-checked='false']")
   end
 end

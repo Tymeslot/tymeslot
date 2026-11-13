@@ -9,7 +9,7 @@ defmodule Tymeslot.Repo.Migrations.AddCustomSenderAcknowledgedAtToUsers do
 
   def change do
     alter table(:users) do
-      add :custom_sender_acknowledged_at, :utc_datetime_usec
+      add :custom_sender_acknowledged_at, :utc_datetime
     end
   end
 end

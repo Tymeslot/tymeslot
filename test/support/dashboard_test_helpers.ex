@@ -8,11 +8,12 @@ defmodule Tymeslot.DashboardTestHelpers do
   import Plug.Conn
 
   @doc """
-  Sets up a user with a profile and logs them in.
+  Sets up a user with a profile and logs them in. `user_attrs` are set on
+  the user at insert.
   """
-  @spec setup_dashboard_user(map()) :: {:ok, keyword()}
-  def setup_dashboard_user(%{conn: conn}) do
-    user = insert(:user, onboarding_completed_at: DateTime.utc_now())
+  @spec setup_dashboard_user(map(), keyword()) :: {:ok, keyword()}
+  def setup_dashboard_user(%{conn: conn}, user_attrs \\ []) do
+    user = insert(:user, Keyword.merge([onboarding_completed_at: DateTime.utc_now()], user_attrs))
     profile = insert(:profile, user: user)
     conn = conn |> init_test_session(%{}) |> fetch_session()
     conn = log_in_user(conn, user)

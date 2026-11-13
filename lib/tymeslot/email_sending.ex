@@ -165,9 +165,8 @@ defmodule Tymeslot.EmailSending do
   end
 
   @doc """
-  Whether the owner has acknowledged how sending from their own address
-  works. Read from the stored account, so an acknowledgement given in
-  another tab counts, and a stale struct cannot claim one.
+  Whether the owner has acknowledged how custom sending works, read from the
+  stored account so a stale struct can neither claim nor miss one.
   """
   @spec acknowledged?(UserSchema.t()) :: boolean()
   def acknowledged?(user) do
@@ -265,7 +264,10 @@ defmodule Tymeslot.EmailSending do
 
   def test_and_save_settings(_user, _attrs, _revision), do: {:error, :invalid_settings}
 
-  @doc "Enables only the owner's current successfully tested revision."
+  @doc """
+  Enables only the owner's current tested revision. Testing needs the owner's
+  acknowledgement (`acknowledge/1`), so enabling asks for none of its own.
+  """
   @spec enable_settings(UserSchema.t(), Settings.version()) :: result()
   def enable_settings(user, expected_version) do
     with {:ok, user_id} <- verified_owner_id(user),
