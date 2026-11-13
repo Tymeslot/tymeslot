@@ -21,9 +21,9 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
   alias Tymeslot.Emails.Delivery
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.{Breakers, Connections, Sender, SendingIdentitySchema}
+  alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.Tasks
-  alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.FakeSmtpRelay
 
   defmodule Destination do
@@ -285,28 +285,25 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
   end
 
   defp sender(user) do
-    %SendingIdentitySchema{
-      user_id: user.id,
-      host: "smtp.example.com",
-      port: 587,
-      security: :starttls,
-      username_encrypted:
-        Encryption.encrypt(
-          "smtp-user-#{user.id}",
-          SendingIdentitySchema.credential_context(user.id, :username)
-        ),
-      password_encrypted:
-        Encryption.encrypt(
-          "smtp-password-secret",
-          SendingIdentitySchema.credential_context(user.id, :password)
-        ),
-      from_address: "bookings@example.com",
-      from_name: "Custom booking sender",
-      enabled: true,
-      revision: 1,
-      tested_revision: 1,
-      tested_at: Clock.utc_now()
-    }
+    struct!(
+      %SendingIdentitySchema{
+        user_id: user.id,
+        host: "smtp.example.com",
+        port: 587,
+        security: :starttls,
+        from_address: "bookings@example.com",
+        from_name: "Custom booking sender",
+        enabled: true,
+        revision: 1,
+        tested_revision: 1,
+        tested_at: Clock.utc_now()
+      },
+      EmailSendingTestHelpers.encrypted_credentials(
+        user.id,
+        "smtp-user-#{user.id}",
+        "smtp-password-secret"
+      )
+    )
     |> Repo.insert!()
     |> Sender.from_settings()
   end

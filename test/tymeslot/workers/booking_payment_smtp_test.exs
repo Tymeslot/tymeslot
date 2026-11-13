@@ -15,8 +15,8 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
   alias Tymeslot.Clock
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.{Breakers, Sender, SendingIdentitySchema, Settings}
+  alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.Infrastructure.CircuitBreaker
-  alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.FakeSmtpRelay
   alias Tymeslot.Workers.SendBookingPaymentRefunded
   alias Tymeslot.Workers.SendChargeDisputeOpened
@@ -254,28 +254,23 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
     do: persisted_job(SendBookingPaymentRefunded, %{"booking_payment_id" => payment.id})
 
   defp settings(owner) do
-    Repo.insert!(%SendingIdentitySchema{
-      user_id: owner.id,
-      host: "smtp.example.com",
-      port: 587,
-      security: :starttls,
-      username_encrypted:
-        Encryption.encrypt(
-          "refund-login",
-          SendingIdentitySchema.credential_context(owner.id, :username)
-        ),
-      password_encrypted:
-        Encryption.encrypt(
-          "refund-secret",
-          SendingIdentitySchema.credential_context(owner.id, :password)
-        ),
-      from_address: "refunds@brand.example.com",
-      from_name: "Refund brand",
-      enabled: true,
-      revision: 1,
-      tested_revision: 1,
-      tested_at: Clock.utc_now()
-    })
+    Repo.insert!(
+      struct!(
+        %SendingIdentitySchema{
+          user_id: owner.id,
+          host: "smtp.example.com",
+          port: 587,
+          security: :starttls,
+          from_address: "refunds@brand.example.com",
+          from_name: "Refund brand",
+          enabled: true,
+          revision: 1,
+          tested_revision: 1,
+          tested_at: Clock.utc_now()
+        },
+        EmailSendingTestHelpers.encrypted_credentials(owner.id, "refund-login", "refund-secret")
+      )
+    )
   end
 
   defp use_relay(certificates, options) do

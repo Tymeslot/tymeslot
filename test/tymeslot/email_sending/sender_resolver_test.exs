@@ -12,7 +12,7 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.EmailSending.SendingIdentitySchema
-  alias Tymeslot.Security.Encryption
+  alias Tymeslot.EmailSendingTestHelpers
 
   setup do
     with_config(:tymeslot,
@@ -212,17 +212,14 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
           tested_revision: 2,
           tested_at: DateTime.utc_now(),
           host: "smtp.changed.example",
-          username_encrypted:
-            Encryption.encrypt(
-              "updated-login",
-              SendingIdentitySchema.credential_context(owner.id, :username)
-            ),
-          password_encrypted:
-            Encryption.encrypt(
-              "updated-password",
-              SendingIdentitySchema.credential_context(owner.id, :password)
-            ),
           from_address: "updated@customer.example"
+        )
+        |> Changeset.change(
+          EmailSendingTestHelpers.encrypted_credentials(
+            owner.id,
+            "updated-login",
+            "updated-password"
+          )
         )
         |> Repo.update!()
 
@@ -319,28 +316,25 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
   # Resolution does not test SMTP: seed the same tested-row invariants as the
   # settings lifecycle so these boundary tests need no network fixture.
   defp settings(owner, attrs \\ %{}) do
-    %SendingIdentitySchema{
-      user_id: owner.id,
-      host: "smtp.customer.example",
-      port: 587,
-      security: :starttls,
-      username_encrypted:
-        Encryption.encrypt(
-          "smtp-login-secret",
-          SendingIdentitySchema.credential_context(owner.id, :username)
-        ),
-      password_encrypted:
-        Encryption.encrypt(
-          "smtp-password-secret",
-          SendingIdentitySchema.credential_context(owner.id, :password)
-        ),
-      from_address: "bookings@customer.example",
-      from_name: "Customer bookings",
-      enabled: true,
-      revision: 1,
-      tested_revision: 1,
-      tested_at: DateTime.utc_now()
-    }
+    struct!(
+      %SendingIdentitySchema{
+        user_id: owner.id,
+        host: "smtp.customer.example",
+        port: 587,
+        security: :starttls,
+        from_address: "bookings@customer.example",
+        from_name: "Customer bookings",
+        enabled: true,
+        revision: 1,
+        tested_revision: 1,
+        tested_at: DateTime.utc_now()
+      },
+      EmailSendingTestHelpers.encrypted_credentials(
+        owner.id,
+        "smtp-login-secret",
+        "smtp-password-secret"
+      )
+    )
     |> struct!(attrs)
     |> Repo.insert!()
   end

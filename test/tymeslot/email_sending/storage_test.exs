@@ -17,8 +17,8 @@ defmodule Tymeslot.EmailSending.StorageTest do
     assert stats.migrated_values == 2
 
     migrated = Repo.get!(SendingIdentitySchema, settings.id)
-    assert Encryption.current?(migrated.username_encrypted, context(migrated, :username))
-    assert Encryption.current?(migrated.password_encrypted, context(migrated, :password))
+    assert Encryption.current?(migrated.username_encrypted, context(migrated.user_id, :username))
+    assert Encryption.current?(migrated.password_encrypted, context(migrated.user_id, :password))
 
     assert SendingIdentitySchema.decrypt_credential(migrated, :username) ==
              {:ok, "legacy-smtp-user"}
@@ -54,10 +54,7 @@ defmodule Tymeslot.EmailSending.StorageTest do
     assert Repo.get(SendingIdentitySchema, settings.id) == nil
   end
 
-  defp context(%SendingIdentitySchema{user_id: user_id}, field),
-    do: "user_sending_identities:#{field}:#{user_id}"
-
-  defp context(user, field), do: "user_sending_identities:#{field}:#{user.id}"
+  defp context(user_id, field), do: "user_sending_identities:#{field}:#{user_id}"
 
   defp insert_settings(user, overrides \\ []) do
     %SendingIdentitySchema{
@@ -65,9 +62,10 @@ defmodule Tymeslot.EmailSending.StorageTest do
       host: "smtp.example.com",
       port: 587,
       security: :starttls,
-      username_encrypted: LegacyCiphertext.encrypt("legacy-smtp-user", context(user, :username)),
+      username_encrypted:
+        LegacyCiphertext.encrypt("legacy-smtp-user", context(user.id, :username)),
       password_encrypted:
-        LegacyCiphertext.encrypt("legacy-smtp-password", context(user, :password)),
+        LegacyCiphertext.encrypt("legacy-smtp-password", context(user.id, :password)),
       from_address: "bookings@example.com",
       from_name: "Bookings"
     }

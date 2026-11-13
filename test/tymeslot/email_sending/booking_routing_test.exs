@@ -14,8 +14,8 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
   alias Tymeslot.Clock
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.{Breakers, SendingIdentitySchema}
+  alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.Infrastructure.CircuitBreaker
-  alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.FakeSmtpRelay
   alias Tymeslot.Workers.EmailWorker
 
@@ -154,28 +154,22 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
   end
 
   defp settings(owner, username, password, address) do
-    settings = %SendingIdentitySchema{
-      user_id: owner.id,
-      host: "smtp.example.com",
-      port: 587,
-      security: :starttls,
-      username_encrypted:
-        Encryption.encrypt(
-          username,
-          SendingIdentitySchema.credential_context(owner.id, :username)
-        ),
-      password_encrypted:
-        Encryption.encrypt(
-          password,
-          SendingIdentitySchema.credential_context(owner.id, :password)
-        ),
-      from_address: address,
-      from_name: "Booking brand",
-      enabled: true,
-      revision: 1,
-      tested_revision: 1,
-      tested_at: Clock.utc_now()
-    }
+    settings =
+      struct!(
+        %SendingIdentitySchema{
+          user_id: owner.id,
+          host: "smtp.example.com",
+          port: 587,
+          security: :starttls,
+          from_address: address,
+          from_name: "Booking brand",
+          enabled: true,
+          revision: 1,
+          tested_revision: 1,
+          tested_at: Clock.utc_now()
+        },
+        EmailSendingTestHelpers.encrypted_credentials(owner.id, username, password)
+      )
 
     Repo.insert!(settings)
   end

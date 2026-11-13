@@ -12,13 +12,13 @@ defmodule Tymeslot.Notifications.Email.CustomGuestRecoveryTest do
   alias Ecto.UUID
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.SendingIdentitySchema
+  alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.ReminderEntry
   alias Tymeslot.Notifications.EmailHandlers
-  alias Tymeslot.Security.Encryption
 
   setup :verify_on_exit!
 
@@ -26,28 +26,23 @@ defmodule Tymeslot.Notifications.Email.CustomGuestRecoveryTest do
     with_config(:tymeslot, custom_sender_enabled: true, email_service_module: EmailServiceMock)
     owner = insert(:user)
 
-    Repo.insert!(%SendingIdentitySchema{
-      user_id: owner.id,
-      host: "smtp.customer.example",
-      port: 587,
-      security: :starttls,
-      username_encrypted:
-        Encryption.encrypt(
-          "smtp-user",
-          SendingIdentitySchema.credential_context(owner.id, :username)
-        ),
-      password_encrypted:
-        Encryption.encrypt(
-          "smtp-password",
-          SendingIdentitySchema.credential_context(owner.id, :password)
-        ),
-      from_address: "bookings@customer.example",
-      from_name: "Customer bookings",
-      enabled: true,
-      revision: 1,
-      tested_revision: 1,
-      tested_at: DateTime.utc_now()
-    })
+    Repo.insert!(
+      struct!(
+        %SendingIdentitySchema{
+          user_id: owner.id,
+          host: "smtp.customer.example",
+          port: 587,
+          security: :starttls,
+          from_address: "bookings@customer.example",
+          from_name: "Customer bookings",
+          enabled: true,
+          revision: 1,
+          tested_revision: 1,
+          tested_at: DateTime.utc_now()
+        },
+        EmailSendingTestHelpers.encrypted_credentials(owner.id, "smtp-user", "smtp-password")
+      )
+    )
 
     %{owner: owner}
   end

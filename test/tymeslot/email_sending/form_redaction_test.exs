@@ -12,7 +12,7 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.{SendingIdentityQueries, SendingIdentitySchema}
-  alias Tymeslot.Security.Encryption
+  alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.Test.FakeSmtpRelay
 
   defmodule Destination do
@@ -40,28 +40,27 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
     owner = insert(:user)
 
     settings =
-      Repo.insert!(%SendingIdentitySchema{
-        user_id: owner.id,
-        host: "smtp.example.com",
-        port: 587,
-        security: :starttls,
-        username_encrypted:
-          Encryption.encrypt(
+      Repo.insert!(
+        struct!(
+          %SendingIdentitySchema{
+            user_id: owner.id,
+            host: "smtp.example.com",
+            port: 587,
+            security: :starttls,
+            from_address: "bookings@example.com",
+            from_name: "Booking brand",
+            enabled: true,
+            revision: 1,
+            tested_revision: 1,
+            tested_at: DateTime.utc_now()
+          },
+          EmailSendingTestHelpers.encrypted_credentials(
+            owner.id,
             "stored-login-secret",
-            SendingIdentitySchema.credential_context(owner.id, :username)
-          ),
-        password_encrypted:
-          Encryption.encrypt(
-            "stored-password-secret",
-            SendingIdentitySchema.credential_context(owner.id, :password)
-          ),
-        from_address: "bookings@example.com",
-        from_name: "Booking brand",
-        enabled: true,
-        revision: 1,
-        tested_revision: 1,
-        tested_at: DateTime.utc_now()
-      })
+            "stored-password-secret"
+          )
+        )
+      )
 
     %{owner: owner, settings: settings}
   end

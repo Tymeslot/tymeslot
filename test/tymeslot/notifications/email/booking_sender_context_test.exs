@@ -13,6 +13,7 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.EmailSending.SendingIdentitySchema
+  alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
@@ -20,7 +21,6 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.Email.SeatEmails
   alias Tymeslot.Notifications.GuestNotifications
-  alias Tymeslot.Security.Encryption
 
   setup :verify_on_exit!
 
@@ -235,28 +235,21 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
   # propagation. The transport's TLS/authentication lifecycle is covered in
   # EmailSendingTest; an enabled row still satisfies its database invariants.
   defp settings(owner, attrs \\ %{}) do
-    %SendingIdentitySchema{
-      user_id: owner.id,
-      host: "smtp.customer.example",
-      port: 587,
-      security: :starttls,
-      username_encrypted:
-        Encryption.encrypt(
-          "booking-user",
-          SendingIdentitySchema.credential_context(owner.id, :username)
-        ),
-      password_encrypted:
-        Encryption.encrypt(
-          "booking-password",
-          SendingIdentitySchema.credential_context(owner.id, :password)
-        ),
-      from_address: "bookings@customer.example",
-      from_name: "Customer bookings",
-      enabled: true,
-      revision: 1,
-      tested_revision: 1,
-      tested_at: DateTime.utc_now()
-    }
+    struct!(
+      %SendingIdentitySchema{
+        user_id: owner.id,
+        host: "smtp.customer.example",
+        port: 587,
+        security: :starttls,
+        from_address: "bookings@customer.example",
+        from_name: "Customer bookings",
+        enabled: true,
+        revision: 1,
+        tested_revision: 1,
+        tested_at: DateTime.utc_now()
+      },
+      EmailSendingTestHelpers.encrypted_credentials(owner.id, "booking-user", "booking-password")
+    )
     |> struct!(attrs)
     |> Repo.insert!()
   end

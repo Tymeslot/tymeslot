@@ -12,7 +12,7 @@ defmodule Tymeslot.Dashboard.EmailSendingSettingsTest do
   alias Tymeslot.Dashboard.DashboardContext
   alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailSending.Settings
-  alias Tymeslot.Security.Encryption
+  alias Tymeslot.EmailSendingTestHelpers
 
   setup do
     with_config(:tymeslot, custom_sender_enabled: true)
@@ -80,23 +80,18 @@ defmodule Tymeslot.Dashboard.EmailSendingSettingsTest do
   end
 
   defp settings(user, from_address) do
-    Repo.insert!(%SendingIdentitySchema{
-      user_id: user.id,
-      host: "smtp.example.com",
-      port: 587,
-      security: :starttls,
-      username_encrypted:
-        Encryption.encrypt(
-          "smtp-owner",
-          SendingIdentitySchema.credential_context(user.id, :username)
-        ),
-      password_encrypted:
-        Encryption.encrypt(
-          "smtp-password",
-          SendingIdentitySchema.credential_context(user.id, :password)
-        ),
-      from_address: from_address,
-      from_name: "Booking team"
-    })
+    Repo.insert!(
+      struct!(
+        %SendingIdentitySchema{
+          user_id: user.id,
+          host: "smtp.example.com",
+          port: 587,
+          security: :starttls,
+          from_address: from_address,
+          from_name: "Booking team"
+        },
+        EmailSendingTestHelpers.encrypted_credentials(user.id, "smtp-owner", "smtp-password")
+      )
+    )
   end
 end

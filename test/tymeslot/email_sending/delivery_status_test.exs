@@ -18,8 +18,8 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
   alias Tymeslot.Emails.Delivery
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.{DeliveryStatus, Sender, SendingIdentitySchema, Settings}
+  alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.Infrastructure.Tasks
-  alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.FakeSmtpRelay
   alias Tymeslot.Workers.DeliveryClaims
   alias Tymeslot.Workers.DeliveryClaims.DeliveryClaimSchema
@@ -487,28 +487,27 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
   end
 
   defp settings(owner) do
-    Repo.insert!(%SendingIdentitySchema{
-      user_id: owner.id,
-      host: "smtp.example.com",
-      port: 587,
-      security: :starttls,
-      username_encrypted:
-        Encryption.encrypt(
+    Repo.insert!(
+      struct!(
+        %SendingIdentitySchema{
+          user_id: owner.id,
+          host: "smtp.example.com",
+          port: 587,
+          security: :starttls,
+          from_address: "bookings@example.com",
+          from_name: "Booking brand",
+          enabled: true,
+          revision: 1,
+          tested_revision: 1,
+          tested_at: @now
+        },
+        EmailSendingTestHelpers.encrypted_credentials(
+          owner.id,
           "smtp-login-secret",
-          SendingIdentitySchema.credential_context(owner.id, :username)
-        ),
-      password_encrypted:
-        Encryption.encrypt(
-          "smtp-password-secret",
-          SendingIdentitySchema.credential_context(owner.id, :password)
-        ),
-      from_address: "bookings@example.com",
-      from_name: "Booking brand",
-      enabled: true,
-      revision: 1,
-      tested_revision: 1,
-      tested_at: @now
-    })
+          "smtp-password-secret"
+        )
+      )
+    )
   end
 
   defp use_relay(certificates, options \\ []) do

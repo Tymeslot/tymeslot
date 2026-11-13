@@ -15,10 +15,10 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailSending.Settings
+  alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
   alias Tymeslot.Notifications.Email.CalendarEventDetails
-  alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.FakeSmtpRelay
   alias Tymeslot.Workers.EmailWorker
 
@@ -303,28 +303,27 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
   end
 
   defp settings(owner, from_address) do
-    Repo.insert!(%SendingIdentitySchema{
-      user_id: owner.id,
-      host: "smtp.example.com",
-      port: 587,
-      security: :starttls,
-      username_encrypted:
-        Encryption.encrypt(
+    Repo.insert!(
+      struct!(
+        %SendingIdentitySchema{
+          user_id: owner.id,
+          host: "smtp.example.com",
+          port: 587,
+          security: :starttls,
+          from_address: from_address,
+          from_name: "Calendar brand",
+          enabled: true,
+          revision: 1,
+          tested_revision: 1,
+          tested_at: Clock.utc_now()
+        },
+        EmailSendingTestHelpers.encrypted_credentials(
+          owner.id,
           "calendar-account",
-          SendingIdentitySchema.credential_context(owner.id, :username)
-        ),
-      password_encrypted:
-        Encryption.encrypt(
-          "calendar-secret",
-          SendingIdentitySchema.credential_context(owner.id, :password)
-        ),
-      from_address: from_address,
-      from_name: "Calendar brand",
-      enabled: true,
-      revision: 1,
-      tested_revision: 1,
-      tested_at: Clock.utc_now()
-    })
+          "calendar-secret"
+        )
+      )
+    )
   end
 
   defp invitation(owner, attendee_email \\ "guest@example.com") do
