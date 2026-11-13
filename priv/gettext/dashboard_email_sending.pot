@@ -28,11 +28,6 @@ msgstr ""
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
-msgid "Credentials are saved securely. Leave the username and password blank to keep them."
-msgstr ""
-
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
-#, elixir-autogen, elixir-format
 msgid "Custom SMTP is disabled"
 msgstr ""
 
@@ -269,4 +264,9 @@ msgstr ""
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending_component.ex
 #, elixir-autogen, elixir-format
 msgid "SMTP connection healthy. Settings saved and active."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Credentials are saved securely. Leave the username and password blank to keep them, unless you change the server or port."
 msgstr ""

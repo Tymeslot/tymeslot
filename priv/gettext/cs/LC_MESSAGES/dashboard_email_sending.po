@@ -28,11 +28,6 @@ msgstr "Zvolte veřejný název serveru SMTP. Soukromé a místní poštovní se
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
-msgid "Credentials are saved securely. Leave the username and password blank to keep them."
-msgstr "Přihlašovací údaje jsou bezpečně uložené. Pokud je chcete zachovat, ponechte uživatelské jméno a heslo prázdné."
-
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
-#, elixir-autogen, elixir-format
 msgid "Custom SMTP is disabled"
 msgstr "Vlastní SMTP je vypnuté"
 
@@ -270,3 +265,8 @@ msgstr "Server SMTP přijal testovací zprávu a vaše identita odesílatele je 
 #, elixir-autogen, elixir-format
 msgid "SMTP connection healthy. Settings saved and active."
 msgstr "Připojení SMTP je v pořádku. Nastavení je uloženo a aktivní."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Credentials are saved securely. Leave the username and password blank to keep them, unless you change the server or port."
+msgstr "Přihlašovací údaje jsou bezpečně uložené. Ponechte uživatelské jméno a heslo prázdné a zůstanou zachovány, pokud nezměníte server nebo port."

@@ -886,3 +886,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "invitation links"
 msgstr ""
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be entered again for the new server"
+msgstr ""

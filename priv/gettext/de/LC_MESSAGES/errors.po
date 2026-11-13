@@ -880,3 +880,8 @@ msgstr "muss in der Zukunft liegen"
 #, elixir-autogen, elixir-format
 msgid "invitation links"
 msgstr "Einladungslinks"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be entered again for the new server"
+msgstr "muss für den neuen Server erneut eingegeben werden"

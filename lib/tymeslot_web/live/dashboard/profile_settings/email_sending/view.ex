@@ -184,7 +184,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                 >
                   {dgettext(
                     "dashboard_email_sending",
-                    "Credentials are saved securely. Leave the username and password blank to keep them."
+                    "Credentials are saved securely. Leave the username and password blank to keep them, unless you change the server or port."
                   )}
                 </p>
                 <p class="text-sm text-tymeslot-600">

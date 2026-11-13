@@ -5,6 +5,8 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchemaTest do
   @moduletag :emails
   @moduletag :schema
 
+  @server_changed "must be entered again for the new server"
+
   alias Ecto.Changeset
   alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.Security.Encryption
@@ -191,7 +193,7 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchemaTest do
         password: ""
       })
 
-    assert %{username: ["can't be blank"], password: ["can't be blank"]} =
+    assert %{username: [@server_changed], password: [@server_changed]} =
              errors_on(changeset)
   end
 
@@ -199,7 +201,7 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchemaTest do
     changeset =
       SendingIdentitySchema.changeset(stored_settings(), %{port: 465, security: :implicit_tls})
 
-    assert %{username: ["can't be blank"], password: ["can't be blank"]} =
+    assert %{username: [@server_changed], password: [@server_changed]} =
              errors_on(changeset)
   end
 

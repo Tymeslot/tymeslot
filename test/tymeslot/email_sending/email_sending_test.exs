@@ -19,6 +19,8 @@ defmodule Tymeslot.EmailSendingTest do
 
   import Tymeslot.ConfigTestHelpers
 
+  @server_changed "must be entered again for the new server"
+
   alias Ecto.Changeset
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.{Sender, SendingIdentityQueries, SendingIdentitySchema, Settings}
@@ -314,7 +316,7 @@ defmodule Tymeslot.EmailSendingTest do
                Settings.version(settings)
              )
 
-    assert %{username: ["can't be blank"], password: ["can't be blank"]} = errors_on(changeset)
+    assert %{username: [@server_changed], password: [@server_changed]} = errors_on(changeset)
     refute_received {:smtp_relay, {:auth, _mechanism}}
     assert SendingIdentityQueries.get_for_user(user.id).host == "smtp.example.com"
   end

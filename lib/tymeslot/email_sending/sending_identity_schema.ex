@@ -136,8 +136,21 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
     end
   end
 
+  # A stored ciphertext that is no longer in the changeset was cleared by a
+  # server change, so the error says why the field is needed again.
   defp require_credential(changeset, plain, encrypted) do
-    if get_field(changeset, encrypted), do: changeset, else: validate_required(changeset, [plain])
+    cond do
+      get_field(changeset, encrypted) ->
+        changeset
+
+      Map.fetch!(changeset.data, encrypted) ->
+        validate_required(changeset, [plain],
+          message: dgettext_noop("errors", "must be entered again for the new server")
+        )
+
+      true ->
+        validate_required(changeset, [plain])
+    end
   end
 
   defp validate_security(changeset) do

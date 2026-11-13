@@ -28,11 +28,6 @@ msgstr "Scegli un nome host SMTP pubblico. I server di posta privati e locali no
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
-msgid "Credentials are saved securely. Leave the username and password blank to keep them."
-msgstr "Le credenziali sono salvate in modo sicuro. Lascia vuoti il nome utente e la password per conservarle."
-
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
-#, elixir-autogen, elixir-format
 msgid "Custom SMTP is disabled"
 msgstr "L’invio tramite SMTP personalizzato è disattivato"
 
@@ -270,3 +265,8 @@ msgstr "Il server SMTP ha accettato il messaggio di prova e la tua identità di 
 #, elixir-autogen, elixir-format
 msgid "SMTP connection healthy. Settings saved and active."
 msgstr "La connessione SMTP funziona correttamente. Impostazioni salvate e attive."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Credentials are saved securely. Leave the username and password blank to keep them, unless you change the server or port."
+msgstr "Le credenziali sono salvate in modo sicuro. Lascia vuoti il nome utente e la password per conservarle, a meno che tu non cambi server o porta."
