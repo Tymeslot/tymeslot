@@ -25,6 +25,7 @@ defmodule Tymeslot.Emails.EmailActions do
   alias Tymeslot.Notifications.Email.AdminEmails
   alias Tymeslot.Notifications.Email.AuthEmails
   alias Tymeslot.Notifications.Email.BookingApprovalEmails
+  alias Tymeslot.Notifications.Email.EmailSendingEmails
   alias Tymeslot.Notifications.Email.EndChangeEmails
   alias Tymeslot.Notifications.Email.GroupMeetingEmails
   alias Tymeslot.Notifications.Email.GuestEmails
@@ -137,6 +138,10 @@ defmodule Tymeslot.Emails.EmailActions do
     "send_email_change_confirmations" =>
       {["user_id", "old_email", "new_email"], {AuthEmails, :handle_email_change_confirmations}},
     "send_booking_link_email" => {["user_id"], {OnboardingEmails, :handle_booking_link}},
+    "send_custom_sender_failing" =>
+      {["user_id", "category"], {EmailSendingEmails, :handle_custom_sender_failing}},
+    "send_custom_sender_changed" =>
+      {["user_id", "change"], {EmailSendingEmails, :handle_custom_sender_changed}},
     # Integrations
     "send_integration_unhealthy_notification" =>
       {["user_id", "integration_id", "integration_type"],

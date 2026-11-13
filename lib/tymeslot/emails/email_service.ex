@@ -226,6 +226,12 @@ defmodule Tymeslot.Emails.EmailService do
   @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_email_change_confirmations(user, old_email, new_email), to: AccountEmails
 
+  @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_custom_sender_failing(user, category), to: AccountEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_custom_sender_changed(user, change), to: AccountEmails
+
   # Calendar emails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour

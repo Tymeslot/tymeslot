@@ -3,6 +3,10 @@ defmodule Tymeslot.EmailSending do
   User-owned SMTP identities. A successful send to the verified account owner
   is required before saving and enabling a configuration. Booking notifications
   snapshot the public sender once and load credentials separately at delivery.
+
+  Saving asks for no re-authentication, so every committed change except a
+  display-name edit emails the owner (`EmailScheduler.schedule_custom_sender_changed/2`),
+  scheduled in the transaction that writes it.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -16,6 +20,7 @@ defmodule Tymeslot.EmailSending do
   alias Tymeslot.Auth
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Clock
+  alias Tymeslot.Emails.EmailScheduler
 
   alias Tymeslot.EmailSending.{
     Connections,
@@ -28,12 +33,16 @@ defmodule Tymeslot.EmailSending do
   }
 
   alias Tymeslot.Features
+  alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
 
   @type result :: {:ok, Settings.t()} | {:error, term()}
   @max_id 9_223_372_036_854_775_807
   @max_revision 2_147_483_646
   @public_form_fields [:host, :port, :security, :from_address, :from_name]
+  # Edits the owner is emailed about. The display name alone is not one: it
+  # cannot redirect mail or credentials anywhere.
+  @notified_fields [:host, :port, :security, :username, :password, :from_address]
 
   @doc """
   Whether the instance lets users send from their own email server at all:
@@ -203,7 +212,10 @@ defmodule Tymeslot.EmailSending do
          changeset = SendingIdentitySchema.changeset(settings, attrs),
          {:ok, candidate} <- Changeset.apply_action(changeset, :validate),
          {:ok, _receipt} <- test_candidate(user, candidate),
-         {:ok, saved} <- persist_tested(settings, changeset) do
+         {:ok, saved} <-
+           with_change_notice(user_id, saved_change(settings, changeset), fn ->
+             persist_tested(settings, changeset)
+           end) do
       {:ok, Settings.from_schema(saved)}
     else
       {:error, %Changeset{} = invalid} -> {:error, redact_form(invalid)}
@@ -223,7 +235,7 @@ defmodule Tymeslot.EmailSending do
          {:ok, settings} <- load_existing_revision(user_id, expected_version),
          :ok <- tested?(settings),
          {:ok, _credentials} <- transport_credentials(settings),
-         {:ok, saved} <- settings |> Changeset.change(enabled: true) |> update_lifecycle() do
+         {:ok, saved} <- set_enabled(settings, true) do
       {:ok, Settings.from_schema(saved)}
     else
       {:error, %Changeset{} = invalid} -> {:error, redact_form(invalid)}
@@ -237,7 +249,7 @@ defmodule Tymeslot.EmailSending do
     with {:ok, user_id} <- owner_id(user),
          :ok <- valid_version(expected_version),
          {:ok, settings} <- load_existing_revision(user_id, expected_version),
-         {:ok, saved} <- settings |> Changeset.change(enabled: false) |> update_lifecycle() do
+         {:ok, saved} <- set_enabled(settings, false) do
       {:ok, Settings.from_schema(saved)}
     else
       {:error, %Changeset{} = invalid} -> {:error, redact_form(invalid)}
@@ -273,7 +285,7 @@ defmodule Tymeslot.EmailSending do
              is_integer(revision) and revision > 0 and revision <= @max_revision do
     case DeliveryStatus.outcome(result) do
       :healthy -> SendingIdentityQueries.clear_failure(sender)
-      {:failure, code} -> SendingIdentityQueries.record_failure(sender, code, Clock.utc_now())
+      {:failure, code} -> DeliveryStatus.record_failure(sender, code, Clock.utc_now())
       :ignore -> :ok
     end
   rescue
@@ -331,8 +343,14 @@ defmodule Tymeslot.EmailSending do
 
   defp valid_version(_version), do: {:error, :invalid_version}
 
-  defp delete_version(user_id, {id, revision}),
-    do: SendingIdentityQueries.delete(user_id, id, revision)
+  defp delete_version(user_id, {id, revision}) do
+    with {:ok, :deleted} <-
+           with_change_notice(user_id, "deleted", fn ->
+             with :ok <- SendingIdentityQueries.delete(user_id, id, revision),
+                  do: {:ok, :deleted}
+           end),
+         do: :ok
+  end
 
   defp delete_version(_user_id, :new), do: {:error, :not_found}
 
@@ -439,6 +457,40 @@ defmodule Tymeslot.EmailSending do
        do: :ok
 
   defp tested?(_settings), do: {:error, :not_tested}
+
+  defp set_enabled(settings, enabled) do
+    with_change_notice(settings.user_id, lifecycle_change(settings, enabled), fn ->
+      settings |> Changeset.change(enabled: enabled) |> update_lifecycle()
+    end)
+  end
+
+  # Re-enabling an enabled identity, or disabling a disabled one, changes nothing.
+  defp lifecycle_change(%SendingIdentitySchema{enabled: enabled}, enabled), do: nil
+  defp lifecycle_change(_settings, true), do: "enabled"
+  defp lifecycle_change(_settings, false), do: "disabled"
+
+  # Which change a tested save makes, for the owner's notice: nil for a
+  # display-name-only edit, or a save that changes nothing.
+  defp saved_change(%SendingIdentitySchema{id: nil}, _changeset), do: "added"
+
+  defp saved_change(_settings, changeset) do
+    if Enum.any?(@notified_fields, &Changeset.changed?(changeset, &1)), do: "updated"
+  end
+
+  # Runs `write` and schedules the owner's change notice in one transaction,
+  # so a change never commits without its email. `nil` is no notice.
+  defp with_change_notice(_user_id, nil, write), do: write.()
+
+  defp with_change_notice(user_id, change, write) do
+    Repo.transaction(fn ->
+      with {:ok, result} <- write.(),
+           :ok <- EmailScheduler.schedule_custom_sender_changed(user_id, change) do
+        result
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
 
   # Activation changes invalidate older forms but do not change the tested
   # SMTP payload. Carry its test evidence to the new lifecycle revision.

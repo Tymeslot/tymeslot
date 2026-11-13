@@ -327,6 +327,7 @@ msgstr "Obnovení hesla"
 msgid "Reset your password:"
 msgstr "Obnovení hesla:"
 
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #: lib/tymeslot/emails/templates/email_change_notification.ex
 #: lib/tymeslot/emails/templates/no_password_to_reset.ex
 #: lib/tymeslot/emails/templates/password_reset.ex
@@ -804,3 +805,129 @@ msgstr "Test odesílání přes SMTP"
 #, elixir-autogen, elixir-format
 msgid "Your SMTP server accepted this test message."
 msgstr "Váš SMTP server přijal tuto testovací zprávu."
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Email sending"
+msgstr "Odesílání e-mailů"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "If it wasn't, delete the custom sender under Profile > Email sending, change your Tymeslot password, and revoke the email password or app access you used."
+msgstr "Pokud ne, smažte vlastního odesílatele v sekci Profil > Odesílání e-mailů, změňte si heslo k Tymeslotu a zrušte použité heslo k e-mailu nebo přístup aplikace."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "If this was you, there's nothing to do."
+msgstr "Pokud jste to byli vy, nemusíte nic dělat."
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Open Profile > Email sending to fix it, or switch custom sending off to use Tymeslot's sender."
+msgstr "Otevřete Profil > Odesílání e-mailů a problém opravte, nebo vlastní odesílání vypněte a používejte odesílatele Tymeslotu."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Open email sending settings"
+msgstr "Otevřít nastavení odesílání e-mailů"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "The custom sender for your booking emails was added on %{date}."
+msgstr "Vlastní odesílatel vašich e-mailů k rezervacím byl přidán %{date}."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "The custom sender for your booking emails was deleted on %{date}."
+msgstr "Vlastní odesílatel vašich e-mailů k rezervacím byl smazán %{date}."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "The custom sender for your booking emails was disabled on %{date}."
+msgstr "Vlastní odesílatel vašich e-mailů k rezervacím byl vypnut %{date}."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "The custom sender for your booking emails was enabled on %{date}."
+msgstr "Vlastní odesílatel vašich e-mailů k rezervacím byl zapnut %{date}."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "The custom sender for your booking emails was updated on %{date}."
+msgstr "Vlastní odesílatel vašich e-mailů k rezervacím byl aktualizován %{date}."
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not send your booking emails through your email server (%{reason})."
+msgstr "Tymeslot nemohl odeslat vaše e-maily k rezervacím přes váš e-mailový server (%{reason})."
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Until this is fixed, your guests will not receive confirmations, reminders or cancellations."
+msgstr "Dokud se problém nevyřeší, vaši hosté nebudou dostávat potvrzení, připomínky ani oznámení o zrušení."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Wasn't you?"
+msgstr "Nebyli jste to vy?"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking emails are not being sent"
+msgstr "Vaše e-maily k rezervacím se neodesílají"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Your email sending settings were changed"
+msgstr "Nastavení odesílání e-mailů bylo změněno"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "a secure connection to the server could not be made"
+msgstr "nepodařilo se navázat zabezpečené spojení se serverem"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the saved settings are not valid"
+msgstr "uložená nastavení nejsou platná"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the saved settings have not been tested"
+msgstr "uložená nastavení zatím nebyla otestována"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the saved username or password could not be read"
+msgstr "uložené uživatelské jméno nebo heslo se nepodařilo přečíst"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the server did not respond in time"
+msgstr "server neodpověděl včas"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the server refused the message"
+msgstr "server zprávu odmítl"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the server refused the username or password"
+msgstr "server odmítl uživatelské jméno nebo heslo"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the server stopped responding while sending"
+msgstr "server během odesílání přestal odpovídat"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the server's address could not be found"
+msgstr "adresu serveru se nepodařilo najít"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the server's address is not a public mail server"
+msgstr "adresa serveru nepatří veřejnému poštovnímu serveru"

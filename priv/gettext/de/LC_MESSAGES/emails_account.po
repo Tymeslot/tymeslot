@@ -327,6 +327,7 @@ msgstr "Passwort zurücksetzen"
 msgid "Reset your password:"
 msgstr "Passwort zurücksetzen:"
 
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #: lib/tymeslot/emails/templates/email_change_notification.ex
 #: lib/tymeslot/emails/templates/no_password_to_reset.ex
 #: lib/tymeslot/emails/templates/password_reset.ex
@@ -804,3 +805,129 @@ msgstr "SMTP-Versandtest"
 #, elixir-autogen, elixir-format
 msgid "Your SMTP server accepted this test message."
 msgstr "Ihr SMTP-Server hat diese Testnachricht angenommen."
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Email sending"
+msgstr "E-Mail-Versand"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "If it wasn't, delete the custom sender under Profile > Email sending, change your Tymeslot password, and revoke the email password or app access you used."
+msgstr "Falls nicht, löschen Sie den eigenen Absender unter Profil > E-Mail-Versand, ändern Sie Ihr Tymeslot-Passwort und widerrufen Sie das verwendete E-Mail-Passwort bzw. den App-Zugriff."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "If this was you, there's nothing to do."
+msgstr "Falls Sie das waren, müssen Sie nichts weiter tun."
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Open Profile > Email sending to fix it, or switch custom sending off to use Tymeslot's sender."
+msgstr "Öffnen Sie Profil > E-Mail-Versand, um das Problem zu beheben, oder deaktivieren Sie den eigenen Versand, damit wieder der Absender von Tymeslot verwendet wird."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Open email sending settings"
+msgstr "Einstellungen für den E-Mail-Versand öffnen"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "The custom sender for your booking emails was added on %{date}."
+msgstr "Der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} hinzugefügt."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "The custom sender for your booking emails was deleted on %{date}."
+msgstr "Der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} gelöscht."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "The custom sender for your booking emails was disabled on %{date}."
+msgstr "Der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} deaktiviert."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "The custom sender for your booking emails was enabled on %{date}."
+msgstr "Der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} aktiviert."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "The custom sender for your booking emails was updated on %{date}."
+msgstr "Der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} aktualisiert."
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not send your booking emails through your email server (%{reason})."
+msgstr "Tymeslot konnte Ihre Buchungs-E-Mails nicht über Ihren E-Mail-Server versenden (%{reason})."
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Until this is fixed, your guests will not receive confirmations, reminders or cancellations."
+msgstr "Bis das Problem behoben ist, erhalten Ihre Gäste keine Bestätigungen, Erinnerungen oder Absagen."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Wasn't you?"
+msgstr "Waren Sie das nicht?"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking emails are not being sent"
+msgstr "Ihre Buchungs-E-Mails werden nicht versendet"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Your email sending settings were changed"
+msgstr "Ihre Einstellungen für den E-Mail-Versand wurden geändert"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "a secure connection to the server could not be made"
+msgstr "es konnte keine sichere Verbindung zum Server hergestellt werden"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the saved settings are not valid"
+msgstr "die gespeicherten Einstellungen sind ungültig"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the saved settings have not been tested"
+msgstr "die gespeicherten Einstellungen wurden noch nicht getestet"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the saved username or password could not be read"
+msgstr "der gespeicherte Benutzername oder das Passwort konnte nicht gelesen werden"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the server did not respond in time"
+msgstr "der Server hat nicht rechtzeitig geantwortet"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the server refused the message"
+msgstr "der Server hat die Nachricht abgelehnt"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the server refused the username or password"
+msgstr "der Server hat Benutzername oder Passwort abgelehnt"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the server stopped responding while sending"
+msgstr "der Server hat während des Versands nicht mehr reagiert"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the server's address could not be found"
+msgstr "die Adresse des Servers wurde nicht gefunden"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the server's address is not a public mail server"
+msgstr "die Adresse des Servers gehört zu keinem öffentlichen Mailserver"

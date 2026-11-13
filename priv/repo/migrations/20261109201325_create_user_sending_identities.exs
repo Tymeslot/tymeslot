@@ -30,6 +30,7 @@ defmodule Tymeslot.Repo.Migrations.CreateUserSendingIdentities do
       add(:tested_at, :utc_datetime_usec)
       add(:last_error, :string)
       add(:last_failed_at, :utc_datetime_usec)
+      add(:failing_notified_at, :utc_datetime_usec)
 
       timestamps(type: :utc_datetime_usec)
     end

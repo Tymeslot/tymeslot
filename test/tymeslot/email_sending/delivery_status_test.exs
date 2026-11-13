@@ -407,6 +407,11 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
     end)
 
     assert Repo.reload!(context.settings) == context.settings
+
+    # The skipped write was this healthy identity's first failure: no notice.
+    refute Repo.exists?(
+             from(j in Job, where: fragment("?->>'action'", j.args) == "send_custom_sender_failing")
+           )
   end
 
   defp report(sender, reason) do

@@ -35,6 +35,7 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
     field(:tested_at, :utc_datetime_usec)
     field(:last_error, :string)
     field(:last_failed_at, :utc_datetime_usec)
+    field(:failing_notified_at, :utc_datetime_usec)
     timestamps(type: :utc_datetime_usec)
   end
 

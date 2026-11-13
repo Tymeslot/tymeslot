@@ -2,6 +2,7 @@ defmodule Tymeslot.Emails.EmailScheduler.AccountScheduler do
   @moduledoc "Schedules account management emails via Oban."
 
   alias Tymeslot.Emails.EmailScheduler.{Helpers, LinkArg}
+  alias Tymeslot.Emails.Templates.CustomSenderChanged
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
 
@@ -104,5 +105,39 @@ defmodule Tymeslot.Emails.EmailScheduler.AccountScheduler do
     )
     |> Helpers.insert(user_id: user_id)
     |> Helpers.ok()
+  end
+
+  @doc """
+  Schedules the notice that the owner's custom sender is failing, with its
+  fixed status `category`.
+
+  Carries no uniqueness of its own: `Tymeslot.EmailSending.DeliveryStatus`
+  inserts it in the transaction that records the healthy-to-failing
+  transition and claims the owner's 24-hour notice window, which is the
+  guarantee that one transition sends one email.
+  """
+  @spec schedule_custom_sender_failing(pos_integer(), String.t()) :: :ok | {:error, term()}
+  def schedule_custom_sender_failing(user_id, category) when is_binary(category) do
+    %{"action" => "send_custom_sender_failing", "user_id" => user_id, "category" => category}
+    |> EmailWorker.new(priority: 0)
+    |> Helpers.insert(user_id: user_id, category: category)
+    |> Helpers.ok()
+  end
+
+  @doc """
+  Schedules the notice that the owner's custom sender was changed, `change`
+  being one of `CustomSenderChanged.changes/0`. Every change is its own email,
+  so there is no uniqueness window.
+  """
+  @spec schedule_custom_sender_changed(pos_integer(), String.t()) :: :ok | {:error, term()}
+  def schedule_custom_sender_changed(user_id, change) do
+    if change in CustomSenderChanged.changes() do
+      %{"action" => "send_custom_sender_changed", "user_id" => user_id, "change" => change}
+      |> EmailWorker.new()
+      |> Helpers.insert(user_id: user_id, change: change)
+      |> Helpers.ok()
+    else
+      {:error, :unknown_change}
+    end
   end
 end
