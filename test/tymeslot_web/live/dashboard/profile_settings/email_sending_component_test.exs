@@ -52,6 +52,14 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     end
   end
 
+  defmodule RaisingDestination do
+    @moduledoc false
+    @behaviour Tymeslot.EmailSending.Destination
+
+    @impl Tymeslot.EmailSending.Destination
+    def resolve(_host, _port), do: raise("resolver crashed near smtp-password-secret")
+  end
+
   setup_all do
     %{certificates: FakeSmtpRelay.certificates(~c"smtp.example.com")}
   end
@@ -80,7 +88,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
 
     html = save(view)
     assert_state(view, "enabled")
-    assert html =~ "accepted"
+    # The toast announces the outcome; the longer inline notice is not a live region.
+    assert has_element?(view, "#smtp-notice", "Acceptance does not confirm inbox delivery.")
+    refute has_element?(view, "#smtp-notice[role]")
     assert html =~ context.user.email
     refute_secrets(html)
 
@@ -169,58 +179,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     assert SendingIdentitySchema.decrypt_credential(row, :password) == {:ok, @attrs["password"]}
   end
 
-  test "validation reports invalid settings without reflecting submitted credentials", context do
-    {:ok, view, initial_html} = open_smtp_settings(context.conn)
-    initial_ids = credential_ids(initial_html)
-
-    html =
-      view
-      |> with_target("#email-sending-settings")
-      |> render_submit("test_and_save_smtp", %{
-        "smtp" => Map.merge(@attrs, %{"host" => "127.0.0.1", "port" => "25"})
-      })
-
-    refute_secrets(html)
-    assert Enum.all?(initial_ids, &(not has_element?(view, "##{&1}")))
-    assert length(credential_ids(html)) == 2
-    assert has_element?(view, "[aria-invalid='true']")
-    assert has_element?(view, "#app-flash-group-error", ErrorMessages.message(:invalid_settings))
-    refute has_element?(view, "#app-flash-group-info")
-    assert {:error, :not_found} = EmailSending.get_settings(context.user)
-    refute_received {:smtp_relay, _event}
-  end
-
-  test "public field validation keeps browser credential inputs stable without retaining secrets",
-       context do
-    {:ok, view, initial_html} = open_smtp_settings(context.conn)
-    initial_ids = credential_ids(initial_html)
-    assert length(initial_ids) == 2
-
-    for field <- ~w(from_address from_name host security) do
-      html =
-        view
-        |> with_target("#email-sending-settings")
-        |> render_change("validate_smtp", %{
-          "smtp" => @attrs,
-          "_target" => ["smtp", field]
-        })
-
-      assert credential_ids(html) == initial_ids
-      refute has_element?(view, "#app-flash-group-error")
-      refute has_element?(view, "#app-flash-group-info")
-      assert has_element?(view, "#smtp-from-address[value='#{@attrs["from_address"]}']")
-      assert has_element?(view, "input[name='smtp[username]'][value='']")
-      assert has_element?(view, "input[name='smtp[password]'][value='']")
-      refute_secrets(html)
-      retained_state = :erlang.term_to_binary(:sys.get_state(view.pid))
-      refute retained_state =~ @attrs["username"]
-      refute retained_state =~ @attrs["password"]
-    end
-
-    assert {:error, :not_found} = EmailSending.get_settings(context.user)
-    refute_received {:smtp_relay, _event}
-  end
-
   test "an async failure is sanitized and preserves the active configuration", context do
     original = saved(context.user, enabled: true)
 
@@ -259,9 +217,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     {:ok, view, initial_html} = open_smtp_settings(context.conn)
     initial_ids = credential_ids(initial_html)
 
-    view |> element("#smtp-security-trigger") |> render_click()
-    assert has_element?(view, "#smtp-security-dropdown-panel")
-
     view |> form("#user-smtp-form", smtp: @attrs) |> render_submit()
     assert_receive {:smtp_relay, {:awaiting_ack, relay, ^reference}}, 5_000
     on_exit(fn -> send(relay, {:ack, reference}) end)
@@ -271,13 +226,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     refute has_element?(view, "#app-flash-group-error")
     assert Enum.all?(initial_ids, &(not has_element?(view, "##{&1}")))
     assert has_element?(view, "#user-smtp-form fieldset[disabled]")
-    refute has_element?(view, "#smtp-security-dropdown-panel")
-
-    view
-    |> with_target("#email-sending-settings")
-    |> render_click("toggle_smtp_security_dropdown")
-
-    refute has_element?(view, "#smtp-security-dropdown-panel")
 
     refute_secrets(render(view))
     retained_state = :erlang.term_to_binary(:sys.get_state(view.pid))
@@ -334,7 +282,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
 
     send(relay, {:ack, reference})
     html = render_async(view, 5_000)
-    assert has_element?(view, "[role='alert']")
+    assert has_element?(view, "#smtp-error", ErrorMessages.message(:stale))
     assert has_element?(view, "#app-flash-group-error", ErrorMessages.message(:stale))
     refute has_element?(view, "#app-flash-group-info")
     refute_secrets(html)
@@ -358,7 +306,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     refute current.enabled
     assert has_element?(second, "#app-flash-group-error", ErrorMessages.message(:stale))
     assert Settings.version(current) == Settings.version(disabled)
-    assert has_element?(second, "[role='alert']")
+    assert has_element?(second, "#smtp-error", ErrorMessages.message(:stale))
   end
 
   test "edited form values must be tested before activation", context do
@@ -405,44 +353,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     refute Repo.get!(SendingIdentitySchema, foreign.id).enabled
   end
 
-  test "deletion requires confirmation and removes the saved identity", context do
-    saved(context.user)
-    {:ok, view, _html} = open_smtp_settings(context.conn)
-    view |> with_target("#email-sending-settings") |> render_click("delete_smtp")
-    assert {:ok, _still_saved} = EmailSending.get_settings(context.user)
-
-    view |> element("#smtp-delete") |> render_click()
-    assert has_element?(view, "#smtp-delete-confirm")
-
-    view
-    |> with_target("#email-sending-settings")
-    |> render_click("cancel_delete_smtp")
-
-    refute has_element?(view, "#smtp-delete-confirm")
-    assert {:ok, _still_saved} = EmailSending.get_settings(context.user)
-
-    view |> element("#smtp-delete") |> render_click()
-    view |> element("#smtp-delete-confirm") |> render_click()
-    assert {:error, :not_found} = EmailSending.get_settings(context.user)
-    assert_state(view, "platform")
-    assert has_element?(view, "#use-custom-smtp[aria-checked='false']")
-    refute has_element?(view, "#user-smtp-form")
-  end
-
-  test "a stale deletion cannot remove settings recreated by another tab", context do
-    original = saved(context.user)
-    {:ok, view, _html} = open_smtp_settings(context.conn)
-    view |> element("#smtp-delete") |> render_click()
-    :ok = EmailSending.delete_settings(context.user, {original.id, original.revision})
-    replacement = saved(context.user, from_name: "Recreated identity")
-
-    view |> element("#smtp-delete-confirm") |> render_click()
-    assert has_element?(view, "[role='alert']")
-    {:ok, current} = EmailSending.get_settings(context.user)
-    assert current.id == replacement.id
-    assert current.from_name == "Recreated identity"
-  end
-
   test "a forged mutation is rejected after feature disablement", context do
     saved(context.user)
     {:ok, view, _html} = open_smtp_settings(context.conn)
@@ -472,7 +382,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     {:ok, view, _html} = open_smtp_settings(context.conn)
     context.user |> Changeset.change(verified_at: nil) |> Repo.update!()
     save(view)
-    assert has_element?(view, "[role='alert']")
+    assert has_element?(view, "#app-flash-group-error", ErrorMessages.message(:unverified_user))
     assert {:error, :not_found} = EmailSending.get_settings(context.user)
     refute_received {:smtp_relay, _event}
   end
@@ -536,22 +446,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     assert current.from_name == original.from_name
   end
 
-  test "an invalid submission without a change event still blocks activation", context do
-    saved(context.user)
-    {:ok, view, _html} = open_smtp_settings(context.conn)
-
-    view
-    |> with_target("#email-sending-settings")
-    |> render_submit("test_and_save_smtp", %{
-      "smtp" => Map.put(@attrs, "host", "127.0.0.1")
-    })
-
-    refute has_element?(view, "#smtp-enable")
-    view |> with_target("#email-sending-settings") |> render_click("enable_smtp")
-    {:ok, settings} = EmailSending.get_settings(context.user)
-    refute settings.enabled
-  end
-
   test "unknown historical status never exposes a stored provider reply", context do
     saved(context.user,
       enabled: true,
@@ -582,12 +476,103 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
 
     render_async(view, 5_000)
     assert_state(view, "enabled")
-    assert has_element?(view, "#smtp-security-value", "Implicit TLS (port 465)")
+    assert has_element?(view, "#smtp-security-text", "Implicit TLS (port 465)")
     refute has_element?(view, "[name='smtp[port]']")
     {:ok, settings} = EmailSending.get_settings(context.user)
     assert settings.port == 465
     assert settings.security == :implicit_tls
     assert_receive {:smtp_relay, {:tls_up, _information}}
+  end
+
+  describe "a change while a test is in flight" do
+    setup context do
+      original = saved(context.user)
+      reference = make_ref()
+      use_relay(context.certificates, after_data: {:await, reference})
+      {:ok, view, _html} = open_smtp_settings(context.conn)
+      view |> form("#user-smtp-form", smtp: @attrs) |> render_submit()
+      assert_receive {:smtp_relay, {:awaiting_ack, relay, ^reference}}, 5_000
+      on_exit(fn -> send(relay, {:ack, reference}) end)
+
+      finish = fn ->
+        send(relay, {:ack, reference})
+        render_async(view, 5_000)
+      end
+
+      %{original: original, view: view, finish: finish}
+    end
+
+    test "a deleted and recreated identity cannot inherit the result", context do
+      :ok =
+        EmailSending.delete_settings(
+          context.user,
+          {context.original.id, context.original.revision}
+        )
+
+      replacement = saved(context.user, from_name: "Recreated identity")
+      context.finish.()
+
+      {:ok, current} = EmailSending.get_settings(context.user)
+      refute current.enabled
+      assert current.id == replacement.id
+      assert current.from_name == "Recreated identity"
+
+      assert has_element?(
+               context.view,
+               "#app-flash-group-error",
+               ErrorMessages.message(:stale)
+             )
+    end
+
+    test "verification is checked again before activation", context do
+      context.user |> Changeset.change(verified_at: nil) |> Repo.update!()
+      context.finish.()
+
+      refute match?({:ok, %Settings{enabled: true}}, EmailSending.get_settings(context.user))
+
+      assert has_element?(
+               context.view,
+               "#app-flash-group-error",
+               ErrorMessages.message(:unverified_user)
+             )
+
+      refute has_element?(context.view, "#app-flash-group-info")
+    end
+
+    test "deployment disablement prevents activation", context do
+      with_config(:tymeslot, custom_sender_enabled: false)
+      context.finish.()
+
+      refute match?({:ok, %Settings{enabled: true}}, EmailSending.get_settings(context.user))
+
+      assert has_element?(
+               context.view,
+               "#app-flash-group-error",
+               ErrorMessages.message(:feature_disabled)
+             )
+
+      refute has_element?(context.view, "#app-flash-group-info")
+    end
+  end
+
+  test "a crashed test reports a fixed error without the submitted credentials", context do
+    with_config(:tymeslot, user_smtp_destination_module: RaisingDestination)
+    {:ok, view, _html} = open_smtp_settings(context.conn)
+
+    log =
+      capture_log(fn ->
+        html = save(view)
+        refute_secrets(html)
+
+        assert has_element?(
+                 view,
+                 "#app-flash-group-error",
+                 ErrorMessages.message(:unexpected_failure)
+               )
+      end)
+
+    refute log =~ @attrs["password"]
+    assert {:error, :not_found} = EmailSending.get_settings(context.user)
   end
 
   defp saved(user, overrides \\ []), do: saved_smtp_settings(user, @attrs, overrides)

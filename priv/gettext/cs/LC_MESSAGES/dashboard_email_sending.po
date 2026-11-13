@@ -36,7 +36,7 @@ msgstr "Vlastní SMTP je vypnuté"
 msgid "Custom SMTP is enabled"
 msgstr "Vlastní SMTP je zapnuté"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delete identity and credentials"
 msgstr "Smazat identitu a přihlašovací údaje"
@@ -46,7 +46,7 @@ msgstr "Smazat identitu a přihlašovací údaje"
 msgid "Delete saved identity"
 msgstr "Smazat uloženou identitu"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delete this SMTP identity?"
 msgstr "Smazat tuto identitu SMTP?"
@@ -86,7 +86,7 @@ msgstr "Zobrazované jméno odesílatele"
 msgid "Implicit TLS (port 465)"
 msgstr "Implicitní TLS (port 465)"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Keep identity"
 msgstr "Zachovat identitu"
@@ -231,7 +231,7 @@ msgstr "E-maily týkající se plánování nově používají odesílatele plat
 msgid "Scheduling emails use this SMTP identity."
 msgstr "E-maily týkající se plánování používají tuto SMTP identitu."
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "This removes the saved credentials. Scheduling emails will use the platform sender."
 msgstr "Tímto odstraníte uložené přihlašovací údaje. E-maily týkající se plánování budou používat odesílatele platformy."

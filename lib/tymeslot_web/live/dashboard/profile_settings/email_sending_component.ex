@@ -6,7 +6,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   owner-scoped domain APIs and the version held on the server. Credentials
   survive only in a short-lived test task, never in socket assigns or HTML.
   A successful test activates its saved revision only while setup remains on.
-  Test submissions and accepted completions report their result through a toast.
+  Every outcome (a test result, switching off, a deletion, an error) is
+  announced once through a toast; inline copy is not a live region.
   New identities start with the profile name and an editable email-username
   suggestion for the public From address; saved identities stay authoritative.
   Closing setup cancels the pending operation and returns sending to the platform.
@@ -42,7 +43,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
        from_address_edited: false,
        form_errors: %{},
        form_generation: 0,
-       security_dropdown_open: false,
        custom_smtp_open: false,
        acknowledgement_open: false,
        acknowledgement_understood: false,
@@ -138,9 +138,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
               FormInput.fields()
             )
 
-          security_selected? =
-            socket.assigns.security_dropdown_open && event["_target"] == ["smtp", "security"]
-
           # Changing a source field also corrects the public field it derives:
           # the security picker owns the port, and a new username can fill From.
           errors =
@@ -156,16 +153,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
                 errors
             end
 
-          socket =
-            assign(socket,
-              form_values: FormInput.values(changeset),
-              form_errors: errors,
-              security_dropdown_open: socket.assigns.security_dropdown_open && !security_selected?
-            )
-
-          if security_selected?,
-            do: push_event(socket, "focus", %{id: "smtp-security-trigger"}),
-            else: socket
+          assign(socket, form_values: FormInput.values(changeset), form_errors: errors)
 
         {:error, reason} ->
           failed(socket, reason)
@@ -173,29 +161,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     end)
   end
 
-  def handle_event("toggle_smtp_security_dropdown", _params, socket) do
-    with_ready(socket, fn socket ->
-      assign(socket, :security_dropdown_open, !socket.assigns.security_dropdown_open)
-    end)
-  end
-
-  def handle_event("close_smtp_security_dropdown", params, socket) do
-    with_ready(socket, fn socket ->
-      socket = assign(socket, :security_dropdown_open, false)
-
-      if params["key"] == "Escape" or params["selection"] == "true",
-        do: push_event(socket, "focus", %{id: "smtp-security-trigger"}),
-        else: socket
-    end)
-  end
-
   def handle_event("test_and_save_smtp", %{"smtp" => params}, socket) do
-    {:noreply, socket} =
-      with_ready(socket, fn socket ->
-        test_and_save(socket, form_attributes(socket, params, :submit))
-      end)
-
-    {:noreply, test_error_toast(socket)}
+    with_ready(socket, fn socket ->
+      test_and_save(socket, form_attributes(socket, params, :submit))
+    end)
   end
 
   def handle_event("request_delete_smtp", _params, socket) do
@@ -341,7 +310,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
           form_values: FormInput.values(changeset),
           form_errors: %{},
           form_generation: socket.assigns.form_generation + 1,
-          security_dropdown_open: false,
           pending: %{key: key, owner_id: user.id},
           confirm_delete: false,
           notice: nil,
@@ -383,10 +351,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
             {:noreply, socket}
 
           authorized?(socket) ->
-            {:noreply, socket |> test_result(result) |> test_error_toast()}
+            {:noreply, test_result(socket, result)}
 
           true ->
-            {:noreply, socket |> failed(:feature_disabled) |> test_error_toast()}
+            {:noreply, failed(socket, :feature_disabled)}
         end
 
       _stale_or_cancelled ->
@@ -437,15 +405,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp test_result(socket, {:ok, {:error, reason}}), do: failed(socket, reason)
   defp test_result(socket, _unexpected), do: failed(socket, :unexpected_failure)
 
-  # Reuse only the sanitized inline error. Validation changes and cancelled or
-  # superseded tests stay quiet; only submissions and accepted results notify.
-  @spec test_error_toast(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  defp test_error_toast(%{assigns: %{error_message: message}} = socket)
-       when is_binary(message),
-       do: Flash.put_flash(socket, :error, message)
-
-  defp test_error_toast(socket), do: socket
-
   defp disable_identity(socket) do
     socket = cancel_pending(socket)
 
@@ -456,10 +415,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       {:ok, settings} ->
         socket
         |> apply_settings(settings)
-        |> assign(
-          custom_smtp_open: false,
-          notice:
-            dgettext("dashboard_email_sending", "Scheduling emails now use the platform sender.")
+        |> assign(:custom_smtp_open, false)
+        |> Flash.put_flash(
+          :info,
+          dgettext("dashboard_email_sending", "Scheduling emails now use the platform sender.")
         )
 
       {:error, reason} ->
@@ -474,8 +433,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       :ok ->
         socket
         |> apply_settings(nil)
-        |> assign(
-          :notice,
+        |> Flash.put_flash(
+          :info,
           dgettext(
             "dashboard_email_sending",
             "The saved SMTP identity and credentials were deleted."
@@ -518,7 +477,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       from_address_edited: settings != nil,
       form_errors: %{},
       form_generation: socket.assigns.form_generation + 1,
-      security_dropdown_open: false,
       confirm_delete: false,
       notice: nil,
       error_message: nil
@@ -531,18 +489,25 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
         do: reload_settings(socket),
         else: socket
 
-    assign(socket, error_message: ErrorMessages.message(reason), notice: nil)
+    show_error(socket, ErrorMessages.message(reason))
   end
 
   defp invalid_form(socket, changeset) do
-    assign(socket,
+    socket
+    |> assign(
       form_values: FormInput.values(changeset),
       form_errors: FormErrors.to_map(changeset),
-      form_generation: socket.assigns.form_generation + 1,
-      security_dropdown_open: false,
-      error_message: ErrorMessages.message(:invalid_settings),
-      notice: nil
+      form_generation: socket.assigns.form_generation + 1
     )
+    |> show_error(ErrorMessages.message(:invalid_settings))
+  end
+
+  # The toast announces the error; the inline copy stays for reference and
+  # carries no live-region role, so a screen reader hears it once.
+  defp show_error(socket, message) do
+    socket
+    |> assign(error_message: message, notice: nil)
+    |> Flash.put_flash(:error, message)
   end
 
   defp version(nil), do: :new

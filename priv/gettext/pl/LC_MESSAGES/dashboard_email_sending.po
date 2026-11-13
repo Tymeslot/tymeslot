@@ -36,7 +36,7 @@ msgstr "Własna konfiguracja SMTP jest wyłączona"
 msgid "Custom SMTP is enabled"
 msgstr "Własna konfiguracja SMTP jest włączona"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delete identity and credentials"
 msgstr "Usuń konfigurację i dane logowania"
@@ -46,7 +46,7 @@ msgstr "Usuń konfigurację i dane logowania"
 msgid "Delete saved identity"
 msgstr "Usuń zapisaną konfigurację nadawcy"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delete this SMTP identity?"
 msgstr "Usunąć tę konfigurację nadawcy SMTP?"
@@ -86,7 +86,7 @@ msgstr "Nazwa wyświetlana nadawcy"
 msgid "Implicit TLS (port 465)"
 msgstr "Niejawny TLS (port 465)"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Keep identity"
 msgstr "Zachowaj konfigurację nadawcy"
@@ -231,7 +231,7 @@ msgstr "Wiadomości dotyczące planowania spotkań korzystają teraz z nadawcy p
 msgid "Scheduling emails use this SMTP identity."
 msgstr "Wiadomości dotyczące planowania spotkań korzystają z tej tożsamości SMTP."
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "This removes the saved credentials. Scheduling emails will use the platform sender."
 msgstr "Spowoduje to usunięcie zapisanych danych logowania. Wiadomości dotyczące planowania spotkań będą korzystać z nadawcy platformy."

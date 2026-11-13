@@ -419,6 +419,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Containers do
   """
   attr :variant, :atom, default: :info, values: [:info, :success, :warning, :error]
   attr :class, :string, default: ""
+  attr :rest, :global
   slot :inner_block, required: true
 
   @spec info_box(map()) :: Phoenix.LiveView.Rendered.t()
@@ -435,7 +436,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Containers do
     assigns = assign(assigns, :classes, classes)
 
     ~H"""
-    <div class={["rounded-token-2xl p-6 mb-8 border-2", @classes, @class]}>
+    <div class={["rounded-token-2xl p-6 mb-8 border-2", @classes, @class]} {@rest}>
       <div class="font-medium">
         {render_slot(@inner_block)}
       </div>

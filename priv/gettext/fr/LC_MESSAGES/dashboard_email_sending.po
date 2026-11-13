@@ -36,7 +36,7 @@ msgstr "Le SMTP personnalisé est désactivé"
 msgid "Custom SMTP is enabled"
 msgstr "Le SMTP personnalisé est activé"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delete identity and credentials"
 msgstr "Supprimer l’identité et les identifiants"
@@ -46,7 +46,7 @@ msgstr "Supprimer l’identité et les identifiants"
 msgid "Delete saved identity"
 msgstr "Supprimer l’identité enregistrée"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delete this SMTP identity?"
 msgstr "Supprimer cette identité SMTP ?"
@@ -86,7 +86,7 @@ msgstr "Nom affiché de l’expéditeur"
 msgid "Implicit TLS (port 465)"
 msgstr "TLS implicite (port 465)"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Keep identity"
 msgstr "Conserver l’identité"
@@ -231,7 +231,7 @@ msgstr "Les e-mails de planification utilisent désormais l’expéditeur de la 
 msgid "Scheduling emails use this SMTP identity."
 msgstr "Les e-mails de planification utilisent cette identité SMTP."
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "This removes the saved credentials. Scheduling emails will use the platform sender."
 msgstr "Cette action supprime les identifiants enregistrés. Les e-mails de planification utiliseront l’expéditeur de la plateforme."

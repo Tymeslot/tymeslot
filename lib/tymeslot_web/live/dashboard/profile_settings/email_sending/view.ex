@@ -7,6 +7,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
   those values without retaining credentials in server state.
   SMTP configuration is rendered only while custom sending setup is open;
   the first switch-on shows the acknowledgement modal instead.
+
+  Outcomes are announced by their toasts, so the inline notice and error carry
+  no live-region role and a screen reader hears each outcome once.
   """
 
   use TymeslotWeb, :html
@@ -14,8 +17,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
 
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.EmailSending.Settings
-  alias TymeslotWeb.Components.CoreComponents.Forms
   alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.AcknowledgementModal
+  alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.DeleteIdentityModal
   alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages
 
   @doc "Renders the owner's SMTP form, delivery state and lifecycle actions."
@@ -47,17 +50,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
             />
           </div>
 
-          <p :if={@notice} id="smtp-notice" role="status" class="text-sm font-medium text-emerald-700">
+          <%!-- Each outcome is announced by its toast, so these stay out of live regions. --%>
+          <.info_box :if={@notice} id="smtp-notice" variant={:success} class="mb-0 p-4!">
             {@notice}
-          </p>
-          <p
-            :if={@error_message}
-            id="smtp-error"
-            role="alert"
-            class="text-sm font-medium text-red-700"
-          >
+          </.info_box>
+          <.info_box :if={@error_message} id="smtp-error" variant={:error} class="mb-0 p-4!">
             {@error_message}
-          </p>
+          </.info_box>
 
           <div :if={@custom_smtp_open} id="smtp-custom-settings" class="space-y-6">
             <p class="text-sm text-tymeslot-600">
@@ -79,19 +78,20 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
               data-state={@state}
               role="status"
               aria-live="polite"
-              class="rounded-xl bg-tymeslot-50 p-4 space-y-2"
+              class="rounded-token-xl bg-tymeslot-50 p-4 space-y-2"
             >
               <h3 class="text-base font-semibold text-tymeslot-900">{status_title(@state)}</h3>
               <p :if={@settings} class="text-sm font-medium text-tymeslot-900 break-words">
                 {@settings.from_name} &lt;{@settings.from_address}&gt;
               </p>
-              <p
+              <.info_box
                 :if={@settings && @settings.enabled && @settings.last_error}
                 id="smtp-delivery-error"
-                class="text-sm text-red-700"
+                variant={:error}
+                class="mb-0 p-4!"
               >
                 {ErrorMessages.message(@settings.last_error)}
-              </p>
+              </.info_box>
             </div>
 
             <p :if={!@settings} class="text-sm text-tymeslot-600">
@@ -129,15 +129,18 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                     required
                     autocomplete="off"
                   />
-                  <.connection_security_dropdown
+                  <.select
+                    id="smtp-security"
+                    name="smtp[security]"
                     value={@form_values["security"]}
-                    open={@security_dropdown_open && @pending == nil}
+                    options={security_options()}
+                    label={dgettext("dashboard_email_sending", "Connection security")}
                     errors={
                       Enum.uniq(
                         Map.get(@form_errors, :security, []) ++ Map.get(@form_errors, :port, [])
                       )
                     }
-                    target={@myself}
+                    required
                   />
                   <.input
                     id={"smtp-username-#{@form_generation}"}
@@ -201,9 +204,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                     "A test message is sent only to your current verified account email."
                   )}
                 </p>
-                <p :if={!@verified} class="text-sm text-red-700">
+                <.info_box :if={!@verified} variant={:error} class="mb-0 p-4!">
                   {ErrorMessages.message(:unverified_user)}
-                </p>
+                </.info_box>
                 <.action_button
                   id="smtp-test-save"
                   type="submit"
@@ -225,53 +228,16 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
               )}
             </p>
 
-            <div :if={@settings} class="border-t border-tymeslot-100 pt-6 space-y-4">
-              <div class="flex flex-wrap gap-3">
-                <.action_button
-                  id="smtp-delete"
-                  variant={:danger_soft}
-                  disabled={@pending != nil}
-                  phx-click="request_delete_smtp"
-                  phx-target={@myself}
-                >
-                  {dgettext("dashboard_email_sending", "Delete saved identity")}
-                </.action_button>
-              </div>
-              <div
-                :if={@confirm_delete}
-                id="smtp-delete-dialog"
-                role="group"
-                aria-labelledby="smtp-delete-heading"
-                class="rounded-xl border border-red-200 p-4 space-y-3"
+            <div :if={@settings} class="border-t border-tymeslot-100 pt-6">
+              <.action_button
+                id="smtp-delete"
+                variant={:danger_soft}
+                disabled={@pending != nil}
+                phx-click="request_delete_smtp"
+                phx-target={@myself}
               >
-                <h3 id="smtp-delete-heading" class="font-semibold text-tymeslot-900">
-                  {dgettext("dashboard_email_sending", "Delete this SMTP identity?")}
-                </h3>
-                <p class="text-sm text-tymeslot-600">
-                  {dgettext(
-                    "dashboard_email_sending",
-                    "This removes the saved credentials. Scheduling emails will use the platform sender."
-                  )}
-                </p>
-                <div class="flex flex-wrap gap-3">
-                  <.action_button
-                    id="smtp-delete-confirm"
-                    variant={:danger}
-                    phx-click="delete_smtp"
-                    phx-target={@myself}
-                  >
-                    {dgettext("dashboard_email_sending", "Delete identity and credentials")}
-                  </.action_button>
-                  <.action_button
-                    id="smtp-delete-cancel"
-                    variant={:secondary}
-                    phx-click="cancel_delete_smtp"
-                    phx-target={@myself}
-                  >
-                    {dgettext("dashboard_email_sending", "Keep identity")}
-                  </.action_button>
-                </div>
-              </div>
+                {dgettext("dashboard_email_sending", "Delete saved identity")}
+              </.action_button>
             </div>
           </div>
         </div>
@@ -282,100 +248,20 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
         understood={@acknowledgement_understood}
         myself={@myself}
       />
+
+      <DeleteIdentityModal.delete_identity_modal
+        :if={@visible and @confirm_delete}
+        myself={@myself}
+      />
     </div>
     """
   end
 
-  attr :value, :string, required: true
-  attr :open, :boolean, required: true
-  attr :errors, :list, required: true
-  attr :target, :any, required: true
-
-  # Use the timezone picker's shared shell and styling. Native radio inputs send
-  # the complete form through existing validation, with a server-derived port. The
-  # hidden input carries the selected value when the popup is absent.
-  @spec connection_security_dropdown(map()) :: Phoenix.LiveView.Rendered.t()
-  defp connection_security_dropdown(assigns) do
-    options = [
+  defp security_options do
+    [
       {dgettext("dashboard_email_sending", "Required STARTTLS (port 587)"), "starttls"},
       {dgettext("dashboard_email_sending", "Implicit TLS (port 465)"), "implicit_tls"}
     ]
-
-    selected_label =
-      Enum.find_value(options, assigns.value, fn {label, value} ->
-        if value == assigns.value, do: label
-      end)
-
-    assigns = assign(assigns, options: options, selected_label: selected_label)
-
-    ~H"""
-    <div class="form-field-wrapper">
-      <label id="smtp-security-label" for="smtp-security-trigger" class="label">
-        {dgettext("dashboard_email_sending", "Connection security")}
-        <span class="text-red-500 ml-0.5" aria-hidden="true">*</span>
-      </label>
-      <input :if={!@open} id="smtp-security" name="smtp[security]" type="hidden" value={@value} />
-      <.dropdown
-        id="smtp-security-dropdown"
-        open={@open}
-        on_toggle="toggle_smtp_security_dropdown"
-        on_close="close_smtp_security_dropdown"
-        target={@target}
-        position={:top_start}
-        role="dialog"
-        panel_label={dgettext("dashboard_email_sending", "Connection security")}
-        aria-labelledby="smtp-security-label smtp-security-value"
-        trigger_class="group relative cursor-pointer w-full text-left rounded-token-2xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-turquoise-400 disabled:cursor-not-allowed disabled:opacity-60"
-        trigger_attrs={[
-          {"id", "smtp-security-trigger"},
-          {"aria-invalid", if(@errors != [], do: "true")},
-          {"aria-describedby", if(@errors != [], do: "smtp-security-error")}
-        ]}
-        class="right-0 brand-card overflow-hidden p-1"
-      >
-        <:trigger>
-          <span class={["input", @errors != [] && "input-error"]}>
-            <span class="flex items-center justify-between gap-3">
-              <span id="smtp-security-value" class="text-sm font-medium text-tymeslot-800">
-                {@selected_label}
-              </span>
-              <.icon
-                name="hero-chevron-down"
-                class={[
-                  "w-4 h-4 transition-transform duration-200 text-tymeslot-500",
-                  @open && "rotate-180"
-                ]}
-              />
-            </span>
-          </span>
-        </:trigger>
-        <:panel>
-          <label
-            :for={{label, value} <- @options}
-            for={"smtp-security-option-#{value}"}
-            class={[
-              "block w-full text-left px-3 py-2.5 text-sm font-medium text-tymeslot-800 rounded-lg cursor-pointer transition-all duration-200 hover:bg-cyan-50 hover:shadow-sm border hover:border-cyan-200 focus-within:ring-2 focus-within:ring-turquoise-400",
-              if(@value == value, do: "bg-cyan-50 border-cyan-200", else: "border-transparent")
-            ]}
-          >
-            <.input
-              id={"smtp-security-option-#{value}"}
-              type="radio"
-              name="smtp[security]"
-              value={value}
-              checked={@value == value}
-              class="sr-only"
-              phx-click={@value == value && "close_smtp_security_dropdown"}
-              phx-value-selection="true"
-              phx-target={@target}
-            />
-            {label}
-          </label>
-        </:panel>
-      </.dropdown>
-      <Forms.field_error errors={@errors} id="smtp-security-error" />
-    </div>
-    """
   end
 
   defp state(%{pending: %{}}), do: "testing"

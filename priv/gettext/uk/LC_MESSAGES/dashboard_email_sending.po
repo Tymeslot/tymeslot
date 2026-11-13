@@ -36,7 +36,7 @@ msgstr "Власні налаштування SMTP вимкнено"
 msgid "Custom SMTP is enabled"
 msgstr "Власні налаштування SMTP увімкнено"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delete identity and credentials"
 msgstr "Видалити налаштування та облікові дані"
@@ -46,7 +46,7 @@ msgstr "Видалити налаштування та облікові дані
 msgid "Delete saved identity"
 msgstr "Видалити збереженого відправника"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delete this SMTP identity?"
 msgstr "Видалити ці налаштування відправника SMTP?"
@@ -86,7 +86,7 @@ msgstr "Відображуване ім’я відправника"
 msgid "Implicit TLS (port 465)"
 msgstr "Неявний TLS (порт 465)"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Keep identity"
 msgstr "Залишити налаштування"
@@ -231,7 +231,7 @@ msgstr "Листи щодо планування тепер надсилають
 msgid "Scheduling emails use this SMTP identity."
 msgstr "Листи щодо планування надсилаються з цими даними відправника SMTP."
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
 msgid "This removes the saved credentials. Scheduling emails will use the platform sender."
 msgstr "Це видалить збережені облікові дані. Листи щодо планування надсилатимуться від імені платформи."

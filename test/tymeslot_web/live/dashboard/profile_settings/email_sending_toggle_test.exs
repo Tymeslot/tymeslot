@@ -83,7 +83,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
     assert {:error, :not_found} = EmailSending.get_settings(context.user)
   end
 
-  test "closed setup rejects form submissions and picker events", context do
+  test "closed setup rejects form submissions and changes", context do
     {:ok, view, _html} = live(context.conn, ~p"/dashboard/settings")
 
     view
@@ -95,10 +95,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
     view
     |> with_target("#email-sending-settings")
     |> render_change("validate_smtp", %{"smtp" => @attrs})
-
-    view
-    |> with_target("#email-sending-settings")
-    |> render_click("toggle_smtp_security_dropdown")
 
     refute has_element?(view, "#user-smtp-form")
     refute has_element?(view, "#smtp-error")
@@ -168,6 +164,14 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
     view |> element("#use-custom-smtp") |> render_click()
     assert has_element?(view, "#use-custom-smtp[aria-checked='false']")
     refute has_element?(view, "#user-smtp-form")
+
+    assert has_element?(
+             view,
+             "#app-flash-group-info",
+             "Scheduling emails now use the platform sender."
+           )
+
+    refute has_element?(view, "#smtp-notice")
     row = Repo.get!(SendingIdentitySchema, original.id)
     refute row.enabled
     assert row.revision == original.revision + 1
@@ -187,7 +191,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
     view |> element("#use-custom-smtp") |> render_click()
     assert has_element?(view, "#use-custom-smtp[aria-checked='true']")
     assert has_element?(view, "#user-smtp-form")
-    assert has_element?(view, "#smtp-error[role='alert']")
+    # The toast announces the failure; the inline copy is not a second live region.
+    assert has_element?(view, "#app-flash-group-error")
+    assert has_element?(view, "#smtp-error")
+    refute has_element?(view, "#smtp-error[role]")
     {:ok, after_attempt} = EmailSending.get_settings(context.user)
     assert after_attempt.enabled
     assert Settings.version(after_attempt) == Settings.version(current)
@@ -202,7 +209,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
 
     assert has_element?(view, "#use-custom-smtp[aria-checked='true']")
     assert has_element?(view, "#user-smtp-form")
-    assert has_element?(view, "#smtp-error[role='alert']")
+    assert has_element?(view, "#smtp-error")
     {:ok, after_attempt} = EmailSending.get_settings(context.user)
     assert after_attempt.enabled
     assert Settings.version(after_attempt) == Settings.version(current)
@@ -216,7 +223,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
 
     assert has_element?(view, "#use-custom-smtp[aria-checked='true']")
     assert has_element?(view, "#user-smtp-form")
-    assert has_element?(view, "#smtp-error[role='alert']")
+    assert has_element?(view, "#smtp-error")
     {:ok, after_attempt} = EmailSending.get_settings(context.user)
     assert after_attempt.enabled
     assert Settings.version(after_attempt) == {current.id, current.revision}
