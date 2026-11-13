@@ -45,7 +45,7 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
     )
 
     with_config(:swoosh, :shared_test_process, self())
-    owner = insert(:user)
+    owner = EmailSendingTestHelpers.custom_sender_owner()
     settings = settings(owner)
     %{owner: owner, settings: settings}
   end

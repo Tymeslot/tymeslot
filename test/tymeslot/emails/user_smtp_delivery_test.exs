@@ -59,7 +59,7 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
       user_smtp_cacertfile: certificates.cacertfile
     )
 
-    owner = insert(:user, verified_at: Clock.utc_now())
+    owner = EmailSendingTestHelpers.custom_sender_owner(verified_at: Clock.utc_now())
     %{owner: owner, sender: sender(owner)}
   end
 
