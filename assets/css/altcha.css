@@ -28,3 +28,16 @@
   --altcha-color-error: var(--color-error);
   --altcha-spinner-color: var(--color-primary-500);
 }
+
+/* Under a finger the widget's label, tied to its 22px checkbox through
+   for/id, takes a full 44px touch target's height (as the compact buttons'
+   hit areas do), its text centred on the checkbox row. The negative margins
+   give back all but one line, which the checkbox already exceeds, so the
+   hit area reaches into the widget's padding and the box keeps its size. */
+@media (pointer: coarse) {
+  .altcha-field .altcha-checkbox-wrap > label {
+    align-items: center;
+    min-height: 44px;
+    margin-block: calc((1lh - 44px) / 2);
+  }
+}

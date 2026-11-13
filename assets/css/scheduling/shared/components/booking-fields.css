@@ -333,6 +333,19 @@
   --altcha-color-error-content: var(--on-danger);
 }
 
+/* Under a finger the widget's label, tied to its 22px checkbox through
+   for/id, takes a full touch target's height, its text centred on the
+   checkbox row. The negative margins give back all but one line, which the
+   checkbox already exceeds, so the hit area reaches into the widget's
+   padding and the box keeps its size. */
+@media (pointer: coarse) {
+  .scheduling-app .altcha-field .altcha-checkbox-wrap > label {
+    align-items: center;
+    min-height: var(--min-touch-target);
+    margin-block: calc((1lh - var(--min-touch-target)) / 2);
+  }
+}
+
 /* ===== Privacy notice (Shared.Components.BookingForm) =====
    Who receives the guest's details, with a link to the organiser's privacy
    policy. Small print like the reCAPTCHA notice, so it takes the same inks:
