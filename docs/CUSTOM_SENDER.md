@@ -41,7 +41,8 @@ A recipient's own settings never choose the sender. Reply-To still reaches the o
 
 ## Provider notes
 
-- **Gmail and Outlook.com** do not accept the account password. The user needs two-step verification switched on and an app password created for Tymeslot.
+- **Gmail** does not accept the account password. The user needs two-step verification switched on and an app password created for Tymeslot.
+- **Outlook.com, Hotmail and Live** addresses cannot be used: Microsoft stopped accepting password sign-in for their SMTP in September 2024, and they accept only OAuth, which this method does not support.
 - **Microsoft 365** tenants can disable SMTP authentication, and Microsoft has been retiring password-based SMTP authentication for Exchange Online. Many Microsoft 365 users therefore cannot use this method. Connecting such accounts directly is on the roadmap, with no date promised. SMTP OAuth is not supported.
 
 A successful test means the relay accepted the message. It does not prove inbox delivery or correct SPF, DKIM and DMARC records on the user's domain.
