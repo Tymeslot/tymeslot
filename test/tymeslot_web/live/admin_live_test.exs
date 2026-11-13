@@ -10,6 +10,7 @@ defmodule TymeslotWeb.AdminLiveTest do
   import Tymeslot.AuthTestHelpers
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
   import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
+  import Tymeslot.Test.RecaptchaKeys, only: [delete_recaptcha_keys: 0]
 
   alias Phoenix.Flash
   alias Tymeslot.Analytics
@@ -463,7 +464,8 @@ defmodule TymeslotWeb.AdminLiveTest do
 
     test "the provider row explains a computed default", %{conn: conn} do
       setup_config(:tymeslot, :captcha, [])
-      without_recaptcha_keys()
+      without_config_baseline(:captcha_provider)
+      delete_recaptcha_keys()
 
       {:ok, lv, html} = live(conn, ~p"/admin/settings")
 
@@ -474,7 +476,7 @@ defmodule TymeslotWeb.AdminLiveTest do
     test "the default note follows the provider in the same page", %{conn: conn} do
       setup_config(:tymeslot, :captcha, [])
       without_config_baseline(:captcha_provider)
-      without_recaptcha_keys()
+      delete_recaptcha_keys()
       note = "Default: ALTCHA, because no reCAPTCHA keys are set."
 
       {:ok, lv, html} = live(conn, ~p"/admin/settings")
@@ -488,7 +490,7 @@ defmodule TymeslotWeb.AdminLiveTest do
     end
 
     test "the missing-keys warning follows the provider in the same page", %{conn: conn} do
-      without_recaptcha_keys()
+      delete_recaptcha_keys()
 
       {:ok, lv, _html} = live(conn, ~p"/admin/settings")
       refute has_element?(lv, "#setting-warning-captcha_provider")
@@ -512,9 +514,9 @@ defmodule TymeslotWeb.AdminLiveTest do
 
       {:ok, lv, _html} = live(conn, ~p"/admin/settings")
 
-      assert has_element?(lv, ".opacity-60 h4", "ALTCHA difficulty")
+      assert has_element?(lv, "[data-muted] h4", "ALTCHA difficulty")
       assert has_element?(lv, "#admin-setting-altcha_difficulty-high[disabled]")
-      refute has_element?(lv, ".opacity-60 h4", "Signup min score")
+      refute has_element?(lv, "[data-muted] h4", "Signup min score")
     end
 
     test "min scores are muted unless the provider is reCAPTCHA", %{conn: conn} do
@@ -522,10 +524,34 @@ defmodule TymeslotWeb.AdminLiveTest do
 
       {:ok, lv, _html} = live(conn, ~p"/admin/settings")
 
-      assert has_element?(lv, ".opacity-60 h4", "Signup min score")
-      assert has_element?(lv, ".opacity-60 h4", "Booking min score")
+      assert has_element?(lv, "[data-muted] h4", "Signup min score")
+      assert has_element?(lv, "[data-muted] h4", "Booking min score")
       assert has_element?(lv, "#setting-input-recaptcha_signup_min_score[disabled]")
-      refute has_element?(lv, ".opacity-60 h4", "ALTCHA difficulty")
+      refute has_element?(lv, "[data-muted] h4", "ALTCHA difficulty")
+    end
+
+    test "the per-form toggles are live under ALTCHA", %{conn: conn} do
+      {:ok, _settings} =
+        AppSettings.update(%{captcha_provider: "altcha", captcha_booking_enabled: true})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+      refute has_element?(lv, "[data-muted] h4", "Bot protection on booking forms")
+      refute has_element?(lv, ~s|button[phx-value-key="captcha_booking_enabled"][aria-disabled]|)
+    end
+
+    test "choosing the option already shown as the default stores it", %{conn: conn} do
+      setup_config(:tymeslot, :captcha, [])
+      without_config_baseline(:captcha_provider)
+      delete_recaptcha_keys()
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+      assert has_element?(lv, ~s|#admin-setting-captcha_provider-altcha[aria-pressed="true"]|)
+
+      lv |> element("#admin-setting-captcha_provider-altcha") |> render_click()
+
+      assert %{captcha_provider: "altcha"} = AppSettings.get!()
+      assert has_element?(lv, "#admin-setting-captcha_provider-reset")
     end
 
     test "the per-form toggles are muted while the provider is off", %{conn: conn} do
@@ -534,12 +560,12 @@ defmodule TymeslotWeb.AdminLiveTest do
 
       {:ok, lv, _html} = live(conn, ~p"/admin/settings")
 
-      assert has_element?(lv, ".opacity-60 h4", "Bot protection on booking forms")
+      assert has_element?(lv, "[data-muted] h4", "Bot protection on booking forms")
     end
 
     test "reCAPTCHA without its keys warns on the provider row", %{conn: conn} do
       setup_config(:tymeslot, :captcha, provider: "recaptcha")
-      without_recaptcha_keys()
+      delete_recaptcha_keys()
 
       {:ok, lv, _html} = live(conn, ~p"/admin/settings")
 
@@ -561,10 +587,18 @@ defmodule TymeslotWeb.AdminLiveTest do
         AppSettings.update(%{captcha_provider: "altcha", altcha_difficulty: "high"})
 
       {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+      assert has_element?(
+               lv,
+               ~s|#admin-setting-altcha_difficulty-reset[aria-label="Use the default for ALTCHA difficulty"]|
+             )
+
       lv |> element("#admin-setting-altcha_difficulty-reset") |> render_click()
 
       assert %{altcha_difficulty: nil} = AppSettings.get!()
       refute has_element?(lv, "#admin-setting-altcha_difficulty-reset")
+      # The button that had focus is gone, so focus moves to the chosen option.
+      assert_push_event(lv, "ts:focus-chosen", %{id: "admin-setting-altcha_difficulty"})
     end
 
     test "a choice row at its default offers no reset", %{conn: conn} do
@@ -579,19 +613,6 @@ defmodule TymeslotWeb.AdminLiveTest do
     {:ok, view, _html} = live(build_conn(), "/#{profile.username}?timezone=Etc/UTC")
     BookingDriver.book(view, until: :attendee)
     render(view)
-  end
-
-  # Unsets both reCAPTCHA keys for one test, restoring whatever the shell set.
-  defp without_recaptcha_keys do
-    originals = Map.new(~w(RECAPTCHA_SITE_KEY RECAPTCHA_SECRET_KEY), &{&1, System.get_env(&1)})
-    Enum.each(Map.keys(originals), &System.delete_env/1)
-
-    on_exit(fn ->
-      Enum.each(originals, fn
-        {name, nil} -> System.delete_env(name)
-        {name, value} -> System.put_env(name, value)
-      end)
-    end)
   end
 
   defp promote_button(lv, id) do

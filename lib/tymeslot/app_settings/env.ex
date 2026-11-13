@@ -92,14 +92,6 @@ defmodule Tymeslot.AppSettings.Env do
   end
 
   @doc """
-  Whether the Application env holds a value for `key`: an env pin, a flushed
-  admin override, or the config files. `false` means `read/1` falls back to
-  `default_for/1`.
-  """
-  @spec configured?(atom()) :: boolean()
-  def configured?(key), do: match?({:ok, _value}, fetch_config(key))
-
-  @doc """
   The environment variable that fixes `key`, or `nil` when the admin settings
   page may change it.
   """
@@ -127,6 +119,23 @@ defmodule Tymeslot.AppSettings.Env do
       @baseline_sentinel -> :not_captured
       captured -> captured
     end
+  end
+
+  # Test seam: replaces `key`'s captured baseline (`{:ok, value}`, `:error`, or
+  # `:not_captured` to forget it) and returns the previous one, so a test can
+  # restore it.
+  @doc false
+  @spec put_baseline(atom(), {:ok, term()} | :error | :not_captured) ::
+          {:ok, term()} | :error | :not_captured
+  def put_baseline(key, captured) do
+    previous = baseline_value(key)
+
+    case captured do
+      :not_captured -> :persistent_term.erase(baseline_term(key))
+      value -> :persistent_term.put(baseline_term(key), value)
+    end
+
+    previous
   end
 
   @doc """

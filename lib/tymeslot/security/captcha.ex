@@ -58,7 +58,7 @@ defmodule Tymeslot.Security.Captcha do
 
   @doc "Whether both reCAPTCHA keys are set in the environment."
   @spec recaptcha_keys_present?() :: boolean()
-  def recaptcha_keys_present?, do: default_reason() == :recaptcha_keys_present
+  def recaptcha_keys_present?, do: ProviderDefault.keys_present?(ProviderDefault.key_env())
 
   @doc "Whether the signup or the booking check runs."
   @spec any_active?() :: boolean()

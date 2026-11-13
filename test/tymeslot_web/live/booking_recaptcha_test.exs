@@ -5,6 +5,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers
   import Tymeslot.TestHelpers.Eventually
+  import Tymeslot.Test.RecaptchaKeys
 
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
@@ -31,8 +32,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
     # Save original config and env vars
     old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
     old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
-    old_site_key = System.get_env("RECAPTCHA_SITE_KEY")
-    old_secret_key = System.get_env("RECAPTCHA_SECRET_KEY")
+    preserve_recaptcha_keys()
 
     # Create test data
     user = insert(:user)
@@ -77,14 +77,6 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
     on_exit(fn ->
       Application.put_env(:tymeslot, :recaptcha, old_cfg)
       Application.put_env(:tymeslot, :captcha, old_captcha_cfg)
-
-      if old_site_key,
-        do: System.put_env("RECAPTCHA_SITE_KEY", old_site_key),
-        else: System.delete_env("RECAPTCHA_SITE_KEY")
-
-      if old_secret_key,
-        do: System.put_env("RECAPTCHA_SECRET_KEY", old_secret_key),
-        else: System.delete_env("RECAPTCHA_SECRET_KEY")
     end)
 
     %{user: user, profile: profile, event_type: event_type}
@@ -100,8 +92,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
       expected_hostnames: []
     )
 
-    System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
-    System.put_env("RECAPTCHA_SECRET_KEY", "test_secret_key")
+    put_recaptcha_keys("test_site_key", "test_secret_key")
   end
 
   test "booking is blocked when reCAPTCHA token is missing and reCAPTCHA is enabled", %{
@@ -175,8 +166,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
     )
 
     # Ensure keys are not set
-    System.delete_env("RECAPTCHA_SITE_KEY")
-    System.delete_env("RECAPTCHA_SECRET_KEY")
+    delete_recaptcha_keys()
 
     view = navigate_to_booking_form(conn, profile, event_type)
 

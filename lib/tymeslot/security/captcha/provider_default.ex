@@ -33,10 +33,17 @@ defmodule Tymeslot.Security.Captcha.ProviderDefault do
   @doc "Why `compute/1` chose what it did, for the admin panel to explain."
   @spec reason(map()) :: :recaptcha_keys_present | :no_recaptcha_keys
   def reason(env) do
-    if Enum.all?(@key_vars, &present?(env, &1)),
-      do: :recaptcha_keys_present,
-      else: :no_recaptcha_keys
+    if keys_present?(env), do: :recaptcha_keys_present, else: :no_recaptcha_keys
   end
 
-  defp present?(env, var), do: String.trim(Map.get(env, var, "")) != ""
+  @doc """
+  Whether `env` holds both reCAPTCHA keys. A key that is unset, empty or only
+  whitespace counts as missing. The one rule for key presence, shared by the
+  provider default and the reCAPTCHA checks themselves.
+  """
+  @spec keys_present?(map()) :: boolean()
+  def keys_present?(env), do: Enum.all?(@key_vars, &present?(Map.get(env, &1)))
+
+  defp present?(value) when is_binary(value), do: String.trim(value) != ""
+  defp present?(_value), do: false
 end

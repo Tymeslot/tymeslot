@@ -30,7 +30,7 @@ defmodule TymeslotWeb.AdminLive.Components.SettingRow do
   def row_header(assigns) do
     ~H"""
     <div class="flex-1 basis-full sm:basis-0 min-w-0">
-      <div class={["transition-opacity", @muted && "opacity-60"]}>
+      <div class={["transition-opacity", @muted && "opacity-60"]} data-muted={@muted && "true"}>
         <h4 class="text-token-lg font-black text-tymeslot-900 tracking-tight">
           {Formatters.humanise(@key)}
         </h4>

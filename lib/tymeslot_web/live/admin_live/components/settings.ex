@@ -390,6 +390,9 @@ defmodule TymeslotWeb.AdminLive.Components.Settings do
         variant={:ghost}
         size={:sm}
         icon="hero-arrow-uturn-left-mini"
+        aria-label={
+          dgettext("dashboard_admin", "Use the default for %{name}", name: Formatters.humanise(@key))
+        }
         disabled={@disabled}
         phx-click="set_choice"
         phx-value-key={@key}

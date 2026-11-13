@@ -8,7 +8,6 @@ defmodule TymeslotWeb.AdminLive.Formatters do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.AppSettings
   alias Tymeslot.AppSettings.Choices
   alias Tymeslot.Locales
   alias Tymeslot.Security.Captcha
@@ -277,15 +276,12 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   for a row without one), so a row rendering it is redrawn whenever a save
   changes that entry.
 
-  The provider row names its computed default and why, while nothing (env
-  pin, admin override or config) sets the provider.
+  The provider row names its computed default and why while the built-in
+  default is the value's source: no env pin, admin override or config sets it.
   """
   @spec describe(atom(), map() | nil) :: String.t()
-  def describe(:captcha_provider = key, %{env_var: nil, db_value: nil}) do
-    if AppSettings.built_in_default?(key),
-      do: describe(key) <> " " <> provider_default_note(Captcha.default_reason()),
-      else: describe(key)
-  end
+  def describe(:captcha_provider = key, %{source: :default}),
+    do: describe(key) <> " " <> provider_default_note(Captcha.default_reason())
 
   def describe(key, _effective), do: describe(key)
 

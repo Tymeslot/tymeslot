@@ -5,6 +5,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
 
   alias Tymeslot.Infrastructure.Security.Recaptcha
   alias Tymeslot.Security.Captcha
+  alias Tymeslot.Security.Captcha.ProviderDefault
   require Logger
 
   # Sent by `assets/js/hooks/recaptcha_v3_hook.js` in place of a token when the
@@ -17,11 +18,6 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   @spec site_key() :: String.t() | nil
   def site_key do
     System.get_env("RECAPTCHA_SITE_KEY")
-  end
-
-  @spec secret_key() :: String.t() | nil
-  defp secret_key do
-    System.get_env("RECAPTCHA_SECRET_KEY")
   end
 
   @doc """
@@ -61,8 +57,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
 
   @spec signup_active?() :: boolean()
   def signup_active? do
-    Captcha.provider() == :recaptcha and signup_enabled?() and key_present?(site_key()) and
-      key_present?(secret_key())
+    Captcha.provider() == :recaptcha and signup_enabled?() and keys_present?()
   end
 
   @doc """
@@ -107,8 +102,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
 
   @spec booking_active?() :: boolean()
   def booking_active? do
-    Captcha.provider() == :recaptcha and booking_enabled?() and key_present?(site_key()) and
-      key_present?(secret_key())
+    Captcha.provider() == :recaptcha and booking_enabled?() and keys_present?()
   end
 
   @doc """
@@ -299,8 +293,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   defp form_action(:booking), do: booking_action()
   defp form_action(:signup), do: signup_action()
 
-  defp key_present?(value) when is_binary(value), do: String.trim(value) != ""
-  defp key_present?(_value), do: false
+  defp keys_present?, do: ProviderDefault.keys_present?(ProviderDefault.key_env())
 
   # Avoid log spam by emitting at most once per minute per node and form. The
   # timestamp is swapped atomically, so concurrent submissions log it once.

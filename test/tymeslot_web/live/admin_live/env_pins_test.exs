@@ -122,6 +122,17 @@ defmodule TymeslotWeb.AdminLive.EnvPinsTest do
     refute has_element?(lv, "#admin-setting-captcha_provider-reset")
   end
 
+  test "a stale choice on a pinned key is refused with the reason", %{conn: conn} do
+    pin_setting(:captcha_provider, "CAPTCHA_PROVIDER")
+
+    {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+    html = render_click(lv, "set_choice", %{"key" => "captcha_provider", "choice" => "altcha"})
+
+    assert html =~ "Set by the CAPTCHA_PROVIDER environment variable"
+    assert %{captcha_provider: nil} = AppSettings.get!()
+  end
+
   test "an unpinned choice control is live", %{conn: conn} do
     {:ok, lv, _html} = live(conn, ~p"/admin/settings")
 

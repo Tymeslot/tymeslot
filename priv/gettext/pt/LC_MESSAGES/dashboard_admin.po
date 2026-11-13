@@ -697,3 +697,8 @@ msgstr "Usar o padrão"
 #, elixir-autogen, elixir-format
 msgid "Which check protects the forms switched on below. ALTCHA runs a short proof-of-work in the visitor's browser and contacts no third party. reCAPTCHA needs RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY and loads Google's script."
 msgstr "Qual verificação protege os formulários ativados abaixo. O ALTCHA executa uma breve prova de trabalho no navegador do visitante e não contata terceiros. O reCAPTCHA precisa de RECAPTCHA_SITE_KEY e RECAPTCHA_SECRET_KEY e carrega o script do Google."
+
+#: lib/tymeslot_web/live/admin_live/components/settings.ex
+#, elixir-autogen, elixir-format
+msgid "Use the default for %{name}"
+msgstr "Usar o padrão de %{name}"

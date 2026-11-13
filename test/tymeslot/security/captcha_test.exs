@@ -2,6 +2,7 @@ defmodule Tymeslot.Security.CaptchaTest do
   use Tymeslot.DataCase, async: false
 
   import Mox
+  import Tymeslot.Test.RecaptchaKeys
 
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Security.Captcha
@@ -16,8 +17,7 @@ defmodule Tymeslot.Security.CaptchaTest do
   setup do
     old_captcha = Application.get_env(:tymeslot, :captcha, [])
     old_client = Application.get_env(:tymeslot, :http_client_module)
-    old_site = System.get_env("RECAPTCHA_SITE_KEY")
-    old_secret = System.get_env("RECAPTCHA_SECRET_KEY")
+    preserve_recaptcha_keys()
 
     on_exit(fn ->
       Application.put_env(:tymeslot, :captcha, old_captcha)
@@ -25,9 +25,6 @@ defmodule Tymeslot.Security.CaptchaTest do
       if old_client,
         do: Application.put_env(:tymeslot, :http_client_module, old_client),
         else: Application.delete_env(:tymeslot, :http_client_module)
-
-      restore_env("RECAPTCHA_SITE_KEY", old_site)
-      restore_env("RECAPTCHA_SECRET_KEY", old_secret)
     end)
 
     :ok
@@ -35,13 +32,9 @@ defmodule Tymeslot.Security.CaptchaTest do
 
   defp configure(opts), do: Application.put_env(:tymeslot, :captcha, opts)
 
-  defp restore_env(name, nil), do: System.delete_env(name)
-  defp restore_env(name, value), do: System.put_env(name, value)
-
   defp with_recaptcha_keys do
     Application.put_env(:tymeslot, :http_client_module, HTTPClientMock)
-    System.put_env("RECAPTCHA_SITE_KEY", "site")
-    System.put_env("RECAPTCHA_SECRET_KEY", "secret")
+    put_recaptcha_keys("site", "secret")
   end
 
   test "provider none: verify is :ok without reading any token" do
@@ -154,8 +147,7 @@ defmodule Tymeslot.Security.CaptchaTest do
 
     test "recaptcha with toggles on but no keys is :ok" do
       configure(provider: "recaptcha", signup_enabled: true, booking_enabled: true)
-      System.delete_env("RECAPTCHA_SITE_KEY")
-      System.delete_env("RECAPTCHA_SECRET_KEY")
+      delete_recaptcha_keys()
 
       assert :ok = Captcha.verify(:contact, %{}, %{})
     end
@@ -175,8 +167,7 @@ defmodule Tymeslot.Security.CaptchaTest do
 
     test "recaptcha needs both keys as well as the toggle" do
       configure(provider: "recaptcha", signup_enabled: true, booking_enabled: false)
-      System.delete_env("RECAPTCHA_SITE_KEY")
-      System.delete_env("RECAPTCHA_SECRET_KEY")
+      delete_recaptcha_keys()
       refute Captcha.active?(:signup)
 
       with_recaptcha_keys()

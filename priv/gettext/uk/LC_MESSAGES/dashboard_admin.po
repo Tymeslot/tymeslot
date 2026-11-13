@@ -697,3 +697,8 @@ msgstr "Скинути до типового"
 #, elixir-autogen, elixir-format
 msgid "Which check protects the forms switched on below. ALTCHA runs a short proof-of-work in the visitor's browser and contacts no third party. reCAPTCHA needs RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY and loads Google's script."
 msgstr "Яка перевірка захищає форми, увімкнені нижче. ALTCHA виконує коротку перевірку обчисленням (proof-of-work) у браузері відвідувача й не звертається до третіх сторін. reCAPTCHA потребує RECAPTCHA_SITE_KEY і RECAPTCHA_SECRET_KEY та завантажує скрипт Google."
+
+#: lib/tymeslot_web/live/admin_live/components/settings.ex
+#, elixir-autogen, elixir-format
+msgid "Use the default for %{name}"
+msgstr "Скинути до типового: %{name}"

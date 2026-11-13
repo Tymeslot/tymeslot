@@ -200,6 +200,15 @@ window.addEventListener("phx:ts:setting-saved", (e) => {
   }, 1200);
 });
 
+// "Use default" on an admin choice row removes itself once the override is
+// cleared. Keyboard focus moves to the option now chosen instead of being
+// dropped on the page.
+window.addEventListener("phx:ts:focus-chosen", (e) => {
+  const group = document.getElementById(e.detail.id);
+  const chosen = group && group.querySelector('[aria-pressed="true"]');
+  if (chosen) chosen.focus();
+});
+
 window.addEventListener("phx:copy-to-clipboard", (e) => {
   const text = e.detail.text;
   if (navigator.clipboard) {

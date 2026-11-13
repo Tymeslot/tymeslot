@@ -697,3 +697,8 @@ msgstr "Revenir au défaut"
 #, elixir-autogen, elixir-format
 msgid "Which check protects the forms switched on below. ALTCHA runs a short proof-of-work in the visitor's browser and contacts no third party. reCAPTCHA needs RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY and loads Google's script."
 msgstr "La vérification qui protège les formulaires activés ci-dessous. ALTCHA fait effectuer une courte preuve de travail par le navigateur du visiteur et ne contacte aucun tiers. reCAPTCHA nécessite RECAPTCHA_SITE_KEY et RECAPTCHA_SECRET_KEY et charge le script de Google."
+
+#: lib/tymeslot_web/live/admin_live/components/settings.ex
+#, elixir-autogen, elixir-format
+msgid "Use the default for %{name}"
+msgstr "Revenir au défaut pour %{name}"

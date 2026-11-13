@@ -13,6 +13,7 @@ defmodule Tymeslot.AppSettingsEnvHelpers do
   import ExUnit.Callbacks, only: [on_exit: 1]
 
   alias Tymeslot.AppSettings
+  alias Tymeslot.AppSettings.Env
 
   @doc """
   ExUnit `setup` callback that snapshots and restores the AppSettings-related
@@ -121,16 +122,7 @@ defmodule Tymeslot.AppSettingsEnvHelpers do
   """
   @spec without_config_baseline(atom()) :: :ok
   def without_config_baseline(key) do
-    # The term `Tymeslot.AppSettings.Env` keeps its snapshot under.
-    term = {Tymeslot.AppSettings.Env, :baseline, key}
-    original = :persistent_term.get(term, :not_captured)
-    :persistent_term.put(term, :error)
-
-    on_exit(fn ->
-      case original do
-        :not_captured -> :persistent_term.erase(term)
-        value -> :persistent_term.put(term, value)
-      end
-    end)
+    original = Env.put_baseline(key, :error)
+    on_exit(fn -> Env.put_baseline(key, original) end)
   end
 end
