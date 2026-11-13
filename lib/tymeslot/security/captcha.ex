@@ -15,6 +15,7 @@ defmodule Tymeslot.Security.Captcha do
   alias Tymeslot.AppSettings
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Security.Captcha.Altcha
+  alias Tymeslot.Security.Captcha.ProviderDefault
   alias Tymeslot.Security.SecurityLogger
 
   @type provider :: :none | :recaptcha | :altcha
@@ -47,6 +48,17 @@ defmodule Tymeslot.Security.Captcha do
       :altcha -> toggle_on?(form)
     end
   end
+
+  @doc """
+  Why the provider defaults to what it does when nothing sets it:
+  `:recaptcha_keys_present` or `:no_recaptcha_keys`.
+  """
+  @spec default_reason() :: :recaptcha_keys_present | :no_recaptcha_keys
+  def default_reason, do: ProviderDefault.reason(ProviderDefault.key_env())
+
+  @doc "Whether both reCAPTCHA keys are set in the environment."
+  @spec recaptcha_keys_present?() :: boolean()
+  def recaptcha_keys_present?, do: default_reason() == :recaptcha_keys_present
 
   @doc "Whether the signup or the booking check runs."
   @spec any_active?() :: boolean()

@@ -165,11 +165,6 @@ msgstr "admin@example.com"
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
-msgid "reCAPTCHA"
-msgstr "reCAPTCHA"
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
 msgid "Analytics"
 msgstr "Análises"
 
@@ -242,16 +237,6 @@ msgstr "Não é possível desativar a autenticação por senha enquanto pelo men
 #, elixir-autogen, elixir-format
 msgid "Collect privacy-friendly analytics for booking pages on this instance: page views, traffic source (UTM/referrer), and conversion. Counts unique visitors with a daily-rotating, cookieless fingerprint - no raw IP is stored. Off by default; review your privacy policy before enabling."
 msgstr "Coleta análises que respeitam a privacidade nas páginas de agendamento desta instância: visualizações, origem do tráfego (UTM/referenciador) e conversão. Conta visitantes únicos com um identificador sem cookies, renovado diariamente; o endereço IP em si nunca é armazenado. Desativado por padrão; revise sua política de privacidade antes de ativar."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "Require a passing reCAPTCHA v3 score on the public booking form. Requires RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY to be set in the environment - when keys are missing the toggle is honoured but verification is silently skipped."
-msgstr "Exige uma pontuação aprovada do reCAPTCHA v3 no formulário público de agendamento. Exige RECAPTCHA_SITE_KEY e RECAPTCHA_SECRET_KEY definidos no ambiente. Se as chaves estiverem ausentes, a opção é respeitada, mas a verificação é ignorada sem aviso."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "Require a passing reCAPTCHA v3 score on the public signup form. Requires RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY to be set in the environment - when keys are missing the toggle is honoured but verification is silently skipped."
-msgstr "Exige uma pontuação aprovada do reCAPTCHA v3 no formulário público de cadastro. Exige RECAPTCHA_SITE_KEY e RECAPTCHA_SECRET_KEY definidos no ambiente. Se as chaves estiverem ausentes, a opção é respeitada, mas a verificação é ignorada sem aviso."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -632,3 +617,83 @@ msgstr "Proteção contra bots no cadastro desativada."
 #, elixir-autogen, elixir-format
 msgid "Bot protection on signup turned on."
 msgstr "Proteção contra bots no cadastro ativada."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "ALTCHA difficulty"
+msgstr "Dificuldade do ALTCHA"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Ask visitors to pass the bot check chosen above before a public booking form is accepted."
+msgstr "Exige que os visitantes passem na verificação contra bots escolhida acima antes de um formulário de agendamento público ser aceito."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Ask visitors to pass the bot check chosen above before the public signup form is accepted."
+msgstr "Exige que os visitantes passem na verificação contra bots escolhida acima antes de o formulário de cadastro público ser aceito."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot check"
+msgstr "Verificação contra bots"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection"
+msgstr "Proteção contra bots"
+
+#: lib/tymeslot_web/live/admin_live.ex
+#, elixir-autogen, elixir-format
+msgid "Choose one of the options shown."
+msgstr "Escolha uma das opções exibidas."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Default: ALTCHA, because no reCAPTCHA keys are set."
+msgstr "Padrão: ALTCHA, porque nenhuma chave do reCAPTCHA está definida."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Default: reCAPTCHA, because reCAPTCHA keys are set."
+msgstr "Padrão: reCAPTCHA, porque as chaves do reCAPTCHA estão definidas."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "High"
+msgstr "Alta"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer on slow phones."
+msgstr "Quanto trabalho o navegador do visitante faz antes de um formulário ser enviado. Um nível mais alto barra mais envios automatizados, mas demora mais em celulares lentos."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Low"
+msgstr "Baixa"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Off"
+msgstr "Desligada"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "RECAPTCHA_SITE_KEY or RECAPTCHA_SECRET_KEY is not set, so no reCAPTCHA check runs and every form is accepted without one. Set both keys, or choose ALTCHA."
+msgstr "RECAPTCHA_SITE_KEY ou RECAPTCHA_SECRET_KEY não está definida, então nenhuma verificação do reCAPTCHA é feita e todo formulário é aceito sem ela. Defina as duas chaves ou escolha ALTCHA."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Standard"
+msgstr "Padrão"
+
+#: lib/tymeslot_web/live/admin_live/components/settings.ex
+#, elixir-autogen, elixir-format
+msgid "Use default"
+msgstr "Usar o padrão"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Which check protects the forms switched on below. ALTCHA runs a short proof-of-work in the visitor's browser and contacts no third party. reCAPTCHA needs RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY and loads Google's script."
+msgstr "Qual verificação protege os formulários ativados abaixo. O ALTCHA executa uma breve prova de trabalho no navegador do visitante e não contata terceiros. O reCAPTCHA precisa de RECAPTCHA_SITE_KEY e RECAPTCHA_SECRET_KEY e carrega o script do Google."

@@ -18,9 +18,10 @@ defmodule TymeslotWeb.AdminLive.Components.SettingRow do
   attr :key, :atom, required: true
   attr :muted, :boolean, default: false
   attr :pinned_by, :string, default: nil
+  attr :warning, :string, default: nil
 
-  # The pinned note sits outside the muted wrapper so it stays legible on a
-  # pinned setting whose value is off.
+  # The warning and the pinned note sit outside the muted wrapper so they
+  # stay legible on a setting whose value is off.
   @spec row_header(map()) :: Phoenix.LiveView.Rendered.t()
   def row_header(assigns) do
     ~H"""
@@ -37,6 +38,14 @@ defmodule TymeslotWeb.AdminLive.Components.SettingRow do
           value={Formatters.recommended(@key)}
         />
       </div>
+      <p
+        :if={@warning}
+        id={"setting-warning-#{@key}"}
+        class="mt-3 flex items-start gap-1.5 text-token-xs font-bold text-amber-700"
+      >
+        <.icon name="hero-exclamation-triangle-mini" class="w-4 h-4 mt-px shrink-0 text-amber-500" />
+        <span>{@warning}</span>
+      </p>
       <p
         :if={@pinned_by}
         id={"setting-pinned-#{@key}"}

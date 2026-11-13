@@ -44,18 +44,19 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
           updated_at: DateTime.t() | nil
         }
 
+  # The admin settings page lists each section's rows in this order.
   @editable_fields [
     :registration_enabled,
     :password_auth_enabled,
     :google_auth_enabled,
     :github_auth_enabled,
     :oauth_auth_enabled,
+    :captcha_provider,
     :captcha_signup_enabled,
     :captcha_booking_enabled,
+    :altcha_difficulty,
     :recaptcha_signup_min_score,
     :recaptcha_booking_min_score,
-    :captcha_provider,
-    :altcha_difficulty,
     :admin_alerts_enabled,
     :admin_alert_email,
     :meeting_payments_enabled,

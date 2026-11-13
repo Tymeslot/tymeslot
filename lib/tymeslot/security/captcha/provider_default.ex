@@ -9,6 +9,18 @@ defmodule Tymeslot.Security.Captcha.ProviderDefault do
 
   @type env :: %{optional(String.t()) => String.t()}
 
+  @key_vars ["RECAPTCHA_SITE_KEY", "RECAPTCHA_SECRET_KEY"]
+
+  @doc """
+  The reCAPTCHA key variables from the process environment, for
+  `compute/1` and `reason/1`. Only those two, so the whole environment is not
+  copied on every lookup.
+  """
+  @spec key_env() :: env()
+  def key_env do
+    for name <- @key_vars, value = System.get_env(name), into: %{}, do: {name, value}
+  end
+
   @doc "The default provider for `env`: `recaptcha` or `altcha`."
   @spec compute(env()) :: String.t()
   def compute(env) do
@@ -21,7 +33,7 @@ defmodule Tymeslot.Security.Captcha.ProviderDefault do
   @doc "Why `compute/1` chose what it did, for the admin panel to explain."
   @spec reason(map()) :: :recaptcha_keys_present | :no_recaptcha_keys
   def reason(env) do
-    if present?(env, "RECAPTCHA_SITE_KEY") and present?(env, "RECAPTCHA_SECRET_KEY"),
+    if Enum.all?(@key_vars, &present?(env, &1)),
       do: :recaptcha_keys_present,
       else: :no_recaptcha_keys
   end

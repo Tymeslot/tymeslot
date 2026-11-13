@@ -8,7 +8,10 @@ defmodule TymeslotWeb.AdminLive.Formatters do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppSettings
+  alias Tymeslot.AppSettings.Choices
   alias Tymeslot.Locales
+  alias Tymeslot.Security.Captcha
 
   @doc "Human-readable label for an `AppSettings` key."
   @spec humanise(atom()) :: String.t()
@@ -17,6 +20,9 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def humanise(:google_auth_enabled), do: dgettext("dashboard_admin", "Google login")
   def humanise(:github_auth_enabled), do: dgettext("dashboard_admin", "GitHub login")
   def humanise(:oauth_auth_enabled), do: dgettext("dashboard_admin", "Generic OIDC login")
+
+  def humanise(:captcha_provider), do: dgettext("dashboard_admin", "Bot check")
+  def humanise(:altcha_difficulty), do: dgettext("dashboard_admin", "ALTCHA difficulty")
 
   def humanise(:captcha_signup_enabled),
     do: dgettext("dashboard_admin", "Bot protection on signup")
@@ -156,17 +162,36 @@ defmodule TymeslotWeb.AdminLive.Formatters do
     )
   end
 
+  def describe(:captcha_provider) do
+    base =
+      dgettext(
+        "dashboard_admin",
+        "Which check protects the forms switched on below. ALTCHA runs a short proof-of-work in the visitor's browser and contacts no third party. reCAPTCHA needs RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY and loads Google's script."
+      )
+
+    if AppSettings.built_in_default?(:captcha_provider),
+      do: base <> " " <> provider_default_note(Captcha.default_reason()),
+      else: base
+  end
+
+  def describe(:altcha_difficulty) do
+    dgettext(
+      "dashboard_admin",
+      "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer on slow phones."
+    )
+  end
+
   def describe(:captcha_signup_enabled) do
     dgettext(
       "dashboard_admin",
-      "Require a passing reCAPTCHA v3 score on the public signup form. Requires RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY to be set in the environment - when keys are missing the toggle is honoured but verification is silently skipped."
+      "Ask visitors to pass the bot check chosen above before the public signup form is accepted."
     )
   end
 
   def describe(:captcha_booking_enabled) do
     dgettext(
       "dashboard_admin",
-      "Require a passing reCAPTCHA v3 score on the public booking form. Requires RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY to be set in the environment - when keys are missing the toggle is honoured but verification is silently skipped."
+      "Ask visitors to pass the bot check chosen above before a public booking form is accepted."
     )
   end
 
@@ -251,6 +276,48 @@ defmodule TymeslotWeb.AdminLive.Formatters do
 
   def describe(_other), do: ""
 
+  defp provider_default_note(:recaptcha_keys_present),
+    do: dgettext("dashboard_admin", "Default: reCAPTCHA, because reCAPTCHA keys are set.")
+
+  defp provider_default_note(:no_recaptcha_keys),
+    do: dgettext("dashboard_admin", "Default: ALTCHA, because no reCAPTCHA keys are set.")
+
+  @doc """
+  A warning about the setting's current value, shown beneath its description,
+  or `nil` when there is nothing to warn about. Takes the setting's entry from
+  `AppSettings.effective_values/0`.
+  """
+  @spec warning(atom(), map()) :: String.t() | nil
+  def warning(:captcha_provider, %{value: "recaptcha"}) do
+    if Captcha.recaptcha_keys_present?(),
+      do: nil,
+      else:
+        dgettext(
+          "dashboard_admin",
+          "RECAPTCHA_SITE_KEY or RECAPTCHA_SECRET_KEY is not set, so no reCAPTCHA check runs and every form is accepted without one. Set both keys, or choose ALTCHA."
+        )
+  end
+
+  def warning(_key, _effective), do: nil
+
+  @doc """
+  The options of a `:choice` setting, as `{value, label}` pairs in the order
+  the control shows them. The values are the ones the setting accepts.
+  """
+  @spec choices(atom()) :: [{String.t(), String.t()}]
+  def choices(:captcha_provider),
+    do: Enum.map(Choices.captcha_providers(), &{&1, choice_label(:captcha_provider, &1)})
+
+  def choices(:altcha_difficulty),
+    do: Enum.map(Choices.altcha_difficulties(), &{&1, choice_label(:altcha_difficulty, &1)})
+
+  defp choice_label(:captcha_provider, "none"), do: dgettext("dashboard_admin", "Off")
+  defp choice_label(:captcha_provider, "recaptcha"), do: "reCAPTCHA"
+  defp choice_label(:captcha_provider, "altcha"), do: "ALTCHA"
+  defp choice_label(:altcha_difficulty, "low"), do: dgettext("dashboard_admin", "Low")
+  defp choice_label(:altcha_difficulty, "standard"), do: dgettext("dashboard_admin", "Standard")
+  defp choice_label(:altcha_difficulty, "high"), do: dgettext("dashboard_admin", "High")
+
   @doc """
   The recommended value for a setting, or `nil` if there is no recommendation.
   Rendered as a separate chip beneath the description.
@@ -300,9 +367,8 @@ defmodule TymeslotWeb.AdminLive.Formatters do
     * `:logo` — image upload with a preview and a remove action.
     * `:locale` — select over the supported languages, with a blank option
       meaning "no override".
-    * `:choice` — one of a short list of strings (bot-protection provider and
-      difficulty). The generic settings page has no control for it; the
-      bot-protection panel renders these.
+    * `:choice` — one of a short list of strings (`choices/1`), as a
+      segmented control.
   """
   @spec kind(atom()) :: :boolean | :score | :email | :colour | :text | :logo | :locale | :choice
   def kind(:recaptcha_signup_min_score), do: :score
@@ -319,11 +385,10 @@ defmodule TymeslotWeb.AdminLive.Formatters do
 
   @doc """
   Section heading a setting row belongs under. Used to group the settings
-  page into Authentication / reCAPTCHA / Admin alerts blocks.
+  page into Authentication / Bot protection / Admin alerts blocks.
   """
   @spec section(atom()) ::
           :authentication
-          | :recaptcha
           | :bot_protection
           | :payments
           | :analytics
@@ -335,14 +400,12 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def section(:google_auth_enabled), do: :authentication
   def section(:github_auth_enabled), do: :authentication
   def section(:oauth_auth_enabled), do: :authentication
-  def section(:captcha_signup_enabled), do: :recaptcha
-  def section(:captcha_booking_enabled), do: :recaptcha
-  def section(:recaptcha_signup_min_score), do: :recaptcha
-  def section(:recaptcha_booking_min_score), do: :recaptcha
-  # Not in any tab yet, so the generic settings page does not render these two
-  # (it has no control for a choice); the bot-protection panel places them.
   def section(:captcha_provider), do: :bot_protection
+  def section(:captcha_signup_enabled), do: :bot_protection
+  def section(:captcha_booking_enabled), do: :bot_protection
   def section(:altcha_difficulty), do: :bot_protection
+  def section(:recaptcha_signup_min_score), do: :bot_protection
+  def section(:recaptcha_booking_min_score), do: :bot_protection
   def section(:meeting_payments_enabled), do: :payments
   def section(:booking_analytics_enabled), do: :analytics
   def section(:admin_alerts_enabled), do: :admin_alerts
@@ -356,7 +419,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   @doc "Human-readable label for a section."
   @spec section_label(atom()) :: String.t()
   def section_label(:authentication), do: dgettext("dashboard_admin", "Authentication")
-  def section_label(:recaptcha), do: dgettext("dashboard_admin", "reCAPTCHA")
+  def section_label(:bot_protection), do: dgettext("dashboard_admin", "Bot protection")
   def section_label(:payments), do: dgettext("dashboard_admin", "Payments")
   def section_label(:analytics), do: dgettext("dashboard_admin", "Analytics")
   def section_label(:admin_alerts), do: dgettext("dashboard_admin", "Admin alerts")
@@ -364,15 +427,25 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def section_label(:localisation), do: dgettext("dashboard_admin", "Localisation")
 
   @doc """
-  When a setting is only meaningful while another setting is enabled, this
-  returns the parent setting key — otherwise `nil`. The UI greys out and
-  disables the dependent control when the parent's effective value is `false`.
+  When a setting is only meaningful while another setting holds certain
+  values, this returns `{parent_key, live_values}`, otherwise `nil`. The UI
+  mutes and disables the dependent control while the parent's effective value
+  is not one of `live_values`.
 
-  Example: `admin_alert_email` is meaningless while `admin_alerts_enabled`
-  is off, so the recipient input is disabled until alerts are turned on.
+  Examples: `admin_alert_email` is meaningless while `admin_alerts_enabled` is
+  off, and `altcha_difficulty` while the bot check is anything but ALTCHA.
   """
-  @spec depends_on(atom()) :: atom() | nil
-  def depends_on(:admin_alert_email), do: :admin_alerts_enabled
+  @spec depends_on(atom()) :: {atom(), [term(), ...]} | nil
+  def depends_on(:admin_alert_email), do: {:admin_alerts_enabled, [true]}
+
+  def depends_on(key) when key in [:captcha_signup_enabled, :captcha_booking_enabled],
+    do: {:captcha_provider, Choices.captcha_providers() -- ["none"]}
+
+  def depends_on(:altcha_difficulty), do: {:captcha_provider, ["altcha"]}
+
+  def depends_on(key) when key in [:recaptcha_signup_min_score, :recaptcha_booking_min_score],
+    do: {:captcha_provider, ["recaptcha"]}
+
   def depends_on(_other), do: nil
 
   @doc """

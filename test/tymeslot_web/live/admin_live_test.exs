@@ -7,12 +7,16 @@ defmodule TymeslotWeb.AdminLiveTest do
   import Phoenix.LiveViewTest
   import Tymeslot.Factory
   import Tymeslot.AuthTestHelpers
+  import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
 
   alias Phoenix.Flash
   alias Tymeslot.Analytics
   alias Tymeslot.AppSettings
   alias Tymeslot.Auth
   alias Tymeslot.Auth.AdminRoles
+  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Helpers.ClientIP
 
   setup do
@@ -236,7 +240,7 @@ defmodule TymeslotWeb.AdminLiveTest do
       assert html =~ "Cannot disable password authentication"
     end
 
-    test "reCAPTCHA toggle descriptions mention the key requirement",
+    test "the bot-protection provider description names the reCAPTCHA keys",
          %{conn: conn} do
       {:ok, _lv, html} = live(conn, ~p"/admin/settings")
 
@@ -416,6 +420,148 @@ defmodule TymeslotWeb.AdminLiveTest do
       # The toggle did not change.
       assert Keyword.get(Application.get_env(:tymeslot, :social_auth), :oauth_enabled) == true
     end
+  end
+
+  describe "bot protection settings" do
+    setup %{conn: conn} do
+      admin = insert(:user, is_admin: true)
+      setup_config(:tymeslot, :captcha, provider: "none")
+      {:ok, conn: log_in_user(conn, admin)}
+    end
+
+    test "choosing ALTCHA in the admin panel switches the booking form",
+         %{conn: conn} = tags do
+      Mox.set_mox_from_context(tags)
+      AvailabilityCache.clear_all()
+
+      Mox.stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user, _from, _to ->
+        {:ok, []}
+      end)
+
+      Mox.stub(Tymeslot.CalendarMock, :get_booking_integration_info, fn _context ->
+        {:error, :no_integration}
+      end)
+
+      {:ok, _settings} = AppSettings.update(%{captcha_booking_enabled: true})
+      %{profile: profile} = seed_booking_account("1", "altcha-switch", "Etc/UTC")
+
+      refute booking_form_html(profile) =~ "altcha-widget"
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+      # A browser sends a button's native `value` (here "") in place of any
+      # `phx-value-value`, which LiveViewTest does not reproduce: the choice
+      # must travel under another name.
+      refute has_element?(lv, "#admin-setting-captcha_provider-altcha[phx-value-value]")
+
+      lv |> element("#admin-setting-captcha_provider-altcha") |> render_click()
+
+      assert AppSettings.get(:captcha_provider) == "altcha"
+      assert booking_form_html(profile) =~ "<altcha-widget"
+    end
+
+    test "the provider row explains a computed default", %{conn: conn} do
+      setup_config(:tymeslot, :captcha, [])
+      without_recaptcha_keys()
+
+      {:ok, lv, html} = live(conn, ~p"/admin/settings")
+
+      assert html =~ "Default: ALTCHA, because no reCAPTCHA keys are set."
+      assert has_element?(lv, ~s|#admin-setting-captcha_provider-altcha[aria-pressed="true"]|)
+    end
+
+    test "a provider set in config names no default", %{conn: conn} do
+      {:ok, _lv, html} = live(conn, ~p"/admin/settings")
+
+      refute html =~ "Default: ALTCHA"
+      refute html =~ "Default: reCAPTCHA"
+    end
+
+    test "difficulty is muted unless the provider is ALTCHA", %{conn: conn} do
+      setup_config(:tymeslot, :captcha, provider: "recaptcha")
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+      assert has_element?(lv, ".opacity-60 h4", "ALTCHA difficulty")
+      assert has_element?(lv, "#admin-setting-altcha_difficulty-high[disabled]")
+      refute has_element?(lv, ".opacity-60 h4", "Signup min score")
+    end
+
+    test "min scores are muted unless the provider is reCAPTCHA", %{conn: conn} do
+      setup_config(:tymeslot, :captcha, provider: "altcha")
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+      assert has_element?(lv, ".opacity-60 h4", "Signup min score")
+      assert has_element?(lv, ".opacity-60 h4", "Booking min score")
+      assert has_element?(lv, "#setting-input-recaptcha_signup_min_score[disabled]")
+      refute has_element?(lv, ".opacity-60 h4", "ALTCHA difficulty")
+    end
+
+    test "the per-form toggles are muted while the provider is off", %{conn: conn} do
+      # Switched on, so only the provider can be what mutes it.
+      {:ok, _settings} = AppSettings.update(%{captcha_booking_enabled: true})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+      assert has_element?(lv, ".opacity-60 h4", "Bot protection on booking forms")
+    end
+
+    test "reCAPTCHA without its keys warns on the provider row", %{conn: conn} do
+      setup_config(:tymeslot, :captcha, provider: "recaptcha")
+      without_recaptcha_keys()
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+      assert has_element?(lv, "#setting-warning-captcha_provider", "RECAPTCHA_SECRET_KEY")
+    end
+
+    test "an invalid choice value is refused", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+      render_click(lv, "set_choice", %{"key" => "captcha_provider", "choice" => "both"})
+
+      assert has_element?(lv, "#setting-error-captcha_provider", "Choose one of the options")
+      assert %{captcha_provider: nil} = AppSettings.get!()
+      assert AppSettings.get(:captcha_provider) == "none"
+    end
+
+    test "a stored choice can be reset to its default", %{conn: conn} do
+      {:ok, _settings} =
+        AppSettings.update(%{captcha_provider: "altcha", altcha_difficulty: "high"})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+      lv |> element("#admin-setting-altcha_difficulty-reset") |> render_click()
+
+      assert %{altcha_difficulty: nil} = AppSettings.get!()
+      refute has_element?(lv, "#admin-setting-altcha_difficulty-reset")
+    end
+
+    test "a choice row at its default offers no reset", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+      refute has_element?(lv, "#admin-setting-altcha_difficulty-reset")
+    end
+  end
+
+  # The booking page as far as the attendee form, where the bot check sits.
+  defp booking_form_html(profile) do
+    {:ok, view, _html} = live(build_conn(), "/#{profile.username}?timezone=Etc/UTC")
+    BookingDriver.book(view, until: :attendee)
+    render(view)
+  end
+
+  # Unsets both reCAPTCHA keys for one test, restoring whatever the shell set.
+  defp without_recaptcha_keys do
+    originals = Map.new(~w(RECAPTCHA_SITE_KEY RECAPTCHA_SECRET_KEY), &{&1, System.get_env(&1)})
+    Enum.each(Map.keys(originals), &System.delete_env/1)
+
+    on_exit(fn ->
+      Enum.each(originals, fn
+        {name, nil} -> System.delete_env(name)
+        {name, value} -> System.put_env(name, value)
+      end)
+    end)
   end
 
   defp promote_button(lv, id) do

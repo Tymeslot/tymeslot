@@ -121,6 +121,13 @@ defmodule TymeslotWeb.AdminLive do
     handle_event("save_setting", %{"key" => key, "value" => locale}, socket)
   end
 
+  # The choice rows' segmented control and "Use default" button, reshaped and
+  # delegated like `set_locale`. Their param is `choice` because a button's
+  # native `value` property would overwrite a `phx-value-value` with "".
+  def handle_event("set_choice", %{"key" => key, "choice" => choice}, socket) do
+    handle_event("save_setting", %{"key" => key, "value" => choice}, socket)
+  end
+
   # The accent picker is preview-only: picking a colour never writes to
   # `AppSettings` directly. It only updates `accent_draft`, which the hex
   # field mirrors, so the hex form's submit remains the single writer for
@@ -319,6 +326,7 @@ defmodule TymeslotWeb.AdminLive do
       :colour -> parse_colour(raw)
       :text -> parse_text(raw)
       :locale -> parse_locale(raw)
+      :choice -> parse_choice(key, raw)
       kind when kind in [:boolean, :logo] -> :invalid
     end
   end
@@ -382,6 +390,18 @@ defmodule TymeslotWeb.AdminLive do
 
   defp parse_locale(_other), do: :invalid
 
+  # Only the listed values, so a hand-crafted submission cannot reach the
+  # changeset. An empty string clears the override (the "Use default" button).
+  defp parse_choice(_key, ""), do: {:ok, nil}
+
+  defp parse_choice(key, value) when is_binary(value) do
+    if Enum.any?(Formatters.choices(key), fn {listed, _label} -> listed == value end),
+      do: {:ok, value},
+      else: :invalid
+  end
+
+  defp parse_choice(_key, _other), do: :invalid
+
   defp parse_text(value) when is_binary(value) do
     case String.trim(value) do
       "" -> {:ok, nil}
@@ -400,6 +420,7 @@ defmodule TymeslotWeb.AdminLive do
           :colour -> dgettext("dashboard_admin", "Enter a hex colour such as #14b8a6.")
           :text -> dgettext("dashboard_admin", "That value is too long.")
           :locale -> dgettext("dashboard_admin", "Choose one of the supported languages.")
+          :choice -> dgettext("dashboard_admin", "Choose one of the options shown.")
           _other -> dgettext("dashboard_admin", "Could not update setting.")
         end
 

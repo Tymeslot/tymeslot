@@ -137,7 +137,7 @@ the commands above.
 
 ## What you can change from the admin UI
 
-The settings page at `/admin` controls sign-up, sign-in methods, reCAPTCHA, admin alerts, meeting payments, booking analytics, email branding and default languages. Twelve of these settings also have an environment variable, and a variable that is set wins over the admin page:
+The settings page at `/admin` controls sign-up, sign-in methods, bot protection, admin alerts, meeting payments, booking analytics, email branding and default languages. Fourteen of these settings also have an environment variable, and a variable that is set wins over the admin page:
 
 | Setting | Environment variable | What it controls |
 |---|---|---|
@@ -146,8 +146,10 @@ The settings page at `/admin` controls sign-up, sign-in methods, reCAPTCHA, admi
 | `google_auth_enabled` | `ENABLE_GOOGLE_AUTH` | Sign-in with Google |
 | `github_auth_enabled` | `ENABLE_GITHUB_AUTH` | Sign-in with GitHub |
 | `oauth_auth_enabled` | `ENABLE_OAUTH_AUTH` | Sign-in with a generic OpenID Connect provider |
+| `captcha_provider` | `CAPTCHA_PROVIDER` | Which bot check runs: `none`, `recaptcha` or `altcha`. `none` switches every check off whatever the two toggles below say. Left unset, it is `recaptcha` when both `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` are set and `altcha` otherwise |
 | `captcha_signup_enabled` | `CAPTCHA_SIGNUP_ENABLED` | Bot protection on the sign-up form (the old `RECAPTCHA_SIGNUP_ENABLED` name still works but is deprecated) |
 | `captcha_booking_enabled` | `CAPTCHA_BOOKING_ENABLED` | Bot protection on the booking form (the old `RECAPTCHA_BOOKING_ENABLED` name still works but is deprecated) |
+| `altcha_difficulty` | `ALTCHA_DIFFICULTY` | How much proof-of-work ALTCHA asks of a visitor's browser: `low`, `standard` (the default) or `high` |
 | `recaptcha_signup_min_score` | `RECAPTCHA_SIGNUP_MIN_SCORE` | Minimum reCAPTCHA score accepted at sign-up |
 | `recaptcha_booking_min_score` | `RECAPTCHA_BOOKING_MIN_SCORE` | Minimum reCAPTCHA score accepted when booking |
 | `admin_alerts_enabled` | `ADMIN_ALERTS_ENABLED` | Whether operational alerts are emailed |
@@ -156,7 +158,7 @@ The settings page at `/admin` controls sign-up, sign-in methods, reCAPTCHA, admi
 
 Each setting takes its value from the first of these layers that provides one:
 
-1. **Environment variable**: the setting's variable from the table above, when it is set to a value it recognises (`true` or `false`; also `1`, `yes`, `0` and `no` for `ADMIN_ALERTS_ENABLED` and `MEETING_PAYMENTS_ENABLED`; a number from 0.0 to 1.0 for the two scores; any non-blank value for `ADMIN_ALERT_EMAIL`). An unrecognised value, such as `REGISTRATION_ENABLED=1`, logs a warning at boot and does not take precedence, so the admin page keeps managing the setting. The admin page shows the setting greyed out and names the variable, and refuses to change it.
+1. **Environment variable**: the setting's variable from the table above, when it is set to a value it recognises (`true` or `false`; also `1`, `yes`, `0` and `no` for `ADMIN_ALERTS_ENABLED` and `MEETING_PAYMENTS_ENABLED`; a number from 0.0 to 1.0 for the two scores; one of the listed values for `CAPTCHA_PROVIDER` and `ALTCHA_DIFFICULTY`; any non-blank value for `ADMIN_ALERT_EMAIL`). An unrecognised value, such as `REGISTRATION_ENABLED=1`, logs a warning at boot and does not take precedence, so the admin page keeps managing the setting. The admin page shows the setting greyed out and names the variable, and refuses to change it.
 2. **Admin page**: the value saved on `/admin`, stored in the database.
 3. **Application config**: what `config.exs` or `runtime.exs` sets on boot, other than from the variable.
 4. **Built-in default**: the value Core falls back to if none of the above is set.

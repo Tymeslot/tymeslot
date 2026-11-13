@@ -413,6 +413,13 @@ defmodule Tymeslot.AppSettings do
   @spec default_for(setting_key()) :: term()
   defdelegate default_for(key), to: Env
 
+  @doc """
+  Whether `key` currently takes its built-in default: no environment pin, no
+  admin override and no config value sets it.
+  """
+  @spec built_in_default?(setting_key()) :: boolean()
+  def built_in_default?(key) when is_atom(key), do: not Env.configured?(key)
+
   defp effective_value(key, db_value) do
     if is_nil(db_value) or Env.pinned?(key), do: Env.read(key), else: db_value
   end

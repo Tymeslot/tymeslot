@@ -52,7 +52,7 @@ defmodule Tymeslot.AppSettings.Env do
   # Computed from the process environment at call time. It is a fallback, not
   # a config value: `read/1` applies it only when no config layer holds one,
   # and `fetch_config/1` (which feeds the baseline) never sees it.
-  def default_for(:captcha_provider), do: ProviderDefault.compute(recaptcha_key_env())
+  def default_for(:captcha_provider), do: ProviderDefault.compute(ProviderDefault.key_env())
   def default_for(:altcha_difficulty), do: "standard"
   def default_for(:admin_alerts_enabled), do: false
   def default_for(:admin_alert_email), do: nil
@@ -90,6 +90,14 @@ defmodule Tymeslot.AppSettings.Env do
         |> Keyword.get_lazy(child, fn -> default_for(key) end)
     end
   end
+
+  @doc """
+  Whether the Application env holds a value for `key`: an env pin, a flushed
+  admin override, or the config files. `false` means `read/1` falls back to
+  `default_for/1`.
+  """
+  @spec configured?(atom()) :: boolean()
+  def configured?(key), do: match?({:ok, _value}, fetch_config(key))
 
   @doc """
   The environment variable that fixes `key`, or `nil` when the admin settings
@@ -234,15 +242,6 @@ defmodule Tymeslot.AppSettings.Env do
   defp config_path(:recaptcha_signup_min_score), do: [:recaptcha, :signup_min_score]
   defp config_path(:recaptcha_booking_min_score), do: [:recaptcha, :booking_min_score]
   defp config_path(key), do: [key]
-
-  # Only the variables `ProviderDefault` reads, so the whole environment is
-  # not copied on every lookup.
-  defp recaptcha_key_env do
-    for name <- ["RECAPTCHA_SITE_KEY", "RECAPTCHA_SECRET_KEY"],
-        value = System.get_env(name),
-        into: %{},
-        do: {name, value}
-  end
 
   defp fetch_config(key) do
     case config_path(key) do
