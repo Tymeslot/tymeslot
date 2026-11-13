@@ -1,7 +1,7 @@
 defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   @moduledoc """
   The bot-check markup of the public forms (booking, poll registration,
-  signup), for whichever provider `Tymeslot.Security.Captcha` runs.
+  signup, and any contact form a deployment adds), for whichever provider `Tymeslot.Security.Captcha` runs.
 
   A form renders `captcha_field/1` inside itself, `captcha_notice/1` where its
   notice belongs, and spreads `captcha_form_attrs/3` on the `<form>`; none of
@@ -31,8 +31,8 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Security.Captcha
 
-  @typedoc "A form with a bot check of its own (`Captcha.form/0`, less `:contact`)."
-  @type form :: :booking | :signup
+  @typedoc "A form with a bot check (`Captcha.form/0`)."
+  @type form :: Captcha.form()
 
   # The widget's own logo and its English "Protected by ALTCHA" footer stay
   # off: neither is translatable, and the label already says what it does.
@@ -45,7 +45,7 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   (`altcha`), as the poll form does. `id_prefix` must be unique on the page:
   the ALTCHA wrapper is `phx-update="ignore"` and needs a stable id.
   """
-  attr :form, :atom, required: true, values: [:booking, :signup]
+  attr :form, :atom, required: true, values: [:booking, :signup, :contact]
   attr :id_prefix, :string, required: true
   attr :param_root, :string, default: nil
 
@@ -111,10 +111,22 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
 
   The booking pages' notice takes each theme's inks, through the
   `--recaptcha-notice-*` tokens (`shared/components/booking-fields.css`).
+
+  A page that words and styles the notice itself passes it as the inner
+  block, which is then rendered in place of the default under reCAPTCHA.
   """
-  attr :form, :atom, required: true, values: [:booking, :signup]
+  attr :form, :atom, required: true, values: [:booking, :signup, :contact]
+  slot :inner_block
 
   @spec captcha_notice(map()) :: Phoenix.LiveView.Rendered.t()
+  def captcha_notice(%{inner_block: [_slot | _rest]} = assigns) do
+    ~H"""
+    <%= if active_provider(@form) == :recaptcha do %>
+      {render_slot(@inner_block)}
+    <% end %>
+    """
+  end
+
   def captcha_notice(%{form: :signup} = assigns) do
     ~H"""
     <div
@@ -166,6 +178,7 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
 
   # Every line the widget can show for a proof-of-work check, in the page's
   # language (the code-challenge strings never appear: the server issues none).
+  # The booking wording also serves polls and contact forms.
   defp altcha_strings(:signup) do
     Jason.encode!(%{
       label: dgettext("auth", "I'm not a robot"),
@@ -178,7 +191,7 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
     })
   end
 
-  defp altcha_strings(_booking_or_poll) do
+  defp altcha_strings(_booking_poll_or_contact) do
     Jason.encode!(%{
       label: dgettext("booking", "I'm not a robot"),
       verifying: dgettext("booking", "Verifying..."),
