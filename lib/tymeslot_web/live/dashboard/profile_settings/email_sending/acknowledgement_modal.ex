@@ -67,7 +67,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.AcknowledgementModa
       </ul>
 
       <:extra>
-        <.info_box variant={:info} class="mb-0 p-4!">
+        <.info_box variant={:info} class="mb-0! p-4!">
           <p class="font-semibold">
             {dgettext("dashboard_email_sending", "Tip: use a dedicated sending login")}
           </p>
