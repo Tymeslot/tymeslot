@@ -22,6 +22,7 @@ defmodule Tymeslot.Security.RetiredLegacyKeyTest do
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Security.CredentialReencryption
   alias Tymeslot.Security.CredentialReencryption.KeyReport
+  alias Tymeslot.Security.EncryptedStorage
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.Webhooks.WebhookSchema
@@ -170,8 +171,9 @@ defmodule Tymeslot.Security.RetiredLegacyKeyTest do
 
   # Every encrypted column of every swept table, raw, as stored.
   defp stored_ciphertexts do
-    for {table, columns} <- CredentialReencryption.covered_tables(), into: %{} do
-      rows = Repo.all(from(r in table, order_by: r.id, select: map(r, ^[:id | columns])))
+    for {table, columns} <- CredentialReencryption.covered_storage(), into: %{} do
+      fields = [:id | Enum.map(columns, &EncryptedStorage.column_name/1)]
+      rows = Repo.all(from(r in table, order_by: r.id, select: map(r, ^fields)))
 
       {table, rows}
     end

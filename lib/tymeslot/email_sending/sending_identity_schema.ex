@@ -15,7 +15,6 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
 
   @type t :: %__MODULE__{}
   @fields [:host, :port, :security, :username, :password, :from_address, :from_name]
-  @credentials [:username_encrypted, :password_encrypted]
   @credential_fields [username: :username_encrypted, password: :password_encrypted]
   @controls ~r/[\x00-\x1f\x7f]/u
 
@@ -112,10 +111,6 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
   def credential_context(user_id, field)
       when is_integer(user_id) and user_id > 0 and field in [:username, :password],
       do: "user_sending_identities:#{field}:#{user_id}"
-
-  @doc "The ciphertext columns included in the credential rotation sweep."
-  @spec encrypted_credential_fields() :: [atom()]
-  def encrypted_credential_fields, do: @credentials
 
   @doc """
   The ciphertext columns as the rotation sweep reads them: each with the row

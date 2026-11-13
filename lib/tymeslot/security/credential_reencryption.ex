@@ -42,9 +42,11 @@ defmodule Tymeslot.Security.CredentialReencryption do
   # The context modules that own at-rest secrets. Each implements
   # `Tymeslot.Security.EncryptedStorage`, so the sweep discovers a domain's
   # table and encrypted columns through its public boundary rather than
-  # reaching into its schema — a domain gaining a new `*_encrypted` field is
-  # picked up automatically as long as its schema's
-  # `encrypted_credential_fields/0` stays authoritative.
+  # reaching into its schema. A domain gaining a new `*_encrypted` field is
+  # picked up automatically as long as its schema's list of encrypted columns
+  # stays authoritative. A column bound to its row is declared as
+  # `{column, {row_fields, context_fun}}`, and the sweep reads those row
+  # fields to open and rewrite each value under its own context.
   @contexts [
     EmailSending,
     Calendar,
@@ -115,14 +117,6 @@ defmodule Tymeslot.Security.CredentialReencryption do
   @spec key_report(keyword()) :: KeyReport.report()
   defdelegate key_report(opts \\ []), to: KeyReport, as: :run
 
-  @doc "The tables and encrypted columns the sweep covers."
-  @spec covered_tables() :: [{String.t(), [atom()]}]
-  def covered_tables do
-    Enum.map(covered_storage(), fn {table, columns} ->
-      {table, Enum.map(columns, &EncryptedStorage.column_name/1)}
-    end)
-  end
-
   @doc """
   The tables and encrypted columns the sweep covers, as each domain declares
   them: a column bound to its row carries how to compute its context.
@@ -132,24 +126,9 @@ defmodule Tymeslot.Security.CredentialReencryption do
     Enum.flat_map(@contexts, &List.wrap(&1.encrypted_storage()))
   end
 
-  @doc """
-  Streams a covered table's rows with the columns and the row fields their
-  contexts need, `batch_size` rows per query.
-  """
-  @spec stream_rows(String.t(), [EncryptedStorage.column()], pos_integer()) :: Enumerable.t()
-  def stream_rows(table, columns, batch_size) do
-    fields =
-      Enum.uniq(
-        Enum.map(columns, &EncryptedStorage.column_name/1) ++
-          EncryptedStorage.row_fields(columns)
-      )
-
-    Queries.stream_rows(table, fields, batch_size)
-  end
-
   defp sweep_table(table, columns, batch_size) do
     table
-    |> stream_rows(columns, batch_size)
+    |> Queries.stream_rows(EncryptedStorage.select_fields(columns), batch_size)
     |> Enum.reduce(empty_stats(), &sweep_row(table, columns, &1, &2))
   end
 

@@ -184,7 +184,7 @@ defmodule Tymeslot.Security.CredentialReencryptionTest do
     end
   end
 
-  describe "covered_tables/0" do
+  describe "covered_storage/0" do
     # Derived from the compiled application rather than kept by hand, so a new
     # schema, context or encrypted column is checked the moment it exists.
     # `:application.get_key/2` lists every module, loaded or not, which is
@@ -197,9 +197,9 @@ defmodule Tymeslot.Security.CredentialReencryptionTest do
 
       covered =
         MapSet.new(
-          for {table, columns} <- CredentialReencryption.covered_tables(),
+          for {table, columns} <- CredentialReencryption.covered_storage(),
               column <- columns,
-              do: {table, column}
+              do: {table, EncryptedStorage.column_name(column)}
         )
 
       assert MapSet.size(expected) > 0
@@ -227,20 +227,30 @@ defmodule Tymeslot.Security.CredentialReencryptionTest do
       # A new `*_encrypted` field added to a schema but never added to
       # `encrypted_credential_fields/0` would silently strand that column on
       # the legacy key forever — the sweep only ever sees the declared list.
+      # A schema binding its columns to their row declares them through
+      # `encrypted_storage_columns/0` instead, and is held to the same rule.
       schemas = Enum.filter(modules, &function_exported?(&1, :encrypted_credential_fields, 0))
+      bound = Enum.filter(modules, &function_exported?(&1, :encrypted_storage_columns, 0))
 
       assert schemas != []
+      assert bound != []
 
-      for schema <- schemas do
+      for schema <- schemas ++ bound do
         actual =
           schema.__schema__(:fields)
           |> Enum.filter(&String.ends_with?(to_string(&1), "_encrypted"))
           |> Enum.sort()
 
-        assert actual == Enum.sort(schema.encrypted_credential_fields()),
-               "expected #{inspect(schema)}.encrypted_credential_fields/0 to match its *_encrypted fields"
+        assert actual == Enum.sort(declared_columns(schema)),
+               "expected #{inspect(schema)}'s declared columns to match its *_encrypted fields"
       end
     end
+  end
+
+  defp declared_columns(schema) do
+    if function_exported?(schema, :encrypted_storage_columns, 0),
+      do: Enum.map(schema.encrypted_storage_columns(), &EncryptedStorage.column_name/1),
+      else: schema.encrypted_credential_fields()
   end
 
   # `{table, column}` for every column a schema encrypts: a field typed

@@ -81,6 +81,28 @@ defmodule Tymeslot.Security.CredentialReencryptionRotationTest do
              %{username_encrypted: %{2 => 1}, password_encrypted: %{2 => 1}}
   end
 
+  test "the key report counts bound credentials under a dropped key by that key's id" do
+    user = insert(:user)
+
+    EmailSendingTestHelpers.saved_smtp_settings(user, %{
+      "host" => "smtp.example.com",
+      "username" => "smtp-login",
+      "password" => "smtp-secret",
+      "from_address" => "bookings@example.com",
+      "from_name" => "Bookings"
+    })
+
+    # Key 1 wrote both values; the operator drops it before any sweep.
+    put_keys(data_encryption_keys: "2:#{@key_2}")
+
+    report = CredentialReencryption.key_report()
+
+    assert report.tables["user_sending_identities"] ==
+             %{username_encrypted: %{1 => 1}, password_encrypted: %{1 => 1}}
+
+    assert report.missing_keys[1]["user_sending_identities.password_encrypted"] == 1
+  end
+
   test "an OAuth flow started before a rotation completes after the old key is removed" do
     user = insert(:user)
     {:ok, %{nonce: nonce, code_challenge: challenge}} = PendingFlow.start(user.id, :google)

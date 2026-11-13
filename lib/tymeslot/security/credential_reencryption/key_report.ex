@@ -19,6 +19,7 @@ defmodule Tymeslot.Security.CredentialReencryption.KeyReport do
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Security.CredentialReencryption
+  alias Tymeslot.Security.CredentialReencryptionQueries, as: Queries
   alias Tymeslot.Security.EncryptedStorage
   alias Tymeslot.Security.Encryption
 
@@ -102,7 +103,7 @@ defmodule Tymeslot.Security.CredentialReencryption.KeyReport do
     empty = Map.new(columns, &{EncryptedStorage.column_name(&1), %{}})
 
     table
-    |> CredentialReencryption.stream_rows(columns, batch_size)
+    |> Queries.stream_rows(EncryptedStorage.select_fields(columns), batch_size)
     |> Enum.reduce(empty, fn row, acc ->
       Enum.reduce(columns, acc, fn spec, acc ->
         column = EncryptedStorage.column_name(spec)
