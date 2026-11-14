@@ -122,10 +122,12 @@ defmodule TymeslotWeb.Live.Themes.ThemeBookingStepParityTest do
 
       assert has_element?(view, "form#booking-form input[name='booking[website]']")
       assert has_element?(view, "form#booking-form[phx-hook='RecaptchaV3']")
+
       assert has_element?(
                view,
                "input[name='booking[g-recaptcha-response]'][form='booking-form']"
              )
+
       assert has_element?(view, ".recaptcha-notice")
     end
   end
