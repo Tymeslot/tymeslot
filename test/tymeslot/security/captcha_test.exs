@@ -72,10 +72,6 @@ defmodule Tymeslot.Security.CaptchaTest do
 
       assert :ok = Captcha.verify(:booking, %{"altcha" => ""}, %{})
     end
-
-    test "field_name is altcha" do
-      assert Captcha.field_name() == "altcha"
-    end
   end
 
   describe "recaptcha" do
@@ -116,10 +112,6 @@ defmodule Tymeslot.Security.CaptchaTest do
 
     test "a missing token is :captcha_unavailable" do
       assert {:error, :captcha_unavailable} = Captcha.verify(:booking, %{}, %{})
-    end
-
-    test "field_name is the reCAPTCHA field" do
-      assert Captcha.field_name() == "g-recaptcha-response"
     end
   end
 
@@ -181,7 +173,6 @@ defmodule Tymeslot.Security.CaptchaTest do
       with_recaptcha_keys()
 
       refute Captcha.loads_google?()
-      assert Captcha.any_active?()
     end
 
     test "loads_google? is true under recaptcha with a toggle and keys" do
@@ -195,7 +186,7 @@ defmodule Tymeslot.Security.CaptchaTest do
       with_recaptcha_keys()
 
       configure(provider: "recaptcha", signup_enabled: false, booking_enabled: false)
-      refute Captcha.any_active?()
+      refute Captcha.active?(:booking) or Captcha.active?(:signup)
       refute Captcha.loads_google?()
 
       configure(provider: "recaptcha", signup_enabled: false, booking_enabled: true)

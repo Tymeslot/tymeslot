@@ -97,22 +97,9 @@ defmodule Tymeslot.Security.Captcha do
   @spec booking_enabled?() :: boolean()
   def booking_enabled?, do: toggle(:booking_enabled)
 
-  @doc "Whether the signup or the booking check runs."
-  @spec any_active?() :: boolean()
-  def any_active?, do: active?(:signup) or active?(:booking)
-
   @doc "Whether pages must allow Google's origins (reCAPTCHA is in use)."
   @spec loads_google?() :: boolean()
   def loads_google?, do: provider() == :recaptcha and any_active?()
-
-  @doc "Name of the form field that carries the provider's token."
-  @spec field_name() :: String.t()
-  def field_name do
-    case provider() do
-      :altcha -> @altcha_field
-      _recaptcha_or_none -> @recaptcha_field
-    end
-  end
 
   @doc """
   Verifies the token in `params` for `form`.
@@ -186,6 +173,8 @@ defmodule Tymeslot.Security.Captcha do
         {:error, if(reason == :missing, do: :captcha_unavailable, else: :captcha_failed)}
     end
   end
+
+  defp any_active?, do: active?(:signup) or active?(:booking)
 
   defp toggle_on?(:signup), do: signup_enabled?()
   defp toggle_on?(:booking), do: booking_enabled?()
