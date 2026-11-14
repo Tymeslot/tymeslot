@@ -62,6 +62,11 @@ defmodule Tymeslot.Security.CaptchaTest do
       assert {:error, :captcha_unavailable} = Captcha.verify(:booking, %{}, %{})
     end
 
+    test "the widget's unreachable marker is :captcha_failed, so the visitor is asked to retry" do
+      params = %{"altcha" => "ALTCHA_CHALLENGE_UNREACHABLE"}
+      assert {:error, :captcha_failed} = Captcha.verify(:booking, params, %{})
+    end
+
     test "a tampered payload is :captcha_failed" do
       params = %{"altcha" => AltchaHelpers.payload_with(tamper_signature: true)}
       assert {:error, :captcha_failed} = Captcha.verify(:booking, params, %{})

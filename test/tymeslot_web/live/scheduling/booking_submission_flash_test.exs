@@ -355,6 +355,18 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       assert Repo.aggregate(MeetingSchema, :count, :id) == 0
     end
 
+    # The hook posts this marker when the widget could not fetch a challenge
+    # (a refused or failed /altcha/challenge): the visitor is asked to try
+    # again, not told their browser blocked the check.
+    test "a widget that could not reach the server is asked to try again", %{view: view} do
+      html =
+        submit_booking(view, "altcha-unreachable@example.com", "ALTCHA_CHALLENGE_UNREACHABLE")
+
+      assert html =~ "Security verification failed. Please try again."
+      refute html =~ "JavaScript"
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+    end
+
     test "a booking that goes through pushes no reset", %{view: view} do
       submit_booking(view, "altcha-booked@example.com", AltchaHelpers.solved_payload())
 

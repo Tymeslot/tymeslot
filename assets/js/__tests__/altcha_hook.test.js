@@ -14,7 +14,7 @@
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import { AltchaHook, resetAltchaScriptForTests } from '../hooks/altcha_hook';
+import { AltchaHook, UNREACHABLE_MARKER, resetAltchaScriptForTests } from '../hooks/altcha_hook';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -259,8 +259,25 @@ describe('AltchaHook', () => {
       expect(submits.posted).toEqual(['booking-form']);
     });
 
-    test('a widget error releases the held submit', async () => {
+    test('a widget error releases the held submit with the unreachable marker', async () => {
       const { form, wrapper, widget } = makeForm();
+      mountHook(wrapper);
+      const posted = [];
+      const listener = (event) => posted.push(new FormData(event.target).getAll('booking[altcha]'));
+      window.addEventListener('submit', listener);
+
+      form.requestSubmit();
+      loadScript();
+      await flush();
+      widget.setState('error');
+      window.removeEventListener('submit', listener);
+
+      expect(submits.posted).toEqual(['booking-form']);
+      expect(posted).toEqual([[UNREACHABLE_MARKER]]);
+    });
+
+    test('the marker posts with a form the check renders outside of', async () => {
+      const { form, wrapper, widget } = makeForm({ outside: true });
       mountHook(wrapper);
 
       form.requestSubmit();
@@ -268,7 +285,33 @@ describe('AltchaHook', () => {
       await flush();
       widget.setState('error');
 
-      expect(submits.posted).toEqual(['booking-form']);
+      expect(new FormData(form).getAll('booking[altcha]')).toEqual([UNREACHABLE_MARKER]);
+    });
+
+    test('the marker goes once the widget verifies again', async () => {
+      const { form, wrapper, widget } = makeForm();
+      mountHook(wrapper);
+
+      form.requestSubmit();
+      loadScript();
+      await flush();
+      widget.setState('error');
+      widget.setState('verifying');
+
+      expect(new FormData(form).getAll('booking[altcha]')).toEqual([]);
+    });
+
+    test('captcha:reset clears the marker', async () => {
+      const { form, wrapper, widget } = makeForm();
+      const hook = mountHook(wrapper);
+
+      form.requestSubmit();
+      loadScript();
+      await flush();
+      widget.setState('error');
+      hook.handlers['captcha:reset']({});
+
+      expect(new FormData(form).getAll('booking[altcha]')).toEqual([]);
     });
 
     test('a script that fails to load lets the submit through', async () => {

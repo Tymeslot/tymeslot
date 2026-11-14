@@ -28,6 +28,10 @@ defmodule Tymeslot.Security.Captcha.AltchaTest do
       assert {:error, :replayed} = Altcha.verify(payload)
     end
 
+    test "the hook's marker for a challenge it could not fetch is :unreachable" do
+      assert {:error, :unreachable} = Altcha.verify("ALTCHA_CHALLENGE_UNREACHABLE")
+    end
+
     test "a tampered signature is invalid and records nothing" do
       assert {:error, :invalid} = Altcha.verify(payload_with(tamper_signature: true))
       assert Repo.aggregate(SpentChallengeSchema, :count) == 0

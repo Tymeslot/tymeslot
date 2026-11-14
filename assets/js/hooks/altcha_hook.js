@@ -18,9 +18,11 @@
  * A submit made before the widget reports `verified` is held back (see
  * held_submit.js) and sent again once it does. It is released anyway on a
  * widget `error`, after PENDING_SUBMIT_TIMEOUT_MS, or when the script fails to
- * load (CSP, an extension): the form then posts without a payload and the
- * server answers with its "verification unavailable" message rather than the
- * page hanging.
+ * load (CSP, an extension), rather than the page hanging. After a widget
+ * `error` (no challenge could be fetched: a refused `/altcha/challenge`, the
+ * network failing) the field posts UNREACHABLE_MARKER, and the server asks the
+ * visitor to try again; otherwise the form posts without a payload and the
+ * server answers with its "verification unavailable" message.
  *
  * Each payload is accepted once. The server pushes `captcha:reset` after a
  * submit that spent one without completing (a validation error, a taken slot),
@@ -41,6 +43,10 @@
  */
 
 import { HeldSubmit } from './held_submit';
+
+// Posted in the widget's field after a widget `error`; the server
+// (Tymeslot.Security.Captcha.Altcha) answers it with "please try again".
+export const UNREACHABLE_MARKER = 'ALTCHA_CHALLENGE_UNREACHABLE';
 
 // Upper bound on how long a submit made before verification is held back.
 const PENDING_SUBMIT_TIMEOUT_MS = 15 * 1000;
@@ -186,6 +192,8 @@ export const AltchaHook = {
     if (!state || this.isDestroyed) return;
     this.state = state;
 
+    this.setUnreachable(state === 'error');
+
     if (state === 'verified' || state === 'error') {
       this.heldSubmit.release();
     } else if (state === 'expired' && this.heldSubmit.active) {
@@ -204,8 +212,28 @@ export const AltchaHook = {
     });
   },
 
+  // After a widget error, a hidden input of our own posts the marker under the
+  // widget's field name, beside the widget's own empty one; it follows it in
+  // the form, so its value is the one the server reads. Removed once the
+  // widget moves on.
+  setUnreachable(unreachable) {
+    if (unreachable && !this.marker) {
+      this.marker = document.createElement('input');
+      this.marker.type = 'hidden';
+      this.marker.name = this.widget.getAttribute('name');
+      this.marker.value = UNREACHABLE_MARKER;
+      const formId = this.widget.getAttribute('form');
+      if (formId) this.marker.setAttribute('form', formId);
+      this.el.appendChild(this.marker);
+    } else if (!unreachable && this.marker) {
+      this.marker.remove();
+      this.marker = null;
+    }
+  },
+
   // The server spent this payload without completing the submit.
   reset() {
+    this.setUnreachable(false);
     this.state = 'unverified';
     if (typeof this.widget.reset === 'function') this.widget.reset();
   },

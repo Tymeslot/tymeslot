@@ -23,6 +23,14 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   we would ever issue, before trusting the library's own check. Times here are
   read with `System.os_time/1`, the clock the library's expiry check uses, so
   the two cannot disagree.
+
+  ## Unreachable
+
+  When the widget cannot fetch a challenge (a refused `/altcha/challenge`
+  under its rate limit, or the network failing), the `Altcha` hook posts
+  `ALTCHA_CHALLENGE_UNREACHABLE` in place of a payload, so the visitor is
+  told to try again rather than to check their browser: `verify/1` answers
+  it `{:error, :unreachable}`.
   """
 
   alias Altcha.V2
@@ -36,6 +44,8 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   # treated as forged.
   @expiry_slack_seconds 60
   @max_payload_bytes 10_000
+  # Posted by assets/js/hooks/altcha_hook.js when no challenge could be fetched.
+  @unreachable_marker "ALTCHA_CHALLENGE_UNREACHABLE"
   @secret_salt "tymeslot altcha challenge v1"
   # PBKDF2 iterations per attempt. A solve tries counters until a derived key
   # starts with one zero byte, 256 attempts on average, so the work grows with
@@ -83,9 +93,10 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   correctly, and not seen before.
   """
   @spec verify(String.t() | nil) ::
-          :ok | {:error, :missing | :invalid | :expired | :replayed}
+          :ok | {:error, :missing | :unreachable | :invalid | :expired | :replayed}
   def verify(nil), do: {:error, :missing}
   def verify(""), do: {:error, :missing}
+  def verify(@unreachable_marker), do: {:error, :unreachable}
   def verify(payload) when not is_binary(payload), do: {:error, :invalid}
   def verify(payload) when byte_size(payload) > @max_payload_bytes, do: {:error, :invalid}
 

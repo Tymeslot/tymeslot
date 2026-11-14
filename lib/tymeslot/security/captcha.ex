@@ -106,7 +106,8 @@ defmodule Tymeslot.Security.Captcha do
 
   `params` is the map that holds the token field. Returns `:ok` when the
   check is off or passes, `{:error, :captcha_failed}` when the check ran and
-  failed (or a payload was replayed), and `{:error, :captcha_unavailable}`
+  failed (a payload replayed, or an ALTCHA widget that could not fetch a
+  challenge and asks the visitor to try again), and `{:error, :captcha_unavailable}`
   when the visitor's browser could not run it (script blocked, no payload).
   """
   @spec verify(form(), map(), map()) :: :ok | {:error, error()}
@@ -170,6 +171,9 @@ defmodule Tymeslot.Security.Captcha do
           Map.merge(metadata, %{provider: :altcha, form: form, reason: reason})
         )
 
+        # The widget's "no challenge reached me" marker (`:unreachable`) is a
+        # check that ran and could not finish: the visitor should try again,
+        # not look for a blocked script.
         {:error, if(reason == :missing, do: :captcha_unavailable, else: :captcha_failed)}
     end
   end
