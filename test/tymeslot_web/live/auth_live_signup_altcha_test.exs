@@ -58,6 +58,35 @@ defmodule TymeslotWeb.AuthLiveSignupAltchaTest do
     assert Repo.aggregate(UserSchema, :count, :id) == 0
   end
 
+  # Sign-up runs the bot check before it validates the fields, so a field it
+  # then rejects has spent the payload.
+  test "a field refused after a passed check resets the widget", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/auth/signup")
+    payload = AltchaHelpers.solved_payload()
+
+    view
+    |> form("#signup-form", %{
+      "user" => %{"email" => "altcha-weak@example.com", "password" => "short"}
+    })
+    |> render_submit(%{"user" => %{"altcha" => payload}})
+
+    assert_push_event(view, "captcha:reset", %{})
+    assert {:error, :replayed} = Altcha.verify(payload)
+  end
+
+  # The source's rate limit comes before the bot check: the payload is
+  # unspent, so the widget keeps it.
+  test "a rate-limited submit leaves the widget as it is", %{conn: conn} do
+    for _i <- 1..5, do: RateLimiter.check(:signup_ip, "127.0.0.1")
+    {:ok, view, _html} = live(conn, ~p"/auth/signup")
+    payload = AltchaHelpers.solved_payload()
+
+    assert submit_signup(view, "altcha-limited@example.com", payload) =~ "signup attempts"
+
+    refute_push_event(view, "captcha:reset", %{})
+    assert :ok = Altcha.verify(payload)
+  end
+
   # The widget writes its hidden input on the client, so the payload is sent
   # beside the fields the form helper can see, as the browser would post it.
   defp submit_signup(view, email, payload) do

@@ -341,6 +341,20 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       assert Repo.aggregate(MeetingSchema, :count, :id) == 1
     end
 
+    # The form's own validation comes before the bot check: the payload is
+    # unspent, so the widget keeps it for the corrected submit.
+    test "a field the form rejects pushes no reset and leaves the payload unspent", %{
+      view: view
+    } do
+      payload = AltchaHelpers.solved_payload()
+
+      assert submit_booking(view, "not-an-email", payload) =~ "Please correct the errors below."
+
+      refute_push_event(view, "captcha:reset", %{})
+      assert :ok = Altcha.verify(payload)
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+    end
+
     test "a booking that goes through pushes no reset", %{view: view} do
       submit_booking(view, "altcha-booked@example.com", AltchaHelpers.solved_payload())
 

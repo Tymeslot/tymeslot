@@ -47,6 +47,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Live.Scheduling.PreviewMode
   alias TymeslotWeb.Live.Shared.Flash
+  alias TymeslotWeb.Themes.Shared.SecurityFields
 
   require Logger
 
@@ -64,7 +65,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   def run(socket, sanitized_params, raw_params) do
     with {:ok, socket} <- check_duplicate_submission(socket),
          {:ok, socket} <- check_rate_limit(socket),
-         :ok <- verify_captcha(socket, raw_params) do
+         {:ok, socket} <- verify_captcha(socket, raw_params) do
       check_recipient_rate_limit(socket, sanitized_params)
     end
   end
@@ -205,14 +206,17 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
     )
   end
 
+  # From here on the submit has spent its ALTCHA payload, whatever follows.
   defp verify_captcha(socket, raw_params) do
+    socket = SecurityFields.captcha_reached(socket)
+
     metadata = %{
       ip: ClientIP.get(socket),
       user_agent: ClientIP.get_user_agent(socket)
     }
 
     case Captcha.verify(:booking, raw_params, metadata) do
-      :ok -> :ok
+      :ok -> {:ok, socket}
       {:error, reason} -> {:error, captcha_error(socket, reason)}
     end
   end

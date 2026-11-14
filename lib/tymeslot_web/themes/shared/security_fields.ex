@@ -172,6 +172,29 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
       else: socket
   end
 
+  @doc """
+  Records whether the current submit has reached the bot check, for a form
+  whose refusals can come before it or after it: only a submit that reached
+  it spent its payload (`push_captcha_reset_if_reached/2`). A submit starts
+  with `false`; the guard that runs the check sets `true`.
+  """
+  @spec captcha_reached(LiveView.Socket.t(), boolean()) :: LiveView.Socket.t()
+  def captcha_reached(socket, reached? \\ true),
+    do: LiveView.put_private(socket, :captcha_reached, reached?)
+
+  @doc """
+  `push_captcha_reset/2`, for a refused submit that reached the bot check
+  (`captcha_reached/2`). A refusal before it, such as a field the form
+  rejects, leaves the payload unspent, so the widget keeps it and the
+  corrected submit goes straight through.
+  """
+  @spec push_captcha_reset_if_reached(LiveView.Socket.t(), form()) :: LiveView.Socket.t()
+  def push_captcha_reset_if_reached(socket, form) do
+    if socket.private[:captcha_reached],
+      do: push_captcha_reset(socket, form),
+      else: socket
+  end
+
   defp active_provider(form) do
     if Captcha.active?(form), do: Captcha.provider(), else: :none
   end
