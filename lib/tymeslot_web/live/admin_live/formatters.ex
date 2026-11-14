@@ -288,6 +288,13 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   defp provider_default_note(:recaptcha_keys_present),
     do: dgettext("dashboard_admin", "Default: reCAPTCHA, because reCAPTCHA keys are set.")
 
+  defp provider_default_note(:legacy_toggle_without_keys),
+    do:
+      dgettext(
+        "dashboard_admin",
+        "Default: Off, because a deprecated RECAPTCHA_*_ENABLED variable turns a check on but no reCAPTCHA keys are set, so no check ran before the upgrade. Choose ALTCHA here, or set CAPTCHA_PROVIDER=altcha, to protect your forms."
+      )
+
   defp provider_default_note(:no_recaptcha_keys),
     do: dgettext("dashboard_admin", "Default: ALTCHA, because no reCAPTCHA keys are set.")
 

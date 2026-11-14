@@ -41,6 +41,7 @@ defmodule Tymeslot.Application do
   alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Mailer.HealthCheck, as: MailerHealthCheck
   alias Tymeslot.Payments.Webhooks.SecretCheck
+  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.CredentialReencryption.KeyReport
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Telegram.BotSetup
@@ -247,6 +248,9 @@ defmodule Tymeslot.Application do
     # A variable set to a value it does not recognise fixes nothing.
     AppSettings.warn_unrecognised_env_values()
     AppSettings.warn_deprecated_env_vars()
+
+    # An upgraded toggle without reCAPTCHA keys keeps bot protection off.
+    Captcha.warn_if_legacy_toggle_keeps_protection_off()
 
     # A variable outranks what an admin saved, so an old `.env` line can
     # silently undo it.

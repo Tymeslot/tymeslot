@@ -10,7 +10,7 @@ defmodule TymeslotWeb.AdminLiveTest do
   import Tymeslot.AuthTestHelpers
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
   import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
-  import Tymeslot.Test.RecaptchaKeys, only: [delete_recaptcha_keys: 0]
+  import Tymeslot.Test.RecaptchaKeys, only: [delete_recaptcha_keys: 0, put_booking_toggle_var: 1]
 
   alias Phoenix.Flash
   alias Tymeslot.Analytics
@@ -471,6 +471,18 @@ defmodule TymeslotWeb.AdminLiveTest do
 
       assert html =~ "Default: ALTCHA, because no reCAPTCHA keys are set."
       assert has_element?(lv, ~s|#admin-setting-captcha_provider-altcha[aria-pressed="true"]|)
+    end
+
+    test "the provider row explains a default of Off on an upgrade without keys", %{conn: conn} do
+      setup_config(:tymeslot, :captcha, booking_enabled: true)
+      without_config_baseline(:captcha_provider)
+      delete_recaptcha_keys()
+      put_booking_toggle_var("RECAPTCHA_BOOKING_ENABLED")
+
+      {:ok, lv, html} = live(conn, ~p"/admin/settings")
+
+      assert html =~ "Default: Off, because a deprecated RECAPTCHA_*_ENABLED variable"
+      assert has_element?(lv, ~s|#admin-setting-captcha_provider-none[aria-pressed="true"]|)
     end
 
     test "the default note follows the provider in the same page", %{conn: conn} do

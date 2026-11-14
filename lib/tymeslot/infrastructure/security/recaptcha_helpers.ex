@@ -226,7 +226,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   defp form_action(:booking), do: booking_action()
   defp form_action(:signup), do: signup_action()
 
-  defp keys_present?, do: ProviderDefault.keys_present?(ProviderDefault.key_env())
+  defp keys_present?, do: ProviderDefault.keys_present?(ProviderDefault.env())
 
   # Avoid log spam by emitting at most once per minute per node and form. The
   # timestamp is swapped atomically, so concurrent submissions log it once.

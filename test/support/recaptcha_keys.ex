@@ -1,7 +1,8 @@
 defmodule Tymeslot.Test.RecaptchaKeys do
   @moduledoc """
-  Sets and clears the two reCAPTCHA key variables for one test, restoring the
-  values the shell started with on exit.
+  Sets and clears the two reCAPTCHA key variables, and the booking toggle's
+  variables, for one test, restoring the values the shell started with on
+  exit.
 
   The process environment is global, so a module using these must be
   `async: false`.
@@ -41,5 +42,27 @@ defmodule Tymeslot.Test.RecaptchaKeys do
   def delete_recaptcha_keys do
     preserve_recaptcha_keys()
     Enum.each(@vars, &System.delete_env/1)
+  end
+
+  @doc """
+  Sets the booking toggle's variable `var` (`CAPTCHA_BOOKING_ENABLED`, or the
+  deprecated `RECAPTCHA_BOOKING_ENABLED`) to `"true"` for the current test,
+  with the other one unset.
+  """
+  @spec put_booking_toggle_var(String.t()) :: :ok
+  def put_booking_toggle_var(var)
+      when var in ~w(CAPTCHA_BOOKING_ENABLED RECAPTCHA_BOOKING_ENABLED) do
+    vars = ~w(CAPTCHA_BOOKING_ENABLED RECAPTCHA_BOOKING_ENABLED)
+    originals = Map.new(vars, &{&1, System.get_env(&1)})
+
+    on_exit(fn ->
+      Enum.each(originals, fn
+        {name, nil} -> System.delete_env(name)
+        {name, value} -> System.put_env(name, value)
+      end)
+    end)
+
+    Enum.each(vars, &System.delete_env/1)
+    System.put_env(var, "true")
   end
 end

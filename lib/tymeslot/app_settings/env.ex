@@ -52,7 +52,7 @@ defmodule Tymeslot.AppSettings.Env do
   # Computed from the process environment at call time. It is a fallback, not
   # a config value: `read/1` applies it only when no config layer holds one,
   # and `fetch_config/1` (which feeds the baseline) never sees it.
-  def default_for(:captcha_provider), do: ProviderDefault.compute(ProviderDefault.key_env())
+  def default_for(:captcha_provider), do: ProviderDefault.compute(ProviderDefault.env())
   def default_for(:altcha_difficulty), do: "standard"
   def default_for(:admin_alerts_enabled), do: false
   def default_for(:admin_alert_email), do: nil

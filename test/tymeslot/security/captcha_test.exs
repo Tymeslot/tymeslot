@@ -1,6 +1,7 @@
 defmodule Tymeslot.Security.CaptchaTest do
   use Tymeslot.DataCase, async: false
 
+  import ExUnit.CaptureLog
   import Mox
   import Tymeslot.Test.RecaptchaKeys
 
@@ -220,6 +221,51 @@ defmodule Tymeslot.Security.CaptchaTest do
 
       assert :ok = Captcha.verify(:booking, %{"g-recaptcha-response" => "forged"}, %{})
       assert :ok = Captcha.verify(:signup, %{}, %{})
+    end
+  end
+
+  describe "upgrading with a check on and no reCAPTCHA keys" do
+    setup do
+      delete_recaptcha_keys()
+
+      # As config/runtime.exs reads either name: the toggle is on, and no
+      # provider is configured, so the computed default decides.
+      configure(booking_enabled: true)
+    end
+
+    test "the deprecated RECAPTCHA_BOOKING_ENABLED keeps the booking form unprotected" do
+      put_booking_toggle_var("RECAPTCHA_BOOKING_ENABLED")
+
+      assert Captcha.provider() == :none
+      refute Captcha.active?(:booking)
+      assert :ok = Captcha.verify(:booking, %{}, %{})
+    end
+
+    test "the deprecated variable logs a boot warning saying how to opt in" do
+      put_booking_toggle_var("RECAPTCHA_BOOKING_ENABLED")
+
+      log = capture_log(fn -> Captcha.warn_if_legacy_toggle_keeps_protection_off() end)
+
+      assert log =~ "Bot protection stays off"
+      assert log =~ "CAPTCHA_PROVIDER=altcha"
+    end
+
+    test "CAPTCHA_BOOKING_ENABLED on a fresh instance gets ALTCHA, with no warning" do
+      put_booking_toggle_var("CAPTCHA_BOOKING_ENABLED")
+
+      assert Captcha.provider() == :altcha
+      assert Captcha.active?(:booking)
+      assert {:error, :captcha_unavailable} = Captcha.verify(:booking, %{}, %{})
+
+      assert capture_log(fn -> Captcha.warn_if_legacy_toggle_keeps_protection_off() end) == ""
+    end
+
+    test "a provider saved on the admin page outranks the computed none" do
+      put_booking_toggle_var("RECAPTCHA_BOOKING_ENABLED")
+      configure(booking_enabled: true, provider: "altcha")
+
+      assert Captcha.active?(:booking)
+      assert capture_log(fn -> Captcha.warn_if_legacy_toggle_keeps_protection_off() end) == ""
     end
   end
 end

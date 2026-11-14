@@ -702,3 +702,8 @@ msgstr "Usar el predeterminado de %{name}"
 #, elixir-autogen, elixir-format
 msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second or two for Standard, and a few seconds for High."
 msgstr "Cuánto trabajo hace el navegador del visitante antes de enviar un formulario. Un nivel más alto frena más envíos automáticos, pero tarda más: en un móvil económico, alrededor de un segundo en Baja, uno o dos segundos en Estándar y unos segundos en Alta."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Default: Off, because a deprecated RECAPTCHA_*_ENABLED variable turns a check on but no reCAPTCHA keys are set, so no check ran before the upgrade. Choose ALTCHA here, or set CAPTCHA_PROVIDER=altcha, to protect your forms."
+msgstr "Predeterminado: Desactivada, porque una variable obsoleta RECAPTCHA_*_ENABLED activa una comprobación, pero no hay claves de reCAPTCHA configuradas, así que antes de la actualización no se ejecutaba ninguna comprobación. Elige ALTCHA aquí, o define CAPTCHA_PROVIDER=altcha, para proteger tus formularios."

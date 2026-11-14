@@ -18,6 +18,8 @@ defmodule Tymeslot.Security.Captcha do
   alias Tymeslot.Security.Captcha.ProviderDefault
   alias Tymeslot.Security.SecurityLogger
 
+  require Logger
+
   @type provider :: :none | :recaptcha | :altcha
   @type form :: :signup | :booking | :contact
   @type error :: :captcha_failed | :captcha_unavailable
@@ -50,15 +52,35 @@ defmodule Tymeslot.Security.Captcha do
   end
 
   @doc """
-  Why the provider defaults to what it does when nothing sets it:
-  `:recaptcha_keys_present` or `:no_recaptcha_keys`.
+  Why the provider defaults to what it does when nothing sets it; see
+  `ProviderDefault.reason/1`.
   """
-  @spec default_reason() :: :recaptcha_keys_present | :no_recaptcha_keys
-  def default_reason, do: ProviderDefault.reason(ProviderDefault.key_env())
+  @spec default_reason() :: ProviderDefault.reason()
+  def default_reason, do: ProviderDefault.reason(ProviderDefault.env())
+
+  @doc """
+  Logs a warning at boot when bot protection is off because a deprecated
+  `RECAPTCHA_*_ENABLED` variable turns a check on without reCAPTCHA keys
+  (see `ProviderDefault`), saying how to opt in to ALTCHA.
+  """
+  @spec warn_if_legacy_toggle_keeps_protection_off() :: :ok
+  def warn_if_legacy_toggle_keeps_protection_off do
+    if provider() == :none and default_reason() == :legacy_toggle_without_keys do
+      Logger.warning(
+        "Bot protection stays off: a deprecated RECAPTCHA_*_ENABLED variable turns a " <>
+          "check on, but no reCAPTCHA keys are set, so no check ran before and none " <>
+          "runs now. To protect forms with ALTCHA, set CAPTCHA_PROVIDER=altcha or choose " <>
+          "ALTCHA on the admin settings page, and rename the variable to its " <>
+          "CAPTCHA_*_ENABLED form."
+      )
+    end
+
+    :ok
+  end
 
   @doc "Whether both reCAPTCHA keys are set in the environment."
   @spec recaptcha_keys_present?() :: boolean()
-  def recaptcha_keys_present?, do: ProviderDefault.keys_present?(ProviderDefault.key_env())
+  def recaptcha_keys_present?, do: ProviderDefault.keys_present?(ProviderDefault.env())
 
   @doc """
   Whether the signup check is switched on, whatever the provider.

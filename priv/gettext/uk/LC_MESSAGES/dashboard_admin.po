@@ -702,3 +702,8 @@ msgstr "Скинути до типового: %{name}"
 #, elixir-autogen, elixir-format
 msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second or two for Standard, and a few seconds for High."
 msgstr "Скільки роботи виконує браузер відвідувача перед надсиланням форми. Вищий рівень зупиняє більше автоматичних надсилань, але триває довше: на бюджетному телефоні приблизно секунду для рівня Низька, одну-дві секунди для Стандартна і кілька секунд для Висока."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Default: Off, because a deprecated RECAPTCHA_*_ENABLED variable turns a check on but no reCAPTCHA keys are set, so no check ran before the upgrade. Choose ALTCHA here, or set CAPTCHA_PROVIDER=altcha, to protect your forms."
+msgstr "Типово: Вимкнено, бо застаріла змінна RECAPTCHA_*_ENABLED вмикає перевірку, але ключі reCAPTCHA не задано, тож до оновлення жодна перевірка не виконувалася. Щоб захистити форми, виберіть тут ALTCHA або задайте CAPTCHA_PROVIDER=altcha."
