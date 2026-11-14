@@ -8,11 +8,16 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingForm do
       (`SecurityFields.captcha_form_attrs/3`);
     * the honeypot field (`CoreComponents.Forms.honeypot_field/1`, shared
       with every public form), first inside the form;
-    * the bot check's field (`SecurityFields.captcha_field/1`: reCAPTCHA's
-      hidden token input or the ALTCHA widget), last inside the form;
     * after the form, the inner block (a theme renders the guest field
       there), then the privacy notice, then the bot check's notice
       (`SecurityFields.captcha_notice/1`, Google's under reCAPTCHA).
+
+  The bot check's field itself (reCAPTCHA's hidden token input or the ALTCHA
+  widget) is `bot_check/1`, which each theme renders directly above its
+  action row, outside the form: the widget is the last thing a guest meets
+  before Book, wherever the theme puts its approval notice and price. It
+  names the form (`form="booking-form"`), so it posts with it, as the
+  theme's submit button does.
 
   The privacy notice tells the guest who receives their details and links the
   organiser's privacy policy (`privacy_policy_url`, from
@@ -122,8 +127,6 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingForm do
         phx-value-field="message"
         phx-target={@target}
       />
-
-      <SecurityFields.captcha_field form={:booking} id_prefix="booking" param_root="booking" />
     </.form>
 
     {render_slot(@inner_block)}
@@ -136,6 +139,23 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingForm do
     </p>
 
     <SecurityFields.captcha_notice form={:booking} />
+    """
+  end
+
+  @doc """
+  The booking form's bot-check field, for a theme to render directly above
+  its action row (Back and Book), outside the form it posts with. Renders
+  nothing while the booking check is off.
+  """
+  @spec bot_check(map()) :: Phoenix.LiveView.Rendered.t()
+  def bot_check(assigns) do
+    ~H"""
+    <SecurityFields.captcha_field
+      form={:booking}
+      id_prefix="booking"
+      param_root="booking"
+      form_id="booking-form"
+    />
     """
   end
 

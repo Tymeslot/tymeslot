@@ -296,6 +296,8 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Details do
       class="paper-book__price"
     />
 
+    <BookingForm.bot_check />
+
     <div class="paper-actions paper-book__actions">
       <button
         type="submit"

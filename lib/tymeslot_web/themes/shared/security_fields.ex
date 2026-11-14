@@ -3,9 +3,10 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   The bot-check markup of the public forms (booking, poll registration,
   signup, and any contact form a deployment adds), for whichever provider `Tymeslot.Security.Captcha` runs.
 
-  A form renders `captcha_field/1` inside itself, `captcha_notice/1` where its
-  notice belongs, and spreads `captcha_form_attrs/3` on the `<form>`; none of
-  them names a provider:
+  A form renders `captcha_field/1` just above its submit button (inside
+  itself, or outside it with `form_id`), `captcha_notice/1` where its notice
+  belongs, and spreads `captcha_form_attrs/3` on the `<form>`; none of them
+  names a provider:
 
     * reCAPTCHA: a hidden `g-recaptcha-response` input, the `RecaptchaV3`
       hook's attributes on the form, and Google's privacy notice;
@@ -44,10 +45,16 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   `param_root` nests the field (`booking[altcha]`); `nil` posts it flat
   (`altcha`), as the poll form does. `id_prefix` must be unique on the page:
   the ALTCHA wrapper is `phx-update="ignore"` and needs a stable id.
+
+  `form_id` names the `<form>` the field belongs to when it renders outside
+  it, as the booking pages do to put the check beside their action row: the
+  token input and the widget's payload input then post with that form, and
+  the `Altcha` hook acts on it.
   """
   attr :form, :atom, required: true, values: [:booking, :signup, :contact]
   attr :id_prefix, :string, required: true
   attr :param_root, :string, default: nil
+  attr :form_id, :string, default: nil
 
   @spec captcha_field(map()) :: Phoenix.LiveView.Rendered.t()
   def captcha_field(assigns) do
@@ -59,6 +66,7 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
       type="hidden"
       name={field_name(@param_root, "g-recaptcha-response")}
       id={recaptcha_input_id(@id_prefix, @param_root)}
+      form={@form_id}
       value=""
     />
     <div
@@ -75,6 +83,7 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
       <altcha-widget
         challenge={~p"/altcha/challenge"}
         name={field_name(@param_root, "altcha")}
+        form={@form_id}
         auto="onfocus"
         language={Gettext.get_locale(TymeslotWeb.Gettext)}
         configuration={altcha_configuration()}

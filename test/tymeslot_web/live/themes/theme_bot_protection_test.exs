@@ -156,6 +156,16 @@ defmodule TymeslotWeb.Live.Themes.ThemeBotProtectionTest do
     assert html =~ "<altcha-widget"
     refute html =~ "recaptcha-notice"
     refute html =~ "g-recaptcha-response"
+
+    # The check sits directly above the action row: the next element is the
+    # submit, or the row that holds it.
+    doc = Floki.parse_document!(html)
+
+    assert [_submit] =
+             Floki.find(
+               doc,
+               "#booking-altcha + [data-intent='submit'], #booking-altcha + * [data-intent='submit']"
+             )
   end
 
   defp assert_markup(html, :recaptcha) do

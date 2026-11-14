@@ -57,7 +57,9 @@ beforeAll(() => {
   customElements.define('altcha-widget', FakeWidget);
 });
 
-function makeForm({ id = 'booking-form', prefix = 'booking' } = {}) {
+// `outside: true` renders the check after the form, naming it through the
+// widget's `form` attribute, as the booking pages do.
+function makeForm({ id = 'booking-form', prefix = 'booking', outside = false } = {}) {
   const form = document.createElement('form');
   form.id = id;
 
@@ -77,9 +79,16 @@ function makeForm({ id = 'booking-form', prefix = 'booking' } = {}) {
   widget.setAttribute('name', `${prefix}[altcha]`);
   widget.setAttribute('language', 'de');
   wrapper.appendChild(widget);
-  form.appendChild(wrapper);
 
   document.body.appendChild(form);
+
+  if (outside) {
+    widget.setAttribute('form', id);
+    document.body.appendChild(wrapper);
+  } else {
+    form.appendChild(wrapper);
+  }
+
   return { form, wrapper, widget, field: name };
 }
 
@@ -274,6 +283,25 @@ describe('AltchaHook', () => {
 
       form.requestSubmit();
       expect(submits.posted).toEqual(['booking-form', 'booking-form']);
+    });
+  });
+
+  describe('rendered outside the form it names', () => {
+    test('typing in that form loads the widget, and a submit waits for it', async () => {
+      const { form, wrapper, widget, field } = makeForm({ outside: true });
+      expect(form.contains(wrapper)).toBe(false);
+      mountHook(wrapper);
+
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(document.head.querySelector(scriptSelector)).not.toBeNull();
+
+      form.requestSubmit();
+      loadScript();
+      await flush();
+      expect(submits.posted).toEqual([]);
+
+      widget.setState('verified');
+      expect(submits.posted).toEqual(['booking-form']);
     });
   });
 

@@ -85,14 +85,14 @@ defmodule TymeslotWeb.Registration.SignupComponent do
             <% end %>
           </div>
 
-          <SecurityFields.captcha_field form={:signup} id_prefix="signup" param_root="user" />
-          <SecurityFields.captcha_notice form={:signup} />
-
           <%= if Map.get(@errors, :general) do %>
             <div class="mt-4 p-3 bg-red-50 border border-red-200 rounded-md">
               <p class="text-sm text-red-600">{@errors.general}</p>
             </div>
           <% end %>
+
+          <SecurityFields.captcha_field form={:signup} id_prefix="signup" param_root="user" />
+          <SecurityFields.captcha_notice form={:signup} />
 
           <.auth_button
             type="submit"

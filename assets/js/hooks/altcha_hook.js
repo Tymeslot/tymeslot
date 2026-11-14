@@ -3,7 +3,9 @@
  *
  * Mounted on the wrapper `SecurityFields.captcha_field/1` renders around the
  * widget (`phx-update="ignore"`, so LiveView never patches the widget's own
- * markup or its hidden payload input). It acts on the closest `<form>`.
+ * markup or its hidden payload input). It acts on the form the widget's
+ * `form` attribute names, else on the closest `<form>`: a booking page renders
+ * the check outside its form, just above the action row.
  *
  * The widget script (`data-altcha-src`, built from js/altcha.js) and its
  * stylesheet (`data-altcha-css`) are not fetched until the visitor first
@@ -86,10 +88,21 @@ export function resetAltchaScriptForTests() {
   scriptLoad = null;
 }
 
+// The form the widget posts with: the one its `form` attribute names (the
+// widget renders outside it), else the one around it.
+function ownerForm(el, widget) {
+  const formId = widget?.getAttribute('form');
+  if (formId) {
+    const form = document.getElementById(formId);
+    return form instanceof HTMLFormElement ? form : null;
+  }
+  return el.closest('form');
+}
+
 export const AltchaHook = {
   mounted() {
-    this.form = this.el.closest('form');
     this.widget = this.el.querySelector('altcha-widget');
+    this.form = ownerForm(this.el, this.widget);
     this.state = 'unverified';
     this.unavailable = false;
     this.loading = null;

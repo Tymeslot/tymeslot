@@ -245,8 +245,11 @@ export const RecaptchaV3Hook = {
   },
 
   setHiddenField(value) {
+    // `form.elements` also holds an input outside the form that names it
+    // with a `form` attribute, as the booking pages render the token field.
     const form = this.el;
     const hiddenField =
+      form.elements?.namedItem(`${this.paramRoot}[g-recaptcha-response]`) ||
       form.querySelector(`input[name="${this.paramRoot}[g-recaptcha-response]"]`) ||
       form.querySelector('#g-recaptcha-response');
 
