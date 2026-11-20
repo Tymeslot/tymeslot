@@ -6,6 +6,10 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
   @moduletag :emails
   @moduletag :integration
 
+  import Tymeslot.Test.DirectEmailSends
+
+  setup :allow_direct_sends
+
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.ClockHelpers

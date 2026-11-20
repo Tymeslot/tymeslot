@@ -13,6 +13,10 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
   @moduletag :emails
   @moduletag :integration
 
+  import Tymeslot.Test.DirectEmailSends
+
+  setup :allow_direct_sends
+
   import Mox
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers

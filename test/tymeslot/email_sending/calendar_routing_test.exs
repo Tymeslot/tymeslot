@@ -25,6 +25,10 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
   @moduletag :emails
   @moduletag :integration
 
+  import Tymeslot.Test.DirectEmailSends
+
+  setup :allow_direct_sends
+
   defmodule Destination do
     @moduledoc false
     @behaviour Tymeslot.EmailSending.Destination
@@ -55,7 +59,7 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
     owner = insert(:user, name: "Actual organizer")
     integration = insert(:calendar_integration, user: owner)
     settings = settings(owner, "calendar@owner.example.com")
-    %{owner: owner, integration: integration, settings: settings}
+    %{owner: Repo.preload(owner, :profile), integration: integration, settings: settings}
   end
 
   test "legacy invitation jobs select the organizer rather than the recipient's SMTP account",

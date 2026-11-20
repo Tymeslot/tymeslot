@@ -6,6 +6,10 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChangedTest do
 
   @moduletag :emails
 
+  import Tymeslot.Test.DirectEmailSends
+
+  setup :allow_direct_sends
+
   import Mox
   import Tymeslot.Test.ClockHelpers
 

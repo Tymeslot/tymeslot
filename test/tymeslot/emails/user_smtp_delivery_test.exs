@@ -13,6 +13,10 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
   @moduletag :integration
   @moduletag :security
 
+  import Tymeslot.Test.DirectEmailSends
+
+  setup :allow_direct_sends
+
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers
 
@@ -146,7 +150,9 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
 
     pending =
       Tasks.async_nolink(Tymeslot.TaskSupervisor, fn ->
-        Delivery.deliver(email(context.sender), sender: context.sender)
+        Delivery.allow_outside_job(fn ->
+          Delivery.deliver(email(context.sender), sender: context.sender)
+        end)
       end)
 
     assert_receive {:smtp_relay, {:message, _body}}, 1_000
@@ -177,7 +183,9 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
 
     {caller, caller_monitor} =
       spawn_monitor(fn ->
-        Delivery.deliver(email(context.sender), sender: context.sender)
+        Delivery.allow_outside_job(fn ->
+          Delivery.deliver(email(context.sender), sender: context.sender)
+        end)
       end)
 
     assert_receive {:smtp_relay, {:message, _body}}, 1_000
