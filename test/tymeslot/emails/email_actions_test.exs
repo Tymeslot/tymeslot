@@ -10,7 +10,7 @@ defmodule Tymeslot.Emails.EmailActionsTest do
   # under the old name, so a change to this list must be deliberate.
   @names ~w(
     send_account_deletion_notice send_account_invitation send_admin_alert send_admin_alert_digest
-    send_booking_approval_nudge send_booking_request_emails send_booking_request_outcome
+    send_booking_approval_nudge send_booking_email_verification send_booking_request_emails send_booking_request_outcome
     send_calendar_invitation send_calendars_removed_notification send_cancellation_emails
     send_confirmation_emails send_email_change_confirmations send_email_change_notification
     send_email_change_verification send_email_verification send_end_change_emails
@@ -18,7 +18,8 @@ defmodule Tymeslot.Emails.EmailActionsTest do
     send_integration_reauth_notification send_integration_unhealthy_notification
     send_no_password_to_reset send_password_reset send_poll_deadline_reminders
     send_poll_host_nudge send_reminder_emails send_reschedule_emails send_reschedule_request
-    send_reschedule_request_expired send_seat_cancellation_emails send_seat_confirmation_emails
+    send_reschedule_request_expired send_reschedule_request_lapsed
+    send_reschedule_request_unanswered send_seat_cancellation_emails send_seat_confirmation_emails
     send_seat_meeting_cancellation send_seat_reminder send_seat_reschedule_emails
     send_seat_reschedule_request send_signup_attempt_notice send_social_signup_confirmation
     send_video_room_creation_error_notification
@@ -28,6 +29,9 @@ defmodule Tymeslot.Emails.EmailActionsTest do
     send_seat_session_moved
     send_registration_closed send_booking_link_email
     send_custom_sender_failing send_custom_sender_changed
+    send_series_confirmation send_series_cancellation send_series_request
+    send_series_request_outcome send_series_request_nudge
+    send_released_guest_cancellations send_external_booking_change send_calendar_sync_error
   )
 
   test "every action keeps the name jobs are already queued under" do

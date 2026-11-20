@@ -268,6 +268,20 @@ defmodule Tymeslot.Profiles do
   defdelegate update_legal_links(profile, attrs), to: ProfileQueries
 
   @doc """
+  Updates the booking languages: the original language, the translation
+  languages and whether the booking page is offered in every language
+  (`Tymeslot.ContentTranslations.Languages`). Stored translations are never
+  touched, so a removed language's texts come back when it is added again.
+  """
+  @spec update_booking_languages(profile, map()) :: result(profile)
+  defdelegate update_booking_languages(profile, attrs), to: ProfileQueries
+
+  @doc "A changeset for the booking languages form."
+  @spec change_booking_languages(profile, map()) :: Ecto.Changeset.t()
+  def change_booking_languages(%ProfileSchema{} = profile, attrs \\ %{}),
+    do: ProfileSchema.booking_languages_changeset(profile, attrs)
+
+  @doc """
   The legal links a booking page shows. Each link is the organiser's own, else
   the instance default (`:booking_legal_notice_url`, `:booking_privacy_policy_url`),
   else `nil`. Always returns both keys; a `nil` profile yields the defaults.
@@ -536,9 +550,9 @@ defmodule Tymeslot.Profiles do
   Same precedence as `display_name/1`, for callers that hold a user rather
   than a profile (the email templates, for instance). `:profile` must be
   preloaded: raises `ArgumentError` when it is an
-  `Ecto.Association.NotLoaded` struct, since silently falling back to the
-  user's own name is indistinguishable from an email/password signup that
-  legitimately has none. Callers must fetch the user via a function that
+  `Ecto.Association.NotLoaded` struct, since a profile that is not loaded
+  would silently yield no name, which looks like an email/password signup
+  that legitimately has none. Callers must fetch the user via a function that
   preloads `:profile`, such as `Auth.UserQueries.get_user_with_profile/1`.
   """
   @spec user_display_name(map() | nil) :: String.t() | nil

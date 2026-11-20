@@ -5,6 +5,7 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
 
   alias Swoosh.Email
   alias Tymeslot.Emails.BookingDelivery
+  alias Tymeslot.Emails.Delivery
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Integrations.Calendar.IcsGenerator
 
@@ -14,6 +15,7 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
     AppointmentReminder,
     AppointmentRescheduled,
     BookingApprovalRequest,
+    BookingEmailVerification,
     BookingRequestOutcome,
     BookingRequestReceived,
     MeetingEndChanged,
@@ -63,6 +65,19 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
     BookingDelivery.deliver(meeting, fn meeting ->
       BookingRequestReceived.render(meeting, opts)
     end)
+  end
+
+  @doc """
+  Asks the attendee to confirm their email address before the booking counts.
+
+  `verify_url` carries the signed token and is built by the caller at send
+  time. The email has no calendar file and no cancel, reschedule or manage
+  link: until the address is verified, nothing in it may open the booking.
+  """
+  @spec send_booking_email_verification(Meeting.t(), String.t()) ::
+          {:ok, any()} | {:error, any()}
+  def send_booking_email_verification(%Meeting{} = meeting, verify_url) do
+    Delivery.deliver(BookingEmailVerification.render(meeting, verify_url))
   end
 
   @doc """
@@ -246,8 +261,8 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
 
   @doc """
   Sends a reschedule notice to a meeting guest, asking again whether they can
-  attend. `appointment_details` must carry `:guest_name`, `:guest_accept_url`
-  and `:guest_decline_url`, plus the reschedule context of
+  attend. `appointment_details` must carry the guest keys named at
+  `send_guest_confirmation/2`, plus the reschedule context of
   `Tymeslot.Emails.AppointmentBuilder.for_reschedule/2`.
   """
   @spec send_guest_reschedule(String.t(), Tymeslot.Emails.EmailService.appointment_details()) ::

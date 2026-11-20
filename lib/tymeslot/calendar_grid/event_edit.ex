@@ -6,7 +6,7 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
   ## Why the whole event is sent
 
   Provider updates are full replaces, so a rename that sent only the title
-  used to strip the event's attendees, reminders, repeat rule and colour. The
+  would strip the event's attendees, reminders, repeat rule and colour. The
   payload is therefore always built by `Tymeslot.CalendarGrid.ProviderPayload`
   from the complete event after the change is applied, never from the change
   alone. `changes` speaks the cache's vocabulary; that module is the one place
@@ -64,15 +64,15 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
 
   ## Failure
 
-  A failed provider write is queued for replay when the error is one a retry
-  can recover (see `Calendar.Events.queueable_error?/1`) and the integration
-  has an offline queue (the CalDAV family). A queued edit is also written to
+  A failed provider write is queued for replay under the rule stated in
+  `Tymeslot.CalendarGrid.EventCreation`. A queued edit is also written to
   the cache, so the grid keeps showing what the organiser saved. An edit of a
   series member is never queued (see `Tymeslot.CalendarGrid.SeriesEdit`).
   """
 
   alias Tymeslot.Availability
   alias Tymeslot.CalendarGrid.AllDay
+  alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventVideoRooms
   alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.ProviderPayload
@@ -88,7 +88,10 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
 
   require Logger
 
-  @editable_fields ~w(summary description location start_at end_at all_day start_date end_date reminders recurrence_rule colour attendees)a
+  @editable_fields ~w(summary description location start_at end_at all_day start_date end_date reminders recurrence_rule colour attendees transparency)a
+
+  # Whether the event blocks the organiser's time, in the cache's vocabulary.
+  @transparencies ~w(opaque transparent)
 
   @typedoc "An allowlisted map of cache fields to their new values."
   @type changes :: %{optional(atom()) => term()}
@@ -109,9 +112,16 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
   provider, and records the edit on the cached row.
 
   `changes` may only carry #{Enum.map_join(@editable_fields, ", ", &"`#{&1}`")};
-  any other key raises `ArgumentError`. Timing follows the event's resulting `all_day`
-  flag: an all-day event keeps its dates and drops its timestamps, a timed
-  event the reverse. A change that flips `all_day` also refits the `UNTIL` of
+  any other key raises `ArgumentError`, as does a `transparency` other than
+  `"opaque"` (busy) or `"transparent"` (free). An event the organiser may
+  not change is refused before anything is written, with the reason
+  `EditGuard.write_gates/3` gives: one not on a writable calendar of theirs,
+  one held by live seats, or the copy of a booking when the change is one of
+  timing. A change of `transparency` to
+  a booking or a booking's calendar copy is refused with `:booking` before
+  anything is written (`EditGuard.free_busy_change/1`). Timing follows the
+  event's resulting `all_day` flag: an all-day event keeps its dates and
+  drops its timestamps, a timed event the reverse. A change that flips `all_day` also refits the `UNTIL` of
   a recurring event's rule to the value type its new `DTSTART` calls for.
 
   ## Options
@@ -150,17 +160,40 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
     ensure_known_fields!(changes)
     scope = recurrence_scope!(opts)
 
-    # The cache row, read once and used throughout: it is what says whether
-    # the event belongs to a series, since the caller's copy may be an
-    # optimistic one built from a form, and it carries the document the CalDAV
-    # adapters patch.
-    stored = stored_row(event)
+    with :ok <- write_gates(user_id, event, changes),
+         :ok <- free_busy_change(event, changes) do
+      # The cache row, read once and used throughout: it is what says whether
+      # the event belongs to a series, since the caller's copy may be an
+      # optimistic one built from a form, and it carries the document the
+      # CalDAV adapters patch.
+      stored = stored_row(event)
 
-    case Occurrence.series_family(stored || event) do
-      :single -> update_single(user_id, event, stored, scope, changes, opts)
-      family -> SeriesEdit.update_event(user_id, event, stored, family, scope, changes, opts)
+      case Occurrence.series_family(stored || event) do
+        :single -> update_single(user_id, event, stored, scope, changes, opts)
+        family -> SeriesEdit.update_event(user_id, event, stored, family, scope, changes, opts)
+      end
     end
   end
+
+  defp write_gates(user_id, event, changes) do
+    kind = if EditGuard.timing_change?(changes), do: :timing, else: :change
+
+    case EditGuard.write_gates(user_id, event, kind) do
+      :ok -> :ok
+      {:error, reason} -> {:error, %{reason: reason, retry: :not_queued}}
+    end
+  end
+
+  # A booking and a booking's calendar copy follow their meeting type's
+  # "show as free" setting, whatever the caller offered.
+  defp free_busy_change(event, %{transparency: _transparency}) do
+    case EditGuard.free_busy_change(event) do
+      :ok -> :ok
+      {:error, reason} -> {:error, %{reason: reason, retry: :not_queued}}
+    end
+  end
+
+  defp free_busy_change(_event, _changes), do: :ok
 
   # A change of repeat rule for this and the following events was chosen
   # for a member of a series, with a `COUNT` given for the whole series. A
@@ -170,8 +203,25 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
   defp update_single(_user_id, _event, _stored, :following, %{recurrence_rule: _rule}, _opts),
     do: {:error, %{reason: :ends_before, retry: :not_queued}}
 
-  defp update_single(user_id, event, stored, _scope, changes, opts),
-    do: write_edit(user_id, event, stored, changes, opts, :queue_recoverable)
+  defp update_single(user_id, event, stored, _scope, changes, opts) do
+    with {:ok, updated} <- write_edit(user_id, event, stored, changes, opts, :queue_recoverable) do
+      sync_new_series(updated, changes)
+      {:ok, updated}
+    end
+  end
+
+  # An event given a repeat rule is cached as one row for the whole series
+  # until a sync brings its occurrences, which are previewed meanwhile
+  # (`Tymeslot.Integrations.Calendar.SeriesPreview`), so the sync is asked
+  # for at once.
+  defp sync_new_series(updated, %{recurrence_rule: rule}) when is_binary(rule) and rule != "",
+    do:
+      SeriesEdit.request_sync_unless_backing_off(
+        Map.get(updated, :provider),
+        updated.calendar_integration_id
+      )
+
+  defp sync_new_series(_updated, _changes), do: :ok
 
   @doc """
   How `event` may be edited from the grid: `{:ok, :single}` for an event
@@ -208,7 +258,11 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
     with :single <- Occurrence.series_family(stored || event),
          {:ok, updated} <- apply_changes(event, changes, opts),
          {:ok, payload} <- ProviderPayload.from_event(updated),
-         payload = payload |> put_stored_document(stored) |> scope_merged_fields(event, changes),
+         payload =
+           payload
+           |> ProviderPayload.put_show_as(stored, changes)
+           |> put_stored_document(stored)
+           |> scope_merged_fields(event, changes),
          :queued <- queue_retry(:queue_recoverable, user_id, updated, payload, :not_written) do
       {:ok, updated}
     else
@@ -271,6 +325,7 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
            payload
            |> maybe_put_conference(Keyword.get(opts, :conference_data))
            |> ProviderPayload.put_series_zone(Keyword.get(opts, :timezone))
+           |> ProviderPayload.put_show_as(stored, changes)
            |> put_stored_document(stored)
            |> scope_merged_fields(event, changes)
            |> address.() do
@@ -360,6 +415,11 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
   # carry reminders only when the edit changes them. Google and Outlook read
   # their reminders back on sync and treat a missing key as a reset (Google's
   # calendar defaults, Outlook's reminder switched off), so they keep it.
+  # Google reads an empty list as "the calendar's defaults" (see
+  # `Google.EventMapper`), so taking every reminder off is said explicitly.
+  defp scope_reminders(payload, _event, %{reminders: []}),
+    do: Map.put(payload, :reminders_cleared, true)
+
   defp scope_reminders(payload, _event, %{reminders: _reminders}), do: payload
 
   defp scope_reminders(payload, event, _changes) do
@@ -376,19 +436,19 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
   defp write_to_provider(user_id, event, updated, payload, retry, answered) do
     case CalendarEvents.update_event(event.uid, payload, {event.calendar_integration_id, user_id}) do
       :ok ->
-        result = written(user_id, updated)
+        result = written(user_id, updated, payload)
         answered.(:ok)
         result
 
       {:ok, %{document: document}} = answer ->
-        result = written(user_id, updated)
+        result = written(user_id, updated, payload)
         share_document(event, payload, document)
         answered.(answer)
         result
 
       # A split Google or Outlook series, which shares no document.
       {:ok, %{tail: _tail}} = answer ->
-        result = written(user_id, updated)
+        result = written(user_id, updated, payload)
         answered.(answer)
         result
 
@@ -397,8 +457,8 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
     end
   end
 
-  defp written(user_id, updated) do
-    record_local_edit(user_id, updated)
+  defp written(user_id, updated, payload) do
+    record_local_edit(user_id, updated, Map.get(payload, :series_timezone))
     # A no-op unless the event holds a recorded video room whose times the
     # change moved.
     EventVideoRooms.rescheduled(updated)
@@ -437,7 +497,7 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
   defp ensure_known_fields!(changes) do
     case Map.keys(changes) -- @editable_fields do
       [] ->
-        :ok
+        ensure_transparency!(changes)
 
       unknown ->
         raise ArgumentError,
@@ -445,6 +505,14 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
                 "editable fields are #{inspect(@editable_fields)}"
     end
   end
+
+  defp ensure_transparency!(%{transparency: transparency})
+       when transparency not in @transparencies do
+    raise ArgumentError,
+          "transparency must be one of #{inspect(@transparencies)}, got: #{inspect(transparency)}"
+  end
+
+  defp ensure_transparency!(_changes), do: :ok
 
   defp apply_changes(event, changes, opts) do
     event
@@ -492,7 +560,7 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
       # job: applying the canonical editable-field set to the cached row and
       # invalidating the organiser's availability, which a queued edit has
       # changed locally whether or not it has reached the server yet.
-      record_local_edit(user_id, event)
+      record_local_edit(user_id, event, nil)
       :queued
     else
       _not_queued -> :not_queued
@@ -501,11 +569,20 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
 
   # Deliberately no grid broadcast: the organiser's own grid already shows the
   # edit, and a reload would land in the middle of whatever they do next.
-  defp record_local_edit(user_id, event) do
+  # A timed series is written in a zone of its own
+  # (`ProviderPayload.put_series_zone/2`), recorded on the row so its
+  # occurrences are previewed in it until a sync caches them
+  # (`Tymeslot.Integrations.Calendar.SeriesPreview`).
+  defp record_local_edit(user_id, event, series_zone) do
+    attrs =
+      event
+      |> Map.take(@editable_fields)
+      |> then(&if(is_binary(series_zone), do: Map.put(&1, :timezone, series_zone), else: &1))
+
     case ProviderCalendarEventQueries.apply_local_edit(
            event.calendar_integration_id,
            event.uid,
-           Map.take(event, @editable_fields)
+           attrs
          ) do
       {:ok, _row} ->
         :ok

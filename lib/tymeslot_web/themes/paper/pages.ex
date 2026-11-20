@@ -1,9 +1,9 @@
 defmodule TymeslotWeb.Themes.Paper.Pages do
   @moduledoc """
-  Paper's page shell: its wrapper and one card, with the organiser's logo
-  above the body, around each default meeting, poll and payment page body
-  (`Shared.DefaultPages`). The poll page takes the wide card, for its grid
-  of times. The payment pages have no customisation (`theme_tokens` is nil
+  Paper's page shell: its wrapper and one card around each default meeting,
+  poll and payment page body (`Shared.DefaultPages`), with the organiser's
+  logo above the body. The poll page takes the wide card, for its grid of
+  times. The payment pages have no customisation (`theme_tokens` is nil
   there), so they show Paper's default look and no logo, and none of the
   theme extensions (branding banner, analytics beacon): a payment return
   page is not a booking-page impression.
@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Themes.Paper.Pages do
   attr :theme_tokens, :any, default: nil
   attr :locale, :string, default: nil
   attr :language_dropdown_open, :boolean, default: nil
+  attr :offered_locales, :list, default: nil
   attr :legal_links, :map, default: nil
   slot :inner_block, required: true
 
@@ -31,6 +32,7 @@ defmodule TymeslotWeb.Themes.Paper.Pages do
       theme_tokens={@theme_tokens}
       locale={@locale}
       language_dropdown_open={@language_dropdown_open}
+      offered_locales={@offered_locales}
       legal_links={@legal_links}
       show_language_switcher={@locale != nil}
       show_extensions={not @payment_page}

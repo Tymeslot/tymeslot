@@ -2,8 +2,7 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
   @moduledoc """
   The rate limits for the dashboard's write actions, per organiser: webhooks,
   integrations, calendar edits, meeting types, uploads, theme and embed
-  settings, and the meeting actions. Split out of `Limits` to keep that table
-  under the module size limit; `Limits` merges these entries into its own
+  settings, and the meeting actions. `Limits` merges these entries into its own
   with `merge_disjoint/1`, and its moduledoc describes the shape of an entry.
   """
 
@@ -182,6 +181,15 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
       window_ms: 10 * @minute,
       operation: "reschedule request",
       action: dgettext_noop("errors", "meeting moves")
+    ],
+    # The dashboard's answer to a booking request; the emailed link's answer is
+    # `:meeting_approval`, keyed on the client.
+    dashboard_meeting_approval: [
+      prefix: "dashboard_meeting_approval",
+      scope: :user,
+      limit: 20,
+      window_ms: 10 * @minute,
+      operation: "booking request answer"
     ],
     dashboard_add_guests: [
       prefix: "dashboard_add_guests",

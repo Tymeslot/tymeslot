@@ -1,52 +1,38 @@
 defmodule Tymeslot.Emails.EmailService.CalendarEmails do
-  @moduledoc "Calendar-related emails: sync errors, external booking changes, invitations, and reschedule requests."
+  @moduledoc "Calendar-related emails: sync errors, external booking changes, invitations, and reschedule requests, answered or lapsed."
 
   require Logger
 
   alias Tymeslot.Emails.BookingDelivery
   alias Tymeslot.Emails.Delivery
   alias Tymeslot.Emails.HostClock
-  alias Tymeslot.Infrastructure.AdminAlerts
 
   alias Tymeslot.Emails.Templates.{
     CalendarInvitation,
     CalendarSyncError,
     EventUpdateNotification,
     ExternalBookingChange,
-    RescheduleRequest
+    RescheduleRequest,
+    RescheduleRequestLapsed,
+    RescheduleRequestUnanswered
   }
 
   @doc """
   Sends a calendar sync error notification to the calendar owner.
 
-  Sent by `Tymeslot.Meetings.CalendarEventSync` when a booking's calendar
-  event cannot be written: at once when the calendar declines the create
-  (`:refused`, which no retry changes), and otherwise once the create, or an
-  update that cannot be applied, has spent its last attempt, including a
-  create given up on after waiting out an unreachable calendar. An
-  unauthorised write sends the integration's reconnection notice instead.
+  Sent from the email job `Tymeslot.Meetings.CalendarEventSync` schedules
+  when a booking's calendar event cannot be written: at once when the
+  calendar declines the create (`:refused`, which no retry changes), and
+  otherwise once the create, or an update that cannot be applied, has spent
+  its last attempt, including a create given up on after waiting out an
+  unreachable calendar. An unauthorised write sends the integration's
+  reconnection notice instead. The operator is alerted when the job is
+  scheduled, not here, so a retried send does not alert again.
   """
   @spec send_calendar_sync_error(map(), any()) :: {:ok, any()} | {:error, any()}
   def send_calendar_sync_error(meeting, error_reason) do
-    owner_email = CalendarSyncError.recipient_email(meeting)
+    Logger.info("Sending calendar sync error notification", meeting_id: meeting.id)
 
-    Logger.info("Sending calendar sync error notification",
-      meeting_id: meeting.id,
-      organizer_email: owner_email
-    )
-
-    AdminAlerts.report(:calendar_sync_error,
-      summary: "Calendar sync failed for meeting",
-      reason: error_reason,
-      context: %{
-        meeting_id: meeting.id,
-        owner_email: owner_email,
-        calendar_integration_id: Map.get(meeting, :calendar_integration_id)
-      }
-    )
-
-    # The operator is alerted before the email is rendered, so a template
-    # that fails to render cannot swallow the alert.
     meeting
     |> CalendarSyncError.render(error_reason)
     |> Delivery.deliver()
@@ -141,5 +127,27 @@ defmodule Tymeslot.Emails.EmailService.CalendarEmails do
     Logger.info("Sending reschedule request", meeting_id: meeting.id)
 
     BookingDelivery.deliver(meeting, &RescheduleRequest.render/1)
+  end
+
+  @doc """
+  Tells the host the attendee never answered their reschedule request, so the
+  meeting has expired. `locale` is the host's.
+  """
+  @spec send_reschedule_request_unanswered(map(), String.t()) :: {:ok, any()} | {:error, any()}
+  def send_reschedule_request_unanswered(meeting, locale) do
+    meeting
+    |> RescheduleRequestUnanswered.render(locale)
+    |> Delivery.deliver()
+  end
+
+  @doc """
+  Tells the attendee the host's request to pick a new time has lapsed, with
+  the booking page to book again from.
+  """
+  @spec send_reschedule_request_lapsed(map()) :: {:ok, any()} | {:error, any()}
+  def send_reschedule_request_lapsed(meeting) do
+    meeting
+    |> RescheduleRequestLapsed.render()
+    |> Delivery.deliver()
   end
 end

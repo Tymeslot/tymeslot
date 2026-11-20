@@ -43,7 +43,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
       attendee, from the event as it was, and only for an event the user
       organises. Called once the event has actually been deleted, never
       before: see its docs.
-    * `pending?/1` / `cancel_pending/1` — inspection and cancellation of the
+    * `pending?/1` / `cancel_pending/2` — inspection and cancellation of the
       debounced pipeline for a provider calendar event. Both take the event,
       not its id.
 
@@ -66,6 +66,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   @type event :: map
   @type attendee ::
           Attendee.t() | %{optional(:email) => String.t(), optional(:name) => String.t() | nil}
+
+  @doc """
+  Whether the user `user_id` organises `event`, so that its attendees may be
+  told about it in their name. See `Recipients.organised_by?/2`.
+  """
+  @spec organised_by?(event, pos_integer()) :: boolean()
+  defdelegate organised_by?(event, user_id), to: Recipients
 
   @spec event_created(event, [attendee]) :: {:ok, :sent | :noop}
   def event_created(_event, []), do: {:ok, :noop}
@@ -107,6 +114,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
     end
   end
 
+  @doc """
+  Schedules the debounced update of `event` for its attendees, once the
+  user has confirmed it. Checks nobody's right to send it: the calendar
+  surface reaches it through `Tymeslot.CalendarGrid.Changes.tell_guests/5`,
+  which first asks `EditGuard.guest_update/3` (the event is writable and
+  the user organises it).
+  """
   @spec event_updated_confirm(event, ChangeSummary.t(), [attendee]) ::
           {:ok, :sent} | {:error, term}
   def event_updated_confirm(event, %ChangeSummary{} = _summary, _attendees) do
@@ -314,9 +328,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   `attendees_added/3`). Addresses are compared trimmed and lower-cased.
 
   Call it only once the calendar has accepted the write, or saved it to
-  sync later, with the event as the write found it and as it left it: an
-  invitation to an event the guest was never put on, or a cancellation
-  while they are still on it, cannot be taken back. Working the change out
+  sync later, with the event as the write found it and as it left it:
+  a notice sent too early cannot be taken back (see
+  `Tymeslot.Meetings.AttendeeNotifications.ReplayWait`). Working the change out
   from the two, rather than from the edit that was asked for, also tells a
   guest added by an earlier edit whose own write failed, when a later write
   carried them on.
@@ -491,19 +505,30 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   Whether a debounced job is already queued for this event.
 
   Takes the event rather than its id so the kind is derived from the struct:
-  ids are only unique *within* a kind, and an id that matched a job of the
-  other kind used to answer `true` here. That sent the caller down the
-  "already pending" branch, joining a stranger's debounce window instead of
-  asking this event's host, off nothing but a numeric collision.
+  ids are only unique *within* a kind, so an id that matches a job of the
+  other kind must not count as pending: the caller would join a stranger's
+  debounce window on a numeric collision alone.
   """
   @spec pending?(event) :: boolean
   def pending?(event) do
     Dispatcher.pending?(event_id(event), event_kind(event))
   end
 
-  @spec cancel_pending(event) :: :ok
-  def cancel_pending(event) do
-    Dispatcher.cancel_pending(event_id(event), event_kind(event))
+  @doc """
+  Drops the debounced job queued for this event, the one the caller knew
+  was due at `due_at` (`pending_due_at/1`): `{:ok, :cancelled}`, or, when
+  none was waiting any more, `{:ok, :sent}` when that one has gone out and
+  `{:ok, :none}` otherwise. See `Dispatcher.cancel_pending/3`.
+  """
+  @spec cancel_pending(event, DateTime.t()) :: {:ok, :cancelled | :sent | :none}
+  def cancel_pending(event, %DateTime{} = due_at) do
+    Dispatcher.cancel_pending(event_id(event), event_kind(event), due_at)
+  end
+
+  @doc "When the debounced job queued for this event is due, or nil when none is."
+  @spec pending_due_at(event) :: DateTime.t() | nil
+  def pending_due_at(event) do
+    Dispatcher.pending_due_at(event_id(event), event_kind(event))
   end
 
   ## Internal helpers

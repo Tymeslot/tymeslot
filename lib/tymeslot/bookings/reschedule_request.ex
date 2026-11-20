@@ -15,6 +15,9 @@ defmodule Tymeslot.Bookings.RescheduleRequest do
   4. Schedules deletion of the calendar event — the original time slot is
      void, exactly as if the meeting were cancelled, until the attendee
      books a new time
+  5. Queues the request's expiry (`Tymeslot.Bookings.RescheduleRequestExpiry`),
+     in the same transaction: an attendee who never picks a new time does
+     not leave the request open for good
 
   This is distinct from `Bookings.Reschedule` which actually performs the reschedule
   with a new time. This module only initiates the request workflow.
@@ -24,27 +27,22 @@ defmodule Tymeslot.Bookings.RescheduleRequest do
 
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Policy
+  alias Tymeslot.Bookings.RescheduleRequestExpiry
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
-  alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Meetings.MeetingTransitionQueries
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Repo
 
   @doc """
-  Sends a reschedule request email for a meeting.
-
-  This function:
-  1. Checks if the meeting is eligible for rescheduling via Policy, and that
-     no reschedule request is already pending
-  2. Marks the meeting as awaiting a new time (`reschedule_requested_at`)
-  3. Deletes pending reminder email jobs and queues a high-priority email
-     job to notify the attendee, atomically — either both happen or neither
-     does, so the slot is never voided without the attendee being told
-  4. Schedules deletion of the calendar event (fire-and-forget)
+  Sends a reschedule request email for a meeting, following the steps in the
+  moduledoc. Eligibility is `Policy.can_request_reschedule?/1`, which also
+  refuses a meeting already awaiting a new time. The calendar deletion is
+  fire-and-forget.
 
   ## Parameters
     - meeting: The meeting struct to send reschedule request for
@@ -62,13 +60,34 @@ defmodule Tymeslot.Bookings.RescheduleRequest do
       {:error, :cannot_reschedule_cancelled}
 
       iex> send_reschedule_request(%Meeting{id: 123, reschedule_requested_at: ~U[...]})
-      {:error, :already_requested}
+      {:error, {:not_reschedulable, :already_requested}}
   """
   @spec send_reschedule_request(MeetingSchema.t()) ::
-          :ok | {:error, Policy.reschedule_refusal() | :already_requested | :not_found | term()}
+          :ok | {:error, Policy.reschedule_refusal() | :not_found | term()}
   def send_reschedule_request(meeting) do
     with :ok <- check_requestable(meeting) do
       update_and_send_reschedule_request(meeting)
+    end
+  end
+
+  @doc """
+  The host's request for a new time: `send_reschedule_request/1`, with the
+  outcome logged.
+  """
+  @spec request(MeetingSchema.t()) :: :ok | {:error, term()}
+  def request(meeting) do
+    case send_reschedule_request(meeting) do
+      :ok ->
+        Logger.info("Reschedule request processed", meeting_id: meeting.id)
+        :ok
+
+      {:error, reason} = error ->
+        Logger.warning("Reschedule request failed",
+          meeting_id: meeting.id,
+          reason: LogFormat.reason(reason)
+        )
+
+        error
     end
   end
 
@@ -77,10 +96,10 @@ defmodule Tymeslot.Bookings.RescheduleRequest do
   # =====================================
 
   defp check_requestable(meeting) do
-    with :ok <- check_not_already_requested(meeting),
-         :ok <- Policy.can_request_reschedule?(meeting) do
-      :ok
-    else
+    case Policy.can_request_reschedule?(meeting) do
+      :ok ->
+        :ok
+
       {:error, reason} ->
         Logger.warning("Reschedule request blocked by policy",
           meeting_id: meeting.id,
@@ -91,23 +110,13 @@ defmodule Tymeslot.Bookings.RescheduleRequest do
     end
   end
 
-  # A meeting already awaiting a new time must reject a second request
-  # outright — re-stamping `reschedule_requested_at` here would re-run the
-  # slot-voiding side effects and queue a duplicate attendee email.
-  defp check_not_already_requested(meeting) do
-    if MeetingState.awaiting_new_time?(meeting) do
-      {:error, :already_requested}
-    else
-      :ok
-    end
-  end
-
   # The original slot is void until the attendee books a new time, so the
   # request email tells the attendee the appointment has been cancelled.
-  # The meeting update, reminder cancellation, and email-job insert are all
-  # Postgres operations, so they run in one transaction: if the email job
-  # can't be durably enqueued, the slot update rolls back too, rather than
-  # leaving the meeting voided with no email on its way. Calendar event
+  # The meeting update, reminder cancellation, and the email and expiry job
+  # inserts are all Postgres operations, so they run in one transaction: if
+  # either job can't be durably enqueued, the slot update rolls back too,
+  # rather than leaving the meeting voided with no email on its way, or with
+  # a request that never lapses. Calendar event
   # deletion is scheduled last, outside the transaction — it's an external
   # side effect that already never fails the caller (see
   # `Meetings.cancel_calendar_event/1`), and rebooking recreates both the
@@ -120,7 +129,8 @@ defmodule Tymeslot.Bookings.RescheduleRequest do
       Repo.transaction(fn ->
         with {:ok, updated_meeting} <- mark_requested(meeting, requested_at),
              :ok <- Events.reschedule_requested(updated_meeting),
-             :ok <- schedule_reschedule_email(updated_meeting) do
+             :ok <- schedule_reschedule_email(updated_meeting),
+             :ok <- RescheduleRequestExpiry.schedule(updated_meeting) do
           updated_meeting
         else
           {:error, reason} -> Repo.rollback(reason)
@@ -155,7 +165,7 @@ defmodule Tymeslot.Bookings.RescheduleRequest do
   # meeting is read again and checked again, so the refusal names what
   # actually happened to it.
   defp mark_requested(meeting, requested_at) do
-    case MeetingQueries.mark_reschedule_requested(meeting.id, requested_at) do
+    case MeetingTransitionQueries.mark_reschedule_requested(meeting.id, requested_at) do
       {:ok, updated_meeting} -> {:ok, updated_meeting}
       {:error, :not_requestable} -> {:error, {:refused, refusal_for_current(meeting.id)}}
     end
@@ -167,7 +177,7 @@ defmodule Tymeslot.Bookings.RescheduleRequest do
       reason
     else
       {:error, :not_found} -> :not_found
-      :ok -> :already_requested
+      :ok -> {:not_reschedulable, :already_requested}
     end
   end
 

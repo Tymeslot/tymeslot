@@ -79,7 +79,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   """
   @spec deliver(Swoosh.Email.t(), Oban.Job.t(), String.t(), keyword(), keyword()) :: outcome()
   def deliver(email, %Oban.Job{} = job, failure_message, metadata \\ [], delivery_options \\ []) do
-    case Delivery.deliver(email, delivery_options) do
+    case Delivery.within_job(job, fn -> Delivery.deliver(email, delivery_options) end) do
       {:ok, _result} ->
         :ok
 

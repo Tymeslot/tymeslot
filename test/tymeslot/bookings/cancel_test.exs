@@ -97,6 +97,23 @@ defmodule Tymeslot.Bookings.CancelTest do
                Cancel.execute(Repo.get_by!(MeetingSchema, uid: meeting.uid))
     end
 
+    test "the host can withdraw an unanswered reschedule request after its original slot passed" do
+      %{user: user} = create_user_with_profile()
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          start_offset: -7_200,
+          duration: 3_600,
+          reschedule_requested_at: DateTime.add(DateTime.utc_now(), -86_400, :second)
+        })
+
+      assert {:ok, cancelled} =
+               Cancel.execute(Repo.get_by!(MeetingSchema, uid: meeting.uid), caller: :organizer)
+
+      assert cancelled.status == :cancelled
+      assert Repo.get!(MeetingSchema, meeting.id).status == :cancelled
+    end
+
     test "refuses the withdraw link on a request that already expired" do
       %{user: user} = create_user_with_profile()
 
@@ -171,6 +188,25 @@ defmodule Tymeslot.Bookings.CancelTest do
 
       assert {:ok, cancelled_meeting} = Cancel.execute(loaded_meeting)
       assert cancelled_meeting.status == :cancelled
+    end
+  end
+
+  describe "an unverified booking" do
+    test "the cancel page refuses an unverified booking" do
+      %{user: user} = create_user_with_profile()
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          start_offset: 86_400,
+          duration: 3600,
+          status: :awaiting_verification
+        })
+
+      assert {:error, {:not_cancellable, :awaiting_verification}} =
+               Cancel.execute(Repo.get_by!(MeetingSchema, uid: meeting.uid))
+
+      assert Repo.get!(MeetingSchema, meeting.id).status == :awaiting_verification
+      refute_enqueued(worker: EmailWorker)
     end
   end
 

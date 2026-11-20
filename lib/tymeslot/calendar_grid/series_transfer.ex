@@ -43,10 +43,10 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
     * `:source`, `:removed` once the series is gone from the source, or
       `:left_behind` when the delete failed and the original is still there.
 
-  A failed delete is never queued for offline replay: the CalDAV queue
-  replays a series member's delete as a delete of the whole resource, and
-  Google and Outlook have no queue. The copy on the destination is kept,
-  since deleting it again would lose the move the organiser asked for, and
+  A failed delete is never queued for offline replay (see
+  `Tymeslot.CalendarGrid.EventDeletion` for why a series member's delete is
+  not), and Google and Outlook have no queue. The copy on the destination is
+  kept, since deleting it again would lose the move the organiser asked for, and
   the result says the original was left behind.
 
   The CalDAV family's writer copies the series' resource, the cached
@@ -256,8 +256,11 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
     end
   end
 
-  # The CalDAV family is recognised as `Occurrence.series_family/1`
-  # recognises it, so a series it offers to move is one this can move.
+  # Only providers whose series a move can copy between calendars. The debug
+  # calendar shares the CalDAV family's series model
+  # (`ProviderConfig.resource_series?/1`), so `EventMove` offers its series a
+  # move, but has no server to copy one to: it is answered
+  # `{:error, :recurring_event}` here, as any provider without a series move.
   defp family(provider) do
     cond do
       ProviderConfig.caldav_based?(provider) -> :caldav

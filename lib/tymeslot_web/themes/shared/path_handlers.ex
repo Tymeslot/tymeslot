@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   alias Tymeslot.MeetingTypes
   alias TymeslotWeb.Live.Scheduling.EntryRefusal
   alias TymeslotWeb.Themes.Shared.Journey
+  alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
 
   # The route's own segments, which arrive in `params` beside the query.
@@ -25,7 +26,16 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   # What a page carries of the visitor's choices: the deep-link parameters
   # `put_choices/2` writes, the chosen length, and a facts address's mark of
   # a visit that came through the overview (`facts_address/1`).
-  @choice_params ["duration", "date", "time", "minutes", "visitor_timezone", "step", "via"]
+  @choice_params [
+    "duration",
+    "date",
+    "time",
+    "minutes",
+    "visitor_timezone",
+    "step",
+    "via",
+    "series"
+  ]
 
   @doc """
   Builds a path with locale and theme query parameters.
@@ -177,7 +187,7 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   shows, when it is not the organiser's own, so a visitor who picked another
   one in the demo's switcher (`Components.DemoThemeSwitcher`) keeps it on the
   page the flow sends them to. Empty on every page that is not a demo, where
-  only previews and embeds carry `?theme=` (issue #84).
+  only previews and embeds carry `?theme=`.
   """
   @spec demo_theme_param(map()) :: %{optional(String.t()) => String.t()}
   def demo_theme_param(%{demo_theme_switcher: true, theme_id: theme_id} = assigns)
@@ -242,6 +252,11 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
     if meeting_uid, do: "/#{username}/meeting/#{meeting_uid}/reschedule", else: "/#{username}"
   end
 
+  defp base_path(:series, username, assigns) do
+    series_uid = assigns[:series_uid]
+    if series_uid, do: "/#{username}/series/#{series_uid}", else: "/#{username}"
+  end
+
   defp base_path(_action, username, _assigns), do: "/#{username}"
 
   defp build_query_params(socket, locale) do
@@ -259,7 +274,7 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
 
   # What a fresh booking forgets of them: everything built on the meeting
   # type, which a restart keeps (`Journey.Runtime.restart/1`).
-  @slot_params ["date", "time", "minutes", "step"]
+  @slot_params ["date", "time", "minutes", "step", "series"]
 
   @doc """
   The query string that carries the visitor's choices on the page's own URL
@@ -296,20 +311,21 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   # every choice (`ChoicesInUrl`), whose URL a reconnect remounts from. The
   # route stays the one the visit started on, which is what
   # `entered_via_overview` is read from: a type chosen on the overview goes
-  # as `duration` on the overview route (a type the overview does not list
-  # is never taken from it), and a meeting type's own link names its type in
-  # the path. A time no longer free is dropped on arrival, as a deep link's
-  # is. The day and time are wall clock in the visitor's timezone, so a zone
-  # the visitor chose over their browser's goes too (`visitor_timezone`,
-  # which the mount prefers to the browser's); their browser's own zone is
-  # left out, since every browser reports its own again on connect.
-  # A paged journey shows one moment at a time and does not move on by
-  # itself, so the moment on screen goes as `step` (`Navigators.Paged`
-  # resumes on it). The answers and the details are not carried: the
-  # details form is recovered by LiveView's form recovery. Nor is anything
-  # on an outcome, whose choices are a booking already made (carried, a
-  # reload of the confirmation would land on the details for the slot just
-  # booked).
+  # as `duration` only on the overview route (`overview_choice/1`), and a
+  # meeting type's own link names its type in the path.
+  #
+  # A time no longer free is dropped on arrival, as a deep link's is. The day
+  # and time are wall clock in the visitor's timezone, so a zone the visitor
+  # chose over their browser's goes too (`visitor_timezone`); their browser's
+  # own zone is left out, since every browser reports its own again on
+  # connect. A paged journey does not move on by itself, so the moment on
+  # screen goes as `step` (`Navigators.Paged` resumes on it). The series
+  # chosen for the slot goes as `series` (`Journey.Facts.Series.to_param/1`),
+  # which the page checks again on arrival. The answers and the details are
+  # not carried (the details form is recovered by LiveView's form recovery),
+  # nor is anything on an outcome, whose choices are a booking already made:
+  # carried, they would land a reload of the confirmation on the details for
+  # the slot just booked.
   defp put_choices(params, assigns) do
     if assigns[:current_state] in [:confirmation, :awaiting_payment] do
       params
@@ -320,6 +336,7 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
       |> maybe_put_query_param("time", assigns[:selected_date] && assigns[:selected_time])
       |> maybe_put_query_param("visitor_timezone", chosen_timezone(assigns))
       |> maybe_put_query_param("step", paged_moment(assigns))
+      |> maybe_put_query_param("series", Series.to_param(assigns))
     end
   end
 
@@ -353,21 +370,17 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
 
   defp route(assigns), do: assigns[:live_action]
 
-  # `theme` rides along here and nowhere else, which is the fix for #84. It used
-  # to be emitted on every locale switch from `:theme_id`, an assign the
-  # dispatcher always sets, so it was never a signal that anyone was
-  # previewing. Every visitor who changed the language landed on a `theme=`
-  # URL, which was then read as a preview and failed their booking closed,
-  # silently.
+  # `theme` is emitted only for a preview (here), an embed
+  # (`put_embed_params/2`) and a demo page (`demo_theme_param/1`, only for a
+  # theme the visitor chose), never for every locale switch just because
+  # `:theme_id` is set: the dispatcher always sets that assign, so it says
+  # nothing about whether anyone is previewing.
   #
   # The preview parameters have to be rebuilt as a set, not one by one. A locale
   # switch is a full external redirect, so the LiveView that comes back has no
   # assigns and knows only what the URL carries. Dropping `preview=` here would
   # land the owner on a page that still looks like their preview but persists a
-  # real meeting; dropping `preview_token` would fail their booking closed. Both
-  # were live defects the moment `?theme=` stopped standing in for the claim.
-  # A demo page is the one other carrier, through `demo_theme_param/1`, and
-  # only for a theme the visitor chose.
+  # real meeting; dropping `preview_token` would fail their booking closed.
   defp put_preview_params(params, socket) do
     if preview_session?(socket) do
       params
@@ -389,8 +402,8 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   # Every value comes from what the page already validated, never from the raw
   # params: `:embedded` and `:embed_parent_origin` from the verified embed
   # token, the rest from the theme context. Carrying `theme` is safe here
-  # because a bare `theme=` is no longer a preview claim
-  # (`PreviewMode.claimed?/1`); the embed selected it and must keep it.
+  # because a bare `theme=` is never a preview claim (`PreviewMode.claimed?/1`);
+  # the embed selected it and must keep it.
   @doc """
   Adds the embed parameters of a verified embedded page to `params`; a page
   that is not embedded leaves them untouched.
@@ -496,7 +509,10 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   `reschedule_meeting_uid` query param, so the restarted booking updates
   the existing meeting instead of silently creating a duplicate — the
   reschedule context is derived solely from that param
-  (`LiveHelpers.Mount.handle_scheduling_params/2`).
+  (`LiveHelpers.Mount.handle_scheduling_params/2`). The page's language
+  goes with it as `locale`, so the booking flow carries on in the language
+  the reschedule page was shown in (the attendee's booked one, unless they
+  picked another) rather than switching to the browser's midway.
 
   Falls back to "/" if the profile or username is unavailable.
   """
@@ -504,18 +520,20 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   def organizer_scheduling_path(assigns) do
     case BookingPages.public_address(assigns[:organizer_profile]) do
       address when is_binary(address) and address != "" ->
-        maybe_append_reschedule_uid("/#{address}", assigns[:meeting_uid])
+        with_query("/#{address}", reschedule_query(assigns[:meeting_uid], assigns[:locale]))
 
       _other ->
         "/"
     end
   end
 
-  defp maybe_append_reschedule_uid(base_path, uid) when is_binary(uid) and uid != "" do
-    "#{base_path}?#{URI.encode_query(%{"reschedule_meeting_uid" => uid})}"
+  defp reschedule_query(uid, locale) when is_binary(uid) and uid != "" do
+    Map.reject(%{"reschedule_meeting_uid" => uid, "locale" => locale}, fn {_key, value} ->
+      is_nil(value)
+    end)
   end
 
-  defp maybe_append_reschedule_uid(base_path, _uid), do: base_path
+  defp reschedule_query(_uid, _locale), do: %{}
 
   @doc """
   The confirmation step's "Add to calendar" link: the booked meeting as a

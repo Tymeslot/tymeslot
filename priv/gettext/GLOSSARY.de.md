@@ -148,6 +148,18 @@ Settled while translating; reuse rather than re-coining.
 | glassmorphism | **Glasmorphismus** (*im Glasmorphismus-Stil*); *frosted glass* stays **Milchglas** |
 | booking approval / approval (per meeting type) | **Buchungsfreigabe** / **Freigabe** (*Freigabe vor der Bestätigung*, *Freigabe nötig*, *mit Freigabe*); approve / decline → **annehmen** / **ablehnen**. Never *Genehmigung*. |
 | an unanswered request expires | **die Anfrage verfällt** / **Anfragen verfallen**. Never *wird freigegeben*, which reads as the opposite. |
+| bookable times / bookable (the calendar layer guests can book) | **buchbare Zeiten** / **Buchbar** (label); never *verfügbar* (availability) or *frei* (the opposite of busy) |
+| Layers (calendar rail heading) | **Ebenen** |
+| open for booking (organiser opens extra time) | **für Buchungen öffnen** / **für %{name} geöffnet**; never *freigeben*, reserved for booking approval |
+| just this once / every week (open-for-booking repeat) | **Nur dieses Mal** / **Jede Woche** |
+| treat as busy / free (local setting on a read-only event) | **Behandeln als** + **Beschäftigt** / **Frei**; *als beschäftigt behandelt*, matching the calendar's *Als beschäftigt angezeigt* |
+| block this time / Blocked / unblock | **Diese Zeit blockieren** / **Blockiert** / **Blockierung aufgehoben** |
+| request (calendar pill) / Expired (expired-request pill) | **Anfrage** / **Verfallen** (per the expiry term above) |
+| hatched (bookable layer) | **schraffiert** |
+| tell guests (notify guests of a change to an event) | **Gäste benachrichtigen** (*Löschen und Gäste benachrichtigen*, *Die Gäste konnten nicht benachrichtigt werden.*, *Die Gäste werden benachrichtigt.*); never *informieren* or *Bescheid geben*. The held, cancellable update is **die Benachrichtigung** (*Diese Benachrichtigung steht nicht mehr zum Versand aus.*), not *das Update* |
+| Tymeslot meeting (a booked meeting sent from the calendar) vs a calendar event | **Tymeslot-Termin** (*Als Tymeslot-Termin senden*, *um einen Tymeslot-Termin zu senden*), per *meeting* = **Termin**; a plain calendar event stays **Ereignis**. Never *Tymeslot-Meeting* (*Meeting* is the video session) or *Tymeslot-Ereignis* |
+| Syncing (a calendar write the provider has not confirmed yet) | **Wird synchronisiert** (status pill); in a sentence *Wird mit Ihrem Kalender synchronisiert*, *sobald die Änderung mit Ihrem Kalender synchronisiert wurde*. Never *Synchronisierung läuft*, matching the passive of *Wird getestet* |
+| Preview / Live Preview | **Vorschau** (compounds close up: *Buchungsvorschau*, *Vorschaumodus*; *Design-Vorschau* keeps the hyphen after *Design*) / **Live-Vorschau**, always hyphenated, never *Livevorschau* or *Live Vorschau*. *Live* stays only in this compound; see the *Live* (go live) row below |
 | time off | **Abwesenheit** (*als Abwesenheit eintragen*); holidays inside it stay *Urlaub* |
 | rescheduling terms (a host's own policy) | **Bedingungen zur Terminverschiebung**, per *reschedule* above; never *Umbuchung* |
 | starter setup (the /for page section) | **Starter-Einrichtung** |
@@ -158,8 +170,26 @@ Settled while translating; reuse rather than re-coining.
 | free time(s) (open bookable times shown on the page) | **freie Zeit** / **freie Zeiten**; a counted *open slot* is **Zeitfenster** (*%{count} freie Zeitfenster in dieser Woche*). Not *freier Termin*: *Termin* is the booked meeting. |
 | Apple Account (Apple's current name) | **Apple Account**, untranslated, as Apple's German UI writes it; strings that still say *Apple ID* keep **Apple-ID** |
 | a message the host sends to someone they know (wizard share text, *Hi %{name}, you can pick a time with me here*) | **du**: the only sanctioned exception to section 1, because the host is writing in their own voice to a contact. The wizard's own UI around it stays **Sie**. |
+| translation (noun; booking-page languages) | **Übersetzung** (plural **Übersetzungen**); *%{language} translations* → **Übersetzungen: %{language}**, *Your %{language} translations* → **Ihre Übersetzungen für %{language}**: `%{language}` is filled with the language's own name and can't be inflected or compounded |
+| translate | **übersetzen**; *%{translated}/%{total} translated* → **%{translated}/%{total} übersetzt** |
+| original language (the language the host writes their texts in) | **Originalsprache**; *in %{language}* → **in der Originalsprache (%{language})**; the original text is **das Original**, and the badge beside that language reads **Original** |
+| translation language (a language the host translates into) | **Übersetzungssprache** (plural **Übersetzungssprachen**) |
+| language switcher (the visitor-facing control on the booking page) | **Sprachauswahl** |
+| Outdated (a translation whose original changed) | **Veraltet**; *%{count} outdated* → **%{count} veraltet** |
+| Missing (a text not translated yet) | **Fehlt** as the status pill; attributive **fehlend** (*Nur fehlende oder veraltete*) |
+| Translated (status) | **Übersetzt** |
+| Review (the link to a language's review page) | **Prüfen** |
 
 **Weekday abbreviations:** Mo · Di · Mi · Do · Fr · Sa · So
+
+### Booking series
+
+A **series** is several sessions of one meeting type that a booker books with a host in one go; each **session** is one meeting of that series. The terms below are the ones `emails_booking_series` uses; keep them in every series string.
+
+| English | de |
+|---|---|
+| session (one meeting within a booking series) | **Termin** (`Termin %{position} von %{count}`, `Alle Termine verwalten`); never `Sitzung` |
+| series (a booking series) | **Serie** (`Neue Serie`) |
 
 ### Booking pages (a host's extra pages)
 

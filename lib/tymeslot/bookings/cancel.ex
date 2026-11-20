@@ -8,6 +8,8 @@ defmodule Tymeslot.Bookings.Cancel do
 
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Policy
+  alias Tymeslot.BookingSeries
+  alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings
@@ -16,6 +18,7 @@ defmodule Tymeslot.Bookings.Cancel do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Meetings.MeetingTransitionQueries
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Workers.VideoSyncWorker
 
@@ -29,6 +32,8 @@ defmodule Tymeslot.Bookings.Cancel do
   2. Cancelling calendar event
   3. Deleting pending reminder email jobs
   4. Sending cancellation emails
+  5. Closing the meeting's series when nothing of it is left to come
+     (`BookingSeries.maybe_close/1`)
 
   ## Options
 
@@ -36,6 +41,10 @@ defmodule Tymeslot.Bookings.Cancel do
       announcement depends on something it has yet to do (a refund the
       cancellation email reports on). That caller owes an `announce/1` once it
       has settled. Defaults to `true`.
+    * `:close_series` - `false` leaves the meeting's series open (step 5),
+      for a caller that cancels several sessions of it in one transaction
+      and closes it once itself (`Tymeslot.BookingSeries.Cancel`). Defaults
+      to `true`.
 
   Returns {:ok, meeting} or {:error, reason}. `{:error, :already_cancelled}`
   means the meeting was cancelled already, whether `meeting` says so or a
@@ -59,10 +68,25 @@ defmodule Tymeslot.Bookings.Cancel do
   def execute(%Meeting{} = meeting, opts) do
     # Validation covers the Policy time checks plus the group-meeting guard.
     case validate_cancellation(meeting, opts) do
-      :ok -> execute_permitted(meeting, Keyword.get(opts, :announce, true))
-      {:error, reason} -> policy_blocked(meeting, reason)
+      :ok ->
+        meeting
+        |> execute_permitted(Keyword.get(opts, :announce, true))
+        |> close_series(Keyword.get(opts, :close_series, true))
+
+      {:error, reason} ->
+        policy_blocked(meeting, reason)
     end
   end
+
+  # A series whose last session still to come was just cancelled is over:
+  # it is closed with no email of its own, each session having had its own.
+  defp close_series({:ok, %Meeting{series_id: series_id}} = result, true)
+       when is_binary(series_id) do
+    BookingSeries.maybe_close(series_id)
+    result
+  end
+
+  defp close_series(result, _close?), do: result
 
   @doc """
   Tells everyone a meeting was cancelled: the cancellation emails, the
@@ -96,6 +120,8 @@ defmodule Tymeslot.Bookings.Cancel do
     Logger.info("Withdrawing held booking request",
       meeting_id: meeting.id
     )
+
+    announce? = announce? and announces_withdrawal?(meeting)
 
     with {:ok, released} <- withdraw(meeting, []),
          :ok <- maybe_announce(released, announce?) do
@@ -147,14 +173,19 @@ defmodule Tymeslot.Bookings.Cancel do
   row lock, or a concurrent booker can join the slot in the window between the
   seat committing and the meeting being cancelled. `Tymeslot.Bookings.CancelSeat`
   therefore commits the flip itself and calls this to finish the job.
+
+  `emails: false` schedules no cancellation email job, for a meeting
+  emptied by a series giving up its seats, which tells both sides itself
+  (`Tymeslot.BookingSeries.Cancel`); `integrations: false` likewise tells
+  no integration.
   """
-  @spec finalise_cancellation(Meeting.t()) :: :ok
-  def finalise_cancellation(%Meeting{} = meeting) do
+  @spec finalise_cancellation(Meeting.t(), keyword()) :: :ok
+  def finalise_cancellation(%Meeting{} = meeting, opts \\ []) do
     Availability.changed(meeting.organizer_user_id)
 
     with :ok <- Meetings.cancel_calendar_event(meeting),
          :ok <- delete_provider_video_room(meeting) do
-      send_cancellation_notifications(meeting)
+      send_cancellation_notifications(meeting, opts)
     else
       {:error, reason} ->
         Logger.error("Failed to finalise cancellation of emptied group meeting",
@@ -176,6 +207,9 @@ defmodule Tymeslot.Bookings.Cancel do
   pending reschedule request, legitimately has no event, so its absence
   must not trigger an auto-cancel.
 
+  Closes the meeting's series when nothing of it is left to come, as
+  `execute/2` does.
+
   Returns {:ok, meeting} or {:error, reason}, where `:already_cancelled`
   means the meeting was cancelled by some other path first, as for
   `execute/2`.
@@ -183,7 +217,9 @@ defmodule Tymeslot.Bookings.Cancel do
   @spec execute_external(Meeting.t()) :: {:ok, Meeting.t()} | {:error, term()}
   def execute_external(%Meeting{} = meeting) do
     if MeetingState.expects_calendar_event?(meeting) do
-      auto_cancel_external(meeting)
+      meeting
+      |> auto_cancel_external()
+      |> close_series(true)
     else
       Logger.info("Skipping auto-cancel for externally deleted meeting",
         meeting_id: meeting.id,
@@ -255,10 +291,8 @@ defmodule Tymeslot.Bookings.Cancel do
   # from their own calendar is, for a held request, indistinguishable from
   # the invitee withdrawing it — nobody answered, the slot is simply free
   # again — so it goes through the same guarded `Approval.withdraw/2` rather
-  # than the plain changeset write, and for the same reason: without it this
-  # auto-cancel skipped the approval clock entirely, leaving the nudge and
-  # the expiry sweep armed against a meeting already gone, and refunding
-  # nothing for a request that was paid for.
+  # than the plain changeset write: the withdrawal disarms the nudge and the
+  # expiry sweep and refunds a request that was paid for.
   defp auto_cancel_external(meeting) do
     if MeetingState.awaiting_approval?(meeting) do
       withdraw_held_request_external(meeting)
@@ -272,9 +306,14 @@ defmodule Tymeslot.Bookings.Cancel do
       meeting_id: meeting.id
     )
 
+    announce? = announces_withdrawal?(meeting)
+
     with {:ok, released} <-
-           withdraw(meeting, cancellation_reason: @external_cancellation_reason),
-         :ok <- send_cancellation_notifications(released) do
+           withdraw(meeting,
+             cancellation_reason: @external_cancellation_reason,
+             withdrawn_by: :calendar
+           ),
+         :ok <- maybe_announce(released, announce?) do
       {:ok, released}
     else
       {:error, :already_cancelled} = error ->
@@ -302,6 +341,13 @@ defmodule Tymeslot.Bookings.Cancel do
       {:ok, updated_meeting}
     end
   end
+
+  # A session of a series request is withdrawn with its whole series
+  # (`Approval.withdraw/2`), which tells both sides once for all of it; an
+  # email for this one session would contradict that. Asked before the
+  # withdrawal, which ends the request. Every other withdrawal, and every
+  # cancellation of a confirmed session, is announced as usual.
+  defp announces_withdrawal?(meeting), do: not SeriesApproval.series_request?(meeting)
 
   # A withdrawal loses its race when the host declined the request or the
   # expiry sweep released it after `meeting` was read. That is the same
@@ -334,7 +380,7 @@ defmodule Tymeslot.Bookings.Cancel do
     end
   end
 
-  # The status flip is guarded (see `MeetingQueries.transition_to_cancelled/2`):
+  # The status flip is guarded (see `MeetingTransitionQueries.transition_to_cancelled/2`):
   # `meeting` may be a copy read before a concurrent cancellation committed,
   # and only the caller whose write actually cancelled the row goes on to
   # delete the calendar event and tell everyone. The loser gets
@@ -349,7 +395,7 @@ defmodule Tymeslot.Bookings.Cancel do
         fn {_key, value} -> is_nil(value) end
       )
 
-    case MeetingQueries.transition_to_cancelled(meeting.id, changes) do
+    case MeetingTransitionQueries.transition_to_cancelled(meeting.id, changes) do
       {:ok, updated_meeting} ->
         Logger.info("Meeting status updated to cancelled",
           meeting_id: meeting.id,
@@ -368,24 +414,11 @@ defmodule Tymeslot.Bookings.Cancel do
     end
   end
 
-  # Note: the cancellation email produced by this pipeline carries a
-  # `STATUS:CANCELLED` ICS attachment (see `Tymeslot.Emails.Templates.AppointmentCancellation`)
-  # so the attendee's calendar client marks the event as cancelled. We deliberately
-  # do NOT route bookings cancellation through
-  # `Tymeslot.Meetings.AttendeeNotifications.event_deleted_confirm/2`: the bookings
-  # cancellation email carries user-facing context (cancellation reason, custom copy)
-  # that the calendar-update template cannot replicate, and double-routing would
-  # deliver two cancellation emails. Sequence tracking on `Meeting` rows is handled
-  # directly by the template via `ical_sequence` when needed.
-  # Enqueues a supervised, retrying video-sync job so the provider-side meeting
-  # (e.g. Zoom) is deleted and doesn't linger in the organiser's account after
-  # cancellation. Routed through Oban — not done inline — so a transient Zoom
-  # 5xx/429 retries instead of leaving an orphaned meeting. Providers without a
-  # server-side meeting object (Google Meet, MiroTalk, Custom) resolve to
-  # :ok inside the job. Whether an integration can still reach the room is
-  # decided inside the job by `IntegrationResolver`, not here: a severed
-  # `video_integration_id` does not mean the room stopped existing. Never blocks
-  # cancellation.
+  # Enqueues the video-sync job that deletes the provider-side meeting (e.g.
+  # Zoom) so it does not linger in the organiser's account. Whether an
+  # integration can still reach the room is decided inside the job, not here:
+  # a severed `video_integration_id` does not mean the room stopped existing.
+  # Never blocks cancellation. See `Reschedule` for why this goes through Oban.
   defp delete_provider_video_room(%Meeting{video_room_id: nil}), do: :ok
   defp delete_provider_video_room(%Meeting{organizer_user_id: nil}), do: :ok
 
@@ -404,8 +437,14 @@ defmodule Tymeslot.Bookings.Cancel do
     end
   end
 
-  defp send_cancellation_notifications(meeting) do
-    case Events.meeting_cancelled(meeting) do
+  # The cancellation email carries a `STATUS:CANCELLED` ICS attachment (see
+  # `Tymeslot.Emails.Templates.AppointmentCancellation`) so the attendee's
+  # calendar client marks the event as cancelled. It is deliberately not
+  # routed through `Tymeslot.Meetings.AttendeeNotifications.event_deleted_confirm/2`:
+  # that calendar-update template cannot carry the cancellation reason or
+  # custom copy, and double-routing would send two cancellation emails.
+  defp send_cancellation_notifications(meeting, opts \\ []) do
+    case Events.meeting_cancelled(meeting, opts) do
       {:ok, _result} ->
         Logger.info("Cancellation emails sent", meeting_id: meeting.id)
         :ok
@@ -420,7 +459,6 @@ defmodule Tymeslot.Bookings.Cancel do
           reason: LogFormat.reason(reason)
         )
 
-        # Don't fail cancellation if notifications fail
         :ok
     end
   end

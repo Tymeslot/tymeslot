@@ -23,7 +23,7 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   * `{:separate, video_id}` — any other combination. The video provider is called
     independently and the resulting URL is written into the event description.
 
-  An edit follows the same plan: `Tymeslot.CalendarGrid.change_event_video/3`
+  An edit follows the same plan: `Tymeslot.CalendarGrid.Changes.change_event_video/3`
   sends `conferenceData` with `conferenceDataVersion=1` on the update when the
   plan is `:inline`, and reads the event back for the link Google made, since
   the update's own answer does not reach it. On `:attach` it has the Teams
@@ -198,7 +198,7 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   Graph mails the attendees of an organiser's event on every write to it.
   Created without the meeting, the event is written again to switch the
   meeting on, so the guest gets an invitation without the meeting and then
-  an update with it (issue #191). Created with it, the one invitation carries
+  an update with it. Created with it, the one invitation carries
   the meeting, and the Teams provider finds it there
   (`teams_room_placement/1`'s `{:calendar_event, id}`) instead of writing.
 

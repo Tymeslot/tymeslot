@@ -162,6 +162,30 @@ flow and in the dashboard.
 | free/busy | livre/ocupado |
 | payout | repasse |
 | custom domain | domínio próprio |
+| bookable times · bookable (the calendar layer) | horários agendáveis · Agendável; never *horários disponíveis* or *livres* here |
+| Layers (calendar rail heading) | Camadas |
+| hatched (times on the calendar) | hachurados |
+| Open for booking (add bookable time) · Open for %{name} | Abrir para agendamento · Aberto para %{name} |
+| Just this once · Every week | Só desta vez · Toda semana |
+| Treat as · Treat as Busy / Free (read-only all-day event) | Considerar como · Considerado ocupado / livre para agendamentos |
+| Block this time · Blocked (event title) · Unblocked | Bloquear este horário · Bloqueado · Desbloqueado |
+| Copy free times | Copiar horários livres |
+| Request · Expired (calendar pill for a booking request) | Pedido · Expirado (masculine, agreeing with *pedido*) |
+| put back (bookable times restored by undo) | restaurados |
+| tell guests (send guests an update about a changed event) | **avisar os convidados**; the button is **Avisar convidados**, and after another verb it keeps the article, *Excluir e avisar os convidados*, parallel to *Excluir e cancelar o agendamento*. Never *notificar*, which is the notifications feature. Failure: *Não foi possível avisar os convidados.* |
+| update (what guests receive about a changed event) | **atualização** · *Os convidados receberão uma atualização.*; the held update that can still be called off *está aguardando envio* (*não está mais aguardando envio* once it is not) |
+| Tymeslot meeting (a booking sent from the calendar) | **reunião Tymeslot**, never *reunião do Tymeslot* or *evento Tymeslot* · *Enviar como reunião Tymeslot*, *enviar uma reunião Tymeslot*. It stays apart from **evento**, the plain calendar entry: *Conecte um calendário para adicionar eventos ou … enviar uma reunião Tymeslot*. |
+| Syncing (a calendar write the provider has not yet confirmed) | **Sincronizando** (gender-free gerund; also *Sincronizando com seu calendário.*) |
+| Preview · Live Preview | **Prévia** · **Prévia ao vivo**; the noun is always *prévia*, never *visualização* (which is *view*) or *pré-visualização*; the verb in running text is *ver a prévia* or *pré-visualizar* |
+| translation (noun; booking-page languages) | tradução (pl. traduções); *"%{language} translations"* → *"Traduções: %{language}"*, *"Your %{language} translations"* → *"Suas traduções (%{language})"*: `%{language}` is filled with the language's own name, so it goes after a colon or in brackets, never after *em* or *para* |
+| translate | traduzir; the participle agrees with *textos* (*"%{translated}/%{total} traduzidos"*) |
+| original language (the language the host writes their texts in) | idioma original; *"in %{language}"* → *"no idioma original (%{language})"*; the original text is *o original*, and the badge beside that language reads *original* |
+| translation language (a language the host translates into) | idioma de tradução (pl. idiomas de tradução) |
+| language switcher (the visitor-facing control on the booking page) | seletor de idioma |
+| outdated (a translation whose original changed) | desatualizado (pl. desatualizados) |
+| missing (a text not translated yet) | **Sem tradução** as the status pill and in the filter (*"Só sem tradução ou desatualizados"*); in running text *faltando* (*"alguns textos estão faltando"*) |
+| translated (status) | traduzido |
+| review (the link to a language's review page) | Revisar |
 
 **Settings flash messages** put the name after a colon, *"Configuração ativada: %{name}."*
 (also *desativada*, *atualizada*), so the participle agrees with *configuração* and never
@@ -183,6 +207,15 @@ are until the two are decided together.
 | Calendar (step name) | **Calendário** | Same word as everywhere else; never *Agenda* (the calendar's view name). |
 | intro call (the seeded meeting type) | **Conversa inicial** | Matches *discovery call* above. |
 | pick / book a time with me (the host's own casual message) | **marcar um horário comigo** | *Oi, %{name}! Você pode marcar um horário comigo aqui: %{url}*. The signature line keeps *Agende um horário comigo*. |
+
+### Booking series
+
+A **series** is several sessions of one meeting type that a booker books with a host in one go; each **session** is one meeting of that series. The terms below are the ones `emails_booking_series` uses; keep them in every series string.
+
+| English | pt |
+|---|---|
+| session (one meeting within a booking series) | **sessão** (`Sessão %{position} de %{count}`, `Gerenciar todas as sessões`); feminine, so eyebrows agree: `Confirmadas`, `Canceladas` |
+| series (a booking series) | **série** (`Nova série`) |
 
 ### Booking pages (a host's extra pages)
 

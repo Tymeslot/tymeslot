@@ -4,9 +4,8 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   invited.
 
   A guest receives an invitation with RSVP links when a booking is confirmed
-  (`Tymeslot.Notifications.Email.MeetingEmails`). Before this module a
-  guest heard nothing more: not when the booking moved, and not when it was
-  cancelled. Here:
+  (`Tymeslot.Notifications.Email.MeetingEmails`). This module tells them
+  when the booking later changes:
 
     * **Rescheduled** (`reset_for_new_time/1`, then `notify_rescheduled/4`
       from the reschedule email job): every guest's answer and reminder
@@ -261,14 +260,10 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   @doc """
   Tells the guests of a held request the host declined, or that expired, that
   the booking is off. Only a request a reschedule sent back into the gate had
-  invited guests; `notify_cancelled/3` sends nothing for any other.
-
-  `once` optionally claims each guest's delivery when called from an outcome
-  job. The one-argument form preserves the synchronous legacy release path.
+  invited guests; `notify_cancelled/3` sends nothing for any other. `once`
+  wraps each guest's send as in `notify_cancelled/3`.
   """
   @spec notify_released(map(), (String.t(), (-> term()) -> term())) :: result()
-  def notify_released(meeting, once \\ fn _key, send -> send.() end)
-
   def notify_released(%{first_announced_at: nil}, _once), do: :ok
 
   def notify_released(meeting, once),

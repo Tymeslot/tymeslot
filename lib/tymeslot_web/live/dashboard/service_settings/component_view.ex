@@ -2,11 +2,10 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
   @moduledoc """
   Markup for the meeting (service) settings component.
 
-  Extracted from `ServiceSettingsComponent` so that module stays focused on lifecycle
-  and event routing, matching how `CalendarSettings.ComponentView` sits behind
-  `CalendarSettingsComponent`. `settings/1` receives the component's assigns
-  unchanged (its `render/1` delegates straight to it), so LiveView change
-  tracking is preserved.
+  Keeps `ServiceSettingsComponent` focused on lifecycle and event routing, as
+  `CalendarSettings.ComponentView` does for `CalendarSettingsComponent`.
+  `settings/1` receives the component's assigns unchanged (its `render/1`
+  delegates straight to it), so LiveView change tracking is preserved.
   """
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
@@ -134,10 +133,12 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
               user_agent={@user_agent}
               custom_questions_allowed={@custom_questions_allowed}
               group_bookings_allowed={@group_bookings_allowed}
+              recurring_bookings_allowed={@recurring_bookings_allowed}
               username={@profile.username}
               booking_pages={@booking_pages}
               page_memberships={@page_memberships}
               pages_editable={@pages_editable}
+              profile={@profile}
             />
 
             <BookingLinkModal.booking_link_modal

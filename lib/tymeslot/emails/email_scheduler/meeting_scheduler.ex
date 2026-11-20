@@ -83,6 +83,34 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     |> Helpers.ok()
   end
 
+  @doc """
+  Schedules the email that asks an attendee to verify their address.
+
+  `send` numbers the send: 1 for the email sent with the booking, and a higher
+  number for each resend. It is part of the job's args and of its uniqueness,
+  so enqueuing the same send twice within five minutes inserts one job, while
+  a resend (a different number) is never swallowed by an earlier job. The
+  handler claims its delivery per send as well.
+
+  Inserts through Oban's repo, so called inside a `Repo.transaction` the job
+  commits with the booking.
+  """
+  @spec schedule_verification_email(term(), pos_integer()) :: :ok | {:error, term()}
+  def schedule_verification_email(meeting_id, send \\ 1) when is_integer(send) and send > 0 do
+    %{"action" => "send_booking_email_verification", "meeting_id" => meeting_id, "send" => send}
+    |> EmailWorker.new(
+      queue: :emails,
+      priority: 0,
+      unique: [
+        period: 300,
+        fields: [:args, :queue],
+        keys: [:action, :meeting_id, :send]
+      ]
+    )
+    |> Helpers.insert(meeting_id: meeting_id)
+    |> Helpers.ok()
+  end
+
   # A reschedule back into the approval gate knows the time the booking was
   # moved from; nothing persists it, so the job carries it to the emails.
   defp maybe_put_previous_start(args, %DateTime{} = previous),
@@ -128,34 +156,14 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   Sent immediately, not scheduled: an invitee whose time was held is owed the
   news the moment it stops being held. Uniqueness is keyed on the action and
   the meeting, so the expiry job and the sweep both firing produces one email.
-
-  `notify_guests: true` also owes cancellation notices to previously invited
-  guests. This internal boolean survives disabling user SMTP before execution;
-  older jobs without it keep their attendee-only behavior.
   """
-  @spec schedule_request_outcome(term(), :declined | :expired, keyword()) ::
-          :ok | {:error, term()}
-  def schedule_request_outcome(meeting_id, variant, opts \\ [])
-      when variant in [:declined, :expired] and is_list(opts) do
-    case Keyword.get(opts, :notify_guests, false) do
-      notify_guests when is_boolean(notify_guests) ->
-        insert_request_outcome(meeting_id, variant, notify_guests)
-
-      _invalid ->
-        {:error, :invalid_options}
-    end
-  end
-
-  defp insert_request_outcome(meeting_id, variant, notify_guests) do
-    args = %{
+  @spec schedule_request_outcome(term(), :declined | :expired) :: :ok | {:error, term()}
+  def schedule_request_outcome(meeting_id, variant) when variant in [:declined, :expired] do
+    %{
       "action" => "send_booking_request_outcome",
       "meeting_id" => meeting_id,
       "variant" => Atom.to_string(variant)
     }
-
-    args = if notify_guests, do: Map.put(args, "notify_guests", true), else: args
-
-    args
     |> EmailWorker.new(
       queue: :emails,
       priority: 0,
@@ -173,6 +181,49 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   @spec schedule_reschedule_request_expired(term()) :: :ok | {:error, term()}
   def schedule_reschedule_request_expired(meeting_id) do
     %{"action" => "send_reschedule_request_expired", "meeting_id" => meeting_id}
+    |> EmailWorker.new(
+      queue: :emails,
+      priority: 0,
+      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id]]
+    )
+    |> Helpers.insert(meeting_id: meeting_id)
+    |> Helpers.ok()
+  end
+
+  @doc """
+  Schedules the two emails for a host's reschedule request that lapsed
+  unanswered: the host's, saying the meeting expired, and the attendees',
+  saying the request has lapsed (every live participant on a group meeting).
+  Sent immediately, each unique per meeting, so a repeated expiry queues
+  nothing new.
+  """
+  @spec schedule_reschedule_request_lapsed(term()) :: :ok | {:error, term()}
+  def schedule_reschedule_request_lapsed(meeting_id) do
+    with :ok <- schedule_lapse_email("send_reschedule_request_unanswered", meeting_id) do
+      schedule_lapse_email("send_reschedule_request_lapsed", meeting_id)
+    end
+  end
+
+  defp schedule_lapse_email(action, meeting_id) do
+    %{"action" => action, "meeting_id" => meeting_id}
+    |> EmailWorker.new(
+      queue: :emails,
+      priority: 0,
+      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id]]
+    )
+    |> Helpers.insert(meeting_id: meeting_id)
+    |> Helpers.ok()
+  end
+
+  @doc """
+  Schedules the cancellation to the guests of a held request that was
+  declined or expired after a reschedule sent it back into the gate, once
+  they had been invited. Sent immediately, and unique per meeting, as
+  `schedule_reschedule_request_expired/1` is.
+  """
+  @spec schedule_released_guest_cancellations(term()) :: :ok | {:error, term()}
+  def schedule_released_guest_cancellations(meeting_id) do
+    %{"action" => "send_released_guest_cancellations", "meeting_id" => meeting_id}
     |> EmailWorker.new(
       queue: :emails,
       priority: 0,
@@ -332,9 +383,8 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   @doc """
   Schedules one live participant's reminder.
 
-  Dispatched (one call per live participant) from the meeting-level reminder
-  job instead of sending inline, so a failure on one participant cannot
-  discard the reminder to the rest.
+  Dispatched per live participant from the meeting-level reminder job, for
+  the reason given at `schedule_seat_meeting_cancellation_email/2`.
   """
   @spec schedule_seat_reminder_email(term(), term(), term(), term()) ::
           :ok | {:error, term()}
@@ -375,9 +425,8 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   @doc """
   Schedules one live participant's reschedule request.
 
-  Dispatched (one call per live participant) from the meeting-level
-  reschedule-request job instead of sending inline, so a failure on one
-  participant cannot discard the request to the rest.
+  Dispatched per live participant from the meeting-level reschedule-request
+  job, for the reason given at `schedule_seat_meeting_cancellation_email/2`.
 
   `requested_at` (the meeting's `reschedule_requested_at`, as ISO 8601, or
   `nil`) names the request: a re-run of the same dispatch is a duplicate, a

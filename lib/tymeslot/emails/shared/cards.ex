@@ -1,6 +1,6 @@
 defmodule Tymeslot.Emails.Shared.Cards do
   @moduledoc """
-  Content card and data-grid components for Tymeslot emails — 2026 redesign.
+  Content card and data-grid components for Tymeslot emails.
 
   Where `Callouts` draws the eye with a tinted background and an intent accent,
   `Cards` lay out structured information — key/value tables, long-form
@@ -20,9 +20,8 @@ defmodule Tymeslot.Emails.Shared.Cards do
   A titled card holding a block of already-prepared HTML — the lines of a
   dispute or a restricted account, joined with `<br/>` by the caller.
 
-  Shared because the same card, down to the padding, was written out in two
-  templates; once both stopped differing in their spacing there was nothing
-  left to tell them apart.
+  Shared so every template that shows such a card uses the same padding and
+  spacing.
   """
   @spec details_card(String.t(), String.t()) :: String.t()
   def details_card(title, body_html) do
@@ -141,4 +140,19 @@ defmodule Tymeslot.Emails.Shared.Cards do
   defp resolve_row_value(%{value: {:safe, html}}), do: html
   defp resolve_row_value(%{value: value, safe_html: true}), do: value
   defp resolve_row_value(%{value: value}), do: Sanitise.sanitize_for_email(value)
+
+  @doc """
+  The body of a `details_card/2` listing facts as label and value, one per
+  line, sanitised, with the first fact's value (an amount, say) in bold.
+  """
+  @spec facts_html([{String.t(), String.t()}, ...]) :: String.t()
+  def facts_html([{label, value} | rest]) do
+    first =
+      "#{Sanitise.sanitize_for_email(label)} <strong>#{Sanitise.sanitize_for_email(value)}</strong>"
+
+    Enum.join([first | Enum.map(rest, &fact_html/1)], "<br/>\n")
+  end
+
+  defp fact_html({label, value}),
+    do: "#{Sanitise.sanitize_for_email(label)} #{Sanitise.sanitize_for_email(value)}"
 end

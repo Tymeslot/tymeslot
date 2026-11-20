@@ -11,13 +11,14 @@ defmodule Tymeslot.Workers.WebhookWorker do
     a deploy still gets the event
   - Circuit breaker (auto-disable after consecutive failures)
   - Delivery logging and metrics
-  - At-most-once posting per job, and a stable delivery id on the wire
+  - The post is claimed once per job, with a stable delivery id on the wire
+    for receivers to dedupe on
 
   ## Duplicate deliveries
 
   The post is claimed through `Tymeslot.Workers.DeliveryClaims` before it is
   sent, so a job the Oban lifeline rescues after the post went out does not
-  post it again. A post that failed is still retried as before, and a retry
+  post it again. A post that failed is retried, and a retry
   after a timeout can reach a receiver that did get the first request.
 
   Only the post itself is claimed. The delivery log and the webhook's status
@@ -100,7 +101,7 @@ defmodule Tymeslot.Workers.WebhookWorker do
          :ok = ErrorTracking.put_context(user_id: webhook.user_id),
          :ok <- feature_gate(webhook.user_id, webhook_id, event_type),
          {:ok, meeting} <- fetch_meeting(meeting_id, args["participant_id"], args["snapshot"]),
-         :ok <- deliver_once(webhook, event_type, meeting, job) do
+         :ok <- deliver_once(webhook, event_type, {meeting, args["snapshot"]}, job) do
       :ok
     else
       error -> handle_delivery_error(error, webhook_id, meeting_id, event_type)
@@ -253,11 +254,10 @@ defmodule Tymeslot.Workers.WebhookWorker do
     do: Map.put(args, "snapshot", snapshot)
 
   # Loads the meeting fresh (for the data that legitimately changes between
-  # attempts, like a guest that responded, or attaches a job-arg snapshot the
-  # trigger site captured, so what fired at dispatch time is what gets
-  # delivered on every attempt. `snapshot` is `nil` for jobs enqueued before
-  # this was threaded through — those keep re-deriving from the live meeting,
-  # same as before.
+  # attempts, like a guest that responded). When the trigger site captured a
+  # job-arg snapshot, it is replayed over the meeting, so what fired at
+  # dispatch time is what gets delivered on every attempt. `snapshot` is `nil`
+  # for jobs enqueued without one; those are derived from the live meeting.
   #
   # A seat's delivery (`participant_id` set) describes that seat's booking:
   # the participant as the attendee, their guests only, and the seat count
@@ -285,9 +285,11 @@ defmodule Tymeslot.Workers.WebhookWorker do
   # claim has settled: a delivered post keeps its claim whatever the log write
   # then does, so a rescued or retried run never posts it a second time. A
   # bare `:ok` is an earlier run's claim, whose outcome that run recorded.
-  defp deliver_once(webhook, event_type, meeting, job) do
+  defp deliver_once(webhook, event_type, {meeting, snapshot}, job) do
+    series = MeetingSnapshot.series(snapshot)
+
     case DeliveryClaims.once(job, "webhook", fn ->
-           deliver_webhook(webhook, event_type, meeting, job)
+           deliver_webhook(webhook, event_type, {meeting, series}, job)
          end) do
       :ok ->
         :ok
@@ -303,9 +305,9 @@ defmodule Tymeslot.Workers.WebhookWorker do
     end
   end
 
-  defp deliver_webhook(%WebhookSchema{} = webhook, event_type, meeting, job) do
+  defp deliver_webhook(%WebhookSchema{} = webhook, event_type, event, job) do
     if WebhookSchema.should_be_active?(webhook) do
-      do_deliver_webhook(webhook, event_type, meeting, job)
+      do_deliver_webhook(webhook, event_type, event, job)
     else
       {:error, :disabled}
     end
@@ -344,9 +346,9 @@ defmodule Tymeslot.Workers.WebhookWorker do
     end
   end
 
-  defp do_deliver_webhook(webhook, event_type, meeting, %Oban.Job{} = job) do
+  defp do_deliver_webhook(webhook, event_type, {meeting, series}, %Oban.Job{} = job) do
     webhook = WebhookSchema.decrypt_token(webhook)
-    payload = PayloadBuilder.build_payload(event_type, meeting, to_string(webhook.id))
+    payload = PayloadBuilder.build_payload(event_type, meeting, to_string(webhook.id), series)
     body = Jason.encode!(payload)
 
     # Signed over `body` itself, the bytes posted, so the receiver can verify

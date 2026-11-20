@@ -2,7 +2,8 @@ defmodule Tymeslot.Meetings.UniqueInvitation do
   @moduledoc """
   The single-use invitation index, `meetings_invitation_id_occupying_index`:
   at most one meeting carrying an invitation's id may hold a slot (confirmed,
-  pending, awaiting payment or awaiting approval).
+  pending, awaiting payment, awaiting approval or awaiting email
+  verification).
 
   Every `MeetingSchema` changeset that can write a meeting into a slot-holding
   status declares it (`constrain/1`), so a second live booking on one
@@ -10,8 +11,7 @@ defmodule Tymeslot.Meetings.UniqueInvitation do
   again, comes back as a changeset error rather than a raised
   `Ecto.ConstraintError`. The same call declares the invitation foreign key,
   so an invitation deleted after the booking's pre-check is an error too
-  (`unavailable?/1` covers both). Split out of `MeetingSchema` to keep it
-  inside the size limit, as `Tymeslot.Meetings.UniqueSlot` is.
+  (`unavailable?/1` covers both).
   """
 
   import Ecto.Changeset, only: [cast: 3, foreign_key_constraint: 2, unique_constraint: 3]

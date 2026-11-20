@@ -16,19 +16,27 @@ defmodule Tymeslot.Integrations.Calendar.Appearance do
   alias Tymeslot.Integrations.Calendar.CalendarAppearanceQueries
   alias Tymeslot.Integrations.Calendar.CalendarAppearanceSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.CalendarPreferencesQueries
+  alias Tymeslot.Repo
+  alias Tymeslot.Security.RateLimiter
 
   @type result ::
           {:ok, CalendarAppearanceSchema.t()} | {:error, :not_found | Ecto.Changeset.t()}
 
   @doc """
-  Sets one calendar's colour, or clears it back to the integration's colour when
-  `colour` is `nil`.
+  Sets one calendar's colour (a palette key), or clears it back to the
+  integration's colour when `colour` is `nil`. Charged to the appearance
+  budget (`:integration_appearance`), as recolouring a whole integration is;
+  a refused budget is `{:error, {:rate_limited, message}}`.
   """
-  @spec set_colour(integer(), integer(), String.t(), String.t() | nil) :: result()
+  @spec set_colour(integer(), integer(), String.t(), String.t() | nil) ::
+          result() | {:error, {:rate_limited, String.t()}}
   def set_colour(user_id, integration_id, provider_calendar_id, colour) do
-    with_owned_integration(user_id, integration_id, fn ->
-      CalendarAppearanceQueries.upsert(integration_id, provider_calendar_id, %{colour: colour})
-    end)
+    with :ok <- charge(user_id) do
+      with_owned_integration(user_id, integration_id, fn ->
+        CalendarAppearanceQueries.upsert(integration_id, provider_calendar_id, %{colour: colour})
+      end)
+    end
   end
 
   @doc "Shows or hides one calendar's events in the organiser's grid."
@@ -36,6 +44,25 @@ defmodule Tymeslot.Integrations.Calendar.Appearance do
   def set_hidden(user_id, integration_id, provider_calendar_id, hidden) do
     with_owned_integration(user_id, integration_id, fn ->
       CalendarAppearanceQueries.upsert(integration_id, provider_calendar_id, %{hidden: hidden})
+    end)
+  end
+
+  @doc """
+  Shows every account and calendar the organiser has hidden: clears each
+  stored calendar choice and the hidden-account list together, or neither.
+  """
+  @spec show_all(integer()) :: {:ok, term()} | {:error, term()}
+  def show_all(user_id) do
+    Repo.transaction(fn ->
+      user_id
+      |> CalendarIntegrationQueries.list_active_for_user()
+      |> Enum.map(& &1.id)
+      |> CalendarAppearanceQueries.unhide_all()
+
+      case CalendarPreferencesQueries.upsert(user_id, %{hidden_integration_ids: []}) do
+        {:ok, preferences} -> preferences
+        {:error, reason} -> Repo.rollback(reason)
+      end
     end)
   end
 
@@ -67,12 +94,13 @@ defmodule Tymeslot.Integrations.Calendar.Appearance do
   end
 
   @doc """
-  The stored palette key per calendar, for the swatch picker to mark one pressed.
+  The stored palette key per calendar, for the swatch picker to mark one
+  pressed: `{integration_id, provider_calendar_id}` => key.
 
-  Distinct from `Tymeslot.CalendarGrid.calendar_colour_classes/1`, which returns
-  the resolved Tailwind classes the grid paints with. The picker compares keys,
-  so inverting a class back to its key would be a second copy of the palette
-  mapping and a second thing to keep in step.
+  Distinct from `Tymeslot.CalendarGrid.calendar_colour_classes/2`, which
+  returns the resolved classes the grid paints with, a calendar without a
+  choice of its own included. The picker compares keys, and marks "Default"
+  for a calendar that has none.
   """
   @spec colour_keys([CalendarAppearanceSchema.t()]) :: %{{integer(), String.t()} => String.t()}
   def colour_keys(appearances) do
@@ -84,6 +112,13 @@ defmodule Tymeslot.Integrations.Calendar.Appearance do
   @doc "Whether this row carries a colour choice, as opposed to only a visibility one."
   @spec chosen?(CalendarAppearanceSchema.t()) :: boolean()
   def chosen?(%{colour: colour}), do: is_binary(colour) and colour != ""
+
+  defp charge(user_id) do
+    case RateLimiter.check(:integration_appearance, user_id) do
+      :ok -> :ok
+      {:error, :rate_limited, message} -> {:error, {:rate_limited, message}}
+    end
+  end
 
   # `owned_by?/2` rather than `get_for_user/2`: the latter decrypts credentials
   # and can answer `:requires_reencryption`, and neither is any business of a

@@ -21,6 +21,9 @@ defmodule Tymeslot.Emails.EmailScheduler do
     participants' voting links and receipts
   - `SessionScheduler`: a planned session's participant list, at its
     registration close
+  - `SeriesScheduler`: a booking series' one confirmation, the
+    cancellation of several of its sessions at once, and the request and
+    its outcome for a series held for approval
   - `IntegrationScheduler` — integration health notifications and admin alerts
 
   Callers should reference this module directly — no delegation functions exist
@@ -35,6 +38,7 @@ defmodule Tymeslot.Emails.EmailScheduler do
   alias Tymeslot.Emails.EmailScheduler.MeetingScheduler
   alias Tymeslot.Emails.EmailScheduler.OnboardingScheduler
   alias Tymeslot.Emails.EmailScheduler.PollScheduler
+  alias Tymeslot.Emails.EmailScheduler.SeriesScheduler
   alias Tymeslot.Emails.EmailScheduler.SessionScheduler
 
   # Meeting emails
@@ -42,8 +46,19 @@ defmodule Tymeslot.Emails.EmailScheduler do
   defdelegate schedule_confirmation_emails(meeting_id), to: MeetingScheduler
   defdelegate schedule_seat_confirmation_emails(meeting_id, participant_id), to: MeetingScheduler
   defdelegate schedule_cancellation_emails(meeting_id), to: MeetingScheduler
+  defdelegate schedule_verification_email(meeting_id, send \\ 1), to: MeetingScheduler
   defdelegate schedule_reschedule_emails(meeting, original, opts \\ []), to: MeetingScheduler
   defdelegate schedule_end_change_emails(meeting), to: EndChangeScheduler
+
+  # Booking series emails
+
+  defdelegate schedule_series_confirmation_emails(series_id), to: SeriesScheduler
+  defdelegate schedule_series_request_emails(series_id), to: SeriesScheduler
+  defdelegate schedule_series_request_nudge(series_id, send_at), to: SeriesScheduler
+  defdelegate schedule_series_request_outcome(series_id, variant), to: SeriesScheduler
+
+  defdelegate schedule_series_cancellation_emails(series_id, occurrence_ids, cancelled_by),
+    to: SeriesScheduler
 
   defdelegate schedule_seat_cancellation_emails(meeting_id, participant_id, slot_freed?),
     to: MeetingScheduler
@@ -84,11 +99,13 @@ defmodule Tymeslot.Emails.EmailScheduler do
   defdelegate cancel_reminder_emails(meeting_id), to: MeetingScheduler
 
   defdelegate schedule_reschedule_request(meeting_id, requested_at), to: MeetingScheduler
+  defdelegate schedule_reschedule_request_lapsed(meeting_id), to: MeetingScheduler
 
   defdelegate schedule_request_emails(meeting_id, opts \\ []), to: MeetingScheduler
   defdelegate schedule_approval_nudge(meeting_id, send_at), to: MeetingScheduler
-  defdelegate schedule_request_outcome(meeting_id, variant, opts \\ []), to: MeetingScheduler
+  defdelegate schedule_request_outcome(meeting_id, variant), to: MeetingScheduler
   defdelegate schedule_reschedule_request_expired(meeting_id), to: MeetingScheduler
+  defdelegate schedule_released_guest_cancellations(meeting_id), to: MeetingScheduler
   defdelegate cancel_approval_emails(meeting_id), to: MeetingScheduler
 
   # Auth emails
@@ -128,6 +145,8 @@ defmodule Tymeslot.Emails.EmailScheduler do
 
   defdelegate schedule_calendar_invitation(params), to: CalendarScheduler
   defdelegate schedule_event_update_notification(params), to: CalendarScheduler
+  defdelegate schedule_external_booking_change(meeting_id, discrepancy), to: CalendarScheduler
+  defdelegate schedule_calendar_sync_error(meeting_id, error_reason), to: CalendarScheduler
 
   # Planned sessions
 

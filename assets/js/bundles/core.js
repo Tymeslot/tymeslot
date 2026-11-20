@@ -12,7 +12,7 @@ import topbar from "../../vendor/topbar.cjs"
 
 // Core utility hooks used everywhere
 import { initializeBundle } from "./bundle_utils"
-import { PageReload, VideoHoverPreview, PreventSummaryToggle, ModalFocusTrap, SidebarEscape } from "../ui_interaction_hooks"
+import { PageReload, VideoHoverPreview, ModalFocusTrap, SidebarEscape } from "../ui_interaction_hooks"
 import { Flash, ConnectionStatus, AutoFocus, ScrollReset, CopyOnClick, scrollPageToTop, shouldScrollToTopOnNavigate } from "../utility_hooks"
 import { ClipboardCopy } from "../clipboard_hook"
 import { RecaptchaV3Hook } from "../hooks/recaptcha_v3_hook"
@@ -33,6 +33,7 @@ import { liveSocketPath } from "../live_socket_path"
 import { takeAttendeePrefill } from "../attendee_prefill"
 import { preserveSmtpCredentialValue } from "../smtp_credential_input"
 import { runEachBeforeElUpdated } from "../dom_patch_callbacks"
+import { isPhone } from "../calendar/viewport.js"
 
 // Reveal image fallbacks on load error (replaces inline onerror handlers).
 installImageFallback()
@@ -58,7 +59,6 @@ const CoreHooks = {
   // UI interactions
   PageReload,
   VideoHoverPreview,
-  PreventSummaryToggle,
   ModalFocusTrap,
   SidebarEscape,
 
@@ -142,7 +142,10 @@ let liveSocket = new LiveSocket(socketPath, Socket, {
   params: {
     _csrf_token: csrfToken,
     timezone: getUserTimezone(),
-    attendee_prefill: attendeePrefill
+    attendee_prefill: attendeePrefill,
+    // The calendar picks its view by width before its hook has mounted
+    // (TymeslotWeb.Dashboard.Calendar.Viewport).
+    viewport: isPhone() ? "phone" : "wide"
   },
   hooks: CoreHooks,
   dom: { onBeforeElUpdated: runEachBeforeElUpdated(beforeElUpdatedCallbacks) }

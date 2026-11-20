@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
     Init,
     LengthsField,
     LengthsHandlers,
+    SeriesHandlers,
     SessionHandlers,
     SlotIntervalField,
     Validation
@@ -53,6 +54,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
   # - page_memberships: `BookingPages.memberships/1`, which pages list which type
   # - pages_editable: `BookingPages.editable?/1`, whether the booking pages'
   #   switches may be flipped
+  # - profile: the booking languages, for the translation status the form
+  #   shows (`Languages.TranslationStatus`)
 
   # The further lengths' events, all handled by `LengthsHandlers`.
   @lengths_events LengthsHandlers.events()
@@ -90,6 +93,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
        editing_location_mode: :add,
        custom_questions_allowed: true,
        group_bookings_allowed: true,
+       recurring_bookings_allowed: true,
+       series: SeriesHandlers.initial(nil),
        payments_feature_enabled: false,
        payments_charges_enabled: false,
        payment_currency: "usd",
@@ -102,6 +107,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
        allow_guests: false,
        guest_limit: nil,
        requires_approval: false,
+       requires_email_verification: false,
        approval_window_hours: nil,
        show_as_free: false,
        group_bookings_enabled: false,
@@ -115,6 +121,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
        booking_pages: [],
        page_memberships: %{},
        pages_editable: true,
+       profile: nil,
        __initialized__: false
      )}
   end
@@ -234,7 +241,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
         id when is_integer(id) -> id
       end
 
-    # Send a message to parent to fetch fresh calendars
     send(self(), {:refresh_calendar_list, socket.assigns.id, integration_id})
 
     socket =
@@ -282,7 +288,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
     # if a stale/forged event arrives — the control renders disabled. The
     # same applies while group bookings is enabled (mutual exclusion).
     if socket.assigns.payments_charges_enabled and
-         not socket.assigns.group_bookings_enabled do
+         not socket.assigns.group_bookings_enabled and
+         (socket.assigns.payment_required or not socket.assigns.requires_email_verification) do
       {:noreply,
        socket
        |> assign(:payment_required, !socket.assigns.payment_required)
@@ -305,6 +312,26 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
        socket
        |> assign(:requires_approval, !socket.assigns.requires_approval)
        |> Validation.clear_error(:max_participants)
+       |> Autosave.maybe_run()}
+    end
+  end
+
+  @impl Phoenix.LiveComponent
+  def handle_event("toggle_requires_email_verification", _params, socket) do
+    # Guard: verification excludes group bookings, payments and series. The
+    # control renders disabled while any is on, so a stale or forged event
+    # must not turn it on; turning it off is always allowed.
+    %{requires_email_verification: on?, series: series} = socket.assigns
+
+    if not on? and
+         (socket.assigns.group_bookings_enabled or socket.assigns.payment_required or
+            series.series_mode != nil) do
+      {:noreply, socket}
+    else
+      {:noreply,
+       socket
+       |> assign(:requires_email_verification, not on?)
+       |> Validation.clear_error(:requires_email_verification)
        |> Autosave.maybe_run()}
     end
   end
@@ -371,6 +398,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
      |> assign(:booking_limits, limits)
      |> Autosave.maybe_run()}
   end
+
+  @impl Phoenix.LiveComponent
+  def handle_event("update_series", params, socket),
+    do: {:noreply, SeriesHandlers.apply_event(params, socket)}
 
   @impl Phoenix.LiveComponent
   def handle_event("update_scheduling_rules", params, socket) do

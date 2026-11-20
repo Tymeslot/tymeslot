@@ -12,6 +12,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
   alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Meetings.AttendeeName
   alias Tymeslot.Meetings.HostManaged
+  alias Tymeslot.Notifications.BookingDetails
   alias Tymeslot.Notifications.EventTypes
 
   # Matched by name rather than wire literal; any other name (a job queued
@@ -22,9 +23,77 @@ defmodule Tymeslot.Telegram.MessageBuilder do
   @requested EventTypes.to_event_type(:meeting_requested)
   @declined EventTypes.to_event_type(:meeting_declined)
   @request_expired EventTypes.to_event_type(:meeting_request_expired)
+  @series_created EventTypes.to_event_type(:meeting_series_created)
+  @series_cancelled EventTypes.to_event_type(:meeting_series_cancelled)
+  @series_requested EventTypes.to_event_type(:meeting_series_requested)
+  @series_declined EventTypes.to_event_type(:meeting_series_declined)
+  @series_request_expired EventTypes.to_event_type(:meeting_series_request_expired)
 
-  @spec build_message(String.t(), %{atom() => term()}, String.t()) :: String.t()
-  def build_message(@created, meeting, timezone) do
+  @doc """
+  Builds the message for a given event and meeting.
+
+  `series` is the event's `series` object
+  (`Tymeslot.BookingSeries.Automation`); a series event counts its
+  sessions from it, and names the first of them, which `meeting` is.
+  """
+  @spec build_message(String.t(), %{atom() => term()}, String.t(), map() | nil) :: String.t()
+  def build_message(event_type, meeting, timezone, series \\ nil)
+
+  def build_message(@series_created, meeting, timezone, series) do
+    String.trim("""
+    #{emoji(:calendar)} <b>New Series Booked</b>
+
+    <b>#{esc(attendee_name(meeting))}</b> booked #{session_count(series)} sessions of <i>#{esc(type_name(meeting))}</i>, starting #{format_time(meeting, timezone)}
+    #{email_line(meeting)}\
+    #{video_line(meeting, "Join the first session")}\
+    #{details_block(meeting)}\
+    #{link_line(meeting)}\
+    """)
+  end
+
+  def build_message(@series_cancelled, meeting, _timezone, series) do
+    String.trim("""
+    #{emoji(:cancel)} <b>Series Cancelled</b>
+
+    <b>#{esc(attendee_name(meeting))}</b>'s #{session_count(series)} remaining sessions of <i>#{esc(type_name(meeting))}</i> were cancelled
+    #{cancellation_reason(meeting)}\
+    #{link_line(meeting)}\
+    """)
+  end
+
+  def build_message(@series_requested, meeting, timezone, series) do
+    String.trim("""
+    #{emoji(:calendar)} <b>New Series Request</b>
+
+    <b>#{esc(attendee_name(meeting))}</b> asked for #{session_count(series)} sessions of <i>#{esc(type_name(meeting))}</i>, starting #{format_time(meeting, timezone)}
+    #{email_line(meeting)}\
+    #{deadline_line(meeting, timezone)}\
+    #{details_block(meeting)}\
+    #{link_line(meeting)}\
+    """)
+  end
+
+  def build_message(@series_declined, meeting, _timezone, series) do
+    String.trim("""
+    #{emoji(:cancel)} <b>Series Request Declined</b>
+
+    <b>#{esc(attendee_name(meeting))}</b>'s request for #{session_count(series)} sessions of <i>#{esc(type_name(meeting))}</i> was declined
+    #{decline_line(meeting)}\
+    #{link_line(meeting)}\
+    """)
+  end
+
+  def build_message(@series_request_expired, meeting, _timezone, series) do
+    String.trim("""
+    #{emoji(:cancel)} <b>Series Request Expired</b>
+
+    <b>#{esc(attendee_name(meeting))}</b>'s request for #{session_count(series)} sessions of <i>#{esc(type_name(meeting))}</i> expired
+    Nobody responded before the deadline, so the slots were released.
+    #{link_line(meeting)}\
+    """)
+  end
+
+  def build_message(@created, meeting, timezone, _series) do
     String.trim("""
     #{emoji(:calendar)} <b>New Meeting</b>
 
@@ -32,11 +101,12 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     #{emoji(:clock)} #{format_time(meeting, timezone)}
     #{email_line(meeting)}\
     #{video_line(meeting)}\
+    #{details_block(meeting)}\
     #{link_line(meeting)}\
     """)
   end
 
-  def build_message(@cancelled, meeting, timezone) do
+  def build_message(@cancelled, meeting, timezone, _series) do
     String.trim("""
     #{emoji(:cancel)} <b>Meeting Cancelled</b>
 
@@ -47,7 +117,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     """)
   end
 
-  def build_message(@rescheduled, meeting, timezone) do
+  def build_message(@rescheduled, meeting, timezone, _series) do
     String.trim("""
     #{emoji(:reschedule)} <b>Meeting Rescheduled</b>
 
@@ -55,11 +125,12 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     #{emoji(:clock)} #{format_time(meeting, timezone)}
     #{email_line(meeting)}\
     #{video_line(meeting)}\
+    #{details_block(meeting)}\
     #{link_line(meeting)}\
     """)
   end
 
-  def build_message(@requested, meeting, timezone) do
+  def build_message(@requested, meeting, timezone, _series) do
     String.trim("""
     #{emoji(:calendar)} <b>New Booking Request</b>
 
@@ -67,11 +138,12 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     #{emoji(:clock)} #{format_time(meeting, timezone)}
     #{email_line(meeting)}\
     #{deadline_line(meeting, timezone)}\
+    #{details_block(meeting)}\
     #{link_line(meeting)}\
     """)
   end
 
-  def build_message(@declined, meeting, timezone) do
+  def build_message(@declined, meeting, timezone, _series) do
     String.trim("""
     #{emoji(:cancel)} <b>Booking Request Declined</b>
 
@@ -82,7 +154,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     """)
   end
 
-  def build_message(@request_expired, meeting, timezone) do
+  def build_message(@request_expired, meeting, timezone, _series) do
     String.trim("""
     #{emoji(:cancel)} <b>Booking Request Expired</b>
 
@@ -93,7 +165,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     """)
   end
 
-  def build_message(event_type, meeting, timezone) do
+  def build_message(event_type, meeting, timezone, _series) do
     String.trim("""
     #{emoji(:calendar)} <b>Meeting Update</b>
 
@@ -111,6 +183,16 @@ defmodule Tymeslot.Telegram.MessageBuilder do
   end
 
   # Private helpers
+
+  # The sessions a series event is about: those it lists, else the count
+  # the series has.
+  defp session_count(%{"sessions" => [_first | _rest] = sessions}), do: length(sessions)
+  defp session_count(%{"count" => count}) when is_integer(count), do: count
+  defp session_count(_series), do: "several"
+
+  # A series is of a meeting type; the meeting's own title names the
+  # attendee as well.
+  defp type_name(meeting), do: Map.get(meeting, :meeting_type) || meeting_title(meeting)
 
   defp esc(nil), do: ""
 
@@ -146,20 +228,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     end
   end
 
-  defp meeting_title(meeting) do
-    cond do
-      Map.has_key?(meeting, :event_type) and
-        is_struct(meeting.event_type) and
-          not is_struct(meeting.event_type, Ecto.Association.NotLoaded) ->
-        Map.get(meeting.event_type, :name, "Meeting")
-
-      Map.has_key?(meeting, :event_type_name) ->
-        meeting.event_type_name || "Meeting"
-
-      true ->
-        "Meeting"
-    end
-  end
+  defp meeting_title(%{title: title}), do: title || "Meeting"
 
   defp format_time(meeting, timezone) do
     start_time =
@@ -184,11 +253,13 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     end
   end
 
-  defp video_line(meeting) do
-    video_url = Map.get(meeting, :video_room_url) || Map.get(meeting, :video_link)
+  # The organiser's own join link: on providers that issue separate host and
+  # guest URLs, `attendee_video_url` would let them in without host controls.
+  defp video_line(meeting, label \\ "Join video call") do
+    video_url = meeting.organizer_video_url || meeting.meeting_url
 
-    if video_url && safe_url?(video_url) do
-      "\n#{emoji(:video)} <a href=\"#{esc(video_url)}\">Join video call</a>"
+    if safe_url?(video_url) do
+      "\n#{emoji(:video)} <a href=\"#{esc(video_url)}\">#{label}</a>"
     else
       ""
     end
@@ -233,6 +304,35 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     end
   end
 
+  # What the booker told the organiser: contact details, where to meet, their
+  # notes and their answers, each block led by a blank line.
+  defp details_block(meeting) do
+    details = BookingDetails.from_meeting(meeting)
+
+    [contact_lines(details), note_lines(details), answer_lines(details)]
+    |> Enum.reject(&(&1 == []))
+    |> Enum.map_join(fn lines -> "\n\n" <> Enum.join(lines, "\n") end)
+  end
+
+  defp contact_lines(details) do
+    for {key, icon} <- [location: :location, phone: :phone, company: :company],
+        value = details[key],
+        do: "#{emoji(icon)} #{esc(value)}"
+  end
+
+  defp note_lines(%{note: nil}), do: []
+  defp note_lines(%{note: note}), do: ["#{emoji(:note)} #{esc(note)}"]
+
+  defp answer_lines(%{answers: answers, more_answers: more}) do
+    lines = Enum.map(answers, fn {label, value} -> "<b>#{esc(label)}</b>: #{esc(value)}" end)
+
+    case more do
+      0 -> lines
+      1 -> lines ++ ["<i>1 more answer in the dashboard</i>"]
+      n -> lines ++ ["<i>#{n} more answers in the dashboard</i>"]
+    end
+  end
+
   defp link_line(meeting) do
     case Map.get(meeting, :id) do
       id when is_binary(id) ->
@@ -251,4 +351,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
   defp emoji(:video), do: "\u{1F4F9}"
   defp emoji(:note), do: "\u{1F4DD}"
   defp emoji(:check), do: "\u2705"
+  defp emoji(:location), do: "\u{1F4CD}"
+  defp emoji(:phone), do: "\u{1F4DE}"
+  defp emoji(:company), do: "\u{1F3E2}"
 end

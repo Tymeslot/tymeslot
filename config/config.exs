@@ -148,7 +148,7 @@ config :tymeslot,
     {"45 3 * * *", Tymeslot.Workers.OrphanedVideoRoomScanWorker},
     # Run daily at 04:15 UTC to delete video rooms that outlived their meeting
     {"15 4 * * *", Tymeslot.Workers.ExpiredVideoRoomCleanupWorker},
-    # Run daily at 03:15 UTC
+    # Run daily at 03:15 UTC to delete expired sessions
     {"15 3 * * *", Tymeslot.Workers.ExpiredSessionCleanupWorker},
     # Run daily at 02:00 UTC to renew expiring webhook channels
     {"0 2 * * *", Tymeslot.Workers.RenewWebhookChannelsWorker},
@@ -173,6 +173,11 @@ config :tymeslot,
     # Run every 15 min to release approval requests whose deadline passed
     # and whose per-meeting expiry job never fired
     {"*/15 * * * *", Tymeslot.Meetings.Workers.ApprovalSweepWorker},
+    # Run every 15 min to expire reschedule requests the attendee never
+    # answered and whose per-meeting expiry job never fired
+    {"*/15 * * * *", Tymeslot.Bookings.Workers.RescheduleRequestSweepWorker},
+    # Run every 5 min to release unverified bookings whose expiry job never fired
+    {"*/5 * * * *", Tymeslot.Meetings.Workers.EmailVerificationSweepWorker},
     # Run daily at 03:05 UTC to resolve quiet errors and prune old ones
     {"5 3 * * *", Tymeslot.Workers.ErrorTrackerMaintenanceWorker},
     # Run daily at 07:00 UTC to email the digest of info-severity admin alerts
@@ -237,6 +242,7 @@ config :tymeslot, :feature_assigns,
   automations_allowed: true,
   custom_questions_allowed: true,
   group_bookings_allowed: true,
+  recurring_bookings_allowed: true,
   analytics_allowed: true,
   booking_pages_allowed: true,
   meeting_payments: false
@@ -261,7 +267,6 @@ config :tymeslot, :feature_access_checker, Tymeslot.Features.DefaultAccessChecke
 config :tymeslot, :oban_queues,
   default: 10,
   # Email sending (confirmations, reminders, auth emails)
-  # Concurrency increased from 5 to 10 to handle higher email volume
   # Note: Monitor SMTP provider rate limits. Most providers (Gmail, Postmark, etc.)
   # handle this concurrency well, but adjust if you encounter rate limiting.
   emails: 10,
@@ -322,7 +327,6 @@ config :tymeslot, :webhook_idempotency,
 # INTERNATIONALIZATION (I18N) CONFIGURATION
 # =============================================================================
 
-# Configure Gettext default locale
 config :tymeslot, TymeslotWeb.Gettext, default_locale: "en"
 
 # Locale configuration (single source of truth)
@@ -373,7 +377,6 @@ config :tymeslot, :pseudo_locale_enabled, false
 # SHARED INFRASTRUCTURE CONFIGURATION
 # =============================================================================
 
-# Configures the endpoint
 config :tymeslot, TymeslotWeb.Endpoint,
   url: [host: "localhost", scheme: "http"],
   adapter: Bandit.PhoenixAdapter,
@@ -423,7 +426,7 @@ config :esbuild,
 
 # Configure tailwind
 config :tailwind,
-  version: "4.3.3",
+  version: "4.3.5",
   tymeslot: [
     args: ~w(
       --input=css/app.css
@@ -479,6 +482,10 @@ config :phoenix, :json_library, Jason
 # when Stripe sends them back would otherwise log the OAuth callback's code and
 # state inside it.
 #
+# "series_uid" is the bearer of a booking series' page
+# (`/:username/series/:series_uid`): whoever holds it may cancel every
+# session of the series.
+#
 # This lives in compile-time config rather than runtime.exs so it holds at every
 # log level and in every environment. Production pins the level to :info, where
 # the "Parameters:" line is not emitted at all, but dev runs at :debug and a
@@ -499,7 +506,8 @@ config :phoenix, :filter_parameters, [
   "value",
   "code",
   "state",
-  "redirect_to"
+  "redirect_to",
+  "series_uid"
 ]
 
 # Precompressed siblings written by `mix phx.digest`, replacing the stock

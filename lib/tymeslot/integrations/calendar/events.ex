@@ -22,8 +22,8 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Calendar.Sync
-  alias Tymeslot.Integrations.HealthCheck.Alerting
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Profiles.ProfileQueries
@@ -123,16 +123,16 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   @doc """
   Get fresh events for range with user context (preferred variant).
 
-  A result saying the user's calendars could not all be read is recorded for
-  `HealthCheck.Alerting`: every caller here is an availability decision (a
-  booking page, a booking submit, a poll check) that fails closed on it.
+  A result saying the user's calendars could not all be read is not counted
+  here: only the caller knows whether a guest was turned away by it, so the
+  guest-facing reads record it for `HealthCheck.Alerting` themselves
+  (`Tymeslot.Availability.Offer.HostCalendar`, `Tymeslot.Bookings.CalendarCheck`).
   """
   @spec get_events_for_range_fresh(user_id(), Date.t(), Date.t()) ::
           {:ok, list()} | {:error, term()}
   def get_events_for_range_fresh(user_id, start_date, end_date)
       when is_integer(user_id) do
-    result = behaviour_module().get_events_for_range_fresh(user_id, start_date, end_date)
-    Alerting.track_availability(result, user_id)
+    behaviour_module().get_events_for_range_fresh(user_id, start_date, end_date)
   end
 
   # ---------------------------
@@ -287,7 +287,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
         {integration_id, _user_id} = context,
         opts
       ) do
-    linked_meeting = Sync.find_meeting(integration_id, provider_event_id, uid)
+    linked_meeting = live_linked_meeting(integration_id, provider_event_id, uid)
 
     with {:ok, deleted} <- delete_found(uid, provider_event_id, context, opts) do
       reconcile_result = reconcile_deleted(integration_id, provider_event_id, uid)
@@ -303,6 +303,17 @@ defmodule Tymeslot.Integrations.Calendar.Events do
         {:ok, meeting} -> {:ok, Map.put(result, :meeting_attendee_email, meeting.attendee_email)}
         {:error, :not_found} -> {:ok, result}
       end
+    end
+  end
+
+  # Only a meeting that still expects its calendar event is cancelled by the
+  # delete; the copy of a cancelled, declined, expired or voided one is a
+  # plain event.
+  defp live_linked_meeting(integration_id, provider_event_id, uid) do
+    with {:ok, meeting} <- Sync.find_meeting(integration_id, provider_event_id, uid) do
+      if MeetingState.expects_calendar_event?(meeting),
+        do: {:ok, meeting},
+        else: {:error, :not_found}
     end
   end
 
