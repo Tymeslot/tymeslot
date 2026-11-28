@@ -122,7 +122,7 @@ defmodule TymeslotWeb.SeatController do
   # Only a supported locale is applied; a stored one the app has since
   # stopped offering leaves the request's own in place.
   defp put_participant_locale(conn, %{locale: locale}) do
-    case Locales.acceptable(locale) do
+    case Locales.acceptable(locale, :booking) do
       nil ->
         conn
 

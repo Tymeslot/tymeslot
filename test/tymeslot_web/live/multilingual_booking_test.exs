@@ -133,7 +133,7 @@ defmodule TymeslotWeb.Live.MultilingualBookingTest do
       # Verify language switcher is present
       assert html =~ "lang-switcher"
 
-      supported = Locales.supported_codes()
+      supported = Locales.supported_codes(:booking)
       refute supported == []
 
       # Every supported locale is offered as a switch option...
@@ -261,7 +261,7 @@ defmodule TymeslotWeb.Live.MultilingualBookingTest do
       conn: conn,
       username: username
     } do
-      supported = Locales.supported_codes()
+      supported = Locales.supported_codes(:booking)
       refute supported == []
 
       # The booking flow must render end-to-end in each supported locale,

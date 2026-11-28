@@ -174,7 +174,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesComponent do
       code in locales ->
         {:noreply, assign(socket, :removing_locale, code)}
 
-      code in Locales.supported_codes() ->
+      code in Locales.supported_codes(:booking) ->
         {:noreply, save(socket, %{translation_locales: Languages.chosen(profile) ++ [code]})}
 
       true ->

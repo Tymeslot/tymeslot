@@ -553,8 +553,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.HelpersTest do
       # The picker offers exactly the configured booking languages, in the order
       # config declares them. Derived from config so adding a locale never
       # requires editing this test.
-      refute Locales.supported_codes() == []
-      assert Enum.map(options, fn {_name, code} -> code end) == Locales.supported_codes()
+      refute Locales.supported_codes(:booking) == []
+      assert Enum.map(options, fn {_name, code} -> code end) == Locales.supported_codes(:booking)
 
       # The label is the locale's own endonym, not its English name.
       assert {"English", "en"} in options

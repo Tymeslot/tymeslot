@@ -34,7 +34,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   """
   @spec language_options() :: [{String.t(), String.t()}]
   def language_options do
-    Enum.map(Locales.supported(), fn %{code: code, name: name} -> {name, code} end)
+    Enum.map(Locales.supported(:booking), fn %{code: code, name: name} -> {name, code} end)
   end
 
   @doc """

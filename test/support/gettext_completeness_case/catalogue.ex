@@ -42,7 +42,7 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
     pots = Enum.map(domains, &pot_path(gettext_path, &1))
 
     pos =
-      for locale <- Locales.supported_codes(),
+      for locale <- Locales.supported_codes(:admin),
           domain <- domains,
           do: po_path(gettext_path, locale, domain)
 
@@ -57,7 +57,7 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
 
   @doc "Locales that must carry a translation for every message."
   @spec translated_locales() :: [String.t()]
-  def translated_locales, do: Locales.supported_codes() -- [Locales.default_locale()]
+  def translated_locales, do: Locales.supported_codes(:admin) -- [Locales.default_locale()]
 
   @doc "Every `{msgctxt, msgid}` in a domain's `.pot` template, sorted."
   @spec template_keys(t(), String.t()) :: [{String.t(), String.t()}]
@@ -78,7 +78,7 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
 
   @spec missing_catalogues(t()) :: [String.t()]
   def missing_catalogues(catalogues) do
-    for locale <- Locales.supported_codes(),
+    for locale <- Locales.supported_codes(:admin),
         domain <- catalogues.domains,
         not Map.has_key?(files(catalogues), po_path(catalogues.gettext_path, locale, domain)),
         do: "#{locale}/#{domain}.po"
@@ -86,7 +86,7 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
 
   @spec header_problems(t()) :: [String.t()]
   def header_problems(catalogues) do
-    for locale <- Locales.supported_codes(),
+    for locale <- Locales.supported_codes(:admin),
         domain <- catalogues.domains,
         headers = catalogues |> catalogue(locale, domain) |> Map.fetch!(:headers),
         headers = Enum.join(headers),
@@ -130,7 +130,7 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
 
   @spec fuzzy(t()) :: [String.t()]
   def fuzzy(catalogues) do
-    for locale <- Locales.supported_codes(),
+    for locale <- Locales.supported_codes(:admin),
         domain <- catalogues.domains,
         message <- messages(catalogues, locale, domain),
         "fuzzy" in List.flatten(message.flags),
@@ -151,7 +151,7 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
 
   @spec plural_count_mismatches(t()) :: [String.t()]
   def plural_count_mismatches(catalogues) do
-    for locale <- Locales.supported_codes(),
+    for locale <- Locales.supported_codes(:admin),
         domain <- catalogues.domains,
         catalogue = catalogue(catalogues, locale, domain),
         nplurals = nplurals(catalogue),

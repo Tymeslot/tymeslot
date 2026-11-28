@@ -190,7 +190,7 @@ defmodule Tymeslot.ProfilesContextTest do
       # list.
       reserved = ReservedPaths.list()
 
-      for code <- Locales.supported_codes() do
+      for code <- Locales.supported_codes(:booking) do
         assert code in reserved
       end
     end

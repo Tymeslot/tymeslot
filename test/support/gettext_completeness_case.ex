@@ -112,7 +112,7 @@ defmodule Tymeslot.GettextCompletenessCase do
               refute template_keys == [], "#{domain}.pot has no messages"
             end
 
-            for locale <- Locales.supported_codes() do
+            for locale <- Locales.supported_codes(:admin) do
               {missing, extra} = Catalogue.template_drift(catalogues, locale, domain)
 
               assert missing == [], """

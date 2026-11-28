@@ -297,7 +297,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
           ""
 
         v when is_binary(v) ->
-          if v in Locales.supported_codes(), do: v, else: socket.assigns.embed_locale
+          if v in Locales.supported_codes(:booking), do: v, else: socket.assigns.embed_locale
 
         _other ->
           socket.assigns.embed_locale

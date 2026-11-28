@@ -34,7 +34,7 @@ defmodule Tymeslot.Emails.Templates.PollParticipantLink do
   @spec render(PollSchema.t(), PollParticipantSchema.t(), String.t()) :: Swoosh.Email.t()
   def render(%PollSchema{} = poll, %PollParticipantSchema{} = participant, voting_url)
       when is_binary(voting_url) do
-    locale = Locales.acceptable(participant.locale) || Locales.booking_default_locale()
+    locale = Locales.acceptable(participant.locale, :booking) || Locales.booking_default_locale()
     host_name = PollHost.display_name(poll)
     deadline = formatted_deadline(poll, participant, locale)
 

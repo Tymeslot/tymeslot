@@ -190,7 +190,7 @@ defmodule Tymeslot.Timezones.DataTest do
         Americas.cities() ++
           Europe.cities() ++ Asia.cities() ++ Africa.cities() ++ Oceania.cities()
 
-      for locale <- Locales.supported_codes() -- ["en"] do
+      for locale <- Locales.supported_codes(:booking) -- ["en"] do
         missing =
           for {tz_id, _city, _country, country_code} <- places,
               PlaceNames.city(locale, tz_id) == nil or

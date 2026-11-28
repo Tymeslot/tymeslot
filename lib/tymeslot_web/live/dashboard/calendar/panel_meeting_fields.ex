@@ -137,7 +137,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
             name="locale"
             value={@values["locale"]}
             label={dgettext("dashboard_calendar_events", "Language of the invitation")}
-            options={Enum.map(Locales.supported(), &{&1.name, &1.code})}
+            options={Enum.map(Locales.supported(:booking), &{&1.name, &1.code})}
           />
           <p class="mt-1 text-token-xs text-tymeslot-500">
             {dgettext(

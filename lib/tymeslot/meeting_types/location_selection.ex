@@ -304,7 +304,7 @@ defmodule Tymeslot.MeetingTypes.LocationSelection do
   def stored_label(_kind, label), do: label
 
   defp localised_defaults(kind) do
-    for locale <- Locales.supported_codes() do
+    for locale <- Locales.supported_codes(:booking) do
       Gettext.with_locale(TymeslotWeb.Gettext, locale, fn -> default_label(kind) end)
     end
   end

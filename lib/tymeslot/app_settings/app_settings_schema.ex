@@ -238,11 +238,13 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
 
   # The supported set is configuration, so it is read at validation time
   # rather than baked into the module: an install that has removed a language
-  # must not be able to select it. Nil is the cleared override and passes
-  # untouched: `validate_inclusion/3` only sees a change that is present.
+  # must not be able to select it. Each field is checked against its own
+  # surface's tier, so a booking-only language can be the booking default but
+  # never the admin one. Nil is the cleared override and passes untouched:
+  # `validate_inclusion/3` only sees a change that is present.
   defp validate_locales(changeset) do
     Enum.reduce(@locale_fields, changeset, fn field, acc ->
-      validate_inclusion(acc, field, Locales.supported_codes(),
+      validate_inclusion(acc, field, Locales.supported_codes(Locales.surface_for_setting(field)),
         message: dgettext_noop("errors", "is not a supported language")
       )
     end)

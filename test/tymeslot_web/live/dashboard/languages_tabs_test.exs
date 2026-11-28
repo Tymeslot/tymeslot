@@ -35,7 +35,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesTabsTest do
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/languages")
 
-      for code <- Locales.supported_codes(),
+      for code <- Locales.supported_codes(:booking),
           do:
             assert(
               has_element?(view, "[data-testid='booking-languages'] li[data-locale='#{code}']")
@@ -57,7 +57,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesTabsTest do
       with_languages(profile, content_locale: "en", translation_locales: [])
       {:ok, view, _html} = live(conn, ~p"/dashboard/languages")
 
-      for code <- Locales.supported_codes() -- ["en"],
+      for code <- Locales.supported_codes(:booking) -- ["en"],
           do: refute(has_element?(view, "[data-testid='translate-#{code}'][aria-hidden]"))
     end
 
@@ -138,7 +138,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesTabsTest do
       {:ok, view, _html} = live(conn, ~p"/dashboard/languages")
 
       view |> element("#languages-tabs-tab-translations") |> render_click()
-      [first | _rest] = Locales.supported_codes() -- ["en"]
+      [first | _rest] = Locales.supported_codes(:booking) -- ["en"]
       assert_patch(view, ~p"/dashboard/languages/#{first}")
     end
 
@@ -152,7 +152,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesTabsTest do
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/languages/de")
 
-      for code <- Locales.supported_codes() -- ["en"],
+      for code <- Locales.supported_codes(:booking) -- ["en"],
           do: assert(has_element?(view, "#translation-language-tabs-tab-#{code}"))
 
       refute has_element?(view, "#translation-language-tabs-tab-en")

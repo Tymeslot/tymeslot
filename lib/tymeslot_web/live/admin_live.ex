@@ -318,7 +318,7 @@ defmodule TymeslotWeb.AdminLive do
       :email -> parse_email(raw)
       :colour -> parse_colour(raw)
       :text -> parse_text(raw)
-      :locale -> parse_locale(raw)
+      :locale -> parse_locale(key, raw)
       kind when kind in [:boolean, :logo] -> :invalid
     end
   end
@@ -371,16 +371,22 @@ defmodule TymeslotWeb.AdminLive do
   end
 
   # The supported set is configuration, so an unrecognised code is rejected
-  # here as well as in the changeset: the buttons can only offer valid codes,
-  # which makes anything else a hand-crafted submission.
-  defp parse_locale(value) when is_binary(value) do
+  # here as well as in the changeset: the buttons can only offer valid codes
+  # for the setting's own tier, which makes anything else a hand-crafted
+  # submission.
+  defp parse_locale(key, value) when is_binary(value) do
     case String.trim(value) do
-      "" -> {:ok, nil}
-      code -> if code in Locales.supported_codes(), do: {:ok, code}, else: :invalid
+      "" ->
+        {:ok, nil}
+
+      code ->
+        if code in Locales.supported_codes(Locales.surface_for_setting(key)),
+          do: {:ok, code},
+          else: :invalid
     end
   end
 
-  defp parse_locale(_other), do: :invalid
+  defp parse_locale(_key, _other), do: :invalid
 
   defp parse_text(value) when is_binary(value) do
     case String.trim(value) do

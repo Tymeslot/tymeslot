@@ -31,7 +31,7 @@ defmodule Tymeslot.ContentTranslations.Languages do
   def original(profile) do
     case profile && Map.get(profile, :content_locale) do
       code when is_binary(code) ->
-        if Locales.acceptable?(code), do: code, else: fallback(profile)
+        if Locales.acceptable?(code, :booking), do: code, else: fallback(profile)
 
       _unset ->
         fallback(profile)
@@ -53,7 +53,7 @@ defmodule Tymeslot.ContentTranslations.Languages do
   """
   @spec chosen(map() | nil) :: [String.t()]
   def chosen(profile) do
-    supported = Locales.supported_codes()
+    supported = Locales.supported_codes(:booking)
 
     codes = (profile && Map.get(profile, :translation_locales)) || []
     Enum.filter(codes, &(&1 in supported))
@@ -72,7 +72,7 @@ defmodule Tymeslot.ContentTranslations.Languages do
     if restricted?(profile) do
       Enum.uniq([original(profile) | translation_locales(profile)])
     else
-      Locales.supported_codes()
+      Locales.supported_codes(:booking)
     end
   end
 
@@ -86,7 +86,8 @@ defmodule Tymeslot.ContentTranslations.Languages do
   @doc "Whether the booking page may be shown in `locale`."
   @spec offers?(map() | nil, term()) :: boolean()
   def offers?(profile, locale) do
-    Locales.acceptable?(locale) and (not restricted?(profile) or locale in offered(profile))
+    Locales.acceptable?(locale, :booking) and
+      (not restricted?(profile) or locale in offered(profile))
   end
 
   @doc """
@@ -129,7 +130,7 @@ defmodule Tymeslot.ContentTranslations.Languages do
       offers?(profile, picked) ->
         picked
 
-      Locales.acceptable?(picked) ->
+      Locales.acceptable?(picked, :booking) ->
         original(profile)
 
       true ->
@@ -146,7 +147,7 @@ defmodule Tymeslot.ContentTranslations.Languages do
   """
   @spec stale_pick?(map() | nil, term()) :: boolean()
   def stale_pick?(profile, picked),
-    do: Locales.acceptable?(picked) and not offers?(profile, picked)
+    do: Locales.acceptable?(picked, :booking) and not offers?(profile, picked)
 
   @doc """
   The language the organiser's texts are shown in on a page in `locale`:
@@ -165,7 +166,10 @@ defmodule Tymeslot.ContentTranslations.Languages do
     translations = chosen(profile)
 
     Enum.find(
-      [Locales.booking_default_locale(), Locales.default_locale() | Locales.supported_codes()],
+      [
+        Locales.booking_default_locale(),
+        Locales.default_locale() | Locales.supported_codes(:booking)
+      ],
       Locales.booking_default_locale(),
       &(&1 not in translations)
     )

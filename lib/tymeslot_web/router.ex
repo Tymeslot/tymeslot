@@ -132,22 +132,36 @@ defmodule TymeslotWeb.Router do
 
     live_session :meeting_request,
       session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
-      on_mount: [TymeslotWeb.Hooks.LocaleHook, TymeslotWeb.Hooks.ClientInfoHook] do
+      on_mount: [{TymeslotWeb.Hooks.LocaleHook, :admin}, TymeslotWeb.Hooks.ClientInfoHook] do
       live "/meeting-request/:token", MeetingRequestLive, :show
     end
   end
 
   # Confirming a booking from the link in the attendee's verification email.
   # As above, the signed token is the authorisation and loading the page
-  # confirms nothing; see `TymeslotWeb.BookingVerificationLive`.
+  # confirms nothing; see `TymeslotWeb.BookingVerificationLive`. The reader is
+  # the guest, so it resolves on the booking surface.
   scope "/", TymeslotWeb do
-    pipe_through :browser
+    pipe_through :guest_browser
 
     live_session :booking_verification,
       session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
       on_mount: [TymeslotWeb.Hooks.LocaleHook, TymeslotWeb.Hooks.ClientInfoHook] do
       live "/verify-booking/:token", BookingVerificationLive, :show
     end
+
+    # Public guest RSVP (accept/decline) from the tokenised email link.
+    # GET renders a confirmation landing page (no mutation, so safe for link prefetchers).
+    # POST performs the RSVP write (CSRF-protected via the pipeline).
+    get "/guest/:token/:response", GuestRsvpController, :confirm
+    post "/guest/:token/:response", GuestRsvpController, :submit
+
+    # Public group-booking seat management from the tokenised email link.
+    # Same two-step pattern as guest RSVP: GET confirms, POST mutates.
+    # The reschedule link redirects into the public booking picker.
+    get "/seat/:token/cancel", SeatController, :cancel_confirm
+    post "/seat/:token/cancel", SeatController, :cancel_submit
+    get "/seat/:token/reschedule", SeatController, :reschedule
   end
 
   # =============================================================================
@@ -167,7 +181,7 @@ defmodule TymeslotWeb.Router do
       live_session :auth,
         session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
         on_mount: [
-          TymeslotWeb.Hooks.LocaleHook,
+          {TymeslotWeb.Hooks.LocaleHook, :admin},
           {TymeslotWeb.Hooks.AuthLiveSessionHook,
            {:redirect_if_authenticated, actions: [:login, :signup], events: ["submit_signup"]}},
           TymeslotWeb.Hooks.RouteBundleHook
@@ -199,12 +213,6 @@ defmodule TymeslotWeb.Router do
     get "/email-change/:token", EmailChangeController, :confirm
     post "/email-change/:token", EmailChangeController, :verify
 
-    # Public guest RSVP (accept/decline) from the tokenised email link.
-    # GET renders a confirmation landing page (no mutation — safe for link prefetchers).
-    # POST performs the RSVP write (CSRF-protected via the :browser pipeline).
-    get "/guest/:token/:response", GuestRsvpController, :confirm
-    post "/guest/:token/:response", GuestRsvpController, :submit
-
     # An admin's invitation from the emailed link. GET renders the page to
     # choose how to sign in; POST spends the token with a password, and the
     # provider route starts a social sign-in that spends it on the callback
@@ -217,13 +225,6 @@ defmodule TymeslotWeb.Router do
     # It has to come before "/auth/:provider", which would otherwise take it.
     get "/auth/restore", AccountRestoreController, :show
     post "/auth/restore", AccountRestoreController, :restore
-
-    # Public group-booking seat management from the tokenised email link.
-    # Same two-step pattern as guest RSVP: GET confirms, POST mutates.
-    # The reschedule link redirects into the public booking picker.
-    get "/seat/:token/cancel", SeatController, :cancel_confirm
-    post "/seat/:token/cancel", SeatController, :cancel_submit
-    get "/seat/:token/reschedule", SeatController, :reschedule
 
     get "/invite/:token", BookingInvitationController, :show
 

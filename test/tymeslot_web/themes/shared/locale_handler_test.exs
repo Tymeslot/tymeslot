@@ -60,9 +60,9 @@ defmodule TymeslotWeb.Themes.Shared.LocaleHandlerTest do
       # Drive the socket through every configured locale in turn, asserting each
       # transition takes effect. Derived from config so a locale change never
       # requires editing this test.
-      refute Locales.supported_codes() == []
+      refute Locales.supported_codes(:booking) == []
 
-      Enum.reduce(Locales.supported_codes(), socket, fn code, socket ->
+      Enum.reduce(Locales.supported_codes(:booking), socket, fn code, socket ->
         {:cont, socket} = LocaleHandler.handle_locale_change(socket, code)
         assert socket.assigns.locale == code
         socket
@@ -71,9 +71,9 @@ defmodule TymeslotWeb.Themes.Shared.LocaleHandlerTest do
 
     test "updates Gettext locale on each change", %{socket: socket} do
       Gettext.put_locale("en")
-      refute Locales.supported_codes() == []
+      refute Locales.supported_codes(:booking) == []
 
-      Enum.each(Locales.supported_codes(), fn code ->
+      Enum.each(Locales.supported_codes(:booking), fn code ->
         LocaleHandler.handle_locale_change(socket, code)
         assert Gettext.get_locale(TymeslotWeb.Gettext) == code
       end)

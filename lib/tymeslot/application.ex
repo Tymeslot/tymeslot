@@ -40,6 +40,7 @@ defmodule Tymeslot.Application do
   alias Tymeslot.Integrations.HealthCheck.Alerting
   alias Tymeslot.Integrations.Shared.Lock
   alias Tymeslot.Integrations.Telemetry
+  alias Tymeslot.Locales
   alias Tymeslot.Mailer.HealthCheck, as: MailerHealthCheck
   alias Tymeslot.Payments.Webhooks.SecretCheck
   alias Tymeslot.Security.CredentialReencryption.KeyReport
@@ -303,6 +304,9 @@ defmodule Tymeslot.Application do
 
     # A provider whose alert type clashes with another would be shadowed by it.
     AlertTypes.validate_providers!()
+
+    # A malformed booking-only locale would otherwise fail on booking pages.
+    Locales.validate_config!()
   end
 
   # The debug calendar's in-memory store. Started on every dev server, not

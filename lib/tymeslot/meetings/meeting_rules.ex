@@ -48,7 +48,7 @@ defmodule Tymeslot.Meetings.MeetingRules do
     |> EmailChangeset.validate_email(:organizer_email, existing: true)
     |> EmailChangeset.validate_email(:attendee_email)
     |> validate_required([:attendee_locale])
-    |> validate_inclusion(:attendee_locale, Locales.supported_codes(),
+    |> validate_inclusion(:attendee_locale, Locales.supported_codes(:booking),
       message: dgettext_noop("errors", "is not a supported locale")
     )
     |> validate_number(:capacity, greater_than: 0)

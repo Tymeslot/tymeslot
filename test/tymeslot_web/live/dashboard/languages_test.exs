@@ -67,7 +67,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesTest do
       with_languages(profile, content_locale: "en", translation_locales: ["de"])
       {:ok, view, _html} = live(conn, ~p"/dashboard/languages")
 
-      for code <- Locales.supported_codes(),
+      for code <- Locales.supported_codes(:booking),
           do: assert(has_element?(view, "#language-#{code}[checked][disabled]"))
 
       view |> element("#offer-all-locales") |> render_click()

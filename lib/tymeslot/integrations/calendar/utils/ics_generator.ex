@@ -290,7 +290,7 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
   defp language_param do
     locale = Gettext.get_locale(TymeslotWeb.Gettext)
 
-    if locale in Locales.supported_codes(), do: ";LANGUAGE=#{locale}", else: ""
+    if locale in Locales.supported_codes(:booking), do: ";LANGUAGE=#{locale}", else: ""
   end
 
   # Only tag properties that actually carry text — an empty SUMMARY/LOCATION

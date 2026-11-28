@@ -131,7 +131,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguagesTest do
 
     {:ok, view, _html} = live(conn, "/#{profile.username}")
 
-    assert Enum.sort(switcher_locales(view)) == Enum.sort(Locales.supported_codes())
+    assert Enum.sort(switcher_locales(view)) == Enum.sort(Locales.supported_codes(:booking))
   end
 
   test "a meeting booked before attendee copies shows its original meeting type", %{

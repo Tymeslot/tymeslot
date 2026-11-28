@@ -276,7 +276,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
       # The organiser chooses which language the guests are written to; a
       # missing or unsupported choice falls back to the booking default.
       attendee_locale:
-        Locales.acceptable(params[:attendee_locale]) || Locales.booking_default_locale(),
+        Locales.acceptable(params[:attendee_locale], :booking) || Locales.booking_default_locale(),
       status: :confirmed,
       managed_by_host: params[:managed_by_host] == true,
       meeting_url: nil

@@ -28,7 +28,7 @@ defmodule TymeslotWeb.Dashboard.Languages.SettingsTab do
 
   @spec settings_tab(map()) :: Phoenix.LiveView.Rendered.t()
   def settings_tab(assigns) do
-    assigns = assign(assigns, :languages, Locales.supported())
+    assigns = assign(assigns, :languages, Locales.supported(:booking))
 
     ~H"""
     <.card

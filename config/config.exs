@@ -353,6 +353,14 @@ config :tymeslot, TymeslotWeb.Gettext, default_locale: "en"
 #      new code before it lands here, or that build fails.
 #   4. Only then, the entry below.
 #
+# A booking-only locale is offered on public booking pages and in guest-facing
+# email, never as an interface language, so it takes the same list minus what
+# no guest reads: catalogues for every gettext domain a guest can see (not the
+# dashboard, account, admin or onboarding ones) and its glossary, the
+# per-locale formatting code of step 2, and none of the marketing content an
+# application keeps per locale. It is listed under `booking_only:`, never under
+# `supported:` as well, and cannot be the `default:`.
+#
 # The code is a bare language subtag ("pt", never "pt_BR"): `LocalePlug` reduces
 # every request locale to its primary subtag, so a regional code would be listed
 # in the switcher and never selected. Name the variant in `name` instead, and see
@@ -370,6 +378,8 @@ config :tymeslot, :locales,
     %{code: "pt", name: "Português (Brasil)", country_code: :bra},
     %{code: "uk", name: "Українська", country_code: :ukr}
   ],
+  # Booking-only locales; see the comment above this block.
+  booking_only: [],
   default: "en"
 
 # Pseudo-localisation ("pseudo" locale) is a dev coverage tool that rewrites

@@ -63,9 +63,9 @@ defmodule TymeslotWeb.Themes.Shared.Customization.Helpers do
   end
 
   defp language_locales(offered) when is_list(offered),
-    do: Enum.filter(Locales.supported(), &(&1.code in offered))
+    do: Enum.filter(Locales.supported(:booking), &(&1.code in offered))
 
-  defp language_locales(_every_locale), do: Locales.supported()
+  defp language_locales(_every_locale), do: Locales.supported(:booking)
 
   # A page that opens its moments by itself is one page, so the switcher is
   # on it throughout, bar the payment wait: a locale change remounts the page

@@ -35,7 +35,7 @@ defmodule Tymeslot.ContentTranslations.LanguagesTest do
     end
 
     test "a demo persona (a plain map) offers everything in the fallback language" do
-      assert Languages.offered(%{username: "demo"}) == Locales.supported_codes()
+      assert Languages.offered(%{username: "demo"}) == Locales.supported_codes(:booking)
       assert Languages.original(%{username: "demo"}) == Locales.booking_default_locale()
     end
   end
@@ -105,7 +105,7 @@ defmodule Tymeslot.ContentTranslations.LanguagesTest do
       all =
         profile(content_locale: "en", translation_locales: ["en", "de"], offer_all_locales: true)
 
-      assert Languages.translatable(all) == Locales.supported_codes() -- ["en"]
+      assert Languages.translatable(all) == Locales.supported_codes(:booking) -- ["en"]
 
       own =
         profile(content_locale: "en", translation_locales: ["en", "de"], offer_all_locales: false)
