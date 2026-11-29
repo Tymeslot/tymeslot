@@ -34,7 +34,15 @@ defmodule TymeslotWeb.BrowserCase do
 
       import Tymeslot.Factory
       import TymeslotWeb.E2EHelpers
+      import TymeslotWeb.E2E.Viewport, only: [fit_session: 1, resize_window: 3]
+      import Wallaby.Browser, except: [resize_window: 3]
       import Wallaby.Query
+
+      # Sizes are viewport sizes; see `TymeslotWeb.E2E.Viewport`. This runs
+      # after `Wallaby.Feature`'s setup, which starts the sessions.
+      setup context do
+        fit_session(context)
+      end
 
       # A domain sweep (`--only auth`) would otherwise run every browser test
       # it reaches, failing them where chromedriver is not running; see

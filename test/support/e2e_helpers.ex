@@ -4,7 +4,8 @@ defmodule TymeslotWeb.E2EHelpers do
   """
 
   import ExUnit.Assertions
-  import Wallaby.Browser
+  import TymeslotWeb.E2E.Viewport, only: [resize_window: 3]
+  import Wallaby.Browser, except: [resize_window: 3]
   import Wallaby.Query
 
   alias Tymeslot.Auth.UserSchema
