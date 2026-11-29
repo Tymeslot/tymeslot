@@ -309,8 +309,13 @@ defmodule TymeslotWeb.E2EHelpers do
   # ── Input devices ──────────────────────────────────────────────────────
 
   @doc """
-  Moves the mouse to the centre of the element `selector` matches, or to
-  `{x, y}` in viewport coordinates.
+  Moves the mouse to `{x, y}` in viewport coordinates, in `steps` moves
+  (default 1), or onto the first visible element `selector` matches.
+
+  An element is aimed at as Playwright aims a click: scrolled into view if
+  it is not, waited for until it is visible and still, and found in the
+  page's coordinates, so one inside the frame a `within_frame/3` session
+  points at is hit where it is drawn.
   """
   @spec mouse_move(Playwright.t(), String.t() | {number(), number()}, keyword()) :: Playwright.t()
   def mouse_move(conn, target, opts \\ [])
@@ -319,8 +324,13 @@ defmodule TymeslotWeb.E2EHelpers do
     page_send!(conn, :mouse_move, %{x: x, y: y, steps: Keyword.get(opts, :steps, 1)})
   end
 
-  def mouse_move(conn, selector, opts) when is_binary(selector) do
-    mouse_move(conn, centre(conn, selector), opts)
+  def mouse_move(conn, selector, []) when is_binary(selector) do
+    frame_call!(
+      conn,
+      &Frame.hover(&1, selector: "css=#{selector} >> visible=true >> nth=0", timeout: timeout())
+    )
+
+    conn
   end
 
   @doc "Presses the mouse button down where the mouse is."
@@ -547,22 +557,6 @@ defmodule TymeslotWeb.E2EHelpers do
   end
 
   # ── Playwright plumbing ────────────────────────────────────────────────
-
-  defp centre(conn, selector) do
-    assert_has(conn, selector)
-
-    [x, y] =
-      evaluate_script(
-        conn,
-        """
-        const rect = document.querySelector(arguments[0]).getBoundingClientRect();
-        return [rect.left + rect.width / 2, rect.top + rect.height / 2];
-        """,
-        [selector]
-      )
-
-    {x, y}
-  end
 
   defp timeout, do: Config.global(:timeout)
 

@@ -128,6 +128,9 @@ defmodule TymeslotWeb.E2E.EmbedLoaderTest do
       frame
       |> assert_attached("html.quill-theme[data-embedded]")
       |> assert_has("[data-phx-main].phx-connected")
+      # The pointer reaches through the overlay to the framed page.
+      |> mouse_move("[data-testid='duration-option']")
+      |> assert_has("[data-testid='duration-option']:hover")
     end)
 
     # The overview starts shorter than the cap, so the frame first follows
