@@ -22,7 +22,28 @@ defmodule TymeslotWeb.E2E.Viewport do
   # window), so a size is corrected until it holds, a few times at most.
   @attempts 3
 
-  @measure_js "return [window.innerWidth, window.innerHeight]"
+  # Chrome applies a new window size to the page a little after WebDriver
+  # answers, so a viewport read at once can still belong to the old size, and
+  # correcting from it overshoots. The script waits, up to `@settle_ms`, for
+  # the page to report the window just set. Chrome keeps a window at least
+  # `@min_window_width` wide while the viewport still takes a narrower width,
+  # so a narrow window reports that minimum instead.
+  @settle_ms 2_000
+  @min_window_width 500
+
+  @measure_js """
+  const [width, height, settleMs, done] = arguments;
+  const started = performance.now();
+  const check = () => {
+    const settled = window.outerWidth === width && window.outerHeight === height;
+    if (settled || performance.now() - started > settleMs) {
+      done([window.innerWidth, window.innerHeight]);
+    } else {
+      setTimeout(check, 10);
+    }
+  };
+  check();
+  """
 
   @doc """
   Resizes the browser so that its viewport is `width` by `height` CSS pixels.
@@ -48,7 +69,7 @@ defmodule TymeslotWeb.E2E.Viewport do
   defp fit(session, {width, height} = target, {window_width, window_height}, attempts) do
     session = Browser.resize_window(session, window_width, window_height)
 
-    case viewport(session) do
+    case viewport(session, {window_width, window_height}) do
       ^target ->
         session
 
@@ -61,11 +82,16 @@ defmodule TymeslotWeb.E2E.Viewport do
     end
   end
 
-  defp viewport(session) do
-    Browser.execute_script(session, @measure_js, [], &send(self(), {:viewport, &1}))
+  defp viewport(session, {window_width, window_height}) do
+    Browser.execute_script_async(
+      session,
+      @measure_js,
+      [max(window_width, @min_window_width), window_height, @settle_ms],
+      &send(self(), {:viewport, &1})
+    )
 
     receive do
-      {:viewport, [width, height]} -> {width, height}
+      {:viewport, [inner_width, inner_height]} -> {inner_width, inner_height}
     after
       0 -> raise "the browser did not report its viewport"
     end
