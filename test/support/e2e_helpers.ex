@@ -216,14 +216,19 @@ defmodule TymeslotWeb.E2EHelpers do
   @doc """
   The value of attribute `name` on every element `selector` matches, in
   document order (`nil` where it is absent). Reads without waiting, like
-  `texts/2`.
+  `texts/2`. With `visible: true`, only the elements the page shows count,
+  as for a click.
   """
-  @spec attrs(Playwright.t(), String.t(), String.t()) :: [String.t() | nil]
-  def attrs(conn, selector, name) do
+  @spec attrs(Playwright.t(), String.t(), String.t(), keyword()) :: [String.t() | nil]
+  def attrs(conn, selector, name, opts \\ []) do
     evaluate_script(
       conn,
-      "return Array.from(document.querySelectorAll(arguments[0])).map(el => el.getAttribute(arguments[1]));",
-      [selector, name]
+      """
+      return Array.from(document.querySelectorAll(arguments[0]))
+        .filter(el => !arguments[2] || el.checkVisibility())
+        .map(el => el.getAttribute(arguments[1]));
+      """,
+      [selector, name, Keyword.get(opts, :visible, false)]
     )
   end
 

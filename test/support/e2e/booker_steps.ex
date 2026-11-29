@@ -10,7 +10,7 @@ defmodule TymeslotWeb.E2E.BookerSteps do
   import PhoenixTest.Playwright, only: [click: 2, type: 3]
 
   import TymeslotWeb.E2EHelpers,
-    only: [attrs: 3, execute_script: 2, mouse_move: 2, present?: 2]
+    only: [attrs: 4, execute_script: 2, mouse_move: 2, present?: 2]
 
   alias PhoenixTest.Playwright
 
@@ -48,10 +48,10 @@ defmodule TymeslotWeb.E2E.BookerSteps do
   end
 
   @doc """
-  Picks the first available day and then its first time, leaving the booker
-  on the step that follows the schedule. The time is clicked only once the
-  day shows as chosen: until then the times on screen may still be the
-  landed day's.
+  Picks the first available day on screen and then its first time, leaving
+  the booker on the step that follows the schedule. The time is clicked only
+  once the day shows as chosen: until then the times on screen may still be
+  the landed day's.
   """
   @spec pick_first_slot(Playwright.t()) :: Playwright.t()
   def pick_first_slot(conn) do
@@ -60,7 +60,7 @@ defmodule TymeslotWeb.E2E.BookerSteps do
     [date | _later] =
       conn
       |> assert_has("#{day}:not([disabled])")
-      |> attrs("#{day}:not([disabled])", "data-value")
+      |> attrs("#{day}:not([disabled])", "data-value", visible: true)
 
     conn
     |> click("#{day}[data-value='#{date}']")
@@ -117,18 +117,16 @@ defmodule TymeslotWeb.E2E.BookerSteps do
   end
 
   @doc """
-  Clicks the first available day that is on screen. Quill shows a week strip
-  instead of the month grid on narrow cards, so the month grid's days may be
-  in the DOM but hidden.
+  Clicks the first day on offer that is on screen, on a theme whose schedule
+  has days to pick; a theme that lays out its times without one is left as
+  it is. Quill's narrow card keeps its month grid in the DOM, hidden behind a
+  week strip, so only a day the page shows counts.
   """
   @spec pick_first_visible_day(Playwright.t()) :: Playwright.t()
   def pick_first_visible_day(conn) do
-    execute_script(conn, """
-    const day = [...document.querySelectorAll(
-      "[data-testid='calendar-day']:not([disabled]), .week-day-cell:not([disabled])"
-    )].find((el) => el.offsetParent !== null);
-    if (day) day.click();
-    """)
+    if present?(conn, "[data-fact='date']:not([disabled])"),
+      do: click_first_free_date(conn),
+      else: conn
   end
 
   @doc """
