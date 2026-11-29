@@ -26,6 +26,7 @@ defmodule TymeslotWeb.BookingVerificationLive do
 
   use TymeslotWeb, :live_view
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   require Logger
 

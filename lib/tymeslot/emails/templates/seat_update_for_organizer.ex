@@ -42,6 +42,8 @@ defmodule Tymeslot.Emails.Templates.SeatUpdateForOrganizer do
   }
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Mailed to the host, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   @type variant :: :booked | :revived | :cancelled | :moved
 

@@ -36,6 +36,9 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
       period: 86_400
     ]
 
+  # Names the refunded booking in the booker's own language.
+  use TymeslotWeb.Gettext.Audience, :guest
+
   require Logger
 
   alias Tymeslot.Bookings.BookingTitle

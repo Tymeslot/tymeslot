@@ -9,6 +9,8 @@ defmodule Tymeslot.Emails.Templates.SignupAttemptNotice do
   deletion the explanation names the deletion date instead.
   """
   use Gettext, backend: TymeslotWeb.Gettext
+  # Account mail to a user of the app, never to a booking guest.
+  use TymeslotWeb.Gettext.Audience, :host
 
   alias Swoosh.Email
   alias Tymeslot.Emails.RecipientLocale

@@ -75,6 +75,13 @@ defmodule TymeslotWeb.Gettext.AudienceGraphTest do
       assert graph.domains[{Plurals, :seats, 1}] == MapSet.new(["booking_sessions"])
     end
 
+    test "records each declared audience with its host functions", %{graph: graph} do
+      assert graph.audiences[Guest] == {:guest, []}
+      assert graph.audiences[Themed] == {:guest, [story: 0]}
+      assert graph.audiences[HostOnly] == {:host, []}
+      refute Map.has_key?(graph.audiences, Helper)
+    end
+
     test "records calls without a domain as the default domain", %{graph: graph} do
       assert graph.domains[{Defaults, :function_call, 0}] == MapSet.new(["default"])
       assert graph.domains[{Defaults, :bare_macro, 0}] == MapSet.new(["default"])

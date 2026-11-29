@@ -28,6 +28,7 @@ defmodule Tymeslot.Emails.Templates.PollInvitation do
   alias Tymeslot.Utils.DateTimeUtils
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @intent :confirmed
 

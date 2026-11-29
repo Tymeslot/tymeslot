@@ -28,6 +28,7 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
   }
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @intent :cancelled
 

@@ -37,6 +37,11 @@ defmodule Tymeslot.Emails.EmailActions do
   does not repeat a send it already made.
   """
 
+  # A dispatch table, not a renderer: a guest request that enqueues an email
+  # renders none of it. The job renders later, in the recipient's locale, and
+  # each guest template is checked as a :guest module in its own right.
+  use TymeslotWeb.Gettext.Audience, :host
+
   alias Ecto.Changeset
   alias Tymeslot.Notifications.Email.AdminEmails
   alias Tymeslot.Notifications.Email.AuthEmails

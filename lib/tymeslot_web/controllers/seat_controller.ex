@@ -21,6 +21,7 @@ defmodule TymeslotWeb.SeatController do
 
   use TymeslotWeb, :controller
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.ContentTranslations.AttendeeTexts
   alias Tymeslot.Locales

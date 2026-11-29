@@ -11,7 +11,10 @@ defmodule TymeslotWeb.Themes.Core.Theme do
           axes: [flow: :paged_wizard, entry: :meeting_type_first, ...]
       end
 
-  It declares `TymeslotWeb.Themes.Core.Behaviour` and generates:
+  It declares `TymeslotWeb.Themes.Core.Behaviour` and the `:guest` gettext
+  audience (`TymeslotWeb.Gettext.Audience`), with `metadata/0`, `story/0`,
+  `onboarding_preview/1` and `option_panels/0` as its host functions, and
+  generates:
 
     * `live_view_module/0`, returning `:live_view`;
     * `metadata/0`, returning `:preview_image` and `:description` translated
@@ -79,6 +82,14 @@ defmodule TymeslotWeb.Themes.Core.Theme do
       @behaviour TymeslotWeb.Themes.Core.Behaviour
 
       use Gettext, backend: TymeslotWeb.Gettext
+
+      # The picker metadata, story, onboarding preview and option panels are
+      # only ever shown to the host, in the dashboard and the onboarding wizard.
+      use TymeslotWeb.Gettext.Audience,
+          [
+            :guest,
+            host_functions: [metadata: 0, story: 0, onboarding_preview: 1, option_panels: 0]
+          ]
 
       @impl TymeslotWeb.Themes.Core.Behaviour
       def live_view_module, do: unquote(live_view)

@@ -4,6 +4,7 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias Ecto.UUID
   alias Tymeslot.CustomFields.AnswerRenderer

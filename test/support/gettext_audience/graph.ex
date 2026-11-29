@@ -22,6 +22,10 @@ defmodule Tymeslot.GettextAudience.Graph do
   - a literal `{Mod, :fun}` or `{Mod, :fun, args}` tuple, which stands for an
     edge to every exported arity of `Mod.fun` (dispatch tables).
 
+  Each module's `TymeslotWeb.Gettext.Audience` declaration is read from the
+  same beam, into `audiences`, so a caller never has to load thousands of
+  modules to ask for it.
+
   A call inside a closure belongs to the enclosing function, and a
   `defoverridable` body is folded into the function that wraps it. Only calls
   into the given modules are recorded. Not followed: `apply/2,3` and calls on a
@@ -34,6 +38,7 @@ defmodule Tymeslot.GettextAudience.Graph do
 
   @type mfa_key :: {module(), atom(), arity()}
   @type graph :: %{
+          audiences: %{module() => {:guest | :host, [{atom(), arity()}]}},
           calls: %{mfa_key() => MapSet.t(mfa_key())},
           domains: %{mfa_key() => MapSet.t(String.t())},
           dynamic: MapSet.t(mfa_key()),
@@ -112,8 +117,9 @@ defmodule Tymeslot.GettextAudience.Graph do
 
   @doc """
   Builds the graph of `modules`. Every function defined in them is a key of
-  `calls`; `domains` holds only functions naming at least one domain. Modules
-  are read from their beams and never loaded.
+  `calls`; `domains` holds only functions naming at least one domain;
+  `audiences` holds each module declaring an audience, with its host
+  functions. Modules are read from their beams and never loaded.
 
   Raises `ArgumentError` naming any module whose beam carries no debug info.
   """
@@ -133,7 +139,19 @@ defmodule Tymeslot.GettextAudience.Graph do
       end)
 
     targets = Map.new(read, &{&1.module, dispatch_targets(&1)})
-    acc = %{calls: %{}, domains: %{}, dynamic: MapSet.new(), modules: module_set}
+
+    audiences =
+      for %{audience: {_audience, _host_functions} = audience} = info <- read,
+          into: %{},
+          do: {info.module, audience}
+
+    acc = %{
+      audiences: audiences,
+      calls: %{},
+      domains: %{},
+      dynamic: MapSet.new(),
+      modules: module_set
+    }
 
     Enum.reduce(read, acc, fn module_info, acc ->
       Enum.reduce(module_info.functions, acc, &add_function(&1, targets, &2))
@@ -204,12 +222,21 @@ defmodule Tymeslot.GettextAudience.Graph do
       {:ok,
        %{
          module: module,
+         audience: audience(chunks[:attributes]),
          behaviours: chunks[:attributes] |> Keyword.get_values(:behaviour) |> List.flatten(),
          exports: chunks[:exports],
          functions: functions
        }}
     else
       _missing -> {:no_debug_info, module}
+    end
+  end
+
+  # The persisted attributes `use TymeslotWeb.Gettext.Audience` sets.
+  defp audience(attributes) do
+    case Keyword.get(attributes, :gettext_audience) do
+      [audience] -> {audience, Keyword.get(attributes, :gettext_host_functions, [])}
+      nil -> nil
     end
   end
 

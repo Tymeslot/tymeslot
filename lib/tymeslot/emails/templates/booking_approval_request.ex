@@ -45,6 +45,8 @@ defmodule Tymeslot.Emails.Templates.BookingApprovalRequest do
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Mailed to the host, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   @intent :alert
 

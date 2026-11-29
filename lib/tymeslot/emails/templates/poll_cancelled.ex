@@ -14,6 +14,7 @@ defmodule Tymeslot.Emails.Templates.PollCancelled do
   alias Tymeslot.Polls.{PollParticipantSchema, PollSchema}
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @intent :cancelled
 

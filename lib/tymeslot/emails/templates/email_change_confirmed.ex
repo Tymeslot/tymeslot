@@ -4,6 +4,8 @@ defmodule Tymeslot.Emails.Templates.EmailChangeConfirmed do
   Sent to BOTH the old and new email addresses after verification.
   """
   use Gettext, backend: TymeslotWeb.Gettext
+  # Account mail to a user of the app, never to a booking guest.
+  use TymeslotWeb.Gettext.Audience, :host
 
   alias Swoosh.Email
   alias Tymeslot.Emails.{HostClock, RecipientLocale}

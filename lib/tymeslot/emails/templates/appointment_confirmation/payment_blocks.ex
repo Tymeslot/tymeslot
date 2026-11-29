@@ -34,6 +34,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation.PaymentBlocks do
   require Logger
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   # Payment states that are settled enough to show the host a payout summary.
   # A refunded payment still gets one: the money did change hands, and the

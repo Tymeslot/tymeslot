@@ -9,6 +9,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Writes the organiser's own calendar event, in the organiser's language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   alias Tymeslot.CustomFields.AnswerRenderer
   alias Tymeslot.Emails.RecipientLocale

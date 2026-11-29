@@ -20,6 +20,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.SeatCancelled do
   """
 
   use TymeslotWeb, :live_view
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.MeetingPayments.Checkout

@@ -22,6 +22,8 @@ defmodule Tymeslot.Emails.Templates.PollHostNudge do
   alias Tymeslot.Polls.PollSchema
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Mailed to the host, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   @type variant :: :all_voted | :deadline_passed
 

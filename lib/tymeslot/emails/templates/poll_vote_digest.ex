@@ -25,6 +25,8 @@ defmodule Tymeslot.Emails.Templates.PollVoteDigest do
   alias Tymeslot.Polls.{PollParticipantSchema, PollSchema}
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Mailed to the host, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   @intent :confirmed
 

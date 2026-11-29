@@ -27,6 +27,7 @@ defmodule Tymeslot.Emails.Templates.PollDeadlineReminder do
   alias Tymeslot.Polls.{PollParticipantSchema, PollSchema}
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   # A deadline reminder is a time-sensitive prompt to act.
   @intent :alert
