@@ -23,6 +23,8 @@ defmodule TymeslotWeb.MeetingRequestLive do
 
   use TymeslotWeb, :live_view
   use Gettext, backend: TymeslotWeb.Gettext
+  # The host answers here, on the admin surface, in their own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   require Logger
 

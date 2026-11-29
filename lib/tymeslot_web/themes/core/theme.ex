@@ -85,6 +85,9 @@ defmodule TymeslotWeb.Themes.Core.Theme do
 
       # The picker metadata, story, onboarding preview and option panels are
       # only ever shown to the host, in the dashboard and the onboarding wizard.
+      # Each theme's own `OnboardingPreview` module is declared `:host` as well,
+      # deliberately, so the preview stays out of the walk however it is
+      # reached.
       use TymeslotWeb.Gettext.Audience,
           [
             :guest,

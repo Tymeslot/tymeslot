@@ -63,7 +63,7 @@ defmodule TymeslotWeb.Gettext.AudienceGraphTest do
 
   defp reach_from_guest(graph), do: Graph.reach(graph, [{Guest, :render, 1}], &host_barrier/1)
 
-  describe "build/1" do
+  describe "build/2" do
     test "records literal domains per function", %{graph: graph} do
       assert MapSet.member?(graph.domains[{Components, :chip, 1}], "booking")
       assert MapSet.member?(graph.domains[{Helper, :label, 0}], "dashboard_common")
@@ -119,6 +119,37 @@ defmodule TymeslotWeb.Gettext.AudienceGraphTest do
       nested = for {GuestLive, _fun, _arity} = key <- graph.calls[{Guest, :nested, 1}], do: key
 
       assert Enum.sort(nested) == [{GuestLive, :mount, 3}, {GuestLive, :render, 1}]
+    end
+
+    test "follows a literal_behaviours implementation to its callbacks alone" do
+      [journey, step, step_impl] =
+        compile_to_tmp_path("""
+        defmodule Tymeslot.GettextAudience.Fixtures.Step do
+          @compile {:debug_info, true}
+          @callback handle(term()) :: term()
+        end
+
+        defmodule Tymeslot.GettextAudience.Fixtures.StepImpl do
+          @compile {:debug_info, true}
+          @behaviour Tymeslot.GettextAudience.Fixtures.Step
+
+          @impl Tymeslot.GettextAudience.Fixtures.Step
+          def handle(term), do: term
+
+          def helper, do: :ok
+        end
+
+        defmodule Tymeslot.GettextAudience.Fixtures.Journey do
+          @compile {:debug_info, true}
+          def steps, do: [Tymeslot.GettextAudience.Fixtures.StepImpl]
+        end
+        """)
+
+      modules = [journey, step, step_impl]
+      expanded = Graph.build(modules, literal_behaviours: [step])
+
+      assert expanded.calls[{journey, :steps, 0}] == MapSet.new([{step_impl, :handle, 1}])
+      assert Graph.build(modules).calls[{journey, :steps, 0}] == MapSet.new()
     end
 
     test "follows dispatch tuples to every exported arity", %{graph: graph} do

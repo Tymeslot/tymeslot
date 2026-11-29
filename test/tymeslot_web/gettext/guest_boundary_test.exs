@@ -8,9 +8,9 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
   otherwise in the guest's language.
 
   The guest surfaces are the modules declaring `use TymeslotWeb.Gettext.Audience,
-  :guest`; the first three tests check that every route, attendee email and
-  theme a guest can meet is one of them. Modules declaring `:host` stop the
-  walk: their strings never reach a guest.
+  :guest`, plus `@pipeline_roots`; the first three tests check that every
+  route, attendee email and theme a guest can meet is one of them. Modules
+  declaring `:host` stop the walk: their strings never reach a guest.
   """
   use ExUnit.Case, async: true
 
@@ -22,18 +22,34 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
   alias Tymeslot.GettextAudience.Graph
   alias Tymeslot.Integrations.Calendar.Recurrence.Summary
   alias TymeslotWeb.Gettext.Audience
+  alias TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias TymeslotWeb.Themes.Core.Registry
+  alias TymeslotWeb.Themes.Quill.Voice, as: QuillVoice
+  alias TymeslotWeb.Themes.Shared.Journey.Facts.Attendee
+  alias TymeslotWeb.Themes.Shared.Journey.Navigators.Paged
 
   # The pipelines that serve a guest: booking pages, the embed notice, the
   # token-gated guest pages and the public calendar feeds.
   @guest_pipelines [:theme_browser, :embed_notice, :guest_browser, :public_feed]
 
+  # Applied by the guest pipelines or the endpoint, so no route names them:
+  # the root layouts of the booking pages and of the guest token pages, the
+  # error pages the endpoint renders (the branded 404 is a template function
+  # Phoenix calls by name), and the stale-form retry notice.
+  @pipeline_roots [
+    {TymeslotWeb.Layouts, :scheduling_root, 1},
+    {TymeslotWeb.Layouts, :root, 1},
+    {TymeslotWeb.ErrorHTML, :render, 2},
+    {TymeslotWeb.ErrorHTML, :"404", 1},
+    {TymeslotWeb.Plugs.ForgeryProtection, :protect_from_forgery, 2}
+  ]
+
   # Modules that call `RecipientLocale.attendee_locale/1` only to hand the
-  # attendee's locale on, rendering nothing in it themselves: the payload
-  # builders copy it into the details a template renders later, and
-  # `AppointmentEmails` passes it to `IcsGenerator`, a :guest module.
+  # attendee's locale on, translating nothing themselves (the test checks
+  # that): the payload builders copy it into the details a template renders
+  # later, and `AppointmentEmails` passes it to `IcsGenerator`, a :guest
+  # module.
   @attendee_locale_carriers [
-    Tymeslot.Emails.AppointmentBuilder,
     Tymeslot.Emails.EmailService.AppointmentEmails,
     Tymeslot.Emails.SeriesBuilder,
     Tymeslot.Notifications.ContentBuilder
@@ -54,7 +70,14 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
           into: MapSet.new(),
           do: {module, fun, arity}
 
-    %{graph: graph, audiences: audiences, barrier?: &barrier?(&1, audiences, host_functions)}
+    barrier? = &barrier?(&1, audiences, host_functions)
+
+    %{
+      graph: graph,
+      audiences: audiences,
+      barrier?: barrier?,
+      reached: reach_from_guests(graph, audiences, barrier?)
+    }
   end
 
   test "every guest route is served by a :guest module", %{audiences: audiences} do
@@ -84,10 +107,17 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
     assert callers != []
     assert Enum.reject(callers, &(audiences[&1] == :guest)) == []
 
+    carrier_domains =
+      for {{module, _fun, _arity} = mfa, _domains} <- graph.domains,
+          module in @attendee_locale_carriers,
+          do: mfa
+
+    assert carrier_domains == []
+
     templates =
-      for {{module, _fun, _arity}, _domains} <- graph.domains,
+      for module <- Graph.app_modules(),
           String.starts_with?(inspect(module), "Tymeslot.Emails.Templates."),
-          uniq: true,
+          Keyword.has_key?(module.__info__(:functions), :render),
           do: module
 
     assert templates != []
@@ -105,10 +135,6 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
   end
 
   describe "guest-reachable functions" do
-    setup %{graph: graph, audiences: audiences, barrier?: barrier?} do
-      %{reached: reach_from_guests(graph, audiences, barrier?)}
-    end
-
     test "translate strings in guest domains only", %{graph: graph, reached: reached} do
       guest_domains = MapSet.new(Audience.guest_domains())
 
@@ -145,6 +171,21 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
 
       assert summary_domains != []
       assert summary_domains -- Audience.guest_domains() == []
+    end
+
+    # A journey hands its facts, navigator and voice over as module literals;
+    # these anchors keep the walk through them, down to the booking submit.
+    test "include the booking journey's facts, navigator, voice and submit", %{
+      reached: reached
+    } do
+      anchors = [
+        {Attendee, :handle, 3},
+        {BookingSubmissionHandlerComponent, :submit_booking, 2},
+        {Paged, :continue, 2},
+        {QuillVoice, :text, 2}
+      ]
+
+      assert Enum.reject(anchors, &Map.has_key?(reached, &1)) == []
     end
 
     test "look up a non-literal domain only where @dynamic_lookups accounts for it", %{
@@ -209,15 +250,18 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
     for {{^module, _fun, _arity} = mfa, _calls} <- graph.calls, do: mfa
   end
 
-  # Every function of a :guest module is a root; the barrier keeps its
-  # host_functions out.
+  # Every function of a :guest module is a root, with @pipeline_roots; the
+  # barrier keeps the host_functions out.
   defp reach_from_guests(graph, audiences, barrier?) do
+    missing = Enum.reject(@pipeline_roots, &Map.has_key?(graph.calls, &1))
+    if missing != [], do: raise("@pipeline_roots names no such function: #{inspect(missing)}")
+
     roots =
       for {{module, _fun, _arity} = mfa, _calls} <- graph.calls,
           audiences[module] == :guest,
           do: mfa
 
-    Graph.reach(graph, roots, barrier?)
+    Graph.reach(graph, @pipeline_roots ++ roots, barrier?)
   end
 
   defp barrier?({module, _fun, _arity} = mfa, audiences, host_functions),

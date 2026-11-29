@@ -16,9 +16,11 @@ defmodule Tymeslot.GettextAudience.Graph do
 
   - remote and local calls, and function captures (HEEx compiles `<.comp>` and
     `<Mod.comp>` to captures);
-  - a module literal naming a live component or a LiveView, which stands for
-    an edge to each callback it exports (`<.live_component module={X}>` and
-    `live_render(socket, X)` hand the module over as data);
+  - a module literal naming a live component, a LiveView, or an implementation
+    of one of the booking journey's own behaviours (a fact, a navigator, a
+    voice), which stands for an edge to each callback it exports
+    (`<.live_component module={X}>`, `live_render(socket, X)` and a journey's
+    list of facts all hand the module over as data);
   - a literal `{Mod, :fun}` or `{Mod, :fun, args}` tuple, which stands for an
     edge to every exported arity of `Mod.fun` (dispatch tables).
 
@@ -31,7 +33,11 @@ defmodule Tymeslot.GettextAudience.Graph do
   into the given modules are recorded. Not followed: `apply/2,3` and calls on a
   variable module, `Function.capture/3`, registry and PubSub dispatch, protocol
   implementations, and behaviour callbacks a framework invokes on a module it
-  was not handed as a literal.
+  was not handed as a literal. Literals of modules implementing any other
+  behaviour are not expanded: the app's provider registries name every
+  calendar and video provider, and expanding them would read every
+  provider's dashboard-only connection messages as reachable from wherever
+  a registry is consulted.
 
   Test support only: nothing in `lib/` may depend on it.
   """
@@ -97,6 +103,15 @@ defmodule Tymeslot.GettextAudience.Graph do
     ]
   }
 
+  # Behaviours of the app's own whose implementations are handed over as
+  # module literals and called back through the behaviour. Their callbacks are
+  # read from each behaviour's `@callback` declarations.
+  @literal_behaviours [
+    TymeslotWeb.Themes.Shared.Journey.Fact,
+    TymeslotWeb.Themes.Shared.Journey.Navigator,
+    TymeslotWeb.Themes.Shared.Voice
+  ]
+
   # Functions only the compiler calls. Phoenix's component verifier holds a
   # `{Mod, :fun}` tuple for every component call in the module, which would read
   # as a dispatch table and re-add calls made only from `host_functions`.
@@ -121,11 +136,16 @@ defmodule Tymeslot.GettextAudience.Graph do
   `audiences` holds each module declaring an audience, with its host
   functions. Modules are read from their beams and never loaded.
 
+  `:literal_behaviours` names the behaviours, among `modules`, whose
+  implementations' module literals stand for their callbacks; it defaults to
+  the booking journey's fact, navigator and voice behaviours.
+
   Raises `ArgumentError` naming any module whose beam carries no debug info.
   """
-  @spec build([module()]) :: graph()
-  def build(modules) do
+  @spec build([module()], literal_behaviours: [module()]) :: graph()
+  def build(modules, opts \\ []) do
     module_set = MapSet.new(modules)
+    literal_behaviours = Keyword.get(opts, :literal_behaviours, @literal_behaviours)
 
     # Reading and converting the debug info is nearly all of the cost, so
     # modules are read in parallel. Module literals and dispatch tuples are
@@ -138,7 +158,13 @@ defmodule Tymeslot.GettextAudience.Graph do
         {:ok, {:no_debug_info, module}} -> raise ArgumentError, no_debug_info(module)
       end)
 
-    targets = Map.new(read, &{&1.module, dispatch_targets(&1)})
+    callbacks =
+      for %{module: module, callbacks: callbacks} <- read,
+          module in literal_behaviours,
+          into: @callbacks,
+          do: {module, callbacks}
+
+    targets = Map.new(read, &{&1.module, dispatch_targets(&1, callbacks)})
 
     audiences =
       for %{audience: {_audience, _host_functions} = audience} = info <- read,
@@ -224,6 +250,8 @@ defmodule Tymeslot.GettextAudience.Graph do
          module: module,
          audience: audience(chunks[:attributes]),
          behaviours: chunks[:attributes] |> Keyword.get_values(:behaviour) |> List.flatten(),
+         callbacks:
+           for({:attribute, _anno, :callback, {callback, _specs}} <- forms, do: callback),
          exports: chunks[:exports],
          functions: functions
        }}
@@ -242,13 +270,13 @@ defmodule Tymeslot.GettextAudience.Graph do
 
   defp no_debug_info(module), do: "#{inspect(module)} has no beam with debug info to read"
 
-  # What a literal naming the module stands for: the callbacks it exports when
-  # it is a live component or LiveView, and its exports by name for dispatch
-  # tuples.
-  defp dispatch_targets(%{module: module, behaviours: behaviours, exports: exports}) do
+  # What a literal naming the module stands for: the callbacks it exports of
+  # the behaviours in `callbacks` it implements, and its exports by name for
+  # dispatch tuples.
+  defp dispatch_targets(%{module: module, behaviours: behaviours, exports: exports}, callbacks) do
     callbacks =
       for behaviour <- behaviours,
-          callback <- Map.get(@callbacks, behaviour, []),
+          callback <- Map.get(callbacks, behaviour, []),
           callback in exports,
           do: {module, elem(callback, 0), elem(callback, 1)}
 
