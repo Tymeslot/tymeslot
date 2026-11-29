@@ -7,10 +7,14 @@ defmodule Tymeslot.Security.FieldValidators.IntegrationNameValidator do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Security.FieldValidators.FieldValidator
   alias Tymeslot.Validation.Constraints
+
+  @behaviour FieldValidator
 
   @max_length Constraints.integration_name_length_range().last
 
+  @impl FieldValidator
   @spec validate(any(), keyword()) :: :ok | {:error, String.t()}
   def validate(name, opts \\ [])
   def validate(nil, _opts), do: {:error, dgettext("errors_input", "Integration name is required")}

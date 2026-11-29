@@ -9,8 +9,12 @@ defmodule Tymeslot.Security.FieldValidators.UrlValidator do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Security.FieldValidators.FieldValidator
   alias Tymeslot.Security.UrlValidation
 
+  @behaviour FieldValidator
+
+  @impl FieldValidator
   @spec validate(any(), keyword()) :: :ok | {:error, String.t()}
   def validate(value, opts \\ [])
 

@@ -9,6 +9,11 @@ defmodule Tymeslot.Security.FieldValidators.YesNoValidator do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Security.FieldValidators.DefinitionValidator
+
+  @behaviour DefinitionValidator
+
+  @impl DefinitionValidator
   @spec validate(any(), map(), keyword()) :: :ok | {:error, String.t()}
   def validate(value, definition, opts \\ [])
 
