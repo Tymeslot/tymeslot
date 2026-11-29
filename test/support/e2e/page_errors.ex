@@ -32,6 +32,12 @@ defmodule TymeslotWeb.E2E.PageErrors do
   """
   @spec watch!(PhoenixTest.Playwright.t(), [String.t()]) :: :ok
   def watch!(conn, expected \\ []) do
+    unless is_list(expected) and Enum.all?(expected, &is_binary/1) do
+      raise ArgumentError,
+            "@tag expected_page_errors takes a list of message substrings, got: " <>
+              inspect(expected)
+    end
+
     {:ok, pid} = GenServer.start(__MODULE__, [conn.context_id, conn.page_id])
 
     Callbacks.on_exit(fn ->

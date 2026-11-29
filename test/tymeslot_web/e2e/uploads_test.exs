@@ -159,6 +159,8 @@ defmodule TymeslotWeb.E2E.UploadsTest do
       assert_image_loaded(conn, @logo_img)
     end
 
+    # The hook reports the unreadable image on the console as it refuses it
+    # (`assets/js/hooks/email_logo_upload.js`).
     @tag expected_page_errors: ["Email logo conversion failed"]
     test "a file the browser cannot read as an image is refused", %{conn: conn} do
       {conn, _admin} = log_in_via_browser(conn, %{is_admin: true})
