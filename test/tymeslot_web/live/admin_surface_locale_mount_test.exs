@@ -46,6 +46,6 @@ defmodule TymeslotWeb.AdminSurfaceLocaleMountTest do
        %{conn: conn} do
     {:ok, _view, html} = live(conn, "/meeting-request/not-a-token?locale=nl")
 
-    assert html =~ in_admin_default("booking_manage", "Link not recognised")
+    assert html =~ in_admin_default("dashboard_booking_requests", "Link not recognised")
   end
 end
