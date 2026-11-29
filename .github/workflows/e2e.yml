@@ -3,9 +3,8 @@ name: Browser suite
 # The browser suite (`test/tymeslot_web/e2e/`, run by `mix test.e2e`)
 # is excluded from `mix test`, from `mix precommit` and from `verify.yml`: a
 # full run is serial (BrowserCase sets Mox global, so every module is
-# `async: false`) and takes the better part of a quarter of an hour. Left to
-# be run by hand, it was not run at all, and features rotted for weeks before
-# anyone noticed. It is the only thing that exercises the JavaScript hooks,
+# `async: false`) and takes several minutes. Left to be run by hand, it was
+# not run at all, and features rotted for weeks before anyone noticed. It is the only thing that exercises the JavaScript hooks,
 # the embed scripts and the theme CSS in a real browser, so this workflow gives
 # it a schedule of its own.
 #
@@ -53,10 +52,10 @@ jobs:
     runs-on: ubuntu-latest
     # Only run on GitHub, not Gitea
     if: github.server_url == 'https://github.com'
-    # Roughly three times a serial run on a developer machine, so a slow
-    # runner finishes while a wedged browser session is still cut off long
-    # before the 360-minute platform default.
-    timeout-minutes: 45
+    # Setup on a cold cache plus roughly three times a serial run on a
+    # developer machine, so a slow runner finishes while a wedged browser
+    # session is still cut off long before the 360-minute platform default.
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16

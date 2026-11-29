@@ -196,9 +196,9 @@ defmodule Tymeslot.MixProject do
       # there long enough to time out. One batch up front costs no measurable
       # time and matches a release, which boots with every module loaded.
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test --preload-modules"],
-      # Every `:e2e` test module lives in this repo, and `test_helper.exs` starts
-      # the endpoint and the Playwright driver only when E2E is set, so the tag
-      # is unrunnable without this alias. It is slow and needs a browser, which
+      # Every `:e2e` test module lives in this repo, and the endpoint's server
+      # and the Playwright driver start only when E2E is set, so the tag is
+      # unrunnable without this alias. It is slow and needs a browser, which
       # is why it is not part of the default gate; CI runs it in `e2e.yml`. The
       # browser loads the bundles in priv/static, which nothing else rebuilds
       # outside a running dev server's watchers, so without `assets.build` a
@@ -247,8 +247,9 @@ defmodule Tymeslot.MixProject do
     keys
   end
 
-  # `test_helper.exs` reads this to decide whether to start the HTTP endpoint,
-  # which the browser connects to, and the Playwright driver.
+  # `config/runtime.exs` reads this to start the endpoint's HTTP server, which
+  # the browser connects to, and `test_helper.exs` to start the Playwright
+  # driver.
   defp set_e2e_env(_args), do: System.put_env("E2E", "true")
 
   # The Playwright driver is the `playwright` package in assets/node_modules,

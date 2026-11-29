@@ -395,9 +395,9 @@ defmodule TymeslotWeb.E2EHelpers do
   # ── Permissions ────────────────────────────────────────────────────────
 
   @doc """
-  Grants the page's origin `permissions` (`"clipboard-read"`,
-  `"notifications"`, ...), replacing any granted before. An empty list
-  revokes them all, so a permission prompt is answered "block".
+  Grants `permissions` (`"clipboard-read"`, `"notifications"`, ...) to every
+  origin in the session's browser context, replacing any granted before. An
+  empty list revokes them all, so a permission prompt is answered "block".
   """
   @spec grant_permissions(Playwright.t(), [String.t()]) :: Playwright.t()
   def grant_permissions(conn, permissions) do
