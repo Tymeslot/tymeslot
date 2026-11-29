@@ -17,10 +17,11 @@ defmodule Tymeslot.GettextAudience.Graph do
   - remote and local calls, and function captures (HEEx compiles `<.comp>` and
     `<Mod.comp>` to captures);
   - a module literal naming a live component, a LiveView, or an implementation
-    of one of the booking journey's own behaviours (a fact, a navigator, a
-    voice), which stands for an edge to each callback it exports
-    (`<.live_component module={X}>`, `live_render(socket, X)` and a journey's
-    list of facts all hand the module over as data);
+    of one of the app's own behaviours (a journey's fact, navigator or voice,
+    a field validator, the booking submitter, the demo provider), which
+    stands for an edge to each callback it exports (`<.live_component
+    module={X}>`, `live_render(socket, X)`, a journey's list of facts and a
+    validator picked by field type all hand the module over as data);
   - a literal `{Mod, :fun}` or `{Mod, :fun, args}` tuple, which stands for an
     edge to every exported arity of `Mod.fun` (dispatch tables).
 
@@ -105,8 +106,16 @@ defmodule Tymeslot.GettextAudience.Graph do
 
   # Behaviours of the app's own whose implementations are handed over as
   # module literals and called back through the behaviour. Their callbacks are
-  # read from each behaviour's `@callback` declarations.
+  # read from each behaviour's `@callback` declarations. Besides the booking
+  # journey's own: the field validators a form picks by field type, the
+  # booking submitter the booking form picks, and the demo provider
+  # `Tymeslot.Demo` reads from config with `Tymeslot.Demo.NoOp` as default.
   @literal_behaviours [
+    Tymeslot.Bookings.Submitter,
+    Tymeslot.Demo.Behaviour,
+    Tymeslot.Integrations.Calendar.CalendarBehaviour,
+    Tymeslot.Security.FieldValidators.DefinitionValidator,
+    Tymeslot.Security.FieldValidators.FieldValidator,
     TymeslotWeb.Themes.Shared.Journey.Fact,
     TymeslotWeb.Themes.Shared.Journey.Navigator,
     TymeslotWeb.Themes.Shared.Voice
@@ -138,7 +147,7 @@ defmodule Tymeslot.GettextAudience.Graph do
 
   `:literal_behaviours` names the behaviours, among `modules`, whose
   implementations' module literals stand for their callbacks; it defaults to
-  the booking journey's fact, navigator and voice behaviours.
+  the behaviours the module documentation lists.
 
   Raises `ArgumentError` naming any module whose beam carries no debug info.
   """

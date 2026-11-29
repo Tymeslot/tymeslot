@@ -8,21 +8,28 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
   otherwise in the guest's language.
 
   The guest surfaces are the modules declaring `use TymeslotWeb.Gettext.Audience,
-  :guest`, plus `@pipeline_roots`; the first three tests check that every
-  route, attendee email and theme a guest can meet is one of them. Modules
-  declaring `:host` stop the walk: their strings never reach a guest.
+  :guest`, plus what a guest route runs before its serving module (the guest
+  pipelines, route-level plugs and the `on_mount` hooks of its live_session)
+  and the error pages the endpoint renders. The first four tests check that
+  every route, hook, attendee email and theme a guest can meet is one of them.
+  Modules declaring `:host` stop the walk: their strings never reach a guest.
   """
   use ExUnit.Case, async: true
 
   @moduletag :i18n
   @moduletag :utils
 
+  alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Templates.CalendarInvitation
   alias Tymeslot.GettextAudience.Graph
   alias Tymeslot.Integrations.Calendar.Recurrence.Summary
+  alias Tymeslot.Security.FieldValidators.NumberValidator
+  alias Tymeslot.Security.FieldValidators.SelectValidator
   alias TymeslotWeb.Gettext.Audience
+  alias TymeslotWeb.Hooks.ThemeHook
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
+  alias TymeslotWeb.Plugs.ThemeProtectionPlug
   alias TymeslotWeb.Themes.Core.Registry
   alias TymeslotWeb.Themes.Quill.Voice, as: QuillVoice
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Attendee
@@ -32,16 +39,11 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
   # token-gated guest pages and the public calendar feeds.
   @guest_pipelines [:theme_browser, :embed_notice, :guest_browser, :public_feed]
 
-  # Applied by the guest pipelines or the endpoint, so no route names them:
-  # the root layouts of the booking pages and of the guest token pages, the
-  # error pages the endpoint renders (the branded 404 is a template function
-  # Phoenix calls by name), and the stale-form retry notice.
-  @pipeline_roots [
-    {TymeslotWeb.Layouts, :scheduling_root, 1},
-    {TymeslotWeb.Layouts, :root, 1},
+  # Rendered by the endpoint, so no route reaches them: the error pages (the
+  # branded 404 is a template function Phoenix calls by name).
+  @endpoint_roots [
     {TymeslotWeb.ErrorHTML, :render, 2},
-    {TymeslotWeb.ErrorHTML, :"404", 1},
-    {TymeslotWeb.Plugs.ForgeryProtection, :protect_from_forgery, 2}
+    {TymeslotWeb.ErrorHTML, :"404", 1}
   ]
 
   # Modules that call `RecipientLocale.attendee_locale/1` only to hand the
@@ -71,30 +73,57 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
           do: {module, fun, arity}
 
     barrier? = &barrier?(&1, audiences, host_functions)
+    routes = guest_routes()
+    route_roots = route_roots(routes)
 
     %{
       graph: graph,
       audiences: audiences,
       barrier?: barrier?,
-      reached: reach_from_guests(graph, audiences, barrier?)
+      routes: routes,
+      route_roots: route_roots,
+      reached: reach_from_guests(graph, audiences, route_roots, barrier?)
     }
   end
 
-  test "every guest route is served by a :guest module", %{audiences: audiences} do
-    routes = Enum.map(TymeslotWeb.Router.__routes__(), &{&1, pipe_through(&1)})
+  test "every guest route is served by a :guest module", %{audiences: audiences, routes: routes} do
+    # A route the probe path matches to another route would be skipped by
+    # guest_routes/0.
+    assert for(
+             route <- TymeslotWeb.Router.__routes__(),
+             pipe_through(route) == :error,
+             do: route.path
+           ) == []
 
-    # A route the probe path matches to another route would be skipped below.
-    assert for({route, :error} <- routes, do: route.path) == []
-
-    serving =
-      for {route, {:ok, pipe_through}} <- routes,
-          Enum.any?(pipe_through, &(&1 in @guest_pipelines)),
-          uniq: true,
-          do: {route.path, serving_module(route)}
+    serving = for {route, _pipe_through} <- routes, uniq: true, do: serving_module(route)
 
     assert serving != []
+    assert Enum.reject(serving, &(audiences[&1] == :guest)) == []
 
-    assert Enum.reject(serving, fn {_path, module} -> audiences[module] == :guest end) == []
+    # A controller renders through the view Phoenix derives from its name
+    # (`FooController` -> `FooHTML`), which the controller names only as plug
+    # options, so the walk cannot reach it from the controller.
+    views =
+      for module <- serving,
+          view = derived_view(module),
+          Code.ensure_loaded?(view),
+          uniq: true,
+          do: view
+
+    assert views != []
+    assert Enum.reject(views, &(audiences[&1] == :guest)) == []
+  end
+
+  test "every hook and plug a guest route runs before its page is walked", %{
+    route_roots: route_roots,
+    reached: reached
+  } do
+    # A :host hook or plug would be a barrier, leaving its strings unchecked.
+    assert Enum.reject(route_roots, &Map.has_key?(reached, &1)) == []
+
+    assert {ThemeHook, :on_mount, 4} in route_roots
+    assert {TymeslotWeb.Router, :theme_browser, 2} in route_roots
+    assert Map.has_key?(reached, {ThemeProtectionPlug, :call, 2})
   end
 
   test "every email rendered in the attendee's locale is a :guest module", %{
@@ -188,6 +217,24 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
       assert Enum.reject(anchors, &Map.has_key?(reached, &1)) == []
     end
 
+    # The booking form picks a field validator, and the booking submitter, by
+    # module literal, and the real submitter comes through the demo provider's
+    # default; these anchors keep the walk through all three.
+    test "include the booking form's field validators and the real booking submit", %{
+      graph: graph,
+      barrier?: barrier?
+    } do
+      reached = Graph.reach(graph, functions_of(graph, Attendee), barrier?)
+
+      anchors = [
+        {NumberValidator, :validate, 2},
+        {SelectValidator, :validate, 3},
+        {Orchestrator, :submit_booking, 2}
+      ]
+
+      assert Enum.reject(anchors, &Map.has_key?(reached, &1)) == []
+    end
+
     test "look up a non-literal domain only where @dynamic_lookups accounts for it", %{
       graph: graph,
       reached: reached
@@ -233,10 +280,53 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
     end
   end
 
+  defp guest_routes do
+    for route <- TymeslotWeb.Router.__routes__(),
+        {:ok, pipe_through} <- [pipe_through(route)],
+        Enum.any?(pipe_through, &(&1 in @guest_pipelines)),
+        do: {route, pipe_through}
+  end
+
+  # What a guest route runs before its serving module: each pipeline (a
+  # function of the router), each route-level module plug, and each `on_mount`
+  # hook of its live_session.
+  defp route_roots(routes) do
+    for {route, pipe_through} <- routes,
+        root <- Enum.map(pipe_through, &plug_root/1) ++ on_mount_roots(route),
+        uniq: true,
+        do: root
+  end
+
+  defp plug_root(plug) do
+    if function_exported?(TymeslotWeb.Router, plug, 2),
+      do: {TymeslotWeb.Router, plug, 2},
+      else: {plug, :call, 2}
+  end
+
+  defp on_mount_roots(%{metadata: %{phoenix_live_view: {_view, _action, _opts, live_session}}}) do
+    for %{function: hook} <- Map.get(live_session.extra, :on_mount, []) do
+      info = Function.info(hook)
+      {info[:module], info[:name], info[:arity]}
+    end
+  end
+
+  defp on_mount_roots(_route), do: []
+
   defp serving_module(%{metadata: %{phoenix_live_view: {live_view, _action, _opts, _extra}}}),
     do: live_view
 
   defp serving_module(%{plug: plug}), do: plug
+
+  # The view a controller's name derives, or nil for a LiveView or a
+  # controller with no such module.
+  defp derived_view(module) do
+    name = Atom.to_string(module)
+
+    if String.ends_with?(name, "Controller"),
+      do: Module.safe_concat([String.replace_suffix(name, "Controller", "HTML")])
+  rescue
+    ArgumentError -> nil
+  end
 
   defp callers_of(graph, target) do
     for {{module, _fun, _arity}, calls} <- graph.calls,
@@ -250,18 +340,18 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
     for {{^module, _fun, _arity} = mfa, _calls} <- graph.calls, do: mfa
   end
 
-  # Every function of a :guest module is a root, with @pipeline_roots; the
-  # barrier keeps the host_functions out.
-  defp reach_from_guests(graph, audiences, barrier?) do
-    missing = Enum.reject(@pipeline_roots, &Map.has_key?(graph.calls, &1))
-    if missing != [], do: raise("@pipeline_roots names no such function: #{inspect(missing)}")
+  # Every function of a :guest module is a root, with the guest routes' hooks
+  # and plugs and @endpoint_roots; the barrier keeps the host_functions out.
+  defp reach_from_guests(graph, audiences, route_roots, barrier?) do
+    missing = Enum.reject(@endpoint_roots ++ route_roots, &Map.has_key?(graph.calls, &1))
+    if missing != [], do: raise("no such root function: #{inspect(missing)}")
 
     roots =
       for {{module, _fun, _arity} = mfa, _calls} <- graph.calls,
           audiences[module] == :guest,
           do: mfa
 
-    Graph.reach(graph, @pipeline_roots ++ roots, barrier?)
+    Graph.reach(graph, @endpoint_roots ++ route_roots ++ roots, barrier?)
   end
 
   defp barrier?({module, _fun, _arity} = mfa, audiences, host_functions),
