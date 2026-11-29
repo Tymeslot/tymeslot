@@ -143,6 +143,52 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
       refute has_element?(view, "input[name=cancel_refund_amount]")
     end
 
+    test "every paid seat disputed says so, rather than reading as a free session",
+         %{conn: conn} = ctx do
+      paid_seat(ctx, "ada@example.com", status: :disputed)
+
+      view = open_cancel_dialog(conn, ctx.session)
+
+      assert has_element?(
+               view,
+               "#cancel-disputed-seats",
+               "1 participant paid and is disputing the payment"
+             )
+
+      refute has_element?(view, "#cancel-meeting-form", "Every participant will be notified")
+      refute has_element?(view, "input[name=cancel_refund_choice]")
+    end
+
+    test "a disputed seat beside a paid one is said apart from the refund choice",
+         %{conn: conn} = ctx do
+      paid_seat(ctx, "ada@example.com", amount_cents: 3000)
+      paid_seat(ctx, "eve@example.com", status: :disputed)
+
+      view = open_cancel_dialog(conn, ctx.session)
+
+      assert has_element?(
+               view,
+               "#cancel-meeting-form",
+               "1 participant paid for this session (€30.00 still held)."
+             )
+
+      assert has_element?(view, "input[name=cancel_refund_choice][value=full]")
+
+      assert has_element?(
+               view,
+               "#cancel-disputed-seats",
+               "1 more participant paid but is disputing the payment"
+             )
+    end
+
+    test "a session nobody disputes shows no dispute note", %{conn: conn} = ctx do
+      paid_seat(ctx, "ada@example.com", amount_cents: 3000)
+
+      view = open_cancel_dialog(conn, ctx.session)
+
+      refute has_element?(view, "#cancel-disputed-seats")
+    end
+
     test "one paid participant is named in the singular", %{conn: conn} = ctx do
       paid_seat(ctx, "ada@example.com", amount_cents: 3000)
 
