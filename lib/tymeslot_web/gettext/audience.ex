@@ -34,7 +34,7 @@ defmodule TymeslotWeb.Gettext.Audience do
     booking booking_confirmation booking_errors booking_manage booking_payments
     booking_polls booking_series booking_sessions booking_voice common datetime
     emails emails_booking emails_booking_changes emails_booking_requests
-    emails_booking_series emails_polls embed errors errors_input meeting_types
+    emails_booking_series emails_polls embed errors errors_input
   )
 
   @type audience :: :guest | :host

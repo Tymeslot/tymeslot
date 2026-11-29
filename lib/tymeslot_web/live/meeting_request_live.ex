@@ -45,7 +45,7 @@ defmodule TymeslotWeb.MeetingRequestLive do
   def mount(_params, _session, socket) do
     {:ok,
      socket
-     |> assign(:page_title, dgettext("booking_manage", "Booking request"))
+     |> assign(:page_title, dgettext("dashboard_booking_requests", "Booking request"))
      |> assign(:decline_reason, "")
      |> assign(:token, nil)
      |> assign(:choosing, :approve)
@@ -179,7 +179,8 @@ defmodule TymeslotWeb.MeetingRequestLive do
       RateLimiter.check(:meeting_approval, ClientIP.get(socket)),
       socket,
       fn -> apply_answer(socket, meeting, action, success_state) end,
-      message: dgettext("booking_manage", "Too many attempts. Try again in a moment."),
+      message:
+        dgettext("dashboard_booking_requests", "Too many attempts. Try again in a moment."),
       flash: :socket,
       reply: :socket
     )
@@ -230,7 +231,7 @@ defmodule TymeslotWeb.MeetingRequestLive do
     |> put_flash(
       :error,
       dgettext(
-        "booking_manage",
+        "dashboard_booking_requests",
         "This request has changed since this page was opened, so it can no longer be answered here. Open the most recent request email to answer it."
       )
     )
@@ -246,14 +247,17 @@ defmodule TymeslotWeb.MeetingRequestLive do
       {:error, :not_awaiting_approval} ->
         socket
         |> load_request(socket.assigns.token)
-        |> put_flash(:info, dgettext("booking_manage", "This request had already been answered."))
+        |> put_flash(
+          :info,
+          dgettext("dashboard_booking_requests", "This request had already been answered.")
+        )
 
       {:error, :meeting_started} ->
         socket
         |> assign(:state, :too_late)
         |> put_flash(
           :error,
-          dgettext("booking_manage", "This meeting's start time has already passed.")
+          dgettext("dashboard_booking_requests", "This meeting's start time has already passed.")
         )
 
       # Another booking took the slot while this request was held, and the
@@ -268,7 +272,7 @@ defmodule TymeslotWeb.MeetingRequestLive do
         |> put_flash(
           :error,
           dgettext(
-            "booking_manage",
+            "dashboard_booking_requests",
             "That time has since been booked by somebody else, so this request can no longer be approved."
           )
         )
@@ -278,7 +282,10 @@ defmodule TymeslotWeb.MeetingRequestLive do
       {:error, _reason} ->
         socket
         |> load_request(socket.assigns.token)
-        |> put_flash(:error, dgettext("booking_manage", "Please wait a moment and try again."))
+        |> put_flash(
+          :error,
+          dgettext("dashboard_booking_requests", "Please wait a moment and try again.")
+        )
     end
   end
 end
