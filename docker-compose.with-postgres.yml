@@ -53,6 +53,23 @@ services:
         condition: service_healthy
     volumes:
       - tymeslot_data:/app/data
+    # Container hardening. The entrypoint starts as root only to prepare the
+    # data volume, then hands over to unprivileged users: these five
+    # capabilities are all that takes, and nothing can regain privileges
+    # afterwards. The root filesystem is read-only; scratch space is in memory.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
 
   postgres:
     image: postgres:17-alpine
@@ -64,6 +81,23 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
     volumes:
       - tymeslot_pgdata:/var/lib/postgresql/data
+    # The same hardening as the app: the official image's entrypoint needs
+    # these capabilities to prepare the data directory before it drops to the
+    # postgres user.
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run/postgresql
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U ${POSTGRES_USER:-tymeslot} -d ${POSTGRES_DB:-tymeslot}"]
       interval: 5s

@@ -295,6 +295,9 @@ if [ "$USING_EXTERNAL_DB" = false ]; then
         echo "  Removing stale postmaster.pid..."
         rm -f "$PGDATA/postmaster.pid"
     fi
+    # The socket directory. With a read-only root filesystem it is a tmpfs,
+    # which mounts world-writable; give it back to postgres.
+    install -d -o postgres -g postgres -m 2775 /run/postgresql
     # Start PostgreSQL daemon and log output to a file
     if su - postgres -c "/usr/lib/postgresql/*/bin/pg_ctl -D $PGDATA -l $PGDATA/logfile start"; then
         echo "✓ PostgreSQL service started"
