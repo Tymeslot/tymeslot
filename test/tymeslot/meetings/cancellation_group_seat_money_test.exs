@@ -14,9 +14,11 @@ defmodule Tymeslot.Meetings.CancellationGroupSeatMoneyTest do
 
   import Ecto.Query, only: [from: 2]
   import Mox
+  import Tymeslot.Factory
   import Tymeslot.GroupCancellationTestHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Emails.Templates.AppointmentCancellation
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
@@ -194,6 +196,45 @@ defmodule Tymeslot.Meetings.CancellationGroupSeatMoneyTest do
       assert email.text_body =~ "REFUNDS OUTSTANDING:"
       assert email.text_body =~ "€50.00 from 2 participants can't be refunded automatically"
       refute email.text_body =~ "is being refunded"
+    end
+  end
+
+  # Deleting the session's event from the host's calendar refunds nothing,
+  # so the organiser's email says what they still hold, as for a host who
+  # cancelled from the dashboard without refunding.
+  describe "the host deleting the session from their calendar" do
+    setup do
+      host_and_session()
+    end
+
+    test "tells the organiser what the paid seats still hold", ctx do
+      paid_seat(ctx, "ada@example.com")
+      paid_seat(ctx, "eve@example.com", status: :disputed)
+
+      assert {:ok, _cancelled} = Cancel.execute_external(ctx.session)
+
+      assert refund_amounts() == []
+
+      assert seat_refund_arg() == %{
+               "choice" => "none",
+               "count" => 1,
+               "totals" => [%{"currency" => "eur", "amount_cents" => 2000}],
+               "outside_window" => %{"count" => 0, "totals" => []}
+             }
+
+      email = organiser_email()
+
+      assert email.text_body =~ "REFUNDS OUTSTANDING:"
+      assert email.text_body =~ "You still hold €20.00 from 1 participant."
+    end
+
+    test "says nothing about money for a session nobody paid for", ctx do
+      insert(:participant, meeting: ctx.session, email: "ben@example.com")
+
+      assert {:ok, _cancelled} = Cancel.execute_external(ctx.session)
+
+      assert seat_refund_arg() == nil
+      refute organiser_email().text_body =~ "REFUND"
     end
   end
 end
