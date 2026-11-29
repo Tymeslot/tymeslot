@@ -379,7 +379,7 @@ config :tymeslot, :locales,
     %{code: "uk", name: "Українська", country_code: :ukr}
   ],
   # Booking-only locales; see the comment above this block.
-  booking_only: [],
+  booking_only: [%{code: "nl", name: "Nederlands", country_code: :nld}],
   default: "en"
 
 # Pseudo-localisation ("pseudo" locale) is a dev coverage tool that rewrites
