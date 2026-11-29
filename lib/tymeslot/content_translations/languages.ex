@@ -117,36 +117,49 @@ defmodule Tymeslot.ContentTranslations.Languages do
   @typedoc """
   What a visitor's language may come from, highest priority first:
 
-    * `:picked` - the language the visitor chose themselves: a `?locale=`
-      on the URL, else the language switcher's choice remembered in the
-      session;
+    * `:picked` - the language the visitor chose on this page, the URL's
+      `?locale=`;
+    * `:remembered` - the language switcher's choice remembered in the
+      session, shared by every organiser's pages;
     * `:booked` - the language a meeting was booked in
       (`attendee_locale`), on that meeting's own pages;
     * `:browser` - the browser's `Accept-Language` tags, highest weight
       first.
   """
-  @type preferences :: [picked: term(), booked: term(), browser: [term()]]
+  @type preferences :: [picked: term(), remembered: term(), booked: term(), browser: [term()]]
 
   @doc """
   The page language for a visitor, among the languages the organiser offers
-  (`offered/1`): the visitor's own pick, else the language their meeting was
-  booked in, else the first browser language offered, else the original.
+  (`offered/1`): the visitor's own pick, else their remembered choice, else
+  the language their meeting was booked in, else the first browser language
+  offered, else the original.
 
-  A pick the organiser does not offer (one remembered from before they
-  restricted their languages, or from another organiser's page) is not
-  passed over for the next candidate: the visitor gets the original, the
-  page's default language. `stale_pick?/2` tells the caller so, to replace
-  the remembered choice.
+  A pick the organiser does not offer is not passed over for the next
+  candidate: the visitor gets the original, the page's default language, and
+  `stale_pick?/2` tells the caller so, to replace the URL's choice. So does a
+  remembered interface language the organiser does not offer (one remembered
+  from before they restricted their languages, or from another organiser's
+  page). A remembered booking-only language is the exception: an organiser
+  offers one only once they add it, so on another organiser's page it says
+  nothing about what the visitor reads there, and the candidates below it
+  decide.
   """
   @spec visitor_locale(map() | nil, preferences()) :: String.t()
   def visitor_locale(profile, preferences) do
     picked = Keyword.get(preferences, :picked)
+    remembered = Keyword.get(preferences, :remembered)
 
     cond do
       offers?(profile, picked) ->
         picked
 
       Locales.acceptable?(picked, :booking) ->
+        original(profile)
+
+      offers?(profile, remembered) ->
+        remembered
+
+      Locales.acceptable?(remembered, :booking) and not Locales.booking_only?(remembered) ->
         original(profile)
 
       true ->

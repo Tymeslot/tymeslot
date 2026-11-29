@@ -87,6 +87,22 @@ defmodule Tymeslot.ContentTranslations.LanguagesTest do
       assert Languages.visitor_locale(profile, booked: "it", browser: ["pl"]) == "en"
     end
 
+    test "a remembered choice wins over the booked language and the browser", %{
+      profile: profile
+    } do
+      assert Languages.visitor_locale(profile, remembered: "fr", booked: "de", browser: ["de"]) ==
+               "fr"
+    end
+
+    test "the URL's pick wins over the remembered choice", %{profile: profile} do
+      assert Languages.visitor_locale(profile, picked: "de", remembered: "fr") == "de"
+    end
+
+    test "a remembered interface language not offered gives the original", %{profile: profile} do
+      assert Languages.visitor_locale(profile, remembered: "it", booked: "de", browser: ["fr"]) ==
+               "en"
+    end
+
     test "every pick is offered while every language is", %{profile: profile} do
       profile = %{profile | offer_all_locales: true}
 
@@ -150,6 +166,22 @@ defmodule Tymeslot.ContentTranslations.LanguagesTest do
       assert Languages.stale_pick?(profile, "nl")
       assert Languages.visitor_locale(profile, browser: ["nl"]) == "de"
       assert Languages.visitor_locale(profile, booked: "nl", browser: ["fr"]) == "fr"
+    end
+
+    test "remembered from another organiser's page, it gives way to the browser" do
+      profile = profile(content_locale: "en", translation_locales: [], offer_all_locales: true)
+
+      assert Languages.visitor_locale(profile, remembered: "nl", browser: ["nl", "de"]) == "de"
+      assert Languages.visitor_locale(profile, remembered: "nl", booked: "fr") == "fr"
+      assert Languages.visitor_locale(profile, remembered: "nl") == "en"
+      refute Languages.stale_pick?(profile, nil)
+    end
+
+    test "remembered on a page that offers it, it is used" do
+      profile =
+        profile(content_locale: "en", translation_locales: ["nl"], offer_all_locales: true)
+
+      assert Languages.visitor_locale(profile, remembered: "nl", browser: ["de"]) == "nl"
     end
 
     test "is offered, beside every interface language, once added as a translation language" do
