@@ -1463,6 +1463,26 @@ describe('chrome text in the embed\'s language', () => {
       )
     })
 
+    test('skips a booking-only browser language, which the page offers only once its host adds it', () => {
+      languages.mockReturnValue(['nl-BE', 'de'])
+      language.mockReturnValue('nl-BE')
+      expect(buttonLabel()).toBe('Termin buchen')
+    })
+
+    test('skips a booking-only html lang', () => {
+      languages.mockReturnValue(['ja'])
+      document.documentElement.setAttribute('lang', 'nl')
+      expect(buttonLabel()).toBe('Book a meeting')
+    })
+
+    test('an explicit booking-only locale is used', () => {
+      languages.mockReturnValue(['de'])
+      window.TymeslotBooking.initFloating('alice', { locale: 'nl' })
+      expect(document.getElementById('tymeslot-floating-button').getAttribute('aria-label')).toBe(
+        'Plan een afspraak'
+      )
+    })
+
     test('is English when nothing supported is offered', () => {
       languages.mockReturnValue(['ja'])
       language.mockReturnValue('ja')
