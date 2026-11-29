@@ -72,6 +72,8 @@ jobs:
       RUNS: ${{ github.event.inputs.runs || '12' }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: erlef/setup-beam@v1
         with:
           elixir-version: ${{ env.ELIXIR_VERSION }}

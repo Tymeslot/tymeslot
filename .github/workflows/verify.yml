@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Read-only: nothing here writes to the repository.
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -26,6 +30,8 @@ jobs:
       OTP_VERSION: "28.5.0.9"
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: erlef/setup-beam@v1
         with:
           elixir-version: ${{ env.ELIXIR_VERSION }}

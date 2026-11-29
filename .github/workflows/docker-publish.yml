@@ -9,6 +9,11 @@ on:
 env:
   IMAGE: luka1thb/tymeslot
 
+# Read-only: nothing here writes to the repository, and Docker Hub has its
+# own credentials.
+permissions:
+  contents: read
+
 # Each architecture builds natively on its own runner and pushes by digest;
 # the merge job then stitches the digests into the multi-arch tags. Building
 # arm64 under QEMU on an amd64 runner made a single release take ~50 minutes.
@@ -29,6 +34,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -100,6 +107,7 @@ jobs:
       - name: Checkout mix.exs
         uses: actions/checkout@v5
         with:
+          persist-credentials: false
           sparse-checkout: mix.exs
           sparse-checkout-cone-mode: false
 
