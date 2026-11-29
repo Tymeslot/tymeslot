@@ -1340,6 +1340,7 @@ describe('chrome text in the embed\'s language', () => {
     es: 'Reservar una reunión',
     fr: 'Réserver un rendez-vous',
     it: 'Prenota una riunione',
+    nl: 'Plan een afspraak',
     pl: 'Zarezerwuj spotkanie',
     pt: 'Agendar reunião',
     uk: 'Забронювати зустріч'

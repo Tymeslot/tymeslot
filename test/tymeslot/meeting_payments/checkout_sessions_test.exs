@@ -311,6 +311,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       assert CheckoutSessions.stripe_locale("pl") == "pl"
       assert CheckoutSessions.stripe_locale("pt") == "pt-BR"
       assert CheckoutSessions.stripe_locale("es") == "es"
+      assert CheckoutSessions.stripe_locale("nl") == "nl"
     end
   end
 

@@ -87,6 +87,15 @@
       close: 'Chiudi il widget di prenotazione',
       dialog: 'Widget di prenotazione'
     },
+    nl: {
+      book: 'Plan een afspraak',
+      unavailable: 'Boekingssysteem niet beschikbaar.',
+      loading: 'Boekingspagina wordt geladen...',
+      slow: 'Het laden van de boekingswidget duurt te lang.',
+      retry: 'Controleer je verbinding of vernieuw de pagina.',
+      close: 'Boekingswidget sluiten',
+      dialog: 'Boekingswidget'
+    },
     pl: {
       book: 'Zarezerwuj spotkanie',
       unavailable: 'System rezerwacji jest niedostępny.',

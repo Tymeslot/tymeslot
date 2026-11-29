@@ -333,13 +333,13 @@ defmodule TymeslotWeb.Helpers.LocaleFormatTest do
     end
 
     test "writes the first as a plain number in the other locales" do
-      for locale <- ~w(en de uk cs pl es) do
+      for locale <- ~w(en de uk cs pl es nl) do
         assert {locale, LocaleFormat.format_day_of_month(1, locale)} == {locale, "1"}
       end
     end
 
     test "writes every later day as a plain number in every locale" do
-      for locale <- ~w(en de fr it uk cs pl pt es), day <- [2, 13, 31] do
+      for locale <- ~w(en de fr it uk cs pl pt es nl), day <- [2, 13, 31] do
         assert {locale, LocaleFormat.format_day_of_month(day, locale)} ==
                  {locale, Integer.to_string(day)}
       end

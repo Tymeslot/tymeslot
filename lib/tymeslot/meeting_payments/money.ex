@@ -37,14 +37,15 @@ defmodule Tymeslot.MeetingPayments.Money do
   @symbol_after_locales ~w(de fr it cs pl uk es)
 
   # The locales that lead with the symbol but set it off by a space, as
-  # Brazilian Portuguese does ("R$ 45,00", "€ 45,00").
-  @spaced_symbol_before_locales ~w(pt)
+  # Brazilian Portuguese and Dutch do ("R$ 45,00", "€ 45,00").
+  @spaced_symbol_before_locales ~w(pt nl)
 
   # Symbols a locale writes differently from `@symbols`, matching CLDR and
-  # each locale's catalogues: Portuguese and Spanish mark the US dollar as
-  # "US$" ("US$ 10", "10 US$"), Polish writes the code ("10 USD").
+  # each locale's catalogues: Portuguese, Spanish and Dutch mark the US dollar
+  # as "US$" ("US$ 10", "10 US$"), Polish writes the code ("10 USD").
   @locale_symbols %{
     "es" => %{"usd" => "US$"},
+    "nl" => %{"usd" => "US$"},
     "pl" => %{"usd" => "USD"},
     "pt" => %{"usd" => "US$"}
   }
@@ -118,9 +119,9 @@ defmodule Tymeslot.MeetingPayments.Money do
   separated by the locale's conventions, with any minus sign in front of both.
 
   The symbol leads in English, flush against a sign (`€10.50`) and a space
-  from a code (`CHF 10.00`), and in Brazilian Portuguese, a space from either
-  (`€ 10,50`, `US$ 10,50`). It trails in the locales that write it after the amount
-  (`10,50 €`, `10,00 CHF`). A space beside a sign is non-breaking, so the two
+  from a code (`CHF 10.00`), and in Brazilian Portuguese and Dutch, a space
+  from either (`€ 10,50`, `US$ 10,50`). It trails in the locales that write it
+  after the amount (`10,50 €`, `10,00 CHF`). A space beside a sign is non-breaking, so the two
   never wrap apart.
 
   Options:

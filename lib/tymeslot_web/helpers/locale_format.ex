@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
   - uk: 15 січня 2026
   - pt: 15 de janeiro de 2026
   - es: 15 de enero de 2026
+  - nl: 15 januari 2026
 
   The first of a month is an ordinal in French, Italian and Portuguese
   (`format_day_of_month/2`): "1er octobre 2026", "1° ottobre 2026".
@@ -31,7 +32,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
   conventions, given a bare (unpadded) day number. Shared by `format_date/2`
   and callers that build their own day/month/year pieces (e.g. date ranges).
   - de/cs: 5. April 2026 / 5. dubna 2026
-  - en/uk/fr/it/pl: 5 April 2026 / 5 квітня 2026 (day before month, no period)
+  - en/uk/fr/it/pl/nl: 5 April 2026 / 5 квітня 2026 (day before month, no period)
   - pt/es: 5 de abril de 2026 (the linking "de" is not optional)
   """
   @spec order_date_parts(String.t() | integer(), String.t(), integer(), String.t()) :: String.t()
@@ -47,7 +48,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
   @doc """
   Formats a start/end date range according to locale word-order conventions.
   - de/cs: 10.–12. April 2026 / 30. April – 2. Mai 2026
-  - en/uk/fr/it/pl: 10–12 April 2026 / 30 April – 2 May 2026 (day before month, no period)
+  - en/uk/fr/it/pl/nl: 10–12 April 2026 / 30 April – 2 May 2026 (day before month, no period)
   - pt: 10–12 de abril de 2026 / 30 de abril – 2 de maio de 2026
   - es: 10–12 de abril de 2026 / 30 de abril – 2 de mayo de 2026
   """
@@ -156,6 +157,13 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
       full:
         ~w(enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre),
       short: ~w(ene feb mar abr may jun jul ago sept oct nov dic)
+    },
+    # Lowercase, and the same form inside and outside a date. The abbreviations
+    # are CLDR's: a full stop after each except "mei".
+    "nl" => %{
+      full:
+        ~w(januari februari maart april mei juni juli augustus september oktober november december),
+      short: ~w(jan. feb. mrt. apr. mei jun. jul. aug. sep. okt. nov. dec.)
     }
   }
 
@@ -224,6 +232,11 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
       full: ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"],
       short: ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"],
       narrow: ["D", "L", "M", "X", "J", "V", "S"]
+    },
+    "nl" => %{
+      full: ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"],
+      short: ["zo", "ma", "di", "wo", "do", "vr", "za"],
+      narrow: ["Z", "M", "D", "W", "D", "V", "Z"]
     }
   }
 
@@ -261,7 +274,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
 
   # The standalone (nominative) month, for a heading that names a month without
   # a day. Only the locales whose standalone form differs from the in-date one
-  # in `@month_names` are listed; the rest share it (fr, it, de, pt, es) or are English.
+  # in `@month_names` are listed; the rest share it (fr, it, de, pt, es, nl) or are English.
   # Stored lowercase except where the language capitalises the noun itself
   # (en, de); `format_month_year/3` capitalises the start of the heading.
   @standalone_month_names %{
@@ -295,6 +308,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
   - cs: Leden 2026 (nominative, never the in-date "ledna")
   - pt: Setembro de 2026
   - es: Septiembre de 2026
+  - nl: September 2026
   """
   @spec format_month_year(1..12, integer(), String.t()) :: String.t()
   def format_month_year(month_num, year, locale) do
@@ -413,6 +427,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
   - pl: poniedziałek, 5 lutego 2026
   - pt: segunda-feira, 5 de fevereiro de 2026
   - es: lunes, 5 de febrero de 2026
+  - nl: maandag 5 februari 2026
   """
   @spec format_weekday_date(Calendar.date(), String.t()) :: String.t()
   def format_weekday_date(date, locale) do
@@ -428,6 +443,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
   - fr: lundi 5 février
   - pt: segunda-feira, 5 de fevereiro
   - es: lunes, 5 de febrero
+  - nl: maandag 5 februari
   """
   @spec format_weekday_day_month(Calendar.date(), String.t()) :: String.t()
   def format_weekday_day_month(date, locale) do
@@ -443,6 +459,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
   - fr: 5 févr.
   - pt: 5 de fev
   - es: 5 de feb
+  - nl: 5 feb.
   """
   @spec format_short_date(Calendar.date(), String.t()) :: String.t()
   def format_short_date(date, locale) do
@@ -490,12 +507,12 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
 
   defp with_year(day_month, year, _other_locale), do: "#{day_month} #{year}"
 
-  # French, Italian and Czech run the weekday straight into the date; the
+  # French, Italian, Czech and Dutch run the weekday straight into the date; the
   # others set it off with a comma.
   defp weekday_prefix(date, locale) do
     weekday = format_weekday_name(Date.day_of_week(date), locale, :full)
 
-    if locale in ["fr", "it", "cs"], do: "#{weekday} ", else: "#{weekday}, "
+    if locale in ["fr", "it", "cs", "nl"], do: "#{weekday} ", else: "#{weekday}, "
   end
 
   @doc """
@@ -516,7 +533,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
   Formats a number according to locale conventions, to `decimals` decimal
   places.
   - en: 1,234.56
-  - de/pt: 1.234,56
+  - de/pt/nl: 1.234,56
   - uk/es: 1 234,56
   """
   @spec format_number(number(), String.t(), non_neg_integer()) :: String.t()
@@ -538,7 +555,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
   decimal part. Use this rather than `format_number/3` for quantities that are
   meaningless below the unit — whole-currency amounts, counts, durations.
   - en: 1,500
-  - de: 1.500
+  - de/nl: 1.500
   - uk/cs/es: 1 500
   """
   @spec format_integer(integer(), String.t()) :: String.t()
@@ -588,6 +605,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
   defp thousand_separator("pl"), do: @group_space
   # The RAE recommends a space: Spain groups with "." and Mexico with ",".
   defp thousand_separator("es"), do: @group_space
+  defp thousand_separator("nl"), do: "."
   defp thousand_separator(_other_locale), do: ","
 
   @doc """
@@ -602,5 +620,6 @@ defmodule TymeslotWeb.Helpers.LocaleFormat do
   def decimal_separator("cs"), do: ","
   def decimal_separator("pl"), do: ","
   def decimal_separator("es"), do: ","
+  def decimal_separator("nl"), do: ","
   def decimal_separator(_other_locale), do: "."
 end

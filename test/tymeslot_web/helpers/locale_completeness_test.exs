@@ -107,6 +107,10 @@ defmodule TymeslotWeb.Helpers.LocaleCompletenessTest do
                    "Spanish should use a non-breaking space as thousand separator"
 
             assert result =~ ",", "Spanish should use comma as decimal separator"
+
+          "nl" ->
+            assert result =~ ".", "Dutch should use period as thousand separator"
+            assert result =~ ",", "Dutch should use comma as decimal separator"
         end
       end
 
