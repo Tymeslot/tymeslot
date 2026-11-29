@@ -62,6 +62,15 @@ defmodule Tymeslot.Precommit.PassRecordTest do
     assert {[@suite], []} = PassRecord.split(PassRecord.open(ctx.opts), [@suite])
   end
 
+  test "a full suite pass covers a selection run with the same flags, and only those", ctx do
+    suite = {"test", ~w[test --warnings-as-errors], :test}
+    selection = {"test", ~w[test --warnings-as-errors test/a_test.exs], :test}
+
+    pass(PassRecord.open(ctx.opts), [suite])
+    assert {[], [_passed]} = PassRecord.split(PassRecord.open(ctx.opts), [selection])
+    assert {[@selection], []} = PassRecord.split(PassRecord.open(ctx.opts), [@selection])
+  end
+
   test "the suite with migrations included is not covered by a pass without them", ctx do
     pass(PassRecord.open(ctx.opts), [@suite])
     migrations = {"test", ~w[test --include migrations], :test}

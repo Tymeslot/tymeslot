@@ -88,7 +88,9 @@ jobs:
             "https://github.com/orhun/git-cliff/releases/download/v${CLIFF_VERSION}/git-cliff-${CLIFF_VERSION}-x86_64-unknown-linux-musl.tar.gz"
           sudo tar -xzf /tmp/git-cliff.tar.gz -C /usr/local/bin --strip-components=1 "git-cliff-${CLIFF_VERSION}/git-cliff"
           git-cliff --version
-      - run: mix test
+      # The compile step above stops at lib/ and test/support/; the test files
+      # are compiled as the suite loads them, so their warnings need this flag.
+      - run: mix test --warnings-as-errors
       # The Vitest suite over assets/js, which `mix test` never reaches. Without
       # it a pull request that only changes a hook is verified by nothing.
       - run: npm ci --prefix assets

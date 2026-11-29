@@ -130,7 +130,10 @@ defmodule Mix.Tasks.Precommit do
     # from the catalogue while it compiles, and the onboarding preview's
     # default theme. Lower the ceiling if any of them goes away.
     {"xref", ~w[xref graph --label compile-connected --fail-above 26], :dev},
-    {"test", ~w[test], :test},
+    # `--warnings-as-errors` covers the test files themselves, which neither
+    # compile step reaches: `mix test` compiles them as it loads them. A run
+    # it fails can have no failing test, so `mix test --failed` reruns nothing.
+    {"test", ~w[test --warnings-as-errors], :test},
     # Vitest, over the hooks under assets/js. `mix test` never reaches it, so
     # without this step a JavaScript change could pass the whole gate unrun.
     {"js", ~w[test.js], :dev},
