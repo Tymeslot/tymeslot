@@ -66,7 +66,7 @@ curl -o .env https://raw.githubusercontent.com/Tymeslot/tymeslot/main/.env.examp
 docker compose up -d
 ```
 
-The embedded PostgreSQL listens only on `localhost` inside the container and is never exposed, so its password is an internal detail — if you omit `POSTGRES_PASSWORD` it defaults to `tymeslot`, which is fine for the embedded database. Set a strong `POSTGRES_PASSWORD` when you point Tymeslot at an [external database](#using-an-external-database).
+The embedded PostgreSQL listens only on `localhost` inside the container and is never exposed, so you can leave `POSTGRES_PASSWORD` unset: the container then generates a random password on first start and keeps it in `/app/data/.postgres_password`. The cluster requires that password for every TCP connection, and socket connections only for the matching OS user, so `docker exec tymeslot su - postgres -c "psql tymeslot"` is how you open a database shell. An install that predates this (it trusted every local connection and used the fixed default `tymeslot`) is moved over on its next start. Set `POSTGRES_PASSWORD` yourself when you point Tymeslot at an [external database](#using-an-external-database).
 
 **Container hardening.** The Compose files run the container with a read-only root filesystem, every Linux capability dropped except the five the entrypoint needs to prepare the volumes before it switches to unprivileged users, and `no-new-privileges`. To get the same with `docker run`, add these flags to the command above:
 
