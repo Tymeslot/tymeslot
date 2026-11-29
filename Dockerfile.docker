@@ -71,7 +71,9 @@ RUN mix release tymeslot
 # Slim production stage — debian only, no Elixir SDK, no PostgreSQL server.
 # The release bundles its own ERTS. postgresql-client is kept for pg_isready,
 # which the entrypoint uses to wait for the external database.
-FROM debian:trixie-slim AS release-slim
+# The same dated Debian snapshot as the builder, so the bundled ERTS finds
+# exactly the libraries it was linked against. Move both dates together.
+FROM debian:trixie-20261123-slim AS release-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     postgresql-client \
