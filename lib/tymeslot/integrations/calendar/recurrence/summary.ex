@@ -60,7 +60,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Summary do
   def summary(nil, _start_date), do: nil
 
   def summary(:custom, _start_date),
-    do: dgettext("dashboard_calendar_repeat", "Repeats on a custom pattern")
+    do: dgettext("datetime", "Repeats on a custom pattern")
 
   def summary(%{freq: freq} = pattern, start_date) do
     [
@@ -79,7 +79,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Summary do
   """
   @spec on_phrase(Pattern.on(), :monthly | :yearly, Date.t()) :: String.t()
   def on_phrase(:day, :monthly, start_date),
-    do: dgettext("dashboard_calendar_repeat", "on day %{day}", day: day_number(start_date.day))
+    do: dgettext("datetime", "on day %{day}", day: day_number(start_date.day))
 
   def on_phrase(:day, :yearly, start_date), do: on_date(start_date.month, start_date.day)
 
@@ -89,9 +89,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Summary do
     do: position_phrase(position) <> " " <> of_month(start_date.month)
 
   defp qualifier(%{freq: :weekly, by_day: [_first | _rest] = days}, _start_date) do
-    dgettext("dashboard_calendar_repeat", "on %{days}",
-      days: Enum.map_join(days, ", ", &weekday_label/1)
-    )
+    dgettext("datetime", "on %{days}", days: Enum.map_join(days, ", ", &weekday_label/1))
   end
 
   defp qualifier(%{freq: freq} = pattern, start_date) when freq in [:monthly, :yearly],
@@ -105,16 +103,15 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Summary do
       {kind, kind_word} <- @kinds,
       kind != :day or ordinal == -1 do
     defp position_phrase({unquote(ordinal), unquote(kind)}),
-      do: dgettext("dashboard_calendar_repeat", unquote("on the #{ordinal_word} #{kind_word}"))
+      do: dgettext("datetime", unquote("on the #{ordinal_word} #{kind_word}"))
   end
 
   for {name, month} <- Enum.with_index(@months, 1) do
     defp on_date(unquote(month), day),
-      do:
-        dgettext("dashboard_calendar_repeat", unquote("on %{day} #{name}"), day: day_number(day))
+      do: dgettext("datetime", unquote("on %{day} #{name}"), day: day_number(day))
 
     defp of_month(unquote(month)),
-      do: dgettext("dashboard_calendar_repeat", unquote("of #{name}"))
+      do: dgettext("datetime", unquote("of #{name}"))
   end
 
   defp base_phrase(freq, interval) when interval > 1, do: interval_phrase(freq, interval)
@@ -123,7 +120,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Summary do
   defp interval_phrase(:daily, interval),
     do:
       dngettext(
-        "dashboard_calendar_repeat",
+        "datetime",
         "Repeats every %{count} day",
         "Repeats every %{count} days",
         interval
@@ -132,7 +129,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Summary do
   defp interval_phrase(:weekly, interval),
     do:
       dngettext(
-        "dashboard_calendar_repeat",
+        "datetime",
         "Repeats every %{count} week",
         "Repeats every %{count} weeks",
         interval
@@ -141,7 +138,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Summary do
   defp interval_phrase(:monthly, interval),
     do:
       dngettext(
-        "dashboard_calendar_repeat",
+        "datetime",
         "Repeats every %{count} month",
         "Repeats every %{count} months",
         interval
@@ -150,21 +147,21 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Summary do
   defp interval_phrase(:yearly, interval),
     do:
       dngettext(
-        "dashboard_calendar_repeat",
+        "datetime",
         "Repeats every %{count} year",
         "Repeats every %{count} years",
         interval
       )
 
-  defp freq_adverb_phrase(:daily), do: dgettext("dashboard_calendar_repeat", "Repeats daily")
-  defp freq_adverb_phrase(:weekly), do: dgettext("dashboard_calendar_repeat", "Repeats weekly")
-  defp freq_adverb_phrase(:monthly), do: dgettext("dashboard_calendar_repeat", "Repeats monthly")
-  defp freq_adverb_phrase(:yearly), do: dgettext("dashboard_calendar_repeat", "Repeats yearly")
+  defp freq_adverb_phrase(:daily), do: dgettext("datetime", "Repeats daily")
+  defp freq_adverb_phrase(:weekly), do: dgettext("datetime", "Repeats weekly")
+  defp freq_adverb_phrase(:monthly), do: dgettext("datetime", "Repeats monthly")
+  defp freq_adverb_phrase(:yearly), do: dgettext("datetime", "Repeats yearly")
 
   defp end_phrase(%{count: count}) when is_integer(count),
     do:
       dngettext(
-        "dashboard_calendar_repeat",
+        "datetime",
         "for %{count} occurrence",
         "for %{count} occurrences",
         count
@@ -174,7 +171,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Summary do
     locale = Gettext.get_locale(TymeslotWeb.Gettext)
     month = LocaleFormat.format_month_name(until.month, locale)
     date = LocaleFormat.order_date_parts(day_number(until.day), month, until.year, locale)
-    dgettext("dashboard_calendar_repeat", "until %{date}", date: date)
+    dgettext("datetime", "until %{date}", date: date)
   end
 
   defp end_phrase(_pattern), do: nil
