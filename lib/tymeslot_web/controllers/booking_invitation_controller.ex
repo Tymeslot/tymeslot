@@ -20,6 +20,7 @@ defmodule TymeslotWeb.BookingInvitationController do
   """
 
   use TymeslotWeb, :controller
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.BookingPages
   alias Tymeslot.Invitations

@@ -63,12 +63,13 @@ defmodule TymeslotWeb do
         plug :protect_from_forgery
       end
 
-      # The token pages a guest opens from an email (booking verification,
-      # guest responses, seat cancel and reschedule). Identical to `:browser`
-      # but for the locale: it resolves on the booking surface, so a guest can
-      # read them in a booking-only language, and ignores the signed-in user's
-      # interface language, which belongs to whoever is logged in rather than
-      # to the guest.
+      # The token pages a guest opens from a link: one in an email (booking
+      # verification, guest responses, seat cancel and reschedule) or a host's
+      # personal invitation to book. Identical to `:browser` but for the
+      # locale: it resolves on the booking surface, so a guest can read them in
+      # a booking-only language, and ignores the signed-in user's interface
+      # language, which belongs to whoever is logged in rather than to the
+      # guest.
       pipeline :guest_browser do
         plug :accepts, ["html"]
         plug :fetch_session

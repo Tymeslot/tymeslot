@@ -1,6 +1,6 @@
 defmodule TymeslotWeb.RouterGuestPipelineTest do
   @moduledoc """
-  The token pages a guest opens from an email run on `:guest_browser`, which
+  The token pages a guest opens from a link run on `:guest_browser`, which
   resolves the locale on the booking surface, so a booking-only language
   reaches them. The auth pages beside them stay on the admin surface.
 
@@ -37,7 +37,8 @@ defmodule TymeslotWeb.RouterGuestPipelineTest do
         post: "/guest/a-token/accept",
         get: "/seat/a-token/cancel",
         post: "/seat/a-token/cancel",
-        get: "/seat/a-token/reschedule"
+        get: "/seat/a-token/reschedule",
+        get: "/invite/a-token"
       ] do
     test "#{method |> Atom.to_string() |> String.upcase()} #{path} resolves on the booking surface",
          %{conn: conn} do

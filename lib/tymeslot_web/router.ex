@@ -162,6 +162,11 @@ defmodule TymeslotWeb.Router do
     get "/seat/:token/cancel", SeatController, :cancel_confirm
     post "/seat/:token/cancel", SeatController, :cancel_submit
     get "/seat/:token/reschedule", SeatController, :reschedule
+
+    # A host's personal invitation link for an invitation-only meeting type.
+    # It redirects to the booking page, or to the host's page with a notice
+    # the guest reads there.
+    get "/invite/:token", BookingInvitationController, :show
   end
 
   # =============================================================================
@@ -225,8 +230,6 @@ defmodule TymeslotWeb.Router do
     # It has to come before "/auth/:provider", which would otherwise take it.
     get "/auth/restore", AccountRestoreController, :show
     post "/auth/restore", AccountRestoreController, :restore
-
-    get "/invite/:token", BookingInvitationController, :show
 
     # OAuth routes (must remain as controllers for external redirects)
     get "/auth/:provider", OAuthController, :request
