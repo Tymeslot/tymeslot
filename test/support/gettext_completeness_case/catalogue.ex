@@ -28,21 +28,65 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
   @key_style ~r/\A[a-z][a-z0-9]*(_[a-z0-9]+)+\z/
 
   @enforce_keys [:gettext_path, :domains]
-  defstruct @enforce_keys
+  defstruct [
+    :gettext_path,
+    :domains,
+    admin_locales: [],
+    booking_only_locales: [],
+    guest_domains: []
+  ]
 
-  @type t :: %__MODULE__{gettext_path: Path.t(), domains: [String.t()]}
+  @type t :: %__MODULE__{
+          gettext_path: Path.t(),
+          domains: [String.t()],
+          admin_locales: [String.t()],
+          booking_only_locales: [String.t()],
+          guest_domains: [String.t()]
+        }
 
   @doc """
-  Parses every template and every supported locale's catalogue for `domains`,
+  Parses every template and every checked locale's catalogue for `domains`,
   in parallel. A file that fails to parse is kept as its error, so the check that
   reads it fails with the reason rather than the whole module failing to set up.
+
+  Options:
+
+    * `:booking_only_domains`: the domains a booking-only locale must translate
+      completely. Without it (`nil`, the default) booking-only locales are out of
+      scope and only the admin locales are checked; with a list, even an empty one,
+      booking-only locales are checked for structure, fuzzy entries and placeholder
+      safety in every domain, and for completeness in these domains only.
+    * `:admin_locales` and `:booking_only_locales`: the locales to check, read from
+      `Tymeslot.Locales` when not given.
   """
-  @spec load(Path.t(), [String.t()]) :: t()
-  def load(gettext_path, domains) do
+  @spec load(Path.t(), [String.t()], keyword()) :: t()
+  def load(gettext_path, domains, opts \\ []) do
+    guest_domains = Keyword.get(opts, :booking_only_domains)
+
+    admin_locales =
+      Keyword.get_lazy(opts, :admin_locales, fn -> Locales.supported_codes(:admin) end)
+
+    booking_only_locales =
+      if is_nil(guest_domains) do
+        []
+      else
+        Keyword.get_lazy(opts, :booking_only_locales, fn ->
+          Locales.supported_codes(:booking) -- Locales.supported_codes(:admin)
+        end)
+      end
+
+    catalogues = %__MODULE__{
+      gettext_path: gettext_path,
+      domains: domains,
+      admin_locales: admin_locales,
+      booking_only_locales: booking_only_locales,
+      guest_domains: guest_domains || []
+    }
+
     pots = Enum.map(domains, &pot_path(gettext_path, &1))
 
     pos =
-      for locale <- Locales.supported_codes(:admin),
+      for locale <- locales(catalogues),
           domain <- domains,
           do: po_path(gettext_path, locale, domain)
 
@@ -52,12 +96,20 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
       |> Map.new(fn {:ok, parsed} -> parsed end)
 
     :persistent_term.put({__MODULE__, gettext_path}, files)
-    %__MODULE__{gettext_path: gettext_path, domains: domains}
+    catalogues
   end
 
-  @doc "Locales that must carry a translation for every message."
-  @spec translated_locales() :: [String.t()]
-  def translated_locales, do: Locales.supported_codes(:admin) -- [Locales.default_locale()]
+  @doc "Every locale whose catalogues are checked: the admin ones, then the booking-only ones."
+  @spec locales(t()) :: [String.t()]
+  def locales(catalogues), do: catalogues.admin_locales ++ catalogues.booking_only_locales
+
+  @doc "Locales whose msgstrs must be filled in, everything except the default locale."
+  @spec translated_locales(t()) :: [String.t()]
+  def translated_locales(catalogues), do: locales(catalogues) -- [Locales.default_locale()]
+
+  @doc "Guest domains the caller named that have no `.pot` template, so would check nothing."
+  @spec unknown_guest_domains(t()) :: [String.t()]
+  def unknown_guest_domains(catalogues), do: catalogues.guest_domains -- catalogues.domains
 
   @doc "Every `{msgctxt, msgid}` in a domain's `.pot` template, sorted."
   @spec template_keys(t(), String.t()) :: [{String.t(), String.t()}]
@@ -70,29 +122,36 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
   """
   @spec template_drift(t(), String.t(), String.t()) :: {[String.t()], [String.t()]}
   def template_drift(catalogues, locale, domain) do
-    template = template_keys(catalogues, domain)
-    actual = keys(catalogues, po_path(catalogues.gettext_path, locale, domain))
+    path = po_path(catalogues.gettext_path, locale, domain)
 
-    {format_keys(template -- actual), format_keys(actual -- template)}
+    if present?(catalogues, locale, domain) do
+      template = template_keys(catalogues, domain)
+      actual = keys(catalogues, path)
+
+      {format_keys(template -- actual), format_keys(actual -- template)}
+    else
+      {[], []}
+    end
   end
 
   @spec missing_catalogues(t()) :: [String.t()]
   def missing_catalogues(catalogues) do
-    for locale <- Locales.supported_codes(:admin),
+    for locale <- locales(catalogues),
         domain <- catalogues.domains,
-        not Map.has_key?(files(catalogues), po_path(catalogues.gettext_path, locale, domain)),
-        do: "#{locale}/#{domain}.po"
+        not present?(catalogues, locale, domain),
+        do: "#{label(catalogues, locale)}/#{domain}.po"
   end
 
   @spec header_problems(t()) :: [String.t()]
   def header_problems(catalogues) do
-    for locale <- Locales.supported_codes(:admin),
+    for locale <- locales(catalogues),
         domain <- catalogues.domains,
+        present?(catalogues, locale, domain),
         headers = catalogues |> catalogue(locale, domain) |> Map.fetch!(:headers),
         headers = Enum.join(headers),
         header <- ["Language: #{locale}", "Plural-Forms:"],
         not String.contains?(headers, header),
-        do: "#{locale}/#{domain}.po is missing its `#{header}` header"
+        do: "#{label(catalogues, locale)}/#{domain}.po is missing its `#{header}` header"
   end
 
   @spec oversized(t(), pos_integer()) :: [String.t()]
@@ -121,43 +180,46 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
 
   @spec untranslated(t()) :: [String.t()]
   def untranslated(catalogues) do
-    for locale <- translated_locales(),
-        domain <- catalogues.domains,
+    for locale <- translated_locales(catalogues),
+        domain <- required_domains(catalogues, locale),
         message <- messages(catalogues, locale, domain),
         untranslated?(message),
-        do: "#{locale}/#{domain}: #{msgid(message)}"
+        do: "#{label(catalogues, locale)}/#{domain}: #{msgid(message)}"
   end
 
   @spec fuzzy(t()) :: [String.t()]
   def fuzzy(catalogues) do
-    for locale <- Locales.supported_codes(:admin),
+    for locale <- locales(catalogues),
         domain <- catalogues.domains,
         message <- messages(catalogues, locale, domain),
         "fuzzy" in List.flatten(message.flags),
-        do: "#{locale}/#{domain}: #{msgid(message)}"
+        do: "#{label(catalogues, locale)}/#{domain}: #{msgid(message)}"
   end
 
   @spec placeholder_mismatches(t()) :: [String.t()]
   def placeholder_mismatches(catalogues) do
-    for locale <- translated_locales(),
+    for locale <- translated_locales(catalogues),
         domain <- catalogues.domains,
         message <- messages(catalogues, locale, domain),
         {unknown, dropped} = placeholder_mismatch(message),
         unknown != [] or dropped != [],
         do:
-          "#{locale}/#{domain}: #{msgid(message)} " <>
+          "#{label(catalogues, locale)}/#{domain}: #{msgid(message)} " <>
             "(unknown: #{inspect(unknown)}, dropped: #{inspect(dropped)})"
   end
 
   @spec plural_count_mismatches(t()) :: [String.t()]
   def plural_count_mismatches(catalogues) do
-    for locale <- Locales.supported_codes(:admin),
+    for locale <- locales(catalogues),
         domain <- catalogues.domains,
+        present?(catalogues, locale, domain),
         catalogue = catalogue(catalogues, locale, domain),
         nplurals = nplurals(catalogue),
         %Message.Plural{msgstr: msgstr} = message <- catalogue.messages,
         map_size(msgstr) != nplurals,
-        do: "#{locale}/#{domain}: #{msgid(message)} has #{map_size(msgstr)}, expected #{nplurals}"
+        do:
+          "#{label(catalogues, locale)}/#{domain}: #{msgid(message)} " <>
+            "has #{map_size(msgstr)}, expected #{nplurals}"
   end
 
   @spec format_list([String.t()]) :: String.t()
@@ -165,6 +227,20 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
     items
     |> Enum.sort()
     |> Enum.map_join("\n", &"      - #{inspect(String.slice(&1, 0, 90))}")
+  end
+
+  # A booking-only locale is named as such in every finding, so a reader sees
+  # why its dashboard domains are not listed among the gaps.
+  defp label(catalogues, locale),
+    do:
+      if(locale in catalogues.booking_only_locales, do: "#{locale} (booking-only)", else: locale)
+
+  # An admin locale must translate every domain; a booking-only one only the guest
+  # domains, since no guest reads the rest.
+  defp required_domains(catalogues, locale) do
+    if locale in catalogues.booking_only_locales,
+      do: Enum.filter(catalogues.domains, &(&1 in catalogues.guest_domains)),
+      else: catalogues.domains
   end
 
   defp po_path(gettext_path, locale, domain),
@@ -185,13 +261,18 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
     end
   end
 
+  defp present?(catalogues, locale, domain),
+    do: Map.has_key?(files(catalogues), po_path(catalogues.gettext_path, locale, domain))
+
   defp files(catalogues), do: :persistent_term.get({__MODULE__, catalogues.gettext_path})
 
   defp parsed!(catalogues, path) do
     case Map.fetch(files(catalogues), path) do
       {:ok, {:ok, messages}} -> messages
       {:ok, {:error, reason}} -> Assertions.flunk("#{path} is not a valid .po file: #{reason}")
-      :error -> Assertions.flunk("#{path} does not exist")
+      # An absent file has nothing to check; `missing_catalogues/1` names it once,
+      # instead of every other check crashing on it.
+      :error -> %Messages{messages: []}
     end
   end
 
@@ -228,11 +309,18 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
   defp untranslated?(%Message.Plural{msgstr: msgstr}),
     do: Enum.any?(msgstr, fn {_index, str} -> text(str) == "" end)
 
-  # Returns `{unknown, dropped}`. A plural form legitimately omits placeholders
-  # (a singular often spells out the count), so only unknown ones count there.
+  # Returns `{unknown, dropped}`. An empty msgstr is a gap, which the completeness
+  # check reports where it matters, so it has no placeholders to get wrong here (a
+  # booking-only locale leaves its host-only domains empty). A plural form
+  # legitimately omits placeholders (a singular often spells out the count), so only
+  # unknown ones count there.
   defp placeholder_mismatch(%Message.Singular{msgid: msgid, msgstr: msgstr}) do
-    {expected, actual} = {placeholders(msgid), placeholders(msgstr)}
-    {actual -- expected, expected -- actual}
+    if text(msgstr) == "" do
+      {[], []}
+    else
+      {expected, actual} = {placeholders(msgid), placeholders(msgstr)}
+      {actual -- expected, expected -- actual}
+    end
   end
 
   defp placeholder_mismatch(%Message.Plural{} = message) do
