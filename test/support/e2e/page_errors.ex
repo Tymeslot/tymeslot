@@ -4,11 +4,11 @@ defmodule TymeslotWeb.E2E.PageErrors do
   `console.error`, as a JavaScript error is a bug the test has walked past
   even when every assertion held.
 
-  `watch!/2` starts a recorder subscribed to the session's browser context
-  and checks it when the test ends. A resource the browser could not load
-  ("Failed to load resource: ...") is the network's report, not the page's
-  JavaScript, and is not counted; a test about a missing resource asserts
-  on that itself.
+  `watch!/2` starts a recorder subscribed to the session's browser context,
+  and so to every page in it, popups included, and checks it when the test
+  ends. A resource the browser could not load ("Failed to load resource:
+  ...") is the network's report, not the page's JavaScript, and is not
+  counted; a test about a missing resource asserts on that itself.
 
   A test whose page logs an error on purpose names it in a tag, as a
   substring of the message:
@@ -22,8 +22,20 @@ defmodule TymeslotWeb.E2E.PageErrors do
   use GenServer
 
   alias ExUnit.Callbacks
+  alias PhoenixTest.Playwright.Config
+  alias PlaywrightEx.BrowserContext
+  alias PlaywrightEx.Frame
 
   @ignored_prefixes ["Failed to load resource"]
+
+  # How long the page is given, after the test's last browser call, to
+  # raise what it was about to: a hook's timer, a LiveView reply landing just
+  # after the final click. Timers due sooner fire first, as the browser runs
+  # them in order of their deadlines.
+  @settle "new Promise(resolve => setTimeout(resolve, 50))"
+
+  # A page held by an open dialog never settles; teardown waits no longer.
+  @settle_timeout 2_000
 
   @doc """
   Records the page errors of `conn`'s browser context until the test ends,
@@ -38,15 +50,35 @@ defmodule TymeslotWeb.E2E.PageErrors do
               inspect(expected)
     end
 
-    {:ok, pid} = GenServer.start(__MODULE__, [conn.context_id, conn.page_id])
+    {:ok, pid} = GenServer.start(__MODULE__, conn.context_id)
 
+    # Console messages are dispatched for every page once the context asks
+    # for them; the session subscribes only its first page.
+    {:ok, _} =
+      BrowserContext.update_subscription(conn.context_id,
+        event: :console,
+        enabled: true,
+        timeout: Config.global(:timeout)
+      )
+
+    # Registered after the session's own callback that closes the context,
+    # so it runs first, while the page can still answer.
     Callbacks.on_exit(fn ->
+      settle(conn.frame_id)
       errors = GenServer.call(pid, :errors)
       GenServer.stop(pid)
       check!(errors, expected)
     end)
 
     :ok
+  end
+
+  # A test that closed its page leaves nothing to settle, and that is no
+  # failure of its own: the errors recorded so far are still checked.
+  defp settle(frame_id) do
+    Frame.evaluate(frame_id, expression: @settle, is_function: false, timeout: @settle_timeout)
+  catch
+    :exit, _reason -> :ok
   end
 
   defp check!(errors, expected) do
@@ -69,8 +101,8 @@ defmodule TymeslotWeb.E2E.PageErrors do
   defp bullets(lines), do: Enum.map_join(lines, "\n", &"  - #{&1}")
 
   @impl GenServer
-  def init(guids) do
-    Enum.each(guids, &PlaywrightEx.subscribe(&1, pid: self()))
+  def init(context_id) do
+    PlaywrightEx.subscribe(context_id, pid: self())
     {:ok, []}
   end
 
