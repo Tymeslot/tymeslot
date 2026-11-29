@@ -9,10 +9,12 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
 
   The guest surfaces are the modules declaring `use TymeslotWeb.Gettext.Audience,
   :guest`, plus what a guest route runs before its serving module (the guest
-  pipelines, route-level plugs and the `on_mount` hooks of its live_session)
-  and the error pages the endpoint renders. The first four tests check that
-  every route, hook, attendee email and theme a guest can meet is one of them.
-  Modules declaring `:host` stop the walk: their strings never reach a guest.
+  pipelines, route-level plugs and the `on_mount` hooks of its live_session),
+  the error pages the endpoint renders, and the modules that carry the
+  attendee's locale into an email payload. The first five tests check that
+  every route, hook, attendee email, guest-addressed template and theme a
+  guest can meet is one of them. Modules declaring `:host` stop the walk:
+  their strings never reach a guest.
   """
   use ExUnit.Case, async: true
 
@@ -21,9 +23,15 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
 
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Emails.RecipientLocale
+  alias Tymeslot.Emails.Templates.AdminAlert
+  alias Tymeslot.Emails.Templates.AdminAlertDigest
+  alias Tymeslot.Emails.Templates.BookingApprovalRequest
   alias Tymeslot.Emails.Templates.CalendarInvitation
+  alias Tymeslot.Emails.Templates.RescheduleRequestExpired
+  alias Tymeslot.Emails.Templates.RescheduleRequestUnanswered
   alias Tymeslot.GettextAudience.Graph
   alias Tymeslot.Integrations.Calendar.Recurrence.Summary
+  alias Tymeslot.Locales
   alias Tymeslot.Security.FieldValidators.NumberValidator
   alias Tymeslot.Security.FieldValidators.SelectValidator
   alias TymeslotWeb.Gettext.Audience
@@ -50,12 +58,45 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
   # attendee's locale on, translating nothing themselves (the test checks
   # that): the payload builders copy it into the details a template renders
   # later, and `AppointmentEmails` passes it to `IcsGenerator`, a :guest
-  # module.
+  # module. Their functions are walked as guest roots, so a helper they call
+  # is held to the guest domains too.
   @attendee_locale_carriers [
     Tymeslot.Emails.EmailService.AppointmentEmails,
     Tymeslot.Emails.SeriesBuilder,
     Tymeslot.Notifications.ContentBuilder
   ]
+
+  # How an email template resolves its recipient's locale, read from the calls
+  # its own functions make. A template resolving a locale the booking pages
+  # offer is addressed to a guest.
+  @guest_locale_resolvers [
+    {RecipientLocale, :attendee_locale, 1},
+    {Locales, :booking_default_locale, 0}
+  ]
+
+  @host_locale_resolvers [
+    {RecipientLocale, :locale_for, 1},
+    {RecipientLocale, :locale_for_user_id, 1},
+    {RecipientLocale, :organizer_locale, 1},
+    {RecipientLocale, :with_user_id_locale, 2},
+    {RecipientLocale, :with_user_locale, 2}
+  ]
+
+  # Email templates that resolve no locale themselves, because the sender
+  # passes one in or renders them inside it, with who receives each. Every
+  # template that resolves no locale must be listed here, and no other.
+  @caller_localised_templates %{
+    # The instance's configured admin recipient.
+    AdminAlert => :host,
+    AdminAlertDigest => :host,
+    # The host, in their own locale (`send_booking_approval_request/5`).
+    BookingApprovalRequest => :host,
+    # The host, told their booking lapsed; the invitee gets
+    # `BookingRequestOutcome`.
+    RescheduleRequestExpired => :host,
+    # The host, told the attendee never answered their request.
+    RescheduleRequestUnanswered => :host
+  }
 
   # Reached guest functions whose gettext domain is not a literal, with the
   # domains that expression can produce. Each entry needs a reason comment.
@@ -65,24 +106,17 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
     graph = Graph.build(Graph.app_modules())
 
     audiences = Map.new(graph.audiences, fn {module, {audience, _host}} -> {module, audience} end)
-
-    host_functions =
-      for {module, {:guest, host}} <- graph.audiences,
-          {fun, arity} <- host,
-          into: MapSet.new(),
-          do: {module, fun, arity}
-
-    barrier? = &barrier?(&1, audiences, host_functions)
     routes = guest_routes()
     route_roots = route_roots(routes)
+    roots = guest_roots(graph, route_roots)
 
     %{
       graph: graph,
       audiences: audiences,
-      barrier?: barrier?,
       routes: routes,
       route_roots: route_roots,
-      reached: reach_from_guests(graph, audiences, route_roots, barrier?)
+      roots: roots,
+      reached: Graph.guest_reach(graph, roots)
     }
   end
 
@@ -128,7 +162,8 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
 
   test "every email rendered in the attendee's locale is a :guest module", %{
     graph: graph,
-    audiences: audiences
+    audiences: audiences,
+    reached: reached
   } do
     callers =
       callers_of(graph, {RecipientLocale, :attendee_locale, 1}) -- @attendee_locale_carriers
@@ -136,21 +171,41 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
     assert callers != []
     assert Enum.reject(callers, &(audiences[&1] == :guest)) == []
 
-    carrier_domains =
-      for {{module, _fun, _arity} = mfa, _domains} <- graph.domains,
-          module in @attendee_locale_carriers,
-          do: mfa
+    carrier_functions = Enum.flat_map(@attendee_locale_carriers, &functions_of(graph, &1))
 
-    assert carrier_domains == []
+    assert carrier_functions != []
+    assert Enum.reject(carrier_functions, &Map.has_key?(reached, &1)) == []
+    assert Enum.filter(carrier_functions, &Map.has_key?(graph.domains, &1)) == []
+  end
 
-    templates =
-      for module <- Graph.app_modules(),
-          String.starts_with?(inspect(module), "Tymeslot.Emails.Templates."),
-          Keyword.has_key?(module.__info__(:functions), :render),
-          do: module
+  test "every email template addressed to a guest is a :guest module", %{
+    graph: graph,
+    audiences: audiences
+  } do
+    templates = email_templates()
 
     assert templates != []
     assert Enum.reject(templates, &Map.has_key?(audiences, &1)) == []
+
+    resolvers = Map.new(templates, &{&1, locale_resolvers(graph, &1)})
+
+    to_guests =
+      for {template, calls} <- resolvers,
+          Enum.any?(@guest_locale_resolvers, &(&1 in calls)),
+          do: template
+
+    assert to_guests != []
+    assert Enum.reject(to_guests, &(audiences[&1] == :guest)) == []
+
+    caller_localised = for {template, []} <- resolvers, do: template
+
+    assert Enum.sort(caller_localised) == Enum.sort(Map.keys(@caller_localised_templates))
+
+    assert for(
+             {template, audience} <- @caller_localised_templates,
+             audiences[template] != audience,
+             do: template
+           ) == []
   end
 
   test "every theme module is a :guest module", %{audiences: audiences} do
@@ -164,30 +219,15 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
   end
 
   describe "guest-reachable functions" do
-    test "translate strings in guest domains only", %{graph: graph, reached: reached} do
-      guest_domains = MapSet.new(Audience.guest_domains())
+    test "translate strings in guest domains only", %{graph: graph, roots: roots} do
+      offending = Graph.violations(graph, roots, Audience.guest_domains())
 
-      offending =
-        for {mfa, _parent} <- reached,
-            domain <- Map.get(graph.domains, mfa, MapSet.new()),
-            domain not in guest_domains,
-            do: {domain, mfa}
-
-      assert offending == [], violations(offending, reached)
+      assert offending == [], violations(offending)
     end
 
-    test "include the recurrence summary the calendar invitation shows", %{
-      graph: graph,
-      barrier?: barrier?
-    } do
+    test "include the recurrence summary the calendar invitation shows", %{graph: graph} do
       summary = {Summary, :describe, 2}
-
-      reached =
-        Graph.reach(
-          graph,
-          functions_of(graph, CalendarInvitation),
-          barrier?
-        )
+      reached = Graph.guest_reach(graph, functions_of(graph, CalendarInvitation))
 
       assert Map.has_key?(reached, summary)
 
@@ -221,10 +261,9 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
     # module literal, and the real submitter comes through the demo provider's
     # default; these anchors keep the walk through all three.
     test "include the booking form's field validators and the real booking submit", %{
-      graph: graph,
-      barrier?: barrier?
+      graph: graph
     } do
-      reached = Graph.reach(graph, functions_of(graph, Attendee), barrier?)
+      reached = Graph.guest_reach(graph, functions_of(graph, Attendee))
 
       anchors = [
         {NumberValidator, :validate, 2},
@@ -233,6 +272,33 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
       ]
 
       assert Enum.reject(anchors, &Map.has_key?(reached, &1)) == []
+    end
+
+    test "hand over no app behaviour as a module literal the walk has not classified", %{
+      graph: graph,
+      reached: reached
+    } do
+      unclassified = Graph.unclassified_literals(graph, reached)
+
+      assert unclassified == [], """
+      Guest-reachable functions hold module literals implementing app behaviours
+      the call graph neither follows nor knowingly skips. Add each behaviour to
+      Graph's @literal_behaviours when its callbacks run for a guest, or to
+      @unfollowed_behaviours with the reason they do not:
+
+      #{Enum.map_join(unclassified, "\n", fn {behaviour, literal, mfa, path} -> "  #{inspect(behaviour)}: #{inspect(literal)} in #{format_mfa(mfa)}\n    via #{format_path(path)}" end)}
+      """
+
+      held =
+        for {_mfa, behaviour, _literal} <- Graph.behaviour_literals(graph, reached),
+            into: MapSet.new(),
+            do: behaviour
+
+      stale = Enum.reject(Map.keys(Graph.unfollowed_behaviours()), &MapSet.member?(held, &1))
+
+      assert stale == [],
+             "@unfollowed_behaviours lists behaviours no guest-reachable function " <>
+               "holds a literal of: #{inspect(stale)}"
     end
 
     test "look up a non-literal domain only where @dynamic_lookups accounts for it", %{
@@ -336,40 +402,49 @@ defmodule TymeslotWeb.Gettext.GuestBoundaryTest do
         do: module
   end
 
+  defp email_templates do
+    for module <- Graph.app_modules(),
+        String.starts_with?(inspect(module), "Tymeslot.Emails.Templates."),
+        Keyword.has_key?(module.__info__(:functions), :render),
+        do: module
+  end
+
+  # The locale resolvers `template`'s own functions call.
+  defp locale_resolvers(graph, template) do
+    for mfa <- functions_of(graph, template),
+        resolver <- @guest_locale_resolvers ++ @host_locale_resolvers,
+        MapSet.member?(graph.calls[mfa], resolver),
+        uniq: true,
+        do: resolver
+  end
+
   defp functions_of(graph, module) do
     for {{^module, _fun, _arity} = mfa, _calls} <- graph.calls, do: mfa
   end
 
   # Every function of a :guest module is a root, with the guest routes' hooks
-  # and plugs and @endpoint_roots; the barrier keeps the host_functions out.
-  defp reach_from_guests(graph, audiences, route_roots, barrier?) do
-    missing = Enum.reject(@endpoint_roots ++ route_roots, &Map.has_key?(graph.calls, &1))
+  # and plugs, @endpoint_roots and @attendee_locale_carriers; the walk keeps
+  # the host_functions out.
+  defp guest_roots(graph, route_roots) do
+    carrier_roots = Enum.flat_map(@attendee_locale_carriers, &functions_of(graph, &1))
+    explicit = @endpoint_roots ++ route_roots
+
+    missing = Enum.reject(explicit, &Map.has_key?(graph.calls, &1))
     if missing != [], do: raise("no such root function: #{inspect(missing)}")
 
-    roots =
-      for {{module, _fun, _arity} = mfa, _calls} <- graph.calls,
-          audiences[module] == :guest,
-          do: mfa
-
-    Graph.reach(graph, @endpoint_roots ++ route_roots ++ roots, barrier?)
+    explicit ++ carrier_roots ++ Graph.guest_roots(graph)
   end
 
-  defp barrier?({module, _fun, _arity} = mfa, audiences, host_functions),
-    do: audiences[module] == :host or MapSet.member?(host_functions, mfa)
-
-  defp violations(offending, reached) do
+  defp violations(offending) do
     by_domain =
       offending
-      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      |> Enum.group_by(&elem(&1, 0), &Tuple.delete_at(&1, 0))
       |> Enum.sort()
-      |> Enum.map_join("\n\n", fn {domain, mfas} ->
+      |> Enum.map_join("\n\n", fn {domain, entries} ->
         lines =
-          mfas
-          |> Enum.sort()
-          |> Enum.map_join(
-            "\n",
-            &"  #{format_mfa(&1)}\n    via #{format_path(Graph.path(reached, &1))}"
-          )
+          Enum.map_join(entries, "\n", fn {mfa, path} ->
+            "  #{format_mfa(mfa)}\n    via #{format_path(path)}"
+          end)
 
         "#{domain}:\n#{lines}"
       end)

@@ -2,7 +2,9 @@
 # smallest module that compiles to one of the abstract-code shapes the graph
 # must read: a remote call, a call inside a closure, a function-component
 # capture, a live component passed as data, a non-literal domain, and the two
-# audience declarations.
+# audience declarations. `Guest.render/1` reaches one host-domain string,
+# `Helper.label/0`'s, and `Themed` names host-domain strings both in a
+# `host_functions` entry and in a sibling that is not exempt.
 
 defmodule Tymeslot.GettextAudience.Fixtures.Helper do
   @moduledoc false
@@ -147,4 +149,7 @@ defmodule Tymeslot.GettextAudience.Fixtures.Themed do
 
   @spec story() :: String.t()
   def story, do: dgettext("dashboard_appearance", "Fixture story")
+
+  @spec caption() :: String.t()
+  def caption, do: dgettext("dashboard_appearance", "Fixture caption")
 end

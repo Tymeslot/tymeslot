@@ -1,5 +1,7 @@
 defmodule TymeslotWeb.Gettext.AudienceGraphTest do
-  use ExUnit.Case, async: true
+  # Not async: compiling fixtures adds a code path and defines modules, both
+  # global to the VM.
+  use ExUnit.Case, async: false
 
   @moduletag :i18n
   @moduletag :unit
@@ -30,6 +32,29 @@ defmodule TymeslotWeb.Gettext.AudienceGraphTest do
     GuestLive
   ]
 
+  # A behaviour whose implementation a function hands over as a module literal.
+  @step_source """
+  defmodule Tymeslot.GettextAudience.Fixtures.Step do
+    @compile {:debug_info, true}
+    @callback handle(term()) :: term()
+  end
+
+  defmodule Tymeslot.GettextAudience.Fixtures.StepImpl do
+    @compile {:debug_info, true}
+    @behaviour Tymeslot.GettextAudience.Fixtures.Step
+
+    @impl Tymeslot.GettextAudience.Fixtures.Step
+    def handle(term), do: term
+
+    def helper, do: :ok
+  end
+
+  defmodule Tymeslot.GettextAudience.Fixtures.Journey do
+    @compile {:debug_info, true}
+    def steps, do: [Tymeslot.GettextAudience.Fixtures.StepImpl]
+  end
+  """
+
   setup_all do
     %{graph: Graph.build(@fixtures)}
   end
@@ -54,7 +79,12 @@ defmodule TymeslotWeb.Gettext.AudienceGraphTest do
 
     on_exit(fn ->
       Code.delete_path(dir)
-      Enum.each(modules, &(:code.purge(&1) and :code.delete(&1)))
+
+      for module <- modules do
+        :code.delete(module)
+        :code.purge(module)
+      end
+
       File.rm_rf!(dir)
     end)
 
@@ -122,28 +152,7 @@ defmodule TymeslotWeb.Gettext.AudienceGraphTest do
     end
 
     test "follows a literal_behaviours implementation to its callbacks alone" do
-      [journey, step, step_impl] =
-        compile_to_tmp_path("""
-        defmodule Tymeslot.GettextAudience.Fixtures.Step do
-          @compile {:debug_info, true}
-          @callback handle(term()) :: term()
-        end
-
-        defmodule Tymeslot.GettextAudience.Fixtures.StepImpl do
-          @compile {:debug_info, true}
-          @behaviour Tymeslot.GettextAudience.Fixtures.Step
-
-          @impl Tymeslot.GettextAudience.Fixtures.Step
-          def handle(term), do: term
-
-          def helper, do: :ok
-        end
-
-        defmodule Tymeslot.GettextAudience.Fixtures.Journey do
-          @compile {:debug_info, true}
-          def steps, do: [Tymeslot.GettextAudience.Fixtures.StepImpl]
-        end
-        """)
+      [journey, step, step_impl] = compile_to_tmp_path(@step_source)
 
       modules = [journey, step, step_impl]
       expanded = Graph.build(modules, literal_behaviours: [step])
@@ -216,6 +225,78 @@ defmodule TymeslotWeb.Gettext.AudienceGraphTest do
     end
   end
 
+  describe "guest_reach/2" do
+    test "starts from every function of a :guest module", %{graph: graph} do
+      roots = Graph.guest_roots(graph)
+
+      assert {Guest, :render, 1} in roots
+      assert {Themed, :story, 0} in roots
+      refute Enum.any?(roots, fn {module, _fun, _arity} -> module in [Helper, HostOnly] end)
+    end
+
+    test "stops at a :host module and at a host_functions entry", %{graph: graph} do
+      reached = Graph.guest_reach(graph, Graph.guest_roots(graph))
+
+      assert Map.has_key?(reached, {Helper, :label, 0})
+      assert Map.has_key?(reached, {Themed, :caption, 0})
+      refute Map.has_key?(reached, {Themed, :story, 0})
+      refute Enum.any?(Map.keys(reached), fn {module, _fun, _arity} -> module == HostOnly end)
+    end
+  end
+
+  describe "violations/3" do
+    test "reports a host domain a guest root reaches, with its path", %{graph: graph} do
+      assert Graph.violations(graph, [{Guest, :render, 1}], Audience.guest_domains()) == [
+               {"dashboard_common", {Helper, :label, 0},
+                [{Guest, :render, 1}, {Helper, :label, 0}]}
+             ]
+    end
+
+    test "exempts a host_functions entry but not its sibling", %{graph: graph} do
+      offending =
+        for {domain, mfa, _path} <-
+              Graph.violations(graph, Graph.guest_roots(graph), Audience.guest_domains()),
+            do: {domain, mfa}
+
+      assert offending == [
+               {"dashboard_appearance", {Themed, :caption, 0}},
+               {"dashboard_common", {Helper, :label, 0}}
+             ]
+    end
+  end
+
+  describe "unclassified_literals/2" do
+    test "names a literal of an app behaviour on neither list, with its path" do
+      [journey, step, step_impl] = compile_to_tmp_path(@step_source)
+      modules = [journey, step, step_impl]
+      roots = [{journey, :steps, 0}]
+
+      unlisted = Graph.build(modules, literal_behaviours: [], unfollowed_behaviours: [])
+
+      assert Graph.unclassified_literals(unlisted, Graph.guest_reach(unlisted, roots)) == [
+               {step, step_impl, {journey, :steps, 0}, [{journey, :steps, 0}]}
+             ]
+
+      for opts <- [[literal_behaviours: [step]], [unfollowed_behaviours: [step]]] do
+        listed = Graph.build(modules, opts)
+
+        assert Graph.unclassified_literals(listed, Graph.guest_reach(listed, roots)) == [],
+               inspect(opts)
+      end
+    end
+
+    test "ignores literals no reached function holds" do
+      [journey, step, step_impl] = compile_to_tmp_path(@step_source)
+      graph = Graph.build([journey, step, step_impl], literal_behaviours: [])
+
+      assert Graph.unclassified_literals(
+               graph,
+               Graph.guest_reach(graph, [{step_impl, :handle, 1}])
+             ) ==
+               []
+    end
+  end
+
   describe "Audience" do
     test "reads the declared audience" do
       assert Audience.audience(Guest) == :guest
@@ -230,6 +311,16 @@ defmodule TymeslotWeb.Gettext.AudienceGraphTest do
     end
 
     test "host_functions on a :host module fails to compile" do
+      on_exit(fn ->
+        for module <- [
+              Tymeslot.GettextAudience.Fixtures.PlainHost,
+              Tymeslot.GettextAudience.Fixtures.BadHost
+            ] do
+          :code.delete(module)
+          :code.purge(module)
+        end
+      end)
+
       [{plain_host, _binary}] =
         Code.compile_string("""
         defmodule Tymeslot.GettextAudience.Fixtures.PlainHost do

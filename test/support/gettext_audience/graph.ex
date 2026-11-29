@@ -34,11 +34,21 @@ defmodule Tymeslot.GettextAudience.Graph do
   into the given modules are recorded. Not followed: `apply/2,3` and calls on a
   variable module, `Function.capture/3`, registry and PubSub dispatch, protocol
   implementations, and behaviour callbacks a framework invokes on a module it
-  was not handed as a literal. Literals of modules implementing any other
-  behaviour are not expanded: the app's provider registries name every
-  calendar and video provider, and expanding them would read every
-  provider's dashboard-only connection messages as reachable from wherever
-  a registry is consulted.
+  was not handed as a literal.
+
+  Literals of modules implementing any other app behaviour are not expanded,
+  by a decision recorded per behaviour in `@unfollowed_behaviours`: the
+  calendar provider registry, for one, names every provider, and expanding
+  `Tymeslot.Integrations.Calendar.Provider` would read each provider's
+  dashboard-only connection messages as reachable wherever the registry is
+  consulted. `unclassified_literals/2` names any reached literal whose app
+  behaviour is on neither list, so a new behaviour handed over as data cannot
+  drop out of the walk unnoticed.
+
+  `guest_reach/2` walks from a set of roots the way a guest's request does,
+  stopping at `:host` modules and at a `:guest` module's `host_functions`;
+  `violations/3` is that walk's verdict on the domains each reached function
+  names.
 
   Test support only: nothing in `lib/` may depend on it.
   """
@@ -46,12 +56,17 @@ defmodule Tymeslot.GettextAudience.Graph do
   @type mfa_key :: {module(), atom(), arity()}
   @type graph :: %{
           audiences: %{module() => {:guest | :host, [{atom(), arity()}]}},
+          behaviours: %{module() => [module()]},
           calls: %{mfa_key() => MapSet.t(mfa_key())},
+          classified_behaviours: MapSet.t(module()),
           domains: %{mfa_key() => MapSet.t(String.t())},
           dynamic: MapSet.t(mfa_key()),
+          literals: %{mfa_key() => MapSet.t(module())},
           modules: MapSet.t(module())
         }
   @type reached :: %{mfa_key() => mfa_key() | :root}
+  @type violation :: {String.t(), mfa_key(), [mfa_key()]}
+  @type unclassified_literal :: {module(), module(), mfa_key(), [mfa_key()]}
 
   # `Gettext` functions taking a domain, as {name, arity}; the domain is always
   # the second argument, after the backend.
@@ -121,6 +136,34 @@ defmodule Tymeslot.GettextAudience.Graph do
     TymeslotWeb.Themes.Shared.Voice
   ]
 
+  # App behaviours whose implementations a guest-reached function holds as
+  # module literals, but which the walk deliberately does not expand, each with
+  # the reason. `unclassified_literals/2` reports any app behaviour on neither
+  # this map nor `@literal_behaviours`.
+  @unfollowed_behaviours %{
+    Tymeslot.Features.CheckerBehaviour =>
+      "a feature-access check answers :ok or an error atom, never text",
+    Tymeslot.Infrastructure.AdminAlerts =>
+      "alerts go to the instance admin, as the :host AdminAlert email",
+    Tymeslot.Infrastructure.ExpectedJobOutcome =>
+      "Oban workers classify their own failures for retries; a guest only enqueues them",
+    Tymeslot.Infrastructure.HTTPClientBehaviour => "the HTTP transport carries no text",
+    Tymeslot.Integrations.Calendar.Provider =>
+      "connection setup and diagnostics for the dashboard; a booking's calendar " <>
+        "reads and writes go through the followed CalendarBehaviour",
+    Tymeslot.Integrations.Calendar.Providers.OAuthProvider =>
+      "the Google and Outlook API adapters behind a calendar provider return data, not text",
+    Tymeslot.Notifications.Channel =>
+      "schedules deliveries to the host's own Slack, Telegram and webhook endpoints",
+    Tymeslot.Security.EncryptedStorage =>
+      "names the tables a module encrypts; its implementations are held for other reasons",
+    Tymeslot.ThemeCustomizations.Spec =>
+      "a theme's customisation defaults, tokens and changeset carry no text; " <>
+        "its editor options are the dashboard's",
+    TymeslotWeb.Themes.Core.Behaviour =>
+      "every registered theme is a :guest module, so its callbacks are roots already"
+  }
+
   # Functions only the compiler calls. Phoenix's component verifier holds a
   # `{Mod, :fun}` tuple for every component call in the module, which would read
   # as a dispatch table and re-add calls made only from `host_functions`.
@@ -146,15 +189,22 @@ defmodule Tymeslot.GettextAudience.Graph do
   functions. Modules are read from their beams and never loaded.
 
   `:literal_behaviours` names the behaviours, among `modules`, whose
-  implementations' module literals stand for their callbacks; it defaults to
-  the behaviours the module documentation lists.
+  implementations' module literals stand for their callbacks;
+  `:unfollowed_behaviours` names those whose literals are knowingly not
+  expanded. They default to this module's own two lists. `literals` holds the
+  module literals each function names, and `behaviours` each module's
+  behaviours among `modules`, for `unclassified_literals/2`.
 
   Raises `ArgumentError` naming any module whose beam carries no debug info.
   """
-  @spec build([module()], literal_behaviours: [module()]) :: graph()
+  @spec build([module()], literal_behaviours: [module()], unfollowed_behaviours: [module()]) ::
+          graph()
   def build(modules, opts \\ []) do
     module_set = MapSet.new(modules)
     literal_behaviours = Keyword.get(opts, :literal_behaviours, @literal_behaviours)
+
+    unfollowed_behaviours =
+      Keyword.get(opts, :unfollowed_behaviours, Map.keys(@unfollowed_behaviours))
 
     # Reading and converting the debug info is nearly all of the cost, so
     # modules are read in parallel. Module literals and dispatch tuples are
@@ -175,22 +225,98 @@ defmodule Tymeslot.GettextAudience.Graph do
 
     targets = Map.new(read, &{&1.module, dispatch_targets(&1, callbacks)})
 
-    audiences =
-      for %{audience: {_audience, _host_functions} = audience} = info <- read,
-          into: %{},
-          do: {info.module, audience}
-
     acc = %{
-      audiences: audiences,
+      audiences: audiences(read),
+      behaviours: app_behaviours(read, module_set),
       calls: %{},
+      classified_behaviours: MapSet.new(literal_behaviours ++ unfollowed_behaviours),
       domains: %{},
       dynamic: MapSet.new(),
+      literals: %{},
       modules: module_set
     }
 
     Enum.reduce(read, acc, fn module_info, acc ->
       Enum.reduce(module_info.functions, acc, &add_function(&1, targets, &2))
     end)
+  end
+
+  @doc "The app behaviours whose module literals are knowingly not expanded, with why."
+  @spec unfollowed_behaviours() :: %{module() => String.t()}
+  def unfollowed_behaviours, do: @unfollowed_behaviours
+
+  @doc "Every function of a module declaring `:guest`, sorted."
+  @spec guest_roots(graph()) :: [mfa_key()]
+  def guest_roots(graph) do
+    graph.calls
+    |> Map.keys()
+    |> Enum.filter(fn {module, _fun, _arity} ->
+      match?({:guest, _host}, graph.audiences[module])
+    end)
+    |> Enum.sort()
+  end
+
+  @doc """
+  `reach/3` from `roots` with the audience barrier: never entering a module
+  declaring `:host`, nor a function a `:guest` module lists in
+  `host_functions`.
+  """
+  @spec guest_reach(graph(), [mfa_key()]) :: reached()
+  def guest_reach(graph, roots) do
+    host_functions =
+      for {module, {:guest, host}} <- graph.audiences,
+          {fun, arity} <- host,
+          into: MapSet.new(),
+          do: {module, fun, arity}
+
+    reach(graph, roots, fn {module, _fun, _arity} = mfa ->
+      match?({:host, _host}, graph.audiences[module]) or MapSet.member?(host_functions, mfa)
+    end)
+  end
+
+  @doc """
+  Each function `guest_reach/2` reaches from `roots` that names a gettext
+  domain outside `allowed_domains`, as `{domain, function, path}` with the
+  path from a root, sorted by domain and function.
+  """
+  @spec violations(graph(), [mfa_key()], [String.t()]) :: [violation()]
+  def violations(graph, roots, allowed_domains) do
+    allowed = MapSet.new(allowed_domains)
+    reached = guest_reach(graph, roots)
+
+    Enum.sort(
+      for {mfa, _parent} <- reached,
+          domain <- Map.get(graph.domains, mfa, MapSet.new()),
+          not MapSet.member?(allowed, domain),
+          do: {domain, mfa, path(reached, mfa)}
+    )
+  end
+
+  @doc """
+  Each module literal a function in `reached` names whose module implements an
+  app behaviour (one among the graph's modules) that `build/2` was given in
+  neither `:literal_behaviours` nor `:unfollowed_behaviours`, as
+  `{behaviour, literal, function, path}`, sorted.
+  """
+  @spec unclassified_literals(graph(), reached()) :: [unclassified_literal()]
+  def unclassified_literals(graph, reached) do
+    Enum.sort(
+      for {mfa, behaviour, literal} <- behaviour_literals(graph, reached),
+          not MapSet.member?(graph.classified_behaviours, behaviour),
+          do: {behaviour, literal, mfa, path(reached, mfa)}
+    )
+  end
+
+  @doc """
+  Each `{function, behaviour, literal}` where a function in `reached` names a
+  module literal implementing an app behaviour, whether classified or not.
+  """
+  @spec behaviour_literals(graph(), reached()) :: [{mfa_key(), module(), module()}]
+  def behaviour_literals(graph, reached) do
+    for {mfa, _parent} <- reached,
+        literal <- Map.get(graph.literals, mfa, MapSet.new()),
+        behaviour <- Map.get(graph.behaviours, literal, []),
+        do: {mfa, behaviour, literal}
   end
 
   @doc """
@@ -269,6 +395,22 @@ defmodule Tymeslot.GettextAudience.Graph do
     end
   end
 
+  defp audiences(read) do
+    for %{audience: {_audience, _host_functions} = audience} = info <- read,
+        into: %{},
+        do: {info.module, audience}
+  end
+
+  # Each module's behaviours among the graph's own modules, for the modules
+  # implementing any.
+  defp app_behaviours(read, module_set) do
+    for %{module: module, behaviours: implemented} <- read,
+        app_behaviours = Enum.filter(implemented, &MapSet.member?(module_set, &1)),
+        app_behaviours != [],
+        into: %{},
+        do: {module, app_behaviours}
+  end
+
   # The persisted attributes `use TymeslotWeb.Gettext.Audience` sets.
   defp audience(attributes) do
     case Keyword.get(attributes, :gettext_audience) do
@@ -310,7 +452,8 @@ defmodule Tymeslot.GettextAudience.Graph do
       acc
       | calls: Map.update(acc.calls, key, calls, &MapSet.union(&1, calls)),
         domains: merge_non_empty(acc.domains, key, found.domains),
-        dynamic: if(found.dynamic?, do: MapSet.put(acc.dynamic, key), else: acc.dynamic)
+        dynamic: if(found.dynamic?, do: MapSet.put(acc.dynamic, key), else: acc.dynamic),
+        literals: merge_non_empty(acc.literals, key, found.modules)
     }
   end
 
