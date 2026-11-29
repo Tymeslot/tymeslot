@@ -6,9 +6,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   transaction that settles a recorded refund (full or partial) as
   succeeded, whatever decided it and whoever settles it (a refund attempt,
   or `charge.refunded` reconciling a pending refund), so one refund sends
-  one email; and by `Tymeslot.MeetingPayments.Workers.RefundLatePayment`
-  for a refund made under its old key that `charge.refunded` recorded. A
-  refund made outside Tymeslot (in the Stripe dashboard), which
+  one email. A refund made outside Tymeslot (in the Stripe dashboard), which
   `charge.refunded` records as external, sends no email.
 
   Loads a fresh booking-payment row inside `perform/1` so the email reflects

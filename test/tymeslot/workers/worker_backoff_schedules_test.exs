@@ -8,7 +8,6 @@ defmodule Tymeslot.Workers.WorkerBackoffSchedulesTest do
   @moduletag :unit
 
   alias Tymeslot.Integrations.Calendar.TokenRefreshJob
-  alias Tymeslot.MeetingPayments.Workers.RefundLatePayment
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.EmailWorker.AdminAlertScheduler
@@ -27,7 +26,6 @@ defmodule Tymeslot.Workers.WorkerBackoffSchedulesTest do
     {EmailWorker, %{"action" => "send_admin_alert"},
      [60, 120, 240, 480, 960, 1_920, 3_600, 3_600]},
     {AdminAlertScheduler, %{}, [60, 120, 240, 480, 960, 1_920, 3_600, 3_600]},
-    {RefundLatePayment, %{}, [60, 120, 240, 480, 960, 1_920, 3_600, 3_600]},
     {TokenRefreshJob, %{}, [1, 3, 10, 300, 900, 1_800, 3_600, 3_600]}
   ]
 
