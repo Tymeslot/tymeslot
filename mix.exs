@@ -252,18 +252,27 @@ defmodule Tymeslot.MixProject do
   defp set_e2e_env(_args), do: System.put_env("E2E", "true")
 
   # The Playwright driver is the `playwright` package in assets/node_modules,
-  # installed from the lockfile when it is missing (a clone whose node_modules
-  # predates it included). `playwright install` then fetches the Chromium
-  # build that driver version expects, and returns at once when it is already
-  # in the shared browser cache.
+  # installed from the lockfile whenever it is missing or at another version
+  # than assets/package.json pins: playwright_ex checks only a minimum, so a
+  # newer leftover install would run a combination nothing has tested.
+  # `playwright install` then fetches the Chromium build that driver version
+  # expects, and returns at once when it is already in the shared browser
+  # cache.
   defp ensure_playwright(_args) do
     assets = Path.expand("assets", __DIR__)
+    pinned = json_at(Path.join(assets, "package.json"), ["devDependencies", "playwright"])
+    installed = json_at(Path.join(assets, "node_modules/playwright/package.json"), ["version"])
 
-    unless File.exists?(Path.join(assets, "node_modules/playwright/cli.js")) do
-      npm!(["ci"], assets)
-    end
+    if installed != pinned, do: npm!(["ci"], assets)
 
     npm!(["exec", "--", "playwright", "install", "chromium"], assets)
+  end
+
+  defp json_at(path, keys) do
+    case File.read(path) do
+      {:ok, body} -> body |> JSON.decode!() |> get_in(keys)
+      {:error, _reason} -> nil
+    end
   end
 
   # Without a path, the browser suite's own directory rather than the whole
@@ -292,6 +301,10 @@ defmodule Tymeslot.MixProject do
   end
 
   defp npm!(args, dir) do
+    unless System.find_executable("npm") do
+      Mix.raise("npm is not on PATH; the JavaScript tests and the browser suite need Node.js")
+    end
+
     case System.cmd("npm", args, cd: dir, env: [{"CI", "true"}], into: IO.stream()) do
       {_output, 0} -> :ok
       {_output, status} -> Mix.raise("npm #{Enum.join(args, " ")} failed (exit #{status})")
