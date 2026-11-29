@@ -3,6 +3,10 @@ import Config
 # Configure environment
 config :tymeslot, environment: :test, video_room_backoff_base_ms: 0
 
+# The verify-email resend countdown is driven by tests sending its tick
+# message; a real one-second tick firing alongside makes counts flaky.
+config :tymeslot, :verification_resend_tick_ms, :timer.hours(1)
+
 # Lets a test freeze the clock a mounted LiveView reads (see Tymeslot.Clock).
 config :tymeslot, :clock_follows_callers, true
 

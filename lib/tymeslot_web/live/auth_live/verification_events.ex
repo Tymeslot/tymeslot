@@ -51,8 +51,10 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   @type reply :: {:noreply, Phoenix.LiveView.Socket.t()}
 
   # How long the button stays disabled after a click, with a live countdown.
+  # The test suite stretches the tick so the real timer never fires mid-test;
+  # tests advance the countdown by sending the tick message themselves.
   @cooldown_seconds 60
-  @tick_ms 1000
+  @tick_ms Application.compile_env(:tymeslot, :verification_resend_tick_ms, 1_000)
 
   @doc """
   Resends the verification email, starting the cooldown either way.
