@@ -193,6 +193,12 @@ defmodule TymeslotWeb.E2E.EmbedLoaderTest do
     |> assert_has("#tymeslot-modal[role='dialog']")
     # The next one, nothing on the page taking it, closes the popup. The
     # keyboard types into whatever has focus, still the frame's document.
+    |> tap(fn conn ->
+      assert evaluate_script(
+               conn,
+               "return document.activeElement.matches(#{inspect(modal_frame)});"
+             )
+    end)
     |> press_key("Escape")
     |> assert_closed("book")
   end

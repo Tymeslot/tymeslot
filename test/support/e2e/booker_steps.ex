@@ -7,10 +7,10 @@ defmodule TymeslotWeb.E2E.BookerSteps do
   """
 
   import PhoenixTest
-  import PhoenixTest.Playwright, only: [click: 2]
+  import PhoenixTest.Playwright, only: [click: 2, type: 3]
 
   import TymeslotWeb.E2EHelpers,
-    only: [attrs: 3, execute_script: 2, fill_field: 3, mouse_move: 2, present?: 2]
+    only: [attrs: 3, execute_script: 2, mouse_move: 2, present?: 2]
 
   alias PhoenixTest.Playwright
 
@@ -78,8 +78,8 @@ defmodule TymeslotWeb.E2E.BookerSteps do
   def submit_booking_form(conn) do
     conn
     |> assert_has("[data-testid='booking-form']")
-    |> fill_field("input[name='booking[name]']", "Jane Doe")
-    |> fill_field("input[name='booking[email]']", "jane@example.com")
+    |> type("input[name='booking[name]']", "Jane Doe")
+    |> type("input[name='booking[email]']", "jane@example.com")
     |> click("[data-testid='submit-booking']")
     |> assert_has("[data-testid='confirmation-heading']")
   end

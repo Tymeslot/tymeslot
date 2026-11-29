@@ -40,7 +40,7 @@ defmodule TymeslotWeb.E2E.LoginTest do
     conn
     |> visit("/auth/login")
     |> wait_for_live()
-    |> refute_has("#app-flash-group-error")
+    |> refute_attached("#app-flash-group-error")
     |> click("button[type='submit']")
     |> assert_has("#app-flash-group-error", text: "Please enter your email and password.")
     |> assert_path("/auth/login")

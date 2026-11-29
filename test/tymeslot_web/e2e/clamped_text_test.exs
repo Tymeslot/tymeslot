@@ -43,6 +43,7 @@ defmodule TymeslotWeb.E2E.ClampedTextTest do
     |> wait_for_live()
     |> assert_has(@block, text: "A quick hello.")
     |> assert_has("#{@block}:not([data-overflowing])")
+    |> assert_attached(@toggle)
     |> refute_has(@toggle)
 
     # A long one is cut, and offers the rest.
@@ -81,6 +82,7 @@ defmodule TymeslotWeb.E2E.ClampedTextTest do
       |> visit("/#{username}/#{Slugs.to_slug(medium)}")
       |> wait_for_live()
       |> assert_has("#{@block}:not([data-overflowing])")
+      |> assert_attached(@toggle)
       |> refute_has(@toggle)
 
     refute cut?(conn)

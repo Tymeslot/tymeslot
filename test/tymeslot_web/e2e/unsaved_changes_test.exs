@@ -52,6 +52,9 @@ defmodule TymeslotWeb.E2E.UnsavedChangesTest do
       |> wait_for_live()
       |> assert_has(@display_name)
 
+    # Clicked into, so the browser would raise the dialog if the guard were
+    # up, but nothing typed.
+    conn = click(conn, @display_name)
     refute leaving_held?(conn), "a form with nothing typed held the tab"
 
     # Typed over the selected name, as a person would, and still in the

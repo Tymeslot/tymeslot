@@ -13,7 +13,9 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
   The browser context is granted `clipboard-read` and `clipboard-write`, so
   the page's own `navigator.clipboard.writeText` runs for real and the test
   reads the clipboard back with `navigator.clipboard.readText()`. Were a hook
-  to stop writing, the clipboard would still hold what it held before.
+  to stop writing, the clipboard would still hold what it held before. Each
+  page also counts its writes, passing every one on, so a copy written twice
+  fails as surely as one never written.
   """
 
   use TymeslotWeb.BrowserCase, async: false
@@ -24,8 +26,31 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
 
   import Tymeslot.TestHelpers.Eventually
 
+  alias PhoenixTest.Playwright.Config
+  alias PlaywrightEx.BrowserContext
   alias Tymeslot.Profiles
   alias TymeslotWeb.Endpoint
+
+  @write_counter """
+  window.__clipboardWrites = 0;
+  if (navigator.clipboard) {
+    const writeText = navigator.clipboard.writeText.bind(navigator.clipboard);
+    navigator.clipboard.writeText = (text) => {
+      window.__clipboardWrites += 1;
+      return writeText(text);
+    };
+  }
+  """
+
+  setup %{conn: conn} do
+    {:ok, _result} =
+      BrowserContext.add_init_script(conn.context_id,
+        source: @write_counter,
+        timeout: Config.global(:timeout)
+      )
+
+    :ok
+  end
 
   test "the sidebar copies the booking link and records the first share",
        %{conn: conn} do
@@ -43,6 +68,7 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
 
     link = "#{Endpoint.url()}/#{username}"
     assert copied(conn, &(&1 == link)) == link
+    assert writes(conn) == 1
 
     # The copy also tells the server, which stamps the first share.
     eventually_shared(user)
@@ -63,9 +89,10 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
       |> click(copy)
       |> assert_has("#app-flash-group-info", text: "Code copied to clipboard!")
 
-    # Written by the `ClipboardCopy` hook answering the server's
+    # Written once, by the `ClipboardCopy` hook answering the server's
     # `copy-to-clipboard`.
     snippet = copied(conn, &String.contains?(&1, "data-username"))
+    assert writes(conn) == 1
 
     assert snippet =~ ~s(<div id="tymeslot-booking" data-username="#{username}")
     assert snippet =~ ~s(<script src="#{Endpoint.url()}/embed.js" async></script>)
@@ -96,6 +123,8 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
       message: "the clipboard never held the copied text"
     )
   end
+
+  defp writes(conn), do: evaluate_script(conn, "return window.__clipboardWrites;")
 
   defp lines(text), do: text |> String.split("\n") |> Enum.map(&String.trim/1)
 

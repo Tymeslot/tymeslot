@@ -4,9 +4,6 @@ defmodule TymeslotWeb.E2E.SelectTest do
   `input` event LiveView's `phx-change` listens for, and a list that stays
   inside a phone-width embed. LiveViewTest cannot see any of those: it never
   runs the hook, and the option list only exists once the hook has drawn it.
-
-  The touch device's native control is in `SelectTouchTest`, in a conn of
-  its own.
   """
   use TymeslotWeb.BrowserCase, async: false
 
@@ -143,6 +140,7 @@ defmodule TymeslotWeb.E2E.SelectTest do
       |> click("#cq-input-#{@question}-panel [role='option']", "Option 3")
       |> assert_closed("cq-input-#{@question}")
       |> assert_value("#cq-input-#{@question}-field", "k3")
+      |> assert_active_element("cq-input-#{@question}-trigger")
 
       # Type-ahead from the closed button lands on a later option; Enter commits.
       conn
