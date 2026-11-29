@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Themes.Shared.Customization.Helpers do
   """
   use Phoenix.Component
 
+  alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Demo
   alias Tymeslot.Locales
   alias Tymeslot.ThemeCustomizations
@@ -41,8 +42,8 @@ defmodule TymeslotWeb.Themes.Shared.Customization.Helpers do
   wait. Either way it is false when the organiser offers a single language.
 
   `@language_locales` is what the switcher lists: the supported locales the
-  organiser offers (`@offered_locales`, codes; every supported locale when
-  the page has none).
+  organiser offers (`@offered_locales`, codes; when the page has none, those
+  a page without an organiser offers, `Languages.offered(nil)`).
   """
   @spec prepare_wrapper_assigns(map()) :: map()
   def prepare_wrapper_assigns(assigns) do
@@ -65,7 +66,7 @@ defmodule TymeslotWeb.Themes.Shared.Customization.Helpers do
   defp language_locales(offered) when is_list(offered),
     do: Enum.filter(Locales.supported(:booking), &(&1.code in offered))
 
-  defp language_locales(_every_locale), do: Locales.supported(:booking)
+  defp language_locales(_no_organiser), do: language_locales(Languages.offered(nil))
 
   # A page that opens its moments by itself is one page, so the switcher is
   # on it throughout, bar the payment wait: a locale change remounts the page

@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.ComponentsTest do
       username: "testuser",
       base_url: "https://tymeslot.com",
       booking_url: "https://tymeslot.com/testuser",
+      offered_locales: ["en", "de"],
       myself: "myself"
     }
 

@@ -4,7 +4,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.HelpersTest do
   @moduletag :unit
   @moduletag :security
 
-  alias Tymeslot.Locales
   alias TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers
 
   describe "embed_code/2" do
@@ -546,19 +545,18 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.HelpersTest do
     end
   end
 
-  describe "language_options/0" do
-    test "returns one {name, code} tuple per supported locale, in config order" do
-      options = Helpers.language_options()
+  describe "language_options/1" do
+    test "returns one {name, code} tuple per offered locale, in the booking order" do
+      options = Helpers.language_options(["nl", "de", "en"])
 
-      # The picker offers exactly the configured booking languages, in the order
-      # config declares them. Derived from config so adding a locale never
-      # requires editing this test.
-      refute Locales.supported_codes(:booking) == []
-      assert Enum.map(options, fn {_name, code} -> code end) == Locales.supported_codes(:booking)
+      # The label is the locale's own endonym, not its English name, and the
+      # order is the booking languages' own (by name), not the argument's.
+      assert options == [{"Deutsch", "de"}, {"English", "en"}, {"Nederlands", "nl"}]
+    end
 
-      # The label is the locale's own endonym, not its English name.
-      assert {"English", "en"} in options
-      assert {"Deutsch", "de"} in options
+    test "leaves out a language the organiser does not offer" do
+      assert Helpers.language_options(["en"]) == [{"English", "en"}]
+      assert Helpers.language_options(["xx"]) == []
     end
   end
 end

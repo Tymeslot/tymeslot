@@ -27,13 +27,17 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   def valid_layouts, do: ThemeContext.valid_layouts()
 
   @doc """
-  Returns `{name, code}` tuples for the supported booking languages, for the
-  embed language picker. The empty-value "Auto" option is added at the call
-  site so its label can be translated.
+  Returns `{name, code}` tuples for the booking languages among `offered`
+  (the organiser's, `Tymeslot.ContentTranslations.Languages.offered/1`), for
+  the embed language picker, in the order of `Locales.supported(:booking)`.
+  The empty-value "Auto" option is added at the call site so its label can
+  be translated.
   """
-  @spec language_options() :: [{String.t(), String.t()}]
-  def language_options do
-    Enum.map(Locales.supported(:booking), fn %{code: code, name: name} -> {name, code} end)
+  @spec language_options([String.t()]) :: [{String.t(), String.t()}]
+  def language_options(offered) do
+    for %{code: code, name: name} <- Locales.supported(:booking),
+        code in offered,
+        do: {name, code}
   end
 
   @doc """

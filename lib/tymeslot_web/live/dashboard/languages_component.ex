@@ -4,8 +4,8 @@ defmodule TymeslotWeb.Dashboard.LanguagesComponent do
 
     * **Settings**, at `/dashboard/languages` (`SettingsTab`): the original
       language, the languages invitees can choose (ticking one makes it a
-      translation language) and whether every other language is offered too,
-      saved through `Tymeslot.Profiles.update_booking_languages/2`.
+      translation language) and whether every interface language is offered
+      too, saved through `Tymeslot.Profiles.update_booking_languages/2`.
     * **Translations**, at `/dashboard/languages/:language`
       (`TranslationsTab`): a flag tab per translation language, and every
       translatable record (`Tymeslot.ContentTranslations.Catalogue.items/1`)
