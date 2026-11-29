@@ -11,6 +11,10 @@ defmodule Tymeslot.MixProject do
       build_path: "_build",
       aliases: aliases(),
       deps: deps(),
+      # Resolution skips releases younger than a week, so a compromised
+      # release has time to be spotted and retired before we adopt it.
+      # Installs from mix.lock are unaffected.
+      hex: [cooldown: "7d"],
       listeners: [Phoenix.CodeReloader],
       gettext: [
         # Reference comments keep the file but drop the line number. A line
