@@ -35,7 +35,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesTabsTest do
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/languages")
 
-      for code <- Locales.supported_codes(),
+      for code <- Locales.supported_codes(:booking),
           do:
             assert(
               has_element?(view, "[data-testid='booking-languages'] li[data-locale='#{code}']")
@@ -50,15 +50,19 @@ defmodule TymeslotWeb.Dashboard.LanguagesTabsTest do
       assert has_element?(view, "[data-testid='translate-fr'][aria-hidden='true']")
     end
 
-    test "with every language offered, each can be translated", %{
+    test "with every interface language offered, each can be translated", %{
       conn: conn,
       profile: profile
     } do
       with_languages(profile, content_locale: "en", translation_locales: [])
       {:ok, view, _html} = live(conn, ~p"/dashboard/languages")
 
-      for code <- Locales.supported_codes() -- ["en"],
+      for code <- Locales.supported_codes(:admin) -- ["en"],
           do: refute(has_element?(view, "[data-testid='translate-#{code}'][aria-hidden]"))
+
+      # A booking-only language is not offered, so not translatable, until the
+      # organiser adds it.
+      assert has_element?(view, "[data-testid='translate-nl'][aria-hidden='true']")
     end
 
     test "Make original sets only the original, whichever languages are offered", %{
@@ -138,24 +142,26 @@ defmodule TymeslotWeb.Dashboard.LanguagesTabsTest do
       {:ok, view, _html} = live(conn, ~p"/dashboard/languages")
 
       view |> element("#languages-tabs-tab-translations") |> render_click()
-      [first | _rest] = Locales.supported_codes() -- ["en"]
+      [first | _rest] = Locales.supported_codes(:booking) -- ["en"]
       assert_patch(view, ~p"/dashboard/languages/#{first}")
     end
 
-    test "offering every language, each has a tab, but only chosen ones show what is left", %{
-      conn: conn,
-      user: user,
-      profile: profile
-    } do
+    test "offering every interface language, each has a tab, but only chosen ones show what is left",
+         %{
+           conn: conn,
+           user: user,
+           profile: profile
+         } do
       with_languages(profile, content_locale: "en", translation_locales: ["de"])
       insert(:meeting_type, user: user, name: "Intro call", description: nil)
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/languages/de")
 
-      for code <- Locales.supported_codes() -- ["en"],
+      for code <- Locales.supported_codes(:admin) -- ["en"],
           do: assert(has_element?(view, "#translation-language-tabs-tab-#{code}"))
 
       refute has_element?(view, "#translation-language-tabs-tab-en")
+      refute has_element?(view, "#translation-language-tabs-tab-nl")
       assert view |> element("#translation-language-tabs-tab-de") |> render() =~ "to translate"
       refute view |> element("#translation-language-tabs-tab-fr") |> render() =~ "to translate"
     end

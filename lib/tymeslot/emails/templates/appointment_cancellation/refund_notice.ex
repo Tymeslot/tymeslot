@@ -27,6 +27,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation.RefundNotice do
   alias Tymeslot.MeetingPayments
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @typedoc """
   Host-facing refund notice, or `nil` when nothing is outstanding. A group

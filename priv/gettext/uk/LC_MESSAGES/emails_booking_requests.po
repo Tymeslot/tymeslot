@@ -11,31 +11,6 @@ msgstr ""
 "Language: uk\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
 
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} asked to move their confirmed booking to this time, and the request wasn't answered before its deadline. The previous time had already been given up for it, so the booking has been cancelled. %{name} has been told and can book a new time."
-msgstr "%{name} попросив(-ла) перенести підтверджене бронювання на цей час, але на запит не відповіли до кінцевого терміну. Попередній час уже було звільнено для нього, тому бронювання скасовано. %{name} повідомлено, і можна забронювати новий час."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} is still waiting on your answer."
-msgstr "%{name} досі чекає на вашу відповідь."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} is waiting on your answer."
-msgstr "%{name} чекає на вашу відповідь."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} would like to book %{type} with you."
-msgstr "%{name} хоче забронювати %{type} із вами."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} would like to move their confirmed booking to a new time."
-msgstr "%{name} хоче перенести своє підтверджене бронювання на новий час."
-
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} confirms each booking personally, so this isn't final yet."
@@ -76,16 +51,6 @@ msgstr "%{organizer} відповість щонайпізніше до %{by_dea
 msgid "%{organizer} will review your request and get back to you shortly."
 msgstr "%{organizer} розгляне ваш запит і невдовзі відповість."
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Approve"
-msgstr "Підтвердити"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Approve:"
-msgstr "Підтвердити:"
-
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Awaiting confirmation"
@@ -107,30 +72,9 @@ msgid "Booking Request Received"
 msgstr "Запит на бронювання отримано"
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "Booking cancelled"
 msgstr "Бронювання скасовано"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Booking request still waiting"
-msgstr "Запит на бронювання досі очікує"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Booking request: %{name} - %{date}"
-msgstr "Запит на бронювання: %{name} - %{date}"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Both buttons open the request for you to confirm. Nothing is decided until you choose there."
-msgstr "Обидві кнопки відкривають запит для підтвердження. Нічого не вирішується, доки ви не оберете там."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Both links open the request for you to confirm. Nothing is decided until you choose there."
-msgstr "Обидва посилання відкривають запит для підтвердження. Нічого не вирішується, доки ви не оберете там."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
@@ -156,37 +100,6 @@ msgstr "Оберіть новий час"
 #, elixir-autogen, elixir-format
 msgid "Choose a New Time:"
 msgstr "Оберіть новий час:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Date:"
-msgstr "Дата:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Decline"
-msgstr "Відхилити"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Decline:"
-msgstr "Відхилити:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Duration:"
-msgstr "Тривалість:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "For %{name}, that's %{time}."
-msgstr "Для %{name} це %{time}."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
-#, elixir-autogen, elixir-format
-msgid "From:"
-msgstr "Від:"
 
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
@@ -257,37 +170,14 @@ msgstr "Мені потрібно перенести нашу запланова
 msgid "Let's find a new time"
 msgstr "Знайдімо новий час"
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Location:"
-msgstr "Місце:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #: lib/tymeslot/emails/templates/reschedule_request.ex
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting"
 msgstr "Зустріч"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Message:"
-msgstr "Повідомлення:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Needs your answer"
-msgstr "Потрібна ваша відповідь"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "New booking request"
-msgstr "Новий запит на бронювання"
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
@@ -316,29 +206,16 @@ msgstr "Обрати інший час"
 msgid "Pick another time:"
 msgstr "Обрати інший час:"
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Previously scheduled for %{time}."
 msgstr "Раніше було заплановано на %{time}."
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #: lib/tymeslot/emails/templates/booking_request_received.ex
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "REQUESTED TIME:"
 msgstr "ЗАПИТАНИЙ ЧАС:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Reminder - booking request: %{name} - %{date}"
-msgstr "Нагадування - запит на бронювання: %{name} - %{date}"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Reminder - reschedule request: %{name} - %{date}"
-msgstr "Нагадування - запит на перенесення: %{name} - %{date}"
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -360,15 +237,12 @@ msgstr "Запит отримано"
 msgid "Request received: %{title} - %{date}"
 msgstr "Запит отримано: %{title} - %{date}"
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #: lib/tymeslot/emails/templates/booking_request_received.ex
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "Requested New Time"
 msgstr "Запитаний новий час"
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -391,7 +265,6 @@ msgid "Reschedule Request"
 msgstr "Запит на перенесення"
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "Reschedule Request Expired"
 msgstr "Термін запиту на перенесення минув"
@@ -411,30 +284,10 @@ msgstr "Запит на перенесення: %{title} - %{date}"
 msgid "Reschedule declined, booking cancelled: %{title} - %{date}"
 msgstr "Перенесення відхилено, бронювання скасовано: %{title} - %{date}"
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Reschedule request"
-msgstr "Запит на перенесення"
-
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
-#, elixir-autogen, elixir-format
-msgid "Reschedule request expired, booking cancelled: %{name} - %{date}"
-msgstr "Термін запиту на перенесення минув, бронювання скасовано: %{name} - %{date}"
-
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Reschedule request expired, booking cancelled: %{title} - %{date}"
 msgstr "Термін запиту на перенесення минув, бронювання скасовано: %{title} - %{date}"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Reschedule request still waiting"
-msgstr "Запит на перенесення досі очікує"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Reschedule request: %{name} - %{date}"
-msgstr "Запит на перенесення: %{name} - %{date}"
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -446,11 +299,6 @@ msgstr "Перенесення запитано"
 msgid "Reschedule requested: %{title} - %{date}"
 msgstr "Перенесення запитано: %{title} - %{date}"
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Still waiting"
-msgstr "Досі очікує"
-
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
 msgid "Thank you for your understanding and flexibility."
@@ -460,16 +308,6 @@ msgstr "Дякую за розуміння та гнучкість."
 #, elixir-autogen, elixir-format
 msgid "The new time is held for you in the meantime, so nobody else can take it. You'll get an email with the updated calendar entry as soon as %{organizer} accepts."
 msgstr "Тим часом новий час зарезервовано для вас, тож ніхто інший не зможе його зайняти. Щойно %{organizer} погодиться, ви отримаєте лист з оновленим записом у календарі."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "The slot is held until you answer. If you haven't replied by %{by_deadline}, the request lapses and %{name} is told the time is free again."
-msgstr "Час зарезервовано, доки ви не відповісте. Без відповіді до %{by_deadline} запит скасується, а %{name} дізнається, що час знову вільний."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "The slot stays held for %{name} until you answer."
-msgstr "Час залишається зарезервованим для %{name}, доки ви не відповісте."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -486,30 +324,10 @@ msgstr "Тим часом цей час зарезервовано за вами
 msgid "This time slot is available for booking again."
 msgstr "Цей час знову доступний для бронювання."
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Time:"
-msgstr "Час:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Timezone:"
-msgstr "Часовий пояс:"
-
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Withdraw your request:"
 msgstr "Відкликати запит:"
-
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
-#, elixir-autogen, elixir-format
-msgid "Your booking with %{name} has been cancelled."
-msgstr "Ваше бронювання з %{name} скасовано."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "a meeting"
-msgstr "зустріч"
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -546,11 +364,6 @@ msgstr "Будь ласка, підтвердьте бронювання"
 msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold the time for you until then."
 msgstr "Ваше бронювання ще не підтверджено. Натисніть кнопку нижче до %{by_deadline}, щоб підтвердити його. Доти ми зберігатимемо цей час за вами."
 
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} didn't pick a new time, so your meeting has expired."
-msgstr "%{name} не обрав(-ла) новий час, тому вашу зустріч протерміновано."
-
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} asked you to pick a new time for this meeting, and that request has now lapsed. The original time had already been cancelled, so nothing is booked. If you'd still like to meet, you can book a new time from the booking page."
@@ -566,34 +379,12 @@ msgstr "Забронювати новий час"
 msgid "Hi %{name}, the request to pick a new time has lapsed."
 msgstr "Вітаю, %{name}! Запит на вибір нового часу втратив чинність."
 
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "Meeting expired"
-msgstr "Зустріч протерміновано"
-
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "No New Time Picked"
-msgstr "Новий час не обрано"
-
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "No new time picked: %{title} - %{date}"
-msgstr "Новий час не обрано: %{title} - %{date}"
-
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "Nobody picked a new time for %{title}, so it has expired."
-msgstr "Ніхто не обрав новий час для зустрічі %{title}, тому її протерміновано."
-
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
 msgid "ORIGINAL TIME:"
 msgstr "ПОЧАТКОВИЙ ЧАС:"
 
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
 msgid "Original Time"
 msgstr "Початковий час"
@@ -607,16 +398,6 @@ msgstr "Запит на перенесення втратив чинність"
 #, elixir-autogen, elixir-format
 msgid "Reschedule request lapsed: %{title} - %{date}"
 msgstr "Запит на перенесення втратив чинність: %{title} - %{date}"
-
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "You asked %{name} to pick a new time for this meeting, and the request lapsed before they did. Its original time had already been given up, so the meeting has expired. %{name} has been told and can book again from your booking page."
-msgstr "Ви попросили %{name} обрати новий час для цієї зустрічі, але запит утратив чинність раніше, ніж новий час було обрано. Початковий час уже було звільнено, тому зустріч протерміновано. %{name} отримав(-ла) сповіщення й може знову забронювати зустріч на вашій сторінці бронювання."
-
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "You asked for this meeting to be moved, and the request lapsed before anyone still on it picked a new time. Its original time had already been given up, so the meeting has expired. The participants have been told and can book again from your booking page."
-msgstr "Ви попросили перенести цю зустріч, але запит утратив чинність раніше, ніж хтось із її учасників, що ще залишалися, обрав новий час. Початковий час уже було звільнено, тому зустріч протерміновано. Учасників повідомлено, і вони можуть знову забронювати зустріч на вашій сторінці бронювання."
 
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format

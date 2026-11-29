@@ -130,6 +130,12 @@ defmodule Tymeslot.Emails.Shared.FormattingTest do
       assert Formatting.format_date_short(~D[2024-01-05], "es") == "5/1"
     end
 
+    test "Dutch locale writes the day and an abbreviated month" do
+      assert Formatting.format_date_short(~D[2024-11-25], "nl") == "25 nov."
+      assert Formatting.format_date_short(~D[2024-01-05], "nl") == "5 jan."
+      assert Formatting.format_date_short(~D[2024-05-05], "nl") == "5 mei"
+    end
+
     test "works with DateTime input" do
       assert Formatting.format_date_short(~U[2024-11-25 14:30:00Z], "en") == "25 Nov"
       assert Formatting.format_date_short(~U[2024-11-25 14:30:00Z], "de") == "25.11."

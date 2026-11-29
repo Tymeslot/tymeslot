@@ -20,7 +20,10 @@ defmodule Tymeslot.Security.FieldValidators.EmailValidator do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Security.FieldValidators.FieldValidator
   alias Tymeslot.Security.FieldValidators.TLDList
+
+  @behaviour FieldValidator
 
   @email_max_length 254
   @email_regex ~r/^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -66,6 +69,7 @@ defmodule Tymeslot.Security.FieldValidators.EmailValidator do
     * `:existing` - `true` for an address that is already a stored identity:
       only presence and length are checked, never the format
   """
+  @impl FieldValidator
   @spec validate(any(), keyword()) :: :ok | {:error, String.t()}
   def validate(email, opts \\ [])
 

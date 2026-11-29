@@ -21,11 +21,6 @@ msgstr "%{host} ti ha invitato ad aiutare a scegliere un orario per %{title}. Il
 msgid "%{host} is waiting for your vote on %{title}."
 msgstr "%{host} sta aspettando il tuo voto su %{title}."
 
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "All votes in"
-msgstr "Tutti i voti sono arrivati"
-
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Cast Your Vote"
@@ -36,40 +31,10 @@ msgstr "Esprimi il tuo voto"
 msgid "Cast your vote:"
 msgstr "Esprimi il tuo voto:"
 
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Every participant has cast their vote on %{title}. Review the results and confirm the time that works best."
-msgstr "Tutti i partecipanti hanno votato su %{title}. Controlla i risultati e conferma l'orario migliore."
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Everyone has voted on \"%{title}\", pick a time"
-msgstr "Tutti hanno votato su \"%{title}\", scegli un orario"
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Everyone has voted on %{title}"
-msgstr "Tutti hanno votato su %{title}"
-
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Help %{host} lock in a time for %{title}."
 msgstr "Aiuta %{host} a fissare un orario per %{title}."
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Pick a Time"
-msgstr "Scegli un orario"
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Pick a final time so everyone can put it in the diary."
-msgstr "Scegli l'orario definitivo così tutti possono segnarlo in agenda."
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Pick a time:"
-msgstr "Scegli un orario:"
 
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
@@ -81,20 +46,10 @@ msgstr "Promemoria"
 msgid "Reminder: vote on \"%{title}\""
 msgstr "Promemoria: vota su \"%{title}\""
 
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "The deadline for %{title} has passed. Review the results and confirm the time that works best."
-msgstr "La scadenza per %{title} è passata. Controlla i risultati e conferma l'orario migliore."
-
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Vote on %{title}"
 msgstr "Vota su %{title}"
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Voting closed"
-msgstr "Votazioni chiuse"
 
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #: lib/tymeslot/emails/templates/poll_invitation.ex
@@ -109,16 +64,6 @@ msgstr "Le votazioni si chiudono"
 #, elixir-autogen, elixir-format
 msgid "Voting closes:"
 msgstr "Le votazioni si chiudono:"
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Voting has closed on \"%{title}\", pick a time"
-msgstr "Le votazioni su \"%{title}\" sono chiuse, scegli un orario"
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Voting has closed on %{title}"
-msgstr "Le votazioni su %{title} sono chiuse"
 
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
@@ -248,65 +193,6 @@ msgstr "Le tue risposte a %{title} ora vengono conteggiate."
 #, elixir-autogen, elixir-format
 msgid "Your voting link"
 msgstr "Il tuo link di voto"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "%{count} new response on %{title}"
-msgid_plural "%{count} new responses on %{title}"
-msgstr[0] "%{count} nuova risposta a %{title}"
-msgstr[1] "%{count} nuove risposte a %{title}"
-
-#: lib/tymeslot/emails/shared/poll_standings.ex
-#, elixir-autogen, elixir-format
-msgid "%{count} person has voted so far."
-msgid_plural "%{count} people have voted so far."
-msgstr[0] "Finora ha votato %{count} persona."
-msgstr[1] "Finora hanno votato %{count} persone."
-
-#: lib/tymeslot/emails/shared/poll_standings.ex
-#, elixir-autogen, elixir-format
-msgid "%{time}: %{yes} yes, %{if_need_be} if need be, %{no} no"
-msgstr "%{time}: Sì %{yes}, Se necessario %{if_need_be}, No %{no}"
-
-#: lib/tymeslot/emails/shared/poll_standings.ex
-#, elixir-autogen, elixir-format
-msgid "Current standings"
-msgstr "Situazione attuale"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "New responses"
-msgstr "Nuove risposte"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "New responses on \"%{title}\""
-msgstr "Nuove risposte a \"%{title}\""
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "Responses from: %{names}"
-msgstr "Risposte da: %{names}"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "View Results"
-msgstr "Vedi i risultati"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "View the results:"
-msgstr "Vedi i risultati:"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "You get these updates, at most one every 15 minutes, because they are on for this poll. You can turn them off when you edit the poll."
-msgstr "Ricevi questi aggiornamenti, al massimo uno ogni 15 minuti, perché sono attivi per questo sondaggio. Puoi disattivarli modificando il sondaggio."
-
-#: lib/tymeslot/emails/shared/poll_standings.ex
-#, elixir-autogen, elixir-format
-msgid "most votes"
-msgstr "più voti"
 
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #, elixir-autogen, elixir-format

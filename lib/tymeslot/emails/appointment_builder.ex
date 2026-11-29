@@ -25,6 +25,9 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   alias Tymeslot.Utils.UrlBuilder
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Writes the reminder and contact lines an attendee's email shows, in the
+  # attendee's language.
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @spec from_meeting(map(), map() | nil) :: Tymeslot.Emails.EmailService.appointment_details()
   def from_meeting(meeting, reminder_interval \\ nil) do

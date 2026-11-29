@@ -36,6 +36,7 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
   alias TymeslotWeb.Helpers.LocaleFormat
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @intent :alert
 

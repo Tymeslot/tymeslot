@@ -24,6 +24,7 @@ defmodule Tymeslot.Emails.Templates.PollNewTimes do
   alias Tymeslot.Utils.DateTimeUtils
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @intent :confirmed
 
@@ -31,7 +32,7 @@ defmodule Tymeslot.Emails.Templates.PollNewTimes do
           Swoosh.Email.t()
   def render(%PollSchema{} = poll, %PollParticipantSchema{} = participant, slots, voting_url)
       when is_binary(voting_url) do
-    locale = Locales.acceptable(participant.locale) || Locales.booking_default_locale()
+    locale = Locales.acceptable(participant.locale, :booking) || Locales.booking_default_locale()
     host_name = PollHost.display_name(poll)
     timezone = participant.timezone || poll.timezone || "UTC"
 

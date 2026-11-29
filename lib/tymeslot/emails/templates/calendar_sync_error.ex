@@ -29,6 +29,8 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
   alias Tymeslot.Infrastructure.Logging.Redactor
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Mailed to the host, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   # A sync failure the user needs to act on.
   @intent :alert

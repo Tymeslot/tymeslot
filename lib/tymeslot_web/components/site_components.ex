@@ -79,7 +79,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
               data-tymeslot-suppress-lv-disconnect
               class="px-4 py-2 whitespace-nowrap font-semibold text-tymeslot-700 hover:text-turquoise-600 hover:bg-turquoise-50 transition-all rounded-2xl"
             >
-              {dgettext("common", "Dashboard")}
+              {dgettext("dashboard_common", "Dashboard")}
             </.link>
             <div class="h-6 w-px bg-tymeslot-200" aria-hidden="true"></div>
             <.link
@@ -87,14 +87,14 @@ defmodule TymeslotWeb.Components.SiteComponents do
               method="delete"
               class="px-4 py-2 whitespace-nowrap font-semibold text-tymeslot-700 hover:text-red-600 hover:bg-red-50 transition-all rounded-2xl"
             >
-              {dgettext("common", "Logout")}
+              {dgettext("dashboard_common", "Logout")}
             </.link>
           <% else %>
             <.link
               href={~p"/auth/login"}
               class="px-4 py-2 whitespace-nowrap font-semibold text-tymeslot-700 hover:text-turquoise-600 hover:bg-turquoise-50 transition-all rounded-2xl"
             >
-              {dgettext("common", "Login")}
+              {dgettext("dashboard_common", "Login")}
             </.link>
             <div class="h-6 w-px bg-tymeslot-200" aria-hidden="true"></div>
             <.link
@@ -103,7 +103,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
               data-analytics-props={Jason.encode!(%{source_page: "marketing", cta_location: "nav"})}
               class="px-6 py-3 whitespace-nowrap font-black text-white bg-linear-to-br from-turquoise-600 via-cyan-600 to-blue-600 hover:from-turquoise-500 hover:to-blue-500 rounded-2xl shadow-xl hover:shadow-turquoise-500/40 transition-all duration-300 hover:-translate-y-1"
             >
-              {dgettext("common", "Get Started")}
+              {dgettext("dashboard_common", "Get Started")}
             </.link>
           <% end %>
         </div>
@@ -115,7 +115,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
             JS.toggle(to: "#mobile-menu")
             |> JS.toggle_class("mobile-menu-open", to: ".mobile-menu-toggle")
           }
-          aria-label={dgettext("common", "Toggle menu")}
+          aria-label={dgettext("dashboard_common", "Toggle menu")}
         >
           <.icon
             name="hero-bars-3"
@@ -141,21 +141,21 @@ defmodule TymeslotWeb.Components.SiteComponents do
                 data-tymeslot-suppress-lv-disconnect
                 class="mobile-nav-link block px-4 py-3 text-tymeslot-800 hover:bg-turquoise-50 hover:text-turquoise-600 rounded-lg transition-colors"
               >
-                {dgettext("common", "Dashboard")}
+                {dgettext("dashboard_common", "Dashboard")}
               </.link>
               <.link
                 href={~p"/auth/logout"}
                 method="delete"
                 class="mobile-nav-link block px-4 py-3 text-tymeslot-800 hover:bg-turquoise-50 hover:text-turquoise-600 rounded-lg transition-colors"
               >
-                {dgettext("common", "Logout")}
+                {dgettext("dashboard_common", "Logout")}
               </.link>
             <% else %>
               <.link
                 href={~p"/auth/login"}
                 class="mobile-nav-link block px-4 py-3 text-tymeslot-800 hover:bg-turquoise-50 hover:text-turquoise-600 rounded-lg transition-colors"
               >
-                {dgettext("common", "Login")}
+                {dgettext("dashboard_common", "Login")}
               </.link>
               <.link
                 href={~p"/auth/signup"}
@@ -165,7 +165,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
                 }
                 class="mobile-nav-button block justify-center px-4 py-3 bg-turquoise-600 text-white text-center rounded-lg hover:bg-turquoise-700 transition-colors"
               >
-                {dgettext("common", "Get Started")}
+                {dgettext("dashboard_common", "Get Started")}
               </.link>
             <% end %>
           </div>
@@ -391,7 +391,10 @@ defmodule TymeslotWeb.Components.SiteComponents do
               <.logo mode={:full} img_class="h-10" />
             </.link>
             <p class="text-tymeslot-400 text-token-sm leading-relaxed mb-6 max-w-xs">
-              {dgettext("common", "Beautiful, on-brand meeting scheduling. No ads, no tracking.")}
+              {dgettext(
+                "dashboard_common",
+                "Beautiful, on-brand meeting scheduling. No ads, no tracking."
+              )}
             </p>
             <a
               href="https://github.com/tymeslot/tymeslot"
@@ -402,7 +405,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
               class="inline-flex items-center gap-2 px-4 py-2 bg-linear-to-r from-turquoise-500 to-turquoise-600 text-white font-semibold rounded-token-lg hover:from-turquoise-600 hover:to-turquoise-700 hover:scale-105 transition-all duration-200 shadow-lg hover:shadow-turquoise-500/25 text-token-sm"
             >
               <.icon name="brand-github" class="w-4 h-4" />
-              {dgettext("common", "View on GitHub")}
+              {dgettext("dashboard_common", "View on GitHub")}
             </a>
           </div>
 
@@ -415,7 +418,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
         <%!-- Bottom bar --%>
         <div class="border-t border-tymeslot-700 pt-6 flex flex-col sm:flex-row justify-between items-center gap-3">
           <p class="text-tymeslot-500 text-token-xs">
-            {dgettext("common", "© %{year} Tymeslot. All rights reserved.",
+            {dgettext("dashboard_common", "© %{year} Tymeslot. All rights reserved.",
               year: DateTime.utc_now().year
             )} · v{to_string(Application.spec(:tymeslot, :vsn))}
           </p>

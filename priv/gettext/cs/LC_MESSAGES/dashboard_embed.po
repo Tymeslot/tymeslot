@@ -321,16 +321,6 @@ msgstr "Jazyk"
 msgid "Language for the booking page. Auto follows each visitor's browser preference."
 msgstr "Jazyk rezervační stránky. Volba Automaticky se řídí nastavením prohlížeče každého návštěvníka."
 
-#: lib/tymeslot_web/live/dashboard/embed_settings/helpers.ex
-#, elixir-autogen, elixir-format
-msgid "Book a Meeting"
-msgstr "Zarezervovat schůzku"
-
-#: lib/tymeslot_web/live/dashboard/embed_settings/helpers.ex
-#, elixir-autogen, elixir-format
-msgid "Schedule a meeting"
-msgstr "Naplánovat schůzku"
-
 #: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
 #, elixir-autogen, elixir-format
 msgid "%{action} to block all embedding (default)"

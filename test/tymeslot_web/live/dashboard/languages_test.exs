@@ -60,15 +60,17 @@ defmodule TymeslotWeb.Dashboard.LanguagesTest do
       assert has_element?(view, "#language-de[checked]")
     end
 
-    test "with the switch on every language is ticked and locked; off, only the chosen ones", %{
-      conn: conn,
-      profile: profile
-    } do
+    test "with the switch on every interface language is ticked and locked; off, only the chosen ones",
+         %{conn: conn, profile: profile} do
       with_languages(profile, content_locale: "en", translation_locales: ["de"])
       {:ok, view, _html} = live(conn, ~p"/dashboard/languages")
 
-      for code <- Locales.supported_codes(),
+      for code <- Locales.supported_codes(:admin),
           do: assert(has_element?(view, "#language-#{code}[checked][disabled]"))
+
+      # A booking-only language stays the organiser's to add.
+      refute has_element?(view, "#language-nl[checked]")
+      refute has_element?(view, "#language-nl[disabled]")
 
       view |> element("#offer-all-locales") |> render_click()
 

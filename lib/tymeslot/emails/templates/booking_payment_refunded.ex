@@ -24,6 +24,7 @@ defmodule Tymeslot.Emails.Templates.BookingPaymentRefunded do
   alias Tymeslot.Locales
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   # A refund is a remedial event — use the cancelled intent palette so
   # the surface palette matches the user's mental model.

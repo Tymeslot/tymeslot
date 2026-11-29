@@ -20,8 +20,10 @@ defmodule TymeslotWeb.BookingInvitationController do
   """
 
   use TymeslotWeb, :controller
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.BookingPages
+  alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Invitations
   alias Tymeslot.Profiles
   alias Tymeslot.Security.RateLimiter
@@ -56,11 +58,26 @@ defmodule TymeslotWeb.BookingInvitationController do
       {:error, reason} ->
         profile = token |> Invitations.host_user_id() |> host_profile!()
 
+        message =
+          Gettext.with_locale(TymeslotWeb.Gettext, page_locale(conn, profile), fn ->
+            InvitationMessages.message(reason)
+          end)
+
         conn
         |> private_response()
-        |> put_flash(:error, InvitationMessages.message(reason))
+        |> put_flash(:error, message)
         |> redirect(to: "/" <> profile.username)
     end
+  end
+
+  # The language the host's page will be shown in, where the guest reads the
+  # notice: the redirect carries no `?locale=`, so the page has only the
+  # remembered choice and the browser's languages to go on.
+  defp page_locale(conn, profile) do
+    Languages.visitor_locale(profile,
+      remembered: conn.assigns[:locale_choice],
+      browser: conn.assigns[:browser_locales] || []
+    )
   end
 
   # The error pipeline's plain answer, without the page layout, whose

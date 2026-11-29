@@ -34,6 +34,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
   }
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @intent :confirmed
 

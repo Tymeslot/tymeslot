@@ -12,6 +12,7 @@ defmodule TymeslotWeb.EmbedBlockedHTML do
   """
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   attr :csp_nonce, :string, default: nil
   attr :parent_origin, :string, default: nil

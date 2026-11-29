@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
   attr :booking_url, :string, required: true
   attr :embed_layout, :string, default: "column"
   attr :embed_locale, :string, default: ""
+  attr :offered_locales, :list, required: true, doc: "the locale codes the organiser offers"
   attr :initial_height, :any, default: nil
   attr :max_width, :any, default: nil
   attr :prefill_name, :string, default: ""
@@ -32,6 +33,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
     <.customise_panel
       embed_layout={@embed_layout}
       embed_locale={@embed_locale}
+      offered_locales={@offered_locales}
       initial_height={@initial_height}
       max_width={@max_width}
       myself={@myself}
@@ -268,6 +270,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
   #   - max-width: container max-width (px) for inline + popup + floating
   attr :embed_layout, :string, required: true
   attr :embed_locale, :string, required: true
+  attr :offered_locales, :list, required: true
   attr :initial_height, :any, required: true
   attr :max_width, :any, required: true
   attr :myself, :any, required: true
@@ -331,7 +334,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
           label={dgettext("dashboard_embed", "Language")}
           options={[
             {dgettext("dashboard_embed", "Auto - visitor's browser"), ""}
-            | Helpers.language_options()
+            | Helpers.language_options(@offered_locales)
           ]}
           value={@embed_locale}
         >

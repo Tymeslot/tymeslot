@@ -15,6 +15,8 @@ defmodule TymeslotWeb.Themes.Rhythm.OnboardingPreview do
   so it gets that glow too, with the pause marker still saying it moves.
   """
   use Phoenix.Component
+  # Rendered only in the host's onboarding wizard.
+  use TymeslotWeb.Gettext.Audience, :host
 
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
 

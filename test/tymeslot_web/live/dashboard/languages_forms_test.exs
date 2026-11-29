@@ -95,14 +95,14 @@ defmodule TymeslotWeb.Dashboard.LanguagesFormsTest do
       %{meeting_type: meeting_type}
     end
 
-    test "names every language when the booking page offers them all", %{
+    test "names every interface language when the booking page offers them all", %{
       conn: conn,
       meeting_type: meeting_type
     } do
       view = open_meeting_type(conn, meeting_type)
 
       assert text(view, "[data-testid='translation-strip-languages']") ==
-               "Booking page in every language; your texts are translated into Deutsch, Français."
+               "Booking page in every interface language; your texts are translated into Deutsch, Français."
     end
 
     test "names the original and the translation languages when only those are offered", %{

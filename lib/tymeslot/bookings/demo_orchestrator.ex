@@ -25,6 +25,12 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
   @behaviour Tymeslot.Bookings.Submitter
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # A booking form's submission enters here when the booking is simulated, so
+  # the form's errors are the booker's. The mock meeting's title is the
+  # organiser's, in the organiser's language, as a real meeting's is: only the
+  # organiser's views show a meeting's title, while the booker's confirmation
+  # names the meeting type.
+  use TymeslotWeb.Gettext.Audience, [:guest, host_functions: [demo_meeting_title: 2]]
 
   alias Ecto.UUID
   alias Tymeslot.Bookings.Submitter
@@ -240,7 +246,7 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
   # for a real booking's title.
   defp demo_meeting_title(organizer, attendee_name) do
     RecipientLocale.with_user_locale(organizer, fn ->
-      dgettext("emails", "Meeting with %{name}", name: attendee_name)
+      dgettext("emails_host", "Meeting with %{name}", name: attendee_name)
     end)
   end
 

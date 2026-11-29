@@ -4,6 +4,8 @@ defmodule TymeslotWeb.AdminLive.Components.LocaleSetting do
 
   A row of `LocaleButton`s rather than a select, mirroring the boolean
   settings' two-tag control, with a leading "Default" option for no value.
+  Each row offers its own surface's tier: the admin default lists the
+  interface languages, the booking default every booking locale.
 
   The country each flag comes from is read from the `:locales` config entry
   rather than looked up by locale code, so adding a language to that list is
@@ -24,7 +26,8 @@ defmodule TymeslotWeb.AdminLive.Components.LocaleSetting do
 
   @spec locale_control(map()) :: Phoenix.LiveView.Rendered.t()
   def locale_control(assigns) do
-    assigns = assign(assigns, :locales, Locales.supported())
+    assigns =
+      assign(assigns, :locales, Locales.supported(Locales.surface_for_setting(assigns.key)))
 
     ~H"""
     <div

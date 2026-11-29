@@ -15,6 +15,10 @@ defmodule Tymeslot.Security.FieldValidators.UsernameValidator do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Security.FieldValidators.FieldValidator
+
+  @behaviour FieldValidator
+
   @username_min_length 3
   @username_max_length 30
   # One source for the rule, in both the shapes it has to be expressed in: the
@@ -64,6 +68,7 @@ defmodule Tymeslot.Security.FieldValidators.UsernameValidator do
   The messages above are the English ones; each is translated into the
   caller's locale.
   """
+  @impl FieldValidator
   @spec validate(any(), keyword()) :: :ok | {:error, String.t()}
   def validate(username, opts \\ []) do
     case problem(username, opts) do

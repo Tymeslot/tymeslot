@@ -60,7 +60,7 @@ defmodule TymeslotWeb.Components.TimezoneDropdown do
       <div :if={@show_label} class="label">
         <div class="flex items-center gap-2">
           <.icon name="hero-clock" class="w-4 h-4" />
-          {dgettext("common", "Your Timezone")}
+          {dgettext("dashboard_common", "Your Timezone")}
         </div>
       </div>
 
@@ -74,12 +74,12 @@ defmodule TymeslotWeb.Components.TimezoneDropdown do
         unstyled={@inline}
         panel_attrs={[{"data-nav-clearance-box", true}]}
         role="dialog"
-        panel_label={dgettext("common", "Select timezone")}
+        panel_label={dgettext("dashboard_common", "Select timezone")}
         trigger_class="group relative cursor-pointer z-50 w-full text-left"
         class={"max-h-64 brand-card overflow-hidden " <> if(@inline, do: "mt-1", else: "right-0")}
       >
         <:trigger>
-          <span class="sr-only">{dgettext("common", "Your Timezone")}:</span>
+          <span class="sr-only">{dgettext("dashboard_common", "Your Timezone")}:</span>
           <div class="input">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-3 flex-1 min-w-0">
@@ -96,7 +96,7 @@ defmodule TymeslotWeb.Components.TimezoneDropdown do
                   </div>
                   <div class="text-xs mt-1 text-tymeslot-600">
                     {TimezoneHelpers.format_local_time(Profiles.timezone(@profile))} {dgettext(
-                      "common",
+                      "dashboard_common",
                       "local time"
                     )}
                   </div>
@@ -126,8 +126,10 @@ defmodule TymeslotWeb.Components.TimezoneDropdown do
                 name="value"
                 form="timezone-search-detached"
                 value={@timezone_search || ""}
-                placeholder={dgettext("common", "Search cities, countries, or timezones...")}
-                aria-label={dgettext("common", "Search timezones")}
+                placeholder={
+                  dgettext("dashboard_common", "Search cities, countries, or timezones...")
+                }
+                aria-label={dgettext("dashboard_common", "Search timezones")}
                 class="w-full px-4 py-2 rounded-token-lg text-token-sm border-0 pr-10 focus:outline-hidden focus:ring-2 focus:ring-turquoise-400/30 bg-white/90 text-tymeslot-800"
                 autocomplete="off"
                 phx-hook="AutoFocus"
@@ -158,7 +160,10 @@ defmodule TymeslotWeb.Components.TimezoneDropdown do
                     <span class="block flex-1 min-w-0">
                       <span class="block font-medium truncate text-tymeslot-800">{label}</span>
                       <span class="block text-xs mt-0.5 text-tymeslot-600">
-                        {TimezoneHelpers.format_local_time(value)} {dgettext("common", "local time")} • {offset}
+                        {TimezoneHelpers.format_local_time(value)} {dgettext(
+                          "dashboard_common",
+                          "local time"
+                        )} • {offset}
                       </span>
                     </span>
                   </span>
@@ -170,7 +175,10 @@ defmodule TymeslotWeb.Components.TimezoneDropdown do
       </.dropdown>
 
       <p :if={@show_help} class="mt-2 text-sm text-tymeslot-600">
-        {dgettext("common", "This timezone will be used for your availability and scheduling.")}
+        {dgettext(
+          "dashboard_common",
+          "This timezone will be used for your availability and scheduling."
+        )}
       </p>
     </div>
     """

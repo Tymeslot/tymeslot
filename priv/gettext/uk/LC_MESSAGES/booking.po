@@ -923,3 +923,23 @@ msgid_plural "%{total} for %{count} seats"
 msgstr[0] "%{total} за %{count} місце"
 msgstr[1] "%{total} за %{count} місця"
 msgstr[2] "%{total} за %{count} місць"
+
+#: lib/tymeslot_web/components/step_navigation.ex
+#, elixir-autogen, elixir-format
+msgid "Confirmation"
+msgstr "Підтвердження"
+
+#: lib/tymeslot_web/components/step_navigation.ex
+#, elixir-autogen, elixir-format
+msgid "Date & Time"
+msgstr "Дата та час"
+
+#: lib/tymeslot_web/components/step_navigation.ex
+#, elixir-autogen, elixir-format
+msgid "Details"
+msgstr "Деталі"
+
+#: lib/tymeslot_web/components/step_navigation.ex
+#, elixir-autogen, elixir-format
+msgid "Duration"
+msgstr "Тривалість"

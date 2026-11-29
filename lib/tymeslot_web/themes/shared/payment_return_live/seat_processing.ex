@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.SeatProcessing do
   """
 
   use TymeslotWeb, :live_view
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias TymeslotWeb.Themes.Shared.PaymentReturn
   alias TymeslotWeb.Themes.Shared.PaymentReturn.Seat

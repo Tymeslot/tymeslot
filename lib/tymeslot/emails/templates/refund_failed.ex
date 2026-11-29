@@ -29,6 +29,8 @@ defmodule Tymeslot.Emails.Templates.RefundFailed do
   alias Tymeslot.Utils.UrlBuilder
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Mailed to the host, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   @intent :cancelled
 

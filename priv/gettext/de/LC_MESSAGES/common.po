@@ -31,30 +31,10 @@ msgstr "Verbindung wird wiederhergestellt"
 msgid "Browser Not Supported"
 msgstr "Browser nicht unterstützt"
 
-#: lib/tymeslot_web/components/core_components/modal.ex
-#: lib/tymeslot_web/components/dashboard/meetings/add_guests_modal.ex
-#: lib/tymeslot_web/components/dashboard/meetings/calendar_move_modal.ex
-#: lib/tymeslot_web/components/dashboard/meetings/host_move_modal.ex
-#: lib/tymeslot_web/components/dashboard/meetings/reschedule_request_modal.ex
-#: lib/tymeslot_web/live/dashboard/profile_settings/username_change_modal.ex
-#, elixir-autogen, elixir-format
-msgid "Cancel"
-msgstr "Abbrechen"
-
 #: lib/tymeslot_web/components/core_components/flash.ex
 #, elixir-autogen, elixir-format
 msgid "Close"
 msgstr "Schließen"
-
-#: lib/tymeslot_web/components/core_components/modal.ex
-#, elixir-autogen, elixir-format
-msgid "Close modal"
-msgstr "Dialog schließen"
-
-#: lib/tymeslot_web/components/core_components/modal.ex
-#, elixir-autogen, elixir-format
-msgid "Confirm"
-msgstr "Bestätigen"
 
 #: lib/tymeslot_web/components/core_components/flash.ex
 #, elixir-autogen, elixir-format
@@ -71,26 +51,6 @@ msgstr "JavaScript deaktiviert"
 msgid "Learn About Modern Browsers"
 msgstr "Mehr über moderne Browser erfahren"
 
-#: lib/tymeslot_web/components/core_components/forms.ex
-#, elixir-autogen, elixir-format
-msgid "One lowercase letter"
-msgstr "Einen Kleinbuchstaben"
-
-#: lib/tymeslot_web/components/core_components/forms.ex
-#, elixir-autogen, elixir-format
-msgid "One number"
-msgstr "Eine Ziffer"
-
-#: lib/tymeslot_web/components/core_components/forms.ex
-#, elixir-autogen, elixir-format
-msgid "One uppercase letter"
-msgstr "Einen Großbuchstaben"
-
-#: lib/tymeslot_web/components/core_components/forms.ex
-#, elixir-autogen, elixir-format
-msgid "Password must contain:"
-msgstr "Das Passwort muss enthalten:"
-
 #: lib/tymeslot_web/components/core_components/buttons.ex
 #, elixir-autogen, elixir-format
 msgid "Processing..."
@@ -106,16 +66,6 @@ msgstr "Seite neu laden"
 msgid "Schedule a Meeting"
 msgstr "Termin vereinbaren"
 
-#: lib/tymeslot_web/components/timezone_dropdown.ex
-#, elixir-autogen, elixir-format
-msgid "Search cities, countries, or timezones..."
-msgstr "Städte, Länder oder Zeitzonen suchen…"
-
-#: lib/tymeslot_web/components/timezone_dropdown.ex
-#, elixir-autogen, elixir-format
-msgid "Select timezone"
-msgstr "Zeitzone auswählen"
-
 #: lib/tymeslot_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "This %{context} requires a modern browser with ES module support. Please upgrade to the latest version of Chrome, Firefox, Safari, or Edge."
@@ -126,95 +76,25 @@ msgstr "Diese %{context} erfordert einen modernen Browser mit Unterstützung fü
 msgid "This app requires JavaScript to function. Please enable it in your browser settings."
 msgstr "Diese App benötigt JavaScript, um zu funktionieren. Bitte aktivieren Sie es in Ihren Browsereinstellungen."
 
-#: lib/tymeslot_web/components/timezone_dropdown.ex
-#, elixir-autogen, elixir-format
-msgid "This timezone will be used for your availability and scheduling."
-msgstr "Diese Zeitzone wird für Ihre Verfügbarkeit und Terminplanung verwendet."
-
 #: lib/tymeslot_web/components/core_components/brand.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot logo"
 msgstr "Tymeslot-Logo"
-
-#: lib/tymeslot_web/components/timezone_dropdown.ex
-#, elixir-autogen, elixir-format
-msgid "Your Timezone"
-msgstr "Ihre Zeitzone"
 
 #: lib/tymeslot_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "application"
 msgstr "Anwendung"
 
-#: lib/tymeslot_web/components/timezone_dropdown.ex
-#, elixir-autogen, elixir-format
-msgid "local time"
-msgstr "Ortszeit"
-
 #: lib/tymeslot_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "scheduling page"
 msgstr "Terminplanungsseite"
 
-#: lib/tymeslot_web/components/site_components.ex
-#, elixir-autogen, elixir-format
-msgid "Dashboard"
-msgstr "Dashboard"
-
-#: lib/tymeslot_web/components/site_components.ex
-#, elixir-autogen, elixir-format
-msgid "Get Started"
-msgstr "Loslegen"
-
-#: lib/tymeslot_web/components/site_components.ex
-#, elixir-autogen, elixir-format
-msgid "Login"
-msgstr "Anmelden"
-
-#: lib/tymeslot_web/components/site_components.ex
-#, elixir-autogen, elixir-format
-msgid "Logout"
-msgstr "Abmelden"
-
-#: lib/tymeslot_web/components/site_components.ex
-#, elixir-autogen, elixir-format
-msgid "Toggle menu"
-msgstr "Menü umschalten"
-
-#: lib/tymeslot_web/components/site_components.ex
-#, elixir-autogen, elixir-format
-msgid "Beautiful, on-brand meeting scheduling. No ads, no tracking."
-msgstr "Schöne, markengerechte Terminplanung. Keine Werbung, kein Tracking."
-
-#: lib/tymeslot_web/components/site_components.ex
-#, elixir-autogen, elixir-format
-msgid "View on GitHub"
-msgstr "Auf GitHub ansehen"
-
-#: lib/tymeslot_web/components/site_components.ex
-#, elixir-autogen, elixir-format
-msgid "© %{year} Tymeslot. All rights reserved."
-msgstr "© %{year} Tymeslot. Alle Rechte vorbehalten."
-
 #: lib/tymeslot_web/components/core_components/containers.ex
 #, elixir-autogen, elixir-format
 msgid "Saving changes..."
 msgstr "Änderungen werden gespeichert…"
-
-#: lib/tymeslot_web/components/core_components/forms.ex
-#, elixir-autogen, elixir-format
-msgid "At least %{count} characters"
-msgstr "Mindestens %{count} Zeichen"
-
-#: lib/tymeslot_web/components/core_components/forms.ex
-#, elixir-autogen, elixir-format
-msgid "One special character"
-msgstr "Ein Sonderzeichen"
-
-#: lib/tymeslot_web/components/core_components/navigation.ex
-#, elixir-autogen, elixir-format
-msgid "This tab contains errors"
-msgstr "Dieser Tab enthält Fehler"
 
 #: lib/tymeslot_web/components/background_motion_toggle.ex
 #, elixir-autogen, elixir-format
@@ -225,141 +105,6 @@ msgstr "Hintergrundvideo pausieren"
 #, elixir-autogen, elixir-format
 msgid "Play background video"
 msgstr "Hintergrundvideo abspielen"
-
-#: lib/tymeslot_web/components/timezone_dropdown.ex
-#, elixir-autogen, elixir-format
-msgid "Search timezones"
-msgstr "Zeitzonen suchen"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "%{count} day"
-msgid_plural "%{count} days"
-msgstr[0] "%{count} Tag"
-msgstr[1] "%{count} Tage"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "%{count} hour"
-msgid_plural "%{count} hours"
-msgstr[0] "%{count} Stunde"
-msgstr[1] "%{count} Stunden"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "%{count} minute"
-msgid_plural "%{count} minutes"
-msgstr[0] "%{count} Minute"
-msgstr[1] "%{count} Minuten"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "%{label} before"
-msgstr "%{label} vorher"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "1 hour before"
-msgstr "1 Stunde vorher"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "30 min. before"
-msgstr "30 Min. vorher"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Add"
-msgstr "Hinzufügen"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Add Custom"
-msgstr "Benutzerdefiniert hinzufügen"
-
-#: lib/tymeslot_web/components/shared/reminder_picker_state.ex
-#, elixir-autogen, elixir-format
-msgid "Added %{label} before"
-msgstr "%{label} vorher hinzugefügt"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Cancel Custom"
-msgstr "Benutzerdefiniert abbrechen"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Days"
-msgstr "Tage"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Hours"
-msgstr "Stunden"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Maximum of %{count} reminder allowed"
-msgid_plural "Maximum of %{count} reminders allowed"
-msgstr[0] "Maximal %{count} Erinnerung erlaubt"
-msgstr[1] "Maximal %{count} Erinnerungen erlaubt"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Minutes"
-msgstr "Minuten"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "No reminders configured."
-msgstr "Keine Erinnerungen konfiguriert."
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Reminder value is required"
-msgstr "Erinnerungswert ist erforderlich"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Reminder value must be a positive number"
-msgstr "Erinnerungswert muss eine positive Zahl sein"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Reminders"
-msgstr "Erinnerungen"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Reminders cannot be set for more than 1 year in advance"
-msgstr "Erinnerungen können höchstens 1 Jahr im Voraus festgelegt werden"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Remove reminder"
-msgstr "Erinnerung entfernen"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Select a valid reminder unit"
-msgstr "Wählen Sie eine gültige Erinnerungseinheit"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "This reminder already exists"
-msgstr "Diese Erinnerung existiert bereits"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "You can configure up to %{count} reminder"
-msgid_plural "You can configure up to %{count} reminders"
-msgstr[0] "Sie können bis zu %{count} Erinnerung konfigurieren"
-msgstr[1] "Sie können bis zu %{count} Erinnerungen konfigurieren"
-
-#: lib/tymeslot_web/components/core_components/feedback.ex
-#, elixir-autogen, elixir-format
-msgid "Loading"
-msgstr "Wird geladen"
 
 #: lib/tymeslot/custom_fields/answer_renderer.ex
 #, elixir-autogen, elixir-format
@@ -376,11 +121,6 @@ msgstr "Ihre Sitzung hat sich geändert, seit diese Seite geöffnet wurde. Bitte
 #, elixir-autogen, elixir-format
 msgid "%{language}, change language"
 msgstr "%{language}, Sprache ändern"
-
-#: lib/tymeslot_web/components/shared/reminder_picker.ex
-#, elixir-autogen, elixir-format
-msgid "Time unit"
-msgstr "Zeiteinheit"
 
 #: lib/tymeslot_web/components/core_components/date_time_picker.ex
 #, elixir-autogen, elixir-format

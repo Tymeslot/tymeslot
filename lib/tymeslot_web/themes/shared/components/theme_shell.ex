@@ -99,7 +99,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.ThemeShell do
       ]}>
         <.language_switcher
           locale={@locale}
-          locales={@locales || Locales.supported()}
+          locales={@locales || Locales.supported(:booking)}
           dropdown_open={@language_dropdown_open}
         />
       </div>

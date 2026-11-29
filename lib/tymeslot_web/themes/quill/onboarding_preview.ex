@@ -7,6 +7,8 @@ defmodule TymeslotWeb.Themes.Quill.OnboardingPreview do
   Quill's own page does on a narrow card, which leaves room for more times.
   """
   use Phoenix.Component
+  # Rendered only in the host's onboarding wizard.
+  use TymeslotWeb.Gettext.Audience, :host
 
   import TymeslotWeb.OnboardingLive.PreviewParts,
     only: [

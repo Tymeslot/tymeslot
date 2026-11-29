@@ -18,6 +18,10 @@ defmodule Tymeslot.Security.FieldValidators.NameValidator do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Security.FieldValidators.FieldValidator
+
+  @behaviour FieldValidator
+
   @name_min_length 2
   @name_max_length 100
   # Control characters too: a name ends up in email headers, where a line
@@ -41,6 +45,7 @@ defmodule Tymeslot.Security.FieldValidators.NameValidator do
       iex> validate("John<script>")
       {:error, "Name contains invalid characters"}
   """
+  @impl FieldValidator
   @spec validate(any(), keyword()) :: :ok | {:error, String.t()}
   def validate(name, opts \\ [])
 

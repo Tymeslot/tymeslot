@@ -19,6 +19,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
   }
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   # A reminder email is an informational nudge about something upcoming.
   @intent :confirmed

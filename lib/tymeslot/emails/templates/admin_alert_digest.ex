@@ -23,6 +23,9 @@ defmodule Tymeslot.Emails.Templates.AdminAlertDigest do
   `Tymeslot.Emails.Templates.AdminAlert`.
   """
 
+  # Mailed to the instance's administrators.
+  use TymeslotWeb.Gettext.Audience, :host
+
   alias Swoosh.Email
   alias Tymeslot.Emails.Shared.{MjmlEmail, Sanitise, Styles, TemplateHelper, Text}
 

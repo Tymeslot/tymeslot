@@ -599,5 +599,6 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   # Stripe also offers "es-419", but the catalogue is written as neutral Spanish
   # for Spain and Latin America alike (priv/gettext/GLOSSARY.es.md §7, §8).
   def stripe_locale("es"), do: "es"
+  def stripe_locale("nl"), do: "nl"
   def stripe_locale(_other), do: "auto"
 end

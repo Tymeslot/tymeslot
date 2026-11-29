@@ -27,6 +27,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
   }
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   # A confirmation email announces a positive outcome — the booking is set.
   @intent :confirmed

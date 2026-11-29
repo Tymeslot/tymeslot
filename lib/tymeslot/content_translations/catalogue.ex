@@ -176,9 +176,9 @@ defmodule Tymeslot.ContentTranslations.Catalogue do
     end
   end
 
-  # Offering every language, the organiser can translate into any of them;
-  # the first text saved in one makes it one of their translation languages,
-  # which the forms then show the status of.
+  # Offering every interface language, the organiser can translate into any
+  # of them; the first text saved in one makes it one of their translation
+  # languages, which the forms then show the status of.
   defp adopt_language(profile, locale) do
     locales = Languages.chosen(profile)
 

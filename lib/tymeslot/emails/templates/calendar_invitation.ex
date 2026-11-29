@@ -44,6 +44,7 @@ defmodule Tymeslot.Emails.Templates.CalendarInvitation do
   alias TymeslotWeb.Helpers.LocaleFormat
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @doc """
   Builds an invitation email for a calendar event.

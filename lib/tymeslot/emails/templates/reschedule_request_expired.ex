@@ -35,6 +35,8 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestExpired do
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Mailed to the host, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   @intent :cancelled
 
@@ -48,7 +50,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestExpired do
       mjml_content = """
       #{MeetingComponents.attendee_info_section(@intent, %{name: meeting.attendee_name, email: meeting.attendee_email})}
 
-      #{Text.section_title(dgettext("emails_booking_requests", "Requested New Time"))}
+      #{Text.section_title(dgettext("emails_host", "Requested New Time"))}
       #{MeetingComponents.meeting_details_table(details, locale)}
 
       <mj-text font-size="16px" color="#{Styles.ink_soft()}" line-height="24px" padding="16px 0">
@@ -59,11 +61,11 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestExpired do
       html_body =
         TemplateHelper.compile_system_template(
           mjml_content,
-          dgettext("emails_booking_requests", "Reschedule Request Expired"),
+          dgettext("emails_host", "Reschedule Request Expired"),
           summary(meeting),
           intent: @intent,
-          eyebrow: dgettext("emails_booking_requests", "Booking cancelled"),
-          stage_title: dgettext("emails_booking_requests", "Reschedule Request Expired"),
+          eyebrow: dgettext("emails_host", "Booking cancelled"),
+          stage_title: dgettext("emails_host", "Reschedule Request Expired"),
           stage_subtitle: summary(meeting)
         )
 
@@ -72,7 +74,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestExpired do
       |> MjmlEmail.put_reply_to(meeting.attendee_name, meeting.attendee_email)
       |> subject(
         dgettext(
-          "emails_booking_requests",
+          "emails_host",
           "Reschedule request expired, booking cancelled: %{name} - %{date}",
           name: meeting.attendee_name,
           date: Formatting.format_date_short(host_time, locale)
@@ -84,14 +86,14 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestExpired do
   end
 
   defp summary(meeting) do
-    dgettext("emails_booking_requests", "Your booking with %{name} has been cancelled.",
+    dgettext("emails_host", "Your booking with %{name} has been cancelled.",
       name: meeting.attendee_name
     )
   end
 
   defp explanation(meeting) do
     dgettext(
-      "emails_booking_requests",
+      "emails_host",
       "%{name} asked to move their confirmed booking to this time, and the request wasn't answered before its deadline. The previous time had already been given up for it, so the booking has been cancelled. %{name} has been told and can book a new time.",
       name: meeting.attendee_name
     )
@@ -105,7 +107,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestExpired do
       duration: meeting.duration,
       location: meeting.location,
       location_type: BookingRequestLocation.type(meeting),
-      meeting_type: meeting.meeting_type || dgettext("emails_booking_requests", "Meeting"),
+      meeting_type: meeting.meeting_type || dgettext("emails_host", "Meeting"),
       time_format: clock.time_format,
       audience: :host
     }
@@ -113,13 +115,13 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestExpired do
 
   defp text_body_for(meeting, details, locale) do
     """
-    #{dgettext("emails_booking_requests", "Reschedule Request Expired")}
+    #{dgettext("emails_host", "Reschedule Request Expired")}
 
     #{summary(meeting)}
 
-    #{dgettext("emails_booking_requests", "From:")} #{meeting.attendee_name} <#{meeting.attendee_email}>
+    #{dgettext("emails_host", "From:")} #{meeting.attendee_name} <#{meeting.attendee_email}>
 
-    #{dgettext("emails_booking_requests", "REQUESTED TIME:")}
+    #{dgettext("emails_host", "REQUESTED TIME:")}
     #{TextBodyHelper.format_meeting_details(details, locale)}
 
     #{explanation(meeting)}

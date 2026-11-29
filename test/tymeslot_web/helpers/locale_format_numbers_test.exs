@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormatNumbersTest do
       assert LocaleFormat.format_integer(1500, "fr") == "1#{@nbsp}500"
       assert LocaleFormat.format_integer(1500, "pl") == "1#{@nbsp}500"
       assert LocaleFormat.format_integer(1500, "es") == "1#{@nbsp}500"
+      assert LocaleFormat.format_integer(1500, "nl") == "1.500"
     end
 
     test "leaves values below a thousand ungrouped" do
@@ -43,7 +44,7 @@ defmodule TymeslotWeb.Helpers.LocaleFormatNumbersTest do
 
   describe "group_separator/1" do
     test "reports the same separator format_integer/2 applies" do
-      for locale <- ~w(en de it cs uk fr pl es) do
+      for locale <- ~w(en de it cs uk fr pl es nl) do
         separator = LocaleFormat.group_separator(locale)
         assert LocaleFormat.format_integer(1000, locale) == "1" <> separator <> "000"
       end
@@ -60,6 +61,11 @@ defmodule TymeslotWeb.Helpers.LocaleFormatNumbersTest do
       assert LocaleFormat.format_number(2080.0, "cs", 1) == "2#{@nbsp}080,0"
       assert LocaleFormat.format_number(2080.0, "pl", 1) == "2#{@nbsp}080,0"
       assert LocaleFormat.format_number(2080.0, "es", 1) == "2#{@nbsp}080,0"
+      assert LocaleFormat.format_number(2080.0, "nl", 1) == "2.080,0"
+    end
+
+    test "groups with a point and separates decimals with a comma in Dutch" do
+      assert LocaleFormat.format_number(1234.56, "nl", 2) == "1.234,56"
     end
 
     test "omits the decimal separator entirely for zero decimals" do

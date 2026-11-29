@@ -108,7 +108,8 @@ defmodule Tymeslot.Meetings.Recipient do
       company: participant.company,
       message: participant.message,
       timezone: participant.timezone,
-      locale: Locales.acceptable(participant.locale) || Locales.booking_default_locale(),
+      locale:
+        Locales.acceptable(participant.locale, :booking) || Locales.booking_default_locale(),
       custom_field_answers: participant.custom_field_answers || %{},
       participant_id: participant.id,
       management_token: participant.management_token,

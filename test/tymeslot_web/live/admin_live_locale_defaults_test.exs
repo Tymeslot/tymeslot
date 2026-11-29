@@ -7,6 +7,7 @@ defmodule TymeslotWeb.AdminLiveLocaleDefaultsTest do
   import Phoenix.LiveViewTest
   import Tymeslot.AdminPageHelpers
   import Tymeslot.AppSettingsEnvHelpers
+  import Tymeslot.LocaleTestHelpers
 
   alias Tymeslot.AppSettings
   alias Tymeslot.Locales
@@ -46,10 +47,12 @@ defmodule TymeslotWeb.AdminLiveLocaleDefaultsTest do
       assert html =~ "Dashboard fallback language"
       assert html =~ "Booking page fallback language"
 
-      # Every configured language is offered on both surfaces, plus the
-      # instance-default option: 2 surfaces x (6 languages + 1 default).
+      # Each surface offers its own tier, plus the instance-default option.
       buttons = Regex.scan(~r/phx-value-locale="[a-z]*"/, html)
-      assert length(buttons) == 2 * (length(Locales.supported_codes()) + 1)
+
+      assert length(buttons) ==
+               length(Locales.supported_codes(:admin)) + 1 +
+                 length(Locales.supported_codes(:booking)) + 1
 
       # Named by their endonyms, and the no-override option names the language
       # it actually resolves to rather than an abstract "instance default".
@@ -126,5 +129,36 @@ defmodule TymeslotWeb.AdminLiveLocaleDefaultsTest do
       assert html =~ "Choose one of the supported languages."
       assert %{booking_default_locale: nil} = AppSettings.get!()
     end
+  end
+
+  describe "with a booking-only locale" do
+    setup :with_booking_only_dutch
+
+    test "only the booking row offers it", %{conn: conn} do
+      {:ok, _lv, html} = live(conn, ~p"/admin/general")
+
+      assert locale_button?(html, "booking_default_locale", "nl")
+      refute locale_button?(html, "admin_default_locale", "nl")
+    end
+
+    test "it can be the booking fallback but not the dashboard's", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/admin/general")
+
+      html = render_click(lv, "set_locale", %{"key" => "admin_default_locale", "locale" => "nl"})
+      assert html =~ "Choose one of the supported languages."
+      assert %{admin_default_locale: nil} = AppSettings.get!()
+
+      render_click(lv, "set_locale", %{"key" => "booking_default_locale", "locale" => "nl"})
+      assert %{booking_default_locale: "nl"} = AppSettings.get!()
+      assert Locales.booking_default_locale() == "nl"
+    end
+  end
+
+  # Whether the row for `key` renders a button for `code`, attributes in any order.
+  defp locale_button?(html, key, code) do
+    ~r/<button\b[^>]*>/
+    |> Regex.scan(html)
+    |> List.flatten()
+    |> Enum.any?(&(&1 =~ ~s(phx-value-key="#{key}") and &1 =~ ~s(phx-value-locale="#{code}")))
   end
 end
