@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.LivePreview do
 
   alias Tymeslot.Scheduling.LinkAccessPolicy
   alias TymeslotWeb.Components.CoreComponents.Icons
-  alias TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers
+  alias TymeslotWeb.Live.Dashboard.EmbedSettings.SnippetLabel
 
   @doc """
   Renders the live preview section.
@@ -88,8 +88,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.LivePreview do
           data-locale={@embed_locale}
           data-initial-height={@initial_height}
           data-max-width={@max_width}
-          data-popup-label={Helpers.snippet_label("popup", %{locale: @embed_locale})}
-          data-link-label={Helpers.snippet_label("link", %{locale: @embed_locale})}
+          data-popup-label={SnippetLabel.label("popup", @embed_locale)}
+          data-link-label={SnippetLabel.label("link", @embed_locale)}
           data-popup-hint={dgettext("dashboard_embed", "Click to test the booking modal")}
           data-link-hint={
             dgettext(
