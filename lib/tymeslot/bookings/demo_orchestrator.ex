@@ -240,7 +240,7 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
   # for a real booking's title.
   defp demo_meeting_title(organizer, attendee_name) do
     RecipientLocale.with_user_locale(organizer, fn ->
-      dgettext("emails", "Meeting with %{name}", name: attendee_name)
+      dgettext("emails_host", "Meeting with %{name}", name: attendee_name)
     end)
   end
 

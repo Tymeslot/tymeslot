@@ -62,7 +62,7 @@ defmodule CredoChecks.GettextDomainBoundary do
         datetime booking_errors booking_payments
         emails emails_account emails_booking emails_booking_requests
         emails_booking_changes emails_booking_series
-        emails_integrations emails_payments emails_polls
+        emails_host emails_integrations emails_payments emails_polls
         auth auth_invitation auth_oauth account onboarding onboarding_wizard
         dashboard_common
         dashboard_home dashboard_meeting_types dashboard_meeting_form dashboard_meeting_lengths

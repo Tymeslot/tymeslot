@@ -794,3 +794,8 @@ msgstr "Správce pro vás vytvořil účet v aplikaci Tymeslot. Přijměte pozv�
 #, elixir-autogen, elixir-format
 msgid "Your Tymeslot account is ready. Accept the invitation to sign in."
 msgstr "Váš účet v aplikaci Tymeslot je připraven. Přijměte pozvání a přihlaste se."
+
+#: lib/tymeslot/emails/shared/sign_in_provider.ex
+#, elixir-autogen, elixir-format
+msgid "single sign-on"
+msgstr "jednotné přihlášení"

@@ -21,11 +21,6 @@ msgstr "Máte pozvánku od %{host} k výběru termínu pro %{title}. Váš hlas
 msgid "%{host} is waiting for your vote on %{title}."
 msgstr "%{host} čeká na váš hlas v anketě %{title}."
 
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "All votes in"
-msgstr "Všechny hlasy odevzdány"
-
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Cast Your Vote"
@@ -36,40 +31,10 @@ msgstr "Hlasovat"
 msgid "Cast your vote:"
 msgstr "Hlasovat:"
 
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Every participant has cast their vote on %{title}. Review the results and confirm the time that works best."
-msgstr "V anketě %{title} už hlasovali všichni účastníci. Projděte si výsledky a potvrďte nejvhodnější termín."
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Everyone has voted on \"%{title}\", pick a time"
-msgstr "V anketě „%{title}“ už hlasovali všichni – vyberte termín"
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Everyone has voted on %{title}"
-msgstr "V anketě %{title} už hlasovali všichni"
-
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Help %{host} lock in a time for %{title}."
 msgstr "Pomozte hostiteli %{host} vybrat termín pro %{title}."
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Pick a Time"
-msgstr "Vybrat termín"
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Pick a final time so everyone can put it in the diary."
-msgstr "Vyberte konečný termín, aby si ho všichni mohli zapsat do kalendáře."
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Pick a time:"
-msgstr "Vybrat termín:"
 
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
@@ -81,20 +46,10 @@ msgstr "Připomínka"
 msgid "Reminder: vote on \"%{title}\""
 msgstr "Připomínka: hlasujte v anketě „%{title}“"
 
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "The deadline for %{title} has passed. Review the results and confirm the time that works best."
-msgstr "Uzávěrka ankety %{title} vypršela. Projděte si výsledky a potvrďte nejvhodnější termín."
-
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Vote on %{title}"
 msgstr "Hlasovat v anketě %{title}"
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Voting closed"
-msgstr "Hlasování bylo ukončeno"
 
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #: lib/tymeslot/emails/templates/poll_invitation.ex
@@ -109,16 +64,6 @@ msgstr "Hlasování končí"
 #, elixir-autogen, elixir-format
 msgid "Voting closes:"
 msgstr "Hlasování končí:"
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Voting has closed on \"%{title}\", pick a time"
-msgstr "Hlasování v anketě „%{title}“ bylo ukončeno – vyberte termín"
-
-#: lib/tymeslot/emails/templates/poll_host_nudge.ex
-#, elixir-autogen, elixir-format
-msgid "Voting has closed on %{title}"
-msgstr "Hlasování v anketě %{title} bylo ukončeno"
 
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
@@ -248,67 +193,6 @@ msgstr "Vaše odpovědi v anketě %{title} se nyní počítají."
 #, elixir-autogen, elixir-format
 msgid "Your voting link"
 msgstr "Váš odkaz k hlasování"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "%{count} new response on %{title}"
-msgid_plural "%{count} new responses on %{title}"
-msgstr[0] "%{count} nová odpověď v anketě %{title}"
-msgstr[1] "%{count} nové odpovědi v anketě %{title}"
-msgstr[2] "%{count} nových odpovědí v anketě %{title}"
-
-#: lib/tymeslot/emails/shared/poll_standings.ex
-#, elixir-autogen, elixir-format
-msgid "%{count} person has voted so far."
-msgid_plural "%{count} people have voted so far."
-msgstr[0] "Zatím hlasovala %{count} osoba."
-msgstr[1] "Zatím hlasovaly %{count} osoby."
-msgstr[2] "Zatím hlasovalo %{count} osob."
-
-#: lib/tymeslot/emails/shared/poll_standings.ex
-#, elixir-autogen, elixir-format
-msgid "%{time}: %{yes} yes, %{if_need_be} if need be, %{no} no"
-msgstr "%{time}: Ano %{yes}, V nouzi %{if_need_be}, Ne %{no}"
-
-#: lib/tymeslot/emails/shared/poll_standings.ex
-#, elixir-autogen, elixir-format
-msgid "Current standings"
-msgstr "Aktuální stav"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "New responses"
-msgstr "Nové odpovědi"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "New responses on \"%{title}\""
-msgstr "Nové odpovědi v anketě „%{title}“"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "Responses from: %{names}"
-msgstr "Odpovědi od: %{names}"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "View Results"
-msgstr "Zobrazit výsledky"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "View the results:"
-msgstr "Zobrazit výsledky:"
-
-#: lib/tymeslot/emails/templates/poll_vote_digest.ex
-#, elixir-autogen, elixir-format
-msgid "You get these updates, at most one every 15 minutes, because they are on for this poll. You can turn them off when you edit the poll."
-msgstr "Tyto souhrny dostáváte nejvýše jednou za 15 minut, protože jsou pro tuto anketu zapnuté. Vypnout je můžete při úpravě ankety."
-
-#: lib/tymeslot/emails/shared/poll_standings.ex
-#, elixir-autogen, elixir-format
-msgid "most votes"
-msgstr "nejvíce hlasů"
 
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #, elixir-autogen, elixir-format

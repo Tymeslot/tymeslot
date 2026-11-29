@@ -794,3 +794,8 @@ msgstr "Un administrador ha creado una cuenta de Tymeslot para ti. Acepta la inv
 #, elixir-autogen, elixir-format
 msgid "Your Tymeslot account is ready. Accept the invitation to sign in."
 msgstr "Tu cuenta de Tymeslot está lista. Acepta la invitación para iniciar sesión."
+
+#: lib/tymeslot/emails/shared/sign_in_provider.ex
+#, elixir-autogen, elixir-format
+msgid "single sign-on"
+msgstr "inicio de sesión único"

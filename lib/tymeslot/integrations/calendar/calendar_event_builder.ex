@@ -209,7 +209,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
 
       attachments ->
         links = Enum.map_join(attachments, "\n", &"#{&1.filename}: #{&1.url}")
-        "\n\n" <> dgettext("emails", "Attachments:") <> "\n#{links}"
+        "\n\n" <> dgettext("emails_host", "Attachments:") <> "\n#{links}"
     end
   end
 
@@ -229,7 +229,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
         nil
 
       lines ->
-        "\n\n" <> dgettext("emails", "Additional details:") <> "\n" <> Enum.join(lines, "\n")
+        "\n\n" <> dgettext("emails_host", "Additional details:") <> "\n" <> Enum.join(lines, "\n")
     end
   end
 
@@ -241,7 +241,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
   # re-fetches the list, seat changes keep it current; this module never
   # loads it itself.
   defp attendee_identity_line(_meeting, attendees) when attendees != [] do
-    dgettext("emails", "Attendees (%{count}):", count: length(attendees)) <>
+    dgettext("emails_host", "Attendees (%{count}):", count: length(attendees)) <>
       "\n" <>
       Enum.map_join(attendees, "\n", &participant_line/1) <> "\n\n"
   end
@@ -254,7 +254,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
         name -> "#{name} <#{email}>"
       end
 
-    dgettext("emails", "Attendee: %{attendee}", attendee: identity) <> "\n\n"
+    dgettext("emails_host", "Attendee: %{attendee}", attendee: identity) <> "\n\n"
   end
 
   defp attendee_identity_line(_meeting, _attendees), do: nil
@@ -269,7 +269,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
     case Map.get(meeting, :organizer_note) do
       note when is_binary(note) and note != "" ->
         "\n\n" <>
-          dgettext("emails", "Message from %{name}:", name: meeting.organizer_name) <>
+          dgettext("emails_host", "Message from %{name}:", name: meeting.organizer_name) <>
           "\n#{note}"
 
       _none ->
@@ -280,14 +280,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
   defp attendee_message_section(meeting) do
     case meeting.attendee_message do
       nil -> nil
-      message -> "\n\n" <> dgettext("emails", "Message from attendee:") <> "\n#{message}"
+      message -> "\n\n" <> dgettext("emails_host", "Message from attendee:") <> "\n#{message}"
     end
   end
 
   defp video_meeting_section(meeting) do
     case meeting.meeting_url do
       nil -> nil
-      url -> "\n\n" <> dgettext("emails", "Video meeting:") <> " #{url}"
+      url -> "\n\n" <> dgettext("emails_host", "Video meeting:") <> " #{url}"
     end
   end
 end

@@ -228,7 +228,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Feedback do
     <div class={["card-glass", @class]} role="status" {@rest}>
       <div class="flex items-center justify-center py-12">
         <.spinner class="h-8 w-8 text-turquoise-600" aria-hidden="true" />
-        <span class="sr-only">{@label || dgettext("common", "Loading")}</span>
+        <span class="sr-only">{@label || dgettext("dashboard_common", "Loading")}</span>
       </div>
     </div>
     """
