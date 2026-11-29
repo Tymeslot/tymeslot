@@ -5,7 +5,8 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
   books in Dutch and is written to in Dutch while the organiser's copy stays
   in the host's language; the booking page's switcher offers it and an
   organiser who restricts the languages can leave it out; the guest's
-  verification page follows the booking's language; and nothing the host
+  verification page follows the booking's language, and a meeting guest's
+  reply page a Dutch browser's; and nothing the host
   uses as an interface (the dashboard, the account's interface language, the
   instance's interface default) offers or renders it.
 
@@ -28,6 +29,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
   import Tymeslot.AdminPageHelpers, only: [admin_conn: 1]
   import Tymeslot.AppSettingsEnvHelpers, only: [restore_app_settings_env: 1]
   import Tymeslot.DashboardTestHelpers, only: [setup_dashboard_user: 1]
+  import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
   alias Ecto.Changeset
@@ -36,6 +38,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Locales
+  alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
@@ -188,6 +191,22 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
 
       html = verify_view |> element("[data-testid='confirm-booking']") |> render_click()
       assert_shows(html, dutch("booking_manage", "Your booking is confirmed"))
+    end
+
+    # The reply link in the invitation carries no language, so the page
+    # follows the guest's browser, on the booking surface's locales.
+    test "a meeting guest's reply page renders Dutch", %{user: user} do
+      meeting = insert(:meeting, organizer_user_id: user.id, attendee_locale: "nl")
+      {:ok, [guest]} = Guests.create_for_meeting(meeting.id, ["joost@example.com"])
+
+      html =
+        build_conn()
+        |> put_req_header("accept-language", "nl")
+        |> get(~p"/guest/#{guest.rsvp_token}/accept")
+        |> html_response(200)
+
+      assert html =~ ~s(<html lang="nl")
+      assert_shows(html, dutch("booking_manage", "You're about to accept"))
     end
 
     test "the booking page's language switcher offers Dutch", %{conn: conn, profile: profile} do
