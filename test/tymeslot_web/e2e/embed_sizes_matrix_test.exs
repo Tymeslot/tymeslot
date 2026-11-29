@@ -8,7 +8,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
     - Phase 3 (no Tailwind width caps inside scheduling components)
 
   Container queries fire on the booker's own card root regardless of whether
-  the page is in an iframe — so resizing the browser viewport exercises the
+  the page is in an iframe, so resizing the browser viewport exercises the
   same layout code that embedded contexts hit, without the complexity of
   setting up `?embed=1` (signed token, allowed domains, parent-origin handshake).
 
@@ -36,23 +36,23 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
   @widths [320, 480, 640, 860, 1280]
   @height 800
 
-  # Short viewports where the schedule step used to overflow its card and overlap
-  # the action buttons. Includes the common laptop-height band (~660-820px inner
-  # height: 1366x768 / 1536x864 screens, dragged-short windows) and extreme
-  # landscape. Quill now bounds its schedule card to the viewport and scrolls the
+  # Short viewports, where an unbounded schedule step would overflow its card and
+  # overlap the action buttons. Includes the common laptop-height band (~660-820px
+  # inner height: 1366x768 / 1536x864 screens, dragged-short windows) and extreme
+  # landscape. Quill bounds its schedule card to the viewport and scrolls the
   # calendar internally, so the Back/Next actions stay on-screen at all of these.
   @short_sizes [{1280, 360}, {1024, 400}, {812, 375}, {1280, 700}, {1440, 820}, {1366, 660}]
 
-  feature "overview step fits without horizontal overflow at every matrix size",
-          %{session: session} do
+  test "overview step fits without horizontal overflow at every matrix size",
+       %{conn: conn} do
     {profile, _slug} = create_user_with_meeting_type()
 
-    Enum.reduce(@widths, session, fn width, acc ->
+    Enum.reduce(@widths, conn, fn width, acc ->
       acc
       |> resize_window(width, @height)
       |> visit("/#{profile.username}")
       |> wait_for_live()
-      |> assert_has(css(".overview-content-area"))
+      |> assert_has(".overview-content-area")
       |> assert_no_horizontal_overflow("overview width=#{width}px")
     end)
   end
@@ -60,11 +60,11 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
   # Twenty walks (every shipped theme at every width), each waiting for the
   # schedule's day, time or slot to show: past ExUnit's default minute.
   @tag timeout: 180_000
-  feature "overview + schedule fit without horizontal overflow in every theme",
-          %{session: session} do
+  test "overview + schedule fit without horizontal overflow in every theme",
+       %{conn: conn} do
     {profile, _slug} = create_user_with_meeting_type()
 
-    for theme <- ThemeTestMatrix.all(), width <- @widths, reduce: session do
+    for theme <- ThemeTestMatrix.all(), width <- @widths, reduce: conn do
       acc ->
         acc
         |> resize_window(width, @height)
@@ -76,32 +76,32 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
     end
   end
 
-  feature "length step fits without horizontal overflow in every theme",
-          %{session: session} do
+  test "length step fits without horizontal overflow in every theme",
+       %{conn: conn} do
     # A type offering several lengths asks for one between the overview and
     # the schedule, a step with a layout of its own.
     # The onboarded organiser has types of their own, so the one with several
     # lengths is picked by its slug rather than as the first card.
     {profile, slug} = create_user_with_several_lengths()
 
-    for theme <- ThemeTestMatrix.all(), width <- @widths, reduce: session do
+    for theme <- ThemeTestMatrix.all(), width <- @widths, reduce: conn do
       acc ->
         acc
         |> resize_window(width, @height)
         |> visit("/#{profile.username}?theme=#{theme.id}")
         |> wait_for_live()
         |> pick_first("[data-testid='duration-option'][data-duration='#{slug}']")
-        |> assert_has(css("[data-testid='length-step']"))
-        |> assert_has(css("[data-testid='length-option']", count: 3))
+        |> assert_has("[data-testid='length-step']")
+        |> assert_has("[data-testid='length-option']", count: 3)
         |> assert_no_horizontal_overflow("#{theme.name} length width=#{width}px")
     end
   end
 
-  feature "length step keeps its actions reachable on wide-short viewports (every theme)",
-          %{session: session} do
+  test "length step keeps its actions reachable on wide-short viewports (every theme)",
+       %{conn: conn} do
     {profile, slug} = create_user_with_several_lengths()
 
-    for theme <- ThemeTestMatrix.all(), {width, height} <- @short_sizes, reduce: session do
+    for theme <- ThemeTestMatrix.all(), {width, height} <- @short_sizes, reduce: conn do
       acc ->
         context = "#{theme.name} length #{width}x#{height}"
 
@@ -109,7 +109,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
         |> resize_window(width, height)
         |> visit("/#{profile.username}/#{slug}?theme=#{theme.id}")
         |> wait_for_live()
-        |> assert_has(css("[data-testid='length-step']"))
+        |> assert_has("[data-testid='length-step']")
         |> assert_no_horizontal_overflow(context)
         |> then(fn acc ->
           # Paper and Folio have no Next: a length is the way on.
@@ -122,15 +122,15 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
     end
   end
 
-  feature "overview stays operable with introductory text at its length caps (every theme)",
-          %{session: session} do
+  test "overview stays operable with introductory text at its length caps (every theme)",
+       %{conn: conn} do
     # An organiser may fill the heading and both welcome lines to the character
     # limit the changeset allows. The caps were chosen so that the tallest legal
     # introduction still leaves the primary action reachable on the shortest
     # viewport the booker supports; this is what holds them to that.
     {profile, _slug} = create_user_with_max_length_booking_text()
 
-    for theme <- ThemeTestMatrix.all(), {width, height} <- @short_sizes, reduce: session do
+    for theme <- ThemeTestMatrix.all(), {width, height} <- @short_sizes, reduce: conn do
       acc ->
         context = "#{theme.name} overview max text #{width}x#{height}"
 
@@ -143,8 +143,8 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
     end
   end
 
-  feature "schedule actions never overlap the calendar on wide-short viewports (classic journeys)",
-          %{session: session} do
+  test "schedule actions never overlap the calendar on wide-short viewports (classic journeys)",
+       %{conn: conn} do
     {profile, slug} = create_user_with_meeting_type()
 
     # The schedule step with its own actions row and Next is the classic
@@ -153,7 +153,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
     themes = Enum.filter(ThemeTestMatrix.all(), &(&1.journey == :classic))
     assert themes != []
 
-    for theme <- themes, {width, height} <- @short_sizes, reduce: session do
+    for theme <- themes, {width, height} <- @short_sizes, reduce: conn do
       acc ->
         context = "#{theme.name} schedule #{width}x#{height}"
 
@@ -161,7 +161,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
         |> resize_window(width, height)
         |> visit("/#{profile.username}/#{slug}?theme=#{theme.id}")
         |> wait_for_live()
-        |> assert_has(css("[data-testid='schedule-actions']"))
+        |> assert_has("[data-testid='schedule-actions']")
         |> assert_no_horizontal_overflow(context)
         |> assert_no_actions_calendar_overlap(context)
         |> assert_cta_reachable(context)
@@ -171,8 +171,8 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
   # A walk per theme with a journey of its own (Paper, Folio) at every short
   # size, each to the details: past ExUnit's default minute.
   @tag timeout: 180_000
-  feature "a theme with a journey of its own keeps its slot and submit reachable on short viewports",
-          %{session: session} do
+  test "a theme with a journey of its own keeps its slot and submit reachable on short viewports",
+       %{conn: conn} do
     # Paper opens the details below the picker, and Folio below the calendar
     # on its continuous page, so there is no schedule actions row or Next to
     # measure: the first time on offer, and after picking it the details'
@@ -181,7 +181,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
     themes = Enum.reject(ThemeTestMatrix.all(), &(&1.journey == :classic))
     assert themes != []
 
-    for theme <- themes, {width, height} <- @short_sizes, reduce: session do
+    for theme <- themes, {width, height} <- @short_sizes, reduce: conn do
       acc ->
         context = "#{theme.name} journey #{width}x#{height}"
 
@@ -189,20 +189,20 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
         |> resize_window(width, height)
         |> visit("/#{profile.username}/#{slug}?theme=#{theme.id}")
         |> wait_for_live()
-        |> assert_has(css("[data-fact='slot'], [data-fact='date']", minimum: 1))
+        |> assert_has("[data-fact='slot'], [data-fact='date']")
         |> assert_no_horizontal_overflow(context)
-        |> click_first_free_date()
-        |> assert_has(css("[data-fact='slot'], [data-fact='time']", minimum: 1))
+        |> choose_first_free_date()
+        |> assert_has("[data-fact='slot'], [data-fact='time']")
         |> assert_reachable("[data-fact='slot'], [data-fact='time']", "first time at #{context}")
         |> pick_first_free_slot()
-        |> assert_has(css("[data-testid='submit-booking']"))
+        |> assert_has("[data-testid='submit-booking']")
         |> assert_reachable("[data-testid='submit-booking']", "submit at #{context}")
         |> assert_no_horizontal_overflow("details at #{context}")
     end
   end
 
-  feature "schedule pins the actions row inside the viewport at short heights (app-shell themes)",
-          %{session: session} do
+  test "schedule pins the actions row inside the viewport at short heights (app-shell themes)",
+       %{conn: conn} do
     # A viewport-locked schedule step (app shell): the calendar's internal
     # scroll is the single scroll region, and the header + actions are pinned.
     # So at every short height, down to extreme landscape, the actions row
@@ -211,7 +211,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
     themes = Enum.filter(ThemeTestMatrix.all(), & &1.pins_schedule_actions)
     assert themes != []
 
-    for theme <- themes, {width, height} <- @short_sizes, reduce: session do
+    for theme <- themes, {width, height} <- @short_sizes, reduce: conn do
       acc ->
         context = "#{theme.name} schedule #{width}x#{height}"
 
@@ -219,14 +219,14 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
         |> resize_window(width, height)
         |> visit("/#{profile.username}/#{slug}?theme=#{theme.id}")
         |> wait_for_live()
-        |> assert_has(css("[data-testid='schedule-actions']"))
+        |> assert_has("[data-testid='schedule-actions']")
         |> assert_actions_within_viewport(context)
         |> assert_no_vertical_page_scroll(context)
     end
   end
 
-  feature "embedded schedule flows to its natural height instead of the viewport's (every theme)",
-          %{session: session} do
+  test "embedded schedule flows to its natural height instead of the viewport's (every theme)",
+       %{conn: conn} do
     # In an embed the viewport is the iframe, which iframe_embed.js sizes from
     # the content. A schedule step locked to the viewport would measure the
     # previous step's height and keep it, hiding the slots in a squeezed inner
@@ -235,7 +235,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
     # iframe still at the overview's height.
     {profile, _slug} = create_user_with_meeting_type()
 
-    for theme <- ThemeTestMatrix.all(), width <- [480, 1280], reduce: session do
+    for theme <- ThemeTestMatrix.all(), width <- [480, 1280], reduce: conn do
       acc ->
         context = "#{theme.name} embedded schedule #{width}x463"
 
@@ -246,19 +246,19 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
         |> mark_embedded()
         |> advance_to_schedule()
         |> pick_first_visible_day()
-        |> assert_has(css("[data-testid='time-slot']", minimum: 1))
+        |> assert_has("[data-testid='time-slot']")
         |> assert_no_inner_scroll_region(context, except: wide_paper_times(theme, width))
     end
   end
 
-  feature "a fixed-date type's dates scroll with the calendar at short heights (every theme)",
-          %{session: session} do
+  test "a fixed-date type's dates scroll with the calendar at short heights (every theme)",
+       %{conn: conn} do
     # The list of dates sits above the calendar. Were the calendar the only
     # scroll region, a long list would keep its height and squeeze the
     # calendar to nothing between the header and the actions.
     {profile, slug} = create_user_with_fixed_date_sessions(8)
 
-    for theme <- ThemeTestMatrix.all(), {width, height} <- @short_sizes, reduce: session do
+    for theme <- ThemeTestMatrix.all(), {width, height} <- @short_sizes, reduce: conn do
       acc ->
         context = "#{theme.name} fixed-date schedule #{width}x#{height}"
 
@@ -266,7 +266,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
         |> resize_window(width, height)
         |> visit("/#{profile.username}/#{slug}?theme=#{theme.id}")
         |> wait_for_live()
-        |> assert_has(css("[data-testid='session-list']"))
+        |> assert_has("[data-testid='session-list']")
         |> assert_no_horizontal_overflow(context)
         |> assert_calendar_scrolls_with_session_list(context)
         |> then(fn acc ->
@@ -274,7 +274,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
           # so there is no actions row to reach, and every date must be.
           if theme.journey == :classic do
             acc
-            |> assert_has(css("[data-testid='schedule-actions']"))
+            |> assert_has("[data-testid='schedule-actions']")
             |> assert_cta_reachable(context)
           else
             assert_reachable(acc, "[data-testid='session-entry']", "last date at #{context}",
@@ -294,8 +294,8 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
     end
   end
 
-  feature "branding banner stays within the viewport when the page content fits",
-          %{session: session} do
+  test "branding banner stays within the viewport when the page content fits",
+       %{conn: conn} do
     # Inject a stand-in for the SaaS branding banner via the theme-extensions
     # bridge (Core can't load the SaaS branding CSS). The banner sits in the
     # theme grid's footer row; without the `:has(.branding-footer)` rule the
@@ -310,47 +310,56 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
 
     {profile, slug} = create_user_with_meeting_type()
 
-    # A viewport tall enough that the schedule comfortably fits — so the banner
+    # A viewport tall enough that the schedule comfortably fits, so the banner
     # only overflows if the `content-area` centering padding double-counts (the
     # bug). Below ~900px the schedule itself fills the viewport and the banner
     # legitimately sits below the fold, which wouldn't isolate the padding bug.
-    session
+    conn
     |> resize_window(1280, 1100)
     |> visit("/#{profile.username}/#{slug}")
     |> wait_for_live()
-    |> assert_has(css(".branding-footer"))
+    |> assert_has(".branding-footer")
     |> assert_no_horizontal_overflow("quill schedule with branding banner")
     |> assert_branding_footer_within_viewport("quill schedule with banner")
   end
 
-  feature "custom-questions yes/no tiles render at 320px without overflow",
-          %{session: session} do
+  test "custom-questions yes/no tiles render at 320px without overflow",
+       %{conn: conn} do
     {profile, slug} = create_user_with_yes_no_question()
 
-    session
+    conn
     |> resize_window(640, @height)
     |> visit("/#{profile.username}/#{slug}")
     |> wait_for_live()
     |> pick_first_slot()
-    |> assert_has(css(".custom-question-yes-no"))
+    |> assert_has(".custom-question-yes-no")
     |> resize_window(320, @height)
-    |> assert_has(css(".custom-question-yes-no-tile.is-yes"))
-    |> assert_has(css(".custom-question-yes-no-tile.is-no"))
+    |> assert_has(".custom-question-yes-no-tile.is-yes")
+    |> assert_has(".custom-question-yes-no-tile.is-no")
     |> assert_no_horizontal_overflow("custom-questions yes/no width=320px")
   end
 
-  feature "booking form name+email stack vertically at 320px", %{session: session} do
+  test "booking form name+email stack vertically at 320px", %{conn: conn} do
     {profile, slug} = create_user_with_meeting_type()
 
-    session
+    conn
     |> resize_window(640, @height)
     |> visit("/#{profile.username}/#{slug}")
     |> wait_for_live()
     |> pick_first_slot()
-    |> assert_has(css("[data-testid='booking-form']"))
+    |> assert_has("[data-testid='booking-form']")
     |> resize_window(320, @height)
     |> assert_no_horizontal_overflow("booking form width=320px")
     |> assert_name_email_stacked("booking form width=320px")
+  end
+
+  # Clicks the first day on offer and waits for the server to take the click.
+  # Until then the times on screen may be the landed day's, which the reply
+  # swaps for the loading notice before the chosen day's times arrive.
+  defp choose_first_free_date(conn) do
+    conn
+    |> click_first_free_date()
+    |> refute_has(".phx-click-loading")
   end
 
   # ── Setup helpers ──────────────────────────────────────────────────────

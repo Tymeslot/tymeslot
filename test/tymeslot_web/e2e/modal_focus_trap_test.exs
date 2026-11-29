@@ -34,83 +34,78 @@ defmodule TymeslotWeb.E2E.ModalFocusTrapTest do
   # controls in the location form, so a way out would be met on the way.
   @tab_presses 10
 
-  feature "the location form keeps Tab inside it and hands the focus back on Escape",
-          %{session: session} do
-    {session, _user} = log_in_via_browser(session)
+  test "the location form keeps Tab inside it and hands the focus back on Escape",
+       %{conn: conn} do
+    {conn, _user} = log_in_via_browser(conn)
 
-    session =
-      session
+    conn =
+      conn
       |> visit("/dashboard/locations")
       |> wait_for_live()
-      |> click(css(@add_venue))
-      |> assert_has(css(@venue_modal))
+      |> click(@add_venue)
+      |> assert_has(@venue_modal)
       # The form opens ready to type its name, the field it marks AutoFocus.
-      |> assert_has(css("#{@venue_name}:focus"))
+      |> assert_has("#{@venue_name}:focus")
       # Back from the first stop, the close button, lands on the last, Save.
       |> shift_tab_to(@venue_close)
-      |> shift_tab()
-      |> assert_has(css("#{@venue_save}:focus"))
+      |> press_key("Shift+Tab")
+      |> assert_has("#{@venue_save}:focus")
       # And on from the last lands on the first.
-      |> send_keys([:tab])
-      |> assert_has(css("#{@venue_close}:focus"))
+      |> press_key("Tab")
+      |> assert_has("#{@venue_close}:focus")
 
     # However far the organiser tabs, the focus stays in the dialog.
-    session =
-      Enum.reduce(1..@tab_presses, session, fn _press, session ->
-        session
-        |> send_keys([:tab])
-        |> assert_has(css("#{@venue_modal} :focus"))
+    conn =
+      Enum.reduce(1..@tab_presses, conn, fn _press, conn ->
+        conn
+        |> press_key("Tab")
+        |> assert_has("#{@venue_modal} :focus")
       end)
 
-    session
-    |> send_keys([:escape])
-    |> assert_has(css(@venue_modal, count: 0, visible: :any))
-    |> assert_has(css("#{@add_venue}:focus"))
+    conn
+    |> press_key("Escape")
+    |> refute_attached(@venue_modal)
+    |> assert_has("#{@add_venue}:focus")
   end
 
-  feature "the time-off form, shown and hidden in place, takes and returns the focus",
-          %{session: session} do
-    {session, _user} = log_in_via_browser(session)
+  test "the time-off form, shown and hidden in place, takes and returns the focus",
+       %{conn: conn} do
+    {conn, _user} = log_in_via_browser(conn)
 
-    session
+    conn
     |> visit("/dashboard/availability")
     |> wait_for_live()
-    |> assert_has(css("#{@time_off_modal}[style*='display: none']", visible: :any))
-    |> click(css(@add_time_off))
-    |> assert_has(css("#{@time_off_modal}[style*='display: flex']"))
-    |> assert_has(css("#{@time_off_modal} :focus"))
-    |> send_keys([:escape])
-    |> assert_has(css("#{@time_off_modal}[style*='display: none']", visible: :any))
-    |> assert_has(css("#{@add_time_off}:focus"))
+    |> assert_attached("#{@time_off_modal}[style*='display: none']")
+    |> click(@add_time_off)
+    |> assert_has("#{@time_off_modal}[style*='display: flex']")
+    |> assert_has("#{@time_off_modal} :focus")
+    |> press_key("Escape")
+    |> assert_attached("#{@time_off_modal}[style*='display: none']")
+    |> assert_has("#{@add_time_off}:focus")
   end
 
   # Presses Shift+Tab until `selector` holds the focus, checking on the way
-  # that the focus never leaves the open modal. Read at once rather than with
-  # `has?/2`, which waits out Wallaby's whole timeout before saying no.
-  defp shift_tab_to(session, selector, tries \\ 10) do
+  # that the focus never leaves the open modal. Read at once rather than
+  # waited for, since a miss is an answer here.
+  defp shift_tab_to(conn, selector, tries \\ 10) do
     focused? =
       evaluate_script(
-        session,
+        conn,
         "return document.activeElement === document.querySelector(#{Jason.encode!(selector)})"
       )
 
     cond do
       focused? ->
-        session
+        conn
 
       tries == 0 ->
         flunk("Shift+Tab never reached #{selector}")
 
       true ->
-        session
-        |> shift_tab()
-        |> assert_has(css("#{@venue_modal} :focus"))
+        conn
+        |> press_key("Shift+Tab")
+        |> assert_has("#{@venue_modal} :focus")
         |> shift_tab_to(selector, tries - 1)
     end
   end
-
-  # The driver treats a modifier as a toggle that outlives the call, so Shift
-  # is pressed again after the Tab to let it go; otherwise the next keys
-  # would be sent shifted, and the next Shift+Tab would be a plain Tab.
-  defp shift_tab(session), do: send_keys(session, [:shift, :tab, :shift])
 end

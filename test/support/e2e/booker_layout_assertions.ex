@@ -2,17 +2,19 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
   @moduledoc """
   Layout assertions on a booking page in a real browser, for the embed and
   short-viewport layout tests. Each measures the page with a script and returns
-  the session, so it pipes; `context` names the theme, step and size, and is
+  the browser session, so it pipes; `context` names the theme, step and size, and is
   quoted in the failure message.
   """
 
   import ExUnit.Assertions
   import TymeslotWeb.E2EHelpers, only: [evaluate_script: 2]
 
-  # Sub-pixel rounding in the WebDriver bridge can show a measurement one px
-  # over the viewport even when the element fits. `E2EHelpers` carries its own
-  # copy for `assert_no_horizontal_overflow/2`: the tolerance is a property of
-  # the bridge, not of either module.
+  alias PhoenixTest.Playwright
+
+  # Sub-pixel layout can put a measurement a fraction of a pixel over the
+  # viewport even when the element fits. `E2EHelpers` carries its own copy for
+  # `assert_no_horizontal_overflow/2`: the tolerance is a property of the
+  # browser's layout, not of either module.
   @overflow_tolerance 1
 
   @doc """
@@ -26,10 +28,10 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
   the booker came via the overview, but the row it lives in is what has to stay
   pinned, and both buttons share its vertical extent.
   """
-  @spec assert_actions_within_viewport(Wallaby.Session.t(), String.t()) :: Wallaby.Session.t()
-  def assert_actions_within_viewport(session, context) do
+  @spec assert_actions_within_viewport(Playwright.t(), String.t()) :: Playwright.t()
+  def assert_actions_within_viewport(conn, context) do
     value =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       const actions = document.querySelector("[data-testid='schedule-actions']");
       if (!actions) return null;
       const a = actions.getBoundingClientRect();
@@ -44,21 +46,21 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
              "(top=#{top}, bottom=#{bottom}, viewport=#{inner_h}): the bounded " <>
              "schedule card should keep it pinned on-screen."
 
-    session
+    conn
   end
 
   @doc """
-  The document is no taller than the viewport (a couple of px of WebDriver
+  The document is no taller than the viewport (a couple of px of layout
   rounding tolerated).
 
   Regression guard for the "double overflow": a viewport-locked schedule step
   must scroll only inside the calendar, never the page on top of it.
   """
-  @spec assert_no_vertical_page_scroll(Wallaby.Session.t(), String.t()) :: Wallaby.Session.t()
-  def assert_no_vertical_page_scroll(session, context) do
+  @spec assert_no_vertical_page_scroll(Playwright.t(), String.t()) :: Playwright.t()
+  def assert_no_vertical_page_scroll(conn, context) do
     [scroll_height, inner_height] =
       evaluate_script(
-        session,
+        conn,
         "return [document.documentElement.scrollHeight, window.innerHeight];"
       )
 
@@ -71,7 +73,7 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
            the calendar.
            """
 
-    session
+    conn
   end
 
   @doc """
@@ -83,12 +85,12 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
   `:except` names, as a CSS selector, a region a theme scrolls on purpose
   (Paper's three-column times, capped at the calendar's height).
   """
-  @spec assert_no_inner_scroll_region(Wallaby.Session.t(), String.t(), keyword()) ::
-          Wallaby.Session.t()
-  def assert_no_inner_scroll_region(session, context, opts \\ []) do
+  @spec assert_no_inner_scroll_region(Playwright.t(), String.t(), keyword()) ::
+          Playwright.t()
+  def assert_no_inner_scroll_region(conn, context, opts \\ []) do
     scrolling =
       evaluate_script(
-        session,
+        conn,
         """
         const except = #{Jason.encode!(Keyword.get(opts, :except))};
         return [...document.querySelectorAll("[data-booker-root] *")]
@@ -107,7 +109,7 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
              "iframe: #{Enum.join(scrolling, "; ")}. The schedule step must not " <>
              "lock to the viewport in an embed."
 
-    session
+    conn
   end
 
   @doc """
@@ -115,11 +117,11 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
   scroll region of its own while it overflows: whatever scrolls it (an element
   of the card, or the page) scrolls the list too.
   """
-  @spec assert_calendar_scrolls_with_session_list(Wallaby.Session.t(), String.t()) ::
-          Wallaby.Session.t()
-  def assert_calendar_scrolls_with_session_list(session, context) do
+  @spec assert_calendar_scrolls_with_session_list(Playwright.t(), String.t()) ::
+          Playwright.t()
+  def assert_calendar_scrolls_with_session_list(conn, context) do
     value =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       // A week strip's day where the month grid is hidden (Quill, short).
       const day = [...document.querySelectorAll("[data-testid='calendar-day'], .week-day-cell")]
         .find((el) => el.offsetParent !== null);
@@ -142,7 +144,7 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
              "(scroll region: #{inspect(value)}), so the list squeezes it; the " <>
              "dates and the calendar should scroll together."
 
-    session
+    conn
   end
 
   @doc """
@@ -153,11 +155,11 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
   row stands in for the calendar's first day: it sits at the top of the picker,
   as that day does, and is there before the week's times load.
   """
-  @spec assert_no_actions_calendar_overlap(Wallaby.Session.t(), String.t()) ::
-          Wallaby.Session.t()
-  def assert_no_actions_calendar_overlap(session, context) do
+  @spec assert_no_actions_calendar_overlap(Playwright.t(), String.t()) ::
+          Playwright.t()
+  def assert_no_actions_calendar_overlap(conn, context) do
     overlap =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       const actions = document.querySelector("[data-testid='schedule-actions']");
       const day = document.querySelector("[data-testid='calendar-day'], .week-grid__nav");
       if (!actions || !day) return "missing";
@@ -175,7 +177,7 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
              "schedule card is clipping/overflowing instead of growing to its " <>
              "natural height."
 
-    session
+    conn
   end
 
   @doc """
@@ -185,10 +187,10 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
   the actions row's Next. Whichever of the two the page renders is the one
   measured.
   """
-  @spec assert_cta_reachable(Wallaby.Session.t(), String.t()) :: Wallaby.Session.t()
-  def assert_cta_reachable(session, context) do
+  @spec assert_cta_reachable(Playwright.t(), String.t()) :: Playwright.t()
+  def assert_cta_reachable(conn, context) do
     value =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       const cta = document.querySelector("[data-testid='next-step']") || document.querySelector("[data-fact='meeting_type']");
       if (!cta) return null;
       const r = cta.getBoundingClientRect();
@@ -206,7 +208,7 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
            "primary action at #{context} sits below the document scroll height " <>
              "(#{cta_doc_bottom}px > #{scroll_height}px): it is clipped and unreachable."
 
-    session
+    conn
   end
 
   @doc """
@@ -214,13 +216,13 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
   inside the scrollable page (its document bottom within the scroll height),
   not clipped beyond it. The last of a list is the one a short frame cuts off.
   """
-  @spec assert_reachable(Wallaby.Session.t(), String.t(), String.t(), keyword()) ::
-          Wallaby.Session.t()
-  def assert_reachable(session, selector, context, opts \\ []) do
+  @spec assert_reachable(Playwright.t(), String.t(), String.t(), keyword()) ::
+          Playwright.t()
+  def assert_reachable(conn, selector, context, opts \\ []) do
     pick = if Keyword.get(opts, :last, false), do: "all[all.length - 1]", else: "all[0]"
 
     value =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       const all = document.querySelectorAll(#{Jason.encode!(selector)});
       const el = #{pick};
       if (!el) return null;
@@ -237,7 +239,7 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
            "#{context} sits below the document scroll height " <>
              "(#{doc_bottom}px > #{scroll_height}px): it is clipped and unreachable."
 
-    session
+    conn
   end
 
   @doc """
@@ -245,11 +247,11 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
   inside the viewport, not pushed past 100vh by the content area's centering
   padding.
   """
-  @spec assert_branding_footer_within_viewport(Wallaby.Session.t(), String.t()) ::
-          Wallaby.Session.t()
-  def assert_branding_footer_within_viewport(session, context) do
+  @spec assert_branding_footer_within_viewport(Playwright.t(), String.t()) ::
+          Playwright.t()
+  def assert_branding_footer_within_viewport(conn, context) do
     value =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       const f = document.querySelector('.branding-footer');
       if (!f) return null;
       return [Math.round(f.getBoundingClientRect().bottom), window.innerHeight];
@@ -263,16 +265,16 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
              "#{foot_bottom}px > viewport #{inner_h}px. Content fits, so the banner " <>
              "must share the viewport (see the :has(.branding-footer) rule)."
 
-    session
+    conn
   end
 
   @doc """
   The booking form's name and email fields sit one above the other.
   """
-  @spec assert_name_email_stacked(Wallaby.Session.t(), String.t()) :: Wallaby.Session.t()
-  def assert_name_email_stacked(session, context) do
+  @spec assert_name_email_stacked(Playwright.t(), String.t()) :: Playwright.t()
+  def assert_name_email_stacked(conn, context) do
     positions =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       const name = document.querySelector("input[name='booking[name]']");
       const email = document.querySelector("input[name='booking[email]']");
       if (!name || !email) return null;
@@ -287,7 +289,7 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
              "(name_top=#{name_top}, email_top=#{email_top}). " <>
              "`.booking-inline-fields` should collapse to one column."
 
-    session
+    conn
   end
 
   @doc """
@@ -295,10 +297,10 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
   than the entry. The ticket body clips its overflow, so a squeezed entry
   loses its label silently.
   """
-  @spec assert_location_entry_unclipped(Wallaby.Session.t(), String.t()) :: Wallaby.Session.t()
-  def assert_location_entry_unclipped(session, context) do
+  @spec assert_location_entry_unclipped(Playwright.t(), String.t()) :: Playwright.t()
+  def assert_location_entry_unclipped(conn, context) do
     widths =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       const row = document.querySelector("[data-testid='confirmation-location']");
       if (!row) return null;
       return [row.scrollWidth, row.clientWidth];
@@ -312,6 +314,6 @@ defmodule TymeslotWeb.E2E.BookerLayoutAssertions do
              "#{client_w}px entry, so the ticket body clips it. The arranged-note " <>
              "row needs a flex basis that wraps it onto its own line."
 
-    session
+    conn
   end
 end

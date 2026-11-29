@@ -1,22 +1,40 @@
 defmodule TymeslotWeb.BrowserCase do
   @moduledoc """
-  Test case for Wallaby-based E2E browser tests.
+  Test case for E2E browser tests, driven by Playwright through
+  `PhoenixTest.Playwright`.
 
-  Wraps `Wallaby.Feature` with project-specific setup: sandbox sharing,
-  global Mox configuration, stateful component reset, and factory imports.
+  Wraps `PhoenixTest.Playwright.Case` with project-specific setup: global Mox
+  configuration, stateful component reset, factory imports, and a guard that
+  fails the test on any uncaught exception or `console.error` in the page.
 
-  Tests use the `feature` macro (from `Wallaby.Feature`) instead of `test`.
-  The macro manages browser session lifecycle and injects `%{session: session}`.
+  The case checks out the Ecto sandbox itself and passes its metadata to the
+  browser in the user agent, so `Phoenix.Ecto.SQL.Sandbox` in the endpoint
+  routes the browser's requests to the test's connection. Tests receive the
+  browser session as `conn` (a Playwright session, not a `Plug.Conn`) and use
+  the `PhoenixTest` API on it.
+
+  Per-test browser context options go in a tag, as Playwright takes them when
+  it creates the context:
+
+      @tag browser_context_opts: [timezone_id: "Asia/Kolkata"]
+      @tag browser_context_opts: [permissions: ["clipboard-read"]]
+
+  `@tag expected_page_errors: [...]` names the errors a test's page logs on
+  purpose (see `TymeslotWeb.E2E.PageErrors`).
+
+  `@tag trace: :open` records a Playwright trace and opens it in the trace
+  viewer, and `@tag screenshot: true` saves a screenshot when the test ends.
 
   ## Usage
 
-      use TymeslotWeb.BrowserCase
+      use TymeslotWeb.BrowserCase, async: false
       @moduletag :e2e
 
-      feature "user can log in", %{session: session} do
-        session
+      test "user can log in", %{conn: conn} do
+        conn
         |> visit("/auth/login")
-        |> fill_in(Query.text_field("email"), with: "user@example.com")
+        |> wait_for_live()
+        |> fill_in("Email", with: "user@example.com")
         ...
       end
   """
@@ -25,38 +43,29 @@ defmodule TymeslotWeb.BrowserCase do
 
   alias Tymeslot.DataCase
   alias Tymeslot.TestMocks
+  alias TymeslotWeb.E2E.PageErrors
+  alias TymeslotWeb.E2EHelpers
 
   import Tymeslot.ConfigTestHelpers
 
   using do
     quote do
-      use Wallaby.Feature
+      use PhoenixTest.Playwright.Case
 
       import Tymeslot.Factory
       import TymeslotWeb.E2EHelpers
-      import TymeslotWeb.E2E.Viewport, only: [fit_session: 1, resize_window: 3]
-      import Wallaby.Browser, except: [resize_window: 3]
-      import Wallaby.Query
-
-      # Sizes are viewport sizes; see `TymeslotWeb.E2E.Viewport`. This runs
-      # after `Wallaby.Feature`'s setup, which starts the sessions.
-      setup context do
-        fit_session(context)
-      end
 
       # A domain sweep (`--only auth`) would otherwise run every browser test
-      # it reaches, failing them where chromedriver is not running; see
+      # it reaches, failing them where no Playwright server is running; see
       # `Tymeslot.Test.SuiteConfig.unless_included/1`.
       @moduletag skip: Tymeslot.Test.SuiteConfig.unless_included(:e2e)
+
+      # After the Playwright case's own setup, which creates the session.
+      setup {TymeslotWeb.BrowserCase, :prepare_session}
     end
   end
 
   setup tags do
-    # Do NOT call DataCase.setup_sandbox here — Wallaby.Feature handles sandbox
-    # checkout itself (via otp_app + ecto_repos config) and passes the metadata
-    # to the browser session. A double checkout would split the sandbox: factory
-    # data would land in one connection while Phoenix.Ecto.SQL.Sandbox routes the
-    # server to a different one, making inserted rows invisible to browser requests.
     DataCase.reset_stateful_components(tags)
 
     # Force-disable legal agreements for Core E2E tests. A downstream overlay
@@ -71,5 +80,17 @@ defmodule TymeslotWeb.BrowserCase do
     TestMocks.setup_all_mocks()
 
     :ok
+  end
+
+  # Every session starts at this viewport, the size a test gets unless it
+  # resizes; a test asking for another size resizes before its first visit.
+  @default_viewport {1280, 800}
+
+  @doc false
+  @spec prepare_session(map()) :: :ok
+  def prepare_session(%{conn: conn} = tags) do
+    {width, height} = @default_viewport
+    E2EHelpers.resize_window(conn, width, height)
+    PageErrors.watch!(conn, Map.get(tags, :expected_page_errors, []))
   end
 end

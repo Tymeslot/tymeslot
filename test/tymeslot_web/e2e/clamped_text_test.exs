@@ -30,68 +30,68 @@ defmodule TymeslotWeb.E2E.ClampedTextTest do
                         "agree what you need and plan the next steps together, " <>
                         "with time at the end for any questions you bring along."
 
-  feature "Show more appears only for a description the cut hides, and opens and folds it",
-          %{session: session} do
+  test "Show more appears only for a description the cut hides, and opens and folds it",
+       %{conn: conn} do
     %{username: username, user_id: user_id} = host()
 
     short = meeting_type(user_id, "Hello", "A quick hello.")
     long = meeting_type(user_id, "Deep dive", @long_description)
 
     # A description that fits shows whole, with no toggle.
-    session
+    conn
     |> visit("/#{username}/#{Slugs.to_slug(short)}")
     |> wait_for_live()
-    |> assert_has(css(@block, text: "A quick hello."))
-    |> assert_has(css("#{@block}:not([data-overflowing])"))
-    |> assert_has(css(@toggle, visible: false))
+    |> assert_has(@block, text: "A quick hello.")
+    |> assert_has("#{@block}:not([data-overflowing])")
+    |> refute_has(@toggle)
 
     # A long one is cut, and offers the rest.
-    session =
-      session
+    conn =
+      conn
       |> visit("/#{username}/#{Slugs.to_slug(long)}")
       |> wait_for_live()
-      |> assert_has(css("#{@block}[data-overflowing]"))
-      |> assert_has(css("#{@toggle}[aria-expanded='false']", text: "Show more"))
+      |> assert_has("#{@block}[data-overflowing]")
+      |> assert_has("#{@toggle}[aria-expanded='false']", text: "Show more")
 
-    assert cut?(session)
+    assert cut?(conn)
 
-    session =
-      session
-      |> click(css(@toggle))
-      |> assert_has(css("#{@toggle}[aria-expanded='true']", text: "Show less"))
+    conn =
+      conn
+      |> click(@toggle)
+      |> assert_has("#{@toggle}[aria-expanded='true']", text: "Show less")
 
-    refute cut?(session)
+    refute cut?(conn)
 
-    session =
-      session
-      |> click(css(@toggle))
-      |> assert_has(css("#{@toggle}[aria-expanded='false']", text: "Show more"))
+    conn =
+      conn
+      |> click(@toggle)
+      |> assert_has("#{@toggle}[aria-expanded='false']", text: "Show more")
 
-    assert cut?(session)
+    assert cut?(conn)
   end
 
-  feature "narrowing the page to a phone offers Show more for text that fit before",
-          %{session: session} do
+  test "narrowing the page to a phone offers Show more for text that fit before",
+       %{conn: conn} do
     %{username: username, user_id: user_id} = host()
     medium = meeting_type(user_id, "Intro", @medium_description)
 
-    session =
-      session
+    conn =
+      conn
       |> resize_window(1280, 900)
       |> visit("/#{username}/#{Slugs.to_slug(medium)}")
       |> wait_for_live()
-      |> assert_has(css("#{@block}:not([data-overflowing])"))
-      |> assert_has(css(@toggle, visible: false))
+      |> assert_has("#{@block}:not([data-overflowing])")
+      |> refute_has(@toggle)
 
-    refute cut?(session)
+    refute cut?(conn)
 
-    session =
-      session
+    conn =
+      conn
       |> resize_to_mobile()
-      |> assert_has(css("#{@block}[data-overflowing]"))
-      |> assert_has(css(@toggle, text: "Show more"))
+      |> assert_has("#{@block}[data-overflowing]")
+      |> assert_has(@toggle, text: "Show more")
 
-    assert cut?(session)
+    assert cut?(conn)
   end
 
   defp host do
@@ -114,8 +114,8 @@ defmodule TymeslotWeb.E2E.ClampedTextTest do
   end
 
   # Whether the description's text runs past the box it is drawn in.
-  defp cut?(session) do
-    evaluate_script(session, """
+  defp cut?(conn) do
+    evaluate_script(conn, """
     const text = document.querySelector("#{@block} [data-clamped-text]");
     return text.scrollHeight > text.clientHeight + 1;
     """)

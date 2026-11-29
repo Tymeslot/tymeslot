@@ -165,11 +165,12 @@ defmodule Tymeslot.MixProject do
       # Plug for setting conn.remote_ip from proxy headers
       {:remote_ip, "~> 1.1"},
       {:stream_data, "~> 1.1", only: :test},
-      # Wallaby's httpoison and web_driver_client are the only consumers of
-      # hackney, so it is test-only; httpoison's `~> 4.0` keeps it on 4.x
-      # without an override. Production HTTP goes through Finch and Req,
-      # Swoosh included (`config :swoosh, :api_client`).
-      {:wallaby, "~> 0.30", only: :test, runtime: false},
+      # The browser suite's driver. Pinned to the last releases that support
+      # Playwright 1.63, the version `assets/package.json` installs and the
+      # one the SaaS media and e2e_matrix tools use, so one browser build
+      # serves all three; move all of them together.
+      {:phoenix_test_playwright, "~> 0.18.0", only: :test, runtime: false},
+      {:playwright_ex, "~> 0.14.0", only: :test, runtime: false},
       {:phoenix_ecto, "~> 4.6"}
     ]
   end
@@ -196,15 +197,16 @@ defmodule Tymeslot.MixProject do
       # time and matches a release, which boots with every module loaded.
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test --preload-modules"],
       # Every `:e2e` test module lives in this repo, and `test_helper.exs` starts
-      # the endpoint and Wallaby only when E2E is set, so the tag is unrunnable
-      # without this alias. Needs a local Chrome and chromedriver, which is why
-      # it is not part of the default gate; CI runs it in `e2e.yml`. The
+      # the endpoint and the Playwright driver only when E2E is set, so the tag
+      # is unrunnable without this alias. It is slow and needs a browser, which
+      # is why it is not part of the default gate; CI runs it in `e2e.yml`. The
       # browser loads the bundles in priv/static, which nothing else rebuilds
       # outside a running dev server's watchers, so without `assets.build` a
       # JavaScript or CSS change goes untested and the run passes against the
       # stale build.
       "test.e2e": [
         &set_e2e_env/1,
+        &ensure_playwright/1,
         "assets.build",
         "ecto.create --quiet",
         "ecto.migrate --quiet",
@@ -245,9 +247,24 @@ defmodule Tymeslot.MixProject do
     keys
   end
 
-  # `test_helper.exs` reads this to decide whether to start the HTTP endpoint and
-  # Wallaby, which the browser needs to connect to.
+  # `test_helper.exs` reads this to decide whether to start the HTTP endpoint,
+  # which the browser connects to, and the Playwright driver.
   defp set_e2e_env(_args), do: System.put_env("E2E", "true")
+
+  # The Playwright driver is the `playwright` package in assets/node_modules,
+  # installed from the lockfile when it is missing (a clone whose node_modules
+  # predates it included). `playwright install` then fetches the Chromium
+  # build that driver version expects, and returns at once when it is already
+  # in the shared browser cache.
+  defp ensure_playwright(_args) do
+    assets = Path.expand("assets", __DIR__)
+
+    unless File.exists?(Path.join(assets, "node_modules/playwright/cli.js")) do
+      npm!(["ci"], assets)
+    end
+
+    npm!(["exec", "--", "playwright", "install", "chromium"], assets)
+  end
 
   # Without a path, the browser suite's own directory rather than the whole
   # of `test/`: `--only e2e` over everything loads every other test module

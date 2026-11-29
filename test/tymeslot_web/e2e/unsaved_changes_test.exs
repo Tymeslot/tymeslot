@@ -14,10 +14,11 @@ defmodule TymeslotWeb.E2E.UnsavedChangesTest do
   The LiveView tests stand in for the hook by sending its events by hand;
   these prove the hook itself holds, sends and follows them.
 
-  The tab-close prompt is the browser's own dialog, which a driven browser
-  does not show, so the guard is read where the browser decides: a
-  cancellable `beforeunload` dispatched on the page, and whether a listener
-  cancelled it.
+  The tab-close prompt is the browser's own `beforeunload` dialog. The guard
+  is read where the browser decides: the page is reloaded, and the guard is
+  up when the browser raises the dialog (declined here, so the page stays) and
+  down when the page reloads without one. Text is typed key by key, as the
+  browser raises the dialog only for a page the visitor has interacted with.
   """
 
   use TymeslotWeb.BrowserCase, async: false
@@ -26,6 +27,10 @@ defmodule TymeslotWeb.E2E.UnsavedChangesTest do
   @moduletag :profiles
   @moduletag :polls
 
+  import Tymeslot.TestHelpers.Eventually
+
+  alias PhoenixTest.Playwright.Config
+  alias PlaywrightEx.Frame
   alias Tymeslot.Polls
   alias Tymeslot.Profiles
 
@@ -37,119 +42,124 @@ defmodule TymeslotWeb.E2E.UnsavedChangesTest do
   @locations_link "a[data-phx-link][href='/dashboard/locations']"
   @polls_link "a[data-phx-link][href='/dashboard/polls']"
 
-  feature "the display name asks before the tab closes until its text is saved",
-          %{session: session} do
-    {session, user} = log_in_via_browser(session)
+  @tag accept_dialogs: false
+  test "the display name asks before the tab closes until its text is saved", %{conn: conn} do
+    {conn, user} = log_in_via_browser(conn)
 
-    session =
-      session
+    conn =
+      conn
       |> visit("/dashboard/settings")
       |> wait_for_live()
-      |> assert_has(css(@display_name))
+      |> assert_has(@display_name)
 
-    refute leaving_held?(session), "a form with nothing typed held the tab"
+    refute leaving_held?(conn), "a form with nothing typed held the tab"
 
-    # Typed, still in the field: nothing has reached the server.
-    session = fill_in(session, css(@display_name), with: "Ada Lovelace")
-    assert leaving_held?(session), "typed text not yet saved did not hold the tab"
+    # Typed over the selected name, as a person would, and still in the
+    # field: nothing has reached the server. (Filling the field clears it
+    # first, and the change event that sends saves an empty name.)
+    conn = wait_for_live(conn)
+    conn = type_over(conn, @display_name, "Ada Lovelace")
+    assert leaving_held?(conn), "typed text not yet saved did not hold the tab"
 
     # Leaving the field saves it, and the server's confirmation lets go.
-    session =
-      session
-      |> send_keys([:tab])
-      |> assert_has(css("#{@display_name_status}[data-autosave-status='saved']"))
+    conn =
+      conn
+      |> press_key("Tab")
+      |> assert_has("#{@display_name_status}[data-autosave-status='saved']")
 
     assert Profiles.get_profile(user.id).full_name == "Ada Lovelace"
-    refute leaving_held?(session), "a saved display name still held the tab"
+    refute leaving_held?(conn), "a saved display name still held the tab"
 
-    # A value the server refuses stays unsaved, and so stays guarded. Typed
-    # over the selected name, as a person would: `fill_in/3` clears the field
-    # first, and the change event that sends saves an empty name.
-    session
-    |> execute_script("document.querySelector(arguments[0]).select()", [@display_name])
-    |> send_keys(["12345", :tab])
-    |> assert_has(css("#display-name-form", text: "Name cannot be only numbers"))
+    # A value the server refuses stays unsaved, and so stays guarded.
+    conn =
+      conn
+      |> wait_for_live()
+      |> type_over(@display_name, "12345")
+      |> press_key("Tab")
+      |> assert_has("#display-name-form", text: "Name cannot be only numbers")
 
-    assert leaving_held?(session), "a refused display name let the tab close"
+    assert leaving_held?(conn), "a refused display name let the tab close"
     assert Profiles.get_profile(user.id).full_name == "Ada Lovelace"
   end
 
-  feature "an open poll's editor holds a link elsewhere until the host chooses to leave",
-          %{session: session} do
-    {session, user} = log_in_via_browser(session)
+  test "an open poll's editor holds a link elsewhere until the host chooses to leave", %{
+    conn: conn
+  } do
+    {conn, user} = log_in_via_browser(conn)
     insert(:calendar_integration, user: user, is_active: true)
     poll = insert_open_poll(user)
 
-    session =
-      session
+    conn =
+      conn
       |> visit("/dashboard/polls")
       |> wait_for_live()
-      |> click(css("button[phx-click='select_poll'][phx-value-id='#{poll.id}']"))
-      |> click(css("[data-testid='poll-edit-details']"))
-      |> assert_has(css(@editor))
-      |> fill_in(css("#{@editor} input[name='poll[title]']"), with: "Team offsite")
+      |> click("button[phx-click='select_poll'][phx-value-id='#{poll.id}']")
+      |> click("[data-testid='poll-edit-details']")
+      |> assert_has(@editor)
+      |> fill_field("#{@editor} input[name='poll[title]']", "Team offsite")
 
     # The link is held and the host asked; keeping on editing keeps the text
     # and the page.
-    session =
-      session
-      |> click(css(@locations_link))
-      |> assert_has(css(@leave_modal, text: "Leave without saving?"))
-      |> click(css("#leave-poll-editor-cancel"))
-      |> assert_has(css(@leave_modal, count: 0, visible: :any))
-      |> assert_has(css("#{@editor} input[name='poll[title]']"))
+    conn =
+      conn
+      |> click(@locations_link)
+      |> assert_has(@leave_modal, text: "Leave without saving?")
+      |> click("#leave-poll-editor-cancel")
+      |> refute_has(@leave_modal)
+      |> assert_has("#{@editor} input[name='poll[title]']")
 
-    assert current_path(session) == "/dashboard/polls"
-    assert has_value?(session, css("#{@editor} input[name='poll[title]']"), "Team offsite")
+    assert_path(conn, "/dashboard/polls")
+    assert field_value(conn, "#{@editor} input[name='poll[title]']") == "Team offsite"
 
     # Asked again, leaving follows the link that was held, and saves nothing.
-    session
-    |> click(css(@locations_link))
-    |> assert_has(css(@leave_modal))
-    |> click(css("[data-testid='confirm-leave-poll-editor']"))
-    |> assert_has(css("[data-testid='locations-page']"))
+    conn
+    |> click(@locations_link)
+    |> assert_has(@leave_modal)
+    |> click("[data-testid='confirm-leave-poll-editor']")
+    |> assert_has("[data-testid='locations-page']")
 
-    assert current_path(session) == "/dashboard/locations"
+    assert_path(conn, "/dashboard/locations")
     assert {:ok, %{title: "Offsite"}} = Polls.get_poll_for_host(poll.id, user.id)
   end
 
-  feature "an open poll's editor holds the browser's Back button until the host chooses to leave",
-          %{session: session} do
-    {session, user} = log_in_via_browser(session)
+  test "an open poll's editor holds the browser's Back button until the host chooses to leave", %{
+    conn: conn
+  } do
+    {conn, user} = log_in_via_browser(conn)
     insert(:calendar_integration, user: user, is_active: true)
     poll = insert_open_poll(user)
 
     # Reached from another section, so Back has somewhere to go.
-    session =
-      session
+    conn =
+      conn
       |> visit("/dashboard/locations")
       |> wait_for_live()
-      |> click(css(@polls_link))
-      |> click(css("button[phx-click='select_poll'][phx-value-id='#{poll.id}']"))
-      |> click(css("[data-testid='poll-edit-details']"))
-      |> assert_has(css(@editor))
-      |> fill_in(css("#{@editor} input[name='poll[title]']"), with: "Team offsite")
+      |> click(@polls_link)
+      |> click("button[phx-click='select_poll'][phx-value-id='#{poll.id}']")
+      |> click("[data-testid='poll-edit-details']")
+      |> assert_has(@editor)
+      |> fill_field("#{@editor} input[name='poll[title]']", "Team offsite")
 
     # Back is held and the host asked; keeping on editing keeps the text, the
     # page and its address.
-    session =
-      session
+    conn =
+      conn
       |> execute_script("history.back()")
-      |> assert_has(css(@leave_modal, text: "Leave without saving?"))
-      |> click(css("#leave-poll-editor-cancel"))
-      |> assert_has(css(@leave_modal, count: 0, visible: :any))
+      |> assert_has(@leave_modal, text: "Leave without saving?")
+      |> click("#leave-poll-editor-cancel")
+      |> refute_has(@leave_modal)
 
-    assert current_path(session) == "/dashboard/polls"
-    assert has_value?(session, css("#{@editor} input[name='poll[title]']"), "Team offsite")
+    assert_path(conn, "/dashboard/polls")
+    assert field_value(conn, "#{@editor} input[name='poll[title]']") == "Team offsite"
 
     # Asked again, leaving takes the step back, and saves nothing.
-    session
+    conn
     |> execute_script("history.back()")
-    |> assert_has(css(@leave_modal))
-    |> click(css("[data-testid='confirm-leave-poll-editor']"))
-    |> assert_has(css("[data-testid='locations-page']"))
+    |> assert_has(@leave_modal)
+    |> click("[data-testid='confirm-leave-poll-editor']")
+    |> assert_has("[data-testid='locations-page']")
 
-    assert current_path(session) == "/dashboard/locations"
+    assert_path(conn, "/dashboard/locations")
     assert {:ok, %{title: "Offsite"}} = Polls.get_poll_for_host(poll.id, user.id)
   end
 
@@ -170,13 +180,71 @@ defmodule TymeslotWeb.E2E.UnsavedChangesTest do
     poll
   end
 
-  # Whether closing the tab now would ask first: a listener cancelled the
-  # `beforeunload` the browser sends before it leaves.
-  defp leaving_held?(session) do
-    evaluate_script(session, """
-    const event = new Event("beforeunload", {cancelable: true});
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-    """)
+  # Replaces the field's text with `text`, typed key by key: select all, then
+  # type over the selection.
+  defp type_over(conn, selector, text) do
+    conn
+    |> press(selector, "Control+a")
+    |> type(selector, text)
+  end
+
+  defp field_value(conn, selector) do
+    evaluate_script(conn, "return document.querySelector(arguments[0]).value;", [selector])
+  end
+
+  # Whether closing the tab now would ask first: the page is reloaded and the
+  # browser's `beforeunload` dialog, if one is raised, is declined, which
+  # leaves the page where it is. A page that reloaded without asking has lost
+  # the marker set on it.
+  defp leaving_held?(conn) do
+    test = self()
+    flush_dialogs()
+    execute_script(conn, "window.__stillHere = true;")
+
+    with_dialog(
+      conn,
+      fn dialog ->
+        send(test, {:beforeunload_dialog, dialog})
+        :dismiss
+      end,
+      fn conn ->
+        execute_script(conn, "setTimeout(() => location.reload(), 0);")
+
+        eventually(fn -> dialog_pending?() or reloaded?(conn) end,
+          timeout: 5_000,
+          message: "the page neither asked before reloading nor reloaded"
+        )
+
+        conn
+      end
+    )
+
+    flush_dialogs()
+  end
+
+  # Whether a dialog was raised since the last flush, taking those reports
+  # out of the mailbox.
+  defp flush_dialogs(raised? \\ false) do
+    receive do
+      {:beforeunload_dialog, _dialog} -> flush_dialogs(true)
+    after
+      0 -> raised?
+    end
+  end
+
+  defp dialog_pending? do
+    {:messages, messages} = Process.info(self(), :messages)
+    Enum.any?(messages, &match?({:beforeunload_dialog, _dialog}, &1))
+  end
+
+  defp reloaded?(conn) do
+    match?(
+      {:ok, true},
+      Frame.evaluate(conn.frame_id,
+        expression: "window.__stillHere === undefined",
+        is_function: false,
+        timeout: Config.global(:timeout)
+      )
+    )
   end
 end

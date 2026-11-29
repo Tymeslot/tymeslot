@@ -6,78 +6,60 @@ defmodule TymeslotWeb.E2E.TooltipTest do
 
   @tip "#language-automatic-tip"
 
-  feature "a tooltip shows on hover and on keyboard focus, and Escape dismisses it", %{
-    session: session
-  } do
-    {session, _user} = log_in_via_browser(session)
-    session = session |> visit("/dashboard/account") |> wait_for_live()
+  test "a tooltip shows on hover and on keyboard focus, and Escape dismisses it", %{conn: conn} do
+    {conn, _user} = log_in_via_browser(conn)
+    conn = conn |> visit("/dashboard/account") |> wait_for_live()
 
     # Hover shows it, and it is a real popover carrying the text.
-    trigger = css("button[aria-describedby='language-automatic-tip']")
-
-    session
-    |> hover(trigger)
-    |> assert_has(css("#{@tip}:popover-open", text: "Follow your browser's language setting"))
+    conn
+    |> mouse_move("button[aria-describedby='language-automatic-tip']")
+    |> assert_has("#{@tip}:popover-open", text: "Follow your browser's language setting")
     |> assert_placed_on_screen()
 
     # Tabbing to the control shows it; Escape closes it while focus stays.
-    session
-    |> hover(css("h1"))
-    |> assert_has(css("#{@tip}:popover-open", count: 0))
+    conn
+    |> mouse_move("h1")
+    |> refute_has("#{@tip}:popover-open")
     |> tab_to("language-automatic-tip")
-    |> assert_has(css("#{@tip}:popover-open"))
-    |> send_keys([:escape])
-    |> assert_has(css("#{@tip}:popover-open", count: 0))
+    |> assert_has("#{@tip}:popover-open")
+    |> press_key("Escape")
+    |> refute_has("#{@tip}:popover-open")
   end
 
   # The bubble was placed by the script, inside the viewport and not at the
   # popover's default centre of the screen.
-  defp assert_placed_on_screen(session) do
-    execute_script(
-      session,
-      """
-      const b = document.querySelector("#{@tip}").getBoundingClientRect();
-      return {top: b.top, left: b.left, right: b.right, vw: innerWidth,
-              style: document.querySelector("#{@tip}").style.top};
-      """,
-      [],
-      fn rect ->
-        assert rect["style"] != ""
-        assert rect["top"] >= 0
-        assert rect["left"] >= 0
-        assert rect["right"] <= rect["vw"]
-      end
-    )
+  defp assert_placed_on_screen(conn) do
+    rect =
+      evaluate_script(conn, """
+      const tip = document.querySelector("#{@tip}");
+      const b = tip.getBoundingClientRect();
+      return {top: b.top, left: b.left, right: b.right, vw: innerWidth, style: tip.style.top};
+      """)
+
+    assert rect["style"] != ""
+    assert rect["top"] >= 0
+    assert rect["left"] >= 0
+    assert rect["right"] <= rect["vw"]
+
+    conn
   end
 
-  # Presses Tab until the focused control is the one describing `tip_id`.
-  defp tab_to(session, tip_id, tries \\ 40) do
-    {:ok, session} = focus_prior_step(session)
-
-    Enum.reduce_while(1..tries, session, fn _try, session ->
-      session = send_keys(session, [:tab])
-
-      if focused_control_describes?(session, tip_id),
-        do: {:halt, session},
-        else: {:cont, session}
-    end)
+  # Presses Tab from the top of the page until the focused control is the one
+  # describing `tip_id`.
+  defp tab_to(conn, tip_id, tries \\ 40) do
+    evaluate_script(conn, "document.activeElement && document.activeElement.blur()")
+    tab_until_described_by(conn, tip_id, tries)
   end
 
-  defp focus_prior_step(session),
-    do: {:ok, execute_script(session, "document.body.focus && document.body.focus()")}
+  defp tab_until_described_by(_conn, tip_id, 0),
+    do: flunk("Tab never reached the control for #{tip_id}")
 
-  defp focused_control_describes?(session, tip_id) do
-    execute_script(
-      session,
-      "return document.activeElement.getAttribute('aria-describedby')",
-      [],
-      fn value -> send(self(), {:described_by, value}) end
-    )
+  defp tab_until_described_by(conn, tip_id, tries) do
+    conn = press_key(conn, "Tab")
 
-    receive do
-      {:described_by, value} -> value == tip_id
-    after
-      1_000 -> false
-    end
+    if evaluate_script(conn, "return document.activeElement.getAttribute('aria-describedby')") ==
+         tip_id,
+       do: conn,
+       else: tab_until_described_by(conn, tip_id, tries - 1)
   end
 end

@@ -10,61 +10,62 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
       `copy-to-clipboard`, which the `ClipboardCopy` hook
       (`assets/js/clipboard_hook.js`) copies, confirmed by a flash.
 
-  A driven Chrome refuses clipboard reads, so `navigator.clipboard` is
-  replaced on the page with one that records what it is given
-  (`record_clipboard/1`). Everything up to that call is the app's own code.
+  The browser context is granted `clipboard-read` and `clipboard-write`, so
+  the page's own `navigator.clipboard.writeText` runs for real and the test
+  reads the clipboard back with `navigator.clipboard.readText()`. Were a hook
+  to stop writing, the clipboard would still hold what it held before.
   """
 
   use TymeslotWeb.BrowserCase, async: false
 
   @moduletag :e2e
   @moduletag :dashboard
+  @moduletag browser_context_opts: [permissions: ["clipboard-read", "clipboard-write"]]
 
   import Tymeslot.TestHelpers.Eventually
 
   alias Tymeslot.Profiles
   alias TymeslotWeb.Endpoint
 
-  feature "the sidebar copies the booking link and records the first share",
-          %{session: session} do
-    {session, user} = log_in_via_browser(session)
+  test "the sidebar copies the booking link and records the first share",
+       %{conn: conn} do
+    {conn, user} = log_in_via_browser(conn)
     insert(:calendar_integration, user: user, is_active: true)
     %{username: username} = Profiles.get_profile(user.id)
     refute_shared(user)
 
-    session =
-      session
+    conn =
+      conn
       |> visit("/dashboard/settings")
       |> wait_for_live()
-      |> record_clipboard()
-      |> click(css("#copy-scheduling-link"))
-      |> assert_has(css("p", text: "Scheduling link copied to clipboard!"))
+      |> click("#copy-scheduling-link")
+      |> assert_has("p", text: "Scheduling link copied to clipboard!")
 
-    assert copied(session) == ["#{Endpoint.url()}/#{username}"]
+    link = "#{Endpoint.url()}/#{username}"
+    assert copied(conn, &(&1 == link)) == link
 
     # The copy also tells the server, which stamps the first share.
     eventually_shared(user)
   end
 
-  feature "an embed snippet copies exactly the code shown beside it", %{session: session} do
-    {session, user} = log_in_via_browser(session)
+  test "an embed snippet copies exactly the code shown beside it", %{conn: conn} do
+    {conn, user} = log_in_via_browser(conn)
     insert(:calendar_integration, user: user, is_active: true)
     %{username: username} = Profiles.get_profile(user.id)
     refute_shared(user)
 
     copy = "button[phx-click='copy_code'][phx-value-type='inline']"
 
-    session =
-      session
+    conn =
+      conn
       |> visit("/dashboard/embed")
       |> wait_for_live()
-      |> record_clipboard()
-      |> click(css(copy))
-      |> assert_has(css("#app-flash-group-info", text: "Code copied to clipboard!"))
+      |> click(copy)
+      |> assert_has("#app-flash-group-info", text: "Code copied to clipboard!")
 
-    # Written once, by the `ClipboardCopy` hook answering the server's
+    # Written by the `ClipboardCopy` hook answering the server's
     # `copy-to-clipboard`.
-    assert [snippet] = copied(session)
+    snippet = copied(conn, &String.contains?(&1, "data-username"))
 
     assert snippet =~ ~s(<div id="tymeslot-booking" data-username="#{username}")
     assert snippet =~ ~s(<script src="#{Endpoint.url()}/embed.js" async></script>)
@@ -73,7 +74,7 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
     # the card only drops the indentation.
     shown =
       evaluate_script(
-        session,
+        conn,
         "return document.querySelector(arguments[0]).parentElement.querySelector('code').innerText",
         [copy]
       )
@@ -82,26 +83,18 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
     eventually_shared(user)
   end
 
-  # Swaps the page's clipboard for one that records each text it is given
-  # and succeeds, as the real one does once the browser allows it.
-  defp record_clipboard(session) do
-    execute_script(session, """
-    window.__copied = [];
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: {writeText: (text) => { window.__copied.push(text); return Promise.resolve(); }}
-    });
-    """)
-  end
-
-  defp copied(session), do: evaluate_script(session, "return window.__copied")
-
-  defp evaluate_script(session, script, args) do
-    me = self()
-    ref = make_ref()
-    execute_script(session, script, args, &send(me, {ref, &1}))
-    assert_receive {^ref, value}, 5_000
-    value
+  # What the clipboard holds once `ready?` accepts it, read back through the
+  # browser's own API. The hook writes a moment after the server's flash, so
+  # the read polls rather than trusting the first answer.
+  defp copied(conn, ready?) do
+    eventually(
+      fn ->
+        text = evaluate_script(conn, "return navigator.clipboard.readText()")
+        ready?.(text) && text
+      end,
+      timeout: 3_000,
+      message: "the clipboard never held the copied text"
+    )
   end
 
   defp lines(text), do: text |> String.split("\n") |> Enum.map(&String.trim/1)

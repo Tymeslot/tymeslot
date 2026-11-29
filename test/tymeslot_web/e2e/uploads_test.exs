@@ -34,24 +34,22 @@ defmodule TymeslotWeb.E2E.UploadsTest do
   end
 
   describe "profile avatar" do
-    feature "a picked image uploads on its own, is stored and replaces the initials", %{
-      session: session
-    } do
-      {session, user} = log_in_via_browser(session)
+    test "a picked image uploads on its own, is stored and replaces the initials", %{conn: conn} do
+      {conn, user} = log_in_via_browser(conn)
       profile = Profiles.get_profile(user.id)
       assert profile.avatar == nil
 
-      session =
-        session
+      conn =
+        conn
         |> visit("/dashboard/settings")
         |> wait_for_live()
-        |> assert_has(css(@avatar_img))
+        |> assert_has(@avatar_img)
 
-      assert avatar_src(session) =~ "data:"
+      assert avatar_src(conn) =~ "data:"
 
-      session
-      |> attach_file(css(@avatar_input, visible: false), path: MediaFixtures.path("gps.png"))
-      |> assert_has(css("#app-flash-group-info", text: "Avatar updated successfully"))
+      conn
+      |> attach_file(@avatar_input, MediaFixtures.path("gps.png"))
+      |> assert_has("#app-flash-group-info", text: "Avatar updated successfully")
 
       avatar = eventually(fn -> Profiles.get_profile(user.id).avatar end, timeout: 5_000)
       stored = UploadRoot.path(Path.join(["avatars", to_string(profile.id), avatar]))
@@ -60,37 +58,35 @@ defmodule TymeslotWeb.E2E.UploadsTest do
       assert MediaFixtures.image_dimensions(File.read!(stored)) == {32, 16}
 
       src = "/uploads/avatars/#{profile.id}/#{avatar}"
-      eventually(fn -> avatar_src(session) == src end, timeout: 5_000)
-      assert_image_loaded(session, @avatar_img)
+      eventually(fn -> avatar_src(conn) == src end, timeout: 5_000)
+      assert_image_loaded(conn, @avatar_img)
     end
 
-    feature "a file that is not an image is refused and nothing is stored", %{session: session} do
-      {session, user} = log_in_via_browser(session)
+    test "a file that is not an image is refused and nothing is stored", %{conn: conn} do
+      {conn, user} = log_in_via_browser(conn)
 
-      session
+      conn
       |> visit("/dashboard/settings")
       |> wait_for_live()
-      |> assert_has(css(@avatar_img))
-      |> attach_file(css(@avatar_input, visible: false),
-        path: MediaFixtures.path("not_an_image.txt")
-      )
-      |> assert_has(css("#avatar-upload-container", text: "Not accepted"))
+      |> assert_has(@avatar_img)
+      |> attach_file(@avatar_input, MediaFixtures.path("not_an_image.txt"))
+      |> assert_has("#avatar-upload-container", text: "Not accepted")
 
       assert Profiles.get_profile(user.id).avatar == nil
-      assert avatar_src(session) =~ "data:"
+      assert avatar_src(conn) =~ "data:"
     end
   end
 
   describe "theme background image" do
-    feature "a picked image is saved once, without crashing the page", %{session: session} do
-      {session, user} = log_in_via_browser(session)
+    test "a picked image is saved once, without crashing the page", %{conn: conn} do
+      {conn, user} = log_in_via_browser(conn)
       profile = Profiles.get_profile(user.id)
 
-      session =
-        session
+      conn =
+        conn
         |> visit("/dashboard/pages/customize/1")
         |> wait_for_live()
-        |> click(css("button[phx-click='theme:set_browsing_type'][phx-value-type='image']"))
+        |> click("button[phx-click='theme:set_browsing_type'][phx-value-type='image']")
 
       # A second save of the same finished upload calls into its stopped
       # upload channel and crashes the LiveView after the file is stored, so
@@ -98,24 +94,23 @@ defmodule TymeslotWeb.E2E.UploadsTest do
       # can.
       log =
         capture_log(fn ->
-          session
-          |> attach_file(css("#theme-background-image-form input[type='file']", visible: false),
-            path: MediaFixtures.path("gps.png")
+          conn
+          |> attach_file(
+            "#theme-background-image-form input[type='file']",
+            MediaFixtures.path("gps.png")
           )
           |> assert_has(
-            css("#app-flash-group-info", text: "Background image uploaded successfully")
+            "#app-flash-group-info",
+            text: "Background image uploaded successfully"
           )
 
           # A round trip after the save: the LiveView handles events in order,
           # so any second trigger of the save has been handled once this
           # click's result shows.
-          session
-          |> click(css("button[phx-click='theme:set_browsing_type'][phx-value-type='gradient']"))
+          conn
+          |> click("button[phx-click='theme:set_browsing_type'][phx-value-type='gradient']")
           |> assert_has(
-            css(
-              "button[phx-click='theme:set_option'][phx-value-option='background'][phx-value-field='gradient']",
-              minimum: 1
-            )
+            "button[phx-click='theme:set_option'][phx-value-option='background'][phx-value-field='gradient']"
           )
         end)
 
@@ -139,18 +134,16 @@ defmodule TymeslotWeb.E2E.UploadsTest do
   describe "admin email logo" do
     setup :restore_logo_setting
 
-    feature "a picked JPEG is converted to a PNG, stored and previewed", %{session: session} do
-      {session, _admin} = log_in_via_browser(session, %{is_admin: true})
+    test "a picked JPEG is converted to a PNG, stored and previewed", %{conn: conn} do
+      {conn, _admin} = log_in_via_browser(conn, %{is_admin: true})
 
-      session
+      conn
       |> visit("/admin/email")
       |> wait_for_live()
-      |> refute_has(css(@logo_img))
-      |> attach_file(css("#email-logo-picker"),
-        path: MediaFixtures.path("exif_thumbnail.jpg")
-      )
-      |> assert_has(css("#app-flash-group-info", text: "Email logo updated."))
-      |> assert_has(css(@logo_img))
+      |> refute_has(@logo_img)
+      |> attach_file("#email-logo-picker", MediaFixtures.path("exif_thumbnail.jpg"))
+      |> assert_has("#app-flash-group-info", text: "Email logo updated.")
+      |> assert_has(@logo_img)
 
       relative = eventually(fn -> AppSettings.get(:email_logo_path) end, timeout: 5_000)
       stored = File.read!(UploadRoot.path(relative))
@@ -161,26 +154,24 @@ defmodule TymeslotWeb.E2E.UploadsTest do
       assert <<137, 80, 78, 71, 13, 10, 26, 10, _rest::binary>> = stored
       assert MediaFixtures.image_dimensions(stored) == {32, 16}
 
-      assert evaluate_script(
-               session,
-               "return document.querySelector(\"#{@logo_img}\").getAttribute('src');"
-             ) ==
-               "/uploads/" <> relative
+      assert attrs(conn, @logo_img, "src") == ["/uploads/" <> relative]
 
-      assert_image_loaded(session, @logo_img)
+      assert_image_loaded(conn, @logo_img)
     end
 
-    feature "a file the browser cannot read as an image is refused", %{session: session} do
-      {session, _admin} = log_in_via_browser(session, %{is_admin: true})
+    @tag expected_page_errors: ["Email logo conversion failed"]
+    test "a file the browser cannot read as an image is refused", %{conn: conn} do
+      {conn, _admin} = log_in_via_browser(conn, %{is_admin: true})
 
-      session
+      conn
       |> visit("/admin/email")
       |> wait_for_live()
-      |> attach_file(css("#email-logo-picker"), path: MediaFixtures.path("not_an_image.png"))
+      |> attach_file("#email-logo-picker", MediaFixtures.path("not_an_image.png"))
       |> assert_has(
-        css("#app-flash-group-error", text: "That image could not be read. Try a PNG or JPEG.")
+        "#app-flash-group-error",
+        text: "That image could not be read. Try a PNG or JPEG."
       )
-      |> refute_has(css(@logo_img))
+      |> refute_has(@logo_img)
 
       assert AppSettings.get(:email_logo_path) == nil
     end
@@ -202,19 +193,14 @@ defmodule TymeslotWeb.E2E.UploadsTest do
     end)
   end
 
-  defp avatar_src(session) do
-    evaluate_script(
-      session,
-      "return document.querySelector(\"#{@avatar_img}\").getAttribute('src');"
-    )
-  end
+  defp avatar_src(conn), do: conn |> attrs(@avatar_img, "src") |> List.first()
 
   # The image was fetched and decoded, not just given a src: a 404 from
   # `/uploads` leaves `naturalWidth` at 0.
-  defp assert_image_loaded(session, selector) do
+  defp assert_image_loaded(conn, selector) do
     eventually(
       fn ->
-        evaluate_script(session, """
+        evaluate_script(conn, """
         const img = document.querySelector("#{selector}");
         return img.complete && img.naturalWidth > 0;
         """)

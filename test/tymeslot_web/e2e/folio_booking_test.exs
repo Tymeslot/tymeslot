@@ -20,7 +20,6 @@ defmodule TymeslotWeb.E2E.FolioBookingTest do
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
   alias TymeslotWeb.ThemeTestMatrix
-  alias Wallaby.Element
 
   @moduletag :e2e
   @moduletag :themes
@@ -28,47 +27,47 @@ defmodule TymeslotWeb.E2E.FolioBookingTest do
   @email "folio-booker@example.com"
   @type_name "Folio Portfolio Review"
 
-  feature "a visitor books through Folio's continuous page", %{session: session} do
+  test "a visitor books through Folio's continuous page", %{conn: conn} do
     {profile, slug} = create_folio_host()
 
-    session =
-      session
+    conn =
+      conn
       |> resize_window(1280, 900)
       |> visit("/#{profile.username}")
       |> wait_for_live()
-      |> assert_has(css(".journey--continuous"))
-      |> assert_has(css("#offer-step[data-moment-state='current']"))
+      |> assert_has(".journey--continuous")
+      |> assert_has("#offer-step[data-moment-state='current']")
 
     # Nothing below the ways to work until one is chosen.
-    assert_absent(session, "#when-step")
+    refute_attached(conn, "#when-step")
 
     # Choosing the type opens the calendar below, with the type in the
     # masthead's summary bar.
-    session =
-      session
-      |> click(css("[data-fact='meeting_type'][data-value='#{slug}']"))
-      |> assert_has(css("#when-step[data-moment-state='current']"))
-      |> assert_has(css("[data-testid='folio-summary-bar']", text: @type_name))
+    conn =
+      conn
+      |> click("[data-fact='meeting_type'][data-value='#{slug}']")
+      |> assert_has("#when-step[data-moment-state='current']")
+      |> assert_has("[data-testid='folio-summary-bar']", text: @type_name)
 
-    {date, time, label} = pick_slot(session)
+    {date, time, label} = pick_slot(conn)
 
     # The details open below on their own, naming the time the visitor
     # picked; Folio has no Next anywhere on the way.
-    session =
-      session
-      |> assert_has(css("#you-step[data-moment-state='current']"))
-      |> assert_has(css("[data-testid='folio-you-when']", text: label))
-      |> assert_has(css("#folio-details [data-testid='booking-form']"))
+    conn =
+      conn
+      |> assert_has("#you-step[data-moment-state='current']")
+      |> assert_has("[data-testid='folio-you-when']", text: label)
+      |> assert_has("#folio-details [data-testid='booking-form']")
 
-    assert_absent(session, "[data-testid='next-step']")
+    refute_attached(conn, "[data-testid='next-step']")
 
-    session
-    |> fill_in(css("input[name='booking[name]']"), with: "Folio Booker")
-    |> fill_in(css("input[name='booking[email]']"), with: @email)
-    |> click(css("[data-testid='submit-booking']"))
-    |> assert_has(css("[data-testid='folio-confirmation'] [data-testid='confirmation-heading']"))
-    |> assert_has(css("[data-testid='chosen-meeting-type']", text: @type_name))
-    |> assert_absent("#when-step")
+    conn
+    |> fill_field("input[name='booking[name]']", "Folio Booker")
+    |> fill_field("input[name='booking[email]']", @email)
+    |> click("[data-testid='submit-booking']")
+    |> assert_has("[data-testid='folio-confirmation'] [data-testid='confirmation-heading']")
+    |> assert_has("[data-testid='chosen-meeting-type']", text: @type_name)
+    |> refute_attached("#when-step")
 
     assert_booked_at(date, time)
   end
@@ -109,32 +108,21 @@ defmodule TymeslotWeb.E2E.FolioBookingTest do
   # times read next are that day's and not the landing day's, then clicks
   # its first time. Returns the day, the time the button sends, and the time
   # as the button shows it.
-  defp pick_slot(session) do
+  defp pick_slot(conn) do
     day_selector = "#when-step [data-fact='date']:not([disabled])"
-    session = assert_has(session, css(day_selector, minimum: 1))
+    [date | _rest] = conn |> assert_has(day_selector) |> attrs(day_selector, "data-value")
 
-    date =
-      session
-      |> find(css(day_selector, count: :any))
-      |> List.first()
-      |> Element.attr("data-value")
+    conn
+    |> click("#when-step [data-fact='date'][data-value='#{date}']")
+    |> assert_has("#when-step [data-fact='date'][data-value='#{date}'][aria-pressed='true']")
+    |> assert_has("#when-step [data-fact='time']")
 
-    session
-    |> click(css("#when-step [data-fact='date'][data-value='#{date}']"))
-    |> assert_has(css("#when-step [data-fact='date'][data-value='#{date}'][aria-pressed='true']"))
-    |> assert_has(css("#when-step [data-fact='time']", minimum: 1))
-
-    slot = session |> find(css("#when-step [data-fact='time']", count: :any)) |> List.first()
-    {time, label} = {Element.attr(slot, "data-value"), Element.text(slot)}
-    Element.click(slot)
+    [time | _rest] = attrs(conn, "#when-step [data-fact='time']", "data-value")
+    [label | _rest] = texts(conn, "#when-step [data-fact='time']")
+    click(conn, "#when-step [data-fact='time'][data-value='#{time}']")
 
     {date, time, label}
   end
-
-  # No element matches, shown or not. `refute_has/2` would wait out its full
-  # timeout before passing; a count of zero returns as soon as it holds.
-  defp assert_absent(session, selector),
-    do: assert_has(session, css(selector, count: 0, visible: :any))
 
   # The meeting starts at `date` and `time` in the booker's own timezone.
   defp assert_booked_at(date, time) do

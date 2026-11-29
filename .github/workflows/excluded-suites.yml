@@ -131,6 +131,6 @@ jobs:
             exit 1
           }
       # `:e2e` is absent: the browser suite has a workflow of its own,
-      # e2e.yml, which installs Chrome and a matching chromedriver and runs
+      # e2e.yml, which installs Playwright and its Chromium and runs
       # `mix test.e2e` on its own nightly slot, so a red browser run does not
       # hide the suites above.

@@ -7,9 +7,10 @@ defmodule TymeslotWeb.E2E.ShareLinkTest do
   Either way the server is told, the card confirms how, and Go to dashboard
   unlocks.
 
-  Neither the share sheet nor a mail client exists in a driven Chrome, so
+  Headless Chromium has no share sheet and no mail client to inspect, so
   `navigator.share` and the anchor click that opens a `mailto:` are replaced
-  on the page with recorders (`record_sharing/1`).
+  on the page with recorders (`record_sharing/1`); the hook, the server round
+  trip and the page's confirmation are the app's own.
   """
 
   use TymeslotWeb.BrowserCase, async: false
@@ -32,39 +33,39 @@ defmodule TymeslotWeb.E2E.ShareLinkTest do
     :ok
   end
 
-  feature "with no address typed, the message goes to the share sheet", %{session: session} do
+  test "with no address typed, the message goes to the share sheet", %{conn: conn} do
     user = host_on_the_live_step()
     message = message_for(user, "Ada")
 
-    session =
-      session
+    conn =
+      conn
       |> open_live_step(user)
-      |> fill_in(css("#onboarding-first-person-name"), with: "Ada")
-      |> assert_has(css("#{@send}[data-share-text='#{message}']"))
-      |> click(css(@send))
-      |> assert_has(css(@kept, text: "Sent"))
-      |> assert_has(css("#onboarding-finish:not([aria-disabled])"))
+      |> fill_field("#onboarding-first-person-name", "Ada")
+      |> assert_has("#{@send}[data-share-text='#{message}']")
+      |> click(@send)
+      |> assert_has(@kept, text: "Sent")
+      |> assert_has("#onboarding-finish:not([aria-disabled])")
 
-    assert recorded(session) == %{"shared" => [%{"text" => message}], "opened" => []}
+    assert recorded(conn) == %{"shared" => [%{"text" => message}], "opened" => []}
     eventually_shared(user)
   end
 
-  feature "with an address typed, the draft goes to it even where a sheet exists",
-          %{session: session} do
+  test "with an address typed, the draft goes to it even where a sheet exists",
+       %{conn: conn} do
     user = host_on_the_live_step()
     message = message_for(user, "Ada")
 
-    session =
-      session
+    conn =
+      conn
       |> open_live_step(user)
-      |> fill_in(css("#onboarding-first-person-name"), with: "Ada")
-      |> fill_in(css("#onboarding-first-person-email"), with: "ada@example.com")
-      |> assert_has(css("#{@send}[data-share-to='ada@example.com']"))
-      |> click(css(@send))
-      |> assert_has(css(@kept, text: "Opened in your email app"))
-      |> assert_has(css("#onboarding-finish:not([aria-disabled])"))
+      |> fill_field("#onboarding-first-person-name", "Ada")
+      |> fill_field("#onboarding-first-person-email", "ada@example.com")
+      |> assert_has("#{@send}[data-share-to='ada@example.com']")
+      |> click(@send)
+      |> assert_has(@kept, text: "Opened in your email app")
+      |> assert_has("#onboarding-finish:not([aria-disabled])")
 
-    assert %{"shared" => [], "opened" => [draft]} = recorded(session)
+    assert %{"shared" => [], "opened" => [draft]} = recorded(conn)
 
     assert draft ==
              "mailto:ada@example.com?subject=Book%20a%20time%20with%20me&body=" <>
@@ -75,14 +76,15 @@ defmodule TymeslotWeb.E2E.ShareLinkTest do
 
   # Signs in a host who has not shared their link yet and opens the live step
   # with the device's sharing recorded.
-  defp open_live_step(session, user) do
+  defp open_live_step(conn, user) do
     assert Profiles.get_profile(user.id).booking_link_first_shared_at == nil
 
-    session
-    |> log_in(user)
+    conn
+    |> submit_login(user)
+    |> assert_has("#onboarding-stage")
     |> visit("/onboarding/ready")
     |> wait_for_live()
-    |> assert_has(css(~s(#onboarding-finish[aria-disabled="true"])))
+    |> assert_has(~s(#onboarding-finish[aria-disabled="true"]))
     |> record_sharing()
   end
 
@@ -109,20 +111,10 @@ defmodule TymeslotWeb.E2E.ShareLinkTest do
     user
   end
 
-  defp log_in(session, user) do
-    session
-    |> visit("/auth/login")
-    |> wait_for_live()
-    |> fill_in(text_field("email"), with: user.email)
-    |> fill_in(css("#password-input"), with: default_password())
-    |> click(css("button[type='submit']"))
-    |> assert_has(css("#onboarding-stage"))
-  end
-
   # A share sheet that takes what it is given, and a mail client that
   # notes the draft it would open instead of leaving the page.
-  defp record_sharing(session) do
-    execute_script(session, """
+  defp record_sharing(conn) do
+    execute_script(conn, """
     window.__sharing = {shared: [], opened: []};
     navigator.share = (data) => { window.__sharing.shared.push(data); return Promise.resolve(); };
     navigator.canShare = () => true;
@@ -130,5 +122,5 @@ defmodule TymeslotWeb.E2E.ShareLinkTest do
     """)
   end
 
-  defp recorded(session), do: evaluate_script(session, "return window.__sharing")
+  defp recorded(conn), do: evaluate_script(conn, "return window.__sharing")
 end

@@ -9,7 +9,7 @@ defmodule TymeslotWeb.E2E.PublicBookingTest do
   @moduletag :e2e
   @moduletag :bookings
 
-  feature "visitor books a meeting through the public page", %{session: session} do
+  test "visitor books a meeting through the public page", %{conn: conn} do
     user = create_onboarded_user()
     profile = Profiles.get_profile(user.id)
 
@@ -28,34 +28,35 @@ defmodule TymeslotWeb.E2E.PublicBookingTest do
     slug = Slugs.to_slug(meeting_type)
 
     # Visit the public booking page
-    session =
-      session
+    conn =
+      conn
       |> visit("/#{profile.username}/#{slug}")
       |> wait_for_live()
 
     # Pick the first available day, then its first time. Each waits for its
     # buttons first: the days and the times render after the LiveView
     # connects and loads them, so a bare `find` could see none yet.
-    session =
-      session
+    conn =
+      conn
       |> BookerSteps.pick_first("[data-testid='calendar-day']:not([disabled])")
       |> BookerSteps.pick_first("[data-testid='time-slot']")
 
     # Click next to go to booking form
-    session = click(session, css("[data-testid='next-step']"))
+    conn = click(conn, "[data-testid='next-step']")
 
-    # Fill in the booking form and submit straight from the email field. The
-    # fields reach the server only on blur, so a click while the email field
-    # still has focus must land on an enabled button and book first time.
-    session =
-      session
-      |> assert_has(css("[data-testid='booking-form']"))
-      |> fill_in(css("input[name='booking[name]']"), with: "Jane Doe")
-      |> fill_in(css("input[name='booking[email]']"), with: "jane@example.com")
+    # Fill in the booking form and submit straight from the email field,
+    # typed key by key so it keeps focus. The fields reach the server only on
+    # blur, so a click while the email field still has focus must land on an
+    # enabled button and book first time.
+    conn =
+      conn
+      |> assert_has("[data-testid='booking-form']")
+      |> type("input[name='booking[name]']", "Jane Doe")
+      |> type("input[name='booking[email]']", "jane@example.com")
 
-    session = click(session, css("[data-testid='submit-booking']"))
+    conn = click(conn, "[data-testid='submit-booking']")
 
     # Should see confirmation
-    assert_has(session, css("[data-testid='confirmation-heading']"))
+    assert_has(conn, "[data-testid='confirmation-heading']")
   end
 end

@@ -1,6 +1,6 @@
 name: Browser suite
 
-# The Wallaby browser suite (`test/tymeslot_web/e2e/`, run by `mix test.e2e`)
+# The browser suite (`test/tymeslot_web/e2e/`, run by `mix test.e2e`)
 # is excluded from `mix test`, from `mix precommit` and from `verify.yml`: a
 # full run is serial (BrowserCase sets Mox global, so every module is
 # `async: false`) and takes the better part of a quarter of an hour. Left to
@@ -33,6 +33,9 @@ on:
       - "lib/tymeslot_web/components/**"
       - "test/tymeslot_web/e2e/**"
       - "test/support/e2e/**"
+      - "test/support/browser_case.ex"
+      - "test/support/e2e_helpers.ex"
+      - "assets/package-lock.json"
       - ".github/workflows/e2e.yml"
 
 permissions:
@@ -96,42 +99,26 @@ jobs:
       - run: mix assets.setup
       # test/support/e2e/fonts.conf maps the generic families to Liberation
       # Sans so layout checks measure the same text on every machine. The
-      # runner image does not guarantee the package; Chrome for Testing,
-      # unlike google-chrome-stable, does not pull it in.
+      # runner image does not guarantee the package, and Playwright's
+      # Chromium does not pull it in.
       - name: Install fonts
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-liberation
-      # Chrome for Testing with the chromedriver built for it. The runner
-      # image ships a Chrome and a chromedriver of its own, which drift apart
-      # whenever one updates before the other, and Wallaby refuses to start
-      # on a version mismatch.
-      - id: chrome
-        uses: browser-actions/setup-chrome@v2
-        with:
-          chrome-version: stable
-          install-chromedriver: true
-      # config/test.exs reads the browser from CHROME_BINARY. Wallaby looks
-      # chromedriver up on PATH, so the matching one goes in front of the
-      # runner image's.
-      - name: Point Wallaby at the installed browser
-        env:
-          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
-          CHROMEDRIVER_PATH: ${{ steps.chrome.outputs.chromedriver-path }}
-        run: |
-          echo "CHROME_BINARY=${CHROME_PATH}" >> "$GITHUB_ENV"
-          dirname "${CHROMEDRIVER_PATH}" >> "$GITHUB_PATH"
-      - name: Show browser versions
-        run: |
-          "${CHROME_BINARY}" --version
-          command -v chromedriver
-          chromedriver --version
+      # The Playwright driver at the version assets/package-lock.json pins,
+      # then the Chromium build that version expects with its system
+      # libraries. `mix test.e2e` would install both itself, but without the
+      # libraries, which need root.
+      - run: npm ci
+        working-directory: assets
+      - run: npx playwright install --with-deps chromium
+        working-directory: assets
       # Runs `assets.build`, `ecto.create` and `ecto.migrate` before the
       # suite, so no step above repeats them.
       - run: mix test.e2e
-      # Wallaby writes a screenshot per failed feature, and test_helper.exs
-      # sends the browser console to a file rather than stdout; both are the
-      # first things to read when a run goes red.
+      # test_helper.exs sends the browser console to a file rather than
+      # stdout, the first thing to read when a run goes red, with any
+      # screenshots and traces a test was tagged to take.
       - name: Upload failure artefacts
         if: failure()
         uses: actions/upload-artifact@v4
@@ -139,6 +126,7 @@ jobs:
           name: e2e-failure-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             /tmp/tymeslot-screenshots/
+            /tmp/tymeslot-traces/
             /tmp/tymeslot-e2e-console.log
           if-no-files-found: ignore
           retention-days: 14
