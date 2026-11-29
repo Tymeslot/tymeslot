@@ -54,7 +54,7 @@ defmodule TymeslotWeb.E2E.PageErrors do
 
     # Console messages are dispatched for every page once the context asks
     # for them; the session subscribes only its first page.
-    {:ok, _} =
+    {:ok, _subscription} =
       BrowserContext.update_subscription(conn.context_id,
         event: :console,
         enabled: true,
