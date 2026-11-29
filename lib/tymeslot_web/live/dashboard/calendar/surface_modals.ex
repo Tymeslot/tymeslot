@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceModals do
   attr :cancel_meeting_modal_data, :map, default: nil
   attr :cancel_booking_payment, :any, default: nil
   attr :cancel_seat_payments, :list, default: []
+  attr :cancel_disputed_seats, :integer, default: 0
   attr :cancel_refund_error, :map, default: %{}
   attr :cancel_refund_form, :map, default: %{choice: "full", amount: "", acknowledged: false}
   attr :reschedule_request_modal_data, :map, default: nil
@@ -81,6 +82,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceModals do
       meeting={@cancel_meeting_modal_data}
       booking_payment={@cancel_booking_payment}
       seat_payments={@cancel_seat_payments}
+      disputed_seats={@cancel_disputed_seats}
       refund_error={@cancel_refund_error}
       refund_form={@cancel_refund_form}
       timezone={@timezone}

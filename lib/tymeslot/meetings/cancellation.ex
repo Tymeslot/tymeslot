@@ -354,7 +354,7 @@ defmodule Tymeslot.Meetings.Cancellation do
 
       {:ok, cancelled, settled} ->
         Checkout.abandon_released_seat_holds(settled.released_holds)
-        Cancel.announce(cancelled, seat_refund_opts(settled, refund?))
+        Cancel.announce(cancelled, seat_refund: seat_refund(settled, refund?))
         {:ok, cancelled}
 
       {:error, _reason} = error ->
@@ -455,12 +455,9 @@ defmodule Tymeslot.Meetings.Cancellation do
   defp record_refund(payment, organizer_user_id),
     do: MeetingPayments.request_remaining_refund(payment.id, organizer_user_id, :cancellation)
 
-  # The organiser's email says what happens to the money only when somebody
-  # paid, and names the very seats settled above, at what each still held:
-  # the same seats and sums whether they are being refunded or not.
-  defp seat_refund_opts(%{seat_money: %{count: 0, outside_window: %{count: 0}}}, _refund?),
-    do: []
-
-  defp seat_refund_opts(%{seat_money: money}, refund?),
-    do: [seat_refund: Map.put(money, :choice, if(refund?, do: :full, else: :none))]
+  # The organiser's email names the very seats settled above, at what each
+  # still held: the same seats and sums whether they are being refunded or
+  # not.
+  defp seat_refund(%{seat_money: money}, refund?),
+    do: Map.put(money, :choice, if(refund?, do: :full, else: :none))
 end

@@ -8,8 +8,8 @@ defmodule TymeslotWeb.E2E.UnsavedChangesTest do
       stops asking once the server confirms the save. A value the server
       refuses keeps the guard up.
     * An explicit-submit editor (an open poll's editor) holds a link to
-      another dashboard section while changes are unsaved, and lets it go
-      only when the host says so.
+      another dashboard section, or the browser's Back button, while changes
+      are unsaved, and lets it go only when the host says so.
 
   The LiveView tests stand in for the hook by sending its events by hand;
   these prove the hook itself holds, sends and follows them.
@@ -35,6 +35,7 @@ defmodule TymeslotWeb.E2E.UnsavedChangesTest do
   @editor "[data-testid='poll-editor']"
   @leave_modal "#leave-poll-editor-modal"
   @locations_link "a[data-phx-link][href='/dashboard/locations']"
+  @polls_link "a[data-phx-link][href='/dashboard/polls']"
 
   feature "the display name asks before the tab closes until its text is saved",
           %{session: session} do
@@ -104,6 +105,46 @@ defmodule TymeslotWeb.E2E.UnsavedChangesTest do
     # Asked again, leaving follows the link that was held, and saves nothing.
     session
     |> click(css(@locations_link))
+    |> assert_has(css(@leave_modal))
+    |> click(css("[data-testid='confirm-leave-poll-editor']"))
+    |> assert_has(css("[data-testid='locations-page']"))
+
+    assert current_path(session) == "/dashboard/locations"
+    assert {:ok, %{title: "Offsite"}} = Polls.get_poll_for_host(poll.id, user.id)
+  end
+
+  feature "an open poll's editor holds the browser's Back button until the host chooses to leave",
+          %{session: session} do
+    {session, user} = log_in_via_browser(session)
+    insert(:calendar_integration, user: user, is_active: true)
+    poll = insert_open_poll(user)
+
+    # Reached from another section, so Back has somewhere to go.
+    session =
+      session
+      |> visit("/dashboard/locations")
+      |> wait_for_live()
+      |> click(css(@polls_link))
+      |> click(css("button[phx-click='select_poll'][phx-value-id='#{poll.id}']"))
+      |> click(css("[data-testid='poll-edit-details']"))
+      |> assert_has(css(@editor))
+      |> fill_in(css("#{@editor} input[name='poll[title]']"), with: "Team offsite")
+
+    # Back is held and the host asked; keeping on editing keeps the text, the
+    # page and its address.
+    session =
+      session
+      |> execute_script("history.back()")
+      |> assert_has(css(@leave_modal, text: "Leave without saving?"))
+      |> click(css("#leave-poll-editor-cancel"))
+      |> assert_has(css(@leave_modal, count: 0, visible: :any))
+
+    assert current_path(session) == "/dashboard/polls"
+    assert has_value?(session, css("#{@editor} input[name='poll[title]']"), "Team offsite")
+
+    # Asked again, leaving takes the step back, and saves nothing.
+    session
+    |> execute_script("history.back()")
     |> assert_has(css(@leave_modal))
     |> click(css("[data-testid='confirm-leave-poll-editor']"))
     |> assert_has(css("[data-testid='locations-page']"))

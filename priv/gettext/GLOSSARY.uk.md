@@ -88,6 +88,7 @@ Instructions and prompts take the **2nd-person-plural imperative** (`Вибер�
 | payment | **платіж** / **оплата** |
 | payment receipt | **квитанція про оплату** |
 | refund | **повернення коштів** |
+| card network (Visa, Mastercard: who holds a disputed payment's money) | **платіжна система** |
 | video call / video meeting | **відеозустріч** |
 | Video Integration | **Інтеграція відеозв'язку** (not `Інтеграція відео`) |
 | location | **місце** |

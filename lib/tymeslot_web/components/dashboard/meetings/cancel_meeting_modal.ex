@@ -7,8 +7,9 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.CancelMeetingModal do
   without refunding (gated behind a confirmation tickbox). A group session
   with paid seats (`seat_payments`) offers two instead: refund everyone in
   full, or no one (behind the same tickbox); a partial refund is made per
-  payment, from the payments page. For free bookings the modal preserves
-  the original confirm-or-keep flow.
+  payment, from the payments page. A group session's seats a dispute holds
+  (`disputed_seats`) are said apart, as no choice refunds them now. For free
+  bookings the modal preserves the original confirm-or-keep flow.
   """
 
   use Phoenix.Component
@@ -44,6 +45,8 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.CancelMeetingModal do
     * `seat_payments` - A group session's paid seats still owed money
       (`BookingPayments.seat_payments_for_meeting/2`). When any, the modal
       offers to refund everyone or no one.
+    * `disputed_seats` - How many of a group session's paid seats a dispute
+      holds. When any, a note says what becomes of their money.
   """
   attr :id, :string, required: true
   attr :show, :boolean, required: true
@@ -56,6 +59,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.CancelMeetingModal do
   attr :target, :any, required: true
   attr :booking_payment, :map, default: nil
   attr :seat_payments, :list, default: []
+  attr :disputed_seats, :integer, default: 0
 
   attr :refund_error, :map,
     default: %{},
@@ -139,6 +143,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.CancelMeetingModal do
           refund_error={@refund_error}
           refund_form={@refund_form}
         />
+        <.disputed_seats_note count={@disputed_seats} choice?={@seats_paid?} />
         <.no_refund_warning booking_payment={@booking_payment} />
         <p
           :if={pending_refund(@booking_payment) > 0}
@@ -149,7 +154,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.CancelMeetingModal do
             amount: format_amount(pending_refund(@booking_payment), @booking_payment.currency)
           )}
         </p>
-        <p :if={not @paid? and not @seats_paid?} class="text-tymeslot-500">
+        <p :if={not @paid? and not @seats_paid? and @disputed_seats == 0} class="text-tymeslot-500">
           {if Helpers.group_meeting?(@meeting),
             do:
               dgettext(
@@ -372,6 +377,37 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.CancelMeetingModal do
         amount: @outside_window_total
       )}
     </.info_box>
+    """
+  end
+
+  attr :count, :integer, required: true
+  attr :choice?, :boolean, required: true, doc: "whether the dialog offers a refund choice"
+
+  # A disputed seat's money is with the card network, so cancelling refunds
+  # nothing of it now. Should the dispute close with the money back with the
+  # host, a full refund (the only outcome when no other seat offers a
+  # choice) refunds it then (`Tymeslot.Meetings.Cancellation`).
+  defp disputed_seats_note(assigns) do
+    ~H"""
+    <div :if={@count > 0} id="cancel-disputed-seats">
+      <.info_box variant={:info} class="mb-0!">
+        {if @choice?,
+          do:
+            dngettext(
+              "dashboard_bookings_cancel",
+              "%{count} more participant paid but is disputing the payment, so the card network holds that money for now. With a full refund, it is refunded to them if it comes back to you when the dispute closes.",
+              "%{count} more participants paid but are disputing their payments, so the card network holds that money for now. With a full refund, whatever comes back to you when a dispute closes is refunded to them.",
+              @count
+            ),
+          else:
+            dngettext(
+              "dashboard_bookings_cancel",
+              "%{count} participant paid and is disputing the payment, so the card network holds the money for now. If it comes back to you when the dispute closes, it is refunded to them.",
+              "%{count} participants paid and are disputing their payments, so the card network holds the money for now. Whatever comes back to you when a dispute closes is refunded to them.",
+              @count
+            )}
+      </.info_box>
+    </div>
     """
   end
 

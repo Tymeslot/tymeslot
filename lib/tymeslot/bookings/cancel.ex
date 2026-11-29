@@ -12,6 +12,7 @@ defmodule Tymeslot.Bookings.Cancel do
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Approval
@@ -132,12 +133,21 @@ defmodule Tymeslot.Bookings.Cancel do
   As `announce/1`, for a group session the host cancelled:
   `seat_refund:` (`Tymeslot.Meetings.Cancellation.seat_refund/0`) says
   whether its paid seats are being refunded, how many and how much, for
-  the organiser's cancellation email. Participants are never told.
+  the organiser's cancellation email. Participants are never told. A
+  session nobody paid for (`nil`, or no seat counted, in the refund window
+  or out of it) is announced as `announce/1` announces it.
   """
-  @spec announce(Meeting.t(), [{:seat_refund, Tymeslot.Meetings.Cancellation.seat_refund()}]) ::
-          :ok
+  @spec announce(Meeting.t(), [
+          {:seat_refund, Tymeslot.Meetings.Cancellation.seat_refund() | nil}
+        ]) :: :ok
   def announce(%Meeting{} = meeting, opts),
-    do: send_cancellation_notifications(meeting, Keyword.take(opts, [:seat_refund]))
+    do: send_cancellation_notifications(meeting, seat_refund_opts(opts[:seat_refund]))
+
+  # The organiser's email says what happens to the money only when somebody
+  # paid.
+  defp seat_refund_opts(nil), do: []
+  defp seat_refund_opts(%{count: 0, outside_window: %{count: 0}}), do: []
+  defp seat_refund_opts(seat_refund), do: [seat_refund: seat_refund]
 
   # A held request is not a confirmed booking being called off — it is the
   # invitee withdrawing before the host ever agreed to it. That transition
@@ -293,8 +303,9 @@ defmodule Tymeslot.Bookings.Cancel do
   expired and their bookers told, as when the host cancels from the
   dashboard. Its paid seats are not refunded, as a paid one-to-one
   meeting cancelled this way is not: deleting the event from a calendar
-  says nothing about the money, which the host can refund from the
-  payments page.
+  says nothing about the money. The organiser's cancellation email says
+  what they still hold, as for a host who cancelled from the dashboard
+  without refunding, so they can refund it from the payments page.
 
   Returns {:ok, meeting} or {:error, reason}, where `:already_cancelled`
   means the meeting was cancelled by some other path first, as for
@@ -420,22 +431,44 @@ defmodule Tymeslot.Bookings.Cancel do
       meeting_id: meeting.id
     )
 
-    with {:ok, updated_meeting, released} <-
-           cancel_row(meeting, @external_cancellation_reason, release_seat_holds(meeting)),
-         :ok <- Checkout.abandon_released_seat_holds(released || []),
+    with {:ok, updated_meeting, settled} <-
+           cancel_row(meeting, @external_cancellation_reason, settle_seats_external(meeting)),
+         :ok <- Checkout.abandon_released_seat_holds(released_holds(settled)),
          :ok <- delete_provider_video_room(updated_meeting),
-         :ok <- send_cancellation_notifications(updated_meeting) do
+         :ok <- announce(updated_meeting, seat_refund: seat_refund_external(settled)) do
       {:ok, updated_meeting}
     end
   end
 
   # A group meeting's open holds are released in the cancellation's own
   # transaction, after its row is cancelled and so locked: the lock order
-  # every writer of a hold keeps.
-  defp release_seat_holds(meeting) do
-    if Meetings.group?(meeting),
-      do: &{:ok, SeatHolds.release_open_for_meeting(&1.id, :meeting_cancelled)}
+  # every writer of a hold keeps. Its paid seats are read under the same
+  # lock, so one paid while the cancellation waited is among them; none is
+  # refunded, so the organiser's email says what they still hold.
+  defp settle_seats_external(meeting) do
+    if Meetings.group?(meeting) do
+      fn cancelled ->
+        released = SeatHolds.release_open_for_meeting(cancelled.id, :meeting_cancelled)
+
+        {:ok,
+         %{
+           released_holds: released,
+           seat_money: BookingPayments.seat_money(paid_seats(cancelled))
+         }}
+      end
+    end
   end
+
+  defp paid_seats(%Meeting{organizer_user_id: host_id} = meeting) when is_integer(host_id),
+    do: BookingPayments.seat_payments_for_meeting(meeting.id, host_id)
+
+  defp paid_seats(_meeting), do: []
+
+  defp released_holds(nil), do: []
+  defp released_holds(%{released_holds: released}), do: released
+
+  defp seat_refund_external(nil), do: nil
+  defp seat_refund_external(%{seat_money: money}), do: Map.put(money, :choice, :none)
 
   # A session of a series request is withdrawn with its whole series
   # (`Approval.withdraw/2`), which tells both sides once for all of it; an

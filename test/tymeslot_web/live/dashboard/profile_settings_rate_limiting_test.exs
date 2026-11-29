@@ -60,6 +60,42 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsRateLimitingTest do
       # The apostrophe in the flash message is HTML-entity-encoded in the rendered output.
       assert html =~ "reached the limit of 20 avatar upload"
     end
+
+    test "a refused upload is cancelled, so the same file can be picked again", %{
+      conn: conn,
+      user: user
+    } do
+      for _i <- 1..20 do
+        RateLimiter.check(:avatar_upload, user.id)
+      end
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
+
+      avatar = %{
+        last_modified: System.system_time(:millisecond),
+        name: "avatar.png",
+        content: MediaFixtures.png(),
+        type: "image/png"
+      }
+
+      view
+      |> file_input("#avatar-upload-form", :avatar, [avatar])
+      |> render_upload("avatar.png")
+
+      html = render(view)
+      assert html =~ "reached the limit of 20 avatar upload"
+      refute html =~ "Processing..."
+
+      RateLimiter.clear_all()
+
+      view
+      |> file_input("#avatar-upload-form", :avatar, [avatar])
+      |> render_upload("avatar.png")
+
+      html = render(view)
+      refute html =~ "Too many files"
+      assert html =~ "Avatar updated successfully"
+    end
   end
 
   # ---------------------------------------------------------------------------

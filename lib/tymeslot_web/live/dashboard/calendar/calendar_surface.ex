@@ -435,6 +435,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurface do
         cancel_meeting_modal_data={@cancel_meeting_modal_data}
         cancel_booking_payment={@cancel_booking_payment}
         cancel_seat_payments={@cancel_seat_payments}
+        cancel_disputed_seats={@cancel_disputed_seats}
         cancel_refund_error={@cancel_refund_error}
         cancel_refund_form={@cancel_refund_form}
         reschedule_request_modal_data={@reschedule_request_modal_data}

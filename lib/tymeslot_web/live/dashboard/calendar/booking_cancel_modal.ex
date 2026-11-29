@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookingCancelModal do
   attr :meeting, :map, required: true
   attr :booking_payment, :map, default: nil
   attr :seat_payments, :list, default: []
+  attr :disputed_seats, :integer, default: 0
   attr :refund_error, :map, required: true
   attr :refund_form, :map, required: true
   attr :timezone, :string, required: true
@@ -31,6 +32,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookingCancelModal do
       meeting={@meeting}
       booking_payment={@booking_payment}
       seat_payments={@seat_payments}
+      disputed_seats={@disputed_seats}
       refund_error={@refund_error}
       refund_form={@refund_form}
       timezone={@timezone}

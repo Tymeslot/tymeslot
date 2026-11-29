@@ -6,7 +6,9 @@
  * first, until the server confirms that what the form shows is stored.
  *
  * An explicit-submit editor (`data-leave-event`) also holds a LiveView link
- * clicked elsewhere, asks the server, and follows the link once told to.
+ * clicked elsewhere, asks the server, and follows the link once told to; and
+ * likewise the browser's Back and Forward buttons, through LiveView's
+ * cancellable `phx:before-navigate`.
  */
 
 import { describe, expect, test, beforeEach, afterEach, vi } from 'vitest';
@@ -229,5 +231,132 @@ describe('UnsavedChanges on an autosaving form', () => {
     form.hook.destroyed();
     sidebar.remove();
     document.body.innerHTML = '';
+  });
+});
+
+// LiveView's `phx:before-navigate` for a Back or Forward step (or, with
+// `pop: false`, a link), returning whether LiveView would have gone ahead.
+function historyStep(
+  direction = 'backward',
+  pop = true,
+  href = 'http://localhost/dashboard/meetings',
+) {
+  const event = new CustomEvent('phx:before-navigate', {
+    cancelable: true,
+    detail: { href, pop, direction },
+  });
+  return window.dispatchEvent(event);
+}
+
+describe('UnsavedChanges on an explicit-submit editor, with Back and Forward', () => {
+  let editor;
+  let back;
+  let forward;
+
+  beforeEach(() => {
+    editor = mount('poll-editor-1', { leaveEvent: 'leave', leaveTarget: '7' });
+    back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+  });
+
+  afterEach(async () => {
+    editor.hook.destroyed();
+    vi.restoreAllMocks();
+    delete window.navigation;
+    // Lets a step taken again settle before the next test.
+    await Promise.resolve();
+    document.body.innerHTML = '';
+  });
+
+  test('lets Back go when nothing was typed', () => {
+    expect(historyStep()).toBe(true);
+    expect(editor.pushed).toEqual([]);
+  });
+
+  test('holds Back while typed text is unsaved, and asks the server', () => {
+    editor.type();
+    expect(historyStep()).toBe(false);
+    expect(editor.pushed).toEqual([{ target: '7', event: 'leave', payload: {} }]);
+  });
+
+  test('steps back once the server says so, without holding the step again', () => {
+    editor.type();
+    historyStep();
+    editor.proceed();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(historyStep()).toBe(true);
+    expect(editor.pushed).toHaveLength(1);
+  });
+
+  test('a held Forward steps forward again', () => {
+    editor.type();
+    historyStep('forward');
+    editor.proceed();
+    expect(forward).toHaveBeenCalledTimes(1);
+    expect(back).not.toHaveBeenCalled();
+    expect(historyStep('forward')).toBe(true);
+  });
+
+  test('with the Navigation API, returns to the very entry the browser moved to', () => {
+    const traverseTo = vi.fn();
+    window.navigation = { currentEntry: { key: 'entry-3' }, traverseTo };
+    editor.type();
+    historyStep();
+    window.navigation.currentEntry = { key: 'entry-5' };
+    editor.proceed();
+    expect(traverseTo).toHaveBeenCalledWith('entry-3');
+    expect(back).not.toHaveBeenCalled();
+    expect(historyStep()).toBe(true);
+  });
+
+  test('asks again for a later step once the step taken again has gone through', async () => {
+    editor.type();
+    historyStep();
+    editor.proceed();
+    historyStep();
+    await Promise.resolve();
+    expect(historyStep()).toBe(false);
+    expect(editor.pushed).toHaveLength(2);
+  });
+
+  test('a step taken again that never arrives lets no other step by', () => {
+    editor.type();
+    historyStep();
+    editor.proceed();
+    expect(historyStep('backward', true, 'http://localhost/dashboard/polls')).toBe(false);
+    // The step taken again arrives after all.
+    expect(historyStep()).toBe(true);
+  });
+
+  test('leaves a link to the click guard', () => {
+    editor.type();
+    expect(historyStep('forward', false)).toBe(true);
+    expect(editor.pushed).toEqual([]);
+  });
+
+  test('a second dirty editor holds neither the step nor the step taken again', () => {
+    const other = mount('poll-editor-2', { leaveEvent: 'leave' });
+    editor.type();
+    other.type();
+    expect(historyStep()).toBe(false);
+    expect(editor.pushed.length + other.pushed.length).toBe(1);
+
+    editor.proceed();
+    expect(historyStep()).toBe(true);
+    expect(editor.pushed.length + other.pushed.length).toBe(1);
+    other.hook.destroyed();
+  });
+
+  test('stops holding Back once the editor is gone', () => {
+    editor.type();
+    editor.hook.destroyed();
+    expect(historyStep()).toBe(true);
+  });
+
+  test('an autosaving form never holds Back', () => {
+    const form = mount();
+    form.type();
+    expect(historyStep()).toBe(true);
+    form.hook.destroyed();
   });
 });
