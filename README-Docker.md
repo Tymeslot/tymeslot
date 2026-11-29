@@ -255,6 +255,8 @@ The first user to register on a fresh install is automatically promoted to admin
 docker exec -it tymeslot bin/tymeslot rpc 'Tymeslot.Release.promote_admin("you@example.com")'
 ```
 
+`rpc` reaches the running server over Erlang distribution, which listens on the container's loopback interface only and is protected by a cookie generated on first boot and kept in `/app/data/.erlang.cookie`. Run it from inside the container as root or the `app` user, as `docker exec` does by default. To choose the cookie yourself, set `RELEASE_COOKIE` on the container.
+
 See [`docs/ADMIN.md`](docs/ADMIN.md) for the full guide (demote, list, recovery paths).
 
 ---
