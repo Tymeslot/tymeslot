@@ -134,11 +134,12 @@ defmodule Tymeslot.Bookings.Cancel do
   `seat_refund:` (`Tymeslot.Meetings.Cancellation.seat_refund/0`) says
   whether its paid seats are being refunded, how many and how much, for
   the organiser's cancellation email. Participants are never told. A
-  session nobody paid for (no seat counted, in the refund window or out of
-  it) is announced as `announce/1` announces it.
+  session nobody paid for (`nil`, or no seat counted, in the refund window
+  or out of it) is announced as `announce/1` announces it.
   """
-  @spec announce(Meeting.t(), [{:seat_refund, Tymeslot.Meetings.Cancellation.seat_refund()}]) ::
-          :ok
+  @spec announce(Meeting.t(), [
+          {:seat_refund, Tymeslot.Meetings.Cancellation.seat_refund() | nil}
+        ]) :: :ok
   def announce(%Meeting{} = meeting, opts),
     do: send_cancellation_notifications(meeting, seat_refund_opts(opts[:seat_refund]))
 
