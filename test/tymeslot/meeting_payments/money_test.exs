@@ -123,7 +123,8 @@ defmodule Tymeslot.MeetingPayments.MoneyTest do
       {4500, "eur", "nl", [trim_zero_minor: true], "€#{@nbsp}45"},
       {123_450, "eur", "nl", [], "€#{@nbsp}1.234,50"},
       {1500, "usd", "nl", [], "US$#{@nbsp}15,00"},
-      {-4500, "eur", "nl", [], "-€#{@nbsp}45,00"},
+      {-4500, "eur", "nl", [], "€#{@nbsp}-45,00"},
+      {-4500, "eur", "pt", [], "-€#{@nbsp}45,00"},
       {1000, "usd", "de", [], "10,00#{@nbsp}$"},
       {1050, "eur", "xx", [], "€10.50"}
     ]

@@ -40,6 +40,10 @@ defmodule Tymeslot.MeetingPayments.Money do
   # Brazilian Portuguese and Dutch do ("R$ 45,00", "€ 45,00").
   @spaced_symbol_before_locales ~w(pt nl)
 
+  # The locales that put a minus sign between the symbol and the digits, as
+  # CLDR's Dutch pattern does ("€ -45,00"); every other locale leads with it.
+  @sign_after_symbol_locales ~w(nl)
+
   # Symbols a locale writes differently from `@symbols`, matching CLDR and
   # each locale's catalogues: Portuguese, Spanish and Dutch mark the US dollar
   # as "US$" ("US$ 10", "10 US$"), Polish writes the code ("10 USD").
@@ -116,13 +120,14 @@ defmodule Tymeslot.MeetingPayments.Money do
   @doc """
   `cents` formatted for people reading `:locale`: the currency's symbol, or
   its upper-case code where it has none, and the amount, grouped and
-  separated by the locale's conventions, with any minus sign in front of both.
+  separated by the locale's conventions, with any minus sign in front of both
+  (`-€10.50`), or in Dutch between them (`€ -10,50`).
 
   The symbol leads in English, flush against a sign (`€10.50`) and a space
   from a code (`CHF 10.00`), and in Brazilian Portuguese and Dutch, a space
-  from either (`€ 10,50`, `US$ 10,50`). It trails in the locales that write it
-  after the amount (`10,50 €`, `10,00 CHF`). A space beside a sign is non-breaking, so the two
-  never wrap apart.
+  from either (`€ 10,50`, `US$ 10,50`). It trails in the locales that write
+  it after the amount (`10,50 €`, `10,00 CHF`). A space beside a sign is
+  non-breaking, so the two never wrap apart.
 
   Options:
 
@@ -151,7 +156,11 @@ defmodule Tymeslot.MeetingPayments.Money do
       |> major_digits(minor_units(code), Keyword.get(opts, :trim_zero_minor, false))
       |> localise_number(locale)
 
-    sign <> place_symbol(number, String.trim(symbol(code, locale: locale)), locale)
+    symbol = String.trim(symbol(code, locale: locale))
+
+    if locale in @sign_after_symbol_locales,
+      do: place_symbol(sign <> number, symbol, locale),
+      else: sign <> place_symbol(number, symbol, locale)
   end
 
   @doc """
