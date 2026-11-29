@@ -9,8 +9,7 @@ defmodule TymeslotWeb.E2E.BookerSteps do
   import PhoenixTest
   import PhoenixTest.Playwright, only: [click: 2, type: 3]
 
-  import TymeslotWeb.E2EHelpers,
-    only: [attrs: 4, execute_script: 2, mouse_move: 2, present?: 2]
+  import TymeslotWeb.E2EHelpers, only: [attrs: 4, execute_script: 2, present?: 2]
 
   alias PhoenixTest.Playwright
 
@@ -86,16 +85,12 @@ defmodule TymeslotWeb.E2E.BookerSteps do
 
   @doc """
   Waits for at least one visible element matching `selector`, then clicks
-  the first. The pointer is moved to the window's corner first: left where
-  the last pick was, it can rest on the edge of the target once the page has
-  scrolled, and a slot's hover lift then moves the slot off the pointer and
-  back without end, so the click never finds it still.
+  the first.
   """
   @spec pick_first(Playwright.t(), String.t()) :: Playwright.t()
   def pick_first(conn, selector) do
     conn
     |> assert_has(selector)
-    |> mouse_move({0, 0})
     |> click("css=#{selector} >> visible=true >> nth=0")
   end
 
