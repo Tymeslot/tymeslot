@@ -14,6 +14,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
   import Mox
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.Security.{PrivateIPv4, PrivateIPv6}
   alias Tymeslot.Webhooks.HttpDelivery
 
   # Must match @max_redirects in HttpDelivery.
@@ -21,12 +22,23 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
 
   setup :verify_on_exit!
 
+  # The public names the deliveries go to, resolved without the network. A
+  # lookup failing in real DNS would turn every production-mode test's first
+  # hop into `{:error, :blocked_by_ssrf}` before the behaviour under test.
+  @hosts %{
+    "example.com" => {203, 0, 113, 1},
+    "other.example.com" => {203, 0, 113, 2},
+    "hop.example.com" => {203, 0, 113, 3}
+  }
+
   setup do
     setup_config(:tymeslot,
       http_client_module: Tymeslot.HTTPClientMock,
+      dns_resolver_module: Tymeslot.DnsResolverMock,
       environment: :test
     )
 
+    stub(Tymeslot.DnsResolverMock, :resolve_public, fn url, _opts -> resolve_public(url) end)
     :ok
   end
 
@@ -540,6 +552,26 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
       assert {:ok, 200, "OK"} =
                HttpDelivery.post("https://example.com/webhook", "payload", [])
     end
+  end
+
+  # A literal address resolves as itself and a known name from `@hosts`, and
+  # both are then judged as `DnsResolution` judges them, so a redirect to a
+  # private or link-local address is still refused by the real check.
+  defp resolve_public(url) do
+    host = url |> URI.parse() |> Map.fetch!(:host)
+
+    case :inet.parse_strict_address(String.to_charlist(host)) do
+      {:ok, address} -> judge(address)
+      {:error, :einval} -> @hosts |> Map.get(host) |> judge()
+    end
+  end
+
+  defp judge(nil), do: {:error, {:unresolved, :nxdomain}}
+
+  defp judge(address) do
+    if PrivateIPv4.private?(address) or PrivateIPv6.private?(address),
+      do: {:error, "URL resolves to a private or local network address"},
+      else: {:ok, [address]}
   end
 
   # A chain of distinct hop URLs, so the stub's answer is derived from its
