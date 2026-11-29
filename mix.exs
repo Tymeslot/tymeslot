@@ -213,7 +213,11 @@ defmodule Tymeslot.MixProject do
       # The Vitest suite under assets/, which `mix test` does not reach. A
       # `mix precommit` step and a CI step of its own.
       "test.js": [&run_js_tests/1],
-      "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
+      "assets.setup": [
+        "tailwind.install --if-missing",
+        "tymeslot.tailwind.verify",
+        "esbuild.install --if-missing"
+      ],
       "assets.build":
         ["tailwind tymeslot"] ++
           Enum.map(theme_stylesheets(), &"tailwind #{&1}") ++
