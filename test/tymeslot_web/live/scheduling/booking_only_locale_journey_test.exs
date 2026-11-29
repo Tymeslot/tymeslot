@@ -38,6 +38,8 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
   alias Ecto.Changeset
   alias Phoenix.HTML
   alias Tymeslot.AppSettings
+  alias Tymeslot.Bookings.Cancel
+  alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Locales
@@ -230,6 +232,38 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
     end
 
     @tag :capture_log
+    test "a guest who booked in Dutch keeps Dutch email after the host removes it", %{
+      conn: conn,
+      user: user,
+      profile: profile
+    } do
+      {:ok, view, _html} = live(conn, "/#{profile.username}/quick-chat?locale=nl")
+      BookingDriver.book(view, attendee: @attendee)
+      drain()
+      drain_mailbox()
+
+      {:ok, profile} = Profiles.update_booking_languages(profile, %{translation_locales: []})
+      refute "nl" in Languages.offered(profile)
+
+      meeting = Repo.get_by!(MeetingSchema, organizer_user_id: user.id)
+      assert {:ok, _cancelled} = Cancel.execute(meeting, caller: :organizer)
+      drain()
+
+      attendee_email = email_to(drain_mailbox(), @attendee.email)
+      cancelled = "Meeting Cancelled - %{date} with %{name}"
+
+      assert String.starts_with?(
+               attendee_email.subject,
+               dutch_prefix("emails_booking_changes", cancelled, :date)
+             )
+
+      refute String.starts_with?(
+               attendee_email.subject,
+               english_prefix("emails_booking_changes", cancelled, :date)
+             )
+    end
+
+    @tag :capture_log
     test "the guest verification page renders Dutch", %{conn: conn, profile: profile} do
       {:ok, view, _html} = live(conn, "/#{profile.username}/verified-chat?locale=nl")
       BookingDriver.book(view, attendee: @attendee)
@@ -263,6 +297,28 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
     # The reply link in the invitation carries no language, so the page
     # follows the guest's browser, on the booking surface's locales.
     test "a meeting guest's reply page renders Dutch", %{user: user} do
+      meeting = insert(:meeting, organizer_user_id: user.id, attendee_locale: "nl")
+      {:ok, [guest]} = Guests.create_for_meeting(meeting.id, ["joost@example.com"])
+
+      html =
+        build_conn()
+        |> put_req_header("accept-language", "nl")
+        |> get(~p"/guest/#{guest.rsvp_token}/accept")
+        |> html_response(200)
+
+      assert html =~ ~s(<html lang="nl")
+      assert_shows(html, dutch("booking_manage", "You're about to accept"))
+    end
+
+    # A reply page is the guest's own, not the host's booking page, so which
+    # languages the host offers there has no say in it.
+    test "a meeting guest's reply page renders Dutch whatever the host offers", %{
+      user: user,
+      profile: profile
+    } do
+      {:ok, profile} = Profiles.update_booking_languages(profile, %{translation_locales: []})
+      refute "nl" in Languages.offered(profile)
+
       meeting = insert(:meeting, organizer_user_id: user.id, attendee_locale: "nl")
       {:ok, [guest]} = Guests.create_for_meeting(meeting.id, ["joost@example.com"])
 
@@ -341,6 +397,19 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
       assert has_element?(view, "button[phx-click='change_language'][phx-value-locale='de']")
       refute has_element?(view, "button[phx-click='change_language'][phx-value-locale='nl']")
       refute render(view) =~ "Nederlands"
+    end
+
+    test "a forged request to make Dutch the interface language is refused", %{
+      conn: conn,
+      user: user
+    } do
+      {:ok, view, _html} = live(conn, "/dashboard/account")
+
+      html = render_click(view, "change_language", %{"locale" => "nl"})
+
+      assert html =~ "Could not save language preference."
+      assert Repo.reload!(user).locale == user.locale
+      assert Page.assigns(view).locale == "en"
     end
 
     test "the Languages tab offers Dutch for the booking pages", %{conn: conn} do

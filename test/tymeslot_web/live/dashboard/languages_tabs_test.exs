@@ -60,7 +60,8 @@ defmodule TymeslotWeb.Dashboard.LanguagesTabsTest do
       for code <- Locales.supported_codes(:admin) -- ["en"],
           do: refute(has_element?(view, "[data-testid='translate-#{code}'][aria-hidden]"))
 
-      # A booking-only language is translated once added.
+      # A booking-only language is not offered, so not translatable, until the
+      # organiser adds it.
       assert has_element?(view, "[data-testid='translate-nl'][aria-hidden='true']")
     end
 
