@@ -69,10 +69,10 @@ jobs:
       ELIXIR_VERSION: "1.20.5"
       OTP_VERSION: "28.5.0.9"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: erlef/setup-beam@v1
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
           elixir-version: ${{ env.ELIXIR_VERSION }}
           otp-version: ${{ env.OTP_VERSION }}
@@ -80,7 +80,7 @@ jobs:
       # saves this cache on every push to main, and a job that goes red never
       # saves its own. The path list must match verify.yml's exactly, because
       # it is part of the cache version.
-      - uses: actions/cache/restore@v5
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: |
             deps
@@ -107,7 +107,7 @@ jobs:
       # whenever one updates before the other, and Wallaby refuses to start
       # on a version mismatch.
       - id: chrome
-        uses: browser-actions/setup-chrome@v2
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
         with:
           chrome-version: stable
           install-chromedriver: true
@@ -134,7 +134,7 @@ jobs:
       # first things to read when a run goes red.
       - name: Upload failure artefacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-failure-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
