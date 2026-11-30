@@ -45,42 +45,44 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
       :ok
     end
 
-    feature "dates and times chosen by keyboard, by mouse and by typing reach the server", %{
-      session: session
+    test "dates and times chosen by keyboard, by mouse and by typing reach the server", %{
+      conn: conn
     } do
-      {session, row} = open_event_panel(session)
+      {conn, row} = open_event_panel(conn)
       day = DateTime.to_date(row.start_at)
       next_day = day |> Date.add(1) |> Date.to_iso8601()
 
       # Keyboard: open the end date's calendar, one day on, Enter.
-      session
-      |> click(css("#calendar-panel-end-date-trigger"))
+      conn
+      |> click("#calendar-panel-end-date-trigger")
       |> assert_open("calendar-panel-end-date")
       |> assert_active_date(Date.to_iso8601(day))
-      |> send_keys([:right_arrow, :enter])
+      |> press_key("ArrowRight")
+      |> press_key("Enter")
       |> assert_closed("calendar-panel-end-date")
       |> assert_active_element("calendar-panel-end-date-trigger")
       |> assert_hidden("end_date", next_day)
 
       # Mouse: the time list, then the half-past option.
-      session
-      |> click(css("#calendar-panel-start-time-trigger"))
-      |> assert_has(css("#calendar-panel-start-time-time-panel [role='option']", minimum: 96))
-      |> click(css("#calendar-panel-start-time-time-panel [role='option']", text: "10:30 AM"))
+      conn
+      |> click("#calendar-panel-start-time-trigger")
+      |> assert_has("#calendar-panel-start-time-time-panel [role='option']", count: 96)
+      |> click("#calendar-panel-start-time-time-panel [role='option']", "10:30 AM")
       |> assert_closed("calendar-panel-start-time")
       |> assert_hidden("start_time", "10:30")
 
       # Typing: a 12-hour time in a field showing either clock, committed by Tab.
-      session
-      |> fill_in(css("#calendar-panel-end-time"), with: "3:45 pm")
-      |> send_keys([:tab])
+      conn
+      |> press("#calendar-panel-end-time", "Control+a")
+      |> type("#calendar-panel-end-time", "3:45 pm")
+      |> press_key("Tab")
       |> assert_hidden("end_time", "15:45")
 
       # The server has written all three: the panel re-renders from the saved
       # event, and the row carries them.
-      assert_hidden(session, "end_date", next_day)
-      assert_hidden(session, "start_time", "10:30")
-      assert_text_value(session, "calendar-panel-start-time", "10:30 AM")
+      assert_hidden(conn, "end_date", next_day)
+      assert_hidden(conn, "start_time", "10:30")
+      assert_text_value(conn, "calendar-panel-start-time", "10:30 AM")
 
       eventually(
         fn ->
@@ -98,68 +100,70 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
       )
     end
 
-    feature "Escape closes the calendar and leaves the panel open", %{session: session} do
-      {session, _row} = open_event_panel(session)
+    test "Escape closes the calendar and leaves the panel open", %{conn: conn} do
+      {conn, _row} = open_event_panel(conn)
 
-      session
-      |> click(css("#calendar-panel-start-date-trigger"))
+      conn
+      |> click("#calendar-panel-start-date-trigger")
       |> assert_open("calendar-panel-start-date")
-      |> send_keys([:escape])
+      |> press_key("Escape")
       |> assert_closed("calendar-panel-start-date")
-      |> assert_has(css("#calendar-panel-timing"))
+      |> assert_has("#calendar-panel-timing")
     end
 
-    feature "pressing the button of an open calendar closes it", %{session: session} do
-      {session, _row} = open_event_panel(session)
+    test "pressing the button of an open calendar closes it", %{conn: conn} do
+      {conn, _row} = open_event_panel(conn)
 
-      session
-      |> click(css("#calendar-panel-start-date-trigger"))
+      conn
+      |> click("#calendar-panel-start-date-trigger")
       |> assert_open("calendar-panel-start-date")
-      |> click(css("#calendar-panel-start-date-trigger"))
+      |> click("#calendar-panel-start-date-trigger")
       |> assert_closed("calendar-panel-start-date")
 
       assert [false] =
-               evaluate_script(session, """
+               evaluate_script(conn, """
                return [document.getElementById("calendar-panel-start-date-date-panel").matches(":popover-open")];
                """)
     end
 
-    feature "a field out of view opens nothing and leaves Escape to the page", %{session: session} do
-      {session, _row} = open_event_panel(session)
+    test "a field out of view opens nothing and leaves Escape to the page", %{conn: conn} do
+      {conn, _row} = open_event_panel(conn)
 
-      session =
-        execute_script(session, """
-        const control = document.querySelector("#calendar-panel-start-date-field [data-picker-part]");
-        control.getBoundingClientRect = () => ({top: -500, bottom: -460, left: 0, width: 100});
-        document.getElementById("calendar-panel-start-date-trigger").click();
-        """)
+      # A short viewport puts the field below the fold, as a phone's keyboard
+      # or a tall panel does. No pointer can reach it there, so the trigger is
+      # activated from script.
+      conn = resize_window(conn, 1280, 150)
+
+      assert [true] =
+               evaluate_script(conn, """
+               const control = document.querySelector("#calendar-panel-start-date-field [data-picker-part]");
+               return [control.getBoundingClientRect().top > window.innerHeight];
+               """)
+
+      execute_script(
+        conn,
+        ~s|document.getElementById("calendar-panel-start-date-trigger").click();|
+      )
 
       assert ["false", false] =
-               evaluate_script(session, """
+               evaluate_script(conn, """
                const trigger = document.getElementById("calendar-panel-start-date-trigger");
                const panel = document.getElementById("calendar-panel-start-date-date-panel");
                return [trigger.getAttribute("aria-expanded"), panel.matches(":popover-open")];
                """)
 
-      # Nothing is left swallowing Escape: it reaches the page's own listeners.
-      assert [true] =
-               evaluate_script(session, """
-               let reached = false;
-               const mark = () => (reached = true);
-               window.addEventListener("keydown", mark);
-               document.body.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
-               window.removeEventListener("keydown", mark);
-               return [reached];
-               """)
+      # Nothing is left swallowing Escape: it reaches the page's own listener,
+      # which closes the side panel.
+      conn
+      |> press_key("Escape")
+      |> refute_has("#calendar-panel-timing")
     end
 
-    feature "a browser without popovers shows the native control and no panel", %{
-      session: session
-    } do
-      {session, _row} = open_event_panel(session)
+    test "a browser without popovers shows the native control and no panel", %{conn: conn} do
+      {conn, _row} = open_event_panel(conn)
 
       assert ["none", "none", "block"] =
-               session
+               conn
                |> execute_script("""
                document.getElementById("calendar-panel-start-date-field").dataset.pickerForceNative = "";
                """)
@@ -172,32 +176,30 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
   end
 
   describe "a question's limits in the question editor" do
-    feature "switching the question from Date to Time gives the limit a time list", %{
-      session: session
-    } do
-      {session, user} = log_in_via_browser(session)
+    test "switching the question from Date to Time gives the limit a time list", %{conn: conn} do
+      {conn, user} = log_in_via_browser(conn)
       meeting_type = insert(:meeting_type, user: user)
 
-      session =
-        session
+      conn =
+        conn
         |> visit("/dashboard/meeting-settings")
         |> wait_for_live()
-        |> click(css("[phx-click='edit_type'][phx-value-id='#{meeting_type.id}']"))
-        |> click(css("[role='tab']", text: "Questions"))
-        |> click(css("button", text: "Add question"))
-        |> assert_has(css("#definition_type-trigger"))
+        |> click("[phx-click='edit_type'][phx-value-id='#{meeting_type.id}']")
+        |> click("[role='tab']", "Questions")
+        |> click("button", "Add question")
+        |> assert_has("#definition_type-trigger")
         |> choose_type("Date")
-        |> assert_has(css("#definition_max-field[data-picker-kind='date']"))
+        |> assert_has("#definition_max-field[data-picker-kind='date']")
         |> choose_type("Time")
-        |> assert_has(css("#definition_max-field[data-picker-kind='time']"))
-        |> click(css("#definition_max-trigger"))
+        |> assert_has("#definition_max-field[data-picker-kind='time']")
+        |> click("#definition_max-trigger")
         |> assert_open("definition_max")
-        |> click(css("#definition_max-time-panel [role='option']", text: "3:45 PM"))
+        |> click("#definition_max-time-panel [role='option']", "3:45 PM")
 
       eventually(
         fn ->
           assert ["15:45"] =
-                   evaluate_script(session, """
+                   evaluate_script(conn, """
                    return [document.querySelector("#definition_max-field [data-picker-value]").value];
                    """)
         end,
@@ -207,25 +209,25 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
   end
 
   describe "a booking page's Date question" do
-    feature "a day chosen in the panel answers the question and the booking goes through", %{
-      session: session
+    test "a day chosen in the panel answers the question and the booking goes through", %{
+      conn: conn
     } do
       {profile, slug} = organiser_with_date_question()
       tomorrow = Date.utc_today() |> Date.add(1) |> Date.to_iso8601()
 
-      session =
-        session
+      conn =
+        conn
         |> visit("/#{profile.username}/#{slug}?theme=1")
         |> wait_for_live()
         |> pick_first_slot()
-        |> assert_has(css("#cq-input-#{@question}-trigger"))
-        |> click(css("#cq-input-#{@question}-trigger"))
+        |> assert_has("#cq-input-#{@question}-trigger")
+        |> click("#cq-input-#{@question}-trigger")
         |> assert_open("cq-input-#{@question}")
-        |> click(css("#cq-input-#{@question}-date-panel [data-date='#{tomorrow}']"))
+        |> click("#cq-input-#{@question}-date-panel [data-date='#{tomorrow}']")
         |> assert_closed("cq-input-#{@question}")
 
       assert [^tomorrow] =
-               evaluate_script(session, """
+               evaluate_script(conn, """
                return [document.querySelector("#cq-input-#{@question}-field [data-picker-value]").value];
                """)
 
@@ -233,7 +235,7 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
       eventually(
         fn ->
           assert [text] =
-                   evaluate_script(session, """
+                   evaluate_script(conn, """
                    return [document.getElementById("cq-input-#{@question}").value];
                    """)
 
@@ -242,28 +244,28 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
         timeout: 3000
       )
 
-      session
-      |> click(css("[data-intent='continue']"))
+      conn
+      |> click("[data-intent='continue']")
       |> submit_booking_form()
 
       assert_answer_stored(profile, tomorrow)
     end
 
-    feature "typing the date also answers, and Enter moves on", %{session: session} do
+    test "typing the date also answers, and Enter moves on", %{conn: conn} do
       {profile, slug} = organiser_with_date_question()
       date = Date.add(Date.utc_today(), 2)
 
-      session
+      conn
       |> visit("/#{profile.username}/#{slug}?theme=2")
       |> wait_for_live()
       |> pick_first_slot()
-      |> assert_has(css("#cq-input-#{@question}"))
-      |> fill_in(css("#cq-input-#{@question}"), with: Date.to_iso8601(date))
-      |> send_keys([:enter])
-      |> assert_has(css("[data-testid='booking-form']"))
+      |> assert_has("#cq-input-#{@question}")
+      |> type("#cq-input-#{@question}", Date.to_iso8601(date))
+      |> press("#cq-input-#{@question}", "Enter")
+      |> assert_has("[data-testid='booking-form']")
     end
 
-    feature "the panel stays inside a phone-width embed iframe", %{session: session} do
+    test "the panel stays inside a phone-width embed iframe", %{conn: conn} do
       {profile, slug} = organiser_with_date_question()
 
       profile =
@@ -271,8 +273,8 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
         |> Changeset.change(allowed_embed_domains: [URI.parse(Endpoint.url()).host])
         |> Repo.update!()
 
-      session =
-        session
+      frame =
+        conn
         |> visit("/#{profile.username}/#{slug}?theme=1")
         |> wait_for_live()
         |> execute_script(
@@ -287,15 +289,15 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
           """,
           ["/#{profile.username}/#{slug}?theme=2&embed=1&parent-origin=#{Endpoint.url()}"]
         )
-        |> focus_frame(css("#embed-frame"))
-        |> assert_has(css("[data-phx-main].phx-connected"))
+        |> frame_session("#embed-frame")
+        |> wait_for_live()
         |> pick_first_slot()
-        |> assert_has(css("#cq-input-#{@question}-trigger"))
-        |> click(css("#cq-input-#{@question}-trigger"))
+        |> assert_has("#cq-input-#{@question}-trigger")
+        |> click("#cq-input-#{@question}-trigger")
         |> assert_open("cq-input-#{@question}")
 
       [rect] =
-        evaluate_script(session, """
+        evaluate_script(frame, """
         const r = document.getElementById("cq-input-#{@question}-date-panel").getBoundingClientRect();
         return [{top: r.top, bottom: r.bottom, left: r.left, right: r.right,
                  width: document.documentElement.clientWidth,
@@ -309,19 +311,19 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
     end
   end
 
-  defp choose_type(session, label) do
-    session
-    |> click(css("#definition_type-trigger"))
-    |> click(css("#definition_type-panel [role='option']", text: label))
+  defp choose_type(conn, label) do
+    conn
+    |> click("#definition_type-trigger")
+    |> click("#definition_type-panel [role='option']", label)
   end
 
   # An organiser in UTC (so a date is the same day on the server, in the
   # browser and in the test) with one writable Google calendar holding an
   # hour-long event at 11:00 a week ahead, opened in the side panel the way
   # an organiser reaches it: the event's preview, then Edit.
-  defp open_event_panel(session) do
-    {session, user} =
-      log_in_via_browser(session, %{dashboard_tour_seen_at: DateTime.utc_now(:second)})
+  defp open_event_panel(conn) do
+    {conn, user} =
+      log_in_via_browser(conn, %{dashboard_tour_seen_at: DateTime.utc_now(:second)})
 
     {:ok, profile} = Profiles.get_or_create_profile(user.id)
     {:ok, _profile} = Profiles.update_timezone(profile, "Etc/UTC")
@@ -349,78 +351,78 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
         sync_state: "synced"
       )
 
-    session =
-      session
+    conn =
+      conn
       |> resize_window(1280, 800)
       |> visit("/dashboard/calendar?view=day&date=#{Date.to_iso8601(day)}")
       |> wait_for_live()
-      |> assert_has(css("#calendar-canvas[aria-busy='false']"))
-      |> click(css(".cal-col .cal-ev", text: "Picker lunch"))
-      |> click(css("#calendar-preview-edit"))
-      |> assert_has(css("#calendar-panel-start-date-field"))
+      |> assert_has("#calendar-canvas[aria-busy='false']")
+      |> click(".cal-col .cal-ev", "Picker lunch")
+      |> click("#calendar-preview-edit")
+      |> assert_has("#calendar-panel-start-date-field")
 
-    {session, row}
+    {conn, row}
   end
 
-  defp hidden_value(session, name) do
+  defp hidden_value(conn, name) do
     [value] =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       return [document.querySelector("#calendar-panel-timing [name='#{name}']").value];
       """)
 
     value
   end
 
-  defp assert_hidden(session, name, value) do
-    eventually(fn -> assert hidden_value(session, name) == value end, timeout: 3000)
-    session
+  defp assert_hidden(conn, name, value) do
+    eventually(fn -> assert hidden_value(conn, name) == value end, timeout: 3000)
+    conn
   end
 
-  defp assert_text_value(session, id, value) do
+  defp assert_text_value(conn, id, value) do
     eventually(
       fn ->
         assert [^value] =
-                 evaluate_script(session, "return [document.getElementById('#{id}').value];")
+                 evaluate_script(conn, "return [document.getElementById('#{id}').value];")
       end,
       timeout: 3000
     )
 
-    session
+    conn
   end
 
-  defp assert_open(session, id) do
+  defp assert_open(conn, id) do
     assert_has(
-      session,
-      css("##{id}-date-panel [data-date], ##{id}-time-panel [role='option']", minimum: 1)
+      conn,
+      "##{id}-date-panel [data-date], ##{id}-time-panel [role='option']"
     )
 
-    assert_has(session, css("##{id}-trigger[aria-expanded='true']"))
+    assert_has(conn, "##{id}-trigger[aria-expanded='true']")
   end
 
-  defp assert_closed(session, id) do
-    assert_has(session, css("##{id}-trigger[aria-expanded='false']"))
+  defp assert_closed(conn, id) do
+    assert_has(conn, "##{id}-trigger[aria-expanded='false']")
   end
 
-  defp assert_active_date(session, iso) do
+  defp assert_active_date(conn, iso) do
     eventually(
       fn ->
-        assert [^iso] = evaluate_script(session, "return [document.activeElement.dataset.date];")
+        assert [^iso] = evaluate_script(conn, "return [document.activeElement.dataset.date];")
       end,
       timeout: 3000
     )
 
-    session
+    conn
   end
 
-  defp assert_active_element(session, id) do
+  defp assert_active_element(conn, id) do
     eventually(
       fn ->
-        assert [^id] = evaluate_script(session, "return [document.activeElement.id];")
+        assert [^id] = evaluate_script(conn, "return [document.activeElement.id];")
       end,
       timeout: 3000
     )
 
-    session
+    conn
   end
 
   defp organiser_with_date_question do

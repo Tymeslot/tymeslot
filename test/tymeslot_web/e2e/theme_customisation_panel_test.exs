@@ -10,7 +10,7 @@ defmodule TymeslotWeb.E2E.ThemeCustomisationPanelTest do
   solid colour, image and video preset click sent `"value":""` and nothing
   the user picked was ever saved. `LiveViewTest`'s `render_click/1` reads
   `phx-value-*` directly from the element and never reproduces the bug, so
-  this drives a real Chrome session instead.
+  this drives a real browser instead.
   """
   use TymeslotWeb.BrowserCase, async: false
 
@@ -22,21 +22,16 @@ defmodule TymeslotWeb.E2E.ThemeCustomisationPanelTest do
   @moduletag :e2e
   @moduletag :themes
 
-  feature "picking a palette scheme and a background preset persists both",
-          %{session: session} do
-    {session, user} = log_in_via_browser(session)
+  test "picking a palette scheme and a background preset persists both", %{conn: conn} do
+    {conn, user} = log_in_via_browser(conn)
     profile = Profiles.get_profile(user.id)
 
-    session
+    conn
     |> visit("/dashboard/pages/customize/1")
     |> wait_for_live()
     |> click(
-      css(
-        "button[phx-click='theme:set_option'][phx-value-option='palette'][phx-value-field='scheme']",
-        # The scheme name is CSS `uppercase`, and WebDriver's rendered-text
-        # match respects that transform, so match the upper-cased text.
-        text: "SUNSET GLOW"
-      )
+      "button[phx-click='theme:set_option'][phx-value-option='palette'][phx-value-field='scheme']",
+      "Sunset Glow"
     )
 
     eventually(
@@ -49,13 +44,11 @@ defmodule TymeslotWeb.E2E.ThemeCustomisationPanelTest do
       timeout: 3000
     )
 
-    session
-    |> click(css("button[phx-click='theme:set_browsing_type'][phx-value-type='gradient']"))
+    conn
+    |> click("button[phx-click='theme:set_browsing_type'][phx-value-type='gradient']")
     |> click(
-      css(
-        "button[phx-click='theme:set_option'][phx-value-option='background'][phx-value-field='gradient']",
-        text: "FOREST"
-      )
+      "button[phx-click='theme:set_option'][phx-value-option='background'][phx-value-field='gradient']",
+      "Forest"
     )
 
     eventually(

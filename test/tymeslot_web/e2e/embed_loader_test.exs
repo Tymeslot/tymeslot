@@ -38,8 +38,8 @@ defmodule TymeslotWeb.E2E.EmbedLoaderTest do
     (parseFloat(s.marginBottom) || 0));
   """
 
-  feature "an inline embed renders the page its attributes ask for and follows its height",
-          %{session: session} do
+  test "an inline embed renders the page its attributes ask for and follows its height",
+       %{conn: conn} do
     profile = create_embeddable_profile(["127.0.0.1"])
 
     site =
@@ -55,43 +55,44 @@ defmodule TymeslotWeb.E2E.EmbedLoaderTest do
     frame = "#tymeslot-booking iframe[title='Booking Widget']"
     wrapper = "#tymeslot-booking > div"
 
-    session =
-      session
+    conn =
+      conn
       |> resize(@window)
       |> visit(site <> "/")
-      |> assert_has(css(frame))
+      |> assert_has(frame)
 
     # `data-max-width` caps the wrapper on a host page wider than it.
-    assert evaluate_script(session, rect_width_js(wrapper)) == 720
+    assert evaluate_script(conn, rect_width_js(wrapper)) == 720
 
     # The framed page is the one the attributes asked for, connected over the
     # embed socket: a parent origin off the allowlist would have redirected it
     # to the unavailable notice instead.
-    session
-    |> focus_frame(css(frame))
-    |> assert_has(css("html.quill-theme[lang='de'][data-embedded][data-embed-layout='column']"))
-    |> assert_has(css("[data-phx-main].phx-connected"))
-    |> assert_has(css("[data-testid='duration-option']", minimum: 1))
-    |> focus_default_frame()
-    |> assert_has(css(".tymeslot-loader", count: 0, visible: :any))
+    conn
+    |> within_frame(frame, fn frame ->
+      frame
+      |> assert_attached("html.quill-theme[lang='de'][data-embedded][data-embed-layout='column']")
+      |> assert_has("[data-phx-main].phx-connected")
+      |> assert_has("[data-testid='duration-option']")
+    end)
+    |> refute_attached(".tymeslot-loader")
 
     # The wrapper leaves its 250px placeholder for the content's height...
-    assert_wrapper_height(session, frame, wrapper, & &1)
-    assert wrapper_height(session, wrapper) != 250
+    assert_wrapper_height(conn, frame, wrapper, & &1)
+    assert wrapper_height(conn, wrapper) != 250
 
     # ...grows with the content...
-    set_content_min_height(session, frame, "1700px")
-    assert_wrapper_height(session, frame, wrapper, & &1)
-    assert wrapper_height(session, wrapper) >= 1700
+    set_content_min_height(conn, frame, "1700px")
+    assert_wrapper_height(conn, frame, wrapper, & &1)
+    assert wrapper_height(conn, wrapper) >= 1700
 
     # ...and shrinks back with it, leaving no dead space under the booker.
-    set_content_min_height(session, frame, "")
-    assert_wrapper_height(session, frame, wrapper, & &1)
-    assert wrapper_height(session, wrapper) < 1700
+    set_content_min_height(conn, frame, "")
+    assert_wrapper_height(conn, frame, wrapper, & &1)
+    assert wrapper_height(conn, wrapper) < 1700
   end
 
-  feature "the popup opens over the host page, keeps focus in, and closes three ways",
-          %{session: session} do
+  test "the popup opens over the host page, keeps focus in, and closes three ways",
+       %{conn: conn} do
     profile = create_embeddable_profile(["127.0.0.1"])
 
     site =
@@ -112,64 +113,57 @@ defmodule TymeslotWeb.E2E.EmbedLoaderTest do
     # the trigger. Pressed straight after opening, with focus still on the
     # close button, it is the host page's own handler that closes it; Escape
     # from inside the booking frame has a feature of its own below.
-    session =
-      session
+    conn =
+      conn
       |> resize(@window)
       |> visit(site <> "/")
       |> open_popup()
-      |> send_keys([:escape])
+      |> press_key("Escape")
       |> assert_closed("book")
       |> open_popup()
 
     # The modal frames the booking page and caps its height at the window's,
     # less the headroom the close button sits in.
-    session
-    |> focus_frame(css(modal_frame))
-    |> assert_has(css("html.quill-theme[data-embedded]"))
-    |> assert_has(css("[data-phx-main].phx-connected"))
-    |> focus_default_frame()
+    within_frame(conn, modal_frame, fn frame ->
+      frame
+      |> assert_attached("html.quill-theme[data-embedded]")
+      |> assert_has("[data-phx-main].phx-connected")
+      # The pointer reaches through the overlay to the framed page.
+      |> mouse_move("[data-testid='duration-option']")
+      |> assert_has("[data-testid='duration-option']:hover")
+    end)
 
     # The overview starts shorter than the cap, so the frame first follows
     # the content and only the 1700px content below meets the cap.
-    cap = evaluate_script(session, "return window.innerHeight - 100;")
-    assert content_height(session, modal_frame) < cap
-    assert_wrapper_height(session, modal_frame, modal_wrapper, & &1)
+    cap = evaluate_script(conn, "return window.innerHeight - 100;")
+    assert content_height(conn, modal_frame) < cap
+    assert_wrapper_height(conn, modal_frame, modal_wrapper, & &1)
 
-    set_content_min_height(session, modal_frame, "1700px")
-    assert_wrapper_height(session, modal_frame, modal_wrapper, fn _content -> cap end)
+    set_content_min_height(conn, modal_frame, "1700px")
+    assert_wrapper_height(conn, modal_frame, modal_wrapper, fn _content -> cap end)
 
     # The close button.
-    session
-    |> click(css("#tymeslot-modal [data-tymeslot-close]"))
+    conn
+    |> click("#tymeslot-modal [data-tymeslot-close]")
     |> assert_closed("book")
-    # A click on the backdrop, beside the dialog, the way a pointer makes it.
+    # A click on the backdrop, beside the dialog, the way a pointer makes it:
+    # 8px inside the window's top-left corner, the overlay's own padding.
     |> open_popup()
-    |> hover(css("#tymeslot-modal"))
-    |> then(fn session ->
-      # From the dialog's centre, where the hover left the pointer, to 8px
-      # inside the window's top-left corner: the overlay's own padding.
-      %{"x" => x, "y" => y} =
-        evaluate_script(
-          session,
-          "return {x: Math.floor(window.innerWidth / 2), y: Math.floor(window.innerHeight / 2)};"
-        )
-
-      move_mouse_by(session, -x + 8, -y + 8)
-    end)
-    |> click(:left)
+    |> mouse_move({8, 8})
+    |> mouse_down()
+    |> mouse_up()
     |> assert_closed("book")
     # Shift+Tab from the dialog's first control wraps to its last, the
-    # booking frame, rather than escaping to the host page behind it. The
-    # driver holds a modifier until it is pressed again, so Shift is let go.
+    # booking frame, rather than escaping to the host page behind it.
     |> open_popup()
-    |> send_keys([:shift, :tab, :shift])
+    |> press_key("Shift+Tab")
     |> assert_focus("modal-iframe")
-    |> click(css("#tymeslot-modal [data-tymeslot-close]"))
+    |> click("#tymeslot-modal [data-tymeslot-close]")
     |> assert_closed("book")
   end
 
-  feature "Escape inside the booking frame closes the popup, unless the page takes it itself",
-          %{session: session} do
+  test "Escape inside the booking frame closes the popup, unless the page takes it itself",
+       %{conn: conn} do
     profile = create_embeddable_profile(["127.0.0.1"])
 
     site =
@@ -186,28 +180,34 @@ defmodule TymeslotWeb.E2E.EmbedLoaderTest do
 
     # Clicking the booking page's language switcher puts focus inside the
     # frame, where the host page's own Escape handler never hears a key.
-    session
+    conn
     |> resize(@window)
     |> visit(site <> "/")
     |> open_popup()
-    |> focus_frame(css(modal_frame))
-    |> assert_has(css("[data-phx-main].phx-connected"))
-    |> click(css("#{switcher} > button"))
-    |> assert_has(css("#{switcher}-panel"))
-    # The first Escape is the dropdown's: it closes alone, the popup stays.
-    |> send_keys([:escape])
-    |> assert_has(css("#{switcher}-panel", count: 0, visible: :any))
-    |> focus_default_frame()
-    |> assert_has(css("#tymeslot-modal[role='dialog']"))
-    # The next one, nothing on the page taking it, closes the popup.
-    |> focus_frame(css(modal_frame))
-    |> send_keys([:escape])
-    |> focus_default_frame()
+    |> within_frame(modal_frame, fn frame ->
+      frame
+      |> assert_has("[data-phx-main].phx-connected")
+      |> click("#{switcher} > button")
+      |> assert_has("#{switcher}-panel")
+      # The first Escape is the dropdown's: it closes alone, the popup stays.
+      |> press_key("Escape")
+      |> refute_attached("#{switcher}-panel")
+    end)
+    |> assert_has("#tymeslot-modal[role='dialog']")
+    # The next one, nothing on the page taking it, closes the popup. The
+    # keyboard types into whatever has focus, still the frame's document.
+    |> tap(fn conn ->
+      assert evaluate_script(
+               conn,
+               "return document.activeElement.matches(#{inspect(modal_frame)});"
+             )
+    end)
+    |> press_key("Escape")
     |> assert_closed("book")
   end
 
-  feature "the floating button opens the popup in the embed's language",
-          %{session: session} do
+  test "the floating button opens the popup in the embed's language",
+       %{conn: conn} do
     profile = create_embeddable_profile(["127.0.0.1"])
 
     site =
@@ -223,14 +223,14 @@ defmodule TymeslotWeb.E2E.EmbedLoaderTest do
 
     button = "#tymeslot-floating-button"
 
-    session =
-      session
+    conn =
+      conn
       |> resize(@window)
       |> visit(site <> "/")
-      |> assert_has(css("#{button}[aria-label='Termin buchen']"))
+      |> assert_has("#{button}[aria-label='Termin buchen']")
 
     placement =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       const b = document.querySelector('#{button}');
       const r = b.getBoundingClientRect();
       return {
@@ -242,26 +242,27 @@ defmodule TymeslotWeb.E2E.EmbedLoaderTest do
 
     assert placement == %{"colour" => "rgb(225, 29, 72)", "right" => 24, "bottom" => 24}
 
-    session
-    |> click(css(button))
-    |> assert_has(css("#tymeslot-modal[role='dialog'][aria-label='Buchungs-Widget']"))
-    |> assert_has(css("[data-tymeslot-close][aria-label='Buchungs-Widget schließen']"))
+    conn
+    |> click(button)
+    |> assert_has("#tymeslot-modal[role='dialog'][aria-label='Buchungs-Widget']")
+    |> assert_has("[data-tymeslot-close][aria-label='Buchungs-Widget schließen']")
     |> assert_focus("close")
-    |> send_keys([:escape])
-    |> assert_has(css("#tymeslot-modal", count: 0, visible: :any))
+    |> press_key("Escape")
+    |> refute_attached("#tymeslot-modal")
     |> assert_focus("tymeslot-floating-button")
-    |> click(css(button))
-    |> focus_frame(css("#tymeslot-modal iframe[title='Booking Widget']"))
-    |> assert_has(css("html[lang='de'][data-embedded]"))
-    |> assert_has(css("[data-phx-main].phx-connected"))
-    |> focus_default_frame()
-    |> click(css("#tymeslot-modal [data-tymeslot-close]"))
-    |> assert_has(css("#tymeslot-modal", count: 0, visible: :any))
+    |> click(button)
+    |> within_frame("#tymeslot-modal iframe[title='Booking Widget']", fn frame ->
+      frame
+      |> assert_attached("html[lang='de'][data-embedded]")
+      |> assert_has("[data-phx-main].phx-connected")
+    end)
+    |> click("#tymeslot-modal [data-tymeslot-close]")
+    |> refute_attached("#tymeslot-modal")
     |> assert_focus("tymeslot-floating-button")
   end
 
-  feature "a host page off the organiser's allowlist gets the unavailable notice",
-          %{session: session} do
+  test "a host page off the organiser's allowlist gets the unavailable notice",
+       %{conn: conn} do
     profile = create_embeddable_profile(["embedder.test"])
 
     # The notice tells the embedder why only when it knows the parent origin
@@ -279,53 +280,54 @@ defmodule TymeslotWeb.E2E.EmbedLoaderTest do
           """)
       })
 
-    session =
-      session
+    conn =
+      conn
       |> resize(@window)
       |> visit(site <> "/")
-      |> focus_frame(css("#tymeslot-booking iframe[title='Booking Widget']"))
-      |> assert_has(css("h1", text: "This booking page can’t be embedded here"))
-      |> refute_has(css("[data-testid='duration-option']"))
-      |> focus_default_frame()
+      |> within_frame("#tymeslot-booking iframe[title='Booking Widget']", fn frame ->
+        frame
+        |> assert_has("h1", text: "This booking page can’t be embedded here")
+        |> refute_has("[data-testid='duration-option']")
+      end)
 
     eventually(
       fn ->
-        "tymeslot-embed-blocked" in evaluate_script(session, "return window.__messages;")
+        "tymeslot-embed-blocked" in evaluate_script(conn, "return window.__messages;")
       end,
       timeout: 3_000,
       message: "the notice never told the host page the embed was blocked"
     )
   end
 
-  defp resize(session, {width, height}), do: resize_window(session, width, height)
+  defp resize(conn, {width, height}), do: resize_window(conn, width, height)
 
   # Opens the popup from the host page's button and checks the dialog took
   # the focus and the page's scrolling.
-  defp open_popup(session) do
-    session
-    |> click(css("#book"))
-    |> assert_has(css("#tymeslot-modal[role='dialog'][aria-modal='true']"))
+  defp open_popup(conn) do
+    conn
+    |> click("#book")
+    |> assert_has("#tymeslot-modal[role='dialog'][aria-modal='true']")
     |> assert_focus("close")
-    |> Kernel.tap(fn session ->
-      assert evaluate_script(session, "return document.body.style.overflow;") == "hidden"
+    |> Kernel.tap(fn conn ->
+      assert evaluate_script(conn, "return document.body.style.overflow;") == "hidden"
     end)
   end
 
   # The dialog is gone, the page scrolls again and the focus is back on the
   # element that opened it.
-  defp assert_closed(session, trigger_id) do
-    session = assert_has(session, css("#tymeslot-modal", count: 0, visible: :any))
-    assert_focus(session, trigger_id)
-    assert evaluate_script(session, "return document.body.style.overflow;") == ""
-    session
+  defp assert_closed(conn, trigger_id) do
+    conn = refute_attached(conn, "#tymeslot-modal")
+    assert_focus(conn, trigger_id)
+    assert evaluate_script(conn, "return document.body.style.overflow;") == ""
+    conn
   end
 
   # Names the host page's focused element: "close" for the dialog's close
   # button, "modal-iframe" for the dialog's booking frame, else its id.
-  defp assert_focus(session, expected) do
+  defp assert_focus(conn, expected) do
     eventually(
       fn ->
-        assert evaluate_script(session, """
+        assert evaluate_script(conn, """
                const a = document.activeElement;
                if (!a) return null;
                if (a.hasAttribute('data-tymeslot-close')) return 'close';
@@ -337,18 +339,18 @@ defmodule TymeslotWeb.E2E.EmbedLoaderTest do
       timeout: 3_000
     )
 
-    session
+    conn
   end
 
   # Waits until the wrapper's applied height is `expected.(content)`, where
   # `content` is the framed page's height measured as `iframe_embed.js`
   # measures it. Both are re-read on every attempt, since the page posts on a
   # 50ms loop and a shrink only once it has held for a tick.
-  defp assert_wrapper_height(session, frame, wrapper, expected) do
+  defp assert_wrapper_height(conn, frame, wrapper, expected) do
     eventually(
       fn ->
-        content = content_height(session, frame)
-        assert wrapper_height(session, wrapper) == expected.(content)
+        content = content_height(conn, frame)
+        assert wrapper_height(conn, wrapper) == expected.(content)
       end,
       timeout: 5_000,
       interval: 100
@@ -356,32 +358,27 @@ defmodule TymeslotWeb.E2E.EmbedLoaderTest do
   end
 
   # The framed content's height, as `iframe_embed.js` measures it.
-  defp content_height(session, frame) do
-    content =
-      session
-      |> focus_frame(css(frame))
-      |> evaluate_script(@measure_content)
-
-    focus_default_frame(session)
-    content
+  defp content_height(conn, frame) do
+    conn
+    |> frame_session(frame)
+    |> evaluate_script(@measure_content)
   end
 
-  defp wrapper_height(session, wrapper) do
+  defp wrapper_height(conn, wrapper) do
     evaluate_script(
-      session,
+      conn,
       "return parseFloat(document.querySelector(#{Jason.encode!(wrapper)}).style.height);"
     )
   end
 
-  defp set_content_min_height(session, frame, value) do
-    session
-    |> focus_frame(css(frame))
-    |> execute_script("""
-    const main = document.getElementsByClassName('main')[0] ||
-      document.getElementsByTagName('main')[0];
-    main.style.minHeight = #{Jason.encode!(value)};
-    """)
-    |> focus_default_frame()
+  defp set_content_min_height(conn, frame, value) do
+    within_frame(conn, frame, fn frame ->
+      execute_script(frame, """
+      const main = document.getElementsByClassName('main')[0] ||
+        document.getElementsByTagName('main')[0];
+      main.style.minHeight = #{Jason.encode!(value)};
+      """)
+    end)
   end
 
   defp rect_width_js(selector),

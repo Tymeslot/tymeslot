@@ -342,29 +342,28 @@ config :tymeslot, Tymeslot.Integrations.HealthCheck,
   yield_timeout: 100,
   stream_timeout: 200
 
-# Wallaby E2E browser test configuration
-# otp_app + ecto_repos let Wallaby.Feature auto-checkout the sandbox and pass
-# the token in request headers so Phoenix.Ecto.SQL.Sandbox can allow the browser
-# request process to share the test's DB connection.
-# base_url is set dynamically in test_helper.exs via TymeslotWeb.Endpoint.url/0
-# so it respects the TEST_PORT env var.
-# Failure screenshots go to the system temp directory, not into the checkout:
-# they are disposable artefacts of a failed run, and writing them under test/
-# would leave untracked PNGs behind. Wallaby mkdir_p's the directory itself,
-# so nothing has to create it.
-# CHROME_BINARY names the browser on machines without the snap, as in SaaS.
-# Wallaby's own lookup of google-chrome on PATH does not help: a configured
-# binary replaces whatever it found, even when the path does not exist.
-config :wallaby,
+# Browser suite (PhoenixTest.Playwright). otp_app names the app whose
+# ecto_repos the case checks out; it passes the sandbox metadata to the
+# browser in the user agent, so Phoenix.Ecto.SQL.Sandbox in the endpoint can
+# route the browser's requests to the test's connection. base_url is set in
+# test_helper.exs from TymeslotWeb.Endpoint.url/0, so it follows TEST_PORT.
+#
+# The Playwright driver and the Chromium build it drives come from
+# assets/node_modules (`npm ci` in assets/, then `npx playwright install
+# chromium`); `mix test.e2e` does both when they are missing. Screenshots and
+# traces, which a test asks for with `@tag screenshot: true` or
+# `@tag trace: true`, go to the system temp directory rather than into the
+# checkout, where they would be left behind as untracked files. The timeout
+# applies to every action and every waiting assertion.
+config :phoenix_test,
   otp_app: :tymeslot,
-  ecto_repos: [Tymeslot.Repo],
-  driver: Wallaby.Chrome,
-  screenshot_on_failure: true,
-  screenshot_dir: Path.join(System.tmp_dir!(), "tymeslot-screenshots"),
-  chromedriver: [
-    headless: true,
-    binary:
-      System.get_env("CHROME_BINARY", "/snap/chromium/current/usr/lib/chromium-browser/chrome")
+  endpoint: TymeslotWeb.Endpoint,
+  playwright: [
+    assets_dir: Path.expand("../assets", __DIR__),
+    timeout: 5_000,
+    js_logger: TymeslotWeb.E2E.ConsoleLog,
+    screenshot_dir: Path.join(System.tmp_dir!(), "tymeslot-screenshots"),
+    trace_dir: Path.join(System.tmp_dir!(), "tymeslot-traces")
   ]
 
 # A calendar grid write guardian left driving after its test's LiveView has

@@ -76,7 +76,6 @@
 
 .paper-slots .slot-list__slot:hover,
 .paper-series .slot-list__slot:hover {
-  transform: none;
   background: var(--paper-tint);
   color: var(--paper-accent-ink);
 }

@@ -4,13 +4,11 @@ defmodule TymeslotWeb.E2E.ReorderTest do
   `MeetingTypeSortable` on the meeting types list and `QuestionsSortable` on a
   meeting type's custom questions.
 
-  Both hooks listen for native HTML5 drag events, which WebDriver cannot
-  produce (its pointer actions never start a native drag). The tests therefore
-  dispatch the `dragstart`, `dragover`, `drop` and `dragend` sequence a real
-  drag fires, with a shared `DataTransfer`, on the items themselves. The hook
-  then does everything a drag does: it moves the item to where the pointer is
-  and pushes the order it reads from the DOM. Nothing here pushes the
-  LiveView event directly.
+  The drag is Playwright's native one: the mouse presses on the item, moves
+  over the target and releases, and the browser itself fires `dragstart`,
+  `dragover` and `drop`. An item that lost `draggable`, or a handle that
+  stopped receiving the pointer, never starts a drag, and the order on screen
+  and in the database stays as it was.
   """
   use TymeslotWeb.BrowserCase, async: false
 
@@ -24,45 +22,13 @@ defmodule TymeslotWeb.E2E.ReorderTest do
   alias Tymeslot.MeetingTypes
 
   @types_list "#meeting-types-sortable-list"
+  @type_items "#{@types_list} > [data-meeting-type-id]"
   # One meeting type form is open at a time; its list's id carries the form id.
   @questions_list "ul[id^='custom-questions-list-']"
+  @question_items "#{@questions_list} > li[data-id]"
 
-  # Fires the native drag sequence that moves the item at `from` to the slot
-  # of the item at `to` (pointer over the upper edge of the target, so the
-  # hook inserts before it). Returns whether the hook moved the item.
-  #
-  # The hooks load lazily, so the first attempt can land before one is
-  # listening. A drag nobody handles moves nothing, and the script then drops
-  # nothing either, so the caller retries until the hook is in place.
-  @drag_js """
-  const [listSelector, from, to] = arguments;
-  const list = document.querySelector(listSelector);
-  if (!list) return false;
-
-  const items = () => Array.from(list.querySelectorAll(':scope > [draggable="true"]'));
-  const source = items()[from];
-  const target = items()[to];
-  const dataTransfer = new DataTransfer();
-  const fire = (el, type, clientY) =>
-    el.dispatchEvent(new DragEvent(type, {
-      bubbles: true, cancelable: true, dataTransfer, clientX: 1, clientY
-    }));
-
-  const y = target.getBoundingClientRect().top + 1;
-  fire(source, 'dragstart', y);
-  fire(target, 'dragover', y);
-
-  const moved = items().indexOf(source) === to;
-  if (moved) fire(list, 'drop', y);
-  fire(source, 'dragend', y);
-
-  return moved;
-  """
-
-  feature "dragging a meeting type to the top reorders the list and keeps the order", %{
-    session: session
-  } do
-    {session, user} = log_in_via_browser(session)
+  test "dragging a meeting type to the top reorders the list and keeps the order", %{conn: conn} do
+    {conn, user} = log_in_via_browser(conn)
 
     for {name, order} <- [{"Alpha Call", 100}, {"Bravo Call", 101}, {"Charlie Call", 102}] do
       insert(:meeting_type, user: user, name: name, sort_order: order)
@@ -73,33 +39,33 @@ defmodule TymeslotWeb.E2E.ReorderTest do
     last = length(before) - 1
     expected = ["Charlie Call" | List.delete(before, "Charlie Call")]
 
-    session =
-      session
+    conn =
+      conn
       |> visit("/dashboard/meeting-settings")
       |> wait_for_live()
-      |> assert_has(css("#{@types_list} [data-meeting-type-id]", count: length(before)))
+      |> assert_has("#{@types_list} [data-meeting-type-id]", count: length(before))
 
-    assert screen_type_names(session) == before
+    assert screen_type_names(conn) == before
 
-    drag(session, @types_list, last, 0)
+    drag_to_top(conn, @type_items, last, fn -> screen_type_names(conn) == expected end)
 
-    session
-    |> assert_has(css("#app-flash-group-info", text: "Meeting types reordered"))
-    |> assert_has(css("#{@types_list}:not(.pointer-events-none)"))
+    conn
+    |> assert_has("#app-flash-group-info", text: "Meeting types reordered")
+    |> assert_has("#{@types_list}:not(.pointer-events-none)")
 
     eventually(fn -> db_type_names(user.id) == expected end, timeout: 5_000)
-    assert screen_type_names(session) == expected
+    assert screen_type_names(conn) == expected
 
-    session
+    conn
     |> visit("/dashboard/meeting-settings")
     |> wait_for_live()
-    |> assert_has(css("#{@types_list} [data-meeting-type-id]", count: length(before)))
+    |> assert_has("#{@types_list} [data-meeting-type-id]", count: length(before))
 
-    assert screen_type_names(session) == expected
+    assert screen_type_names(conn) == expected
   end
 
-  feature "dragging a booking question to the top saves the new order", %{session: session} do
-    {session, user} = log_in_via_browser(session)
+  test "dragging a booking question to the top saves the new order", %{conn: conn} do
+    {conn, user} = log_in_via_browser(conn)
     meeting_type = insert(:meeting_type, user: user, name: "Questions Call")
 
     questions =
@@ -111,58 +77,59 @@ defmodule TymeslotWeb.E2E.ReorderTest do
       MeetingTypes.update_meeting_type(meeting_type, %{"custom_fields" => questions})
 
     labels = Map.new(questions, &{&1["id"], &1["label"]})
-
-    session = open_questions(session, meeting_type)
-    assert screen_question_labels(session, labels) == ["Company", "Role", "Agenda"]
-
-    drag(session, @questions_list, 2, 0)
-
-    session = assert_has(session, css("[aria-live='polite']", text: "All changes saved"))
-
     expected = ["Agenda", "Company", "Role"]
 
-    eventually(fn -> db_question_labels(meeting_type, user) == expected end, timeout: 5_000)
-    assert screen_question_labels(session, labels) == expected
+    conn = open_questions(conn, meeting_type)
+    assert screen_question_labels(conn, labels) == ["Company", "Role", "Agenda"]
 
-    session = open_questions(session, meeting_type)
-    assert screen_question_labels(session, labels) == expected
+    drag_to_top(conn, @question_items, 2, fn ->
+      screen_question_labels(conn, labels) == expected
+    end)
+
+    conn = assert_has(conn, "[aria-live='polite']", text: "All changes saved")
+
+    eventually(fn -> db_question_labels(meeting_type, user) == expected end, timeout: 5_000)
+    assert screen_question_labels(conn, labels) == expected
+
+    conn = open_questions(conn, meeting_type)
+    assert screen_question_labels(conn, labels) == expected
   end
 
-  defp drag(session, list, from, to) do
+  # Drags the item at `from` among `items` onto the upper edge of the first
+  # one, so the hook inserts it at the top, until `moved?` holds. The hooks
+  # load lazily, so a drag that lands before one is listening moves nothing;
+  # it is then repeated, never stood in for.
+  defp drag_to_top(conn, items, from, moved?) do
     eventually(
       fn ->
-        me = self()
-        ref = make_ref()
-        execute_script(session, @drag_js, [list, from, to], &send(me, {ref, &1}))
-        assert_receive {^ref, moved}, 5_000
-        moved
+        drag(conn, "css=#{items} >> nth=#{from}",
+          to: "css=#{items} >> nth=0",
+          playwright: [target_position: %{x: 12, y: 2}]
+        )
+
+        moved?.()
       end,
       timeout: 5_000,
       interval: 200,
-      message: "the sortable hook on #{list} never moved the dragged item"
+      message: "dragging the item at #{from} in #{items} never moved it to the top"
     )
   end
 
-  defp open_questions(session, meeting_type) do
-    session
+  defp open_questions(conn, meeting_type) do
+    conn
     |> visit("/dashboard/meeting-settings")
     |> wait_for_live()
-    |> click(css("[phx-click='edit_type'][phx-value-id='#{meeting_type.id}']"))
-    |> click(css("[role='tab']", text: "Questions"))
-    |> assert_has(css("#{@questions_list} > li[data-id]", count: 3))
+    |> click("[phx-click='edit_type'][phx-value-id='#{meeting_type.id}']")
+    |> click("[role='tab']", "Questions")
+    |> assert_has("#{@questions_list} > li[data-id]", count: 3)
   end
 
-  defp screen_type_names(session) do
-    evaluate_script(session, """
-    return Array.from(document.querySelectorAll("#{@types_list} > [data-meeting-type-id] h2"))
-      .map(h => h.textContent.trim());
-    """)
-  end
+  defp screen_type_names(conn), do: texts(conn, "#{@types_list} > [data-meeting-type-id] h2")
 
   # The labels in the order the rows stand on screen. Rows are matched to
   # questions by their `data-id`, and each row must show its own label.
-  defp screen_question_labels(session, labels) do
-    session
+  defp screen_question_labels(conn, labels) do
+    conn
     |> evaluate_script("""
     return Array.from(document.querySelectorAll("#{@questions_list} > li[data-id]"))
       .map(li => [li.dataset.id, li.textContent]);

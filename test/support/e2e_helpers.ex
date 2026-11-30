@@ -1,13 +1,23 @@
 defmodule TymeslotWeb.E2EHelpers do
   @moduledoc """
-  Shared browser interaction helpers for E2E tests.
+  Shared browser helpers for E2E tests, on top of the `PhoenixTest` and
+  `PhoenixTest.Playwright` API that `TymeslotWeb.BrowserCase` imports.
+
+  Everything here takes and (unless it returns a value read from the page)
+  returns the Playwright session, so it pipes with the `PhoenixTest` calls.
+  The few Playwright operations `PhoenixTest.Playwright` does not wrap
+  (viewport size, mouse wheel, keyboard modifiers, permissions, frames, the
+  DevTools protocol) go to the Playwright server directly through
+  `PlaywrightEx`.
   """
 
   import ExUnit.Assertions
-  import TymeslotWeb.E2E.Viewport, only: [resize_window: 3]
-  import Wallaby.Browser, except: [resize_window: 3]
-  import Wallaby.Query
+  import PhoenixTest
+  import PhoenixTest.Playwright, only: [click: 2]
 
+  alias PhoenixTest.Playwright
+  alias PhoenixTest.Playwright.Config
+  alias PlaywrightEx.Frame
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Factory
   alias Tymeslot.Profiles
@@ -21,8 +31,8 @@ defmodule TymeslotWeb.E2EHelpers do
   # everywhere. The height matches the mobile viewport in `DashboardTourTest`.
   @mobile_viewport {320, 844}
 
-  # Sub-pixel rounding in the WebDriver bridge can report scrollWidth one px
-  # over innerWidth even when the page genuinely fits.
+  # Sub-pixel layout can report an element's right edge a fraction of a pixel
+  # past innerWidth even when the page genuinely fits.
   @overflow_tolerance 1
 
   @doc """
@@ -38,22 +48,28 @@ defmodule TymeslotWeb.E2EHelpers do
   given attributes, then navigates to `/auth/login`, fills the form, and waits
   for the dashboard to load.
 
-  Returns `{session, user}`.
+  Returns `{conn, user}`.
   """
-  @spec log_in_via_browser(Wallaby.Session.t(), map()) :: {Wallaby.Session.t(), UserSchema.t()}
-  def log_in_via_browser(session, user_attrs \\ %{}) do
+  @spec log_in_via_browser(Playwright.t(), map()) :: {Playwright.t(), UserSchema.t()}
+  def log_in_via_browser(conn, user_attrs \\ %{}) do
     user = create_onboarded_user(user_attrs)
+    conn = conn |> submit_login(user) |> wait_for_dashboard()
+    {conn, user}
+  end
 
-    session =
-      session
-      |> visit("/auth/login")
-      |> wait_for_live()
-      |> fill_in(text_field("email"), with: user.email)
-      |> fill_in(css("#password-input"), with: @default_password)
-      |> click(css("button[type='submit']"))
-      |> wait_for_dashboard()
-
-    {session, user}
+  @doc """
+  Signs `user` in through the login form with the factory's password and
+  returns as soon as the form is submitted, for a user whose sign-in does
+  not land on the dashboard (one still to onboard, say).
+  """
+  @spec submit_login(Playwright.t(), UserSchema.t()) :: Playwright.t()
+  def submit_login(conn, user) do
+    conn
+    |> visit("/auth/login")
+    |> wait_for_live()
+    |> fill_field("input[name='email']", user.email)
+    |> fill_field("#password-input", @default_password)
+    |> click("button[type='submit']")
   end
 
   @doc """
@@ -68,19 +84,17 @@ defmodule TymeslotWeb.E2EHelpers do
   it. The client adds `phx-connected` to the root once the join succeeds, so
   that is what makes the page interactive.
   """
-  @spec wait_for_live(Wallaby.Session.t()) :: Wallaby.Session.t()
-  def wait_for_live(session) do
-    assert_has(session, css("[data-phx-main].phx-connected", count: :any, minimum: 1))
-  end
+  @spec wait_for_live(Playwright.t()) :: Playwright.t()
+  def wait_for_live(conn), do: assert_has(conn, "[data-phx-main].phx-connected")
 
   @doc """
   Waits for the dashboard to appear after login, with its LiveView connected
   (see `wait_for_live/1`).
   """
-  @spec wait_for_dashboard(Wallaby.Session.t()) :: Wallaby.Session.t()
-  def wait_for_dashboard(session) do
-    session
-    |> assert_has(css("#dashboard-root"))
+  @spec wait_for_dashboard(Playwright.t()) :: Playwright.t()
+  def wait_for_dashboard(conn) do
+    conn
+    |> assert_has("#dashboard-root")
     |> wait_for_live()
   end
 
@@ -95,12 +109,7 @@ defmodule TymeslotWeb.E2EHelpers do
     user =
       Factory.insert(
         :user,
-        Map.merge(
-          %{
-            onboarding_completed_at: DateTime.utc_now(:second)
-          },
-          attrs
-        )
+        Map.merge(%{onboarding_completed_at: DateTime.utc_now(:second)}, attrs)
       )
 
     {:ok, profile} = Profiles.get_or_create_profile(user.id)
@@ -115,6 +124,175 @@ defmodule TymeslotWeb.E2EHelpers do
     user
   end
 
+  # ── Forms ──────────────────────────────────────────────────────────────
+
+  @doc """
+  Fills the field `selector` matches with `value`, as `PhoenixTest.fill_in/3`
+  does for a labelled one, then blurs it and waits for the LiveView to answer
+  any `phx-change` or `phx-blur` event that sent. For the fields a test
+  reaches by name or id rather than by label.
+
+  The wait matters for the next field. A reply that lands after it was
+  filled re-renders the form, and LiveView writes the server's value into
+  every input that does not have focus, so an earlier field's late reply
+  empties the field filled after it.
+
+  With `blur: false` the field keeps focus, for a key pressed in it next
+  (Enter to submit) where leaving it would itself do something, such as a
+  `phx-blur` save.
+  """
+  @spec fill_field(Playwright.t(), String.t(), String.t(), keyword()) :: Playwright.t()
+  def fill_field(conn, selector, value, opts \\ []) do
+    frame_call!(conn, &Frame.fill(&1, selector: selector, value: value, timeout: timeout()))
+
+    if Keyword.get(opts, :blur, true),
+      do: frame_call!(conn, &Frame.blur(&1, selector: selector, timeout: timeout()))
+
+    refute_attached(conn, ".phx-change-loading, .phx-blur-loading")
+  end
+
+  @doc """
+  Picks the files at `paths` in the file input `selector` matches, as the
+  browser's file picker would, whether the page shows the input or keeps it
+  hidden behind a button of its own.
+  """
+  @spec attach_file(Playwright.t(), String.t(), Path.t() | [Path.t()]) :: Playwright.t()
+  def attach_file(conn, selector, paths) do
+    local_paths = paths |> List.wrap() |> Enum.map(&Path.expand/1)
+
+    frame_call!(
+      conn,
+      &Frame.set_input_files(&1, selector: selector, local_paths: local_paths, timeout: timeout())
+    )
+
+    conn
+  end
+
+  # ── Reading the page ───────────────────────────────────────────────────
+
+  @doc """
+  Runs `body` as the body of a JavaScript function in the page and returns
+  what its `return` statement yields. `args` reach the function as its
+  `arguments`.
+  """
+  @spec evaluate_script(Playwright.t(), String.t(), list()) :: term()
+  def evaluate_script(conn, body, args \\ []) do
+    expression = "(args) => (function () {\n#{body}\n}).apply(null, args)"
+
+    frame_call!(
+      conn,
+      &Frame.evaluate(&1,
+        expression: expression,
+        is_function: true,
+        arg: args,
+        timeout: timeout()
+      )
+    )
+  end
+
+  @doc """
+  Runs `body` as a JavaScript function body in the page, for its effect.
+  """
+  @spec execute_script(Playwright.t(), String.t(), list()) :: Playwright.t()
+  def execute_script(conn, body, args \\ []) do
+    evaluate_script(conn, body, args)
+    conn
+  end
+
+  @doc """
+  The trimmed `textContent` of every element `selector` matches, in document
+  order. Reads the page as it stands, without waiting: assert on what must be
+  there first.
+  """
+  @spec texts(Playwright.t(), String.t()) :: [String.t()]
+  def texts(conn, selector) do
+    evaluate_script(
+      conn,
+      "return Array.from(document.querySelectorAll(arguments[0])).map(el => el.textContent.trim());",
+      [selector]
+    )
+  end
+
+  @doc """
+  The value of attribute `name` on every element `selector` matches, in
+  document order (`nil` where it is absent). Reads without waiting, like
+  `texts/2`. With `visible: true`, only the elements the page shows count,
+  as for a click.
+  """
+  @spec attrs(Playwright.t(), String.t(), String.t(), keyword()) :: [String.t() | nil]
+  def attrs(conn, selector, name, opts \\ []) do
+    evaluate_script(
+      conn,
+      """
+      return Array.from(document.querySelectorAll(arguments[0]))
+        .filter(el => !arguments[2] || el.checkVisibility())
+        .map(el => el.getAttribute(arguments[1]));
+      """,
+      [selector, name, Keyword.get(opts, :visible, false)]
+    )
+  end
+
+  @doc """
+  Whether `selector` matches a visible element right now, without waiting:
+  for a branch on what the page shows, where a waiting assertion would sit
+  out its whole timeout before answering no.
+  """
+  @spec present?(Playwright.t(), String.t()) :: boolean()
+  def present?(conn, selector) do
+    frame_call!(
+      conn,
+      &Frame.is_visible(&1, selector: "css=#{selector} >> nth=0", timeout: timeout())
+    )
+  end
+
+  @doc """
+  Waits until `selector` matches an element in the DOM, visible or not.
+  `PhoenixTest.assert_has/3` only counts visible elements. With `count:`,
+  waits for exactly that many.
+  """
+  @spec assert_attached(Playwright.t(), String.t(), keyword()) :: Playwright.t()
+  def assert_attached(conn, selector, opts \\ []) do
+    assert expect(conn, selector, opts, false),
+           "Expected #{inspect(selector)} in the DOM #{inspect(opts)}"
+
+    conn
+  end
+
+  @doc """
+  Waits until `selector` matches nothing in the DOM, visible or not.
+  """
+  @spec refute_attached(Playwright.t(), String.t()) :: Playwright.t()
+  def refute_attached(conn, selector) do
+    # A negated expectation answers whether the element is still there.
+    refute expect(conn, selector, [], true), "Expected #{inspect(selector)} not to be in the DOM"
+    conn
+  end
+
+  defp expect(conn, selector, opts, is_not) do
+    css = "css=" <> selector
+
+    params =
+      case Keyword.fetch(opts, :count) do
+        {:ok, count} -> [expression: "to.have.count", expected_number: count, selector: css]
+        :error -> [expression: "to.be.attached", selector: css <> " >> nth=0"]
+      end
+
+    {:ok, result} =
+      frame_call(conn, &Frame.expect(&1, [is_not: is_not, timeout: timeout()] ++ params))
+
+    result
+  end
+
+  # ── Viewport ───────────────────────────────────────────────────────────
+
+  @doc """
+  Sets the page's viewport to `width` by `height` CSS pixels.
+  """
+  @spec resize_window(Playwright.t(), pos_integer(), pos_integer()) :: Playwright.t()
+  def resize_window(conn, width, height) do
+    page_send!(conn, :set_viewport_size, %{viewport_size: %{width: width, height: height}})
+  end
+
   @doc """
   Resizes the browser to the narrowest viewport the design system targets.
 
@@ -122,11 +300,161 @@ defmodule TymeslotWeb.E2EHelpers do
   out wide and then squeezed races any width transition still in flight; a
   fresh load at the target width does not.
   """
-  @spec resize_to_mobile(Wallaby.Session.t()) :: Wallaby.Session.t()
-  def resize_to_mobile(session) do
+  @spec resize_to_mobile(Playwright.t()) :: Playwright.t()
+  def resize_to_mobile(conn) do
     {width, height} = @mobile_viewport
-    resize_window(session, width, height)
+    resize_window(conn, width, height)
   end
+
+  # ── Input devices ──────────────────────────────────────────────────────
+
+  @doc """
+  Moves the mouse to `{x, y}` in viewport coordinates, in `steps` moves
+  (default 1), or onto the first visible element `selector` matches.
+
+  An element is aimed at as Playwright aims a click: scrolled into view if
+  it is not, waited for until it is visible and still, and found in the
+  page's coordinates, so one inside the frame a `within_frame/3` session
+  points at is hit where it is drawn.
+  """
+  @spec mouse_move(Playwright.t(), String.t() | {number(), number()}, keyword()) :: Playwright.t()
+  def mouse_move(conn, target, opts \\ [])
+
+  def mouse_move(conn, {x, y}, opts) do
+    page_send!(conn, :mouse_move, %{x: x, y: y, steps: Keyword.get(opts, :steps, 1)})
+  end
+
+  def mouse_move(conn, selector, []) when is_binary(selector) do
+    frame_call!(
+      conn,
+      &Frame.hover(&1, selector: "css=#{selector} >> visible=true >> nth=0", timeout: timeout())
+    )
+
+    conn
+  end
+
+  @doc "Presses the mouse button down where the mouse is."
+  @spec mouse_down(Playwright.t()) :: Playwright.t()
+  def mouse_down(conn), do: page_send!(conn, :mouse_down, %{button: "left", click_count: 1})
+
+  @doc "Releases the mouse button where the mouse is."
+  @spec mouse_up(Playwright.t()) :: Playwright.t()
+  def mouse_up(conn), do: page_send!(conn, :mouse_up, %{button: "left", click_count: 1})
+
+  @doc """
+  Turns the mouse wheel by `delta_x` and `delta_y` pixels where the mouse is.
+  Move the mouse over the target first.
+  """
+  @spec mouse_wheel(Playwright.t(), number(), number()) :: Playwright.t()
+  def mouse_wheel(conn, delta_x, delta_y) do
+    page_send!(conn, :mouse_wheel, %{delta_x: delta_x, delta_y: delta_y})
+  end
+
+  @doc """
+  Holds `key` (`"Control"`, `"Shift"`, ...) down while `fun` runs on the
+  session, then releases it, so mouse input inside `fun` carries the
+  modifier.
+  """
+  @spec with_key_held(Playwright.t(), String.t(), (Playwright.t() -> Playwright.t())) ::
+          Playwright.t()
+  def with_key_held(conn, key, fun) do
+    page_send!(conn, :keyboard_down, %{key: key})
+
+    try do
+      fun.(conn)
+    after
+      page_send!(conn, :keyboard_up, %{key: key})
+    end
+  end
+
+  @doc """
+  Presses `key` on whatever has focus, as a user typing on the keyboard
+  would. `PhoenixTest.Playwright.press/3` focuses an element first.
+  """
+  @spec press_key(Playwright.t(), String.t()) :: Playwright.t()
+  def press_key(conn, key), do: page_send!(conn, :keyboard_press, %{key: key})
+
+  @doc """
+  Sends one DevTools protocol command to the page, for the input Playwright
+  has no API for (a multi-touch gesture: `Input.dispatchTouchEvent`). Returns
+  the session.
+  """
+  @spec cdp(Playwright.t(), String.t(), map()) :: Playwright.t()
+  def cdp(conn, method, params) do
+    session = cdp_session(conn)
+    send!(session, :send, %{method: method, params: params})
+    conn
+  end
+
+  defp cdp_session(conn) do
+    key = {__MODULE__, :cdp_session, page_id(conn)}
+
+    case Process.get(key) do
+      nil ->
+        %{session: %{guid: guid}} =
+          send!(context_id(conn), :newCDPSession, %{page: %{guid: page_id(conn)}})
+
+        Process.put(key, guid)
+        guid
+
+      guid ->
+        guid
+    end
+  end
+
+  # ── Permissions ────────────────────────────────────────────────────────
+
+  @doc """
+  Grants `permissions` (`"clipboard-read"`, `"notifications"`, ...) to every
+  origin in the session's browser context, replacing any granted before. An
+  empty list revokes them all, so a permission prompt is answered "block".
+  """
+  @spec grant_permissions(Playwright.t(), [String.t()]) :: Playwright.t()
+  def grant_permissions(conn, permissions) do
+    send!(context_id(conn), :clear_permissions, %{})
+
+    if permissions != [],
+      do: send!(context_id(conn), :grant_permissions, %{permissions: permissions})
+
+    conn
+  end
+
+  # ── Frames ─────────────────────────────────────────────────────────────
+
+  @doc """
+  Runs `fun` with the session pointed at the document inside the iframe
+  `iframe_selector` matches, and returns the session pointed back at the
+  page. Everything in `fun` (`assert_has`, `click`, `evaluate_script`, ...)
+  acts inside the frame, cross-origin or not.
+  """
+  @spec within_frame(Playwright.t(), String.t(), (Playwright.t() -> term())) :: Playwright.t()
+  def within_frame(conn, iframe_selector, fun) do
+    conn |> frame_session(iframe_selector) |> fun.()
+    conn
+  end
+
+  @doc """
+  The session pointed at the document inside the iframe `iframe_selector`
+  matches, once that iframe is in the DOM, for reading values out of the
+  frame. `within_frame/3` is the form that pipes.
+  """
+  @spec frame_session(Playwright.t(), String.t()) :: Playwright.t()
+  def frame_session(conn, iframe_selector) do
+    element =
+      frame_call!(
+        conn,
+        &Frame.wait_for_selector(&1,
+          selector: iframe_selector,
+          state: "attached",
+          timeout: timeout()
+        )
+      )
+
+    %{frame: %{guid: frame_id}} = send!(element.guid, :content_frame, %{})
+    %{conn | frame_id: frame_id}
+  end
+
+  # ── Overflow ───────────────────────────────────────────────────────────
 
   @doc """
   Asserts no element extends past the right edge of the viewport.
@@ -158,9 +486,9 @@ defmodule TymeslotWeb.E2EHelpers do
   `context` is quoted verbatim in the failure message, so name the screen and
   the width.
   """
-  @spec assert_no_horizontal_overflow(Wallaby.Session.t(), String.t()) :: Wallaby.Session.t()
-  def assert_no_horizontal_overflow(session, context) do
-    culprits = overflow_culprits(session)
+  @spec assert_no_horizontal_overflow(Playwright.t(), String.t()) :: Playwright.t()
+  def assert_no_horizontal_overflow(conn, context) do
+    culprits = overflow_culprits(conn)
 
     assert culprits == [],
            """
@@ -169,7 +497,7 @@ defmodule TymeslotWeb.E2EHelpers do
            #{Enum.map_join(culprits, "\n", &"  - #{&1}")}
            """
 
-    session
+    conn
   end
 
   @doc """
@@ -177,24 +505,8 @@ defmodule TymeslotWeb.E2EHelpers do
   one per string, as `assert_no_horizontal_overflow/2` measures them. For a
   test that collects the overflow of several pages before asserting once.
   """
-  @spec overflow_culprits(Wallaby.Session.t()) :: [String.t()]
-  def overflow_culprits(session), do: evaluate_script(session, overflow_script())
-
-  @doc """
-  Runs `script` in the page and returns the value its `return` statement
-  yields, for an assertion to inspect. `Wallaby.Browser.execute_script/3` only
-  hands the value to a callback.
-  """
-  @spec evaluate_script(Wallaby.Session.t(), String.t()) :: term()
-  def evaluate_script(session, script) do
-    me = self()
-    ref = make_ref()
-
-    execute_script(session, script, fn value -> send(me, {:script_result, ref, value}) end)
-
-    assert_receive {:script_result, ^ref, value}, 5_000
-    value
-  end
+  @spec overflow_culprits(Playwright.t()) :: [String.t()]
+  def overflow_culprits(conn), do: evaluate_script(conn, overflow_script())
 
   defp overflow_script do
     """
@@ -221,7 +533,7 @@ defmodule TymeslotWeb.E2EHelpers do
     function describe(el) {
       let out = el.tagName.toLowerCase();
       if (el.id) out += '#' + el.id;
-      const classes = (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean);
+      const classes = (el.getAttribute('class') || '').trim().split(/\\s+/).filter(Boolean);
       if (classes.length) out += '.' + classes.slice(0, 2).join('.');
       return out;
     }
@@ -242,5 +554,34 @@ defmodule TymeslotWeb.E2EHelpers do
 
     return culprits;
     """
+  end
+
+  # ── Playwright plumbing ────────────────────────────────────────────────
+
+  defp timeout, do: Config.global(:timeout)
+
+  defp page_id(conn), do: conn.page_id
+  defp context_id(conn), do: conn.context_id
+
+  defp frame_call(conn, fun), do: fun.(conn.frame_id)
+
+  defp frame_call!(conn, fun) do
+    case frame_call(conn, fun) do
+      {:ok, value} -> value
+      {:error, error} -> flunk("Playwright call failed: #{inspect(error, pretty: true)}")
+    end
+  end
+
+  defp page_send!(conn, method, params) do
+    send!(page_id(conn), method, params)
+    conn
+  end
+
+  defp send!(guid, method, params) do
+    case PlaywrightEx.send(%{guid: guid, method: method, params: params}, timeout: timeout()) do
+      %{error: error} -> flunk("Playwright #{method} failed: #{inspect(error, pretty: true)}")
+      %{result: result} -> result
+      _reply -> %{}
+    end
   end
 end

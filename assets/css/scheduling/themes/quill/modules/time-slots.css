@@ -88,8 +88,11 @@
     var(--selected-ring);
 }
 
+/* Grown, never moved: a slot lifted off a pointer resting on its edge loses
+   the hover, drops back under the pointer and shivers for as long as it
+   rests there. */
 .slot-list__slot--selected:hover {
-  transform: translateY(-1px) scale(1.02);
+  transform: scale(1.02);
 }
 
 .slot-list__slot:disabled {

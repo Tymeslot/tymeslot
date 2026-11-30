@@ -9,7 +9,7 @@ defmodule TymeslotWeb.E2E.PasswordResetTest do
   setup :verify_on_exit!
 
   # Override the default stub to capture the reset URL before the Oban job
-  # delivers it. The plaintext token is only available at generation time —
+  # delivers it. The plaintext token is only available at generation time:
   # the DB stores only a hash, so we cannot recover it from there.
   setup do
     test_pid = self()
@@ -22,24 +22,24 @@ defmodule TymeslotWeb.E2E.PasswordResetTest do
     :ok
   end
 
-  feature "user can request password reset, set new password, and log in", %{session: session} do
+  test "user can request password reset, set new password, and log in", %{conn: conn} do
     user = create_onboarded_user()
 
     # Request password reset
-    session =
-      session
+    conn =
+      conn
       |> visit("/auth/login")
       |> wait_for_live()
-      |> click(css("button[phx-value-to='reset_password']"))
-      |> fill_in(text_field("email"), with: user.email)
-      |> click(css("button[type='submit']"))
+      |> click("button[phx-value-to='reset_password']")
+      |> fill_field("input[name='email']", user.email)
+      |> click("button[type='submit']")
 
     # Should show confirmation
-    assert_has(session, css("a[href='/auth/login']"))
+    assert_has(conn, "a[href='/auth/login']")
 
     # Drain the Oban :emails queue to trigger the mock and capture the reset URL.
     # The job is inserted synchronously during the HTTP request, so it is
-    # guaranteed to be in the queue by the time Wallaby asserts the confirmation.
+    # guaranteed to be in the queue by the time the confirmation shows.
     Oban.drain_queue(queue: :emails)
 
     assert_receive {:password_reset_url, reset_url}, 2_000
@@ -48,24 +48,24 @@ defmodule TymeslotWeb.E2E.PasswordResetTest do
     # Visit the reset password form with the plaintext token
     new_password = "NewSecurePass123!"
 
-    session =
-      session
+    conn =
+      conn
       |> visit("/auth/reset-password/#{token}")
       |> wait_for_live()
-      |> fill_in(css("#password-input"), with: new_password)
-      |> fill_in(css("#confirm-password-input"), with: new_password)
-      |> click(css("button[type='submit']"))
+      |> fill_field("#password-input", new_password)
+      |> fill_field("#confirm-password-input", new_password)
+      |> click("button[type='submit']")
 
     # Should show success page with a "Log In" button
-    assert_has(session, css("button", text: "Log In"))
+    assert_has(conn, "button", text: "Log In")
 
     # Log in with the new password
-    session
+    conn
     |> visit("/auth/login")
     |> wait_for_live()
-    |> fill_in(text_field("email"), with: user.email)
-    |> fill_in(css("#password-input"), with: new_password)
-    |> click(css("button[type='submit']"))
+    |> fill_field("input[name='email']", user.email)
+    |> fill_field("#password-input", new_password)
+    |> click("button[type='submit']")
     |> wait_for_dashboard()
   end
 end
