@@ -86,9 +86,11 @@ defmodule Tymeslot.Integrations.Calendar.EventText do
   """
   @spec location(map()) :: String.t()
   def location(meeting_details) do
-    place(meeting_details) ||
-      (video_url(meeting_details) && dgettext("emails", "Video Call")) ||
-      recorded_location(meeting_details)
+    case {place(meeting_details), video_url(meeting_details)} do
+      {place, _video_url} when is_binary(place) -> place
+      {nil, video_url} when is_binary(video_url) -> dgettext("emails", "Video Call")
+      {nil, nil} -> recorded_location(meeting_details)
+    end
   end
 
   @doc """

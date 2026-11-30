@@ -48,6 +48,8 @@ defmodule Tymeslot.Bookings.MeetingLinks do
     reschedule: "/reschedule"
   }
 
+  @no_calendar_urls %{calendar_ics_url: nil, google_calendar_url: nil}
+
   # The pages a link can be resolved to by uid; there is no public view page.
   @pages [:cancel, :cancel_confirmed, :reschedule]
 
@@ -139,7 +141,7 @@ defmodule Tymeslot.Bookings.MeetingLinks do
         }
   def calendar_urls(%MeetingSchema{capacity: capacity}, _organizer_profile)
       when is_integer(capacity) and capacity > 1,
-      do: calendar_urls(nil, nil)
+      do: @no_calendar_urls
 
   def calendar_urls(%{uid: uid}, %{username: username})
       when is_binary(uid) and is_binary(username) and username != "" do
@@ -151,8 +153,7 @@ defmodule Tymeslot.Bookings.MeetingLinks do
     }
   end
 
-  def calendar_urls(_meeting, _organizer_profile),
-    do: %{calendar_ics_url: nil, google_calendar_url: nil}
+  def calendar_urls(_meeting, _organizer_profile), do: @no_calendar_urls
 
   @doc """
   The organiser's link to the booking with id `meeting_id`: their
