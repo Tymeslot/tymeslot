@@ -341,7 +341,8 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   organiser's email of a group session the host cancelled:
   `%{"choice" => "full", "count" => 2, "totals" => [%{"currency" => "eur",
   "amount_cents" => 8000}], "outside_window" => %{"count" => 1, "totals" =>
-  [...]}}`, the last for the seats past the refund window.
+  [...]}}`, the last for the seats past the refund window, and
+  `"disputed" => 1` when the cancellation counted the seats a dispute holds.
   """
   @spec schedule_cancellation_emails(term(), keyword()) :: :ok | {:error, term()}
   def schedule_cancellation_emails(meeting_id, opts \\ []) do
@@ -369,10 +370,14 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
         seat_count_arg(seat_refund)
         |> Map.put("choice", Atom.to_string(choice))
         |> Map.put("outside_window", seat_count_arg(outside_window))
+        |> put_disputed_arg(seat_refund)
     }
   end
 
   defp seat_refund_arg(nil), do: %{}
+
+  defp put_disputed_arg(arg, %{disputed: disputed}), do: Map.put(arg, "disputed", disputed)
+  defp put_disputed_arg(arg, _seat_refund), do: arg
 
   defp seat_count_arg(%{count: count, totals: totals}) do
     %{

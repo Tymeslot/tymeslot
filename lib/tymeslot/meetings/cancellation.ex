@@ -109,9 +109,13 @@ defmodule Tymeslot.Meetings.Cancellation do
   they still held in each currency when the cancellation settled them.
   `:outside_window` counts and totals the seats paid more than 60 days
   before, which no choice refunds: only the host's Stripe dashboard can.
+  `:disputed`, given by a cancellation that refunds nothing
+  (`Tymeslot.Bookings.Cancel.execute_external/1`), counts the paid seats a
+  dispute holds, whose money stays with the host should it come back.
   Present only when a seat was paid.
   """
   @type seat_refund :: %{
+          optional(:disputed) => non_neg_integer(),
           choice: :full | :none,
           count: non_neg_integer(),
           totals: [%{currency: String.t(), amount_cents: non_neg_integer()}],

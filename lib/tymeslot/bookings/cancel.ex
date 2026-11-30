@@ -134,8 +134,8 @@ defmodule Tymeslot.Bookings.Cancel do
   `seat_refund:` (`Tymeslot.Meetings.Cancellation.seat_refund/0`) says
   whether its paid seats are being refunded, how many and how much, for
   the organiser's cancellation email. Participants are never told. A
-  session nobody paid for (`nil`, or no seat counted, in the refund window
-  or out of it) is announced as `announce/1` announces it.
+  session nobody paid for (`nil`, or no seat counted, in the refund window,
+  out of it or under dispute) is announced as `announce/1` announces it.
   """
   @spec announce(Meeting.t(), [
           {:seat_refund, Tymeslot.Meetings.Cancellation.seat_refund() | nil}
@@ -146,7 +146,11 @@ defmodule Tymeslot.Bookings.Cancel do
   # The organiser's email says what happens to the money only when somebody
   # paid.
   defp seat_refund_opts(nil), do: []
-  defp seat_refund_opts(%{count: 0, outside_window: %{count: 0}}), do: []
+
+  defp seat_refund_opts(%{count: 0, outside_window: %{count: 0}} = seat_refund) do
+    if Map.get(seat_refund, :disputed, 0) > 0, do: [seat_refund: seat_refund], else: []
+  end
+
   defp seat_refund_opts(seat_refund), do: [seat_refund: seat_refund]
 
   # A held request is not a confirmed booking being called off — it is the
@@ -305,7 +309,8 @@ defmodule Tymeslot.Bookings.Cancel do
   meeting cancelled this way is not: deleting the event from a calendar
   says nothing about the money. The organiser's cancellation email says
   what they still hold, as for a host who cancelled from the dashboard
-  without refunding, so they can refund it from the payments page.
+  without refunding, so they can refund it from the payments page, and
+  how many paid seats a dispute holds.
 
   Returns {:ok, meeting} or {:error, reason}, where `:already_cancelled`
   means the meeting was cancelled by some other path first, as for
@@ -444,25 +449,30 @@ defmodule Tymeslot.Bookings.Cancel do
   # transaction, after its row is cancelled and so locked: the lock order
   # every writer of a hold keeps. Its paid seats are read under the same
   # lock, so one paid while the cancellation waited is among them; none is
-  # refunded, so the organiser's email says what they still hold.
+  # refunded, so the organiser's email says what they still hold. A seat a
+  # dispute holds is counted apart, its money being with the card network;
+  # no refund is held back for it, so one the dispute returns stays with
+  # the host.
   defp settle_seats_external(meeting) do
     if Meetings.group?(meeting) do
       fn cancelled ->
         released = SeatHolds.release_open_for_meeting(cancelled.id, :meeting_cancelled)
+        {outstanding, disputed} = paid_seats(cancelled)
 
         {:ok,
          %{
            released_holds: released,
-           seat_money: BookingPayments.seat_money(paid_seats(cancelled))
+           seat_money:
+             outstanding |> BookingPayments.seat_money() |> Map.put(:disputed, length(disputed))
          }}
       end
     end
   end
 
   defp paid_seats(%Meeting{organizer_user_id: host_id} = meeting) when is_integer(host_id),
-    do: BookingPayments.seat_payments_for_meeting(meeting.id, host_id)
+    do: BookingPayments.live_seat_payments_for_meeting(meeting.id, host_id)
 
-  defp paid_seats(_meeting), do: []
+  defp paid_seats(_meeting), do: {[], []}
 
   defp released_holds(nil), do: []
   defp released_holds(%{released_holds: released}), do: released

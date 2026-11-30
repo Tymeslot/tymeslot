@@ -296,3 +296,10 @@ msgstr "Sie haben Termine einer Serie abgesagt, aber Stripe hat die Rückerstatt
 #, elixir-autogen, elixir-format
 msgid "the attendee"
 msgstr "den Teilnehmer"
+
+#: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} paid participant is disputing the payment, so the card network holds that money for now. If it comes back to you when the dispute closes, you can refund it under Payments in your dashboard."
+msgid_plural "%{count} paid participants are disputing their payments, so the card network holds that money for now. If any of it comes back to you when a dispute closes, you can refund it under Payments in your dashboard."
+msgstr[0] "%{count} Teilnehmer hat bezahlt und ficht die Zahlung an, daher liegt das Geld vorerst beim Kartennetzwerk. Fließt es nach Abschluss der Anfechtung an Sie zurück, können Sie es unter Zahlungen in Ihrem Dashboard erstatten."
+msgstr[1] "%{count} Teilnehmer haben bezahlt und fechten ihre Zahlungen an, daher liegt das Geld vorerst beim Kartennetzwerk. Fließt nach Abschluss einer Anfechtung etwas davon an Sie zurück, können Sie es unter Zahlungen in Ihrem Dashboard erstatten."

@@ -63,15 +63,18 @@ defmodule Tymeslot.Notifications.Email.CancellationEmails do
   # settled). Absent when nobody paid, so the organiser's copy says nothing
   # of money; so does any other shape, which no released version enqueued.
   # A job enqueued before seats past the refund window were told apart has
-  # no `"outside_window"`, and counts none.
+  # no `"outside_window"`, and counts none; one without `"disputed"` counts
+  # no seat a dispute holds.
   defp seat_refund(%{"seat_refund" => %{"choice" => choice} = arg})
        when choice in ["full", "none"] do
     with {:ok, seats} <- seat_count(arg),
          {:ok, outside_window} <- seat_count(Map.get(arg, "outside_window", @no_seats)),
-         true <- seats.count + outside_window.count > 0 do
+         {:ok, disputed} <- disputed_count(arg),
+         true <- seats.count + outside_window.count + Map.get(disputed, :disputed, 0) > 0 do
       seats
       |> Map.put(:choice, String.to_existing_atom(choice))
       |> Map.put(:outside_window, outside_window)
+      |> Map.merge(disputed)
     else
       _malformed_or_empty -> nil
     end
@@ -92,6 +95,12 @@ defmodule Tymeslot.Notifications.Email.CancellationEmails do
   end
 
   defp seat_count(_arg), do: :error
+
+  defp disputed_count(%{"disputed" => count}) when is_integer(count) and count >= 0,
+    do: {:ok, %{disputed: count}}
+
+  defp disputed_count(%{"disputed" => _malformed}), do: :error
+  defp disputed_count(_arg), do: {:ok, %{}}
 
   defp send_cancellation_emails_for_meeting(meeting, seat_refund, job_id) do
     appointment_details = AppointmentBuilder.from_meeting(meeting)

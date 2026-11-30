@@ -201,31 +201,66 @@ defmodule Tymeslot.Meetings.CancellationGroupSeatMoneyTest do
 
   # Deleting the session's event from the host's calendar refunds nothing,
   # so the organiser's email says what they still hold, as for a host who
-  # cancelled from the dashboard without refunding.
+  # cancelled from the dashboard without refunding, and how many paid seats
+  # a dispute holds: no refund is held back for them, so what a dispute
+  # returns stays with the host.
   describe "the host deleting the session from their calendar" do
     setup do
       host_and_session()
     end
 
-    test "tells the organiser what the paid seats still hold", ctx do
+    test "tells the organiser what the paid seats still hold and which are disputed", ctx do
       paid_seat(ctx, "ada@example.com")
       paid_seat(ctx, "eve@example.com", status: :disputed)
 
       assert {:ok, _cancelled} = Cancel.execute_external(ctx.session)
 
       assert refund_amounts() == []
+      assert refund_amounts(:failed) == []
 
       assert seat_refund_arg() == %{
                "choice" => "none",
                "count" => 1,
                "totals" => [%{"currency" => "eur", "amount_cents" => 2000}],
-               "outside_window" => %{"count" => 0, "totals" => []}
+               "outside_window" => %{"count" => 0, "totals" => []},
+               "disputed" => 1
              }
 
       email = organiser_email()
 
       assert email.text_body =~ "REFUNDS OUTSTANDING:"
       assert email.text_body =~ "You still hold €20.00 from 1 participant."
+
+      assert email.text_body =~
+               "1 paid participant is disputing the payment, so the card network holds that money for now. If it comes back to you when the dispute closes, you can refund it under Payments in your dashboard."
+
+      assert email.html_body =~ "1 paid participant is disputing the payment"
+    end
+
+    test "still tells the organiser when every paid seat is disputed", ctx do
+      paid_seat(ctx, "eve@example.com", status: :disputed)
+      paid_seat(ctx, "grace@example.com", status: :disputed)
+
+      assert {:ok, _cancelled} = Cancel.execute_external(ctx.session)
+
+      assert refund_amounts(:failed) == []
+
+      assert seat_refund_arg() == %{
+               "choice" => "none",
+               "count" => 0,
+               "totals" => [],
+               "outside_window" => %{"count" => 0, "totals" => []},
+               "disputed" => 2
+             }
+
+      email = organiser_email()
+
+      assert email.text_body =~ "REFUNDS OUTSTANDING:"
+
+      assert email.text_body =~
+               "2 paid participants are disputing their payments, so the card network holds that money for now. If any of it comes back to you when a dispute closes, you can refund it under Payments in your dashboard."
+
+      refute email.text_body =~ "You still hold"
     end
 
     test "says nothing about money for a session nobody paid for", ctx do

@@ -296,3 +296,11 @@ msgstr "Ви скасували сесії серії, але Stripe відхи�
 #, elixir-autogen, elixir-format
 msgid "the attendee"
 msgstr "учасник зустрічі"
+
+#: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} paid participant is disputing the payment, so the card network holds that money for now. If it comes back to you when the dispute closes, you can refund it under Payments in your dashboard."
+msgid_plural "%{count} paid participants are disputing their payments, so the card network holds that money for now. If any of it comes back to you when a dispute closes, you can refund it under Payments in your dashboard."
+msgstr[0] "%{count} учасник, який заплатив, відкрив спір щодо платежу, тому ці кошти поки що утримує платіжна система. Якщо після закриття спору гроші знову надійдуть до вас, ви зможете повернути їх у розділі «Платежі» вашої панелі керування."
+msgstr[1] "%{count} учасники, які заплатили, відкрили спори щодо платежів, тому ці кошти поки що утримує платіжна система. Якщо після закриття будь-якого спору гроші знову надійдуть до вас, ви зможете повернути їх у розділі «Платежі» вашої панелі керування."
+msgstr[2] "%{count} учасників, які заплатили, відкрили спори щодо платежів, тому ці кошти поки що утримує платіжна система. Якщо після закриття будь-якого спору гроші знову надійдуть до вас, ви зможете повернути їх у розділі «Платежі» вашої панелі керування."
