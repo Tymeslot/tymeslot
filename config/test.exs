@@ -353,8 +353,10 @@ config :tymeslot, Tymeslot.Integrations.HealthCheck,
 # chromium`); `mix test.e2e` does both when they are missing. Screenshots and
 # traces, which a test asks for with `@tag screenshot: true` or
 # `@tag trace: true`, go to the system temp directory rather than into the
-# checkout, where they would be left behind as untracked files. The timeout
-# applies to every action and every waiting assertion.
+# checkout, where they would be left behind as untracked files. On CI every
+# test records a trace, which is what the workflow's failure artefacts upload
+# (there is no screenshot-on-failure mode); local runs record none unless a
+# test asks. The timeout applies to every action and every waiting assertion.
 config :phoenix_test,
   otp_app: :tymeslot,
   endpoint: TymeslotWeb.Endpoint,
@@ -362,6 +364,7 @@ config :phoenix_test,
     assets_dir: Path.expand("../assets", __DIR__),
     timeout: 5_000,
     js_logger: TymeslotWeb.E2E.ConsoleLog,
+    trace: System.get_env("CI") == "true",
     screenshot_dir: Path.join(System.tmp_dir!(), "tymeslot-screenshots"),
     trace_dir: Path.join(System.tmp_dir!(), "tymeslot-traces")
   ]
