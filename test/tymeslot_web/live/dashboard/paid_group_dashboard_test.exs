@@ -66,6 +66,30 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
 
   defp status(meeting), do: Repo.get!(MeetingSchema, meeting.id).status
 
+  # Disputes `seat` once the dashboard process `pid` has first read the
+  # session's seat payments, at confirm the recheck against what the dialog
+  # showed, so the cancellation's read under the meeting's lock is the first
+  # to see it disputed.
+  defp dispute_after_recheck(pid, seat) do
+    handler_id = "paid-group-dispute-#{System.unique_integer([:positive])}"
+
+    :ok =
+      :telemetry.attach(
+        handler_id,
+        [:tymeslot, :repo, :query],
+        fn _event, _measurements, metadata, _config ->
+          if self() == pid and metadata[:source] == "booking_payments" and
+               is_nil(Process.get(:seat_disputed)) do
+            Process.put(:seat_disputed, true)
+            seat |> Changeset.change(status: :disputed) |> Repo.update!()
+          end
+        end,
+        nil
+      )
+
+    on_exit(fn -> :telemetry.detach(handler_id) end)
+  end
+
   describe "the participants panel" do
     test "a paid participant shows what they paid", %{conn: conn} = ctx do
       paid_seat(ctx, "ada@example.com", seats: 2, amount_cents: 4000)
@@ -252,6 +276,40 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
 
       refute render(view) =~ "Someone paid for a seat"
       assert has_element?(view, "#cancel-meeting-form", "1 participant paid for this session")
+      assert status(ctx.session) == :confirmed
+      assert refund_jobs() == []
+    end
+
+    # The recheck at confirm sees the seat still paid; the cancellation's own
+    # read under the meeting's lock finds it disputed, and names only the
+    # seats still owed money, none here.
+    test "a seat disputed while the cancellation waits for its lock is counted as disputed",
+         %{conn: conn} = ctx do
+      seat = paid_seat(ctx, "ada@example.com")
+
+      view = open_cancel_dialog(conn, ctx.session)
+      assert has_element?(view, "#cancel-meeting-form", "1 participant paid for this session")
+
+      dispute_after_recheck(view.pid, seat)
+
+      view
+      |> form("#cancel-meeting-form", %{"cancel_refund_choice" => "full"})
+      |> render_submit()
+
+      assert BookingPaymentQueries.get(seat.id).status == :disputed
+
+      assert has_element?(
+               view,
+               "#cancel-refund-payments-error",
+               "The payments for this meeting changed while this was open."
+             )
+
+      assert has_element?(
+               view,
+               "#cancel-disputed-seats",
+               "1 participant paid and is disputing the payment"
+             )
+
       assert status(ctx.session) == :confirmed
       assert refund_jobs() == []
     end
