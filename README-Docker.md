@@ -164,7 +164,7 @@ curl -o .env https://raw.githubusercontent.com/Tymeslot/tymeslot/main/.env.examp
 
 # Generate required secrets
 openssl rand -base64 64 | tr -d '\n'  # For SECRET_KEY_BASE
-openssl rand -base64 32 | tr -d '\n'  # For POSTGRES_PASSWORD
+openssl rand -base64 32 | tr -d '\n'  # For POSTGRES_PASSWORD (optional with the embedded database)
 
 # Edit .env and fill in the required values
 nano .env
@@ -179,7 +179,8 @@ SECRET_KEY_BASE=<paste_generated_secret>
 # REQUIRED: Your domain (or "localhost" for testing)
 PHX_HOST=localhost
 
-# REQUIRED: Database credentials
+# OPTIONAL with the embedded database, which generates a password on first
+# start; REQUIRED for an external one
 POSTGRES_DB=tymeslot
 POSTGRES_USER=tymeslot
 POSTGRES_PASSWORD=<paste_generated_password>
@@ -307,6 +308,8 @@ POSTGRES_DB=tymeslot
 POSTGRES_USER=tymeslot
 POSTGRES_PASSWORD=<secure-password> # Generate with: openssl rand -base64 32 | tr -d '\n'
 ```
+
+The embedded database needs none of the three `POSTGRES_*` values: it uses `tymeslot` for the database and role, and without `POSTGRES_PASSWORD` it generates a password on first start and keeps it in `/app/data/.postgres_password`. Set them for an [external database](#using-an-external-database).
 
 ### Essential for Production
 
@@ -866,6 +869,8 @@ docker compose up -d --build
 
 > **Upgrading to a release where environment variables take precedence.** A variable that is set now outranks the /admin settings page, which shows that setting greyed out. Older copies of `.env.example` had `ENABLE_GOOGLE_AUTH=false`, `ENABLE_GITHUB_AUTH=false` and `ENABLE_OAUTH_AUTH=false` uncommented. If your `.env` still has them, Google, GitHub and SSO sign-in stay off whatever you saved in /admin. Delete or comment out those lines, then `docker compose up -d`.
 
+> **Upgrading to a release that locks down the embedded database and the Erlang node.** The bundled PostgreSQL no longer trusts every local connection: each start switches the cluster to `peer` authentication for socket connections and `scram-sha-256` for TCP, so an install created by an earlier release is moved over automatically on its next start. Without `POSTGRES_PASSWORD` set, the container generates a random password on first start and keeps it in `/app/data/.postgres_password`; a `POSTGRES_PASSWORD` you set always wins, and the role is brought in line with it on every start. Open a database shell with `docker exec -it tymeslot su - postgres -c "psql -d tymeslot"`; drop any `-U tymeslot` from scripts that ran `psql` inside the container. Erlang distribution now listens on loopback only, the node is `tymeslot@127.0.0.1`, and the cookie is generated per install and kept in `/app/data/.erlang.cookie` (set `RELEASE_COOKIE` to choose it). `bin/tymeslot rpc` and `bin/tymeslot remote` through `docker exec` work as before. Multi-node clustering is not supported, and `DNS_CLUSTER_QUERY` is no longer read. The Compose files now run the container hardened (read-only root filesystem, a tmpfs `/tmp`, dropped capabilities, `no-new-privileges`): download them again to pick that up, or add the flags under [Container hardening](#option-a--run-the-prebuilt-image-fastest) to your `docker run` command.
+
 ---
 
 ## Troubleshooting
@@ -912,7 +917,7 @@ Look for: `Running TymeslotWeb.Endpoint` message.
 docker exec -it tymeslot ps aux | grep postgres
 
 # Verify database connection
-docker exec -it tymeslot su - postgres -c "psql -U $POSTGRES_USER -d $POSTGRES_DB -c 'SELECT version();'"
+docker exec -it tymeslot su - postgres -c "psql -d tymeslot -c 'SELECT version();'"
 
 # Reset database (WARNING: Destroys all data)
 # Stop and remove the container first — the volume can't be removed while in use.
