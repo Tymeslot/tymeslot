@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.LivePreview do
   attr :embed_script_url, :string, required: true
   attr :embed_layout, :string, default: "column"
   attr :embed_locale, :string, default: ""
+  attr :profile, :map, required: true, doc: "the organiser's, whose languages the labels are in"
   attr :initial_height, :any, default: nil
   attr :max_width, :any, default: nil
   attr :is_ready, :boolean, required: true
@@ -88,8 +89,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.LivePreview do
           data-locale={@embed_locale}
           data-initial-height={@initial_height}
           data-max-width={@max_width}
-          data-popup-label={SnippetLabel.label("popup", @embed_locale)}
-          data-link-label={SnippetLabel.label("link", @embed_locale)}
+          data-popup-label={SnippetLabel.label("popup", @embed_locale, @profile)}
+          data-link-label={SnippetLabel.label("link", @embed_locale, @profile)}
           data-popup-hint={dgettext("dashboard_embed", "Click to test the booking modal")}
           data-link-hint={
             dgettext(

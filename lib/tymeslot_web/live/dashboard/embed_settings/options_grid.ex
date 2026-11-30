@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
   attr :embed_layout, :string, default: "column"
   attr :embed_locale, :string, default: ""
   attr :offered_locales, :list, required: true, doc: "the locale codes the organiser offers"
+  attr :profile, :map, required: true, doc: "the organiser's, whose languages the labels are in"
   attr :initial_height, :any, default: nil
   attr :max_width, :any, default: nil
   attr :prefill_name, :string, default: ""

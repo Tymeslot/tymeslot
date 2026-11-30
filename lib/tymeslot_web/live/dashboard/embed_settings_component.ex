@@ -194,6 +194,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
               embed_layout={@embed_layout}
               embed_locale={@embed_locale}
               offered_locales={@offered_locales}
+              profile={@profile}
               initial_height={@initial_height}
               max_width={@max_width}
               prefill_name={@prefill_name}
@@ -218,6 +219,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
               embed_script_url={@embed_script_url}
               embed_layout={@embed_layout}
               embed_locale={@embed_locale}
+              profile={@profile}
               initial_height={@initial_height}
               max_width={@max_width}
               is_ready={@is_ready}

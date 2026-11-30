@@ -45,7 +45,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
 
   Remaps `:embed_layout` → `:layout` and collects `:initial_height`,
   `:max_width`, `:username`, `:meeting_type`, `:base_url`, `:booking_url`
-  and the link's `:prefill_name` and `:prefill_email` in one place so both
+  the link's `:prefill_name` and `:prefill_email`, and the organiser's
+  `:profile` (whose languages the snippet's text is in) in one place so both
   the on-screen snippet renderer and the copy handler stay in sync.
   """
   @spec snippet_options(map()) :: map()
@@ -60,7 +61,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
       initial_height: assigns[:initial_height],
       max_width: assigns[:max_width],
       prefill_name: assigns[:prefill_name],
-      prefill_email: assigns[:prefill_email]
+      prefill_email: assigns[:prefill_email],
+      profile: assigns[:profile]
     }
   end
 
@@ -110,7 +112,9 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
     base_url = escape(base_url)
     js_options = build_js_options(options)
 
-    label = escape(SnippetLabel.label("popup", sanitize_locale(options[:locale])))
+    label =
+      escape(SnippetLabel.label("popup", sanitize_locale(options[:locale]), options[:profile]))
+
     href = popup_href(options)
 
     # A plain link to the booking page: a visitor whose embed.js never loaded
@@ -130,7 +134,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
     query = link_query(options)
     fragment = link_fragment(options)
 
-    label = escape(SnippetLabel.label("link", sanitize_locale(options[:locale])))
+    label =
+      escape(SnippetLabel.label("link", sanitize_locale(options[:locale]), options[:profile]))
 
     String.trim("""
     <a href="#{booking_url}#{query}#{fragment}">#{label}</a>

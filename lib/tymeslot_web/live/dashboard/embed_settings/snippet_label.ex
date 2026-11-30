@@ -13,22 +13,28 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SnippetLabel do
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
 
+  alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Locales
 
   @doc """
   The label of a `"popup"` or `"link"` snippet in `locale`, a booking locale
-  code or `""` for "Auto".
+  code or `""` for "Auto", on a snippet of the organiser `profile`'s.
   """
-  @spec label(String.t(), String.t()) :: String.t()
-  def label("popup", locale),
-    do: in_locale(locale, fn -> dgettext("embed", "Book a Meeting") end)
+  @spec label(String.t(), String.t(), map() | nil) :: String.t()
+  def label("popup", locale, profile),
+    do: in_locale(locale, profile, fn -> dgettext("embed", "Book a Meeting") end)
 
-  def label("link", locale),
-    do: in_locale(locale, fn -> dgettext("embed", "Schedule a meeting") end)
+  def label("link", locale, profile),
+    do: in_locale(locale, profile, fn -> dgettext("embed", "Schedule a meeting") end)
 
   # With "Auto" the booking page the snippet opens still detects each
   # visitor's language, but the static text has to commit to one: the default
-  # booking locale.
-  defp in_locale("", fun), do: in_locale(Locales.booking_default_locale(), fun)
-  defp in_locale(locale, fun), do: Gettext.with_locale(TymeslotWeb.Gettext, locale, fun)
+  # booking locale. Either way the text is only ever in a language the
+  # organiser's booking page is offered in, else in the one their texts are
+  # written in (`Languages.resolve/2`), as the page itself would be.
+  defp in_locale("", profile, fun),
+    do: in_locale(Locales.booking_default_locale(), profile, fun)
+
+  defp in_locale(locale, profile, fun),
+    do: Gettext.with_locale(TymeslotWeb.Gettext, Languages.resolve(profile, [locale]), fun)
 end

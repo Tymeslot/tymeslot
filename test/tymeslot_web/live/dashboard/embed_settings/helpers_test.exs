@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.HelpersTest do
   @moduletag :unit
   @moduletag :security
 
+  alias Tymeslot.Profiles.ProfileSchema
   alias TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers
 
   describe "embed_code/2" do
@@ -530,6 +531,18 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.HelpersTest do
 
       assert code =~ ~s(href="https://x.test/alice")
       refute code =~ "?"
+    end
+
+    test "an Auto popup or link snippet's text is in a language the organiser offers" do
+      # The booking pages fall back to English, which this organiser's page,
+      # offered only in German, is never shown in.
+      profile = %ProfileSchema{offer_all_locales: false, content_locale: "de"}
+      options = %{username: "alice", base_url: "https://x.test", locale: "", profile: profile}
+
+      assert Helpers.embed_code("popup", options) =~ ">Termin buchen</a>"
+
+      assert Helpers.embed_code("link", Map.put(options, :booking_url, "https://x.test/alice")) =~
+               ">Termin vereinbaren</a>"
     end
 
     test "inline snippet drops a malformed locale value" do
