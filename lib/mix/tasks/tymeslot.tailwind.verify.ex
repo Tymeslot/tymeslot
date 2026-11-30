@@ -29,6 +29,8 @@ defmodule Mix.Tasks.Tymeslot.Tailwind.Verify do
 
   use Mix.Task
 
+  alias Mix.Tymeslot.ExecutableChecksum
+
   @checksums %{
     "4.3.5" => %{
       "linux-arm64" => "ffcd0d21dbd7c605dc12743ff0c0b47debc963c86b399674084c1c8f2c96ecad",
@@ -40,8 +42,6 @@ defmodule Mix.Tasks.Tymeslot.Tailwind.Verify do
       "windows-x64.exe" => "2803583268c53f4713e89943e211081fddb186c0a4a7d07b5c342c6ae853ec95"
     }
   }
-
-  @chunk_bytes 1_048_576
 
   @impl Mix.Task
   def run(_args) do
@@ -56,41 +56,11 @@ defmodule Mix.Tasks.Tymeslot.Tailwind.Verify do
 
   @doc false
   @spec expected_checksum!(String.t(), String.t()) :: String.t()
-  def expected_checksum!(version, target) do
-    get_in(@checksums, [version, target]) ||
-      Mix.raise("""
-      No SHA-256 is recorded for Tailwind #{version} (#{target}).
-      Add the release's checksums to @checksums in #{inspect(__MODULE__)}.
-      """)
-  end
+  def expected_checksum!(version, target),
+    do: ExecutableChecksum.expected!(@checksums, "Tailwind", version, target, __MODULE__)
 
   @doc false
   @spec verify_file!(Path.t(), String.t()) :: :ok
-  def verify_file!(path, expected) do
-    unless File.regular?(path) do
-      Mix.raise("Tailwind is not installed at #{path}; run `mix tailwind.install` first")
-    end
-
-    case sha256(path) do
-      ^expected ->
-        :ok
-
-      actual ->
-        File.rm!(path)
-
-        Mix.raise("""
-        The Tailwind executable at #{path} failed its checksum check and was deleted.
-          expected: #{expected}
-          actual:   #{actual}
-        """)
-    end
-  end
-
-  defp sha256(path) do
-    path
-    |> File.stream!(@chunk_bytes)
-    |> Enum.reduce(:crypto.hash_init(:sha256), &:crypto.hash_update(&2, &1))
-    |> :crypto.hash_final()
-    |> Base.encode16(case: :lower)
-  end
+  def verify_file!(path, expected),
+    do: ExecutableChecksum.verify_file!(path, expected, "Tailwind")
 end

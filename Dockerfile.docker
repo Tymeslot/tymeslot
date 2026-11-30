@@ -53,7 +53,8 @@ RUN rm -rf priv/static/assets/
 RUN mix do deps.compile + compile
 
 # Install Tailwind and esbuild, retrying transient download failures. Fails the
-# build once every attempt has failed, including Tailwind's checksum check.
+# build once every attempt has failed, including either executable's checksum
+# check.
 RUN for i in 1 2 3 4 5; do \
         echo "Attempt $i: Installing tailwind and esbuild" && \
         mix assets.setup && exit 0; \

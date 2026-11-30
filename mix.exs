@@ -217,7 +217,8 @@ defmodule Tymeslot.MixProject do
       "assets.setup": [
         "tailwind.install --if-missing",
         "tymeslot.tailwind.verify",
-        "esbuild.install --if-missing"
+        "esbuild.install --if-missing",
+        "tymeslot.esbuild.verify"
       ],
       "assets.build":
         ["tailwind tymeslot"] ++
