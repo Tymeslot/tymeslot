@@ -121,7 +121,6 @@ defmodule Tymeslot.MixProject do
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:joken, "~> 2.6"},
-      {:dns_cluster, "~> 0.3"},
       {:bandit, "~> 1.8"},
       {:tz, "~> 0.28"},
       # QR codes are drawn server-side (booking-link email, onboarding).

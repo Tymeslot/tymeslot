@@ -224,8 +224,6 @@ if config_env() == :prod do
         end
     end
 
-  config :tymeslot, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
-
   # URL scheme: Cloudron always uses https, Docker defaults to https but can override
   # Production deployments should use https via reverse proxy (nginx, Caddy, Traefik, etc.)
   url_scheme =

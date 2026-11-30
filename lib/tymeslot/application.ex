@@ -114,7 +114,6 @@ defmodule Tymeslot.Application do
       # Apply DB-backed admin overrides on top of config-layer values before
       # anything that serves requests or runs jobs starts.
       AppSettings.loader_child_spec(),
-      {DNSCluster, query: Application.get_env(:tymeslot, :dns_cluster_query) || :ignore},
       {PubSub, name: Tymeslot.PubSub},
       # Start the Finch HTTP client (used by Req for all HTTP requests).
       {Finch, name: Tymeslot.Finch, pools: %{default: FinchPool.default_options()}},
