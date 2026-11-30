@@ -114,6 +114,10 @@ ENV LANG=C.UTF-8 \
     PORT=4000 \
     TYMESLOT_EMBEDDED_DB=false
 
+# The VM writes a crash dump to its working directory by default, which a
+# read-only root filesystem refuses; the data volume keeps it.
+ENV ERL_CRASH_DUMP=/app/data/erl_crash.dump
+
 EXPOSE 4000
 
 VOLUME ["/app/data"]
