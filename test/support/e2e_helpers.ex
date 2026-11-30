@@ -233,15 +233,19 @@ defmodule TymeslotWeb.E2EHelpers do
   end
 
   @doc """
-  Whether `selector` matches a visible element right now, without waiting:
-  for a branch on what the page shows, where a waiting assertion would sit
-  out its whole timeout before answering no.
+  Whether any element `selector` matches is visible right now, without
+  waiting: for a branch on what the page shows, where a waiting assertion
+  would sit out its whole timeout before answering no. A hidden match ahead
+  of a visible one in the DOM does not count against it.
   """
   @spec present?(Playwright.t(), String.t()) :: boolean()
   def present?(conn, selector) do
     frame_call!(
       conn,
-      &Frame.is_visible(&1, selector: "css=#{selector} >> nth=0", timeout: timeout())
+      &Frame.is_visible(&1,
+        selector: "css=#{selector} >> visible=true >> nth=0",
+        timeout: timeout()
+      )
     )
   end
 
