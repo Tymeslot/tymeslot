@@ -35,6 +35,9 @@ on:
       - "test/support/browser_case.ex"
       - "test/support/e2e_helpers.ex"
       - "assets/package-lock.json"
+      - "mix.exs"
+      - "mix.lock"
+      - "config/test.exs"
       - ".github/workflows/e2e.yml"
 
 permissions:
