@@ -18,7 +18,8 @@ defmodule Tymeslot.Bookings.MeetingLinks do
   changes their username or the deployment moves domain, so nothing that
   shows a link to anyone reads it.
 
-  Also here: the booker's link to a whole series (`series_url/2`), the
+  Also here: the booker's links to add the booking to their calendar
+  (`calendar_urls/2`), the booker's link to a whole series (`series_url/2`), the
   links a booking's other emails carry, the guest's RSVP
   links (`guest_rsvp_urls/1`) and the host's request-review links
   (`approval_urls/1`).
@@ -120,6 +121,38 @@ defmodule Tymeslot.Bookings.MeetingLinks do
       cancel_url: url(username, uid, :cancel)
     }
   end
+
+  @doc """
+  The booker's links to add `meeting` to their calendar: its `.ics` file
+  (`calendar_ics_url`) and Google Calendar's form prefilled with it
+  (`google_calendar_url`), both served by `TymeslotWeb.MeetingCalendarController`
+  under the uid, which decides at each visit what they add.
+
+  Both are nil for a meeting without a uid, for a group meeting, whose
+  participants add their own seat's entry (`Tymeslot.Meetings.Recipient`), and
+  when the organiser (`organizer_profile`, `nil` when they have none) has no
+  username: the entries are served only under it.
+  """
+  @spec calendar_urls(map(), map() | nil) :: %{
+          calendar_ics_url: String.t() | nil,
+          google_calendar_url: String.t() | nil
+        }
+  def calendar_urls(%MeetingSchema{capacity: capacity}, _organizer_profile)
+      when is_integer(capacity) and capacity > 1,
+      do: calendar_urls(nil, nil)
+
+  def calendar_urls(%{uid: uid}, %{username: username})
+      when is_binary(uid) and is_binary(username) and username != "" do
+    path = "/#{username}/meeting/#{uid}"
+
+    %{
+      calendar_ics_url: UrlBuilder.build_url(path <> "/calendar.ics"),
+      google_calendar_url: UrlBuilder.build_url(path <> "/google-calendar")
+    }
+  end
+
+  def calendar_urls(_meeting, _organizer_profile),
+    do: %{calendar_ics_url: nil, google_calendar_url: nil}
 
   @doc """
   The organiser's link to the booking with id `meeting_id`: their

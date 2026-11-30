@@ -50,6 +50,22 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationGuestTest do
       assert email.subject =~ details.organizer_name
     end
 
+    # The links are under the booker's uid, which lets its holder cancel the
+    # booking; a guest is never handed it.
+    test "never carries the booker's calendar links" do
+      details =
+        guest_details(%{
+          calendar_ics_url: "https://tymeslot.example.com/host/meeting/booker-uid/calendar.ics",
+          google_calendar_url:
+            "https://tymeslot.example.com/host/meeting/booker-uid/google-calendar"
+        })
+
+      email = AppointmentConfirmation.render(:guest, "greg@example.com", details)
+
+      refute email.html_body =~ "booker-uid"
+      refute email.text_body =~ "booker-uid"
+    end
+
     test "includes the RSVP links in both bodies" do
       email = AppointmentConfirmation.render(:guest, "greg@example.com", guest_details())
 

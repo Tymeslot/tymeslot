@@ -96,6 +96,32 @@ defmodule Tymeslot.Emails.Templates.AppointmentRescheduledTest do
       assert email.html_body =~ details.cancel_url
     end
 
+    test "offers the new time to add to the calendar, as a file and in Google Calendar" do
+      details =
+        build_reschedule_details(%{
+          calendar_ics_url: "https://tymeslot.example.com/host/meeting/u1/calendar.ics",
+          google_calendar_url: "https://tymeslot.example.com/host/meeting/u1/google-calendar"
+        })
+
+      email = AppointmentRescheduled.render(:attendee, "attendee@example.com", details)
+
+      assert email.html_body =~ "Add the new time to your calendar"
+      assert email.text_body =~ "ADD THE NEW TIME TO YOUR CALENDAR:"
+
+      for body <- [email.html_body, email.text_body] do
+        assert body =~ details.calendar_ics_url
+        assert body =~ details.google_calendar_url
+      end
+    end
+
+    test "leaves the calendar section out when the payload carries no links" do
+      details = build_reschedule_details(%{calendar_ics_url: nil, google_calendar_url: nil})
+      email = AppointmentRescheduled.render(:attendee, "attendee@example.com", details)
+
+      refute email.html_body =~ "Add the new time to your calendar"
+      refute email.text_body =~ "ADD THE NEW TIME TO YOUR CALENDAR:"
+    end
+
     test "includes the reminder summary when the payload carries one" do
       details = build_reschedule_details(%{reminders_summary: "Reminder 1 hour before"})
       email = AppointmentRescheduled.render(:attendee, "attendee@example.com", details)
