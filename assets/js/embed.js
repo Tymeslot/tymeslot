@@ -12,7 +12,9 @@
  * 3. Floating: TymeslotBooking.initFloating('sarah')
  *
  * A booking page of an organiser is addressed as `<username>/<page>`, e.g.
- * data-username="sarah/coaching".
+ * data-username="sarah/coaching". One meeting type opens straight on its
+ * scheduling step with its slug: data-meeting-type="intro-call", or the
+ * `meetingType` option of open, initFloating and embed.
  */
 
 (function() {
@@ -312,16 +314,57 @@
     });
   });
 
+  // The visitor details a host site already holds, for the booking form to
+  // start from: only `name` and `email`, never any other key of
+  // `options.prefill`. They go in the fragment, where the booking page reads
+  // and then removes them (attendee_prefill.js), because a browser never sends
+  // a fragment to a server, so they stay out of every access log. The form
+  // keeps them editable.
+  const PREFILL_KEYS = ['name', 'email'];
+
+  function prefillFragment(prefill) {
+    if (!prefill || typeof prefill !== 'object') return '';
+
+    return PREFILL_KEYS
+      .filter(key => typeof prefill[key] === 'string' && prefill[key].trim() !== '')
+      .map(key => `${key}=${encodeURIComponent(prefill[key].trim())}`)
+      .join('&');
+  }
+
+  function prefillFromAttributes(container) {
+    return {
+      name: container.getAttribute('data-prefill-name'),
+      email: container.getAttribute('data-prefill-email')
+    };
+  }
+
   /**
    * Create an iframe for embedding
    */
+  /**
+   * The path the frame opens: the username or `<username>/<page>`, then the
+   * meeting type's slug as one more segment. The booking page sends a type
+   * booked under another of the organiser's pages on to that page, so the
+   * slug alone is enough. Each segment is escaped on its own, so the slashes
+   * between them stay path separators.
+   */
+  function bookingPath(username, meetingType) {
+    const segments = String(username).split('/');
+    const slug = typeof meetingType === 'string' ? meetingType.trim() : '';
+
+    if (slug.includes('/')) {
+      console.error('Tymeslot: meetingType takes one meeting type slug, without "/":', slug);
+    } else if (slug) {
+      segments.push(slug);
+    }
+
+    return segments.map(encodeURIComponent).join('/');
+  }
+
   function createBookingIframe(username, options = {}) {
     const iframe = document.createElement('iframe');
     const base = BASE_URL.replace(/\/$/, '');
-    // A booking page's address is `<username>/<page>`: each segment is
-    // escaped on its own, so the slash between them stays a path separator.
-    const path = String(username).split('/').map(encodeURIComponent).join('/');
-    const url = new URL(`${base}/${path}`);
+    const url = new URL(`${base}/${bookingPath(username, options.meetingType)}`);
     
     // Build URL with customization params - STRICT ALLOWLIST
     const ALLOWED_PARAMS = ['theme', 'primaryColor', 'locale', 'layout', 'previewToken'];
@@ -363,6 +406,9 @@
     // Pass parent origin so iframe_embed.js can post resize messages
     // even when the embedding page strips the Referrer header.
     url.searchParams.append('parent-origin', window.location.origin);
+
+    const fragment = prefillFragment(options.prefill);
+    if (fragment) url.hash = fragment;
 
     iframe.src = url.toString();
     // display: block, as an inline iframe sits on a line box whose descender
@@ -731,7 +777,9 @@
         // embeds it doubles as a persistent height floor, not just the initial
         // placeholder.
         minHeight: container.getAttribute('data-min-height'),
-        maxWidth: container.getAttribute('data-max-width')
+        maxWidth: container.getAttribute('data-max-width'),
+        meetingType: container.getAttribute('data-meeting-type'),
+        prefill: prefillFromAttributes(container)
       };
       
       const wrapper = createBookingIframe(username, options);
@@ -1003,6 +1051,12 @@
       }
       if (!options.maxWidth && container.getAttribute('data-max-width')) {
         options.maxWidth = container.getAttribute('data-max-width');
+      }
+      if (!options.meetingType && container.getAttribute('data-meeting-type')) {
+        options.meetingType = container.getAttribute('data-meeting-type');
+      }
+      if (!options.prefill) {
+        options.prefill = prefillFromAttributes(container);
       }
 
       const wrapper = createBookingIframe(username, options);

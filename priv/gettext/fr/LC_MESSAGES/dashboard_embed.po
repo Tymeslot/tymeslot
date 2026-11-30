@@ -452,3 +452,53 @@ msgstr "Besoin d’aide ? Consultez le %{guide} pour des instructions étape par
 #, elixir-autogen, elixir-format
 msgid "Booking page"
 msgstr "Page de réservation"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "All meeting types (overview)"
+msgstr "Tous les types de réunion (vue d’ensemble)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Hidden from your booking pages, but anyone with this snippet or link can book it."
+msgstr "Masqué de vos pages de réservation, mais toute personne disposant de cet extrait ou de ce lien peut le réserver."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Invitation-only types are shared from their invitations."
+msgstr "Les types de réunion sur invitation se partagent depuis leurs invitations."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting type"
+msgstr "Type de réunion"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "The booking form would not accept this, so the link leaves it out."
+msgstr "Le formulaire de réservation refuserait cette valeur : le lien ne l’inclut donc pas."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Visitor's email (optional)"
+msgstr "E-mail du visiteur (facultatif)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Visitor's name (optional)"
+msgstr "Nom du visiteur (facultatif)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "The booking form opens with these filled in, and the visitor can still change them. That makes the link personal: send it only to this person. The details sit after the # in the link, which browsers never send to a server, but anyone who has the link can read them."
+msgstr "Le formulaire de réservation s’ouvre avec ces champs déjà remplis, et le visiteur peut toujours les modifier. Le lien devient donc personnel : ne l’envoyez qu’à cette personne. Ces informations figurent après le # du lien, une partie que les navigateurs n’envoient jamais à un serveur, mais toute personne qui dispose du lien peut les lire."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} (unlisted)"
+msgstr "%{name} (non répertorié)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Unlisted"
+msgstr "Non répertorié"

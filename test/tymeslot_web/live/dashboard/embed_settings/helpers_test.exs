@@ -138,6 +138,117 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.HelpersTest do
     end
   end
 
+  describe "embed_code/2 — a meeting type's address" do
+    # `<username>/<page>/<type>`, and a type slug may be as short as one
+    # character or as long as 80, where a username runs from 3 to 30.
+    for address <- ["joern/coaching/deep-dive", "joern/ux", "joern/" <> String.duplicate("a", 80)] do
+      test "keeps #{address} in every snippet that names it" do
+        assigns = %{username: unquote(address), base_url: "https://tymeslot.com"}
+
+        assert Helpers.embed_code("inline", assigns) =~ ~s(data-username="#{unquote(address)}")
+
+        assert Helpers.embed_code("popup", assigns) =~
+                 "TymeslotBooking.open('#{unquote(address)}'"
+      end
+    end
+
+    for {address, why} <- [
+          {"joern/coaching/deep-dive/more", "four segments"},
+          {"jo/intro", "a username too short"},
+          {"joern/" <> String.duplicate("a", 81), "a slug too long"},
+          {"joern//intro", "an empty segment"},
+          {"joern/intro');alert(1);//", "a slug outside the slug characters"}
+        ] do
+      test "refuses #{why}" do
+        assigns = %{username: unquote(address), base_url: "https://tymeslot.com"}
+
+        assert Helpers.embed_code("inline", assigns) =~ ~s(data-username="invalid-username")
+      end
+    end
+  end
+
+  describe "embed_code/2 — a meeting type named by its slug" do
+    @type_target %{
+      username: "joern/coaching",
+      meeting_type: "deep-dive",
+      base_url: "https://x.test"
+    }
+
+    test "rides beside the page's address in the inline snippet" do
+      assert Helpers.embed_code("inline", @type_target) =~
+               ~s(data-username="joern/coaching" data-meeting-type="deep-dive")
+    end
+
+    test "leads the options of the popup and the floating button" do
+      assigns = Map.put(@type_target, :layout, "column")
+
+      assert Helpers.embed_code("popup", assigns) =~
+               "TymeslotBooking.open('joern/coaching', {meetingType: 'deep-dive', layout: 'column'})"
+
+      assert Helpers.embed_code("floating", assigns) =~
+               "TymeslotBooking.initFloating('joern/coaching', {meetingType: 'deep-dive', layout: 'column'})"
+    end
+
+    test "is left out of a snippet for a page's overview" do
+      code = Helpers.embed_code("inline", Map.delete(@type_target, :meeting_type))
+
+      refute code =~ "data-meeting-type"
+    end
+
+    for {slug, why} <- [
+          {String.duplicate("a", 81), "a slug too long"},
+          {"intro/call", "two segments"},
+          {"intro');alert(1);//", "a slug outside the slug characters"}
+        ] do
+      test "refuses #{why}" do
+        assigns = %{@type_target | meeting_type: unquote(slug)}
+
+        assert Helpers.embed_code("inline", assigns) =~
+                 ~s(data-meeting-type="invalid-meeting-type")
+
+        assert Helpers.embed_code("popup", assigns) =~ "meetingType: 'invalid-meeting-type'"
+      end
+    end
+  end
+
+  describe "embed_code/2 — the link's visitor details" do
+    @link %{booking_url: "https://x.test/alice"}
+
+    test "ride in the fragment, each value percent-encoded" do
+      code =
+        Helpers.embed_code(
+          "link",
+          Map.merge(@link, %{prefill_name: " Zoë O'Neil ", prefill_email: "zoe+crm@example.com"})
+        )
+
+      assert code =~
+               ~s(href="https://x.test/alice#name=Zo%C3%AB%20O%27Neil&email=zoe%2Bcrm%40example.com")
+    end
+
+    test "follow the query" do
+      code =
+        Helpers.embed_code("link", Map.merge(@link, %{layout: "column", prefill_name: "Ann"}))
+
+      assert code =~ ~s(href="https://x.test/alice?layout=column#name=Ann")
+    end
+
+    test "leave out a value the booking form would refuse" do
+      code =
+        Helpers.embed_code(
+          "link",
+          Map.merge(@link, %{prefill_name: "Ann", prefill_email: "nope"})
+        )
+
+      assert code =~ ~s(href="https://x.test/alice#name=Ann")
+    end
+
+    test "leave no fragment when there are none" do
+      code = Helpers.embed_code("link", Map.merge(@link, %{prefill_name: " ", prefill_email: ""}))
+
+      assert code =~ ~s(href="https://x.test/alice")
+    end
+  end
+
   describe "embed_code/2 — customisation knobs" do
     test "inline snippet emits data-layout=column to opt into the wide canvas" do
       # Back-compat: the server now defaults every embed to the centred

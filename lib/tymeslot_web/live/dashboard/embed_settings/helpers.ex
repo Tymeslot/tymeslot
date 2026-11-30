@@ -7,9 +7,13 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
 
   alias Phoenix.HTML
   alias Tymeslot.Locales
+  alias Tymeslot.Scheduling.ThemeFlow
   alias Tymeslot.Security.InputProcessor
   alias Tymeslot.Utils.Colour
   alias TymeslotWeb.Themes.Core.Context, as: ThemeContext
+
+  # A slug segment of a snippet's address (`sanitize_username/1`).
+  @slug_length [min_length: 1, max_length: 80]
 
   @doc "Returns the list of valid embed type strings."
   @spec valid_embed_types() :: [String.t()]
@@ -37,21 +41,39 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   Builds the options map expected by `embed_code/2` from socket assigns.
 
   Remaps `:embed_layout` → `:layout` and collects `:initial_height`,
-  `:max_width`, `:username`, `:base_url`, and `:booking_url` in one place
-  so both the on-screen snippet renderer and the copy handler stay in sync.
+  `:max_width`, `:username`, `:meeting_type`, `:base_url`, `:booking_url`
+  and the link's `:prefill_name` and `:prefill_email` in one place so both
+  the on-screen snippet renderer and the copy handler stay in sync.
   """
   @spec snippet_options(map()) :: map()
   def snippet_options(assigns) do
     %{
       username: assigns[:username],
+      meeting_type: assigns[:meeting_type],
       base_url: assigns[:base_url],
       booking_url: assigns[:booking_url],
       layout: assigns[:embed_layout],
       locale: assigns[:embed_locale],
       initial_height: assigns[:initial_height],
-      max_width: assigns[:max_width]
+      max_width: assigns[:max_width],
+      prefill_name: assigns[:prefill_name],
+      prefill_email: assigns[:prefill_email]
     }
   end
+
+  @doc """
+  The visitor details the link snippet carries, keyed `"name"` and `"email"`:
+  only those the booking page will put in its form
+  (`ThemeFlow.attendee_prefill/1`), so a value it would ignore is left out of
+  the link rather than shipped in it.
+  """
+  @spec link_prefill(map()) :: %{optional(String.t()) => String.t()}
+  def link_prefill(options),
+    do:
+      ThemeFlow.attendee_prefill(%{
+        "name" => options[:prefill_name],
+        "email" => options[:prefill_email]
+      })
 
   @doc """
   The text a visitor sees on the popup button or the link snippet, in the
@@ -74,6 +96,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   def embed_code("inline", %{username: username, base_url: base_url} = options) do
     username = sanitize_username(username)
     base_url = escape(base_url)
+    type_attr = data_attr("meeting-type", sanitize_meeting_type(options[:meeting_type]))
 
     attrs =
       Enum.join([
@@ -87,7 +110,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
 
     String.trim("""
     <!-- Tymeslot Inline -->
-    <div id="tymeslot-booking" data-username="#{username}"#{attrs}></div>
+    <div id="tymeslot-booking" data-username="#{username}"#{type_attr}#{attrs}></div>
     <script src="#{base_url}/embed.js" async></script>
     """)
   end
@@ -116,11 +139,12 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   def embed_code("link", %{booking_url: booking_url} = options) do
     booking_url = escape(booking_url)
     query = link_query(options)
+    fragment = link_fragment(options)
 
     label = escape(snippet_label("link", options))
 
     String.trim("""
-    <a href="#{booking_url}#{query}">#{label}</a>
+    <a href="#{booking_url}#{query}#{fragment}">#{label}</a>
     """)
   end
 
@@ -152,16 +176,18 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   def embed_code(_type, _assigns), do: ""
 
   # Builds the JS options string passed as the 2nd argument to
-  # TymeslotBooking.open / initFloating. Only includes sanitised values.
+  # TymeslotBooking.open / initFloating. Only includes sanitised values, the
+  # meeting type first, as it says what the snippet opens.
   defp build_js_options(options) do
     js_list =
-      %{
-        locale: sanitize_locale(options[:locale]),
-        theme: sanitize_theme(options[:theme]),
-        primaryColor: sanitize_primary_color(options[:primary_color]),
+      [
+        meetingType: sanitize_meeting_type(options[:meeting_type]),
         layout: layout_override_for_embed(options[:layout]),
-        maxWidth: sanitize_int_in_range(options[:max_width], 200, 2000)
-      }
+        locale: sanitize_locale(options[:locale]),
+        maxWidth: sanitize_int_in_range(options[:max_width], 200, 2000),
+        primaryColor: sanitize_primary_color(options[:primary_color]),
+        theme: sanitize_theme(options[:theme])
+      ]
       |> Enum.reject(fn {_k, v} -> v == nil || v == "" end)
       |> Enum.map(fn
         {k, v} when k == :maxWidth -> "#{k}: #{v}"
@@ -192,6 +218,23 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
       [] -> ""
       list -> "?" <> Enum.map_join(list, "&", fn {key, value} -> "#{key}=#{value}" end)
     end
+  end
+
+  # The visitor's name and email ride in the fragment, where the booking page
+  # reads them (`ThemeUtils.assign_attendee_prefill/1`): a browser never sends
+  # a fragment to a server, so they stay out of its access logs. Each value is
+  # percent-encoded down to the unreserved characters, as the page decodes
+  # them with `decodeURIComponent`, which also leaves nothing to escape in the
+  # `href`.
+  defp link_fragment(options) do
+    prefill = link_prefill(options)
+
+    pairs =
+      for key <- ~w(name email),
+          value = prefill[key],
+          do: "#{key}=#{URI.encode(value, &URI.char_unreserved?/1)}"
+
+    if pairs == [], do: "", else: "#" <> Enum.join(pairs, "&")
   end
 
   defp layout_query_value(options) do
@@ -251,19 +294,32 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   defp escape(nil), do: ""
   defp escape(val), do: val |> HTML.html_escape() |> HTML.safe_to_string()
 
-  # The address (a username, or `<username>/<page>` for a booking page) is
-  # interpolated into HTML and JavaScript, so only one whose every segment the
-  # username rules accept is emitted. It is never rewritten: a shortened
-  # username can be another organiser's booking page.
+  # The address (a username, then optionally a booking page's slug, a meeting
+  # type's, or both) is interpolated into HTML and JavaScript, so only one
+  # whose every segment passes is emitted. The username takes the username
+  # rules; a slug takes the same characters at a meeting type slug's length,
+  # since those run from 1 to 80 characters where a username stops at 30. It
+  # is never rewritten: a shortened address can be another organiser's page.
   defp sanitize_username(address) do
-    segments = String.split(address || "", "/")
+    [username | slugs] = String.split(address || "", "/")
 
     valid =
-      length(segments) <= 2 and
-        Enum.all?(segments, &match?({:ok, &1}, InputProcessor.validate_field(&1, :username)))
+      length(slugs) <= 2 and valid_segment?(username, []) and
+        Enum.all?(slugs, &valid_segment?(&1, @slug_length))
 
     if valid, do: address, else: "invalid-username"
   end
+
+  # A meeting type's slug, emitted as an attribute and a JavaScript string:
+  # one segment that passes as `sanitize_username/1`'s slugs do, else a
+  # value that opens no page, never the overview the snippet was not for.
+  defp sanitize_meeting_type(nil), do: nil
+
+  defp sanitize_meeting_type(slug),
+    do: if(valid_segment?(slug, @slug_length), do: slug, else: "invalid-meeting-type")
+
+  defp valid_segment?(segment, opts),
+    do: match?({:ok, ^segment}, InputProcessor.validate_field(segment, :username, opts))
 
   defp sanitize_theme(nil), do: nil
 
