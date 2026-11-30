@@ -371,4 +371,8 @@ config :phoenix_test,
 
 # A calendar grid write guardian left driving after its test's LiveView has
 # gone gives up on writes that never answer within seconds, not minutes.
-config :tymeslot, Tymeslot.CalendarGrid.WriteGuardian, drain_timeout: 3_000
+# `LeftoverProcesses` kills a test's guardians when it ends, so this only
+# has to outlast the longest stretch a test holds a write unanswered, on a
+# loaded machine too: a guardian that gives up early releases the events it
+# lends, and the lending tests then see a kept edit start too soon.
+config :tymeslot, Tymeslot.CalendarGrid.WriteGuardian, drain_timeout: 30_000
