@@ -96,13 +96,70 @@ defmodule Tymeslot.Infrastructure.ReleaseEnvTest do
       refute output =~ "RELEASE_COOKIE="
     end
 
-    # On a machine that has /app/data (the herdr box's $HOME) the template
-    # rightly chooses it, so this case only runs where it is absent.
-    @tag skip: if(File.dir?("/app/data"), do: "/app/data exists on this machine")
-    test "without /app/data lives in the release's tmp directory", %{tmp_dir: tmp_dir} do
+    test "without a writable data directory lives in the release's tmp directory",
+         %{tmp_dir: tmp_dir} do
       env = source!(tmp_dir, [{"TYMESLOT_COOKIE_FILE", nil}])
 
-      assert File.read!(Path.join([tmp_dir, "tmp", ".erlang.cookie"])) == env["RELEASE_COOKIE"]
+      assert File.read!(tmp_cookie(tmp_dir)) == env["RELEASE_COOKIE"]
+    end
+
+    test "with a writable data directory lives there", %{tmp_dir: tmp_dir} do
+      data_dir = data_dir!(tmp_dir)
+
+      env = source!(tmp_dir, [{"TYMESLOT_COOKIE_FILE", nil}, {"TYMESLOT_DATA_DIR", data_dir}])
+
+      assert File.read!(Path.join(data_dir, ".erlang.cookie")) == env["RELEASE_COOKIE"]
+      refute File.exists?(tmp_cookie(tmp_dir))
+    end
+
+    # The release's own user could not write the data directory, so the node
+    # keeps its cookie in tmp; root, who can, must still find that one.
+    test "already in the tmp directory is used even where the data directory is writable",
+         %{tmp_dir: tmp_dir} do
+      data_dir = data_dir!(tmp_dir)
+      File.mkdir_p!(Path.dirname(tmp_cookie(tmp_dir)))
+      File.write!(tmp_cookie(tmp_dir), "the-running-node")
+
+      env = source!(tmp_dir, [{"TYMESLOT_COOKIE_FILE", nil}, {"TYMESLOT_DATA_DIR", data_dir}])
+
+      assert env["RELEASE_COOKIE"] == "the-running-node"
+      refute File.exists?(Path.join(data_dir, ".erlang.cookie"))
+    end
+
+    test "already in the data directory wins over one in tmp", %{tmp_dir: tmp_dir} do
+      data_dir = data_dir!(tmp_dir)
+      File.write!(Path.join(data_dir, ".erlang.cookie"), "from-the-volume")
+      File.mkdir_p!(Path.dirname(tmp_cookie(tmp_dir)))
+      File.write!(tmp_cookie(tmp_dir), "stale")
+
+      env = source!(tmp_dir, [{"TYMESLOT_COOKIE_FILE", nil}, {"TYMESLOT_DATA_DIR", data_dir}])
+
+      assert env["RELEASE_COOKIE"] == "from-the-volume"
+    end
+
+    test "is neither needed nor written for eval and version", %{tmp_dir: tmp_dir} do
+      locked = Path.join(tmp_dir, "locked")
+      File.mkdir_p!(locked)
+      File.chmod!(locked, 0o500)
+      on_exit(fn -> File.chmod(locked, 0o700) end)
+
+      for command <- ["eval", "version"] do
+        env =
+          source!(tmp_dir, [
+            {"RELEASE_COMMAND", command},
+            {"TYMESLOT_COOKIE_FILE", Path.join(locked, ".erlang.cookie")}
+          ])
+
+        assert env["RELEASE_COOKIE"] == ""
+      end
+
+      refute File.exists?(Path.join(locked, ".erlang.cookie"))
+    end
+
+    test "is still required for rpc", %{tmp_dir: tmp_dir} do
+      env = source!(tmp_dir, [{"RELEASE_COMMAND", "rpc"}])
+
+      assert env["RELEASE_COOKIE"] =~ ~r/\A[0-9a-f]{64}\z/
     end
   end
 
@@ -147,6 +204,8 @@ defmodule Tymeslot.Infrastructure.ReleaseEnvTest do
 
   defp cookie_file(tmp_dir), do: Path.join(tmp_dir, "cookie")
 
+  defp tmp_cookie(tmp_dir), do: Path.join([tmp_dir, "tmp", ".erlang.cookie"])
+
   defp data_dir!(tmp_dir) do
     data_dir = Path.join(tmp_dir, "data")
     File.mkdir_p!(data_dir)
@@ -179,6 +238,7 @@ defmodule Tymeslot.Infrastructure.ReleaseEnvTest do
       {"RELEASE_TMP", nil},
       {"RELEASE_COOKIE", nil},
       {"ELIXIR_ERL_OPTIONS", nil},
+      {"RELEASE_COMMAND", nil},
       {"POSTGRES_PASSWORD", nil},
       {"DATABASE_URL", nil},
       # A directory that does not exist, so the machine's own /app/data (the
