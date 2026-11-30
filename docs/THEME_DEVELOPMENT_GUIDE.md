@@ -722,7 +722,7 @@ The calendar window is not set here. `LiveHelpers.Mount` sets `:current_year`, `
 - `:selected_duration`, `:selected_date`, `:selected_time`
 - `:available_slots`, `:loading_slots`, `:calendar_error`
 - `:timezone_dropdown_open`, `:timezone_search`
-- `:reschedule_meeting_uid`, `:is_rescheduling`, `:meeting_uid`, `:seat_calendar_url` (a booked group seat's own calendar file; `Shared.CalendarDownload.href/1` picks the confirmation step's link from these)
+- `:reschedule_meeting_uid`, `:is_rescheduling`, `:meeting_uid`, `:seat_token` (a booked group seat's management token, under which its own calendar entry is served; `PathHandlers.calendar_ics_path/1` and `google_calendar_path/1` build the confirmation step's links from these)
 - `:name`, `:email`, `:submitting`, `:submission_processed`
 
 ### A week of slots
@@ -1193,8 +1193,8 @@ Choosing a meeting type is the way on; a theme that wants a separate Next sends 
 | `location_error` | booking | mount | why the location answer was refused |
 | `name` | confirmation | mount | the booker's name (from the confirmation route) |
 | `email` | confirmation | mount | the address the confirmation went to |
-| `meeting_uid` | confirmation | mount | the booked meeting's id (for the calendar file link); nil for a seat on a group meeting, whose uid names the shared slot |
-| `seat_calendar_url` | confirmation | mount | a group seat's own calendar file link, which the confirmation's link takes instead (`PathHandlers.calendar_ics_path/1`) |
+| `meeting_uid` | confirmation | mount | the booked meeting's id (for the calendar links); nil for a seat on a group meeting, whose uid names the shared slot |
+| `seat_token` | confirmation | mount | a group seat's management token, under which the confirmation's calendar links take the seat's own entry instead (`PathHandlers.calendar_ics_path/1`, `google_calendar_path/1`) |
 | `paid_price` | confirmation | optional | what a paid booking's payment took, written for the guest's locale, set when an embedded booker's payment lands (`MeetingPrice.paid_price/2`); `nil` otherwise |
 | `planned_sessions` | schedule | optional | a fixed-date meeting type's upcoming sessions (`SessionList.load/3`), set with each availability fetch, `nil` for any other type: pass it to `SessionList.session_list/1` as `sessions`, and show the calendar only when `SessionList.show_calendar?/1` holds |
 | `reschedule_seat_from` | schedule | mount | on a seat move, the start of the group spot being moved (`GroupSession.seat_move_notice/1`), else nil |
@@ -1363,7 +1363,8 @@ The step appears only when the meeting type has custom questions. The engine ren
 | Hook | Must be on | Provided by | Read by |
 |---|---|---|---|
 | `[data-testid="confirmation-heading"]` | the heading shown once the booking is made (and not shown while a preview or a failed booking blocks it) | theme | booking flow and guest suites, visual harness |
-| `[data-testid="add-to-calendar"]` | an `<a>` to `PathHandlers.calendar_ics_path/1`, rendered only when a `meeting_uid` (or a group seat's `seat_calendar_url`) is known and `ConfirmationText.follow_ups?/1` holds | theme | `custom_fields_booking_flow_test.exs`, visual harness (`confirmationCta`) |
+| `[data-testid="add-to-calendar"]` | an `<a>` to `PathHandlers.calendar_ics_path/1`, rendered only when a `meeting_uid` (or a group seat's `seat_token`) is known and `ConfirmationText.follow_ups?/1` holds | theme | `custom_fields_booking_flow_test.exs`, visual harness (`confirmationCta`) |
+| `[data-testid="add-to-google-calendar"]` | an `<a>` to `PathHandlers.google_calendar_path/1` with `target="_blank" rel="noopener noreferrer"` (Google's form will not load in an embed's iframe), beside the calendar file's link and under the same conditions; the path is nil for a request awaiting approval | theme | `google_calendar_booking_journey_test.exs` |
 | `[data-testid="schedule-another"]` | a `<button>` with `phx-click="schedule_another"` | theme | `reschedule_completion_test.exs`, visual harness (`confirmationCta`); `BookingDriver.book/2` waits for its `data-intent="restart"` |
 | `.custom-answers`, `.custom-answers__value` | the booker's answers | shared (`CustomAnswers`) | `long_single_select_flow_test.exs` |
 | `[data-testid="approval-notice"]` | when the booking awaits approval (`ApprovalDisplay.awaiting_approval?/1`) | shared (`ApprovalNotice.block/1`), placed by the theme | `theme_approval_disclosure_test.exs` |

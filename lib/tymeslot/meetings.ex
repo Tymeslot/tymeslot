@@ -410,7 +410,7 @@ defmodule Tymeslot.Meetings do
   defdelegate seat_calendar_export(token, format \\ :ics), to: CalendarExport, as: :seat
 
   @doc """
-  Where the booker of `meeting` downloads its calendar file. See
+  Which calendar entry the booker of `meeting` adds. See
   `Tymeslot.Meetings.CalendarExport.for_booker/1`.
   """
   @spec booker_calendar(map()) :: {:seat, String.t()} | {:meeting, String.t()} | :none

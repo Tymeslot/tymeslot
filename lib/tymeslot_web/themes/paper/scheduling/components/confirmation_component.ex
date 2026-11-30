@@ -50,8 +50,10 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
         follow_ups: ConfirmationText.follow_ups?(assigns),
         location: BookingLocation.chosen_display(assigns),
         series_count: series_count,
-        # The calendar file holds one session: a series offers none.
+        # The calendar entry holds one session: a series offers none.
         calendar_path: if(is_nil(series_count), do: PathHandlers.calendar_ics_path(assigns)),
+        google_calendar_path:
+          if(is_nil(series_count), do: PathHandlers.google_calendar_path(assigns)),
         minutes: Offer.duration_minutes(assigns.meeting_type, assigns.duration),
         next_day_end: LocalizationHelpers.booking_next_day_end(assigns)
       )
@@ -154,6 +156,17 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
           {if @held,
             do: dgettext("booking_confirmation", "Add tentative hold to calendar"),
             else: dgettext("booking_confirmation", "Add to calendar")}
+        </a>
+        <a
+          :if={@follow_ups && @google_calendar_path}
+          href={@google_calendar_path}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="paper-button paper-button--secondary"
+          data-testid="add-to-google-calendar"
+        >
+          <.icon name="hero-arrow-top-right-on-square" class="paper-button__icon" />
+          {dgettext("booking_confirmation", "Add to Google Calendar")}
         </a>
         <button
           type="button"

@@ -74,7 +74,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
   # meeting, whose uid names the shared slot and is never the booker's, the
   # seat's own calendar link (`BookingSubmissionHandlerComponent`).
   @impl Fact
-  def known?(assigns), do: booked?(assigns[:meeting_uid]) or booked?(assigns[:seat_calendar_url])
+  def known?(assigns), do: booked?(assigns[:meeting_uid]) or booked?(assigns[:seat_token])
 
   @impl Fact
   def events, do: @events
@@ -107,7 +107,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
 
   # The attendee moment makes a fresh token each time it opens again, and
   # forgetting the attendee forgets the booking made (`meeting_uid`, or a
-  # seat's `seat_calendar_url`).
+  # seat's `seat_token`).
   @impl Fact
   def clear(socket),
     do:
@@ -115,7 +115,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
         submission_token: nil,
         submission_processed: false,
         meeting_uid: nil,
-        seat_calendar_url: nil
+        seat_token: nil
       )
 
   defp booked?(value), do: is_binary(value) and value != ""

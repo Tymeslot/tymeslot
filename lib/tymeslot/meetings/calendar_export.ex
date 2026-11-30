@@ -96,15 +96,15 @@ defmodule Tymeslot.Meetings.CalendarExport do
   end
 
   @doc """
-  Where the booker of `meeting` downloads its calendar file, from the
-  booking page's confirmation step:
+  Which calendar entry the booker of `meeting` adds from the booking page's
+  confirmation step:
 
     * `:none` for a booking still unverified
       (`Tymeslot.Meetings.MeetingState.unverified?/1`): the booking page must
       never hold its uid, which opens the public manage pages, before the
       attendee has confirmed their address;
-    * `{:seat, url}` for a seat view (`Tymeslot.Meetings.SeatView`): the
-      seat's own file, `seat/2` behind its management token;
+    * `{:seat, token}` for a seat view (`Tymeslot.Meetings.SeatView`): the
+      seat's own entry, `seat/2` behind its management token;
     * `:none` for any other group meeting: its uid names the shared slot,
       which is never a booker's to hold, export or manage;
     * `{:meeting, uid}` for a solo booking, exported by `meeting/3`.
@@ -133,7 +133,7 @@ defmodule Tymeslot.Meetings.CalendarExport do
       {:ok, %ParticipantSchema{management_token: token} = participant} when is_binary(token) ->
         if ParticipantSchema.unverified?(participant),
           do: :none,
-          else: {:seat, Recipient.seat_calendar_url(token)}
+          else: {:seat, token}
 
       _gone ->
         :none

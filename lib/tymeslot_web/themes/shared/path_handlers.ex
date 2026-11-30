@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   alias Tymeslot.BookingPages
   alias Tymeslot.MeetingTypes
   alias TymeslotWeb.Live.Scheduling.EntryRefusal
+  alias TymeslotWeb.Themes.Shared.ApprovalDisplay
   alias TymeslotWeb.Themes.Shared.Journey
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
@@ -566,23 +567,51 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   downloadable `.ics` file, served by `MeetingCalendarController`.
 
   A seat on a group meeting downloads the seat's own file under its
-  management token instead (`:seat_calendar_url`, set when the seat was
-  booked): the meeting uid of a group meeting names the shared slot, which is
-  never the booker's to hold, export or manage.
+  management token instead (`:seat_token`, set when the seat was booked):
+  the meeting uid of a group meeting names the shared slot, which is never
+  the booker's to hold, export or manage.
 
-  `nil` until the meeting has a uid and the page knows its organiser, which
-  is how the templates decide whether to show the link at all.
+  `nil` until the meeting has a uid or a seat token and the page knows its
+  organiser, which is how the templates decide whether to show the link at
+  all.
   """
   @spec calendar_ics_path(map()) :: String.t() | nil
-  def calendar_ics_path(%{seat_calendar_url: url}) when is_binary(url) and url != "", do: url
-
-  # The meeting's file is the host's, under the username, whichever of their
-  # pages (`<username>/<page>`) it was booked on.
-  def calendar_ics_path(%{username_context: address, meeting_uid: uid})
-      when is_binary(address) and address != "" and is_binary(uid) and uid != "" do
-    [username | _page] = String.split(address, "/", parts: 2)
-    ~p"/#{username}/meeting/#{uid}/calendar.ics"
+  def calendar_ics_path(assigns) do
+    case booked_entry(assigns) do
+      {:seat, token} -> ~p"/seat/#{token}/calendar.ics"
+      {:meeting, username, uid} -> ~p"/#{username}/meeting/#{uid}/calendar.ics"
+      nil -> nil
+    end
   end
 
-  def calendar_ics_path(_assigns), do: nil
+  @doc """
+  The confirmation step's "Add to Google Calendar" link, beside
+  `calendar_ics_path/1`: the same entry, opened in Google Calendar's
+  prefilled new-event form.
+
+  `nil` wherever the file's link is, and for a request still awaiting the
+  host's approval, which the file adds as a tentative hold and Google's form
+  cannot mark.
+  """
+  @spec google_calendar_path(map()) :: String.t() | nil
+  def google_calendar_path(assigns) do
+    case not ApprovalDisplay.awaiting_approval?(assigns) && booked_entry(assigns) do
+      {:seat, token} -> ~p"/seat/#{token}/google-calendar"
+      {:meeting, username, uid} -> ~p"/#{username}/meeting/#{uid}/google-calendar"
+      _none -> nil
+    end
+  end
+
+  defp booked_entry(%{seat_token: token}) when is_binary(token) and token != "",
+    do: {:seat, token}
+
+  # The meeting's entry is the host's, under the username, whichever of
+  # their pages (`<username>/<page>`) it was booked on.
+  defp booked_entry(%{username_context: address, meeting_uid: uid})
+       when is_binary(address) and address != "" and is_binary(uid) and uid != "" do
+    [username | _page] = String.split(address, "/", parts: 2)
+    {:meeting, username, uid}
+  end
+
+  defp booked_entry(_assigns), do: nil
 end

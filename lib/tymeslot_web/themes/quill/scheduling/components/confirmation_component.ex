@@ -212,6 +212,20 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ConfirmationComponent d
                         do: dgettext("booking_confirmation", "Add tentative hold to calendar"),
                         else: dgettext("booking_confirmation", "Add to calendar")}
                     </a>
+                    <a
+                      :if={
+                        @follow_ups && is_nil(@series_count) &&
+                          PathHandlers.google_calendar_path(assigns)
+                      }
+                      href={PathHandlers.google_calendar_path(assigns)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="action-button action-button--secondary calendar-download-button"
+                      data-testid="add-to-google-calendar"
+                    >
+                      <.icon name="hero-arrow-top-right-on-square" class="calendar-download-icon" />
+                      {dgettext("booking_confirmation", "Add to Google Calendar")}
+                    </a>
                     <button
                       type="button"
                       phx-click="schedule_another"
