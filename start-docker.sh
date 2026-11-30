@@ -417,12 +417,17 @@ if [ "$USING_EXTERNAL_DB" = false ]; then
     # POSTGRES_PASSWORD: CREATE USER leaves an existing role untouched, so
     # without the ALTER a password set in /app/data/.env or rotated with -e
     # would never reach the cluster and the release could not authenticate.
-    # Single quotes are doubled so a quote in the password cannot end the SQL
-    # literal early.
+    # The statement reaches psql on stdin, never through the `su -c` command
+    # line, so no shell reads the password and `$`, backticks and double
+    # quotes in it stay literal. Single quotes are doubled so a quote cannot
+    # end the SQL literal early.
     PG_PASSWORD_LITERAL="'${POSTGRES_PASSWORD//\'/\'\'}'"
-    if su - postgres -c "psql -c \"CREATE USER ${POSTGRES_USER} WITH PASSWORD ${PG_PASSWORD_LITERAL};\"" 2>/dev/null; then
+    run_sql() {
+        printf '%s\n' "$1" | su - postgres -c "psql -X -q -v ON_ERROR_STOP=1"
+    }
+    if run_sql "CREATE USER ${POSTGRES_USER} WITH PASSWORD ${PG_PASSWORD_LITERAL};" 2>/dev/null; then
         echo "✓ Created database user: ${POSTGRES_USER}"
-    elif su - postgres -c "psql -c \"ALTER USER ${POSTGRES_USER} WITH PASSWORD ${PG_PASSWORD_LITERAL};\"" 2>/dev/null; then
+    elif run_sql "ALTER USER ${POSTGRES_USER} WITH PASSWORD ${PG_PASSWORD_LITERAL};" 2>/dev/null; then
         echo "  User '${POSTGRES_USER}' already exists; password set from POSTGRES_PASSWORD (OK)"
     else
         echo "✗ ERROR: Could not create database user '${POSTGRES_USER}' or set its password!"

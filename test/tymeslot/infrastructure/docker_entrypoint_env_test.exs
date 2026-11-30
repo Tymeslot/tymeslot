@@ -95,6 +95,16 @@ defmodule Tymeslot.Infrastructure.DockerEntrypointEnvTest do
       assert section_6 =~ "ALTER USER ${POSTGRES_USER} WITH PASSWORD ${PG_PASSWORD_LITERAL}"
     end
 
+    test "reaches psql unchanged however many shell metacharacters it holds",
+         %{tmp_dir: tmp_dir} do
+      password = ~S|a$HOME`id`"b\c'd|
+
+      {sql, commands} = set_role_password(tmp_dir, password)
+
+      assert sql == ~S|CREATE USER tymeslot WITH PASSWORD 'a$HOME`id`"b\c''d';| <> "\n"
+      refute commands =~ password
+    end
+
     test "a single quote in the password cannot end the SQL literal" do
       section_6 = section(File.read!(@script), "SECTION 6:", "SECTION 7:")
 
@@ -211,6 +221,35 @@ defmodule Tymeslot.Infrastructure.DockerEntrypointEnvTest do
 
     {output, 0} = System.cmd("/bin/bash", [harness], env: [{"PGDATA", pgdata}])
     {File.read!(hba), output}
+  end
+
+  # Runs the script's section 6 with `su` replaced by a recorder, so nothing
+  # reaches a real cluster. Returns the SQL that arrived on psql's stdin and
+  # the command lines `su` was handed.
+  defp set_role_password(tmp_dir, password) do
+    sql_log = Path.join(tmp_dir, "sql.log")
+    command_log = Path.join(tmp_dir, "commands.log")
+    harness = Path.join(tmp_dir, "role_harness.sh")
+
+    File.write!(harness, """
+    set -eu
+    exec </dev/null
+    su() { printf '%s\\n' "$*" >>"$COMMAND_LOG"; cat >>"$SQL_LOG"; }
+    USING_EXTERNAL_DB=false
+    POSTGRES_USER=tymeslot
+    POSTGRES_DB=tymeslot
+    PGDATA=/nonexistent
+    #{"#" <> section(File.read!(@script), "SECTION 6:", "SECTION 7:")}
+    """)
+
+    env = [
+      {"POSTGRES_PASSWORD", password},
+      {"SQL_LOG", sql_log},
+      {"COMMAND_LOG", command_log}
+    ]
+
+    {_output, 0} = System.cmd("/bin/bash", [harness], env: env)
+    {File.read!(sql_log), File.read!(command_log)}
   end
 
   defp rules(hba) do
