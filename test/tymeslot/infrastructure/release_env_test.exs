@@ -106,7 +106,52 @@ defmodule Tymeslot.Infrastructure.ReleaseEnvTest do
     end
   end
 
+  describe "embedded database password" do
+    test "is read from the data volume when none is set", %{tmp_dir: tmp_dir} do
+      data_dir = data_dir!(tmp_dir)
+      File.write!(Path.join(data_dir, ".postgres_password"), "generated")
+
+      env = source!(tmp_dir, [{"TYMESLOT_DATA_DIR", data_dir}])
+
+      assert env["POSTGRES_PASSWORD"] == "generated"
+    end
+
+    test "set on the container wins over the file", %{tmp_dir: tmp_dir} do
+      data_dir = data_dir!(tmp_dir)
+      File.write!(Path.join(data_dir, ".postgres_password"), "generated")
+
+      env = source!(tmp_dir, [{"TYMESLOT_DATA_DIR", data_dir}, {"POSTGRES_PASSWORD", "chosen"}])
+
+      assert env["POSTGRES_PASSWORD"] == "chosen"
+    end
+
+    test "is not read when DATABASE_URL names the database", %{tmp_dir: tmp_dir} do
+      data_dir = data_dir!(tmp_dir)
+      File.write!(Path.join(data_dir, ".postgres_password"), "generated")
+
+      env =
+        source!(tmp_dir, [
+          {"TYMESLOT_DATA_DIR", data_dir},
+          {"DATABASE_URL", "postgres://u:p@db/tymeslot"}
+        ])
+
+      assert env["POSTGRES_PASSWORD"] == ""
+    end
+
+    test "stays unset without the file", %{tmp_dir: tmp_dir} do
+      env = source!(tmp_dir, [{"TYMESLOT_DATA_DIR", data_dir!(tmp_dir)}])
+
+      assert env["POSTGRES_PASSWORD"] == ""
+    end
+  end
+
   defp cookie_file(tmp_dir), do: Path.join(tmp_dir, "cookie")
+
+  defp data_dir!(tmp_dir) do
+    data_dir = Path.join(tmp_dir, "data")
+    File.mkdir_p!(data_dir)
+    data_dir
+  end
 
   defp source!(tmp_dir, extra_env \\ []) do
     {output, 0} = source(tmp_dir, extra_env)
@@ -124,7 +169,7 @@ defmodule Tymeslot.Infrastructure.ReleaseEnvTest do
     script = """
     set -e
     . "#{env_sh}"
-    for key in RELEASE_COOKIE RELEASE_NODE RELEASE_DISTRIBUTION ERL_EPMD_ADDRESS ELIXIR_ERL_OPTIONS; do
+    for key in RELEASE_COOKIE RELEASE_NODE RELEASE_DISTRIBUTION ERL_EPMD_ADDRESS ELIXIR_ERL_OPTIONS POSTGRES_PASSWORD; do
       eval "printf '%s=%s\\n' \\"$key\\" \\"\\${$key:-}\\""
     done
     """
@@ -134,6 +179,11 @@ defmodule Tymeslot.Infrastructure.ReleaseEnvTest do
       {"RELEASE_TMP", nil},
       {"RELEASE_COOKIE", nil},
       {"ELIXIR_ERL_OPTIONS", nil},
+      {"POSTGRES_PASSWORD", nil},
+      {"DATABASE_URL", nil},
+      # A directory that does not exist, so the machine's own /app/data (the
+      # herdr box's $HOME) never takes part.
+      {"TYMESLOT_DATA_DIR", Path.join(tmp_dir, "no-data-dir")},
       {"TYMESLOT_COOKIE_FILE", cookie_file(tmp_dir)}
     ]
 
