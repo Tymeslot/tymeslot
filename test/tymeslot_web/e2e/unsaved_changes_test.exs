@@ -109,6 +109,7 @@ defmodule TymeslotWeb.E2E.UnsavedChangesTest do
       |> assert_has(@leave_modal, text: "Leave without saving?")
       |> click("#leave-poll-editor-cancel")
       |> refute_has(@leave_modal)
+      |> refute_attached(@leave_modal)
       |> assert_has("#{@editor} input[name='poll[title]']")
 
     assert_path(conn, "/dashboard/polls")
@@ -151,6 +152,7 @@ defmodule TymeslotWeb.E2E.UnsavedChangesTest do
       |> assert_has(@leave_modal, text: "Leave without saving?")
       |> click("#leave-poll-editor-cancel")
       |> refute_has(@leave_modal)
+      |> refute_attached(@leave_modal)
 
     assert_path(conn, "/dashboard/polls")
     assert field_value(conn, "#{@editor} input[name='poll[title]']") == "Team offsite"
