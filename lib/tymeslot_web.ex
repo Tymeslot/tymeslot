@@ -150,6 +150,14 @@ defmodule TymeslotWeb do
         plug TymeslotWeb.Plugs.SetLoggerMetadata
       end
 
+      # Public, unauthenticated redirects a browser follows from a page or an
+      # email: no session, no layout, nothing rendered.
+      pipeline :public_redirect do
+        plug :accepts, ["html"]
+        plug TymeslotWeb.Plugs.SecurityHeadersPlug
+        plug TymeslotWeb.Plugs.SetLoggerMetadata
+      end
+
       pipeline :require_authenticated_user do
         plug TymeslotWeb.Plugs.RequireAuthPlug
       end

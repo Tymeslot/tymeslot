@@ -483,6 +483,16 @@ defmodule TymeslotWeb.Router do
     get "/seat/:token/calendar.ics", MeetingCalendarController, :seat
   end
 
+  # The same entries opened in Google Calendar: a redirect to its prefilled
+  # new-event form, gated exactly as the downloads above are. A browser
+  # navigation asks for HTML, which `:public_feed` does not offer.
+  scope "/", TymeslotWeb do
+    pipe_through :public_redirect
+
+    get "/:username/meeting/:meeting_uid/google-calendar", MeetingCalendarController, :google
+    get "/seat/:token/google-calendar", MeetingCalendarController, :seat_google
+  end
+
   # Public poll voting page. Declared before `:username_scheduling` so the
   # `/:username/poll/:token` route is matched ahead of the `/:username/:slug`
   # scheduling catch-all, which would otherwise swallow it.

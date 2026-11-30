@@ -14,6 +14,13 @@ defmodule TymeslotWeb.MeetingCalendarController do
   instead (`seat/2`): the file is the participant's own calendar entry, the
   one their emails invite them to, and a token naming no live seat is a 404.
   The group meeting's own uid exports nothing.
+
+  `google/2` and `seat_google/2` are the same entries opened in Google
+  Calendar: a redirect to its prefilled new-event form, under the same access
+  rules, and refused for a request still awaiting the host's approval
+  (`Tymeslot.Meetings.CalendarExport`). Building the address on each visit
+  means a link in an older email still adds the meeting's current time, and
+  nothing once it is cancelled.
   """
 
   use TymeslotWeb, :controller
@@ -25,42 +32,58 @@ defmodule TymeslotWeb.MeetingCalendarController do
   alias TymeslotWeb.Helpers.ClientIP
 
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def show(conn, %{"username" => username, "meeting_uid" => uid}) do
-    case RateLimiter.check(:meeting_ics, ClientIP.get(conn)) do
-      :ok -> serve(conn, username, uid)
-      {:error, :rate_limited, _message} -> send_status(conn, 429)
-    end
-  end
+  def show(conn, %{"username" => username, "meeting_uid" => uid}),
+    do: rate_limited(conn, &serve(&1, username, uid, :ics))
 
   @spec seat(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def seat(conn, %{"token" => token}) do
+  def seat(conn, %{"token" => token}), do: rate_limited(conn, &serve_seat(&1, token, :ics))
+
+  @spec google(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def google(conn, %{"username" => username, "meeting_uid" => uid}),
+    do: rate_limited(conn, &serve(&1, username, uid, :google))
+
+  @spec seat_google(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def seat_google(conn, %{"token" => token}),
+    do: rate_limited(conn, &serve_seat(&1, token, :google))
+
+  # One limit for every format: each request is one lookup of a meeting uid
+  # or seat token, which is what the limit protects.
+  defp rate_limited(conn, serve) do
     case RateLimiter.check(:meeting_ics, ClientIP.get(conn)) do
-      :ok -> serve_seat(conn, token)
+      :ok -> serve.(conn)
       {:error, :rate_limited, _message} -> send_status(conn, 429)
     end
   end
 
-  defp serve_seat(conn, token) do
-    case Meetings.seat_calendar_export(token) do
-      {:ok, ics} -> send_ics(conn, ics, "meeting.ics")
+  defp serve_seat(conn, token, format) do
+    case Meetings.seat_calendar_export(token, format) do
+      {:ok, entry} -> send_entry(conn, entry, format, "meeting.ics")
       {:error, :not_found} -> send_status(conn, 404)
     end
   end
 
-  defp serve(conn, username, uid) do
+  defp serve(conn, username, uid, format) do
     with %{user_id: organizer_user_id} <- Profiles.get_profile_by_username(username),
-         {:ok, ics} <- Meetings.calendar_export(uid, organizer_user_id) do
-      send_ics(conn, ics, "meeting-#{uid}.ics")
+         {:ok, entry} <- Meetings.calendar_export(uid, organizer_user_id, format) do
+      send_entry(conn, entry, format, "meeting-#{uid}.ics")
     else
       _not_found -> send_status(conn, 404)
     end
   end
 
-  defp send_ics(conn, ics, filename) do
+  defp send_entry(conn, ics, :ics, filename) do
     conn
     |> put_resp_content_type("text/calendar")
     |> put_resp_header("content-disposition", ~s(attachment; filename="#{filename}"))
     |> send_resp(200, ics)
+  end
+
+  # Google is told nothing about where the visitor came from, not even this
+  # instance's address.
+  defp send_entry(conn, google_url, :google, _filename) do
+    conn
+    |> put_resp_header("referrer-policy", "no-referrer")
+    |> redirect(external: google_url)
   end
 
   defp send_status(conn, status) do

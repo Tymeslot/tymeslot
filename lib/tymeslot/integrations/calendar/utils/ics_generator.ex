@@ -7,13 +7,11 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
   use TymeslotWeb.Gettext.Audience, :guest
 
   alias Ecto.UUID
-  alias Tymeslot.CustomFields.AnswerRenderer
-  alias Tymeslot.Emails.Shared.BookingRequestLocation
+  alias Tymeslot.Integrations.Calendar.EventText
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Format
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.AttendeeName
-  alias Tymeslot.Payments
 
   @doc """
   Generates an ICS file content for a meeting/appointment.
@@ -152,14 +150,14 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
   defp build_event(meeting_details) do
     %{
       summary: Map.get(meeting_details, :title, dgettext("emails", "Meeting")),
-      description: build_ics_description(meeting_details),
+      description: EventText.description(meeting_details),
       dtstart: dtstart(meeting_details),
       dtend: dtend(meeting_details),
-      location: determine_location(meeting_details),
+      location: EventText.location(meeting_details),
       uid: ics_uid(Map.get(meeting_details, :ical_uid) || Map.get(meeting_details, :uid)),
       organizer: format_organizer(meeting_details),
       attendee: format_attendees(meeting_details),
-      conference: conference_uri(meeting_details),
+      conference: EventText.video_url(meeting_details),
       status: Map.get(meeting_details, :status, "CONFIRMED"),
       other_entries: Map.get(meeting_details, :other_entries, [])
     }
@@ -175,13 +173,6 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
 
   defp dtend(%{all_day: true, end_date: %Date{} = end_date}), do: end_date
   defp dtend(meeting_details), do: meeting_details.end_time
-
-  defp conference_uri(meeting_details) do
-    case Map.get(meeting_details, :meeting_url) do
-      url when is_binary(url) and url != "" -> url
-      _other -> nil
-    end
-  end
 
   # Tymeslot emails always advertise METHOD:PUBLISH (not REQUEST/CANCEL). The
   # organiser's calendar is already updated via the CalDAV/OAuth write path and
@@ -343,108 +334,6 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
   end
 
   defp cn_param(_other), do: ""
-
-  defp build_ics_description(meeting_details) do
-    parts = [
-      Map.get(meeting_details, :description),
-      build_organizer_note_section(meeting_details),
-      build_attendee_message_section(meeting_details),
-      build_video_url_section(meeting_details),
-      build_custom_answers_section(meeting_details),
-      build_branding_section(meeting_details)
-    ]
-
-    parts
-    |> Enum.filter(&(&1 && String.trim(&1) != ""))
-    |> Enum.join("\n\n")
-  end
-
-  # Credited to the organiser by name, as the attendee's message is to the
-  # attendee, so the reader of the guest's copy can tell the two apart.
-  defp build_organizer_note_section(meeting_details) do
-    case Map.get(meeting_details, :organizer_note) do
-      note when is_binary(note) and note != "" ->
-        "#{dgettext("emails", "Message from %{name}:", name: meeting_details.organizer_name)}\n#{String.trim(note)}"
-
-      _other ->
-        nil
-    end
-  end
-
-  defp build_attendee_message_section(meeting_details) do
-    case Map.get(meeting_details, :attendee_message) do
-      message when is_binary(message) and message != "" ->
-        attendee_label = Map.get(meeting_details, :attendee_name, dgettext("emails", "attendee"))
-
-        "#{dgettext("emails", "Message from %{name}:", name: attendee_label)}\n#{String.trim(message)}"
-
-      _other ->
-        nil
-    end
-  end
-
-  defp build_video_url_section(meeting_details) do
-    case Map.get(meeting_details, :meeting_url) do
-      url when is_binary(url) and url != "" ->
-        "#{dgettext("emails", "Video meeting:")} #{url}"
-
-      _other ->
-        nil
-    end
-  end
-
-  # The free-tier footer: the description is the one field every calendar
-  # client shows, so it is where the event says how it was scheduled. Read the
-  # URL first so an instance without one never consults the subscription
-  # manager.
-  defp build_branding_section(meeting_details) do
-    with url when is_binary(url) <- Application.get_env(:tymeslot, :ics_branding_url),
-         true <- Payments.show_branding?(Map.get(meeting_details, :organizer_user_id)) do
-      dgettext("emails", "Scheduled with %{brand}: %{url}", brand: "Tymeslot", url: url)
-    else
-      _no_branding -> nil
-    end
-  end
-
-  # A meeting held at a named place says so even when it also has a video
-  # room, as its emails do; the room keeps its CONFERENCE line and its link
-  # in the description.
-  defp determine_location(%{location_type: type, location: location})
-       when type in [:in_person, :custom] and is_binary(location) and location != "",
-       do: BookingRequestLocation.display(location, type)
-
-  defp determine_location(meeting_details) do
-    meeting_url = Map.get(meeting_details, :meeting_url)
-    location = Map.get(meeting_details, :location)
-
-    cond do
-      is_binary(meeting_url) and meeting_url != "" ->
-        dgettext("emails", "Video Call")
-
-      is_binary(location) and location != "" ->
-        BookingRequestLocation.display(location, Map.get(meeting_details, :location_type))
-
-      true ->
-        ""
-    end
-  end
-
-  defp build_custom_answers_section(meeting_details) do
-    snap = Map.get(meeting_details, :custom_fields_snapshot)
-    ans = Map.get(meeting_details, :custom_field_answers, %{})
-
-    case snap do
-      list when is_list(list) and list != [] ->
-        Enum.map_join(list, "\n", fn d ->
-          label = d["label"]
-          value = AnswerRenderer.render(d, Map.get(ans || %{}, d["id"]))
-          "#{label}: #{value}"
-        end)
-
-      _other ->
-        nil
-    end
-  end
 
   defp format_ical_time(%Date{} = date), do: ";VALUE=DATE:#{Calendar.strftime(date, "%Y%m%d")}"
 

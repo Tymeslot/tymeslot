@@ -391,13 +391,23 @@ defmodule Tymeslot.Meetings do
           {:ok, MeetingSchema.t()} | {:error, :not_found}
   defdelegate get_meeting_by_uid_for_organizer(uid, organizer_user_id), to: MeetingAccess
 
-  @doc "Exports a solo meeting's `.ics` file. See `Tymeslot.Meetings.CalendarExport.meeting/2`."
-  @spec calendar_export(String.t(), integer()) :: {:ok, String.t()} | {:error, :not_found}
-  defdelegate calendar_export(uid, organizer_user_id), to: CalendarExport, as: :meeting
+  @doc """
+  Exports a solo meeting's calendar entry, as an `.ics` file or a Google
+  Calendar address. See `Tymeslot.Meetings.CalendarExport.meeting/3`.
+  """
+  @spec calendar_export(String.t(), integer(), CalendarExport.format()) ::
+          {:ok, String.t()} | {:error, :not_found}
+  defdelegate calendar_export(uid, organizer_user_id, format \\ :ics),
+    to: CalendarExport,
+    as: :meeting
 
-  @doc "Exports a group-booking seat's own `.ics` file. See `Tymeslot.Meetings.CalendarExport.seat/1`."
-  @spec seat_calendar_export(String.t()) :: {:ok, String.t()} | {:error, :not_found}
-  defdelegate seat_calendar_export(token), to: CalendarExport, as: :seat
+  @doc """
+  Exports a group-booking seat's own calendar entry, as an `.ics` file or a
+  Google Calendar address. See `Tymeslot.Meetings.CalendarExport.seat/2`.
+  """
+  @spec seat_calendar_export(String.t(), CalendarExport.format()) ::
+          {:ok, String.t()} | {:error, :not_found}
+  defdelegate seat_calendar_export(token, format \\ :ics), to: CalendarExport, as: :seat
 
   @doc """
   Where the booker of `meeting` downloads its calendar file. See

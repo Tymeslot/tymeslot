@@ -81,12 +81,13 @@ msgstr "AFSPRAAKGEGEVENS:"
 msgid "MESSAGE FROM ATTENDEE:"
 msgstr "BERICHT VAN DE DEELNEMER:"
 
+#: lib/tymeslot/integrations/calendar/utils/google_calendar_link.ex
 #: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting"
 msgstr "Afspraak"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Message from %{name}:"
 msgstr "Bericht van %{name}:"
@@ -134,17 +135,17 @@ msgstr "Soort:"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #: lib/tymeslot/emails/shared/series_sessions.ex
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Video Call"
 msgstr "Videogesprek"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Video meeting:"
 msgstr "Videogesprek:"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "attendee"
 msgstr "deelnemer"
@@ -481,7 +482,7 @@ msgstr "eindigt op %{date} om %{time}"
 msgid "Duration:"
 msgstr "Duur:"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Scheduled with %{brand}: %{url}"
 msgstr "Gepland met %{brand}: %{url}"

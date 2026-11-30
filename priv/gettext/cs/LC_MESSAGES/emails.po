@@ -81,12 +81,13 @@ msgstr "ÚDAJE O SCHŮZCE:"
 msgid "MESSAGE FROM ATTENDEE:"
 msgstr "ZPRÁVA OD ÚČASTNÍKA:"
 
+#: lib/tymeslot/integrations/calendar/utils/google_calendar_link.ex
 #: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting"
 msgstr "Schůzka"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Message from %{name}:"
 msgstr "Zpráva od uživatele %{name}:"
@@ -134,17 +135,17 @@ msgstr "Typ:"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #: lib/tymeslot/emails/shared/series_sessions.ex
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Video Call"
 msgstr "Videohovor"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Video meeting:"
 msgstr "Videoschůzka:"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "attendee"
 msgstr "účastník"
@@ -490,7 +491,7 @@ msgstr "konec: %{date}, %{time}"
 msgid "Duration:"
 msgstr "Délka:"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Scheduled with %{brand}: %{url}"
 msgstr "Naplánováno přes %{brand}: %{url}"

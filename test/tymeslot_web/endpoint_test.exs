@@ -23,6 +23,7 @@ defmodule TymeslotWeb.EndpointTest do
             ["seat", "secret-token", "cancel"],
             ["seat", "secret-token", "reschedule"],
             ["seat", "secret-token", "calendar.ics"],
+            ["seat", "secret-token", "google-calendar"],
             ["free-busy", "abc"],
             ["meeting-request", "secret-token"],
             ["verify-booking", "secret-token"],
@@ -34,6 +35,7 @@ defmodule TymeslotWeb.EndpointTest do
             ["alice", "meeting", "secret-uid", "cancel-confirmed"],
             ["alice", "meeting", "secret-uid", "reschedule"],
             ["alice", "meeting", "secret-uid", "calendar.ics"],
+            ["alice", "meeting", "secret-uid", "google-calendar"],
             ["alice", "series", "secret-uid"],
             ["series", "secret-uid"]
           ] do

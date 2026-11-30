@@ -245,6 +245,7 @@ defmodule TymeslotWeb.Endpoint do
     {[:_, "meeting", :_, "cancel-confirmed"], false},
     {[:_, "meeting", :_, "reschedule"], false},
     {[:_, "meeting", :_, "calendar.ics"], false},
+    {[:_, "meeting", :_, "google-calendar"], false},
     # The same pages linked without a username (`MeetingLinkController`).
     {["meeting", :_, "cancel"], false},
     {["meeting", :_, "reschedule"], false},
