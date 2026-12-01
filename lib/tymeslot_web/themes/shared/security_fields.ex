@@ -24,6 +24,12 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
+  # Booking and poll pages render these fields for guests. The signup form's
+  # wording is in `auth`, an interface-language domain: only the signup page,
+  # never a guest's page, renders it.
+  use TymeslotWeb.Gettext.Audience,
+      [:guest, host_functions: [signup_altcha_strings: 0, signup_recaptcha_notice: 0]]
+
   use TymeslotWeb, :verified_routes
 
   import TymeslotWeb.Components.CoreComponents.TranslatedLink, only: [link_html: 2]
@@ -214,17 +220,7 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   # Every line the widget can show for a proof-of-work check, in the page's
   # language (the code-challenge strings never appear: the server issues none).
   # The booking wording also serves polls and contact forms.
-  defp altcha_strings(:signup) do
-    Jason.encode!(%{
-      label: dgettext("auth", "I'm not a robot"),
-      verifying: dgettext("auth", "Verifying..."),
-      verified: dgettext("auth", "Verified"),
-      error: dgettext("auth", "Verification failed. Try again later."),
-      expired: dgettext("auth", "Verification expired. Try again."),
-      waitAlert: dgettext("auth", "Verifying... please wait."),
-      verificationRequired: dgettext("auth", "Verification required!")
-    })
-  end
+  defp altcha_strings(:signup), do: signup_altcha_strings()
 
   defp altcha_strings(_booking_poll_or_contact) do
     Jason.encode!(%{
@@ -235,6 +231,18 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
       expired: dgettext("booking", "Verification expired. Try again."),
       waitAlert: dgettext("booking", "Verifying... please wait."),
       verificationRequired: dgettext("booking", "Verification required!")
+    })
+  end
+
+  defp signup_altcha_strings do
+    Jason.encode!(%{
+      label: dgettext("auth", "I'm not a robot"),
+      verifying: dgettext("auth", "Verifying..."),
+      verified: dgettext("auth", "Verified"),
+      error: dgettext("auth", "Verification failed. Try again later."),
+      expired: dgettext("auth", "Verification expired. Try again."),
+      waitAlert: dgettext("auth", "Verifying... please wait."),
+      verificationRequired: dgettext("auth", "Verification required!")
     })
   end
 
