@@ -10,7 +10,14 @@ defmodule TymeslotWeb.E2E.BookerSteps do
   import PhoenixTest.Playwright, only: [click: 2, type: 3]
 
   import TymeslotWeb.E2EHelpers,
-    only: [assert_attached: 2, attrs: 3, attrs: 4, execute_script: 2, present?: 2]
+    only: [
+      assert_attached: 2,
+      attrs: 3,
+      attrs: 4,
+      execute_script: 2,
+      fill_field: 4,
+      present?: 2
+    ]
 
   alias PhoenixTest.Playwright
 
@@ -84,22 +91,25 @@ defmodule TymeslotWeb.E2E.BookerSteps do
   @spec submit_booking_form(Playwright.t()) :: Playwright.t()
   def submit_booking_form(conn) do
     conn
-    |> fill_booking_form()
-    |> click_submit_booking()
+    |> assert_has("[data-testid='booking-form']")
+    |> type("input[name='booking[name]']", "Jane Doe")
+    |> type("input[name='booking[email]']", "jane@example.com")
+    |> click("[data-testid='submit-booking']")
     |> assert_has("[data-testid='confirmation-heading']")
   end
 
   @doc """
   Fills the booking form's name and email (`email` defaults to
-  `jane@example.com`), leaving the focus in the email field: a submit need not
-  wait for the server to see the typed values.
+  `jane@example.com`), replacing what the fields hold, so a refused form can
+  be filled again. The focus stays in the email field: a submit need not
+  wait for the server to see the values.
   """
   @spec fill_booking_form(Playwright.t(), String.t()) :: Playwright.t()
   def fill_booking_form(conn, email \\ "jane@example.com") do
     conn
     |> assert_has("[data-testid='booking-form']")
-    |> type("input[name='booking[name]']", "Jane Doe")
-    |> type("input[name='booking[email]']", email)
+    |> fill_field("input[name='booking[name]']", "Jane Doe", blur: false)
+    |> fill_field("input[name='booking[email]']", email, blur: false)
   end
 
   @doc "Clicks the booking form's submit button."
