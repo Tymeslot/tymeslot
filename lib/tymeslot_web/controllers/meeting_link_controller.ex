@@ -10,6 +10,7 @@ defmodule TymeslotWeb.MeetingLinkController do
   """
 
   use TymeslotWeb, :controller
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.Bookings.MeetingLinks
 

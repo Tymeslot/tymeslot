@@ -8,6 +8,10 @@ defmodule Tymeslot.Security.FieldValidators.MessageValidator do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Security.FieldValidators.FieldValidator
+
+  @behaviour FieldValidator
+
   @message_min_length 10
   @message_max_length 2000
 
@@ -30,6 +34,7 @@ defmodule Tymeslot.Security.FieldValidators.MessageValidator do
       iex> validate("")
       {:error, "Message is required"}
   """
+  @impl FieldValidator
   @spec validate(any(), keyword()) :: :ok | {:error, String.t()}
   def validate(message, opts \\ [])
 

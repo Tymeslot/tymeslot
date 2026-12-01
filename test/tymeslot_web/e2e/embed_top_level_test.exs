@@ -5,9 +5,9 @@ defmodule TymeslotWeb.E2E.EmbedTopLevelTest do
 
   Opened top-level (a copied iframe URL, a developer debugging an embed), the
   page is not framed, so `core.js` connects to `/live`, which needs the
-  session. It used to be served as an embed, which writes no session cookie,
-  so a visitor without one got a stale-session reply and the page reloaded
-  itself for ever. The browser session here starts with no cookie, which is
+  session. Served as an embed, which writes no session cookie, a visitor
+  without one would get a stale-session reply and the page would reload
+  itself for ever. The browser context here starts with no cookie, which is
   exactly that visitor.
   """
   use TymeslotWeb.BrowserCase, async: false
@@ -18,7 +18,7 @@ defmodule TymeslotWeb.E2E.EmbedTopLevelTest do
   @moduletag :e2e
   @moduletag :themes
 
-  feature "the embed URL opened in its own tab connects its LiveView", %{session: session} do
+  test "the embed URL opened in its own tab connects its LiveView", %{conn: conn} do
     user = create_onboarded_user()
     insert(:calendar_integration, user_id: user.id, user: user)
 
@@ -32,9 +32,9 @@ defmodule TymeslotWeb.E2E.EmbedTopLevelTest do
 
     profile = Profiles.get_profile(user.id)
 
-    session
+    conn
     |> visit("/#{profile.username}?embed=1")
-    |> assert_has(css("[data-phx-main].phx-connected"))
-    |> refute_has(css("html[data-embedded]"))
+    |> assert_has("[data-phx-main].phx-connected")
+    |> refute_attached("html[data-embedded]")
   end
 end

@@ -781,8 +781,8 @@ msgstr "Váš účet se maže a už ho nelze obnovit."
 
 #: lib/tymeslot_web/controllers/auth/account_restore_html.ex
 #, elixir-autogen, elixir-format
-msgid "Your account is in the process of being deleted (scheduled for %{date}). If you want to keep it, restore it here."
-msgstr "Váš účet se právě maže (naplánováno na %{date}). Pokud ho chcete zachovat, obnovte ho zde."
+msgid "Your account is in the process of being deleted (scheduled for %{for_date}). If you want to keep it, restore it here."
+msgstr "Váš účet se právě maže (naplánováno na %{for_date}). Pokud ho chcete zachovat, obnovte ho zde."
 
 #: lib/tymeslot/auth/email_change.ex
 #, elixir-autogen, elixir-format
@@ -802,3 +802,33 @@ msgid_plural "Welcome back. Your account has been restored, but %{names} need re
 msgstr[0] "Vítejte zpět. Váš účet byl obnoven, ale integraci %{names} je potřeba připojit znovu. Dokud ji znovu nepřipojíte, vaše rezervační stránka nemusí nabízet termíny ani přijímat rezervace."
 msgstr[1] "Vítejte zpět. Váš účet byl obnoven, ale integrace %{names} je potřeba připojit znovu. Dokud je znovu nepřipojíte, vaše rezervační stránka nemusí nabízet termíny ani přijímat rezervace."
 msgstr[2] "Vítejte zpět. Váš účet byl obnoven, ale integrace %{names} je potřeba připojit znovu. Dokud je znovu nepřipojíte, vaše rezervační stránka nemusí nabízet termíny ani přijímat rezervace."
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "At least %{count} characters"
+msgstr "Alespoň %{count} znaků"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One lowercase letter"
+msgstr "Jedno malé písmeno"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One number"
+msgstr "Jednu číslici"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One special character"
+msgstr "Jeden speciální znak"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One uppercase letter"
+msgstr "Jedno velké písmeno"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "Password must contain:"
+msgstr "Heslo musí obsahovat:"

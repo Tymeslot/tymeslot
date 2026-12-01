@@ -12,8 +12,9 @@
 #   - PHX_HOST
 #
 # Optional .env variables:
-#   - POSTGRES_PASSWORD (only needed for an external database — the embedded
-#     one defaults this internally)
+#   - POSTGRES_PASSWORD (only needed for an external database; without it the
+#     embedded one generates a random password on first start and keeps it in
+#     /app/data/.postgres_password)
 #
 # Run this script from anywhere — it always operates relative to its own
 # directory.
@@ -89,7 +90,8 @@ if [ -z "$PHX_HOST" ]; then
 fi
 
 # POSTGRES_PASSWORD is optional: only needed when connecting to an external
-# database. The embedded database defaults it internally.
+# database. Without it, the embedded database generates a random password on
+# first start and keeps it in /app/data/.postgres_password.
 
 # If any variables are missing, report them and exit
 if [ ${#MISSING_VARS[@]} -ne 0 ]; then

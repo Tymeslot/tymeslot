@@ -109,6 +109,7 @@ flow and in the dashboard.
 | notification | notificação |
 | payment | pagamento |
 | refund | reembolso |
+| card network (Visa, Mastercard: who holds a disputed payment's money) | bandeira do cartão |
 | invoice | fatura |
 | integration | integração |
 | webhook | webhook |

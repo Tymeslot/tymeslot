@@ -8,6 +8,10 @@ defmodule Tymeslot.Security.FieldValidators.TextValidator do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Security.FieldValidators.FieldValidator
+
+  @behaviour FieldValidator
+
   @text_min_length 1
   @text_max_length 500
 
@@ -39,6 +43,7 @@ defmodule Tymeslot.Security.FieldValidators.TextValidator do
       iex> validate("")
       {:error, "Text is required"}
   """
+  @impl FieldValidator
   @spec validate(any(), keyword()) :: :ok | {:error, String.t()}
   def validate(text, opts \\ [])
 

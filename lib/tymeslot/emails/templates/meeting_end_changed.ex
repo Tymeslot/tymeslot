@@ -32,6 +32,7 @@ defmodule Tymeslot.Emails.Templates.MeetingEndChanged do
   }
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @intent :alert
 

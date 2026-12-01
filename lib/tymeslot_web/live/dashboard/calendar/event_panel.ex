@@ -333,6 +333,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.EventPanel do
           group_allowed={@group_allowed}
           venues={Map.get(@panel, :venues, [])}
           reminder_picker={Map.get(@panel, :reminder_picker)}
+          locales={@panel.locales}
           timezone={@timezone}
           repeat={@new_repeat}
           provider={provider(@integrations, @panel.draft)}

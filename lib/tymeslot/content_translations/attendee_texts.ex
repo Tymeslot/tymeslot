@@ -230,7 +230,10 @@ defmodule Tymeslot.ContentTranslations.AttendeeTexts do
   @spec attendee_view(map(), String.t() | nil) :: map()
   def attendee_view(meeting, locale) do
     attendee_meeting =
-      as_read_in(meeting, Locales.acceptable(locale) || Locales.booking_default_locale())
+      as_read_in(
+        meeting,
+        Locales.acceptable(locale, :booking) || Locales.booking_default_locale()
+      )
 
     %{
       attendee_meeting

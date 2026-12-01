@@ -84,6 +84,7 @@ Capitalisation matters. `E-Mail` is always hyphenated, capital E and M.
 | payment | **Zahlung** |
 | payment receipt | **Zahlungsbeleg** |
 | refund | **Rückerstattung** / **erstatten** |
+| card network (Visa, Mastercard: who holds a disputed payment's money) | **Kartennetzwerk** |
 | video call | **Videoanruf** |
 | video meeting | **Video-Meeting** |
 | location | **Ort** |

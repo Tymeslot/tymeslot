@@ -29,6 +29,7 @@ defmodule Tymeslot.Application do
     Tasks
   }
 
+  alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.ErrorTracking.Alerter, as: ErrorAlerter
   alias Tymeslot.Infrastructure.ErrorTracking.ObanOutcomes
@@ -39,6 +40,7 @@ defmodule Tymeslot.Application do
   alias Tymeslot.Integrations.HealthCheck.Alerting
   alias Tymeslot.Integrations.Shared.Lock
   alias Tymeslot.Integrations.Telemetry
+  alias Tymeslot.Locales
   alias Tymeslot.Mailer.HealthCheck, as: MailerHealthCheck
   alias Tymeslot.Payments.Webhooks.SecretCheck
   alias Tymeslot.Security.CredentialReencryption.KeyReport
@@ -112,7 +114,6 @@ defmodule Tymeslot.Application do
       # Apply DB-backed admin overrides on top of config-layer values before
       # anything that serves requests or runs jobs starts.
       AppSettings.loader_child_spec(),
-      {DNSCluster, query: Application.get_env(:tymeslot, :dns_cluster_query) || :ignore},
       {PubSub, name: Tymeslot.PubSub},
       # Start the Finch HTTP client (used by Req for all HTTP requests).
       {Finch, name: Tymeslot.Finch, pools: %{default: FinchPool.default_options()}},
@@ -299,6 +300,12 @@ defmodule Tymeslot.Application do
     # The integration health alert thresholds are read by an hourly job; a
     # value it cannot run on is refused here rather than at every run.
     Alerting.validate_config!()
+
+    # A provider whose alert type clashes with another would be shadowed by it.
+    AlertTypes.validate_providers!()
+
+    # A malformed booking-only locale would otherwise fail on booking pages.
+    Locales.validate_config!()
   end
 
   # The debug calendar's in-memory store. Started on every dev server, not

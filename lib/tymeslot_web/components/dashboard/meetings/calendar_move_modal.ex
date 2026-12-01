@@ -47,7 +47,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.CalendarMoveModal do
       <:footer>
         <div class="flex justify-end gap-3">
           <Buttons.action_button variant={:secondary} phx-click={@on_cancel}>
-            {dgettext("common", "Cancel")}
+            {dgettext("dashboard_common", "Cancel")}
           </Buttons.action_button>
           <Buttons.action_button
             variant={:primary}

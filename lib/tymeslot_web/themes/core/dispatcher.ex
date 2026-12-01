@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Themes.Core.Dispatcher do
   """
   use TymeslotWeb, :live_view
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.Infrastructure.ErrorTracking
   alias TymeslotWeb.Live.Scheduling.OrganizerHelpers

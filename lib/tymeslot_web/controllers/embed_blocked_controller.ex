@@ -17,6 +17,7 @@ defmodule TymeslotWeb.EmbedBlockedController do
   on any origin.
   """
   use TymeslotWeb, :controller
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def index(conn, params) do

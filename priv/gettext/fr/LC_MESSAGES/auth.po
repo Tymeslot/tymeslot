@@ -780,8 +780,8 @@ msgstr "Votre compte est en cours de suppression et ne peut plus être restauré
 
 #: lib/tymeslot_web/controllers/auth/account_restore_html.ex
 #, elixir-autogen, elixir-format
-msgid "Your account is in the process of being deleted (scheduled for %{date}). If you want to keep it, restore it here."
-msgstr "Votre compte est en cours de suppression (prévue le %{date}). Si vous souhaitez le conserver, restaurez-le ici."
+msgid "Your account is in the process of being deleted (scheduled for %{for_date}). If you want to keep it, restore it here."
+msgstr "Votre compte est en cours de suppression (prévue le %{for_date}). Si vous souhaitez le conserver, restaurez-le ici."
 
 #: lib/tymeslot/auth/email_change.ex
 #, elixir-autogen, elixir-format
@@ -800,3 +800,33 @@ msgid "Welcome back. Your account has been restored, but %{names} needs reconnec
 msgid_plural "Welcome back. Your account has been restored, but %{names} need reconnecting. Until you reconnect them, your booking page may not offer times or take bookings."
 msgstr[0] "Bon retour parmi nous. Votre compte a été restauré, mais l’intégration %{names} doit être reconnectée. Tant que vous ne l’aurez pas reconnectée, votre page de réservation pourrait ne proposer aucun créneau ni recevoir de réservations."
 msgstr[1] "Bon retour parmi nous. Votre compte a été restauré, mais les intégrations %{names} doivent être reconnectées. Tant que vous ne les aurez pas reconnectées, votre page de réservation pourrait ne proposer aucun créneau ni recevoir de réservations."
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "At least %{count} characters"
+msgstr "Au moins %{count} caractères"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One lowercase letter"
+msgstr "Une lettre minuscule"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One number"
+msgstr "Un chiffre"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One special character"
+msgstr "Un caractère spécial"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One uppercase letter"
+msgstr "Une lettre majuscule"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "Password must contain:"
+msgstr "Le mot de passe doit contenir :"

@@ -306,7 +306,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   defp default_locale_name do
     code = Locales.default_locale()
 
-    case Enum.find(Locales.supported(), &(&1.code == code)) do
+    case Enum.find(Locales.supported(:admin), &(&1.code == code)) do
       %{name: name} -> name
       nil -> code
     end

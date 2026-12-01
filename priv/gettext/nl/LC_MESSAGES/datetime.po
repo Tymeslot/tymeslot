@@ -1,0 +1,691 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: nl\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{date} at %{time}"
+msgstr "%{date} om %{time}"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{days} days in advance"
+msgstr "%{days} dagen van tevoren"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} %{month} %{year} at %{time} %{timezone}"
+msgstr "%{day} %{month} %{year} om %{time} %{timezone}"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{hour_text} %{minute_text}"
+msgstr "%{hour_text} %{minute_text}"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{months} months in advance"
+msgstr "%{months} maanden van tevoren"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{start_month} %{start_year} – %{end_month} %{end_year}"
+msgstr "%{start_month} %{start_year} – %{end_month} %{end_year}"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{start_month} – %{end_month} %{year}"
+msgstr "%{start_month} – %{end_month} %{year}"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{weekday} %{day} %{month}, %{time}"
+msgstr "%{weekday} %{day} %{month}, %{time}"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{weekday}, %{date}"
+msgstr "%{weekday} %{date}"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{weekday}, %{day} %{month} %{year} at %{time} %{timezone}"
+msgstr "%{weekday} %{day} %{month} %{year} om %{time} %{timezone}"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{weeks} weeks in advance"
+msgstr "%{weeks} weken van tevoren"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{years} years in advance"
+msgstr "%{years} jaar van tevoren"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "1 day in advance"
+msgstr "1 dag van tevoren"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "1 month in advance"
+msgstr "1 maand van tevoren"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "1 week in advance"
+msgstr "1 week van tevoren"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "1 year in advance"
+msgstr "1 jaar van tevoren"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "90 days in advance"
+msgstr "90 dagen van tevoren"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Afternoon"
+msgstr "Middag"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Early Morning"
+msgstr "Vroege ochtend"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Ends %{time} on %{weekday} %{day} %{month}"
+msgstr "Eindigt op %{weekday} %{day} %{month} om %{time}"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Evening"
+msgstr "Avond"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "FRI"
+msgstr "VR"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Fri"
+msgstr "vr"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Friday"
+msgstr "vrijdag"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Invalid date/time"
+msgstr "Ongeldige datum/tijd"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Late Night"
+msgstr "Late avond"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "MON"
+msgstr "MA"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Mon"
+msgstr "ma"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Monday"
+msgstr "maandag"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Morning"
+msgstr "Ochtend"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "SAT"
+msgstr "ZA"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "SUN"
+msgstr "ZO"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Sat"
+msgstr "za"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Saturday"
+msgstr "zaterdag"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Sun"
+msgstr "zo"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Sunday"
+msgstr "zondag"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "THU"
+msgstr "DO"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "TUE"
+msgstr "DI"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Thu"
+msgstr "do"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Thursday"
+msgstr "donderdag"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Tue"
+msgstr "di"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Tuesday"
+msgstr "dinsdag"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Unknown duration"
+msgstr "Onbekende duur"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "WED"
+msgstr "WO"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Wed"
+msgstr "wo"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Wednesday"
+msgstr "woensdag"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "same day only"
+msgstr "op dezelfde dag"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} hour"
+msgid_plural "%{count} hours"
+msgstr[0] "%{count} uur"
+msgstr[1] "%{count} uur"
+
+#: lib/tymeslot_web/themes/shared/localization_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} minute"
+msgid_plural "%{count} minutes"
+msgstr[0] "%{count} minuut"
+msgstr[1] "%{count} minuten"
+
+#: lib/tymeslot/timezones/formatting.ex
+#, elixir-autogen, elixir-format
+msgid "%{city} time (%{offset})"
+msgstr "%{city} (%{offset})"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "Repeats daily"
+msgstr "Elke dag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "Repeats every %{count} day"
+msgid_plural "Repeats every %{count} days"
+msgstr[0] "Elke dag"
+msgstr[1] "Om de %{count} dagen"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "Repeats every %{count} month"
+msgid_plural "Repeats every %{count} months"
+msgstr[0] "Elke maand"
+msgstr[1] "Om de %{count} maanden"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "Repeats every %{count} week"
+msgid_plural "Repeats every %{count} weeks"
+msgstr[0] "Elke week"
+msgstr[1] "Om de %{count} weken"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "Repeats every %{count} year"
+msgid_plural "Repeats every %{count} years"
+msgstr[0] "Elk jaar"
+msgstr[1] "Om de %{count} jaar"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "Repeats monthly"
+msgstr "Elke maand"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "Repeats on a custom pattern"
+msgstr "Herhaalt zich volgens een aangepast patroon"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "Repeats weekly"
+msgstr "Elke week"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "Repeats yearly"
+msgstr "Elk jaar"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "for %{count} occurrence"
+msgid_plural "for %{count} occurrences"
+msgstr[0] "(%{count} keer)"
+msgstr[1] "(%{count} keer)"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "of April"
+msgstr "van april"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "of August"
+msgstr "van augustus"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "of December"
+msgstr "van december"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "of February"
+msgstr "van februari"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "of January"
+msgstr "van januari"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "of July"
+msgstr "van juli"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "of June"
+msgstr "van juni"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "of March"
+msgstr "van maart"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "of May"
+msgstr "van mei"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "of November"
+msgstr "van november"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "of October"
+msgstr "van oktober"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "of September"
+msgstr "van september"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{days}"
+msgstr "op %{days}"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{day} April"
+msgstr "op %{day} april"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{day} August"
+msgstr "op %{day} augustus"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{day} December"
+msgstr "op %{day} december"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{day} February"
+msgstr "op %{day} februari"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{day} January"
+msgstr "op %{day} januari"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{day} July"
+msgstr "op %{day} juli"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{day} June"
+msgstr "op %{day} juni"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{day} March"
+msgstr "op %{day} maart"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{day} May"
+msgstr "op %{day} mei"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{day} November"
+msgstr "op %{day} november"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{day} October"
+msgstr "op %{day} oktober"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on %{day} September"
+msgstr "op %{day} september"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on day %{day}"
+msgstr "op dag %{day}"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the first Friday"
+msgstr "op de eerste vrijdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the first Monday"
+msgstr "op de eerste maandag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the first Saturday"
+msgstr "op de eerste zaterdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the first Sunday"
+msgstr "op de eerste zondag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the first Thursday"
+msgstr "op de eerste donderdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the first Tuesday"
+msgstr "op de eerste dinsdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the first Wednesday"
+msgstr "op de eerste woensdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the first weekday"
+msgstr "op de eerste werkdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the first weekend day"
+msgstr "op de eerste weekenddag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the fourth Friday"
+msgstr "op de vierde vrijdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the fourth Monday"
+msgstr "op de vierde maandag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the fourth Saturday"
+msgstr "op de vierde zaterdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the fourth Sunday"
+msgstr "op de vierde zondag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the fourth Thursday"
+msgstr "op de vierde donderdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the fourth Tuesday"
+msgstr "op de vierde dinsdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the fourth Wednesday"
+msgstr "op de vierde woensdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the fourth weekday"
+msgstr "op de vierde werkdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the fourth weekend day"
+msgstr "op de vierde weekenddag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the last Friday"
+msgstr "op de laatste vrijdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the last Monday"
+msgstr "op de laatste maandag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the last Saturday"
+msgstr "op de laatste zaterdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the last Sunday"
+msgstr "op de laatste zondag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the last Thursday"
+msgstr "op de laatste donderdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the last Tuesday"
+msgstr "op de laatste dinsdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the last Wednesday"
+msgstr "op de laatste woensdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the last day"
+msgstr "op de laatste dag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the last weekday"
+msgstr "op de laatste werkdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the last weekend day"
+msgstr "op de laatste weekenddag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the second Friday"
+msgstr "op de tweede vrijdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the second Monday"
+msgstr "op de tweede maandag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the second Saturday"
+msgstr "op de tweede zaterdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the second Sunday"
+msgstr "op de tweede zondag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the second Thursday"
+msgstr "op de tweede donderdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the second Tuesday"
+msgstr "op de tweede dinsdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the second Wednesday"
+msgstr "op de tweede woensdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the second weekday"
+msgstr "op de tweede werkdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the second weekend day"
+msgstr "op de tweede weekenddag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the third Friday"
+msgstr "op de derde vrijdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the third Monday"
+msgstr "op de derde maandag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the third Saturday"
+msgstr "op de derde zaterdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the third Sunday"
+msgstr "op de derde zondag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the third Thursday"
+msgstr "op de derde donderdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the third Tuesday"
+msgstr "op de derde dinsdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the third Wednesday"
+msgstr "op de derde woensdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the third weekday"
+msgstr "op de derde werkdag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "on the third weekend day"
+msgstr "op de derde weekenddag"
+
+#: lib/tymeslot/integrations/calendar/recurrence/summary.ex
+#, elixir-autogen, elixir-format
+msgid "until %{date}"
+msgstr "tot en met %{date}"

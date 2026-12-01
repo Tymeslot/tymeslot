@@ -47,6 +47,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestOutcome do
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @type variant :: :declined | :expired
 

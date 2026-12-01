@@ -20,6 +20,10 @@ defmodule TymeslotWeb.AuthLive do
   """
 
   use TymeslotWeb, :live_view
+  # The app's own users sign in, sign up and recover access here, on the admin
+  # surface; a booking guest never needs an account.
+  use TymeslotWeb.Gettext.Audience, :host
+
   import Phoenix.LiveView, only: [push_patch: 2, put_flash: 3]
 
   alias Phoenix.Controller

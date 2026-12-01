@@ -40,9 +40,9 @@ defmodule TymeslotWeb.E2E.CalendarPowerTest do
   # An organiser on the calendar, zone UTC (so "tomorrow" agrees with
   # `Date.utc_today/0`), tour already seen (a running tour suspends focus
   # mode), with a Google account holding "Work" and "Family".
-  defp organiser(session) do
-    {session, user} =
-      log_in_via_browser(session, %{dashboard_tour_seen_at: DateTime.utc_now(:second)})
+  defp organiser(conn) do
+    {conn, user} =
+      log_in_via_browser(conn, %{dashboard_tour_seen_at: DateTime.utc_now(:second)})
 
     {:ok, profile} = Profiles.get_or_create_profile(user.id)
     {:ok, _profile} = Profiles.update_timezone(profile, "Etc/UTC")
@@ -65,7 +65,7 @@ defmodule TymeslotWeb.E2E.CalendarPowerTest do
         ]
       )
 
-    {session, user, integration}
+    {conn, user, integration}
   end
 
   defp timed(integration, calendar, title, %DateTime{} = start_at, minutes) do
@@ -83,25 +83,21 @@ defmodule TymeslotWeb.E2E.CalendarPowerTest do
 
   # Single keys reach the hook's document listener only when no field has
   # focus, as when the organiser has clicked on the grid.
-  defp blur(session),
-    do: execute_script(session, "document.activeElement && document.activeElement.blur();")
+  defp blur(conn),
+    do: execute_script(conn, "document.activeElement && document.activeElement.blur();")
 
-  # The driver keeps Ctrl held until it is sent `:null`; without it the next
-  # keys reach the page as Ctrl combinations and nothing is typed.
-  defp ctrl_k(session), do: send_keys(session, [:control, "k", :null])
+  defp ctrl_k(conn), do: press_key(conn, "Control+k")
 
-  defp open_calendar(session, query) do
-    session
+  defp open_calendar(conn, query) do
+    conn
     |> resize_window(1280, 800)
     |> visit("/dashboard/calendar#{query}")
     |> wait_for_live()
-    |> assert_has(css("#calendar-canvas[aria-busy='false']"))
+    |> assert_has("#calendar-canvas[aria-busy='false']")
   end
 
-  feature "Ctrl K reveals an event folded into +N, and a typed line adds an event", %{
-    session: session
-  } do
-    {session, _user, integration} = organiser(session)
+  test "Ctrl K reveals an event folded into +N, and a typed line adds an event", %{conn: conn} do
+    {conn, _user, integration} = organiser(conn)
 
     # Six meetings at once two weeks ahead: the shortest ranks last, so it
     # folds into the column's "+N" chip at this width.
@@ -113,85 +109,84 @@ defmodule TymeslotWeb.E2E.CalendarPowerTest do
 
     tomorrow = Date.utc_today() |> Date.add(1) |> Date.to_iso8601()
 
-    session =
-      session
+    conn =
+      conn
       |> open_calendar("?view=week")
-      |> refute_has(css(".cal-col[data-day='#{iso}']"))
+      |> refute_has(".cal-col[data-day='#{iso}']")
       # Search, and Enter on the first result.
       |> ctrl_k()
-      |> assert_has(css("#calendar-command[data-open]"))
-      |> fill_in(css("#calendar-command-input"), with: "Quarterly")
+      |> assert_has("#calendar-command[data-open]")
+      |> fill_field("#calendar-command-input", "Quarterly", blur: false)
       |> assert_has(
-        css("#calendar-command-results [data-command-result][data-date='#{iso}']",
-          text: "Quarterly sync"
-        )
+        "#calendar-command-results [data-command-result][data-date='#{iso}']",
+        text: "Quarterly sync"
       )
-      |> send_keys([:enter])
-      |> assert_has(css("#calendar-command[data-open]", count: 0))
+      |> press_key("Enter")
+      |> refute_has("#calendar-command[data-open]")
       # The week moved there, the event is still folded, and its preview is open.
-      |> assert_has(css(".cal-col[data-day='#{iso}'] .cal-more"))
-      |> refute_has(css(".cal-col[data-day='#{iso}'] .cal-ev", text: "Quarterly sync"))
-      |> assert_has(css("#calendar-preview", text: "Quarterly sync"))
+      |> assert_has(".cal-col[data-day='#{iso}'] .cal-more")
+      |> refute_has(".cal-col[data-day='#{iso}'] .cal-ev", text: "Quarterly sync")
+      |> assert_has("#calendar-preview", text: "Quarterly sync")
 
-    assert current_url(session) =~ "date=#{iso}"
+    assert evaluate_script(conn, "return location.href;") =~ "date=#{iso}"
 
-    session =
-      session
-      |> send_keys([:escape])
-      |> assert_has(css("#calendar-preview", count: 0))
+    conn =
+      conn
+      |> press_key("Escape")
+      |> refute_has("#calendar-preview")
       # Add by typing: the "Add" row goes first because the line has a time.
       |> ctrl_k()
-      |> assert_has(css("#calendar-command[data-open]"))
-      |> fill_in(css("#calendar-command-input"), with: "tomorrow 10:00 Dentist")
-      |> assert_has(css("#calendar-command-instant [data-command-row='add']", text: "Dentist"))
-      |> send_keys([:enter])
-      |> assert_has(css("#calendar-command[data-open]", count: 0))
-      |> assert_has(css("#calendar-quick-create"))
-      |> send_keys([:enter])
-      |> assert_has(css("#calendar-toast", text: "Added"))
+      |> assert_has("#calendar-command[data-open]")
+      |> fill_field("#calendar-command-input", "tomorrow 10:00 Dentist", blur: false)
+      |> assert_has("#calendar-command-instant [data-command-row='add']", text: "Dentist")
+      |> press_key("Enter")
+      |> refute_has("#calendar-command[data-open]")
+      |> assert_has("#calendar-quick-create")
+      |> press_key("Enter")
+      |> assert_has("#calendar-toast", text: "Added")
 
     assert_receive {:created, %{summary: "Dentist"}}, 5_000
 
-    session
+    conn
     |> open_calendar("?view=day&date=#{tomorrow}")
-    |> assert_has(css(".cal-col[data-day='#{tomorrow}'] .cal-ev", text: "Dentist"))
+    |> assert_has(".cal-col[data-day='#{tomorrow}'] .cal-ev", text: "Dentist")
   end
 
-  feature "digits switch calendar sets, F toggles focus mode and ? opens the shortcuts", %{
-    session: session
+  test "digits switch calendar sets, F toggles focus mode and ? opens the shortcuts", %{
+    conn: conn
   } do
-    {session, user, integration} = organiser(session)
+    {conn, user, integration} = organiser(conn)
 
     {:ok, _set} =
       CalendarSets.create(user.id, "Work", [
         %{integration_id: integration.id, calendar_id: "work"}
       ])
 
-    session
+    conn
     |> open_calendar("?view=week")
-    |> refute_has(css("#calendar-filter-chip"))
+    |> refute_has("#calendar-filter-chip")
     # 1 applies the set: the chip names it while it is active, rail open or not.
     |> blur()
-    |> send_keys(["1"])
-    |> assert_has(css("#calendar-filter-chip", text: "Work set"))
-    |> assert_has(css("#calendar-rail-set-1[aria-pressed='true']"))
+    |> press_key("1")
+    |> assert_has("#calendar-filter-chip", text: "Work set")
+    |> assert_has("#calendar-rail-set-1[aria-pressed='true']")
     # 0 leaves it; nothing else was hidden, so the chip goes.
-    |> send_keys(["0"])
-    |> assert_has(css("#calendar-filter-chip", count: 0))
-    |> assert_has(css("#calendar-rail-set-0[aria-pressed='true']"))
+    |> press_key("0")
+    |> refute_has("#calendar-filter-chip")
+    |> assert_has("#calendar-rail-set-0[aria-pressed='true']")
     # F hides the dashboard menu; the toolbar's control brings it back.
-    |> assert_has(css("#dashboard-sidebar"))
-    |> send_keys(["f"])
-    |> assert_has(css("#dashboard-root[data-calendar-focus]"))
-    |> assert_has(css("#dashboard-sidebar", count: 0))
-    |> click(css("#calendar-focus-toggle[aria-pressed='true']"))
-    |> assert_has(css("#dashboard-root[data-calendar-focus]", count: 0))
-    |> assert_has(css("#dashboard-sidebar"))
+    |> assert_has("#dashboard-sidebar")
+    |> press_key("f")
+    |> assert_has("#dashboard-root[data-calendar-focus]")
+    |> refute_has("#dashboard-sidebar")
+    |> click("#calendar-focus-toggle[aria-pressed='true']")
+    |> refute_has("#dashboard-root[data-calendar-focus]")
+    |> assert_has("#dashboard-sidebar")
     # ? opens the shortcut help; Esc closes it.
     |> blur()
-    |> send_keys(["?"])
-    |> assert_has(css("#calendar-shortcuts", text: "Search and commands (Cmd K on a Mac)"))
-    |> send_keys([:escape])
-    |> assert_has(css("#calendar-shortcuts", count: 0))
+    |> press_key("?")
+    |> assert_has("#calendar-shortcuts", text: "Search and commands (Cmd K on a Mac)")
+    |> press_key("Escape")
+    |> refute_has("#calendar-shortcuts")
   end
 end

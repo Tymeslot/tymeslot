@@ -22,7 +22,9 @@ jobs:
       # actionlint_1.7.7_checksums.txt.
       ACTIONLINT_SHA256: "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install actionlint
         run: |
           curl -sSfL -o /tmp/actionlint.tar.gz \

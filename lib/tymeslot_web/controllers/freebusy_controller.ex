@@ -9,6 +9,7 @@ defmodule TymeslotWeb.FreebusyController do
   """
 
   use TymeslotWeb, :controller
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.FreeBusy
   alias Tymeslot.Security.RateLimiter

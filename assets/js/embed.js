@@ -12,7 +12,9 @@
  * 3. Floating: TymeslotBooking.initFloating('sarah')
  *
  * A booking page of an organiser is addressed as `<username>/<page>`, e.g.
- * data-username="sarah/coaching".
+ * data-username="sarah/coaching". One meeting type opens straight on its
+ * scheduling step with its slug: data-meeting-type="intro-call", or the
+ * `meetingType` option of open, initFloating and embed.
  */
 
 (function() {
@@ -26,7 +28,9 @@
    * the embed's `data-locale` (or the `locale` option); without one, the
    * visitor's browser languages (as the booking page itself chooses), then the
    * host page's `<html lang>`, then English. A regional form like `pt-BR`
-   * resolves to its language.
+   * resolves to its language. A booking-only locale (`BOOKING_ONLY`) is used
+   * only when the embed names it: a booking page offers one only once its host
+   * adds it, so a browser preference alone does not get it.
    * The iframe's own `title` stays "Booking Widget" in every language: the
    * resize listener finds its iframes by it.
    */
@@ -85,6 +89,15 @@
       close: 'Chiudi il widget di prenotazione',
       dialog: 'Widget di prenotazione'
     },
+    nl: {
+      book: 'Plan een afspraak',
+      unavailable: 'Boekingssysteem niet beschikbaar.',
+      loading: 'Boekingspagina wordt geladen...',
+      slow: 'Het laden van de boekingswidget duurt te lang.',
+      retry: 'Controleer je verbinding of vernieuw de pagina.',
+      close: 'Boekingswidget sluiten',
+      dialog: 'Boekingswidget'
+    },
     pl: {
       book: 'Zarezerwuj spotkanie',
       unavailable: 'System rezerwacji jest niedostępny.',
@@ -114,6 +127,9 @@
     }
   };
 
+  // The `booking_only:` codes of `config :tymeslot, :locales`.
+  const BOOKING_ONLY = ['nl'];
+
   function languageCode(locale) {
     return String(locale || '').toLowerCase().split(/[-_]/)[0];
   }
@@ -130,8 +146,10 @@
   }
 
   function text(key, locale) {
-    const candidates = [locale].concat(fallbackLanguages());
-    const code = candidates.map(languageCode).find(function(c) {
+    const fallbacks = fallbackLanguages().map(languageCode).filter(function(c) {
+      return BOOKING_ONLY.indexOf(c) === -1;
+    });
+    const code = [languageCode(locale)].concat(fallbacks).find(function(c) {
       return Object.prototype.hasOwnProperty.call(STRINGS, c);
     }) || 'en';
     return STRINGS[code][key] || STRINGS.en[key];
@@ -247,6 +265,21 @@
   }
 
   /**
+   * Escape pressed inside the popup's booking page, relayed by
+   * iframe_embed.js: the frame's keys never reach this document's own Escape
+   * handler. Only the open popup's frame may close it; an inline embed's
+   * frame posts the same message and is ignored.
+   */
+  function closeModalFramed(source) {
+    if (pendingCloseTimeout !== null) return;
+    const modal = document.getElementById('tymeslot-modal');
+    if (!modal) return;
+    const iframe = modal.querySelector('iframe[title="Booking Widget"]');
+    if (!iframe || iframe.contentWindow !== source) return;
+    window.TymeslotBooking.close();
+  }
+
+  /**
    * Global message listener for iframe resizing.
    *
    * The embedded page posts {type: 'tymeslot-resize', height, isFirstTime}
@@ -262,6 +295,10 @@
   window.addEventListener('message', function(e) {
     if (e.origin !== BASE_URL) return;
     if (!e.data || typeof e.data !== 'object') return;
+    if (e.data.type === 'tymeslot-escape') {
+      closeModalFramed(e.source);
+      return;
+    }
     if (e.data.type !== 'tymeslot-resize') return;
 
     var h = Number(e.data.height);
@@ -293,16 +330,57 @@
     });
   });
 
+  // The visitor details a host site already holds, for the booking form to
+  // start from: only `name` and `email`, never any other key of
+  // `options.prefill`. They go in the fragment, where the booking page reads
+  // and then removes them (attendee_prefill.js), because a browser never sends
+  // a fragment to a server, so they stay out of every access log. The form
+  // keeps them editable.
+  const PREFILL_KEYS = ['name', 'email'];
+
+  function prefillFragment(prefill) {
+    if (!prefill || typeof prefill !== 'object') return '';
+
+    return PREFILL_KEYS
+      .filter(key => typeof prefill[key] === 'string' && prefill[key].trim() !== '')
+      .map(key => `${key}=${encodeURIComponent(prefill[key].trim())}`)
+      .join('&');
+  }
+
+  function prefillFromAttributes(container) {
+    return {
+      name: container.getAttribute('data-prefill-name'),
+      email: container.getAttribute('data-prefill-email')
+    };
+  }
+
   /**
    * Create an iframe for embedding
    */
+  /**
+   * The path the frame opens: the username or `<username>/<page>`, then the
+   * meeting type's slug as one more segment. The booking page sends a type
+   * booked under another of the organiser's pages on to that page, so the
+   * slug alone is enough. Each segment is escaped on its own, so the slashes
+   * between them stay path separators.
+   */
+  function bookingPath(username, meetingType) {
+    const segments = String(username).split('/');
+    const slug = typeof meetingType === 'string' ? meetingType.trim() : '';
+
+    if (slug.includes('/')) {
+      console.error('Tymeslot: meetingType takes one meeting type slug, without "/":', slug);
+    } else if (slug) {
+      segments.push(slug);
+    }
+
+    return segments.map(encodeURIComponent).join('/');
+  }
+
   function createBookingIframe(username, options = {}) {
     const iframe = document.createElement('iframe');
     const base = BASE_URL.replace(/\/$/, '');
-    // A booking page's address is `<username>/<page>`: each segment is
-    // escaped on its own, so the slash between them stays a path separator.
-    const path = String(username).split('/').map(encodeURIComponent).join('/');
-    const url = new URL(`${base}/${path}`);
+    const url = new URL(`${base}/${bookingPath(username, options.meetingType)}`);
     
     // Build URL with customization params - STRICT ALLOWLIST
     const ALLOWED_PARAMS = ['theme', 'primaryColor', 'locale', 'layout', 'previewToken'];
@@ -344,6 +422,9 @@
     // Pass parent origin so iframe_embed.js can post resize messages
     // even when the embedding page strips the Referrer header.
     url.searchParams.append('parent-origin', window.location.origin);
+
+    const fragment = prefillFragment(options.prefill);
+    if (fragment) url.hash = fragment;
 
     iframe.src = url.toString();
     // display: block, as an inline iframe sits on a line box whose descender
@@ -712,7 +793,9 @@
         // embeds it doubles as a persistent height floor, not just the initial
         // placeholder.
         minHeight: container.getAttribute('data-min-height'),
-        maxWidth: container.getAttribute('data-max-width')
+        maxWidth: container.getAttribute('data-max-width'),
+        meetingType: container.getAttribute('data-meeting-type'),
+        prefill: prefillFromAttributes(container)
       };
       
       const wrapper = createBookingIframe(username, options);
@@ -984,6 +1067,12 @@
       }
       if (!options.maxWidth && container.getAttribute('data-max-width')) {
         options.maxWidth = container.getAttribute('data-max-width');
+      }
+      if (!options.meetingType && container.getAttribute('data-meeting-type')) {
+        options.meetingType = container.getAttribute('data-meeting-type');
+      }
+      if (!options.prefill) {
+        options.prefill = prefillFromAttributes(container);
       }
 
       const wrapper = createBookingIframe(username, options);

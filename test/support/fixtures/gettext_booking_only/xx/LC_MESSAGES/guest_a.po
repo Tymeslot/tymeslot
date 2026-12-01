@@ -1,0 +1,10 @@
+msgid ""
+msgstr ""
+"Language: xx\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Book a slot"
+msgstr "Xx boek"
+
+msgid "Hello %{name}"
+msgstr "Xx hallo %{name}"

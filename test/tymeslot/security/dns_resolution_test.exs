@@ -4,6 +4,13 @@ defmodule Tymeslot.Security.DnsResolutionTest do
 
   alias Tymeslot.Security.DnsResolution
 
+  # An absolute name (the trailing dot) under `.invalid`, which RFC 6761
+  # reserves never to resolve. Without the dot a resolver appends its search
+  # domains first, and a network whose search domain answers every name (a
+  # hotspot, a captive portal) would resolve it. The reason is left open: an
+  # answer of NXDOMAIN and no DNS at all are both a name that did not resolve.
+  @unresolvable "this-host-definitely-does-not-exist.invalid."
+
   describe "check_private_ip/2" do
     test "rejects localhost by hostname" do
       assert {:error, _msg} = DnsResolution.check_private_ip("https://localhost/hook", [])
@@ -33,12 +40,9 @@ defmodule Tymeslot.Security.DnsResolutionTest do
       assert {:error, _msg} = DnsResolution.check_private_ip("https:///path", [])
     end
 
-    test "returns error when DNS resolution fails" do
-      assert {:error, _msg} =
-               DnsResolution.check_private_ip(
-                 "https://this-host-definitely-does-not-exist.invalid/hook",
-                 []
-               )
+    test "reports a name that does not resolve as unresolved, not as private" do
+      assert {:error, {:unresolved, _reason}} =
+               DnsResolution.check_private_ip("https://#{@unresolvable}/hook", [])
     end
   end
 
@@ -60,12 +64,9 @@ defmodule Tymeslot.Security.DnsResolutionTest do
       assert message =~ "private network address"
     end
 
-    test "refuses a name that does not resolve" do
-      assert {:error, _message} =
-               DnsResolution.resolve_internal(
-                 "http://this-host-definitely-does-not-exist.invalid/dav",
-                 []
-               )
+    test "reports a name that does not resolve as unresolved" do
+      assert {:error, {:unresolved, _reason}} =
+               DnsResolution.resolve_internal("http://#{@unresolvable}/dav", [])
     end
 
     test "refuses a URL with no host" do

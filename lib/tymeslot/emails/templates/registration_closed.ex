@@ -33,6 +33,8 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
   }
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Mailed to the host, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   @type entry :: %{
           name: String.t(),
@@ -65,13 +67,13 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
 
       #{roster_html(roster)}
 
-      #{MeetingComponents.meeting_actions_bar(:confirmed, [%{text: dgettext("emails_booking", "Open in dashboard"), url: details.dashboard_url, style: :primary}])}
+      #{MeetingComponents.meeting_actions_bar(:confirmed, [%{text: dgettext("emails_host", "Open in dashboard"), url: details.dashboard_url, style: :primary}])}
       """
 
       stage =
         TemplateHelper.build_organizer_details(details,
           intent: :confirmed,
-          eyebrow: dgettext("emails_booking", "Registration closed"),
+          eyebrow: dgettext("emails_host", "Registration closed"),
           stage_title: copy.title,
           stage_subtitle: details.meeting_type || ""
         )
@@ -96,12 +98,12 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
 
     header =
       [
-        dgettext("emails_booking", "Name"),
-        dgettext("emails_booking", "Email"),
-        dgettext("emails_booking", "Phone"),
-        dgettext("emails_booking", "Company"),
-        dgettext("emails_booking", "Guests"),
-        dgettext("emails_booking", "Message")
+        dgettext("emails_host", "Name"),
+        dgettext("emails_host", "Email"),
+        dgettext("emails_host", "Phone"),
+        dgettext("emails_host", "Company"),
+        dgettext("emails_host", "Guests"),
+        dgettext("emails_host", "Message")
       ] ++ questions
 
     rows =
@@ -129,14 +131,14 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
       case length(roster) do
         0 ->
           dgettext(
-            "emails_booking",
+            "emails_host",
             "Nobody signed up for %{event}. If it is not going ahead, you can cancel it in your dashboard.",
             event: event
           )
 
         count ->
           dngettext(
-            "emails_booking",
+            "emails_host",
             "%{count} person signed up for %{event}. Here is who is coming.",
             "%{count} people signed up for %{event}. Here is who is coming.",
             count,
@@ -145,10 +147,10 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
       end
 
     %{
-      title: dgettext("emails_booking", "Registration has closed"),
+      title: dgettext("emails_host", "Registration has closed"),
       lead: lead,
       subject:
-        dgettext("emails_booking", "Registration closed: %{event} - %{date}",
+        dgettext("emails_host", "Registration closed: %{event} - %{date}",
           event: event,
           date: date
         )
@@ -162,7 +164,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
     taken = Enum.reduce(roster, 0, &(&2 + 1 + length(&1.guests)))
 
     dngettext(
-      "emails_booking",
+      "emails_host",
       "%{taken} of %{count} spot taken",
       "%{taken} of %{count} spots taken",
       details.capacity,
@@ -177,7 +179,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
     items = Enum.map_join(roster, "<br/><br/>\n", &entry_html/1)
 
     """
-    #{Text.section_title(dgettext("emails_booking", "Participants"))}
+    #{Text.section_title(dgettext("emails_host", "Participants"))}
     <mj-section padding="0 0 8px 0">
       <mj-column>
         <mj-text font-size="15px" line-height="1.6" padding="0 24px">
@@ -185,7 +187,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
         </mj-text>
       </mj-column>
     </mj-section>
-    #{Text.system_footer_note(dgettext("emails_booking", "The list is also attached as a CSV file for a spreadsheet."))}
+    #{Text.system_footer_note(dgettext("emails_host", "The list is also attached as a CSV file for a spreadsheet."))}
     """
   end
 
@@ -204,7 +206,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
         [
           entry.message &&
             Sanitise.sanitize_for_email(
-              dgettext("emails_booking", "Message: %{message}", message: entry.message)
+              dgettext("emails_host", "Message: %{message}", message: entry.message)
             )
         ]
 
@@ -215,7 +217,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
 
   defp guests_line(guests),
     do:
-      dgettext("emails_booking", "Guests: %{guests}",
+      dgettext("emails_host", "Guests: %{guests}",
         guests: Enum.map_join(guests, ", ", &guest_label/1)
       )
 
@@ -238,14 +240,14 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
 
     #{copy.lead}
 
-    #{dgettext("emails_booking", "MEETING DETAILS:")}
+    #{dgettext("emails_host", "MEETING DETAILS:")}
     #{TextBodyHelper.format_meeting_details(meeting_details, locale)}
 
     #{seats_line(details, roster)}
 
     #{entries}
 
-    #{dgettext("emails_booking", "Open in dashboard")}: #{details.dashboard_url}
+    #{dgettext("emails_host", "Open in dashboard")}: #{details.dashboard_url}
     """
   end
 
@@ -255,7 +257,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
         Enum.map(entry.answers, fn {label, value} -> "#{label}: #{value}" end) ++
         [
           entry.message &&
-            dgettext("emails_booking", "Message: %{message}", message: entry.message)
+            dgettext("emails_host", "Message: %{message}", message: entry.message)
         ]
 
     Enum.reject(lines, &blank?/1)

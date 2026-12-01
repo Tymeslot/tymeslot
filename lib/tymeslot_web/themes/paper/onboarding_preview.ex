@@ -11,6 +11,8 @@ defmodule TymeslotWeb.Themes.Paper.OnboardingPreview do
   slot grid lays them out.
   """
   use Phoenix.Component
+  # Rendered only in the host's onboarding wizard.
+  use TymeslotWeb.Gettext.Audience, :host
 
   import TymeslotWeb.OnboardingLive.PreviewParts,
     only: [book_button: 1, card_style: 1, color: 3, tint: 2]

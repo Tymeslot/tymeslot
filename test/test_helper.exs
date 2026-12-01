@@ -6,18 +6,6 @@ Application.put_env(:tymeslot, Tymeslot.Mailer, adapter: Swoosh.Adapters.Test)
 Mix.Task.run("ecto.create", ["--quiet"])
 Mix.Task.run("ecto.migrate", ["--quiet"])
 
-# E2E tests require the HTTP server to be running so the browser can connect.
-# Enable it before starting the app so the endpoint boots with server: true.
-if System.get_env("E2E") == "true" do
-  existing_endpoint_config = Application.get_env(:tymeslot, TymeslotWeb.Endpoint, [])
-
-  Application.put_env(
-    :tymeslot,
-    TymeslotWeb.Endpoint,
-    Keyword.put(existing_endpoint_config, :server, true)
-  )
-end
-
 # Start Ecto sandbox - ensure Repo is ready first
 {:ok, _result} = Application.ensure_all_started(:tymeslot)
 
@@ -64,41 +52,27 @@ exunit_config =
 
 ExUnit.configure(exunit_config)
 
-# Start Wallaby for E2E browser tests
+# Start the Playwright driver for E2E browser tests
 if System.get_env("E2E") == "true" do
-  Application.put_env(:wallaby, :base_url, TymeslotWeb.Endpoint.url())
+  Application.put_env(:phoenix_test, :base_url, TymeslotWeb.Endpoint.url())
 
   # The browser console goes to a file rather than stdout. LiveView turns its
   # own client-side debug logging on whenever the page is served from
-  # localhost, so every mount and every diff is echoed through Wallaby's
+  # localhost, so every mount and every diff would be echoed through the
   # logger, burying the ExUnit output (and the failure it is there to show)
-  # under thousands of "received diff - Object" lines. Severe JS errors do not
-  # go through this logger at all: they raise `Wallaby.JSError` and fail the
-  # test, so nothing diagnostic is lost by moving the stream off the terminal.
+  # under thousands of "received diff - Object" lines. JavaScript errors also
+  # fail the test that raised them (`TymeslotWeb.E2E.PageErrors`), so nothing
+  # diagnostic is lost by moving the stream off the terminal.
   console_log_path = Path.join(System.tmp_dir!(), "tymeslot-e2e-console.log")
-  Application.put_env(:wallaby, :js_logger, File.open!(console_log_path, [:write, :utf8]))
+  TymeslotWeb.E2E.ConsoleLog.open!(console_log_path)
   IO.puts("E2E browser console: #{console_log_path}")
 
-  # Chrome checks every submitted login against its list of breached
-  # passwords, and the factory's default password is a common one. When the
-  # check flags it, Chrome opens its own warning over the page, the page
-  # loses focus, and WebDriver clicks stop reaching the document for as long
-  # as the warning is up, surviving later `visit/2` calls. Any test that
-  # clicks after `log_in_via_browser/2` then fails at random, depending on
-  # whether the warning has opened yet. Turning the check off keeps the page
-  # focused.
-  chromedriver = Application.get_env(:wallaby, :chromedriver, [])
+  # The Playwright driver, and so the browser it launches, inherit this
+  # environment; see the file for why. A FONTCONFIG_FILE already set wins.
+  # Chromium on macOS does not read fontconfig, and is unaffected.
+  if System.get_env("FONTCONFIG_FILE") in [nil, ""] do
+    System.put_env("FONTCONFIG_FILE", Path.expand("support/e2e/fonts.conf", __DIR__))
+  end
 
-  capabilities =
-    chromedriver
-    |> Keyword.get_lazy(:capabilities, &Wallaby.Chrome.default_capabilities/0)
-    |> put_in([:chromeOptions, :prefs], %{"profile.password_manager_leak_detection" => false})
-
-  Application.put_env(
-    :wallaby,
-    :chromedriver,
-    Keyword.put(chromedriver, :capabilities, capabilities)
-  )
-
-  {:ok, _apps} = Application.ensure_all_started(:wallaby)
+  {:ok, _pid} = PhoenixTest.Playwright.Supervisor.start_link()
 end

@@ -1,0 +1,9 @@
+msgid ""
+msgstr ""
+"Language: \n"
+
+msgid "Book a slot"
+msgstr ""
+
+msgid "Hello %{name}"
+msgstr ""

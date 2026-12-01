@@ -41,11 +41,13 @@ jobs:
     env:
       MIX_ENV: test
       TEST_DB_POOL_SIZE: "10"
-      ELIXIR_VERSION: "1.20.4"
-      OTP_VERSION: "28.5.0.7"
+      ELIXIR_VERSION: "1.20.5"
+      OTP_VERSION: "28.5.0.9"
     steps:
-      - uses: actions/checkout@v5
-      - uses: erlef/setup-beam@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
           elixir-version: ${{ env.ELIXIR_VERSION }}
           otp-version: ${{ env.OTP_VERSION }}
@@ -58,7 +60,7 @@ jobs:
       # verify.yml's exactly: it is part of the cache version, so a different
       # list never matches. restore-keys takes the newest entry for this
       # lockfile whatever commit saved it.
-      - uses: actions/cache/restore@v5
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             deps
@@ -128,9 +130,7 @@ jobs:
             echo "::warning title=Cloudron package drift::packages/tymeslot-app on git.cloudron.io has drifted from Dockerfile.docker; see this step's log."
             exit 1
           }
-      # `:e2e` is deliberately absent. The 11 Wallaby features need a Chrome
-      # binary and a matching chromedriver, and no workflow in this repo
-      # installs either; config/test.exs also pins the browser to a developer's
-      # snap path with no environment override. Provisioning that is its own
-      # change — a job that cannot pass would only teach people to ignore this
-      # one.
+      # `:e2e` is absent: the browser suite has a workflow of its own,
+      # e2e.yml, which installs Playwright and its Chromium and runs
+      # `mix test.e2e` on its own nightly slot, so a red browser run does not
+      # hide the suites above.

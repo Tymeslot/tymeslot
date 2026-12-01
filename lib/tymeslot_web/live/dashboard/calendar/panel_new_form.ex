@@ -54,6 +54,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNewForm do
   attr :group_allowed, :boolean, default: false
   attr :venues, :list, default: []
   attr :reminder_picker, :map, default: nil, doc: "the meeting's `ReminderPickerState`"
+  attr :locales, :list, required: true, doc: "the languages a meeting's emails may be written in"
   attr :timezone, :string, default: "Etc/UTC"
   attr :has_accounts, :boolean, default: false, doc: "whether any calendar account is connected"
   attr :guest_error, :string, default: nil, doc: "why the last guest address was not added"
@@ -240,6 +241,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNewForm do
         values={@values}
         venues={@venues}
         reminder_picker={@reminder_picker}
+        locales={@locales}
         surface={@surface}
       />
       <PanelGroupEventFields.group_event_fields

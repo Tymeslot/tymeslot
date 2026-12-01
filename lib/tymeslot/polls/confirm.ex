@@ -207,7 +207,7 @@ defmodule Tymeslot.Polls.Confirm do
   # tz database has since dropped, falls back (the attendee's language, the
   # poll's zone) rather than abort the whole confirm.
   defp supported_locale(locale) do
-    if locale in Locales.supported_codes(), do: locale
+    if locale in Locales.supported_codes(:booking), do: locale
   end
 
   defp participant_timezone(%{timezone: timezone}, poll) do

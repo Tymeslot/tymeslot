@@ -26,10 +26,6 @@
   outline-offset: var(--space-3xs);
 }
 
-.slot-list__slot:hover {
-  transform: translateY(-1px);
-}
-
 @media (pointer: coarse) {
   .slot-list__slot {
     min-height: var(--min-touch-target);

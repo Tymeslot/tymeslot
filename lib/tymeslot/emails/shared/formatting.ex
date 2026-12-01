@@ -80,6 +80,7 @@ defmodule Tymeslot.Emails.Shared.Formatting do
   @doc """
   Formats a date into a short locale-aware format.
   English: "25 Nov" (day before month, as in British English),
+  Dutch: "25 nov." (as `LocaleFormat.format_short_date/2`),
   French, Italian, Portuguese and Spanish: "25/11", others: "25.11."
   """
   @spec format_date_short(Date.t() | DateTime.t() | NaiveDateTime.t(), String.t()) :: String.t()
@@ -88,6 +89,7 @@ defmodule Tymeslot.Emails.Shared.Formatting do
   def format_date_short(%Date{} = date, "it"), do: "#{date.day}/#{date.month}"
   def format_date_short(%Date{} = date, "pt"), do: "#{date.day}/#{date.month}"
   def format_date_short(%Date{} = date, "es"), do: "#{date.day}/#{date.month}"
+  def format_date_short(%Date{} = date, "nl"), do: LocaleFormat.format_short_date(date, "nl")
   def format_date_short(%Date{} = date, _locale), do: "#{date.day}.#{date.month}."
 
   def format_date_short(%DateTime{} = datetime, locale) do
@@ -216,7 +218,9 @@ defmodule Tymeslot.Emails.Shared.Formatting do
 
   def format_all_day(%Date{} = _first, %Date{} = last, locale) do
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
-      dgettext("emails", "All day, until %{date}", date: format_date(last, locale))
+      dgettext("emails", "All day, until %{until_date}",
+        until_date: last |> format_date(locale) |> LocaleFormat.with_article(:a, locale)
+      )
     end)
   end
 

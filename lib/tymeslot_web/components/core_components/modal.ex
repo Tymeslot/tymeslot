@@ -138,7 +138,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Modal do
               <button
                 type="button"
                 class="modal-close relative w-10 h-10 shrink-0 rounded-token-xl bg-tymeslot-50 text-tymeslot-400 hover:bg-red-50 hover:text-red-500 transition-all flex items-center justify-center"
-                aria-label={dgettext("common", "Close modal")}
+                aria-label={dgettext("dashboard_common", "Close modal")}
                 phx-click={@on_cancel}
               >
                 <Icons.icon name="hero-x-mark" class="w-6 h-6" />
@@ -275,7 +275,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Modal do
             disabled={@loading}
             phx-click={@on_cancel}
           >
-            {@cancel_label || dgettext("common", "Cancel")}
+            {@cancel_label || dgettext("dashboard_common", "Cancel")}
           </Buttons.action_button>
           <%= if @actions != [] do %>
             {render_slot(@actions)}
@@ -291,7 +291,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Modal do
               phx-click={@on_confirm}
               {@rest}
             >
-              {@confirm_label || dgettext("common", "Confirm")}
+              {@confirm_label || dgettext("dashboard_common", "Confirm")}
             </Buttons.loading_button>
           <% end %>
         </div>

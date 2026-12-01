@@ -17,6 +17,10 @@ defmodule Tymeslot.Security.FieldValidators.PhoneValidator do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Security.FieldValidators.FieldValidator
+
+  @behaviour FieldValidator
+
   # E.164 max (15) + a 2-digit buffer for "00"-prefixed / trunk-`0` variations.
   @max_digits 17
   @min_digits 4
@@ -27,6 +31,7 @@ defmodule Tymeslot.Security.FieldValidators.PhoneValidator do
   # and persisted. 40 chars comfortably fits any real formatted number.
   @max_length 40
 
+  @impl FieldValidator
   @spec validate(any(), keyword()) :: :ok | {:error, String.t()}
   def validate(value, opts \\ [])
 

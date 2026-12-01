@@ -109,7 +109,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.UsernameChangeModal do
             phx-click="cancel_username_change"
             phx-target={@myself}
           >
-            {dgettext("common", "Cancel")}
+            {dgettext("dashboard_common", "Cancel")}
           </.action_button>
           <.action_button
             class="flex-1"

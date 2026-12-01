@@ -5,6 +5,7 @@ defmodule TymeslotWeb.GuestRsvpHTML do
 
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias TymeslotWeb.Components.Shared.TokenPage
   alias TymeslotWeb.Helpers.MeetingTimeFormat

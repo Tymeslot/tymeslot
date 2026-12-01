@@ -85,7 +85,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.HostMoveModal do
         <:footer>
           <div class="flex justify-end gap-3">
             <.action_button variant={:secondary} phx-click={JS.push("close", target: @myself)}>
-              {dgettext("common", "Cancel")}
+              {dgettext("dashboard_common", "Cancel")}
             </.action_button>
             <.action_button type="submit" form={"#{@id}-form"} data-testid="host-move-submit">
               {dgettext("dashboard_bookings", "Move meeting")}

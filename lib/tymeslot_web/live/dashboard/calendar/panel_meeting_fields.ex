@@ -4,8 +4,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
   Tymeslot meeting" box, offered once the draft has a guest, and while it
   is ticked whether the first guest is the meeting's main participant, the
   guest's name (with one), the meeting's place, the language of every
-  email about the meeting and its reminder emails, chosen with the reminder
-  picker the meeting type form uses (`PanelMeetingReminders`), its common
+  email about the meeting (one the organiser's booking page is offered in,
+  so the meeting's own pages show in it too) and its reminder emails,
+  chosen with the reminder picker the meeting type form uses
+  (`PanelMeetingReminders`), its common
   lead times a click away. Drawn inside the form `PanelNewForm`
   draws, so a change reaches `panel:draft_change` like any other field.
   Each box and the toggle sit in a 44px row below 640px, where the panel is
@@ -27,6 +29,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
   attr :values, :map, required: true, doc: "the typed values (`panel.form`)"
   attr :venues, :list, default: [], doc: "the organiser's saved locations"
   attr :reminder_picker, :map, default: nil, doc: "the panel's `ReminderPickerState`"
+
+  attr :locales, :list,
+    required: true,
+    doc: "the codes the organiser's booking page is offered in (`Languages.offered/1`)"
+
   attr :surface, :any, required: true
 
   # The lead times a click away: the ones the panel offered before any
@@ -43,7 +50,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
       assign(assigns,
         on: PanelMeeting.on?(assigns.values),
         reminder_picker: assigns.reminder_picker || PanelMeetingReminders.new(),
-        reminder_presets: @reminder_presets
+        reminder_presets: @reminder_presets,
+        locale_options: locale_options(assigns.locales)
       )
 
     ~H"""
@@ -137,7 +145,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
             name="locale"
             value={@values["locale"]}
             label={dgettext("dashboard_calendar_events", "Language of the invitation")}
-            options={Enum.map(Locales.supported(), &{&1.name, &1.code})}
+            options={@locale_options}
           />
           <p class="mt-1 text-token-xs text-tymeslot-500">
             {dgettext(
@@ -176,6 +184,15 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
       </div>
     </section>
     """
+  end
+
+  # In the order of `Locales.supported(:booking)`. A value among none of
+  # them (a language the organiser has stopped offering) selects nothing, so
+  # the browser shows the first, which is what the form then sends.
+  defp locale_options(offered) do
+    for %{code: code, name: name} <- Locales.supported(:booking),
+        code in offered,
+        do: {name, code}
   end
 
   # Grouped as `options_for_select/2` takes them; the saved locations are

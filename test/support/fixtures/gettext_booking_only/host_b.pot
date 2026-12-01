@@ -1,0 +1,9 @@
+msgid ""
+msgstr ""
+"Language: \n"
+
+msgid "Dashboard"
+msgstr ""
+
+msgid "Invite %{name}"
+msgstr ""

@@ -118,14 +118,15 @@ defmodule Tymeslot.Auth.UserSchema do
   @doc """
   Changeset for the user's interface language preference. An empty string or
   `nil` clears the preference (fall back to browser/session detection); any
-  other value must be a supported locale code.
+  other value must be an admin locale code: a booking-only locale is never an
+  interface language.
   """
   @spec locale_changeset(t(), map()) :: Ecto.Changeset.t()
   def locale_changeset(user, attrs) do
     user
     |> cast(attrs, [:locale])
     |> update_change(:locale, fn locale -> if locale in ["", nil], do: nil, else: locale end)
-    |> validate_inclusion(:locale, Locales.supported_codes(),
+    |> validate_inclusion(:locale, Locales.supported_codes(:admin),
       message: dgettext_noop("errors", "is not a supported locale")
     )
   end

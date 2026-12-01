@@ -14,12 +14,13 @@ defmodule Tymeslot.Emails.Templates.PollCancelled do
   alias Tymeslot.Polls.{PollParticipantSchema, PollSchema}
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @intent :cancelled
 
   @spec render(PollSchema.t(), PollParticipantSchema.t()) :: Swoosh.Email.t()
   def render(%PollSchema{} = poll, %PollParticipantSchema{} = participant) do
-    locale = Locales.acceptable(participant.locale) || Locales.booking_default_locale()
+    locale = Locales.acceptable(participant.locale, :booking) || Locales.booking_default_locale()
     host_name = PollHost.display_name(poll)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->

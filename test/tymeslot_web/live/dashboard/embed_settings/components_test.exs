@@ -5,6 +5,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.ComponentsTest do
   @moduletag :security
 
   import Phoenix.LiveViewTest
+  alias Tymeslot.Profiles.ProfileSchema
   alias TymeslotWeb.Live.Dashboard.EmbedSettings.LivePreview
   alias TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid
   alias TymeslotWeb.Live.Dashboard.EmbedSettings.SecuritySection
@@ -14,6 +15,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.ComponentsTest do
       username: "testuser",
       base_url: "https://tymeslot.com",
       booking_url: "https://tymeslot.com/testuser",
+      offered_locales: ["en", "de"],
       myself: "myself"
     }
 
@@ -109,6 +111,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.ComponentsTest do
         base_url: "https://tymeslot.com",
         preview_token: "a-signed-owner-preview-token",
         embed_script_url: "/embed.js",
+        profile: nil,
         is_ready: false,
         error_reason: :no_calendar,
         myself: "myself"
@@ -127,6 +130,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.ComponentsTest do
         base_url: "https://tymeslot.com",
         preview_token: "a-signed-owner-preview-token",
         embed_script_url: "/embed.js",
+        profile: nil,
         is_ready: true,
         error_reason: nil,
         myself: "myself"
@@ -155,6 +159,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.ComponentsTest do
         preview_token: "a-signed-owner-preview-token",
         embed_script_url: "/embed.js",
         embed_locale: "fr",
+        profile: nil,
         is_ready: true,
         error_reason: nil,
         myself: "myself"
@@ -166,6 +171,26 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.ComponentsTest do
       assert html =~ ~s(data-popup-label="Réserver une réunion")
       assert html =~ ~s(data-link-hint="Nur Vorschau: Dieser Link öffnet sich im Testmodus)
       assert html =~ ~s(data-iframe-title="Buchungsvorschau")
+    end
+
+    test "labels an Auto snippet in a language the organiser's page is offered in" do
+      assigns = %{
+        selected_embed_type: "popup",
+        username: "testuser",
+        base_url: "https://tymeslot.com",
+        preview_token: "a-signed-owner-preview-token",
+        embed_script_url: "/embed.js",
+        embed_locale: "",
+        profile: %ProfileSchema{offer_all_locales: false, content_locale: "de"},
+        is_ready: true,
+        error_reason: nil,
+        myself: "myself"
+      }
+
+      html = render_component(&LivePreview.live_preview/1, assigns)
+
+      assert html =~ ~s(data-popup-label="Termin buchen")
+      assert html =~ ~s(data-link-label="Termin vereinbaren")
     end
   end
 end

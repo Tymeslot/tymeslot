@@ -9,11 +9,11 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
   panel makes a Tymeslot meeting with a guest.
 
   Only a browser runs the hook's pointer handling, the toast's Undo button
-  and the preview's buttons together. Drags are synthetic pointer events
-  (pointerType "mouse"), dispatched where a mouse would press; the canvas's
-  pointer capture is replaced with a no-op for them, since a synthetic
-  pointer cannot be captured. Calendar writes are stubbed at the provider
-  boundary (`Tymeslot.CalendarMock`).
+  and the preview's buttons together. Drags are Playwright's mouse: it
+  presses where a hand would, moves and releases, and the browser fires the
+  pointer events and captures the pointer on the canvas as it would for a
+  person. Calendar writes are stubbed at the provider boundary
+  (`Tymeslot.CalendarMock`).
   """
 
   use TymeslotWeb.BrowserCase, async: false
@@ -33,17 +33,6 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
   alias Tymeslot.TestMocks
 
   require Ecto.Query, as: Query
-
-  @pointer """
-  const canvas = document.getElementById('calendar-canvas');
-  canvas.setPointerCapture = () => {};
-  canvas.releasePointerCapture = () => {};
-  const send = (target, type, x, y, buttons) =>
-    target.dispatchEvent(new PointerEvent(type, {
-      bubbles: true, cancelable: true, composed: true, pointerId: 1,
-      pointerType: 'mouse', isPrimary: true, button: 0, buttons, clientX: x, clientY: y
-    }));
-  """
 
   setup do
     TestMocks.stub_no_calendar_events()
@@ -67,9 +56,9 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
   # browser and in the test), tour already seen, with one writable Google
   # calendar. Profile creation gave them a Monday to Friday schedule and the
   # default meeting types.
-  defp organiser(session) do
-    {session, user} =
-      log_in_via_browser(session, %{dashboard_tour_seen_at: DateTime.utc_now(:second)})
+  defp organiser(conn) do
+    {conn, user} =
+      log_in_via_browser(conn, %{dashboard_tour_seen_at: DateTime.utc_now(:second)})
 
     {:ok, profile} = Profiles.get_or_create_profile(user.id)
     {:ok, _profile} = Profiles.update_timezone(profile, "Etc/UTC")
@@ -84,7 +73,7 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
         calendar_list: [%{"id" => "work", "name" => "Work", "selected" => true}]
       )
 
-    {session, user, integration}
+    {conn, user, integration}
   end
 
   defp timed(integration, title, %DateTime{} = start_at, minutes) do
@@ -108,84 +97,89 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
     Date.add(base, iso_weekday - Date.day_of_week(base))
   end
 
-  defp open_calendar(session, query) do
-    session
+  defp open_calendar(conn, query) do
+    conn
     |> resize_window(1280, 800)
     |> visit("/dashboard/calendar#{query}")
     |> wait_for_live()
-    |> assert_has(css("#calendar-canvas[aria-busy='false']"))
+    |> assert_has("#calendar-canvas[aria-busy='false']")
   end
 
   # Presses on the empty middle of the day's column, a third of the way down
   # the visible grid, and drags 80px down.
-  defp drag_to_create(session, iso) do
-    execute_script(
-      session,
-      @pointer <>
+  defp drag_to_create(conn, iso) do
+    [x, y] =
+      evaluate_script(
+        conn,
         """
-        const column = document.querySelector(`.cal-col[data-day="${arguments[0]}"]`);
+        const canvas = document.getElementById('calendar-canvas');
+        const column = canvas.querySelector(`.cal-col[data-day="${arguments[0]}"]`);
         if (!column) throw new Error('no column for ' + arguments[0]);
         const scroller = canvas.querySelector('[data-scroll]').getBoundingClientRect();
         const top = canvas.querySelector('.cal-top')?.getBoundingClientRect().bottom ?? scroller.top;
         const rect = column.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = Math.round(top + (scroller.bottom - top) / 3);
-        send(column, 'pointerdown', x, y, 1);
-        send(column, 'pointermove', x, y + 20, 1);
-        send(column, 'pointermove', x, y + 80, 1);
-        send(column, 'pointerup', x, y + 80, 0);
+        return [rect.left + rect.width / 2, Math.round(top + (scroller.bottom - top) / 3)];
         """,
-      [iso]
-    )
+        [iso]
+      )
+
+    conn
+    |> mouse_move({x, y})
+    |> mouse_down()
+    |> mouse_move({x, y + 20})
+    |> mouse_move({x, y + 80}, steps: 3)
+    |> mouse_up()
   end
 
   # Presses on the middle of the event's block and drops it at the same
-  # height in the other day's column.
-  defp drag_event(session, title, from, to) do
-    execute_script(
-      session,
-      @pointer <>
+  # height in the other day's column. The block is scrolled into view and
+  # measured once the scroll has settled.
+  defp drag_event(conn, title, from, to) do
+    [x0, x1, y] =
+      evaluate_script(
+        conn,
         """
         const [title, from, to] = arguments;
         const block = [...document.querySelectorAll(`.cal-col[data-day="${from}"] .cal-ev[data-editable]`)]
           .find((b) => b.textContent.includes(title));
         if (!block) throw new Error(`no movable "${title}" on ${from}`);
         block.scrollIntoView({ block: 'center' });
-        const r = block.getBoundingClientRect();
-        const target = document.querySelector(`.cal-col[data-day="${to}"]`).getBoundingClientRect();
-        const y = r.top + r.height / 2;
-        const x0 = r.left + r.width / 2;
-        const x1 = target.left + target.width / 2;
-        send(block, 'pointerdown', x0, y, 1);
-        send(block, 'pointermove', x0 + 10, y, 1);
-        send(block, 'pointermove', x1, y, 1);
-        send(block, 'pointerup', x1, y, 0);
+        return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+          const r = block.getBoundingClientRect();
+          const target = document.querySelector(`.cal-col[data-day="${to}"]`).getBoundingClientRect();
+          resolve([r.left + r.width / 2, target.left + target.width / 2, r.top + r.height / 2]);
+        })));
         """,
-      [title, from, to]
-    )
+        [title, from, to]
+      )
+
+    conn
+    |> mouse_move({x0, y})
+    |> mouse_down()
+    |> mouse_move({x0 + 10, y})
+    |> mouse_move({x1, y}, steps: 4)
+    |> mouse_up()
   end
 
-  feature "a drag over an empty slot opens quick create, and Save adds the event", %{
-    session: session
-  } do
-    {session, _user, _integration} = organiser(session)
+  test "a drag over an empty slot opens quick create, and Save adds the event", %{conn: conn} do
+    {conn, _user, _integration} = organiser(conn)
     iso = Date.to_iso8601(ahead(2))
 
-    session
+    conn
     |> open_calendar("?view=day&date=#{iso}")
-    |> refute_has(css("#calendar-quick-create"))
+    |> refute_has("#calendar-quick-create")
     |> drag_to_create(iso)
-    |> assert_has(css("#calendar-quick-create"))
-    |> fill_in(css("#calendar-qc-field"), with: "Planning session")
-    |> click(css("#calendar-quick-create [data-qc-save]"))
-    |> assert_has(css("#calendar-toast", text: "Added"))
-    |> assert_has(css(".cal-col[data-day='#{iso}'] .cal-ev", text: "Planning session"))
+    |> assert_has("#calendar-quick-create")
+    |> fill_field("#calendar-qc-field", "Planning session")
+    |> click("#calendar-quick-create [data-qc-save]")
+    |> assert_has("#calendar-toast", text: "Added")
+    |> assert_has(".cal-col[data-day='#{iso}'] .cal-ev", text: "Planning session")
 
     assert_receive {:created, %{summary: "Planning session"}}, 5_000
   end
 
-  feature "a drag to the next day moves the event, and Undo puts it back", %{session: session} do
-    {session, _user, integration} = organiser(session)
+  test "a drag to the next day moves the event, and Undo puts it back", %{conn: conn} do
+    {conn, _user, integration} = organiser(conn)
     tuesday = ahead(2)
     wednesday = Date.add(tuesday, 1)
     tue = Date.to_iso8601(tuesday)
@@ -196,13 +190,13 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
 
     uid = row.uid
 
-    session =
-      session
+    conn =
+      conn
       |> open_calendar("?view=week&date=#{tue}")
-      |> assert_has(css(".cal-col[data-day='#{tue}'] .cal-ev", text: "Roadmap review"))
+      |> assert_has(".cal-col[data-day='#{tue}'] .cal-ev", text: "Roadmap review")
       |> drag_event("Roadmap review", tue, wed)
-      |> assert_has(css("#calendar-toast", text: "Moved to"))
-      |> assert_has(css(".cal-col[data-day='#{wed}'] .cal-ev", text: "Roadmap review"))
+      |> assert_has("#calendar-toast", text: "Moved to")
+      |> assert_has(".cal-col[data-day='#{wed}'] .cal-ev", text: "Roadmap review")
 
     assert_receive {:updated, ^uid}, 5_000
 
@@ -210,11 +204,11 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
       timeout: 5_000
     )
 
-    session
-    |> click(css("#calendar-undo"))
-    |> assert_has(css("#calendar-toast", text: "Moved back to"))
-    |> assert_has(css(".cal-col[data-day='#{tue}'] .cal-ev", text: "Roadmap review"))
-    |> assert_has(css(".cal-col[data-day='#{wed}'] .cal-ev", text: "Roadmap review", count: 0))
+    conn
+    |> click("#calendar-undo")
+    |> assert_has("#calendar-toast", text: "Moved back to")
+    |> assert_has(".cal-col[data-day='#{tue}'] .cal-ev", text: "Roadmap review")
+    |> refute_has(".cal-col[data-day='#{wed}'] .cal-ev", text: "Roadmap review")
 
     assert_receive {:updated, ^uid}, 5_000
 
@@ -223,30 +217,29 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
     )
   end
 
-  feature "the side panel renames an event", %{session: session} do
-    {session, _user, integration} = organiser(session)
+  test "the side panel renames an event", %{conn: conn} do
+    {conn, _user, integration} = organiser(conn)
     day = ahead(2)
     iso = Date.to_iso8601(day)
     row = timed(integration, "Original title", DateTime.new!(day, ~T[11:00:00], "Etc/UTC"), 60)
     uid = row.uid
 
-    session
+    conn
     |> open_calendar("?view=day&date=#{iso}")
-    |> click(css(".cal-col .cal-ev", text: "Original title"))
-    |> assert_has(css("#calendar-preview", text: "Original title"))
-    |> click(css("#calendar-preview-edit"))
-    |> assert_has(css("#calendar-panel"))
-    |> clear(css("#calendar-panel-title"))
-    |> fill_in(css("#calendar-panel-title"), with: "Renamed in browser")
-    |> send_keys([:enter])
-    |> assert_has(css(".cal-col .cal-ev", text: "Renamed in browser"))
+    |> click(".cal-col .cal-ev", "Original title")
+    |> assert_has("#calendar-preview", text: "Original title")
+    |> click("#calendar-preview-edit")
+    |> assert_has("#calendar-panel")
+    |> fill_field("#calendar-panel-title", "Renamed in browser", blur: false)
+    |> press_key("Enter")
+    |> assert_has(".cal-col .cal-ev", text: "Renamed in browser")
 
     assert_receive {:updated, ^uid}, 5_000
     eventually(fn -> assert Repo.reload!(row).summary == "Renamed in browser" end, timeout: 5_000)
   end
 
-  feature "a click on an all-day bar opens its preview and no +N list", %{session: session} do
-    {session, _user, integration} = organiser(session)
+  test "a click on an all-day bar opens its preview and no +N list", %{conn: conn} do
+    {conn, _user, integration} = organiser(conn)
     day = ahead(3)
     next = Date.add(day, 1)
 
@@ -263,37 +256,37 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
       sync_state: "synced"
     )
 
-    session
+    conn
     |> open_calendar("?view=week&date=#{Date.to_iso8601(day)}")
-    |> click(css(".cal-allday .cal-adbar", text: "Company holiday"))
-    |> assert_has(css("#calendar-preview", text: "Company holiday"))
-    |> refute_has(css(".cal-list"))
+    |> click(".cal-allday .cal-adbar", "Company holiday")
+    |> assert_has("#calendar-preview", text: "Company holiday")
+    |> refute_has(".cal-list")
   end
 
-  feature "quick create opens a closed Saturday for booking, and Undo closes it again", %{
-    session: session
+  test "quick create opens a closed Saturday for booking, and Undo closes it again", %{
+    conn: conn
   } do
-    {session, _user, _integration} = organiser(session)
+    {conn, _user, _integration} = organiser(conn)
     iso = Date.to_iso8601(ahead(6))
 
-    session
+    conn
     |> open_calendar("?view=day&date=#{iso}")
-    |> refute_has(css(".cal-col[data-day='#{iso}'] .cal-bookable"))
+    |> refute_has(".cal-col[data-day='#{iso}'] .cal-bookable")
     |> drag_to_create(iso)
-    |> assert_has(css("#calendar-quick-create"))
-    |> click(css("#calendar-quick-create [data-qc-kind='open']"))
-    |> assert_has(css("#calendar-quick-create [data-qc-kind='open'][aria-pressed='true']"))
-    |> click(css("#calendar-quick-create [data-qc-repeat='once']"))
-    |> click(css("#calendar-quick-create [data-qc-save]"))
-    |> assert_has(css("#calendar-toast", text: "Open for "))
-    |> assert_has(css(".cal-col[data-day='#{iso}'] .cal-bookable", minimum: 1))
-    |> click(css("#calendar-undo"))
-    |> assert_has(css("#calendar-toast", text: "put back."))
-    |> assert_has(css(".cal-col[data-day='#{iso}'] .cal-bookable", count: 0))
+    |> assert_has("#calendar-quick-create")
+    |> click("#calendar-quick-create [data-qc-kind='open']")
+    |> assert_has("#calendar-quick-create [data-qc-kind='open'][aria-pressed='true']")
+    |> click("#calendar-quick-create [data-qc-repeat='once']")
+    |> click("#calendar-quick-create [data-qc-save]")
+    |> assert_has("#calendar-toast", text: "Open for ")
+    |> assert_has(".cal-col[data-day='#{iso}'] .cal-bookable")
+    |> click("#calendar-undo")
+    |> assert_has("#calendar-toast", text: "put back.")
+    |> refute_has(".cal-col[data-day='#{iso}'] .cal-bookable")
   end
 
-  feature "a booking request opens to Accept, which confirms it", %{session: session} do
-    {session, user, _integration} = organiser(session)
+  test "a booking request opens to Accept, which confirms it", %{conn: conn} do
+    {conn, user, _integration} = organiser(conn)
 
     consultation =
       insert(:meeting_type,
@@ -317,7 +310,7 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
         meeting_type: "Consultation",
         meeting_type_id: consultation.id,
         duration: 30,
-        status: "awaiting_approval",
+        status: :awaiting_approval,
         attendee_name: "Anna Kowalski",
         attendee_email: "anna@example.com",
         title: "Consultation with Anna Kowalski",
@@ -328,39 +321,39 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
         approval_deadline_at: DateTime.add(start, -1, :hour)
       )
 
-    session
+    conn
     |> open_calendar("?view=day&date=#{Date.to_iso8601(tomorrow)}")
-    |> click(css(".cal-col .cal-ev", text: "Anna Kowalski"))
-    |> assert_has(css("#calendar-preview-accept"))
-    |> assert_has(css("#calendar-preview-decline"))
-    |> click(css("#calendar-preview-accept"))
-    |> assert_has(css("#app-flash-group", text: "Booking confirmed. The invitee has been told."))
-    |> assert_has(css("#calendar-preview-cancel"))
-    |> assert_has(css("#calendar-preview-accept", count: 0))
+    |> click(".cal-col .cal-ev", "Anna Kowalski")
+    |> assert_has("#calendar-preview-accept")
+    |> assert_has("#calendar-preview-decline")
+    |> click("#calendar-preview-accept")
+    |> assert_has("#app-flash-group", text: "Booking confirmed. The invitee has been told.")
+    |> assert_has("#calendar-preview-cancel")
+    |> refute_has("#calendar-preview-accept")
 
-    eventually(fn -> assert Repo.get!(MeetingSchema, held.id).status == "confirmed" end,
+    eventually(fn -> assert Repo.get!(MeetingSchema, held.id).status == :confirmed end,
       timeout: 5_000
     )
   end
 
-  feature "the side panel makes a Tymeslot meeting with a guest", %{session: session} do
-    {session, user, _integration} = organiser(session)
+  test "the side panel makes a Tymeslot meeting with a guest", %{conn: conn} do
+    {conn, user, _integration} = organiser(conn)
     iso = Date.to_iso8601(ahead(2))
 
-    session
+    conn
     |> open_calendar("?view=day&date=#{iso}")
     |> drag_to_create(iso)
-    |> assert_has(css("#calendar-quick-create"))
-    |> click(css("#calendar-quick-create [data-qc-more]"))
-    |> assert_has(css("#calendar-panel-new-form"))
-    |> fill_in(css("#calendar-panel-new-title"), with: "Kick-off")
-    |> fill_in(css("[id^='calendar-panel-guest-email-']"), with: "guest@example.com")
-    |> click(css("#calendar-panel-guest-add"))
-    |> click(css("#calendar-panel-meeting-toggle"))
-    |> fill_in(css("#calendar-panel-meeting-guest-name"), with: "Ada Lovelace")
-    |> click(css("#calendar-panel-create"))
-    |> assert_has(css("#app-flash-group", text: "Meeting created and invitation sent"))
-    |> assert_has(css(".cal-col[data-day='#{iso}'] .cal-ev:not(.is-draft)", text: "Kick-off"))
+    |> assert_has("#calendar-quick-create")
+    |> click("#calendar-quick-create [data-qc-more]")
+    |> assert_has("#calendar-panel-new-form")
+    |> fill_field("#calendar-panel-new-title", "Kick-off")
+    |> fill_field("[id^='calendar-panel-guest-email-']", "guest@example.com")
+    |> click("#calendar-panel-guest-add")
+    |> click("#calendar-panel-meeting-toggle")
+    |> fill_field("#calendar-panel-meeting-guest-name", "Ada Lovelace")
+    |> click("#calendar-panel-create")
+    |> assert_has("#app-flash-group", text: "Meeting created and invitation sent")
+    |> assert_has(".cal-col[data-day='#{iso}'] .cal-ev:not(.is-draft)", text: "Kick-off")
 
     eventually(
       fn ->

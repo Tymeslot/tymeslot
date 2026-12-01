@@ -46,6 +46,8 @@ msgstr "%{day}. %{month} %{year}"
 
 An invented placeholder is a runtime crash in that locale; a dropped one silently loses the value it carried. `GettextCompletenessTest` rejects both.
 
+**A date placeholder named for its preposition carries the Italian article.** `%{on_date}`, `%{for_date}`, `%{by_deadline}`, `%{until_date}`, `%{from_date}`, `%{to_date}`, `%{before_date}`, `%{on_datetime}` and the like hold the bare date in every language but Italian, so translate the preposition as usual: `msgid "Renews on %{on_date}"` → `msgstr "Verlängert sich am %{on_date}"`. In Italian the code adds the article, merged with the preposition the msgid's English implies, because only the day decides between "il 9 ottobre" and "l'8 ottobre"; the Italian msgstr writes neither (`"Si rinnova %{on_date}"`). The value starts lowercase, so in Italian it may lead a sentence only where the code capitalises the result (`"From %{from_date}"`, `"%{from_date} onwards"`, `"On %{on_date}."`). The Italian glossary lists which article each placeholder receives.
+
 **Never interpolate with `#{}`.** Elixir interpolates before extraction, so the string
 becomes a unique literal on every call and can never be translated. Always `%{variable}`.
 
@@ -178,6 +180,22 @@ The comment above `config :tymeslot, :locales` lists everything else a new local
 per-locale formatting code, and any application built on this repository that keeps its own
 translated content and reads the same list. Use a bare language code (`pt`, not `pt_BR`);
 region tags never reach the locale resolver.
+
+## Adding a booking-only locale
+
+A booking-only locale is offered to guests and nowhere else: on the public booking pages, the guest's own token pages (booking verification, guest replies, seat links) and in guest-facing email, but never as a dashboard, account, admin or onboarding language. It is listed under `booking_only:` in `config :tymeslot, :locales`, never under `supported:` as well, and cannot be the `default:` or the instance's interface default; it can be the booking default. Dutch (`nl`) is one.
+
+Such a locale translates exactly the guest domains, `TymeslotWeb.Gettext.Audience.guest_domains/0`, completely. Its other catalogues exist, since `mix gettext.extract --merge` creates one for every domain, but stay empty: those strings fall back to English, which no guest sees. `TymeslotWeb.GettextCompletenessTest` checks a booking-only locale against the guest domains only (its `booking_only_domains:` option), with every other gate (structure, fuzzy entries, placeholders, plural forms) as for any locale.
+
+Which strings a guest can reach is proven, not assumed. Every module a guest's request enters declares its audience:
+
+```elixir
+use TymeslotWeb.Gettext.Audience, :guest
+use TymeslotWeb.Gettext.Audience, [:guest, host_functions: [story: 0]]
+use TymeslotWeb.Gettext.Audience, :host
+```
+
+`:guest` marks a module that renders for a guest (a booking page, a theme component, an attendee email); `host_functions:` exempts the functions of such a module that only the host ever sees. `:host` marks a module whose strings never reach a guest, typically because it renders in the host's language; the analysis stops there. `test/tymeslot_web/gettext/guest_boundary_test.exs` walks the call graph of the compiled modules from every `:guest` module and fails on any string it can reach in a domain outside the guest domains. A string that fails it moves to a guest domain (with every locale's translation carried across), or the module that holds it is declared `:host` if no guest can in fact see it.
 
 ## Locale resolution
 

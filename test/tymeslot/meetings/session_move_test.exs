@@ -19,12 +19,18 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
   alias Tymeslot.Bookings.Policy
   alias Tymeslot.Emails.Templates.AppointmentRescheduled
   alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Meetings.EmailVerification
+  alias Tymeslot.Meetings.EmailVerificationJobs
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.PlannedSessions
+  alias Tymeslot.Meetings.SeatHolds
+  alias Tymeslot.Meetings.Workers.EmailVerificationExpiryWorker
   alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Repo
+  alias Tymeslot.StripeFixtures
+  alias Tymeslot.StripeStub
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
@@ -93,6 +99,82 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
     )
 
     assert_enqueued(worker: EmailWorker, args: seat_job_args(ctx.session, ada))
+  end
+
+  # A booker paying for a seat picked the old time, so their hold is not
+  # carried to the new one; a hold already settled is left as it was.
+  test "releases the open seat holds and expires their checkouts", ctx do
+    held = insert(:seat_hold, meeting: ctx.session, email: "paying@example.com")
+    session_id = "cs_open_#{held.id}"
+
+    insert(:booking_payment,
+      meeting_id: ctx.session.id,
+      seat_hold_id: held.id,
+      seat_payment: true,
+      seats: 1,
+      host_user_id: ctx.user.id,
+      stripe_account_id: "acct_MOVED",
+      stripe_checkout_session_id: session_id
+    )
+
+    settled =
+      insert(:seat_hold,
+        meeting: ctx.session,
+        email: "gone@example.com",
+        status: :released,
+        released_reason: :expired
+      )
+
+    Phoenix.PubSub.subscribe(Tymeslot.PubSub, SeatHolds.topic(held.id))
+
+    StripeStub.expect(
+      :expire_checkout_session,
+      StripeFixtures.object("checkout_session_expired", %{"id" => session_id})
+    )
+
+    assert {:ok, _moved} =
+             PlannedSessions.move(ctx.session, ctx.user.id, at(12, ~T[09:30:00]), nil)
+
+    assert %{status: :released, released_reason: :session_moved} = SeatHolds.get(held.id)
+    assert SeatHolds.get(held.id).start_time == ctx.session.start_time
+    assert SeatHolds.seats_held(ctx.session.id) == 0
+    assert_receive :expired
+
+    assert [%{path: path, headers: headers}] = StripeStub.requests(:expire_checkout_session)
+    assert path =~ session_id
+    assert headers["stripe-account"] == "acct_MOVED"
+
+    assert %{released_reason: :expired} = SeatHolds.get(settled.id)
+  end
+
+  test "a refused move keeps the open seat holds", ctx do
+    held = insert(:seat_hold, meeting: ctx.session, email: "paying@example.com")
+
+    assert {:error, :start_in_past} =
+             PlannedSessions.move(ctx.session, ctx.user.id, at(-1, ~T[09:00:00]), nil)
+
+    assert SeatHolds.get(held.id).status == :held
+  end
+
+  test "releases a seat awaiting verification silently, with its expiry job", ctx do
+    held =
+      insert(:participant,
+        meeting: ctx.session,
+        email: "held@example.com",
+        verification_deadline_at: DateTime.add(DateTime.utc_now(:second), 30, :minute)
+      )
+
+    :ok = EmailVerificationJobs.schedule_seat_expiry(held)
+    expiry = [worker: EmailVerificationExpiryWorker, args: %{"participant_id" => held.id}]
+    assert_enqueued(expiry)
+
+    {:ok, _moved} = PlannedSessions.move(ctx.session, ctx.user.id, at(12, ~T[09:30:00]), nil)
+
+    released = Repo.reload!(held)
+    assert %DateTime{} = released.cancelled_at
+    refute_enqueued(expiry)
+    refute_enqueued(worker: EmailWorker, args: seat_job_args(ctx.session, held))
+    assert {:error, :expired} = EmailVerification.verify_seat(released)
   end
 
   test "asks the guests to answer for the new time, but a decline stands", ctx do

@@ -42,6 +42,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentRescheduled do
   }
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   # A reschedule asks for attention: the time both sides had is no longer the
   # time that stands.

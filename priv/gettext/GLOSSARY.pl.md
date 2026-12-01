@@ -125,6 +125,7 @@ fragment: read how the code uses it.
 | payment | płatność |
 | payout | wypłata |
 | refund | zwrot |
+| card network (Visa, Mastercard: who holds a disputed payment's money) | organizacja kartowa |
 | price | cena |
 | invoice | faktura |
 | subscription | subskrypcja |

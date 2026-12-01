@@ -66,7 +66,18 @@ curl -o .env https://raw.githubusercontent.com/Tymeslot/tymeslot/main/.env.examp
 docker compose up -d
 ```
 
-The embedded PostgreSQL listens only on `localhost` inside the container and is never exposed, so its password is an internal detail — if you omit `POSTGRES_PASSWORD` it defaults to `tymeslot`, which is fine for the embedded database. Set a strong `POSTGRES_PASSWORD` when you point Tymeslot at an [external database](#using-an-external-database).
+The embedded PostgreSQL listens only on `localhost` inside the container and is never exposed, so you can leave `POSTGRES_PASSWORD` unset: the container then generates a random password on first start and keeps it in `/app/data/.postgres_password`. The cluster requires that password for every TCP connection, and socket connections only for the matching OS user, so `docker exec tymeslot su - postgres -c "psql tymeslot"` is how you open a database shell. An install that predates this (it trusted every local connection and used the fixed default `tymeslot`) is moved over on its next start. Set `POSTGRES_PASSWORD` yourself when you point Tymeslot at an [external database](#using-an-external-database).
+
+**Container hardening.** The Compose files run the container with a read-only root filesystem, every Linux capability dropped except the five the entrypoint needs to prepare the volumes before it switches to unprivileged users, and `no-new-privileges`. To get the same with `docker run`, add these flags to the command above:
+
+```bash
+  --read-only --tmpfs /tmp --tmpfs /run/postgresql \
+  --security-opt no-new-privileges:true \
+  --cap-drop ALL \
+  --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID \
+```
+
+With the slim image, which runs no database of its own, `--tmpfs /run/postgresql` can be left out.
 
 > **Keep `tymeslot_pg:/var/lib/postgresql/data` as a named volume.** Swapping it for a host path (e.g. `./pgdata:/var/lib/postgresql/data`) can break first-run initialization on Docker Desktop, rootless Docker, userns-remap, or SELinux-enforcing hosts because the mount arrives with ownership the container can't change. If you need the database on a specific host path, use an [external PostgreSQL](#using-an-external-database) instead.
 
@@ -153,7 +164,7 @@ curl -o .env https://raw.githubusercontent.com/Tymeslot/tymeslot/main/.env.examp
 
 # Generate required secrets
 openssl rand -base64 64 | tr -d '\n'  # For SECRET_KEY_BASE
-openssl rand -base64 32 | tr -d '\n'  # For POSTGRES_PASSWORD
+openssl rand -base64 32 | tr -d '\n'  # For POSTGRES_PASSWORD (optional with the embedded database)
 
 # Edit .env and fill in the required values
 nano .env
@@ -168,7 +179,8 @@ SECRET_KEY_BASE=<paste_generated_secret>
 # REQUIRED: Your domain (or "localhost" for testing)
 PHX_HOST=localhost
 
-# REQUIRED: Database credentials
+# OPTIONAL with the embedded database, which generates a password on first
+# start; REQUIRED for an external one
 POSTGRES_DB=tymeslot
 POSTGRES_USER=tymeslot
 POSTGRES_PASSWORD=<paste_generated_password>
@@ -244,6 +256,8 @@ The first user to register on a fresh install is automatically promoted to admin
 docker exec -it tymeslot bin/tymeslot rpc 'Tymeslot.Release.promote_admin("you@example.com")'
 ```
 
+`rpc` reaches the running server over Erlang distribution, which listens on the container's loopback interface only and is protected by a cookie generated on first boot and kept in `/app/data/.erlang.cookie`. Run it from inside the container as root or the `app` user, as `docker exec` does by default. To choose the cookie yourself, set `RELEASE_COOKIE` on the container.
+
 See [`docs/ADMIN.md`](docs/ADMIN.md) for the full guide (demote, list, recovery paths).
 
 ---
@@ -294,6 +308,8 @@ POSTGRES_DB=tymeslot
 POSTGRES_USER=tymeslot
 POSTGRES_PASSWORD=<secure-password> # Generate with: openssl rand -base64 32 | tr -d '\n'
 ```
+
+The embedded database needs none of the three `POSTGRES_*` values: it uses `tymeslot` for the database and role, and without `POSTGRES_PASSWORD` it generates a password on first start and keeps it in `/app/data/.postgres_password`. Set them for an [external database](#using-an-external-database).
 
 ### Essential for Production
 
@@ -855,6 +871,8 @@ docker compose up -d --build
 
 > **Upgrading to a release where environment variables take precedence.** A variable that is set now outranks the /admin settings page, which shows that setting greyed out. Older copies of `.env.example` had `ENABLE_GOOGLE_AUTH=false`, `ENABLE_GITHUB_AUTH=false` and `ENABLE_OAUTH_AUTH=false` uncommented. If your `.env` still has them, Google, GitHub and SSO sign-in stay off whatever you saved in /admin. Delete or comment out those lines, then `docker compose up -d`.
 
+> **Upgrading to a release that locks down the embedded database and the Erlang node.** The bundled PostgreSQL no longer trusts every local connection: each start switches the cluster to `peer` authentication for socket connections and `scram-sha-256` for TCP, so an install created by an earlier release is moved over automatically on its next start. Without `POSTGRES_PASSWORD` set, the container generates a random password on first start and keeps it in `/app/data/.postgres_password`; a `POSTGRES_PASSWORD` you set always wins, and the role is brought in line with it on every start. Open a database shell with `docker exec -it tymeslot su - postgres -c "psql -d tymeslot"`; drop any `-U tymeslot` from scripts that ran `psql` inside the container. Erlang distribution now listens on loopback only, the node is `tymeslot@127.0.0.1`, and the cookie is generated per install and kept in `/app/data/.erlang.cookie` (set `RELEASE_COOKIE` to choose it). `bin/tymeslot rpc` and `bin/tymeslot remote` through `docker exec` work as before. Multi-node clustering is not supported, and `DNS_CLUSTER_QUERY` is no longer read. The Compose files now run the container hardened (read-only root filesystem, a tmpfs `/tmp`, dropped capabilities, `no-new-privileges`): download them again to pick that up, or add the flags under [Container hardening](#option-a--run-the-prebuilt-image-fastest) to your `docker run` command.
+
 ---
 
 ## Troubleshooting
@@ -901,7 +919,7 @@ Look for: `Running TymeslotWeb.Endpoint` message.
 docker exec -it tymeslot ps aux | grep postgres
 
 # Verify database connection
-docker exec -it tymeslot su - postgres -c "psql -U $POSTGRES_USER -d $POSTGRES_DB -c 'SELECT version();'"
+docker exec -it tymeslot su - postgres -c "psql -d tymeslot -c 'SELECT version();'"
 
 # Reset database (WARNING: Destroys all data)
 # Stop and remove the container first — the volume can't be removed while in use.

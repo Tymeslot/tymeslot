@@ -4,6 +4,8 @@ defmodule Tymeslot.Emails.Templates.EmailChangeVerification do
   Sent to the NEW email address to verify ownership.
   """
   use Gettext, backend: TymeslotWeb.Gettext
+  # Account mail to a user of the app, never to a booking guest.
+  use TymeslotWeb.Gettext.Audience, :host
 
   alias Swoosh.Email
   alias Tymeslot.Emails.RecipientLocale

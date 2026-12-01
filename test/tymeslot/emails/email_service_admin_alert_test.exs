@@ -2,7 +2,6 @@ defmodule Tymeslot.Emails.EmailServiceAdminAlertTest do
   use Tymeslot.DataCase, async: false
   @moduletag :emails
 
-  import Tymeslot.Factory
   import Tymeslot.Test.DirectEmailSends
 
   alias Tymeslot.Emails.EmailService

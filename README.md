@@ -32,6 +32,7 @@
   <a href="#all-features">All features</a> &nbsp;|&nbsp;
   <a href="#self-host">Self-host</a> &nbsp;|&nbsp;
   <a href="#cloud-or-self-hosted">Cloud or self-hosted</a> &nbsp;|&nbsp;
+  <a href="#faq">FAQ</a> &nbsp;|&nbsp;
   <a href="https://tymeslot.app/docs?utm_source=github&utm_medium=readme&utm_campaign=core">Docs</a> &nbsp;|&nbsp;
   <a href="#contribute">Contribute</a>
 </sub></p>
@@ -136,7 +137,7 @@ No add-ons and no per-feature upsells: self-hosted gets all of it.
 | **Payments** | Optional paid bookings through Stripe Connect, off by default and fee-free for self-hosters. [Setup →](https://tymeslot.app/docs/stripe-self-hosting?utm_source=github&utm_medium=readme&utm_campaign=core) |
 | **Sign-in & admin** | Email and password, Google, GitHub, generic OAuth/OIDC (Keycloak, Authentik, Okta, Azure AD). Toggle registration and password sign-in from `/admin` without a redeploy. |
 | **Privacy & security** | No third-party trackers or pixels, credentials encrypted at rest, rate-limited public endpoints, CSRF protection and signed tokens. |
-| **Languages** | English, German, French, Italian, Czech, Polish, Ukrainian, Brazilian Portuguese and Spanish, across the dashboard, booking pages and every email. |
+| **Languages** | English, German, French, Italian, Czech, Polish, Ukrainian, Brazilian Portuguese and Spanish, across the dashboard, booking pages and every email; Dutch on booking pages and in the emails your guests receive. |
 | **Under the hood** | Elixir/OTP, Phoenix LiveView, PostgreSQL 14+, Oban. Supervised processes restart a failing sync instead of taking your booking page down. |
 
 <a id="self-host"></a>
@@ -172,6 +173,22 @@ Same product either way. Self-hosted is not a trial edition: it gets every featu
 | **Updates & backups** | You run them | Done for you |
 | **Support** | Community, through [issues](https://github.com/tymeslot/tymeslot/issues) | Priority |
 | | **[Self-host now ↑](#self-host)** | **[Try it free →](https://tymeslot.app?utm_source=github&utm_medium=readme&utm_campaign=core)**<br /><sub>7-day Pro trial, no card</sub> |
+
+<a id="faq"></a>
+
+## ❓ FAQ
+
+### What is the best open-source alternative to Calendly?
+
+Tymeslot. It is open-source (AGPL-3.0) scheduling with booking pages, two-way calendar sync and a full in-app calendar. You can self-host it for free with one Docker command, or use the managed cloud hosted in Germany.
+
+### Is there a self-hosted alternative to Cal.com?
+
+Yes. Cal.com moved new releases to a proprietary licence in April 2026, and its free community fork, cal.diy, leaves out features such as Workflows, Routing Forms and Insights. Tymeslot is AGPL-3.0, and the self-hosted version gets every feature with nothing held back.
+
+### Is there a privacy-friendly scheduling tool hosted in Europe?
+
+Yes. Tymeslot is built in Estonia, and its managed cloud is hosted in Germany. Booking pages carry no third-party trackers or pixels, and if you would rather keep everything on your own server, you can self-host the same code for free.
 
 <a id="contribute"></a>
 

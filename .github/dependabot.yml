@@ -1,0 +1,29 @@
+version: 2
+updates:
+  # Every action in .github/workflows/ is pinned to a full commit SHA with its
+  # release tag in a trailing comment, so a moved or hijacked tag cannot change
+  # what CI runs. Dependabot keeps those pins current, updating the SHA and the
+  # comment together.
+  #
+  # Hex dependencies are deliberately not listed here: every Hex update has its
+  # published tarball diff reviewed before anything fetches or compiles it, and
+  # a bot pull request would have CI do exactly that first.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      # The night from Monday to Tuesday in Europe.
+      day: tuesday
+      time: "01:00"
+      timezone: Etc/UTC
+    # Matches the Hex cooldown in mix.exs: a release has a week to be found
+    # out as malicious before it is offered here. Security updates for a
+    # published advisory are not held back by this.
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: chore
