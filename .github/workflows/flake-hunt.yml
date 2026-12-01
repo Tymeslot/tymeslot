@@ -71,8 +71,10 @@ jobs:
       # different one, and it is a manual-dispatch input for exactly that.
       RUNS: ${{ github.event.inputs.runs || '12' }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: erlef/setup-beam@v1
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
           elixir-version: ${{ env.ELIXIR_VERSION }}
           otp-version: ${{ env.OTP_VERSION }}
@@ -85,7 +87,7 @@ jobs:
       # verify.yml's exactly: it is part of the cache version, so a different
       # list never matches. restore-keys takes the newest entry for this
       # lockfile whatever commit saved it.
-      - uses: actions/cache/restore@v5
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: |
             deps

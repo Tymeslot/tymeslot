@@ -12,6 +12,7 @@ defmodule TymeslotWeb.GuestRsvpController do
   """
 
   use TymeslotWeb, :controller
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.Meetings
   alias Tymeslot.Profiles

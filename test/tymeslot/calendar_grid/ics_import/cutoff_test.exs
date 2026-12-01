@@ -329,11 +329,14 @@ defmodule Tymeslot.CalendarGrid.IcsImport.CutoffTest do
     end
 
     # Each of these series runs on for centuries yet; stepping every
-    # occurrence since 1900, once per suggested date, takes minutes. Most
-    # are worked out directly; a few BYDAY ones are stepped for two years,
-    # as `RecurrenceExpander.last_start/2`'s own tests cover in full.
+    # occurrence since 1900, once per suggested date, takes minutes, and the
+    # timeout is what fails a regression back to it. The DAILY ones are worked
+    # out directly, which "reads a long COUNT from a first start long ago as
+    # the series' end" pins without a clock; the few BYDAY ones are stepped
+    # for two years at most, as `RecurrenceExpander.last_start/2`'s own tests
+    # cover in full.
     @tag timeout: 20_000
-    test "judges a COUNT series from long ago without stepping through it" do
+    test "judges COUNT series from long ago within the stepping bound" do
       series =
         for n <- 1..(IcsImport.max_events() + 1) do
           rule =

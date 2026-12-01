@@ -71,7 +71,9 @@ defmodule TymeslotWeb.AccountLive.Handlers do
   def handle_event("change_language", %{"locale" => locale}, socket) do
     case Auth.update_user_locale(socket.assigns.current_user, locale) do
       {:ok, updated_user} ->
-        new_locale = Locales.acceptable(updated_user.locale) || socket.assigns.ambient_locale
+        new_locale =
+          Locales.acceptable(updated_user.locale, :admin) || socket.assigns.ambient_locale
+
         Gettext.put_locale(new_locale)
 
         # Re-navigate to the same page so the whole LiveView remounts and every

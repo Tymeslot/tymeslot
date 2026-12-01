@@ -4,9 +4,6 @@ defmodule TymeslotWeb.E2E.SelectTest do
   `input` event LiveView's `phx-change` listens for, and a list that stays
   inside a phone-width embed. LiveViewTest cannot see any of those: it never
   runs the hook, and the option list only exists once the hook has drawn it.
-
-  The touch device's native control is in `SelectTouchTest`, in a session of
-  its own.
   """
   use TymeslotWeb.BrowserCase, async: false
 
@@ -26,165 +23,166 @@ defmodule TymeslotWeb.E2E.SelectTest do
   @question "cf-region"
 
   describe "a dashboard form" do
-    feature "the keyboard commits a choice and phx-change hears it", %{session: session} do
-      {session, _user} = log_in_via_browser(session)
+    test "the keyboard commits a choice and phx-change hears it", %{conn: conn} do
+      {conn, _user} = log_in_via_browser(conn)
 
-      session =
-        session
+      conn =
+        conn
         |> visit("/dashboard/embed")
         |> wait_for_live()
-        |> assert_has(css("#embed-layout-trigger"))
+        |> assert_has("#embed-layout-trigger")
         |> assert_value("#embed-layout-field", "column")
 
       # Opening moves focus into the list, and Escape puts it back unchanged.
-      session
-      |> click(css("#embed-layout-trigger"))
+      conn
+      |> click("#embed-layout-trigger")
       |> assert_open("embed-layout")
       |> assert_active_element("embed-layout-panel")
-      |> send_keys([:escape])
+      |> press_key("Escape")
       |> assert_closed("embed-layout")
       |> assert_active_element("embed-layout-trigger")
       |> assert_value("#embed-layout-field", "column")
 
       # Arrow down, Enter: the second option, posted through phx-change.
-      session
-      |> send_keys([:down_arrow])
+      conn
+      |> press_key("ArrowDown")
       |> assert_open("embed-layout")
-      |> send_keys([:down_arrow, :enter])
+      |> press_key("ArrowDown")
+      |> press_key("Enter")
       |> assert_closed("embed-layout")
       |> assert_active_element("embed-layout-trigger")
       |> assert_value("#embed-layout-field", "default")
 
-      assert_has(session, css("#live-preview-container[data-layout='default']", visible: false))
+      assert_attached(conn, "#live-preview-container[data-layout='default']")
     end
   end
 
   describe "the list on a dashboard page" do
-    feature "pressing the button of an open list closes it", %{session: session} do
-      {session, _user} = log_in_via_browser(session)
+    test "pressing the button of an open list closes it", %{conn: conn} do
+      {conn, _user} = log_in_via_browser(conn)
 
-      session =
-        session
+      conn =
+        conn
         |> visit("/dashboard/embed")
         |> wait_for_live()
-        |> click(css("#embed-layout-trigger"))
+        |> click("#embed-layout-trigger")
         |> assert_open("embed-layout")
 
-      session
-      |> click(css("#embed-layout-trigger"))
+      conn
+      |> click("#embed-layout-trigger")
       |> assert_closed("embed-layout")
 
       assert [false] =
-               evaluate_script(session, """
+               evaluate_script(conn, """
                return [document.getElementById("embed-layout-panel").matches(":popover-open")];
                """)
     end
 
-    feature "a button out of view leaves Escape to the page", %{session: session} do
-      {session, _user} = log_in_via_browser(session)
+    test "a button out of view leaves Escape to the page", %{conn: conn} do
+      {conn, _user} = log_in_via_browser(conn)
 
-      session =
-        session
+      conn =
+        conn
         |> visit("/dashboard/embed")
         |> wait_for_live()
+        |> assert_has("#embed-layout-trigger")
         |> execute_script("""
-        const probe = () => {
-          let reached = false;
-          const mark = () => (reached = true);
-          window.addEventListener("keydown", mark);
-          document.body.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
-          window.removeEventListener("keydown", mark);
-          return reached;
-        };
-        window.__selectBaseline = probe();
-        const trigger = document.getElementById("embed-layout-trigger");
-        trigger.getBoundingClientRect = () => ({top: -500, bottom: -460, left: 0, width: 100});
-        trigger.click();
+        window.__escapes = 0;
+        window.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") window.__escapes += 1;
+        });
         """)
 
-      assert ["false", false, true, true] =
-               evaluate_script(session, """
+      # With nothing open, Escape reaches the page.
+      press_key(conn, "Escape")
+      assert [1] = evaluate_script(conn, "return [window.__escapes];")
+
+      # A short viewport puts the button below the fold. No pointer can reach
+      # it there, so it is activated from script.
+      conn = resize_window(conn, 1280, 100)
+
+      assert [true] =
+               evaluate_script(conn, """
+               const trigger = document.getElementById("embed-layout-trigger");
+               return [trigger.getBoundingClientRect().top > window.innerHeight];
+               """)
+
+      execute_script(conn, ~s|document.getElementById("embed-layout-trigger").click();|)
+
+      assert ["false", false] =
+               evaluate_script(conn, """
                const trigger = document.getElementById("embed-layout-trigger");
                const panel = document.getElementById("embed-layout-panel");
-               const reachesWindow = () => {
-                 let reached = false;
-                 const mark = () => (reached = true);
-                 window.addEventListener("keydown", mark);
-                 document.body.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
-                 window.removeEventListener("keydown", mark);
-                 return reached;
-               };
-               const baseline = window.__selectBaseline;
-               return [trigger.getAttribute("aria-expanded"), panel.matches(":popover-open"), baseline, reachesWindow()];
+               return [trigger.getAttribute("aria-expanded"), panel.matches(":popover-open")];
                """)
+
+      # Nothing is left swallowing Escape.
+      press_key(conn, "Escape")
+      assert [2] = evaluate_script(conn, "return [window.__escapes];")
     end
   end
 
   describe "the booking page's single select" do
-    feature "a mouse pick and a type-ahead pick both answer the question", %{session: session} do
+    test "a mouse pick and a type-ahead pick both answer the question", %{conn: conn} do
       {profile, slug} = organiser_with_long_question()
 
-      session =
-        session
+      conn =
+        conn
         |> visit("/#{profile.username}/#{slug}?theme=1")
         |> wait_for_live()
         |> pick_first_slot()
-        |> assert_has(css("#cq-input-#{@question}-trigger"))
+        |> assert_has("#cq-input-#{@question}-trigger")
 
       # By mouse.
-      session
-      |> click(css("#cq-input-#{@question}-trigger"))
+      conn
+      |> click("#cq-input-#{@question}-trigger")
       |> assert_open("cq-input-#{@question}")
-      |> click(css("#cq-input-#{@question}-panel [role='option']", text: "Option 3"))
+      |> click("#cq-input-#{@question}-panel [role='option']", "Option 3")
       |> assert_closed("cq-input-#{@question}")
       |> assert_value("#cq-input-#{@question}-field", "k3")
+      |> assert_active_element("cq-input-#{@question}-trigger")
 
       # Type-ahead from the closed button lands on a later option; Enter commits.
-      session
-      |> send_keys(["option 5"])
+      conn
+      |> type("#cq-input-#{@question}-trigger", "option 5")
       |> assert_open("cq-input-#{@question}")
-      |> send_keys([:enter])
+      |> press_key("Enter")
       |> assert_value("#cq-input-#{@question}-field", "k5")
 
-      eventually(
-        fn ->
-          assert has?(session, css("#cq-input-#{@question}-text", text: "Option 5"))
-        end,
-        timeout: 3000
-      )
+      assert_has(conn, "#cq-input-#{@question}-text", text: "Option 5")
 
-      session
-      |> click(css("[data-intent='continue']"))
-      |> assert_has(css("[data-testid='booking-form']"))
+      conn
+      |> click("[data-intent='continue']")
+      |> assert_has("[data-testid='booking-form']")
     end
 
-    feature "the list stays inside a phone-width embed", %{session: session} do
+    test "the list stays inside a phone-width embed", %{conn: conn} do
       {profile, slug} = organiser_with_long_question()
 
-      session =
-        session
+      conn =
+        conn
         |> resize_window(360, 640)
         |> visit("/#{profile.username}/#{slug}?theme=2")
         |> wait_for_live()
         |> pick_first_slot()
         |> mark_embedded()
-        |> assert_has(css("#cq-input-#{@question}-trigger"))
-        |> click(css("#cq-input-#{@question}-trigger"))
+        |> assert_has("#cq-input-#{@question}-trigger")
+        |> click("#cq-input-#{@question}-trigger")
         |> assert_open("cq-input-#{@question}")
 
-      [rect] = panel_rect(session)
+      [rect] = panel_rect(conn)
 
       assert rect["top"] >= 0 and rect["left"] >= 0
       assert rect["right"] <= rect["width"]
       assert rect["bottom"] <= rect["height"]
       assert rect["bottom"] > rect["top"]
 
-      assert_no_horizontal_overflow(session, "phone-width embed with the select open")
+      assert_no_horizontal_overflow(conn, "phone-width embed with the select open")
     end
   end
 
   describe "in a real embed iframe" do
-    feature "the list stays inside a phone-width iframe", %{session: session} do
+    test "the list stays inside a phone-width iframe", %{conn: conn} do
       {profile, slug} = organiser_with_long_question()
 
       profile =
@@ -192,8 +190,8 @@ defmodule TymeslotWeb.E2E.SelectTest do
         |> Changeset.change(allowed_embed_domains: [URI.parse(Endpoint.url()).host])
         |> Repo.update!()
 
-      session =
-        session
+      frame =
+        conn
         |> visit("/#{profile.username}/#{slug}?theme=1")
         |> wait_for_live()
         |> execute_script(
@@ -208,14 +206,14 @@ defmodule TymeslotWeb.E2E.SelectTest do
           """,
           ["/#{profile.username}/#{slug}?theme=2&embed=1&parent-origin=#{Endpoint.url()}"]
         )
-        |> focus_frame(css("#embed-frame"))
-        |> assert_has(css("[data-phx-main].phx-connected"))
+        |> frame_session("#embed-frame")
+        |> wait_for_live()
         |> pick_first_slot()
-        |> assert_has(css("#cq-input-#{@question}-trigger"))
-        |> click(css("#cq-input-#{@question}-trigger"))
+        |> assert_has("#cq-input-#{@question}-trigger")
+        |> click("#cq-input-#{@question}-trigger")
         |> assert_open("cq-input-#{@question}")
 
-      [rect] = panel_rect(session)
+      [rect] = panel_rect(frame)
 
       assert rect["top"] >= 0 and rect["left"] >= 0
       assert rect["right"] <= rect["width"]
@@ -224,8 +222,8 @@ defmodule TymeslotWeb.E2E.SelectTest do
     end
   end
 
-  defp panel_rect(session) do
-    evaluate_script(session, """
+  defp panel_rect(conn) do
+    evaluate_script(conn, """
     const r = document.getElementById("cq-input-#{@question}-panel").getBoundingClientRect();
     return [{top: r.top, bottom: r.bottom, left: r.left, right: r.right,
              width: document.documentElement.clientWidth,
@@ -233,38 +231,38 @@ defmodule TymeslotWeb.E2E.SelectTest do
     """)
   end
 
-  defp assert_open(session, id) do
-    assert_has(session, css("##{id}-panel [role='option']", minimum: 1))
-    assert_has(session, css("##{id}-trigger[aria-expanded='true']"))
+  defp assert_open(conn, id) do
+    assert_has(conn, "##{id}-panel [role='option']")
+    assert_has(conn, "##{id}-trigger[aria-expanded='true']")
   end
 
-  defp assert_closed(session, id) do
-    assert_has(session, css("##{id}-trigger[aria-expanded='false']"))
+  defp assert_closed(conn, id) do
+    assert_has(conn, "##{id}-trigger[aria-expanded='false']")
   end
 
-  defp assert_value(session, field, value) do
+  defp assert_value(conn, field, value) do
     eventually(
       fn ->
         assert [^value] =
-                 evaluate_script(session, """
+                 evaluate_script(conn, """
                  return [document.querySelector("#{field} [data-select-value]").value];
                  """)
       end,
       timeout: 3000
     )
 
-    session
+    conn
   end
 
-  defp assert_active_element(session, id) do
+  defp assert_active_element(conn, id) do
     eventually(
       fn ->
-        assert [^id] = evaluate_script(session, "return [document.activeElement.id];")
+        assert [^id] = evaluate_script(conn, "return [document.activeElement.id];")
       end,
       timeout: 3000
     )
 
-    session
+    conn
   end
 
   defp organiser_with_long_question do

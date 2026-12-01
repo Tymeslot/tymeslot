@@ -37,9 +37,15 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
   @typedoc """
   What a cancellation can refund, as the cancel dialog's assigns hold it: a
   one-to-one booking's payment (nil for a free one), or a group session's
-  paid seats (empty for a free one). Never both.
+  paid seats (empty for a free one), never both; and how many of a group
+  session's paid seats a dispute holds, which the dialog mentions though
+  no choice in it can refund them now.
   """
-  @type paid :: %{cancel_booking_payment: map() | nil, cancel_seat_payments: [map()]}
+  @type paid :: %{
+          cancel_booking_payment: map() | nil,
+          cancel_seat_payments: [map()],
+          cancel_disputed_seats: non_neg_integer()
+        }
 
   @doc """
   Opens the cancel dialog for the host's meeting `params["id"]`, if `policy`
@@ -89,24 +95,31 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
   @doc """
   What cancelling `meeting` can refund the host `user_id` (`t:paid/0`),
   scoped to them: only money they took offers refund options. A group
-  session's seats are each their own payment
-  (`BookingPayments.seat_payments_for_meeting/2`); any other meeting has at
-  most one.
+  session's seats are each their own payment, read once with those a
+  dispute holds (`BookingPayments.live_seat_payments_for_meeting/2`); any
+  other meeting has at most one.
   """
   @spec payments_for(MeetingSchema.t(), integer()) :: paid()
   def payments_for(meeting, user_id) do
-    if Meetings.group?(meeting),
-      do: %{
-        cancel_booking_payment: nil,
-        cancel_seat_payments: BookingPayments.seat_payments_for_meeting(meeting.id, user_id)
-      },
-      else: %{
-        cancel_booking_payment: BookingPayments.payment_for_meeting(meeting.id, user_id),
-        cancel_seat_payments: []
+    if Meetings.group?(meeting) do
+      {outstanding, disputed} =
+        BookingPayments.live_seat_payments_for_meeting(meeting.id, user_id)
+
+      %{
+        no_payments()
+        | cancel_seat_payments: outstanding,
+          cancel_disputed_seats: length(disputed)
       }
+    else
+      %{
+        no_payments()
+        | cancel_booking_payment: BookingPayments.payment_for_meeting(meeting.id, user_id)
+      }
+    end
   end
 
-  defp no_payments, do: %{cancel_booking_payment: nil, cancel_seat_payments: []}
+  defp no_payments,
+    do: %{cancel_booking_payment: nil, cancel_seat_payments: [], cancel_disputed_seats: 0}
 
   @doc """
   The dialog's assigns before it opens and after it closes: nothing to
@@ -215,8 +228,10 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
     do: MapSet.new(for %{id: id} <- [payment | seats], do: id)
 
   # `{outcome, flash_type, message}`, or `{:changed, fresh}` when a seat was
-  # paid or refunded between the recheck and the cancellation's locked read
-  # of the seats, so nothing was cancelled.
+  # paid, refunded or disputed between the recheck and the cancellation's
+  # locked read of the seats, so nothing was cancelled. The locked read
+  # names only the seats still owed money, so `fresh` is read again in full,
+  # disputed seats included.
   defp cancel_checked(user_id, meeting, paid, refund_action) do
     # Read before the cancellation records its refunds, which leave the
     # seats nothing outstanding.
@@ -228,7 +243,11 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
       )
 
     emit_confirm(user_id, meeting.id, result)
-    outcome(meeting, settled, result)
+
+    case result do
+      {:error, {:payments_changed, _seats}} -> {:changed, payments_for(meeting, user_id)}
+      result -> outcome(meeting, settled, result)
+    end
   end
 
   # A full refund of a group session refunds only the seats inside the
@@ -257,9 +276,6 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
 
   defp outcome(_meeting, refund_action, {:ok, _cancelled}),
     do: {:closed, :info, success_message(refund_action)}
-
-  defp outcome(_meeting, _refund_action, {:error, {:payments_changed, seats}}),
-    do: {:changed, %{no_payments() | cancel_seat_payments: seats}}
 
   # Stripe has not confirmed the refund yet; Tymeslot finishes it, so the
   # host is not sent to Stripe, where a second refund would double it.

@@ -82,6 +82,7 @@ Three English concepts, three Italian words. They are not interchangeable.
 | plan (pricing tier) | **piano** |
 | billing | **fatturazione** |
 | refund | **rimborso** / **rimborsare** |
+| card network (Visa, Mastercard: who holds a disputed payment's money) | **circuito della carta** |
 | payment | **pagamento** |
 | **Meeting payments** | **Pagamenti delle riunioni** |
 | video call | **videochiamata** |

@@ -63,8 +63,8 @@ defmodule CredoChecks.TestGlobalStateRequiresSync do
   under `test/support/` currently put Mox into global mode from their own
   `setup`, and are the check's default `:templates` param:
 
-    * `TymeslotWeb.BrowserCase` — Wallaby drives the app from a separate OS
-      process, so Mox expectations must be visible to it.
+    * `TymeslotWeb.BrowserCase` — the browser drives the app from a separate
+      OS process, so Mox expectations must be visible to it.
     * `Tymeslot.Integrations.HealthCheckTestSetup` — `HealthCheck` dispatches
       across Oban workers and GenServer calls that may cross process
       boundaries.

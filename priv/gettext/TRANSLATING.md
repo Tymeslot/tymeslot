@@ -181,6 +181,22 @@ per-locale formatting code, and any application built on this repository that ke
 translated content and reads the same list. Use a bare language code (`pt`, not `pt_BR`);
 region tags never reach the locale resolver.
 
+## Adding a booking-only locale
+
+A booking-only locale is offered to guests and nowhere else: on the public booking pages, the guest's own token pages (booking verification, guest replies, seat links) and in guest-facing email, but never as a dashboard, account, admin or onboarding language. It is listed under `booking_only:` in `config :tymeslot, :locales`, never under `supported:` as well, and cannot be the `default:` or the instance's interface default; it can be the booking default. Dutch (`nl`) is one.
+
+Such a locale translates exactly the guest domains, `TymeslotWeb.Gettext.Audience.guest_domains/0`, completely. Its other catalogues exist, since `mix gettext.extract --merge` creates one for every domain, but stay empty: those strings fall back to English, which no guest sees. `TymeslotWeb.GettextCompletenessTest` checks a booking-only locale against the guest domains only (its `booking_only_domains:` option), with every other gate (structure, fuzzy entries, placeholders, plural forms) as for any locale.
+
+Which strings a guest can reach is proven, not assumed. Every module a guest's request enters declares its audience:
+
+```elixir
+use TymeslotWeb.Gettext.Audience, :guest
+use TymeslotWeb.Gettext.Audience, [:guest, host_functions: [story: 0]]
+use TymeslotWeb.Gettext.Audience, :host
+```
+
+`:guest` marks a module that renders for a guest (a booking page, a theme component, an attendee email); `host_functions:` exempts the functions of such a module that only the host ever sees. `:host` marks a module whose strings never reach a guest, typically because it renders in the host's language; the analysis stops there. `test/tymeslot_web/gettext/guest_boundary_test.exs` walks the call graph of the compiled modules from every `:guest` module and fails on any string it can reach in a domain outside the guest domains. A string that fails it moves to a guest domain (with every locale's translation carried across), or the module that holds it is declared `:host` if no guest can in fact see it.
+
 ## Locale resolution
 
 For HTTP requests, `LocalePlug` resolves in priority order: a locale-prefixed path, the

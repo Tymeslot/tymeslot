@@ -41,11 +41,6 @@ msgstr "Délka"
 msgid "Email:"
 msgstr "E-mail:"
 
-#: lib/tymeslot/emails/shared/greeting.ex
-#, elixir-autogen, elixir-format
-msgid "Hi %{name},"
-msgstr "Dobrý den, %{name},"
-
 #: lib/tymeslot/emails/appointment_builder.ex
 #, elixir-autogen, elixir-format
 msgid "I'll send you a reminder %{label} before our appointment."
@@ -91,7 +86,6 @@ msgstr "ZPRÁVA OD ÚČASTNÍKA:"
 msgid "Meeting"
 msgstr "Schůzka"
 
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
 #: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
 #, elixir-autogen, elixir-format
 msgid "Message from %{name}:"
@@ -145,7 +139,6 @@ msgstr "Typ:"
 msgid "Video Call"
 msgstr "Videohovor"
 
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
 #: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
 #, elixir-autogen, elixir-format
 msgid "Video meeting:"
@@ -318,11 +311,6 @@ msgstr "plánování, které respektuje váš čas"
 msgid "%{date} at %{time}"
 msgstr "%{date} v %{time}"
 
-#: lib/tymeslot/emails/shared/greeting.ex
-#, elixir-autogen, elixir-format
-msgid "Hi there,"
-msgstr "Dobrý den,"
-
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format
 msgid "ADDITIONAL DETAILS:"
@@ -411,31 +399,6 @@ msgstr "Celý den, do %{until_date}"
 msgid "Description:"
 msgstr "Popis:"
 
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
-#, elixir-autogen, elixir-format
-msgid "Additional details:"
-msgstr "Další údaje:"
-
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
-#, elixir-autogen, elixir-format
-msgid "Attachments:"
-msgstr "Přílohy:"
-
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
-#, elixir-autogen, elixir-format
-msgid "Attendee: %{attendee}"
-msgstr "Účastník: %{attendee}"
-
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
-#, elixir-autogen, elixir-format
-msgid "Message from attendee:"
-msgstr "Zpráva od účastníka:"
-
-#: lib/tymeslot/emails/shared/sign_in_provider.ex
-#, elixir-autogen, elixir-format
-msgid "single sign-on"
-msgstr "jednotné přihlášení"
-
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has cancelled a recurring event you were invited to. Every occurrence is cancelled."
@@ -481,11 +444,6 @@ msgstr "Poznámka od organizátora"
 msgid "%{meeting_type} with %{name}"
 msgstr "%{meeting_type} s %{name}"
 
-#: lib/tymeslot/bookings/demo_orchestrator.ex
-#, elixir-autogen, elixir-format
-msgid "Meeting with %{name}"
-msgstr "Schůzka s uživatelem %{name}"
-
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "The address is to be arranged with the booker."
@@ -508,11 +466,6 @@ msgid_plural "%{count} participants"
 msgstr[0] "%{count} účastník"
 msgstr[1] "%{count} účastníci"
 msgstr[2] "%{count} účastníků"
-
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
-#, elixir-autogen, elixir-format
-msgid "Attendees (%{count}):"
-msgstr "Účastníci (%{count}):"
 
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format

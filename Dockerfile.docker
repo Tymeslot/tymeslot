@@ -52,11 +52,15 @@ RUN rm -rf priv/static/assets/
 # Compile dependencies and application code
 RUN mix do deps.compile + compile
 
-# Install Tailwind and esbuild with retry mechanism
+# Install Tailwind and esbuild, retrying transient download failures. Fails the
+# build once every attempt has failed, including either executable's checksum
+# check.
 RUN for i in 1 2 3 4 5; do \
         echo "Attempt $i: Installing tailwind and esbuild" && \
-        mix do tailwind.install + esbuild.install && break || sleep 5; \
-    done  
+        mix assets.setup && exit 0; \
+        sleep 5; \
+    done; \
+    exit 1
 
 # Compile assets
 RUN mix assets.deploy
@@ -68,7 +72,9 @@ RUN mix release tymeslot
 # Slim production stage — debian only, no Elixir SDK, no PostgreSQL server.
 # The release bundles its own ERTS. postgresql-client is kept for pg_isready,
 # which the entrypoint uses to wait for the external database.
-FROM debian:trixie-slim AS release-slim
+# The same dated Debian snapshot as the builder, so the bundled ERTS finds
+# exactly the libraries it was linked against. Move both dates together.
+FROM debian:trixie-20261123-slim AS release-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     postgresql-client \
@@ -108,6 +114,10 @@ ENV LANG=C.UTF-8 \
     PHX_SERVER=true \
     PORT=4000 \
     TYMESLOT_EMBEDDED_DB=false
+
+# The VM writes a crash dump to its working directory by default, which a
+# read-only root filesystem refuses; the data volume keeps it.
+ENV ERL_CRASH_DUMP=/app/data/erl_crash.dump
 
 EXPOSE 4000
 

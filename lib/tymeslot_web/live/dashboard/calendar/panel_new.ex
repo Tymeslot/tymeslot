@@ -34,6 +34,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.CalendarGrid.EventVideo
+  alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Venues
   alias TymeslotWeb.Dashboard.Calendar.Creation
   alias TymeslotWeb.Dashboard.Calendar.Deletion
@@ -79,7 +80,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
         "free" => truthy?(params["free"]),
         "guests" => guests
       })
-      |> Map.merge(PanelMeeting.defaults(socket.assigns.current_user))
+      |> Map.merge(PanelMeeting.defaults(socket.assigns.current_user, socket.assigns[:profile]))
       |> Map.merge(PanelGroupEvent.defaults())
 
     {draft, status} = cast(socket, form, nil)
@@ -104,6 +105,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
         calendar_version: 0,
         video_version: 0,
         venues: Venues.list_venues(socket.assigns.current_user.id),
+        locales: Languages.offered(socket.assigns[:profile]),
         reminder_picker: PanelMeetingReminders.new()
       },
       preview: nil,

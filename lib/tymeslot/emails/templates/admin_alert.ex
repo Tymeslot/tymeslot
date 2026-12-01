@@ -15,6 +15,9 @@ defmodule Tymeslot.Emails.Templates.AdminAlert do
   deliberate decision, so the text below is plain English with no gettext.
   """
 
+  # Mailed to the instance's administrators.
+  use TymeslotWeb.Gettext.Audience, :host
+
   alias Swoosh.Email
   alias Tymeslot.Emails.Shared.{Callouts, MjmlEmail, Sanitise, Styles, TemplateHelper, Text}
 

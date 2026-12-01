@@ -224,8 +224,6 @@ if config_env() == :prod do
         end
     end
 
-  config :tymeslot, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
-
   # URL scheme: Cloudron always uses https, Docker defaults to https but can override
   # Production deployments should use https via reverse proxy (nginx, Caddy, Traefik, etc.)
   url_scheme =
@@ -300,6 +298,11 @@ if config_env() == :prod do
   # This allows SaaS to extend Core queues via :oban_additional_queues config
   config :tymeslot, Oban,
     repo: Tymeslot.Repo,
+    # Leadership (cron, pruning, rescue) is held per node name. The
+    # distribution name is tymeslot@127.0.0.1 in every container, so two
+    # instances on one database, as in a deploy overlap, would both lead and
+    # insert every cron job twice; the container's hostname tells them apart.
+    node: :inet.gethostname() |> elem(1) |> List.to_string(),
     # Allow in-flight jobs 15 seconds to finish on shutdown. Whatever is still
     # running when that expires is killed with its row left `executing`: the
     # grace period reschedules nothing, which is what the lifeline is for.

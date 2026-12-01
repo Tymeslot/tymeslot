@@ -66,10 +66,14 @@ defmodule Tymeslot.Mailer.SmtpProbeTest do
   # DNS resolution failure
   # ---------------------------------------------------------------------------
 
+  # The relays below are absolute names (the trailing dot) under `.invalid`,
+  # which never resolves: without the dot a resolver tries its search domains
+  # first, and on a network whose search domain answers every name the probe
+  # would go on to connect, and time out, instead of failing on DNS.
   describe "test_connection/1 — DNS resolution" do
     test "returns an error when the relay hostname does not resolve" do
       config = [
-        relay: "nonexistent.invalid",
+        relay: "nonexistent.invalid.",
         port: 587,
         username: "user",
         password: "pass"
@@ -267,7 +271,7 @@ defmodule Tymeslot.Mailer.SmtpProbeTest do
   describe "test_connection/1 — port 465 SSL path" do
     test "returns an error when the relay hostname does not resolve (DNS failure)" do
       config = [
-        relay: "ssl-nonexistent.invalid",
+        relay: "ssl-nonexistent.invalid.",
         port: 465,
         username: "user",
         password: "pass"

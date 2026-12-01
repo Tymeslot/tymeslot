@@ -1,0 +1,10 @@
+msgid ""
+msgstr ""
+"Language: xx\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Dashboard"
+msgstr ""
+
+msgid "Invite %{name}"
+msgstr ""

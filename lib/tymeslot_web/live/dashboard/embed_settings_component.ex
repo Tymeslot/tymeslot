@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
 
   alias Ecto.Changeset
   alias Tymeslot.BookingPages
-  alias Tymeslot.Locales
+  alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.Scheduling.LinkAccessPolicy
@@ -58,6 +58,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
       socket
       |> assign(:id, assigns.id)
       |> assign(:profile, profile)
+      |> assign(:offered_locales, Languages.offered(profile))
       |> assign(:current_user, assigns.current_user)
       |> assign(:base_url, base_url)
       |> assign(:is_ready, is_ready)
@@ -192,6 +193,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
               booking_url={@booking_url}
               embed_layout={@embed_layout}
               embed_locale={@embed_locale}
+              offered_locales={@offered_locales}
+              profile={@profile}
               initial_height={@initial_height}
               max_width={@max_width}
               prefill_name={@prefill_name}
@@ -216,6 +219,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
               embed_script_url={@embed_script_url}
               embed_layout={@embed_layout}
               embed_locale={@embed_locale}
+              profile={@profile}
               initial_height={@initial_height}
               max_width={@max_width}
               is_ready={@is_ready}
@@ -297,7 +301,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
           ""
 
         v when is_binary(v) ->
-          if v in Locales.supported_codes(), do: v, else: socket.assigns.embed_locale
+          if v in socket.assigns.offered_locales, do: v, else: socket.assigns.embed_locale
 
         _other ->
           socket.assigns.embed_locale

@@ -24,6 +24,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingTest do
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.MeetingConflictQueries
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Dashboard.Calendar.CalendarSurface
@@ -62,6 +63,61 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingTest do
     tick_meeting(lv)
 
     assert has_element?(lv, ~s|#calendar-panel-meeting-locale option[value="de"][selected]|)
+  end
+
+  describe "the language of its emails" do
+    test "is one the booking page is offered in, a booking-only one left out until added", %{
+      conn: conn,
+      integration: integration
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      open_meeting_draft(lv, integration)
+      tick_meeting(lv)
+
+      assert has_element?(lv, ~s|#calendar-panel-meeting-locale option[value="de"]|)
+      refute has_element?(lv, ~s|#calendar-panel-meeting-locale option[value="nl"]|)
+    end
+
+    test "offers a booking-only language the organiser has added", %{
+      conn: conn,
+      user: user,
+      integration: integration
+    } do
+      update_profile(user, translation_locales: ["nl"])
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      open_meeting_draft(lv, integration)
+      tick_meeting(lv)
+
+      assert has_element?(lv, ~s|#calendar-panel-meeting-locale option[value="nl"]|)
+    end
+
+    test "starts in the organiser's original when their page is not offered in their own", %{
+      conn: conn,
+      user: user,
+      integration: integration
+    } do
+      Repo.update!(Changeset.change(user, locale: "fr"))
+      update_profile(user, offer_all_locales: false, content_locale: "de")
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      open_meeting_draft(lv, integration)
+      tick_meeting(lv)
+
+      assert has_element?(lv, ~s|#calendar-panel-meeting-locale option[value="de"][selected]|)
+      refute has_element?(lv, ~s|#calendar-panel-meeting-locale option[value="fr"]|)
+    end
+
+    test "holding one the page is not offered in, selects none rather than offering it", %{
+      conn: conn,
+      integration: integration
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      open_meeting_draft(lv, integration)
+      render_change(new_event_form(lv), %{"meeting" => "true", "locale" => "nl"})
+
+      assert has_element?(lv, "#calendar-panel-meeting-locale option")
+      refute has_element?(lv, ~s|#calendar-panel-meeting-locale option[value="nl"]|)
+      refute has_element?(lv, "#calendar-panel-meeting-locale option[selected]")
+    end
   end
 
   test "ticked, it asks for the guest's name, language and reminders in place of what a meeting cannot use",
@@ -303,6 +359,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingTest do
   # Holds the organiser's schedule lock from a connection of its own, so a
   # booking started meanwhile waits on it until `release/1`: the panel stays
   # saving for as long as the test needs.
+  defp update_profile(user, changes) do
+    ProfileSchema
+    |> Repo.get_by!(user_id: user.id)
+    |> Changeset.change(changes)
+    |> Repo.update!()
+  end
+
   defp hold_schedule(user_id) do
     test_pid = self()
 

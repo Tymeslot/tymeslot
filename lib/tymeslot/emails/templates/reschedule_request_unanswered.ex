@@ -30,6 +30,8 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestUnanswered do
   alias Tymeslot.Utils.DateTimeUtils
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Mailed to the host, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   @intent :cancelled
 
@@ -43,7 +45,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestUnanswered do
       mjml_content = """
       #{attendee_section(meeting)}
 
-      #{Text.section_title(dgettext("emails_booking_requests", "Original Time"))}
+      #{Text.section_title(dgettext("emails_host", "Original Time"))}
       #{MeetingComponents.meeting_details_table(details, locale)}
 
       <mj-text font-size="16px" color="#{Styles.ink_soft()}" line-height="24px" padding="16px 0">
@@ -57,7 +59,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestUnanswered do
           headline(),
           summary(meeting),
           intent: @intent,
-          eyebrow: dgettext("emails_booking_requests", "Meeting expired"),
+          eyebrow: dgettext("emails_host", "Meeting expired"),
           stage_title: headline(),
           stage_subtitle: summary(meeting)
         )
@@ -66,7 +68,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestUnanswered do
       |> to({meeting.organizer_name, meeting.organizer_email})
       |> put_reply_to(meeting)
       |> subject(
-        dgettext("emails_booking_requests", "No new time picked: %{title} - %{date}",
+        dgettext("emails_host", "No new time picked: %{title} - %{date}",
           title: meeting.title,
           date: Formatting.format_date_short(host_time, locale)
         )
@@ -76,7 +78,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestUnanswered do
     end)
   end
 
-  defp headline, do: dgettext("emails_booking_requests", "No New Time Picked")
+  defp headline, do: dgettext("emails_host", "No New Time Picked")
 
   defp attendee_section(meeting) do
     if Meeting.group?(meeting),
@@ -98,13 +100,13 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestUnanswered do
   defp summary(meeting) do
     if Meeting.group?(meeting) do
       dgettext(
-        "emails_booking_requests",
+        "emails_host",
         "Nobody picked a new time for %{title}, so it has expired.",
         title: meeting.title
       )
     else
       dgettext(
-        "emails_booking_requests",
+        "emails_host",
         "%{name} didn't pick a new time, so your meeting has expired.",
         name: meeting.attendee_name
       )
@@ -114,12 +116,12 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestUnanswered do
   defp explanation(meeting) do
     if Meeting.group?(meeting) do
       dgettext(
-        "emails_booking_requests",
+        "emails_host",
         "You asked for this meeting to be moved, and the request lapsed before anyone still on it picked a new time. Its original time had already been given up, so the meeting has expired. The participants have been told and can book again from your booking page."
       )
     else
       dgettext(
-        "emails_booking_requests",
+        "emails_host",
         "You asked %{name} to pick a new time for this meeting, and the request lapsed before they did. Its original time had already been given up, so the meeting has expired. %{name} has been told and can book again from your booking page.",
         name: meeting.attendee_name
       )
@@ -134,7 +136,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestUnanswered do
       duration: meeting.duration,
       location: meeting.location,
       location_type: BookingRequestLocation.type(meeting),
-      meeting_type: meeting.meeting_type || dgettext("emails_booking_requests", "Meeting"),
+      meeting_type: meeting.meeting_type || dgettext("emails_host", "Meeting"),
       time_format: clock.time_format,
       audience: :host
     }
@@ -146,7 +148,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestUnanswered do
 
     #{summary(meeting)}
 
-    #{dgettext("emails_booking_requests", "ORIGINAL TIME:")}
+    #{dgettext("emails_host", "ORIGINAL TIME:")}
     #{TextBodyHelper.format_meeting_details(details, locale)}
 
     #{explanation(meeting)}

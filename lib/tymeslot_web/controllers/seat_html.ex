@@ -9,6 +9,7 @@ defmodule TymeslotWeb.SeatHTML do
 
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.Emails.Shared.BookingRequestLocation
   alias Tymeslot.Emails.Shared.Formatting

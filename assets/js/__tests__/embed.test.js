@@ -1340,6 +1340,7 @@ describe('chrome text in the embed\'s language', () => {
     es: 'Reservar una reunión',
     fr: 'Réserver un rendez-vous',
     it: 'Prenota una riunione',
+    nl: 'Plan een afspraak',
     pl: 'Zarezerwuj spotkanie',
     pt: 'Agendar reunião',
     uk: 'Забронювати зустріч'
@@ -1459,6 +1460,26 @@ describe('chrome text in the embed\'s language', () => {
       window.TymeslotBooking.initFloating('alice', { locale: 'it' })
       expect(document.getElementById('tymeslot-floating-button').getAttribute('aria-label')).toBe(
         'Prenota una riunione'
+      )
+    })
+
+    test('skips a booking-only browser language, which the page offers only once its host adds it', () => {
+      languages.mockReturnValue(['nl-BE', 'de'])
+      language.mockReturnValue('nl-BE')
+      expect(buttonLabel()).toBe('Termin buchen')
+    })
+
+    test('skips a booking-only html lang', () => {
+      languages.mockReturnValue(['ja'])
+      document.documentElement.setAttribute('lang', 'nl')
+      expect(buttonLabel()).toBe('Book a meeting')
+    })
+
+    test('an explicit booking-only locale is used', () => {
+      languages.mockReturnValue(['de'])
+      window.TymeslotBooking.initFloating('alice', { locale: 'nl' })
+      expect(document.getElementById('tymeslot-floating-button').getAttribute('aria-label')).toBe(
+        'Plan een afspraak'
       )
     })
 

@@ -23,6 +23,8 @@ defmodule Tymeslot.Emails.Templates.ChargeDisputeOpened do
   }
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Mailed to the host, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   @intent :cancelled
   @stripe_disputes_url "https://dashboard.stripe.com/disputes"

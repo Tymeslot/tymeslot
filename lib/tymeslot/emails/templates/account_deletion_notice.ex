@@ -9,6 +9,8 @@ defmodule Tymeslot.Emails.Templates.AccountDeletionNotice do
   and calendar events and video links that already exist stay as they are.
   """
   use Gettext, backend: TymeslotWeb.Gettext
+  # Account mail to a user of the app, never to a booking guest.
+  use TymeslotWeb.Gettext.Audience, :host
 
   alias Swoosh.Email
   alias Tymeslot.Emails.RecipientLocale

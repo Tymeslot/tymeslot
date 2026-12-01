@@ -104,10 +104,14 @@ defmodule Tymeslot.Precommit.PassRecord do
   @spec passed?(t(), Runner.step()) :: boolean()
   def passed?(%{key: nil}, _step), do: false
 
+  # A selection is the suite step with test files appended to its own flags,
+  # so the whole suite it narrows is the step with the files taken off again.
   def passed?(record, {name, [command | args], env} = step) do
+    {flags, files} = Enum.split_with(args, &String.starts_with?(&1, "-"))
+
     MapSet.member?(record.passed, step_id(step)) or
-      (Runner.suite?(step) and args != [] and "--include" not in args and
-         MapSet.member?(record.passed, step_id({name, [command], env})))
+      (Runner.suite?(step) and files != [] and "--include" not in args and
+         MapSet.member?(record.passed, step_id({name, [command | flags], env})))
   end
 
   defp step_id(step),

@@ -8,6 +8,8 @@ defmodule Tymeslot.Emails.Templates.NoPasswordToReset do
   place the owner learns why no reset link arrived and how they do sign in.
   """
   use Gettext, backend: TymeslotWeb.Gettext
+  # Account mail to a user of the app, never to a booking guest.
+  use TymeslotWeb.Gettext.Audience, :host
 
   alias Swoosh.Email
   alias Tymeslot.Emails.RecipientLocale

@@ -44,6 +44,27 @@ services:
     volumes:
       - tymeslot_data:/app/data
       - tymeslot_pg:/var/lib/postgresql/data
+    # Container hardening. The entrypoint starts as root only to prepare the
+    # data volumes and the embedded PostgreSQL, then hands over to
+    # unprivileged users: these five capabilities are all that takes, and
+    # nothing can regain privileges afterwards. The root filesystem is
+    # read-only; scratch space is in memory.
+    read_only: true
+    tmpfs:
+      - /tmp
+      # PostgreSQL's socket directory. A tmpfs mounts owned by root, so it is
+      # opened to all, as /tmp is, for the postgres user to write its socket.
+      - /run/postgresql:mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
 
 # Volume names are pinned with `name:` so they match the `docker run` quick-start
 # (which uses `tymeslot_data` and `tymeslot_pg`) instead of being prefixed with

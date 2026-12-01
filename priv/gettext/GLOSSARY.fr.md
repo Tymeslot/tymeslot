@@ -98,6 +98,7 @@ one-way and strict: the same English word gets the same French word everywhere.
 | upgrade | **mettre à niveau** |
 | payment | **paiement** |
 | **refund** | **remboursement**: full → **remboursement intégral** **[SETTLED]** (never *total*); partial → **remboursement partiel** |
+| card network (Visa, Mastercard: who holds a disputed payment's money) | **réseau de cartes bancaires** |
 | video call | **appel vidéo** |
 | location | **lieu** |
 | reminder | **rappel** |

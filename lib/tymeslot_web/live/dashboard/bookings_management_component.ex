@@ -406,6 +406,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementComponent do
         show_cancel={@show_cancel_meeting_modal || false}
         cancel_booking_payment={@cancel_booking_payment}
         cancel_seat_payments={@cancel_seat_payments}
+        cancel_disputed_seats={@cancel_disputed_seats}
         cancel_refund_error={@cancel_refund_error}
         cancel_refund_form={@cancel_refund_form}
         cancelling={@cancelling_meeting != nil}

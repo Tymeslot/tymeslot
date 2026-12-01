@@ -15,89 +15,91 @@ defmodule TymeslotWeb.E2E.PasswordToggleTest do
   @password "#password-input"
   @toggle "#password-toggle"
 
-  feature "the eye button shows and hides the password on the login page",
-          %{session: session} do
-    session
+  test "the eye button shows and hides the password on the login page",
+       %{conn: conn} do
+    conn
     |> visit("/auth/login")
     |> wait_for_live()
-    |> fill_in(css(@password), with: "Secret123!")
+    |> fill_field(@password, "Secret123!")
     |> assert_hidden()
-    |> click(css(@toggle))
+    |> click(@toggle)
     |> assert_shown()
-    |> click(css(@toggle))
+    |> click(@toggle)
     |> assert_hidden()
   end
 
-  feature "on sign-up the checklist ticks as rules are met, and a shown password stays shown",
-          %{session: session} do
-    session =
-      session
+  test "on sign-up the checklist ticks as rules are met, and a shown password stays shown",
+       %{conn: conn} do
+    conn =
+      conn
       |> visit("/auth/signup")
       |> wait_for_live()
-      |> fill_in(css(@password), with: "abcdefgh")
+      |> fill_field(@password, "abcdefgh")
       |> assert_rules(met: ~w(length lowercase), unmet: ~w(uppercase number special))
-      |> click(css(@toggle))
+      |> click(@toggle)
       |> assert_shown()
-      |> fill_in(css("input[name='user[email]']"),
-        with: "toggle-#{System.unique_integer()}@ex.com"
-      )
+      |> fill_field("input[name='user[email]']", "toggle-#{System.unique_integer()}@ex.com")
 
     # The server refuses the password and redraws the field under its error;
     # the field stays shown.
-    session =
-      session
-      |> click(css("#signup-form button[type='submit']"))
-      |> assert_has(css("#signup-password-toggle-container", text: "uppercase letter"))
+    conn =
+      conn
+      |> click("#signup-form button[type='submit']")
+      |> assert_has("#signup-password-toggle-container", text: "uppercase letter")
       |> assert_shown()
 
-    session
-    |> fill_in(css(@password), with: "Abcdefg1!")
+    conn
+    |> fill_field(@password, "Abcdefg1!")
     |> assert_rules(met: ~w(length lowercase uppercase number special), unmet: [])
   end
 
   # Any redraw of the form (here the email's own check when the field is left)
   # puts back the server's all-unmet checklist; the hook re-ticks it from the
   # field's value after every patch, not only on a keystroke.
-  feature "on sign-up the checklist still reflects the password after the server redraws the form",
-          %{session: session} do
-    session
+  test "on sign-up the checklist still reflects the password after the server redraws the form",
+       %{conn: conn} do
+    conn
     |> visit("/auth/signup")
     |> wait_for_live()
-    |> fill_in(css(@password), with: "abcdefgh")
+    |> fill_field(@password, "abcdefgh")
     |> assert_rules(met: ~w(length lowercase), unmet: ~w(uppercase number special))
-    |> fill_in(css("input[name='user[email]']"), with: "not-an-email")
-    |> send_keys([:tab])
-    |> assert_has(css("#signup-form", text: "Email format is invalid"))
+    |> type("input[name='user[email]']", "not-an-email")
+    |> press_key("Tab")
+    |> assert_has("#signup-form", text: "Email format is invalid")
     |> assert_rules(met: ~w(length lowercase), unmet: ~w(uppercase number special))
   end
 
-  defp assert_shown(session) do
-    session
-    |> assert_has(css("#{@password}[type='text']"))
-    |> assert_has(css("#{@toggle} [data-eye-closed]"))
-    |> assert_has(css("#{@toggle} [data-eye-open]", visible: false))
+  defp assert_shown(conn) do
+    conn
+    |> assert_has("#{@password}[type='text']")
+    |> assert_has("#{@toggle} [data-eye-closed]")
+    |> assert_attached("#{@toggle} [data-eye-open]")
+    |> refute_has("#{@toggle} [data-eye-open]")
   end
 
-  defp assert_hidden(session) do
-    session
-    |> assert_has(css("#{@password}[type='password']"))
-    |> assert_has(css("#{@toggle} [data-eye-open]"))
-    |> assert_has(css("#{@toggle} [data-eye-closed]", visible: false))
+  defp assert_hidden(conn) do
+    conn
+    |> assert_has("#{@password}[type='password']")
+    |> assert_has("#{@toggle} [data-eye-open]")
+    |> assert_attached("#{@toggle} [data-eye-closed]")
+    |> refute_has("#{@toggle} [data-eye-closed]")
   end
 
   # Each rule shows its tick once met and its empty circle until then.
-  defp assert_rules(session, met: met, unmet: unmet) do
-    session =
-      Enum.reduce(met, session, fn rule, session ->
-        session
-        |> assert_has(css("#req-#{rule} [data-rule-met]"))
-        |> assert_has(css("#req-#{rule} [data-rule-unmet]", visible: false))
+  defp assert_rules(conn, met: met, unmet: unmet) do
+    conn =
+      Enum.reduce(met, conn, fn rule, conn ->
+        conn
+        |> assert_has("#req-#{rule} [data-rule-met]")
+        |> assert_attached("#req-#{rule} [data-rule-unmet]")
+        |> refute_has("#req-#{rule} [data-rule-unmet]")
       end)
 
-    Enum.reduce(unmet, session, fn rule, session ->
-      session
-      |> assert_has(css("#req-#{rule} [data-rule-unmet]"))
-      |> assert_has(css("#req-#{rule} [data-rule-met]", visible: false))
+    Enum.reduce(unmet, conn, fn rule, conn ->
+      conn
+      |> assert_has("#req-#{rule} [data-rule-unmet]")
+      |> assert_attached("#req-#{rule} [data-rule-met]")
+      |> refute_has("#req-#{rule} [data-rule-met]")
     end)
   end
 end

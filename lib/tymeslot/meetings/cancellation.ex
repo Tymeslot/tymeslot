@@ -109,9 +109,13 @@ defmodule Tymeslot.Meetings.Cancellation do
   they still held in each currency when the cancellation settled them.
   `:outside_window` counts and totals the seats paid more than 60 days
   before, which no choice refunds: only the host's Stripe dashboard can.
+  `:disputed`, given by a cancellation that refunds nothing
+  (`Tymeslot.Bookings.Cancel.execute_external/1`), counts the paid seats a
+  dispute holds, whose money stays with the host should it come back.
   Present only when a seat was paid.
   """
   @type seat_refund :: %{
+          optional(:disputed) => non_neg_integer(),
           choice: :full | :none,
           count: non_neg_integer(),
           totals: [%{currency: String.t(), amount_cents: non_neg_integer()}],
@@ -354,7 +358,7 @@ defmodule Tymeslot.Meetings.Cancellation do
 
       {:ok, cancelled, settled} ->
         Checkout.abandon_released_seat_holds(settled.released_holds)
-        Cancel.announce(cancelled, seat_refund_opts(settled, refund?))
+        Cancel.announce(cancelled, seat_refund: seat_refund(settled, refund?))
         {:ok, cancelled}
 
       {:error, _reason} = error ->
@@ -455,12 +459,9 @@ defmodule Tymeslot.Meetings.Cancellation do
   defp record_refund(payment, organizer_user_id),
     do: MeetingPayments.request_remaining_refund(payment.id, organizer_user_id, :cancellation)
 
-  # The organiser's email says what happens to the money only when somebody
-  # paid, and names the very seats settled above, at what each still held:
-  # the same seats and sums whether they are being refunded or not.
-  defp seat_refund_opts(%{seat_money: %{count: 0, outside_window: %{count: 0}}}, _refund?),
-    do: []
-
-  defp seat_refund_opts(%{seat_money: money}, refund?),
-    do: [seat_refund: Map.put(money, :choice, if(refund?, do: :full, else: :none))]
+  # The organiser's email names the very seats settled above, at what each
+  # still held: the same seats and sums whether they are being refunded or
+  # not.
+  defp seat_refund(%{seat_money: money}, refund?),
+    do: Map.put(money, :choice, if(refund?, do: :full, else: :none))
 end

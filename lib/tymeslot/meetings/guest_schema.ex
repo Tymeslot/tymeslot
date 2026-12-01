@@ -109,7 +109,7 @@ defmodule Tymeslot.Meetings.GuestSchema do
     |> update_change(:email, &normalize_email/1)
     |> validate_required([:email, :meeting_id])
     |> EmailChangeset.validate_email(:email)
-    |> validate_inclusion(:locale, Locales.supported_codes(),
+    |> validate_inclusion(:locale, Locales.supported_codes(:booking),
       message: dgettext_noop("errors", "is not a supported locale")
     )
     |> validate_change(:timezone, &validate_timezone/2)

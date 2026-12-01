@@ -198,7 +198,7 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   defp locale(value) when value in [nil, ""], do: {:ok, nil}
 
   defp locale(value) do
-    case Locales.acceptable(value) do
+    case Locales.acceptable(value, :booking) do
       nil -> {:error, :locale, :invalid}
       code -> {:ok, code}
     end

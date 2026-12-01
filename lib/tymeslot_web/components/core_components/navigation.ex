@@ -288,7 +288,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Navigation do
     do: {tone, label}
 
   defp tab_status(%{error: true}),
-    do: {:danger, dgettext("common", "This tab contains errors")}
+    do: {:danger, dgettext("dashboard_common", "This tab contains errors")}
 
   defp tab_status(_tab), do: nil
 

@@ -4,6 +4,8 @@ defmodule Tymeslot.Emails.Templates.AccountInvitation do
   link lets the invitee choose how they will sign in, and signs them in.
   """
   use Gettext, backend: TymeslotWeb.Gettext
+  # Account mail to a user of the app, never to a booking guest.
+  use TymeslotWeb.Gettext.Audience, :host
 
   alias Swoosh.Email
   alias Tymeslot.Emails.RecipientLocale

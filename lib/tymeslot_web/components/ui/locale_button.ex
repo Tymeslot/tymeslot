@@ -22,7 +22,7 @@ defmodule TymeslotWeb.Components.UI.LocaleButton do
 
   attr :locale, :map,
     required: true,
-    doc: "an entry from `Tymeslot.Locales.supported/0`"
+    doc: "an entry from `Tymeslot.Locales.supported/1`"
 
   attr :active, :boolean, required: true
   attr :disabled, :boolean, default: false

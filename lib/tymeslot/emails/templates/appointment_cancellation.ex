@@ -32,6 +32,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
   alias TymeslotWeb.Helpers.LocaleFormat
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   # A cancellation email communicates a negative state change.
   @intent :cancelled

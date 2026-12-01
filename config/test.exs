@@ -3,6 +3,10 @@ import Config
 # Configure environment
 config :tymeslot, environment: :test, video_room_backoff_base_ms: 0
 
+# The verify-email resend countdown is driven by tests sending its tick
+# message; a real one-second tick firing alongside makes counts flaky.
+config :tymeslot, :verification_resend_tick_ms, :timer.hours(1)
+
 # Lets a test freeze the clock a mounted LiveView reads (see Tymeslot.Clock).
 config :tymeslot, :clock_follows_callers, true
 
@@ -338,31 +342,37 @@ config :tymeslot, Tymeslot.Integrations.HealthCheck,
   yield_timeout: 100,
   stream_timeout: 200
 
-# Wallaby E2E browser test configuration
-# otp_app + ecto_repos let Wallaby.Feature auto-checkout the sandbox and pass
-# the token in request headers so Phoenix.Ecto.SQL.Sandbox can allow the browser
-# request process to share the test's DB connection.
-# base_url is set dynamically in test_helper.exs via TymeslotWeb.Endpoint.url/0
-# so it respects the TEST_PORT env var.
-# Failure screenshots go to the system temp directory, not into the checkout:
-# they are disposable artefacts of a failed run, and writing them under test/
-# would leave untracked PNGs behind. Wallaby mkdir_p's the directory itself,
-# so nothing has to create it.
-# CHROME_BINARY names the browser on machines without the snap, as in SaaS.
-# Wallaby's own lookup of google-chrome on PATH does not help: a configured
-# binary replaces whatever it found, even when the path does not exist.
-config :wallaby,
+# Browser suite (PhoenixTest.Playwright). otp_app names the app whose
+# ecto_repos the case checks out; it passes the sandbox metadata to the
+# browser in the user agent, so Phoenix.Ecto.SQL.Sandbox in the endpoint can
+# route the browser's requests to the test's connection. base_url is set in
+# test_helper.exs from TymeslotWeb.Endpoint.url/0, so it follows TEST_PORT.
+#
+# The Playwright driver and the Chromium build it drives come from
+# assets/node_modules (`npm ci` in assets/, then `npx playwright install
+# chromium`); `mix test.e2e` does both when they are missing. Screenshots and
+# traces, which a test asks for with `@tag screenshot: true` or
+# `@tag trace: true`, go to the system temp directory rather than into the
+# checkout, where they would be left behind as untracked files. On CI every
+# test records a trace, which is what the workflow's failure artefacts upload
+# (there is no screenshot-on-failure mode); local runs record none unless a
+# test asks. The timeout applies to every action and every waiting assertion.
+config :phoenix_test,
   otp_app: :tymeslot,
-  ecto_repos: [Tymeslot.Repo],
-  driver: Wallaby.Chrome,
-  screenshot_on_failure: true,
-  screenshot_dir: Path.join(System.tmp_dir!(), "tymeslot-screenshots"),
-  chromedriver: [
-    headless: true,
-    binary:
-      System.get_env("CHROME_BINARY", "/snap/chromium/current/usr/lib/chromium-browser/chrome")
+  endpoint: TymeslotWeb.Endpoint,
+  playwright: [
+    assets_dir: Path.expand("../assets", __DIR__),
+    timeout: 5_000,
+    js_logger: TymeslotWeb.E2E.ConsoleLog,
+    trace: System.get_env("CI") == "true",
+    screenshot_dir: Path.join(System.tmp_dir!(), "tymeslot-screenshots"),
+    trace_dir: Path.join(System.tmp_dir!(), "tymeslot-traces")
   ]
 
 # A calendar grid write guardian left driving after its test's LiveView has
 # gone gives up on writes that never answer within seconds, not minutes.
-config :tymeslot, Tymeslot.CalendarGrid.WriteGuardian, drain_timeout: 3_000
+# `LeftoverProcesses` kills a test's guardians when it ends, so this only
+# has to outlast the longest stretch a test holds a write unanswered, on a
+# loaded machine too: a guardian that gives up early releases the events it
+# lends, and the lending tests then see a kept edit start too soon.
+config :tymeslot, Tymeslot.CalendarGrid.WriteGuardian, drain_timeout: 30_000

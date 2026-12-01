@@ -19,6 +19,10 @@ defmodule Tymeslot.Security.FieldValidators.PasswordValidator do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Security.FieldValidators.FieldValidator
+
+  @behaviour FieldValidator
+
   @password_min_length 8
   # bcrypt only reads the first 72 bytes of its input and silently ignores the
   # rest, so a longer password would be accepted but only partly protected.
@@ -67,6 +71,7 @@ defmodule Tymeslot.Security.FieldValidators.PasswordValidator do
       iex> validate("nouppercase123")
       {:error, "Password must contain at least one uppercase letter"}
   """
+  @impl FieldValidator
   @spec validate(any(), keyword()) :: :ok | {:error, String.t()}
   def validate(password, opts \\ [])
 

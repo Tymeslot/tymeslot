@@ -4,8 +4,8 @@ defmodule TymeslotWeb.Dashboard.LanguagesComponent do
 
     * **Settings**, at `/dashboard/languages` (`SettingsTab`): the original
       language, the languages invitees can choose (ticking one makes it a
-      translation language) and whether every other language is offered too,
-      saved through `Tymeslot.Profiles.update_booking_languages/2`.
+      translation language) and whether every interface language is offered
+      too, saved through `Tymeslot.Profiles.update_booking_languages/2`.
     * **Translations**, at `/dashboard/languages/:language`
       (`TranslationsTab`): a flag tab per translation language, and every
       translatable record (`Tymeslot.ContentTranslations.Catalogue.items/1`)
@@ -174,7 +174,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesComponent do
       code in locales ->
         {:noreply, assign(socket, :removing_locale, code)}
 
-      code in Locales.supported_codes() ->
+      code in Locales.supported_codes(:booking) ->
         {:noreply, save(socket, %{translation_locales: Languages.chosen(profile) ++ [code]})}
 
       true ->

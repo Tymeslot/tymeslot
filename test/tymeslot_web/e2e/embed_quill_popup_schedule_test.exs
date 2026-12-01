@@ -4,11 +4,11 @@ defmodule TymeslotWeb.E2E.EmbedQuillPopupScheduleTest do
   frame `embed.js` caps at 640px wide and at the host's viewport height.
 
   At that width the slot list stacks under the calendar, so the page is
-  taller than the frame. Next Step used to be the last thing on it, below
-  the fold, and the calendar and slot regions stayed scroll containers that
-  held a wheel or touch scroll starting over them, so the frame did not
-  move. Now the actions stay pinned to the frame's bottom edge and the frame
-  is the only scroller.
+  taller than the frame. The actions must stay pinned to the frame's bottom
+  edge, or Next Step would be the last thing on the page, below the fold,
+  and the frame must be the only scroller: a calendar or slot region that
+  scrolled itself would hold a wheel or touch scroll starting over it, so
+  the frame would not move.
 
   The page is marked embedded with `BookerSteps.mark_embedded/1`, as
   `EmbedSizesMatrixTest` does; the browser window stands in for the frame.
@@ -25,32 +25,27 @@ defmodule TymeslotWeb.E2E.EmbedQuillPopupScheduleTest do
 
   @quill_theme_id "1"
 
-  feature "embedded quill keeps next step in the frame and scrolls only the frame",
-          %{session: session} do
+  test "embedded quill keeps next step in the frame and scrolls only the frame",
+       %{conn: conn} do
     profile = create_user_with_meeting_type()
 
-    session =
-      session
+    conn =
+      conn
       |> resize_window(640, 600)
       |> visit("/#{profile.username}?theme=#{@quill_theme_id}")
       |> wait_for_live()
       |> advance_to_schedule()
       |> mark_embedded()
-      |> assert_has(css("[data-testid='time-slot']", minimum: 1))
-      # Brought into sight as a visitor would. chromedriver's own scroll stops
-      # with a time at the bottom edge, ignoring scroll-padding, where the
-      # pinned actions take its click. Instant, since smooth scrolling would
-      # still be moving (BookerSteps.click_next_step/1).
-      |> execute_script("""
-      document.documentElement.style.scrollBehavior = 'auto';
-      document.querySelector("[data-testid='time-slot']").scrollIntoView({block: 'center'});
-      """)
+      |> assert_has("[data-testid='time-slot']")
+      # Scrolling into view is instant, since a smooth scroll would still be
+      # moving when the click lands (BookerSteps.click_next_step/1).
+      |> execute_script("document.documentElement.style.scrollBehavior = 'auto';")
       |> pick_first("[data-testid='time-slot']")
-      |> assert_has(css("[data-testid='next-step']:not([disabled])"))
+      |> assert_has("[data-testid='next-step']:not([disabled])")
       |> execute_script("window.scrollTo(0, 0);")
 
     layout =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       const next = document.querySelector("[data-testid='next-step']").getBoundingClientRect();
       const card = document.querySelector('.calendar-card');
       const scrollers = [card, ...card.querySelectorAll('*')]

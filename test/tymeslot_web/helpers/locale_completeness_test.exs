@@ -4,13 +4,14 @@ defmodule TymeslotWeb.Helpers.LocaleCompletenessTest do
 
   alias TymeslotWeb.Helpers.LocaleFormat
 
-  @supported_locales Enum.map(Application.compile_env(:tymeslot, :locales)[:supported], & &1.code)
+  # Formatting is guest-visible, so booking-only locales are held to it too.
+  @booking_locales Tymeslot.Locales.supported_codes(:booking)
 
   # The space-grouping locales group with U+00A0, so a figure cannot wrap
   # mid-number. Asserting a plain space here would pass against either.
   @nbsp "\u00A0"
 
-  for locale <- @supported_locales do
+  for locale <- @booking_locales do
     describe "#{locale} locale completeness" do
       test "has 12 month names" do
         months = LocaleFormat.get_month_names(unquote(locale))
@@ -107,6 +108,10 @@ defmodule TymeslotWeb.Helpers.LocaleCompletenessTest do
                    "Spanish should use a non-breaking space as thousand separator"
 
             assert result =~ ",", "Spanish should use comma as decimal separator"
+
+          "nl" ->
+            assert result =~ ".", "Dutch should use period as thousand separator"
+            assert result =~ ",", "Dutch should use comma as decimal separator"
         end
       end
 

@@ -36,11 +36,14 @@ jobs:
   dco-check:
     runs-on: ubuntu-latest
     # Only run on GitHub, not Gitea. 'closed' exists for the signature gate below and
-    # carries no new commits to check.
+    # carries no new commits to check. Dependabot cannot sign off and has nothing to
+    # certify; the pull request's author login, unlike a commit's author email, cannot
+    # be claimed by anyone else.
     if: >-
       github.server_url == 'https://github.com' &&
       github.event_name == 'pull_request_target' &&
-      github.event.action != 'closed'
+      github.event.action != 'closed' &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
 
     permissions:
       contents: read
@@ -143,7 +146,7 @@ jobs:
 
     steps:
       - name: Check Contributor Licence Agreement signature
-        uses: contributor-assistant/github-action@v2.6.1
+        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

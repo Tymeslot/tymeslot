@@ -34,34 +34,30 @@ defmodule TymeslotWeb.E2E.EmbedPrimaryColourTest do
   # (`language-switcher-dropdown-panel`), not by a theme's styling classes.
   @language_panel "language-switcher-dropdown-panel"
 
-  feature "the embed's primary colour reaches the rendered page in every theme",
-          %{session: session} do
+  test "the embed's primary colour reaches the rendered page in every theme",
+       %{conn: conn} do
     profile = create_embeddable_profile()
-    session = visit(session, "/#{profile.username}")
+    conn = visit(conn, "/#{profile.username}")
 
-    for theme_id <- ThemeTestMatrix.ids(), reduce: session do
-      acc ->
-        {acc, default_primary, default_solid} =
-          framed_colours(acc, embed_path(profile.username, theme_id, nil))
+    for theme_id <- ThemeTestMatrix.ids() do
+      {default_primary, default_solid} =
+        framed_colours(conn, embed_path(profile.username, theme_id, nil))
 
-        {acc, primary, solid} =
-          framed_colours(acc, embed_path(profile.username, theme_id, @override))
+      {primary, solid} = framed_colours(conn, embed_path(profile.username, theme_id, @override))
 
-        refute default_primary == @override
-        assert primary == @override, "theme #{theme_id}: page resolved #{primary}"
+      refute default_primary == @override
+      assert primary == @override, "theme #{theme_id}: page resolved #{primary}"
 
-        refute solid == default_solid,
-               "theme #{theme_id}: the filled-control surface did not follow the override"
-
-        acc
+      refute solid == default_solid,
+             "theme #{theme_id}: the filled-control surface did not follow the override"
     end
   end
 
-  feature "a language switch inside the frame keeps the page embedded and its colour",
-          %{session: session} do
-    # The switcher issues a full redirect inside the iframe. It used to rebuild
-    # the URL without the embed parameters, so the page came back without its
-    # embed token and fell back to the organiser's theme, layout and colour.
+  test "a language switch inside the frame keeps the page embedded and its colour",
+       %{conn: conn} do
+    # The switcher issues a full redirect inside the iframe. The URL it builds
+    # must carry the embed parameters, or the page comes back without its
+    # embed token and falls back to the organiser's theme, layout and colour.
     profile = create_embeddable_profile()
     theme_id = List.last(ThemeTestMatrix.ids())
 
@@ -69,39 +65,34 @@ defmodule TymeslotWeb.E2E.EmbedPrimaryColourTest do
       embed_path(profile.username, theme_id, @override) <>
         "&" <> URI.encode_query(%{"layout" => "column"})
 
-    session =
-      session
+    frame =
+      conn
       |> visit("/#{profile.username}")
       |> frame(path)
-      |> click(css("#language-switcher-dropdown button[aria-controls='#{@language_panel}']"))
-      |> click(css("##{@language_panel} button[phx-value-locale='de']"))
-      |> assert_has(css("html[lang='de'][data-embedded][data-embed-layout='column']"))
-      |> assert_has(css("[data-phx-main].phx-connected"))
+      |> click("#language-switcher-dropdown button[aria-controls='#{@language_panel}']")
+      |> click("##{@language_panel} button[phx-value-locale='de']")
+      |> assert_attached("html[lang='de'][data-embedded][data-embed-layout='column']")
+      |> assert_has("[data-phx-main].phx-connected")
 
-    {session, primary} = root_property(session, "--theme-primary")
+    primary = root_property(frame, "--theme-primary")
     assert primary == @override, "after the switch the page resolved #{primary}"
 
-    {session, html_class} = root_attribute(session, "class")
-    assert html_class =~ "theme-#{theme_id} "
-
-    focus_default_frame(session)
+    assert root_attribute(frame, "class") =~ "theme-#{theme_id} "
   end
 
   # Frames `path` in a fresh iframe on the host page, waits for its LiveView to
   # connect (a rejected embed redirects to `/embed-unavailable`, which has no
   # LiveView, so this fails loudly rather than reading the wrong page), and
   # reads the resolved primary and filled-control colours inside it.
-  defp framed_colours(session, path) do
-    session = frame(session, path)
-
-    {session, primary} = root_property(session, "--theme-primary")
-    {session, solid} = root_property(session, "--theme-primary-solid")
-
-    {focus_default_frame(session), primary, solid}
+  defp framed_colours(conn, path) do
+    frame = frame(conn, path)
+    {root_property(frame, "--theme-primary"), root_property(frame, "--theme-primary-solid")}
   end
 
-  defp frame(session, path) do
-    session
+  # Replaces the host page's iframe with one framing `path`, and returns the
+  # session pointed inside it, once its LiveView has connected.
+  defp frame(conn, path) do
+    conn
     |> execute_script(
       """
       document.getElementById("embed-frame")?.remove();
@@ -115,40 +106,20 @@ defmodule TymeslotWeb.E2E.EmbedPrimaryColourTest do
       """,
       [path]
     )
-    |> focus_frame(css("#embed-frame"))
-    |> assert_has(css("[data-phx-main].phx-connected"))
+    |> frame_session("#embed-frame")
+    |> assert_has("[data-phx-main].phx-connected")
   end
 
-  defp root_attribute(session, name) do
-    me = self()
-    ref = make_ref()
-
-    session =
-      execute_script(
-        session,
-        "return document.documentElement.getAttribute(arguments[0]);",
-        [name],
-        fn value -> send(me, {:attribute, ref, value}) end
-      )
-
-    assert_receive {:attribute, ^ref, value}, 5_000
-    {session, value}
+  defp root_attribute(frame, name) do
+    evaluate_script(frame, "return document.documentElement.getAttribute(arguments[0]);", [name])
   end
 
-  defp root_property(session, name) do
-    me = self()
-    ref = make_ref()
-
-    session =
-      execute_script(
-        session,
-        "return getComputedStyle(document.documentElement).getPropertyValue(arguments[0]).trim();",
-        [name],
-        fn value -> send(me, {:property, ref, value}) end
-      )
-
-    assert_receive {:property, ^ref, value}, 5_000
-    {session, value}
+  defp root_property(frame, name) do
+    evaluate_script(
+      frame,
+      "return getComputedStyle(document.documentElement).getPropertyValue(arguments[0]).trim();",
+      [name]
+    )
   end
 
   defp embed_path(username, theme_id, colour) do

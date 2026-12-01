@@ -45,11 +45,11 @@ defmodule TymeslotWeb.E2E.DashboardPhoneTest do
     {"automation", "/dashboard/automation"}
   ]
 
-  # Sub-pixel rounding in the WebDriver bridge can put a rect one px over.
+  # Sub-pixel layout can put a rect one px over.
   @tolerance 1
 
-  feature "every dashboard section fits a 320px screen", %{session: session} do
-    {session, user} = log_in_at_phone_width(session)
+  test "every dashboard section fits a 320px screen", %{conn: conn} do
+    {conn, user} = log_in_at_phone_width(conn)
     seed_rows(user)
 
     # Each section is loaded afresh at this width (rather than patched to),
@@ -57,7 +57,7 @@ defmodule TymeslotWeb.E2E.DashboardPhoneTest do
     # section is measured before failing, so one run names them all.
     overflowing =
       Enum.flat_map(@sections, fn {name, path} ->
-        case section_overflow(session, path) do
+        case section_overflow(conn, path) do
           [] -> []
           culprits -> ["#{name} (#{path}):\n" <> Enum.map_join(culprits, "\n", &"    - #{&1}")]
         end
@@ -67,51 +67,48 @@ defmodule TymeslotWeb.E2E.DashboardPhoneTest do
            "Horizontal overflow at #{@width}px:\n\n  " <> Enum.join(overflowing, "\n  ")
   end
 
-  feature "the mobile sidebar opens, navigates to a section and closes", %{session: session} do
-    {session, _user} = log_in_at_phone_width(session)
+  test "the mobile sidebar opens, navigates to a section and closes", %{conn: conn} do
+    {conn, _user} = log_in_at_phone_width(conn)
 
-    session =
-      session
+    conn =
+      conn
       |> visit("/dashboard/overview")
       |> wait_for_dashboard()
       |> assert_sidebar_closed()
       |> open_sidebar()
 
     # Open, the drawer lies wholly on screen, with the backdrop beside it.
-    assert sidebar_rect(session)["right"] <= @width + @tolerance
-    assert overflow_culprits(session) == []
+    assert sidebar_rect(conn)["right"] <= @width + @tolerance
+    assert overflow_culprits(conn) == []
 
     # A nav link takes the host to its section and the drawer closes behind
     # it, without the focus being handed back to the menu button.
-    session =
-      session
-      |> click(css("#dashboard-sidebar a[href='/dashboard/availability']"))
-      |> assert_has(
-        css("#dashboard-sidebar a[href='/dashboard/availability'][aria-current='page']",
-          visible: :any
-        )
+    conn =
+      conn
+      |> click("#dashboard-sidebar a[href='/dashboard/availability']")
+      |> assert_attached(
+        "#dashboard-sidebar a[href='/dashboard/availability'][aria-current='page']"
       )
       |> assert_sidebar_closed()
-
-    assert current_path(session) == "/dashboard/availability"
+      |> assert_path("/dashboard/availability")
 
     # The close button, then Escape: both close the drawer and hand the focus
     # back to the menu button that opened it.
-    session
+    conn
     |> open_sidebar()
-    |> click(css("#dashboard-sidebar button[aria-label='Close sidebar']"))
+    |> click("#dashboard-sidebar button[aria-label='Close sidebar']")
     |> assert_sidebar_closed()
     |> assert_focus_on_toggle()
     |> open_sidebar()
-    |> send_keys([:escape])
+    |> press_key("Escape")
     |> assert_sidebar_closed()
     |> assert_focus_on_toggle()
   end
 
   # ── Setup ──────────────────────────────────────────────────────────────
 
-  defp log_in_at_phone_width(session) do
-    session
+  defp log_in_at_phone_width(conn) do
+    conn
     |> resize_window(@width, @height)
     |> log_in_via_browser(%{dashboard_tour_seen_at: DateTime.utc_now(:second)})
   end
@@ -131,11 +128,11 @@ defmodule TymeslotWeb.E2E.DashboardPhoneTest do
   # its own nav link is the current one (the sidebar is closed at this width,
   # so the link is looked for whether shown or not) and the LiveView has
   # connected.
-  defp section_overflow(session, path) do
-    session
+  defp section_overflow(conn, path) do
+    conn
     |> visit(path)
     |> wait_for_dashboard()
-    |> assert_has(css("#dashboard-sidebar a[href='#{path}'][aria-current='page']", visible: :any))
+    |> assert_attached("#dashboard-sidebar a[href='#{path}'][aria-current='page']")
     |> overflow_culprits()
   end
 
@@ -143,41 +140,44 @@ defmodule TymeslotWeb.E2E.DashboardPhoneTest do
 
   # Opens the drawer and waits for its slide-in to finish, so a click that
   # follows lands where the link is drawn rather than where it was mid-slide.
-  defp open_sidebar(session) do
-    session =
-      session
-      |> click(css("#dashboard-sidebar-toggle[aria-expanded='false']"))
-      |> assert_has(css("#dashboard-sidebar.dashboard-sidebar-open"))
-      |> assert_has(css("#dashboard-sidebar-toggle[aria-expanded='true']"))
-      |> assert_has(css("#dashboard-sidebar-overlay:not(.hidden)"))
+  defp open_sidebar(conn) do
+    conn =
+      conn
+      |> click("#dashboard-sidebar-toggle[aria-expanded='false']")
+      |> assert_has("#dashboard-sidebar.dashboard-sidebar-open")
+      |> assert_has("#dashboard-sidebar-toggle[aria-expanded='true']")
+      |> assert_has("#dashboard-sidebar-overlay:not(.hidden)")
 
-    Eventually.eventually(fn -> abs(sidebar_rect(session)["left"]) <= @tolerance end,
+    Eventually.eventually(fn -> abs(sidebar_rect(conn)["left"]) <= @tolerance end,
       timeout: 3_000,
       message: "the sidebar did not finish sliding in"
     )
 
-    session
+    conn
   end
 
   # Closed: the class gone, the backdrop hidden, the toggle collapsed, and the
   # drawer slid off screen to the left once its transition has run.
-  defp assert_sidebar_closed(session) do
-    session =
-      session
-      |> assert_has(css("#dashboard-sidebar:not(.dashboard-sidebar-open)", visible: :any))
-      |> assert_has(css("#dashboard-sidebar-overlay.hidden", visible: :any))
-      |> assert_has(css("#dashboard-sidebar-toggle[aria-expanded='false']"))
-      |> assert_has(css("#dashboard-sidebar", visible: false))
+  defp assert_sidebar_closed(conn) do
+    conn =
+      conn
+      |> assert_attached("#dashboard-sidebar:not(.dashboard-sidebar-open)")
+      |> assert_attached("#dashboard-sidebar-overlay.hidden")
+      |> assert_has("#dashboard-sidebar-toggle[aria-expanded='false']")
 
-    assert sidebar_rect(session)["right"] <= @tolerance
-    session
+    Eventually.eventually(fn -> sidebar_rect(conn)["right"] <= @tolerance end,
+      timeout: 3_000,
+      message: "the sidebar did not finish sliding out"
+    )
+
+    conn
   end
 
-  defp assert_focus_on_toggle(session) do
+  defp assert_focus_on_toggle(conn) do
     Eventually.eventually(
       fn ->
         evaluate_script(
-          session,
+          conn,
           "return document.activeElement && document.activeElement.id === 'dashboard-sidebar-toggle';"
         )
       end,
@@ -185,11 +185,11 @@ defmodule TymeslotWeb.E2E.DashboardPhoneTest do
       message: "the focus did not return to the menu button"
     )
 
-    session
+    conn
   end
 
-  defp sidebar_rect(session) do
-    evaluate_script(session, """
+  defp sidebar_rect(conn) do
+    evaluate_script(conn, """
     const rect = document.getElementById("dashboard-sidebar").getBoundingClientRect();
     return {left: rect.left, right: rect.right};
     """)

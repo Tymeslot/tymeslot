@@ -1,6 +1,6 @@
 /**
  * Tests for `<.select>`'s behaviour (hooks/select.js) and the placement of its
- * panel (floating_panel.js). The real browser checks live in the Wallaby
+ * panel (floating_panel.js). The real browser checks live in the browser
  * suite; these cover the keyboard model and the placement arithmetic.
  */
 

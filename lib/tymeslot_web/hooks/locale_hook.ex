@@ -19,19 +19,37 @@ defmodule TymeslotWeb.Hooks.LocaleHook do
   And it assigns `:visitor_week_start` (`:monday`, `:sunday` or `nil`), the
   week start the dead render read from `Accept-Language`, for the booking
   calendar.
+
+  Two variants, one per locale surface (see `Tymeslot.Locales`):
+
+    * `:default` - the booking surface, for pages a guest reads: any booking
+      locale is accepted, and the booking default is the fallback.
+    * `:admin` - the admin surface, for pages read by someone with (or about
+      to have) an account, such as the auth pages and a host's meeting
+      request: a booking-only locale is refused, and the admin default is
+      the fallback.
   """
 
   import Phoenix.Component
   alias Tymeslot.Locales
 
-  @spec on_mount(atom(), map(), map(), Phoenix.LiveView.Socket.t()) ::
+  @spec on_mount(:default | :admin, map(), map(), Phoenix.LiveView.Socket.t()) ::
           {:cont, Phoenix.LiveView.Socket.t()}
-  def on_mount(:default, params, session, socket) do
+  def on_mount(:default, params, session, socket),
+    do: mount_locale(:booking, params, session, socket)
+
+  def on_mount(:admin, params, session, socket),
+    do: mount_locale(:admin, params, session, socket)
+
+  defp mount_locale(surface, params, session, socket) do
     locale =
       Locales.resolve(
         [params["locale"], dead_render_locale(session)],
-        Locales.booking_default_locale()
+        Locales.default_locale_for(surface),
+        surface
       )
+
+    param = Locales.acceptable(params["locale"], surface)
 
     # Global: reaches every Gettext backend in this process, not just Core's.
     Gettext.put_locale(locale)
@@ -39,19 +57,24 @@ defmodule TymeslotWeb.Hooks.LocaleHook do
     {:cont,
      assign(socket,
        locale: locale,
-       locale_param: Locales.acceptable(params["locale"]),
-       locale_choice: Locales.acceptable(params["locale"]) || session["locale_choice"],
-       browser_locales: browser_locales(session),
+       locale_param: param,
+       locale_choice: param || session["locale_choice"],
+       browser_locales: browser_locales(session, surface),
        visitor_week_start: visitor_week_start(session["visitor_week_start"])
      )}
   end
 
   # A session signed before the browser's languages were carried has only
   # the resolved locale to go on.
-  defp browser_locales(%{"browser_locales" => locales}) when is_list(locales), do: locales
+  defp browser_locales(%{"browser_locales" => locales}, _surface) when is_list(locales),
+    do: locales
 
-  defp browser_locales(session),
-    do: session |> dead_render_locale() |> List.wrap() |> Enum.filter(&Locales.acceptable?/1)
+  defp browser_locales(session, surface) do
+    session
+    |> dead_render_locale()
+    |> List.wrap()
+    |> Enum.filter(&Locales.acceptable?(&1, surface))
+  end
 
   defp visitor_week_start("monday"), do: :monday
   defp visitor_week_start("sunday"), do: :sunday

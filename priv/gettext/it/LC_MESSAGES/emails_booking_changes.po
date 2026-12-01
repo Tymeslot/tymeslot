@@ -11,11 +11,6 @@ msgstr ""
 "Language: it\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "\"%{title}\" now ends at %{time} (%{date})"
-msgstr "\"%{title}\" ora termina alle %{time} (%{date})"
-
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "%{amount} returned for “%{title}”"
@@ -25,21 +20,6 @@ msgstr "%{amount} rimborsato per «%{title}»"
 #, elixir-autogen, elixir-format
 msgid "%{amount} returned to your card"
 msgstr "%{amount} rimborsato sulla tua carta"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} booked a spot in your group meeting."
-msgstr "%{name} ha prenotato un posto nella tua riunione di gruppo."
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} cancelled their spot. Nobody is left on this slot, so the meeting has been cancelled and the time is free again."
-msgstr "%{name} ha annullato il suo posto. Non è rimasto nessuno in questo orario, quindi la riunione è stata annullata e l'orario è di nuovo libero."
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} cancelled their spot. The meeting goes ahead for everyone else."
-msgstr "%{name} ha annullato il suo posto. La riunione si svolge come previsto per tutti gli altri."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
@@ -56,72 +36,15 @@ msgstr "%{name} ha modificato tutte le occorrenze di un evento ricorrente a cui 
 msgid "%{name} has updated this and every following occurrence of a repeating event you're attending."
 msgstr "%{name} ha modificato questa e tutte le occorrenze successive di un evento ricorrente a cui partecipi."
 
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} moved their spot from %{from} to %{to}."
-msgstr "%{name} ha spostato il suo posto da %{from} a %{to}."
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} moved their spot to %{to}."
-msgstr "%{name} ha spostato il suo posto a %{to}."
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "%{taken} of %{count} spot taken"
-msgid_plural "%{taken} of %{count} spots taken"
-msgstr[0] "%{taken} posto occupato su %{count}"
-msgstr[1] "%{taken} posti occupati su %{count}"
-
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "(none)"
 msgstr "(nessuno)"
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "A group meeting cannot be moved for everyone at once. To keep the original time, move the event back in your calendar. To change it, send the participants a reschedule request from your dashboard, or cancel the meeting there so every participant is notified."
-msgstr "Una riunione di gruppo non può essere spostata per tutti in una volta. Per mantenere l'orario originale, riporta l'evento al suo posto nel tuo calendario. Per cambiarlo, invia ai partecipanti una richiesta di riprogrammazione dalla tua dashboard, oppure annulla lì la riunione così che ogni partecipante venga avvisato."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "A meeting changed in your external calendar."
-msgstr "Una riunione è cambiata nel tuo calendario esterno."
-
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "A partial refund was issued."
 msgstr "È stato emesso un rimborso parziale."
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "A participant cancelled their spot"
-msgstr "Un partecipante ha annullato il suo posto"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "A participant moved their spot"
-msgstr "Un partecipante ha spostato il suo posto"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "A spot was booked"
-msgstr "È stato prenotato un posto"
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Action required"
-msgstr "Azione richiesta"
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Action required: \"%{title}\" was deleted from your external calendar (%{date})"
-msgstr "Azione richiesta: l'evento «%{title}» è stato eliminato dal tuo calendario esterno (%{date})"
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Action required: \"%{title}\" was rescheduled in your external calendar (%{date})"
-msgstr "Azione richiesta: l'evento «%{title}» è stato riprogrammato nel tuo calendario esterno (%{date})"
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
@@ -149,7 +72,6 @@ msgid "CANCELLED SPOT:"
 msgstr "POSTO ANNULLATO:"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelled"
 msgstr "Annullato"
@@ -169,20 +91,10 @@ msgstr "Dettagli attuali"
 msgid "Current details"
 msgstr "Dettagli attuali"
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Date:"
-msgstr "Data:"
-
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "Description"
 msgstr "Descrizione"
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Duration:"
-msgstr "Durata:"
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
@@ -269,11 +181,6 @@ msgstr "Ciao, è stato rimborsato un importo di %{amount} sul tuo pagamento orig
 msgid "Hi, your payment of %{amount} has been refunded in full."
 msgstr "Ciao, il tuo pagamento di %{amount} è stato interamente rimborsato."
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "If the meeting is no longer happening, please cancel it in Tymeslot so the attendee is notified and the time slot is freed up."
-msgstr "Se la riunione non si terrà più, ti preghiamo di annullarla su Tymeslot, in modo da avvisare il partecipante e liberare la fascia oraria."
-
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "If you added the meeting to your calendar, the attached file removes it there."
@@ -294,22 +201,10 @@ msgstr "Se hai domande, rispondi a questa email e %{name} sarà felice di aiutar
 msgid "Location"
 msgstr "Luogo"
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Location:"
-msgstr "Luogo:"
-
 #: lib/tymeslot/emails/templates/event_update_notification.ex
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "MEETING DETAILS:"
 msgstr "DETTAGLI DELLA RIUNIONE:"
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Meeting"
-msgstr "Riunione"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -321,25 +216,10 @@ msgstr "Riunione annullata"
 msgid "Meeting Cancelled - %{date} with %{name}"
 msgstr "Riunione annullata - %{date} con %{name}"
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Meeting Deleted in External Calendar"
-msgstr "Riunione eliminata nel calendario esterno"
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Meeting Rescheduled in External Calendar"
-msgstr "Riunione riprogrammata nel calendario esterno"
-
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting cancelled"
 msgstr "Riunione annullata"
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Meeting end updated from your calendar"
-msgstr "Fine della riunione aggiornata dal tuo calendario"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -351,36 +231,6 @@ msgstr "Riunione con:"
 msgid "Meeting: %{title}"
 msgstr "Riunione: %{title}"
 
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "Need to make changes?"
-msgstr "Devi apportare delle modifiche?"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "New booking"
-msgstr "Nuova prenotazione"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "Nobody is left at the earlier time, so that meeting has been cancelled and the time is free again."
-msgstr "Non è rimasto nessuno all'orario precedente, quindi quella riunione è stata annullata e l'orario è di nuovo libero."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Not specified"
-msgstr "Non specificato"
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "ORIGINAL BOOKING DETAILS:"
-msgstr "DETTAGLI DELLA PRENOTAZIONE ORIGINALE:"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "Open in dashboard"
-msgstr "Apri nella dashboard"
-
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Original payment: %{amount}"
@@ -390,16 +240,6 @@ msgstr "Pagamento originale: %{amount}"
 #, elixir-autogen, elixir-format
 msgid "Partial Refund Issued - %{amount}"
 msgstr "Rimborso parziale emesso - %{amount}"
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Please review and update the booking in Tymeslot."
-msgstr "Controlla e aggiorna la prenotazione su Tymeslot."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Please review the group meeting in Tymeslot."
-msgstr "Controlla la riunione di gruppo su Tymeslot."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
@@ -446,25 +286,10 @@ msgstr "Importo rimborsato: %{amount}"
 msgid "Refunds typically take 5–10 business days to appear on your original payment method, depending on your bank."
 msgstr "In genere i rimborsi impiegano dai 5 ai 10 giorni lavorativi per essere accreditati sul metodo di pagamento originale, a seconda della banca."
 
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "Rescheduled"
-msgstr "Spostato"
-
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Schedule New Appointment"
 msgstr "Fissa un nuovo appuntamento"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "Slot freed: %{name} cancelled - %{date}"
-msgstr "Orario liberato: %{name} ha annullato - %{date}"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "Spot booked: %{name} - %{date}"
-msgstr "Posto prenotato: %{name} - %{date}"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -476,16 +301,6 @@ msgstr "Posto annullato"
 msgid "Spot cancelled - %{date} with %{name}"
 msgstr "Posto annullato - %{date} con %{name}"
 
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "Spot cancelled: %{name} - %{date}"
-msgstr "Posto annullato: %{name} - %{date}"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "Spot moved: %{name} - %{date}"
-msgstr "Posto spostato: %{name} - %{date}"
-
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "The appointment with %{name} has been cancelled."
@@ -495,36 +310,6 @@ msgstr "L'appuntamento con %{name} è stato annullato."
 #, elixir-autogen, elixir-format
 msgid "The attendee has been notified of the cancellation."
 msgstr "Il partecipante è stato informato dell'annullamento."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "The group meeting \"%{title}\" was rescheduled in your external calendar. Tymeslot still holds the original time for every participant, and a group meeting cannot be moved for everyone at once."
-msgstr "La riunione di gruppo «%{title}» è stata riprogrammata nel tuo calendario esterno. Tymeslot mantiene ancora l'orario originale per ogni partecipante, e una riunione di gruppo non può essere spostata per tutti in una volta."
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "The last participant cancelled their spot"
-msgstr "L'ultimo partecipante ha annullato il suo posto"
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "The meeting \"%{title}\" was deleted from your external calendar but is still active in Tymeslot."
-msgstr "La riunione «%{title}» è stata eliminata dal tuo calendario esterno, ma è ancora attiva su Tymeslot."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "The meeting \"%{title}\" was deleted from your external calendar. Tymeslot still has this booking on record - please review and cancel it here if the meeting is no longer taking place."
-msgstr "La riunione «%{title}» è stata eliminata dal tuo calendario esterno. Tymeslot conserva ancora questa prenotazione: ti preghiamo di controllarla e annullarla qui se la riunione non avrà più luogo."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "The meeting \"%{title}\" was rescheduled in your external calendar. Tymeslot still holds the original booking - please review the details and update or cancel it accordingly."
-msgstr "La riunione «%{title}» è stata riprogrammata nel tuo calendario esterno. Tymeslot mantiene ancora la prenotazione originale: ti invitiamo a controllare i dettagli per aggiornarla o annullarla."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "The meeting \"%{title}\" was rescheduled in your external calendar. Tymeslot still holds the original booking shown below."
-msgstr "La riunione «%{title}» è stata riprogrammata nel tuo calendario esterno. Tymeslot mantiene ancora la prenotazione originale mostrata di seguito."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -541,28 +326,6 @@ msgstr "Per gli altri la riunione si svolge come previsto."
 msgid "The meeting with %{organizer} that %{booker} invited you to has been cancelled."
 msgstr "L'appuntamento con %{organizer} a cui %{booker} ti ha invitato è stato annullato."
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Their guest was emailed too."
-msgid_plural "Their %{count} guests were emailed too."
-msgstr[0] "Anche l'ospite è stato avvisato via email."
-msgstr[1] "Anche i %{count} ospiti sono stati avvisati via email."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "This group meeting was <strong>rescheduled in your external calendar</strong>. Tymeslot still shows the original time above, and its participants still expect it. To keep the original time, move the event back in your calendar. To change it, send the participants a reschedule request from your dashboard, or cancel the meeting there so every participant is notified."
-msgstr "Questa riunione di gruppo è stata <strong>riprogrammata nel tuo calendario esterno</strong>. Tymeslot mostra ancora l'orario originale qui sopra, e i partecipanti si aspettano ancora quell'orario. Per mantenere l'orario originale, riporta l'evento al suo posto nel tuo calendario. Per cambiarlo, invia ai partecipanti una richiesta di riprogrammazione dalla tua dashboard, oppure annulla lì la riunione così che ogni partecipante venga avvisato."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "This meeting was <strong>removed from your external calendar</strong> but is still active in Tymeslot. If the meeting is no longer happening, please cancel it in Tymeslot so the attendee is notified and the time slot is freed up."
-msgstr "Questa riunione è stata <strong>rimossa dal tuo calendario esterno</strong>, ma è ancora attiva su Tymeslot. Se la riunione non si terrà più, annullala su Tymeslot: in questo modo il partecipante riceverà una notifica e la fascia oraria tornerà disponibile."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "This notification was triggered automatically when a change was detected in your external calendar."
-msgstr "Questa notifica è stata generata automaticamente in seguito a una modifica rilevata nel tuo calendario esterno."
-
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "This time slot is now available for booking again."
@@ -573,18 +336,12 @@ msgstr "Questa fascia oraria è di nuovo disponibile per le prenotazioni."
 msgid "Time"
 msgstr "Orario"
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "Time:"
-msgstr "Orario:"
-
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "Title"
 msgstr "Titolo"
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
-#: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "Updated"
 msgstr "Aggiornato"
@@ -594,39 +351,10 @@ msgstr "Aggiornato"
 msgid "Updated: %{title} - %{date}"
 msgstr "Aggiornato: %{title} - %{date}"
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "View Meeting Details"
-msgstr "Vedi i dettagli della riunione"
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "View meeting:"
-msgstr "Vedi la riunione:"
-
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Visit:"
 msgstr "Visita:"
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "We emailed %{count} participant the new end time, with an updated calendar entry."
-msgid_plural "We emailed %{count} participants the new end time, with an updated calendar entry."
-msgstr[0] "Abbiamo inviato a %{count} partecipante il nuovo orario di fine via email, con una voce di calendario aggiornata."
-msgstr[1] "Abbiamo inviato a %{count} partecipanti il nuovo orario di fine via email, con una voce di calendario aggiornata."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "We emailed %{name} the new end time, with an updated calendar entry."
-msgstr "Abbiamo inviato a %{name} il nuovo orario di fine via email, con una voce di calendario aggiornata."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "We emailed the guest the new end time, with an updated calendar entry."
-msgid_plural "We emailed %{count} guests the new end time, with an updated calendar entry."
-msgstr[0] "Abbiamo inviato all'ospite il nuovo orario di fine via email, con una voce di calendario aggiornata."
-msgstr[1] "Abbiamo inviato ai %{count} ospiti il nuovo orario di fine via email, con una voce di calendario aggiornata."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -653,11 +381,6 @@ msgstr "Vuoi prenotare un altro orario?"
 msgid "Would you like to schedule a new appointment?"
 msgstr "Vuoi fissare un nuovo appuntamento?"
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "You changed when \"%{title}\" ends in your external calendar, so Tymeslot updated the booking: it now ends at %{to} instead of %{from}."
-msgstr "Hai modificato la fine di \"%{title}\" nel tuo calendario esterno, quindi Tymeslot ha aggiornato la prenotazione: ora termina alle %{to} invece che alle %{from}."
-
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You don't need to do anything. If you added the meeting to your calendar, the attached file marks it as cancelled there."
@@ -683,11 +406,6 @@ msgstr "con %{name}"
 msgid "your host"
 msgstr "l'organizzatore"
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "This meeting was <strong>rescheduled in your external calendar</strong>. Tymeslot still shows the original time above. To move the booking to the new time, open it in your dashboard and choose <strong>Move booking</strong>: Tymeslot then reschedules its reminders and emails the attendee the new time. If <strong>Move booking</strong> is not offered there, send the attendee a reschedule request from your dashboard instead."
-msgstr "Questa riunione è stata <strong>riprogrammata nel tuo calendario esterno</strong>. Tymeslot mostra ancora l'orario originale qui sopra. Per spostare la prenotazione al nuovo orario, aprila nella tua dashboard e scegli <strong>Sposta la prenotazione</strong>: Tymeslot ripianifica quindi i suoi promemoria e invia al partecipante il nuovo orario via email. Se l'opzione <strong>Sposta la prenotazione</strong> non compare, invia invece al partecipante una richiesta di riprogrammazione dalla tua dashboard."
-
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "%{title} has been cancelled."
@@ -707,41 +425,6 @@ msgstr "I tuoi ospiti sono stati informati dell'annullamento."
 #, elixir-autogen, elixir-format
 msgid "Video call"
 msgstr "Videochiamata"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} cancelled their spot. No one else has confirmed a spot on this slot, so the meeting has been cancelled."
-msgstr "%{name} ha annullato il suo posto. Nessun altro ha confermato un posto in questo orario, quindi la riunione è stata annullata."
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "Meeting cancelled: %{name} cancelled - %{date}"
-msgstr "Riunione annullata: %{name} ha annullato - %{date}"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "No one else has confirmed a spot at the earlier time, so that meeting has been cancelled."
-msgstr "Nessun altro ha confermato un posto all'orario precedente, quindi quella riunione è stata annullata."
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} took a spot on this slot, so the meeting you were told had been cancelled goes ahead after all."
-msgstr "%{name} ha prenotato un posto in questo orario, quindi la riunione che ti era stata segnalata come annullata si terrà comunque."
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "Back on"
-msgstr "Di nuovo in programma"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "Meeting back on: %{name} - %{date}"
-msgstr "Riunione di nuovo in programma: %{name} - %{date}"
-
-#: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
-#, elixir-autogen, elixir-format
-msgid "Your group meeting is on again"
-msgstr "La tua riunione di gruppo torna in programma"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format

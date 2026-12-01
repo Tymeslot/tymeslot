@@ -41,6 +41,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeeting do
   import Phoenix.Component, only: [assign: 3]
 
   alias Tymeslot.CalendarGrid.MeetingParams
+  alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.Guests
   alias TymeslotWeb.Dashboard.Calendar.Creation
@@ -52,16 +53,22 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeeting do
 
   @fields ~w(meeting main_participant guest_name locale location_choice location_custom)
 
-  @doc "The meeting fields a new draft starts with, for the organiser `user`."
-  @spec defaults(map()) :: map()
-  def defaults(user),
+  @doc """
+  The meeting fields a new draft starts with, for the organiser `user` and
+  their `profile`. Its emails start in the language the organiser writes to
+  guests in (`Locales.guest_default_locale/1`) when their booking page is
+  offered in it, else in the one their texts are written in: the meeting's
+  own pages are shown only in a language the booking page offers.
+  """
+  @spec defaults(map(), map() | nil) :: map()
+  def defaults(user, profile),
     do: %{
       "meeting" => false,
       "main_participant" => true,
       "guest_name" => "",
       "location_choice" => "",
       "location_custom" => "",
-      "locale" => Locales.guest_default_locale(user),
+      "locale" => Languages.resolve(profile, [Locales.guest_default_locale(user)]),
       "guest_names" => %{}
     }
 

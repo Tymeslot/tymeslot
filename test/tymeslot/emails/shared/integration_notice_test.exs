@@ -53,7 +53,7 @@ defmodule Tymeslot.Emails.Shared.IntegrationNoticeTest do
   # inflects the emphasised word, or drops it, loses the bold silently; this
   # catches it in every locale.
   describe "every locale" do
-    for locale <- Locales.supported_codes() do
+    for locale <- Locales.supported_codes(:admin) do
       test "keeps every emphasised word in its sentence in #{locale}" do
         locale = unquote(locale)
         user = Map.put(@user, :locale, locale)

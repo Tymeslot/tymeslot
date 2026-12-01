@@ -11,6 +11,7 @@ defmodule TymeslotWeb.SeatControllerTest do
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.Create
+  alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.MeetingTypes.Slugs
@@ -300,6 +301,33 @@ defmodule TymeslotWeb.SeatControllerTest do
 
       assert html =~ "Ihren Platz stornieren?"
       assert html =~ ~s(lang="de")
+    end
+
+    # The link is the participant's own, like their emails, so the language
+    # they booked in holds whatever the host's booking page offers today: a
+    # booking-only one the host never added, or has since removed, included.
+    test "a seat page is written in a booking-only language the participant booked in",
+         %{conn: conn, leaver: leaver, meeting: meeting} do
+      refute "nl" in Languages.offered(Profiles.get_profile(meeting.organizer_user_id))
+      leaver |> Changeset.change(%{locale: "nl"}) |> Repo.update!()
+
+      html =
+        conn
+        |> put_req_header("accept-language", "de")
+        |> get(~p"/seat/#{leaver.management_token}/cancel")
+        |> html_response(200)
+
+      assert html =~ "Je plek annuleren?"
+      assert html =~ ~s(lang="nl")
+
+      cancelled =
+        conn
+        |> recycle()
+        |> post(~p"/seat/#{leaver.management_token}/cancel")
+        |> html_response(200)
+
+      assert cancelled =~ ~s(lang="nl")
+      refute cancelled =~ ~s(lang="de")
     end
 
     test "a seat page names the meeting as the participant's copy does", %{

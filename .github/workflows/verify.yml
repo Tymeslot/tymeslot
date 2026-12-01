@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Read-only: nothing here writes to the repository.
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -25,12 +29,14 @@ jobs:
       ELIXIR_VERSION: "1.20.5"
       OTP_VERSION: "28.5.0.9"
     steps:
-      - uses: actions/checkout@v5
-      - uses: erlef/setup-beam@v1
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
           elixir-version: ${{ env.ELIXIR_VERSION }}
           otp-version: ${{ env.OTP_VERSION }}
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: "22"
           cache: npm
@@ -47,7 +53,7 @@ jobs:
       # grows until the next dependency bump. restore-keys drops the SHA, so a
       # run still starts from the newest cache for this lockfile and pays only
       # the delta since it, which is the whole point of an incremental PLT.
-      - uses: actions/cache@v5
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: |
             deps
@@ -84,11 +90,17 @@ jobs:
       - name: Install git-cliff
         run: |
           CLIFF_VERSION="2.12.0"
+          # sha256 of git-cliff-2.12.0-x86_64-unknown-linux-musl.tar.gz, as the
+          # release lists it. Change it together with CLIFF_VERSION.
+          CLIFF_SHA256="c89a7bc55f3c51f391938aa3fa560125109695c1930d927879daea68dd786420"
           curl -sSfLo /tmp/git-cliff.tar.gz \
             "https://github.com/orhun/git-cliff/releases/download/v${CLIFF_VERSION}/git-cliff-${CLIFF_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          echo "${CLIFF_SHA256}  /tmp/git-cliff.tar.gz" | sha256sum -c -
           sudo tar -xzf /tmp/git-cliff.tar.gz -C /usr/local/bin --strip-components=1 "git-cliff-${CLIFF_VERSION}/git-cliff"
           git-cliff --version
-      - run: mix test
+      # The compile step above stops at lib/ and test/support/; the test files
+      # are compiled as the suite loads them, so their warnings need this flag.
+      - run: mix test --warnings-as-errors
       # The Vitest suite over assets/js, which `mix test` never reaches. Without
       # it a pull request that only changes a hook is verified by nothing.
       - run: npm ci --prefix assets

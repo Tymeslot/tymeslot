@@ -19,13 +19,13 @@ defmodule TymeslotWeb.E2E.EmbedPreviewTest do
 
   @container "#live-preview-container"
 
-  feature "the live preview follows the layout, language, width and mode picked",
-          %{session: session} do
-    {session, user} = log_in_via_browser(session)
+  test "the live preview follows the layout, language, width and mode picked",
+       %{conn: conn} do
+    {conn, user} = log_in_via_browser(conn)
     make_bookable(user)
 
-    session =
-      session
+    conn =
+      conn
       |> resize_window(1280, 900)
       |> visit("/dashboard/embed")
       |> wait_for_live()
@@ -33,68 +33,68 @@ defmodule TymeslotWeb.E2E.EmbedPreviewTest do
 
     # The defaults: an inline frame in the column layout, in the browser's
     # language.
-    session
-    |> focus_frame(css("#{@container} iframe"))
-    |> assert_has(css("html[lang='en'][data-embed-layout='column']"))
-    |> assert_has(css("[data-phx-main].phx-connected"))
-    |> assert_has(css("[data-testid='preview-notice']"))
-    |> focus_default_frame()
+    within_frame(conn, "#{@container} iframe", fn frame ->
+      frame
+      |> assert_attached("html[lang='en'][data-embed-layout='column']")
+      |> assert_has("[data-phx-main].phx-connected")
+      |> assert_has("[data-testid='preview-notice']")
+    end)
 
     # Picked on the options tab, the choices rebuild the frame.
-    session =
-      session
+    conn =
+      conn
       |> show_tab("options")
-      |> choose("embed-layout", "Default")
-      |> choose("embed-language", "Deutsch")
-      |> fill_in(css("#embed-max-width"), with: "600")
-      |> send_keys([:tab])
-      |> assert_has(css("#{@container}[data-max-width='600'][data-locale='de']", visible: :any))
+      |> pick_option("embed-layout", "Default")
+      |> pick_option("embed-language", "Deutsch")
+      |> fill_field("#embed-max-width", "600")
+      |> assert_attached("#{@container}[data-max-width='600'][data-locale='de']")
       |> show_tab("preview")
 
-    assert evaluate_script(session, """
+    assert evaluate_script(conn, """
            return Math.round(document.querySelector('#{@container} iframe')
              .getBoundingClientRect().width);
            """) == 600
 
-    session
-    |> focus_frame(css("#{@container} iframe"))
-    |> assert_has(css("html[lang='de'][data-embed-layout='default']"))
-    |> assert_has(css("[data-phx-main].phx-connected"))
-    |> focus_default_frame()
+    within_frame(conn, "#{@container} iframe", fn frame ->
+      frame
+      |> assert_attached("html[lang='de'][data-embed-layout='default']")
+      |> assert_has("[data-phx-main].phx-connected")
+    end)
 
     # Popup mode: the preview becomes the snippet's button, labelled in the
     # embed's language, and it opens the booking page in the loader's modal,
     # still as the organiser's simulated preview.
-    session
+    conn
     |> show_tab("options")
-    |> click(css(".embed-option-card[phx-value-type='popup']"))
-    |> assert_has(css("#{@container}[data-embed-type='popup']", visible: :any))
+    |> click(".embed-option-card[phx-value-type='popup']")
+    |> assert_attached("#{@container}[data-embed-type='popup']")
     |> show_tab("preview")
-    |> refute_has(css("#{@container} iframe"))
-    |> click(css("#{@container} button", text: "Termin buchen"))
-    |> assert_has(css("#tymeslot-modal[role='dialog']"))
-    |> focus_frame(css("#tymeslot-modal iframe"))
-    |> assert_has(css("html[lang='de']"))
-    |> assert_has(css("[data-phx-main].phx-connected"))
-    |> assert_has(css("[data-testid='preview-notice']"))
-    |> focus_default_frame()
-    |> click(css("#tymeslot-modal [data-tymeslot-close]"))
-    |> assert_has(css("#tymeslot-modal", count: 0, visible: :any))
+    |> refute_has("#{@container} iframe")
+    |> click("#{@container} button", "Termin buchen")
+    |> assert_has("#tymeslot-modal[role='dialog']")
+    |> within_frame("#tymeslot-modal iframe", fn frame ->
+      frame
+      |> assert_attached("html[lang='de']")
+      |> assert_has("[data-phx-main].phx-connected")
+      |> assert_has("[data-testid='preview-notice']")
+    end)
+    |> click("#tymeslot-modal [data-tymeslot-close]")
+    |> refute_attached("#tymeslot-modal")
   end
 
-  defp show_tab(session, tab) do
-    session
-    |> click(css("#embed-settings-tabs-tab-#{tab}"))
-    |> assert_has(css("#embed-settings-tabs-panel-#{tab}"))
+  defp show_tab(conn, tab) do
+    conn
+    |> click("#embed-settings-tabs-tab-#{tab}")
+    |> assert_has("#embed-settings-tabs-panel-#{tab}")
   end
 
   # Opens one of the dashboard's `<.select>`s and clicks the option labelled
   # `label`.
-  defp choose(session, id, label) do
-    session
-    |> click(css("##{id}-trigger"))
-    |> click(css("##{id}-panel [role='option']", text: label))
-    |> assert_has(css("##{id}-trigger[aria-expanded='false']"))
+  defp pick_option(conn, id, label) do
+    conn
+    |> click("##{id}-trigger")
+    |> click("##{id}-panel [role='option']", label)
+    |> assert_has("##{id}-trigger[aria-expanded='false']")
   end
 
   defp make_bookable(user) do

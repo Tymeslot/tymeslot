@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.Cancelled do
   """
 
   use TymeslotWeb, :live_view
+  use TymeslotWeb.Gettext.Audience, :guest
 
   alias Phoenix.PubSub
   alias Tymeslot.Infrastructure.Tasks

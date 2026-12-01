@@ -16,7 +16,7 @@ defmodule TymeslotWeb.AccountLive do
     {:ok,
      socket
      |> assign(:page_title, dgettext("account", "Account Settings"))
-     |> assign(:supported_locales, Locales.supported())
+     |> assign(:supported_locales, Locales.supported(:admin))
      # Lets a deletion request end every session but leave this socket
      # connected long enough to deliver its own redirect.
      |> assign(:session_token, session["user_token"])

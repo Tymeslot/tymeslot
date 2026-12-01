@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.HelpersTest do
   @moduletag :unit
   @moduletag :security
 
-  alias Tymeslot.Locales
+  alias Tymeslot.Profiles.ProfileSchema
   alias TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers
 
   describe "embed_code/2" do
@@ -533,6 +533,18 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.HelpersTest do
       refute code =~ "?"
     end
 
+    test "an Auto popup or link snippet's text is in a language the organiser offers" do
+      # The booking pages fall back to English, which this organiser's page,
+      # offered only in German, is never shown in.
+      profile = %ProfileSchema{offer_all_locales: false, content_locale: "de"}
+      options = %{username: "alice", base_url: "https://x.test", locale: "", profile: profile}
+
+      assert Helpers.embed_code("popup", options) =~ ">Termin buchen</a>"
+
+      assert Helpers.embed_code("link", Map.put(options, :booking_url, "https://x.test/alice")) =~
+               ">Termin vereinbaren</a>"
+    end
+
     test "inline snippet drops a malformed locale value" do
       # The embed locale sanitiser is a format allowlist (two-letter code with an
       # optional region suffix), so a malformed value is stripped and no
@@ -546,19 +558,18 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.HelpersTest do
     end
   end
 
-  describe "language_options/0" do
-    test "returns one {name, code} tuple per supported locale, in config order" do
-      options = Helpers.language_options()
+  describe "language_options/1" do
+    test "returns one {name, code} tuple per offered locale, in the booking order" do
+      options = Helpers.language_options(["nl", "de", "en"])
 
-      # The picker offers exactly the configured booking languages, in the order
-      # config declares them. Derived from config so adding a locale never
-      # requires editing this test.
-      refute Locales.supported_codes() == []
-      assert Enum.map(options, fn {_name, code} -> code end) == Locales.supported_codes()
+      # The label is the locale's own endonym, not its English name, and the
+      # order is the booking languages' own (by name), not the argument's.
+      assert options == [{"Deutsch", "de"}, {"English", "en"}, {"Nederlands", "nl"}]
+    end
 
-      # The label is the locale's own endonym, not its English name.
-      assert {"English", "en"} in options
-      assert {"Deutsch", "de"} in options
+    test "leaves out a language the organiser does not offer" do
+      assert Helpers.language_options(["en"]) == [{"English", "en"}]
+      assert Helpers.language_options(["xx"]) == []
     end
   end
 end

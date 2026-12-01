@@ -3,13 +3,12 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   Helper functions for the embed settings dashboard.
   """
 
-  use Gettext, backend: TymeslotWeb.Gettext
-
   alias Phoenix.HTML
   alias Tymeslot.Locales
   alias Tymeslot.Scheduling.ThemeFlow
   alias Tymeslot.Security.InputProcessor
   alias Tymeslot.Utils.Colour
+  alias TymeslotWeb.Live.Dashboard.EmbedSettings.SnippetLabel
   alias TymeslotWeb.Themes.Core.Context, as: ThemeContext
 
   # A slug segment of a snippet's address (`sanitize_username/1`).
@@ -28,13 +27,17 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   def valid_layouts, do: ThemeContext.valid_layouts()
 
   @doc """
-  Returns `{name, code}` tuples for the supported booking languages, for the
-  embed language picker. The empty-value "Auto" option is added at the call
-  site so its label can be translated.
+  Returns `{name, code}` tuples for the booking languages among `offered`
+  (the organiser's, `Tymeslot.ContentTranslations.Languages.offered/1`), for
+  the embed language picker, in the order of `Locales.supported(:booking)`.
+  The empty-value "Auto" option is added at the call site so its label can
+  be translated.
   """
-  @spec language_options() :: [{String.t(), String.t()}]
-  def language_options do
-    Enum.map(Locales.supported(), fn %{code: code, name: name} -> {name, code} end)
+  @spec language_options([String.t()]) :: [{String.t(), String.t()}]
+  def language_options(offered) do
+    for %{code: code, name: name} <- Locales.supported(:booking),
+        code in offered,
+        do: {name, code}
   end
 
   @doc """
@@ -42,7 +45,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
 
   Remaps `:embed_layout` → `:layout` and collects `:initial_height`,
   `:max_width`, `:username`, `:meeting_type`, `:base_url`, `:booking_url`
-  and the link's `:prefill_name` and `:prefill_email` in one place so both
+  the link's `:prefill_name` and `:prefill_email`, and the organiser's
+  `:profile` (whose languages the snippet's text is in) in one place so both
   the on-screen snippet renderer and the copy handler stay in sync.
   """
   @spec snippet_options(map()) :: map()
@@ -57,7 +61,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
       initial_height: assigns[:initial_height],
       max_width: assigns[:max_width],
       prefill_name: assigns[:prefill_name],
-      prefill_email: assigns[:prefill_email]
+      prefill_email: assigns[:prefill_email],
+      profile: assigns[:profile]
     }
   end
 
@@ -74,20 +79,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
         "name" => options[:prefill_name],
         "email" => options[:prefill_email]
       })
-
-  @doc """
-  The text a visitor sees on the popup button or the link snippet, in the
-  embed's chosen language (see `localized_label/2`).
-
-  Shared by `embed_code/2` and the live preview, so the preview shows the words
-  the copied snippet will, in the same language.
-  """
-  @spec snippet_label(String.t(), map()) :: String.t()
-  def snippet_label("popup", options),
-    do: localized_label(options, fn -> dgettext("dashboard_embed", "Book a Meeting") end)
-
-  def snippet_label("link", options),
-    do: localized_label(options, fn -> dgettext("dashboard_embed", "Schedule a meeting") end)
 
   @doc """
   Generates the embed code snippet for a given type.
@@ -121,7 +112,9 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
     base_url = escape(base_url)
     js_options = build_js_options(options)
 
-    label = escape(snippet_label("popup", options))
+    label =
+      escape(SnippetLabel.label("popup", sanitize_locale(options[:locale]), options[:profile]))
+
     href = popup_href(options)
 
     # A plain link to the booking page: a visitor whose embed.js never loaded
@@ -141,7 +134,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
     query = link_query(options)
     fragment = link_fragment(options)
 
-    label = escape(snippet_label("link", options))
+    label =
+      escape(SnippetLabel.label("link", sanitize_locale(options[:locale]), options[:profile]))
 
     String.trim("""
     <a href="#{booking_url}#{query}#{fragment}">#{label}</a>
@@ -241,21 +235,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
     case sanitize_layout(options[:layout]) do
       "column" -> "column"
       _other -> nil
-    end
-  end
-
-  # Renders a snippet label in the embed's chosen language. When "Auto" is
-  # selected (no forced locale) the label falls back to the configured default
-  # locale — the booking page it links to will still auto-detect per visitor,
-  # but the static button text has to commit to one language.
-  defp localized_label(options, fun) do
-    Gettext.with_locale(TymeslotWeb.Gettext, button_locale(options), fun)
-  end
-
-  defp button_locale(options) do
-    case sanitize_locale(options[:locale]) do
-      "" -> Locales.booking_default_locale()
-      locale -> locale
     end
   end
 

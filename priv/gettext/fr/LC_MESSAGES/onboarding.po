@@ -27,26 +27,6 @@ msgstr "Les paramètres du compte et la déconnexion se trouvent ici, en haut à
 msgid "Back"
 msgstr "Retour"
 
-#: lib/tymeslot_web/components/step_navigation.ex
-#, elixir-autogen, elixir-format
-msgid "Confirmation"
-msgstr "Confirmation"
-
-#: lib/tymeslot_web/components/step_navigation.ex
-#, elixir-autogen, elixir-format
-msgid "Date & Time"
-msgstr "Date et heure"
-
-#: lib/tymeslot_web/components/step_navigation.ex
-#, elixir-autogen, elixir-format
-msgid "Details"
-msgstr "Détails"
-
-#: lib/tymeslot_web/components/step_navigation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration"
-msgstr "Durée"
-
 #: lib/tymeslot_web/components/tour_overlay.ex
 #, elixir-autogen, elixir-format
 msgid "Finish"

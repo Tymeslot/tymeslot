@@ -1,7 +1,7 @@
 /**
  * Tests for the date and time pickers: the parsing and formatting
  * (date_time_format.js) and the hook's keyboard, focus and value handling.
- * The real browser checks live in the Wallaby suite.
+ * The real browser checks live in the browser suite.
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";

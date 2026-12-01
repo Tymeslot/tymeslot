@@ -4,13 +4,17 @@ defmodule Tymeslot.MixProject do
   def project do
     [
       app: :tymeslot,
-      version: "1.51.0",
+      version: "1.52.0",
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       build_path: "_build",
       aliases: aliases(),
       deps: deps(),
+      # Resolution skips releases younger than a week, so a compromised
+      # release has time to be spotted and retired before we adopt it.
+      # Installs from mix.lock are unaffected.
+      hex: [cooldown: "7d"],
       listeners: [Phoenix.CodeReloader],
       gettext: [
         # Reference comments keep the file but drop the line number. A line
@@ -117,12 +121,11 @@ defmodule Tymeslot.MixProject do
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:joken, "~> 2.6"},
-      {:dns_cluster, "~> 0.3"},
       {:bandit, "~> 1.8"},
       {:tz, "~> 0.28"},
       # QR codes are drawn server-side (booking-link email, onboarding).
       {:eqrcode, "~> 0.2"},
-      {:bcrypt_elixir, "~> 3.2"},
+      {:bcrypt_elixir, "~> 4.0"},
       {:mox, "~> 1.0", only: :test},
       {:meck, "~> 1.1", only: :test},
       {:ex_machina, "~> 2.8", only: :test},
@@ -161,11 +164,12 @@ defmodule Tymeslot.MixProject do
       # Plug for setting conn.remote_ip from proxy headers
       {:remote_ip, "~> 1.1"},
       {:stream_data, "~> 1.1", only: :test},
-      # Wallaby's httpoison and web_driver_client are the only consumers of
-      # hackney, so it is test-only; httpoison's `~> 4.0` keeps it on 4.x
-      # without an override. Production HTTP goes through Finch and Req,
-      # Swoosh included (`config :swoosh, :api_client`).
-      {:wallaby, "~> 0.30", only: :test, runtime: false},
+      # The browser suite's driver. Pinned to the last releases that support
+      # Playwright 1.63, the version `assets/package.json` installs and the
+      # one the SaaS media and e2e_matrix tools use, so one browser build
+      # serves all three; move all of them together.
+      {:phoenix_test_playwright, "~> 0.18.0", only: :test, runtime: false},
+      {:playwright_ex, "~> 0.14.0", only: :test, runtime: false},
       {:phoenix_ecto, "~> 4.6"}
     ]
   end
@@ -191,16 +195,17 @@ defmodule Tymeslot.MixProject do
       # there long enough to time out. One batch up front costs no measurable
       # time and matches a release, which boots with every module loaded.
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test --preload-modules"],
-      # Every `:e2e` test module lives in this repo, and `test_helper.exs` starts
-      # the endpoint and Wallaby only when E2E is set, so the tag is unrunnable
-      # without this alias. Needs a local Chrome and chromedriver, which is why
-      # it is not part of the default gate; CI runs it in `e2e.yml`. The
+      # Every `:e2e` test module lives in this repo, and the endpoint's server
+      # and the Playwright driver start only when E2E is set, so the tag is
+      # unrunnable without this alias. It is slow and needs a browser, which
+      # is why it is not part of the default gate; CI runs it in `e2e.yml`. The
       # browser loads the bundles in priv/static, which nothing else rebuilds
       # outside a running dev server's watchers, so without `assets.build` a
       # JavaScript or CSS change goes untested and the run passes against the
       # stale build.
       "test.e2e": [
         &set_e2e_env/1,
+        &ensure_playwright/1,
         "assets.build",
         "ecto.create --quiet",
         "ecto.migrate --quiet",
@@ -209,7 +214,12 @@ defmodule Tymeslot.MixProject do
       # The Vitest suite under assets/, which `mix test` does not reach. A
       # `mix precommit` step and a CI step of its own.
       "test.js": [&run_js_tests/1],
-      "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
+      "assets.setup": [
+        "tailwind.install --if-missing",
+        "tymeslot.tailwind.verify",
+        "esbuild.install --if-missing",
+        "tymeslot.esbuild.verify"
+      ],
       "assets.build":
         ["tailwind tymeslot"] ++
           Enum.map(theme_stylesheets(), &"tailwind #{&1}") ++
@@ -241,9 +251,34 @@ defmodule Tymeslot.MixProject do
     keys
   end
 
-  # `test_helper.exs` reads this to decide whether to start the HTTP endpoint and
-  # Wallaby, which the browser needs to connect to.
+  # `config/runtime.exs` reads this to start the endpoint's HTTP server, which
+  # the browser connects to, and `test_helper.exs` to start the Playwright
+  # driver.
   defp set_e2e_env(_args), do: System.put_env("E2E", "true")
+
+  # The Playwright driver is the `playwright` package in assets/node_modules,
+  # installed from the lockfile whenever it is missing or at another version
+  # than assets/package.json pins: playwright_ex checks only a minimum, so a
+  # newer leftover install would run a combination nothing has tested.
+  # `playwright install` then fetches the Chromium build that driver version
+  # expects, and returns at once when it is already in the shared browser
+  # cache.
+  defp ensure_playwright(_args) do
+    assets = Path.expand("assets", __DIR__)
+    pinned = json_at(Path.join(assets, "package.json"), ["devDependencies", "playwright"])
+    installed = json_at(Path.join(assets, "node_modules/playwright/package.json"), ["version"])
+
+    if installed != pinned, do: npm!(["ci"], assets)
+
+    npm!(["exec", "--", "playwright", "install", "chromium"], assets)
+  end
+
+  defp json_at(path, keys) do
+    case File.read(path) do
+      {:ok, body} -> body |> JSON.decode!() |> get_in(keys)
+      {:error, _reason} -> nil
+    end
+  end
 
   # Without a path, the browser suite's own directory rather than the whole
   # of `test/`: `--only e2e` over everything loads every other test module
@@ -271,6 +306,10 @@ defmodule Tymeslot.MixProject do
   end
 
   defp npm!(args, dir) do
+    unless System.find_executable("npm") do
+      Mix.raise("npm is not on PATH; the JavaScript tests and the browser suite need Node.js")
+    end
+
     case System.cmd("npm", args, cd: dir, env: [{"CI", "true"}], into: IO.stream()) do
       {_output, 0} -> :ok
       {_output, status} -> Mix.raise("npm #{Enum.join(args, " ")} failed (exit #{status})")

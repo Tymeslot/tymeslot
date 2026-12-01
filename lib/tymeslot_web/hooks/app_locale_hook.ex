@@ -27,8 +27,8 @@ defmodule TymeslotWeb.Hooks.AppLocaleHook do
   def on_mount(:default, _params, session, socket) do
     fallback = Locales.admin_default_locale()
     path_locale = session["path_locale"]
-    ambient = Locales.resolve([path_locale, dead_render_ambient(session)], fallback)
-    locale = Locales.resolve([path_locale, user_locale(socket), ambient], fallback)
+    ambient = Locales.resolve([path_locale, dead_render_ambient(session)], fallback, :admin)
+    locale = Locales.resolve([path_locale, user_locale(socket), ambient], fallback, :admin)
 
     Gettext.put_locale(locale)
 

@@ -27,6 +27,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation.RefundNotice do
   alias Tymeslot.MeetingPayments
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Rendered only in the organiser's copy, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   @typedoc """
   Host-facing refund notice, or `nil` when nothing is outstanding. A group
@@ -36,14 +38,17 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation.RefundNotice do
   one formatted total per currency the seats were paid in, joined by
   commas. `:outside_window` counts and totals the same way the seats paid
   more than 60 days before, which only the host's Stripe dashboard can
-  refund, whatever the choice.
+  refund, whatever the choice. `:disputed` counts the paid seats a dispute
+  holds, which a cancellation that refunds nothing leaves with the host
+  should their money come back.
   """
   @type notice ::
           %{
             required(:amount) => String.t(),
             optional(:count) => non_neg_integer(),
             optional(:choice) => :full | :none,
-            optional(:outside_window) => %{count: non_neg_integer(), amount: String.t()}
+            optional(:outside_window) => %{count: non_neg_integer(), amount: String.t()},
+            optional(:disputed) => non_neg_integer()
           }
           | nil
 
@@ -59,18 +64,20 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation.RefundNotice do
   """
   @spec build(map()) :: notice()
   def build(%{
-        seat_money: %{
-          choice: choice,
-          count: count,
-          totals: totals,
-          outside_window: outside_window
-        }
+        seat_money:
+          %{
+            choice: choice,
+            count: count,
+            totals: totals,
+            outside_window: outside_window
+          } = seat_money
       }) do
     %{
       choice: choice,
       count: count,
       amount: format_totals(totals),
-      outside_window: %{count: outside_window.count, amount: format_totals(outside_window.totals)}
+      outside_window: %{count: outside_window.count, amount: format_totals(outside_window.totals)},
+      disputed: Map.get(seat_money, :disputed, 0)
     }
   end
 
@@ -141,17 +148,30 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation.RefundNotice do
 
   defp seats_text_title(_seats), do: dgettext("emails_booking_changes", "REFUNDS OUTSTANDING:")
 
-  # The seats Tymeslot can refund, then those past the refund window, each
-  # said only when there are some.
+  # The seats Tymeslot can refund, then those past the refund window, then
+  # those a dispute holds, each said only when there are some.
   defp seats_lines(seats, bold?) do
     outside_window = Map.get(seats, :outside_window, %{count: 0})
+    disputed = Map.get(seats, :disputed, 0)
 
     Enum.filter(
       [
         seats.count > 0 && seats_line(seats, bold?),
-        outside_window.count > 0 && outside_window_line(outside_window, bold?)
+        outside_window.count > 0 && outside_window_line(outside_window, bold?),
+        disputed > 0 && disputed_line(disputed)
       ],
       & &1
+    )
+  end
+
+  # Only a cancellation that refunds nothing counts these seats, so
+  # whatever a dispute returns is the host's to refund.
+  defp disputed_line(count) do
+    dngettext(
+      "emails_payments",
+      "%{count} paid participant is disputing the payment, so the card network holds that money for now. If it comes back to you when the dispute closes, you can refund it under Payments in your dashboard.",
+      "%{count} paid participants are disputing their payments, so the card network holds that money for now. If any of it comes back to you when a dispute closes, you can refund it under Payments in your dashboard.",
+      count
     )
   end
 

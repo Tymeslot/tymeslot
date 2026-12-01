@@ -27,26 +27,6 @@ msgstr "Kontoeinstellungen und Abmeldung finden Sie hier oben rechts."
 msgid "Back"
 msgstr "Zurück"
 
-#: lib/tymeslot_web/components/step_navigation.ex
-#, elixir-autogen, elixir-format
-msgid "Confirmation"
-msgstr "Bestätigung"
-
-#: lib/tymeslot_web/components/step_navigation.ex
-#, elixir-autogen, elixir-format
-msgid "Date & Time"
-msgstr "Datum & Uhrzeit"
-
-#: lib/tymeslot_web/components/step_navigation.ex
-#, elixir-autogen, elixir-format
-msgid "Details"
-msgstr "Details"
-
-#: lib/tymeslot_web/components/step_navigation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration"
-msgstr "Dauer"
-
 #: lib/tymeslot_web/components/tour_overlay.ex
 #, elixir-autogen, elixir-format
 msgid "Finish"

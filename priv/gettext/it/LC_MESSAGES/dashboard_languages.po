@@ -296,11 +296,6 @@ msgstr "Pagina di prenotazione in: %{languages}."
 
 #: lib/tymeslot_web/live/dashboard/languages/translation_status.ex
 #, elixir-autogen, elixir-format
-msgid "Booking page in every language; your texts are translated into %{languages}."
-msgstr "Pagina di prenotazione in tutte le lingue; i tuoi testi sono tradotti in: %{languages}."
-
-#: lib/tymeslot_web/live/dashboard/languages/translation_status.ex
-#, elixir-autogen, elixir-format
 msgid "Texts marked %{globe} are translatable."
 msgstr "I testi contrassegnati con %{globe} sono traducibili."
 
@@ -397,11 +392,6 @@ msgstr "Scrivi la traduzione (%{language})"
 
 #: lib/tymeslot_web/live/dashboard/languages/settings_tab.ex
 #, elixir-autogen, elixir-format
-msgid "Invitees can choose any language Tymeslot supports. Turn this off to choose the languages yourself."
-msgstr "Gli invitati possono scegliere qualsiasi lingua supportata da Tymeslot. Disattiva l'opzione per scegliere tu le lingue."
-
-#: lib/tymeslot_web/live/dashboard/languages/settings_tab.ex
-#, elixir-autogen, elixir-format
 msgid "Invitees can choose only the languages ticked below."
 msgstr "Gli invitati possono scegliere solo le lingue selezionate qui sotto."
 
@@ -409,11 +399,6 @@ msgstr "Gli invitati possono scegliere solo le lingue selezionate qui sotto."
 #, elixir-autogen, elixir-format
 msgid "Make original"
 msgstr "Imposta come originale"
-
-#: lib/tymeslot_web/live/dashboard/languages/settings_tab.ex
-#, elixir-autogen, elixir-format
-msgid "Offer every language"
-msgstr "Offri tutte le lingue"
 
 #: lib/tymeslot_web/live/dashboard/languages/settings_tab.ex
 #, elixir-autogen, elixir-format
@@ -429,3 +414,18 @@ msgstr "Scrivi i miei testi in %{language}"
 #, elixir-autogen, elixir-format
 msgid "Your %{language} translations are kept: tick the language again and they come back."
 msgstr "Le tue traduzioni (%{language}) vengono conservate: seleziona di nuovo la lingua e torneranno."
+
+#: lib/tymeslot_web/live/dashboard/languages/translation_status.ex
+#, elixir-autogen, elixir-format
+msgid "Booking page in every interface language; your texts are translated into %{languages}."
+msgstr "Pagina di prenotazione in tutte le lingue dell'interfaccia; i tuoi testi sono tradotti in: %{languages}."
+
+#: lib/tymeslot_web/live/dashboard/languages/settings_tab.ex
+#, elixir-autogen, elixir-format
+msgid "Invitees can choose any language Tymeslot's interface is available in, and any other language ticked below. Turn this off to choose the languages yourself."
+msgstr "Gli invitati possono scegliere qualsiasi lingua in cui è disponibile l'interfaccia di Tymeslot, oltre alle altre lingue selezionate qui sotto. Disattiva l'opzione per scegliere tu le lingue."
+
+#: lib/tymeslot_web/live/dashboard/languages/settings_tab.ex
+#, elixir-autogen, elixir-format
+msgid "Offer every interface language"
+msgstr "Offri tutte le lingue dell'interfaccia"

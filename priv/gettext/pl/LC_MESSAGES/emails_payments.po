@@ -296,3 +296,11 @@ msgstr "Odwołano sesje serii, ale Stripe odrzucił zwrot %{amount} (odbiorca: %
 #, elixir-autogen, elixir-format
 msgid "the attendee"
 msgstr "uczestnik spotkania"
+
+#: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} paid participant is disputing the payment, so the card network holds that money for now. If it comes back to you when the dispute closes, you can refund it under Payments in your dashboard."
+msgid_plural "%{count} paid participants are disputing their payments, so the card network holds that money for now. If any of it comes back to you when a dispute closes, you can refund it under Payments in your dashboard."
+msgstr[0] "%{count} uczestnik, który zapłacił, kwestionuje płatność, więc organizacja kartowa na razie blokuje te pieniądze. Jeśli odzyskasz je po rozstrzygnięciu sporu, możesz je zwrócić w sekcji Płatności w panelu."
+msgstr[1] "%{count} uczestników, którzy zapłacili, kwestionuje swoje płatności, więc organizacja kartowa na razie blokuje te pieniądze. Jeśli po rozstrzygnięciu sporu cokolwiek do ciebie wróci, możesz to zwrócić w sekcji Płatności w panelu."
+msgstr[2] "%{count} uczestników, którzy zapłacili, kwestionuje swoje płatności, więc organizacja kartowa na razie blokuje te pieniądze. Jeśli po rozstrzygnięciu sporu cokolwiek do ciebie wróci, możesz to zwrócić w sekcji Płatności w panelu."

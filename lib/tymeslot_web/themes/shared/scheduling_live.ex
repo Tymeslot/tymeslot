@@ -96,6 +96,7 @@ defmodule TymeslotWeb.Themes.Shared.SchedulingLive do
 
     quote do
       use TymeslotWeb, :live_view
+      use TymeslotWeb.Gettext.Audience, :guest
 
       # Module names are written in full here, never through an alias of
       # this code's own, which would also apply to the theme's code around

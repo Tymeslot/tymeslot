@@ -44,6 +44,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequest do
   alias TymeslotWeb.Helpers.LocaleFormat
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @spec render(:attendee | :organizer, String.t(), Tymeslot.Emails.SeriesBuilder.t()) ::
           Swoosh.Email.t()

@@ -296,3 +296,11 @@ msgstr "Termíny série byly zrušeny, ale Stripe odmítl nebo nemohl dokončit 
 #, elixir-autogen, elixir-format
 msgid "the attendee"
 msgstr "účastník"
+
+#: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} paid participant is disputing the payment, so the card network holds that money for now. If it comes back to you when the dispute closes, you can refund it under Payments in your dashboard."
+msgid_plural "%{count} paid participants are disputing their payments, so the card network holds that money for now. If any of it comes back to you when a dispute closes, you can refund it under Payments in your dashboard."
+msgstr[0] "%{count} účastník zaplatil a zahájil spor o platbu, takže tyto peníze zatím drží karetní společnost. Pokud je po uzavření sporu dostanete zpět, můžete je vrátit v sekci Platby na své nástěnce."
+msgstr[1] "%{count} účastníci zaplatili a zahájili spory o své platby, takže tyto peníze zatím drží karetní společnost. Pokud po uzavření některého ze sporů dostanete něco z nich zpět, můžete to vrátit v sekci Platby na své nástěnce."
+msgstr[2] "%{count} účastníků zaplatilo a zahájilo spory o své platby, takže tyto peníze zatím drží karetní společnost. Pokud po uzavření některého ze sporů dostanete něco z nich zpět, můžete to vrátit v sekci Platby na své nástěnce."

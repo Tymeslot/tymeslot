@@ -44,6 +44,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestReceived do
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   # Amber rather than the confirmed brand colour: the band is the first thing
   # read, and it should not say "done".
