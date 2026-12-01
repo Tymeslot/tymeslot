@@ -56,10 +56,6 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
       stripe_connect_webhook_secret: @secret
     )
 
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, recaptcha) end)
-
     # Swoosh's test adapter posts {:email, ...} to whichever process calls
     # Mailer.deliver/1; pointing it here collects the delivered email.
     Application.put_env(:swoosh, :shared_test_process, self())

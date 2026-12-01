@@ -64,16 +64,6 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
       payment_application_fee_bp: 50
     )
 
-    old_recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-
-    Application.put_env(
-      :tymeslot,
-      :recaptcha,
-      Keyword.put(old_recaptcha, :booking_enabled, false)
-    )
-
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_recaptcha) end)
-
     TestMocks.setup_all_mocks()
 
     CalendarMock

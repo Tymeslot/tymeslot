@@ -70,9 +70,6 @@ defmodule TymeslotWeb.Journeys.PaidGroupBookingJourneyTest do
       stripe_connect_webhook_secret: @secret
     )
 
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
-
     TestMocks.setup_all_mocks()
 
     Tymeslot.CalendarMock
@@ -101,7 +98,6 @@ defmodule TymeslotWeb.Journeys.PaidGroupBookingJourneyTest do
     Application.put_env(:swoosh, :shared_test_process, self())
 
     on_exit(fn ->
-      Application.put_env(:tymeslot, :recaptcha, recaptcha)
       Application.put_env(:tymeslot, :email_service_module, email_service)
       Application.delete_env(:swoosh, :shared_test_process)
     end)
