@@ -40,8 +40,6 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
 
   @impl Phoenix.LiveComponent
   def render(assigns) do
-    series_count = SeriesSummary.booked_count(assigns)
-
     assigns =
       assign(assigns,
         held: ApprovalDisplay.awaiting_approval?(assigns),
@@ -49,11 +47,9 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
         badge_icon: ConfirmationText.badge_icon(assigns),
         follow_ups: ConfirmationText.follow_ups?(assigns),
         location: BookingLocation.chosen_display(assigns),
-        series_count: series_count,
-        # The calendar entry holds one session: a series offers none.
-        calendar_path: if(is_nil(series_count), do: PathHandlers.calendar_ics_path(assigns)),
-        google_calendar_path:
-          if(is_nil(series_count), do: PathHandlers.google_calendar_path(assigns)),
+        series_count: SeriesSummary.booked_count(assigns),
+        calendar_path: PathHandlers.calendar_ics_path(assigns),
+        google_calendar_path: PathHandlers.google_calendar_path(assigns),
         minutes: Offer.duration_minutes(assigns.meeting_type, assigns.duration),
         next_day_end: LocalizationHelpers.booking_next_day_end(assigns)
       )

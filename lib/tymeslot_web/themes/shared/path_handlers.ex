@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   alias TymeslotWeb.Themes.Shared.Journey
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
+  alias TymeslotWeb.Themes.Shared.SeriesSummary
 
   # The route's own segments, which arrive in `params` beside the query.
   @path_params ["username", "page", "slug"]
@@ -572,8 +573,8 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   the booker's to hold, export or manage.
 
   `nil` until the meeting has a uid or a seat token and the page knows its
-  organiser, which is how the templates decide whether to show the link at
-  all.
+  organiser, and for a series, whose sessions no single entry holds: the
+  templates show the link only when it is not `nil`.
   """
   @spec calendar_ics_path(map()) :: String.t() | nil
   def calendar_ics_path(assigns) do
@@ -602,16 +603,20 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
     end
   end
 
-  defp booked_entry(%{seat_token: token}) when is_binary(token) and token != "",
+  defp booked_entry(assigns) do
+    if SeriesSummary.booked_count(assigns), do: nil, else: single_entry(assigns)
+  end
+
+  defp single_entry(%{seat_token: token}) when is_binary(token) and token != "",
     do: {:seat, token}
 
   # The meeting's entry is the host's, under the username, whichever of
   # their pages (`<username>/<page>`) it was booked on.
-  defp booked_entry(%{username_context: address, meeting_uid: uid})
+  defp single_entry(%{username_context: address, meeting_uid: uid})
        when is_binary(address) and address != "" and is_binary(uid) and uid != "" do
     [username | _page] = String.split(address, "/", parts: 2)
     {:meeting, username, uid}
   end
 
-  defp booked_entry(_assigns), do: nil
+  defp single_entry(_assigns), do: nil
 end
