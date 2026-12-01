@@ -1,6 +1,7 @@
 defmodule Tymeslot.Timezones.PlaceNames do
   @moduledoc """
-  The picker's city and country names in each supported language but English.
+  The picker's city and country names in each configured language but English,
+  admin and booking-only alike.
 
   Read at compile time from `priv/cldr/place_names/<locale>.json`, which maps
   IANA ids to city names and ISO 3166 codes to country names (`priv/cldr/LICENSE`
@@ -11,9 +12,11 @@ defmodule Tymeslot.Timezones.PlaceNames do
 
   @dir Path.join([__DIR__, "../../../priv/cldr/place_names"])
 
-  @locales :tymeslot
-           |> Application.compile_env(:locales, [])
-           |> Keyword.get(:supported, [])
+  # Both tiers: a booking-only locale's guests pick a timezone too.
+  @locale_config Application.compile_env(:tymeslot, :locales, [])
+
+  @locales (Keyword.get(@locale_config, :supported, []) ++
+              Keyword.get(@locale_config, :booking_only, []))
            |> Enum.map(& &1.code)
            |> List.delete("en")
 

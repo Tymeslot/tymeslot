@@ -91,7 +91,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingUtmFlowTest do
   # `:x_headers` connect_info propagation that LiveView's test helpers do not
   # provide for request headers set via `put_req_header/3`. The host-parsing
   # half is unit-tested in `Tymeslot.Analytics.UtmExtractorTest`. Full HTTP
-  # coverage would require a Wallaby/browser-driven test.
+  # coverage would require a browser test.
 
   @tag :capture_log
   test "UTM and tracking params from the landing URL persist on the created meeting", %{

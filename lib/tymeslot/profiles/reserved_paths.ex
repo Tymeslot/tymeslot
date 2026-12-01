@@ -39,10 +39,13 @@ defmodule Tymeslot.Profiles.ReservedPaths do
       offensive_paths()
   end
 
-  # Supported locale codes can serve as top-level URL prefixes for localised
-  # pages (/de, /fr, ...), so a username must never be able to shadow one —
-  # or be shadowed by one — should a longer locale code ever launch.
-  defp locale_paths, do: Locales.supported_codes()
+  # Interface locale codes can serve as top-level URL prefixes for localised
+  # pages (/de, /fr, ...), so a username must never be able to shadow one, or
+  # be shadowed by one, should a longer locale code ever launch. Booking-only
+  # codes get no prefix, but are reserved too: a booking-only locale may later
+  # become an interface language, and a profile's existing username is never
+  # re-checked.
+  defp locale_paths, do: Locales.supported_codes(:booking)
 
   # A locale launched later could take a regional or script variant as its
   # URL prefix (European Portuguese as `pt-pt`, beside `pt` for Brazil), and

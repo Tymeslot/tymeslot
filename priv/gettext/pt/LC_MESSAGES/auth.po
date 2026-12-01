@@ -778,11 +778,6 @@ msgstr "Sua conta está sendo excluída"
 msgid "Your account is being deleted and can no longer be restored."
 msgstr "Sua conta está sendo excluída e não pode mais ser restaurada."
 
-#: lib/tymeslot_web/controllers/auth/account_restore_html.ex
-#, elixir-autogen, elixir-format
-msgid "Your account is in the process of being deleted (scheduled for %{date}). If you want to keep it, restore it here."
-msgstr "Sua conta está em processo de exclusão (agendada para %{date}). Se quiser mantê-la, restaure-a aqui."
-
 #: lib/tymeslot/auth/email_change.ex
 #, elixir-autogen, elixir-format
 msgid "The verification email could not be sent. Please try again."
@@ -835,3 +830,38 @@ msgstr "Verificando..."
 #, elixir-autogen, elixir-format
 msgid "Verifying... please wait."
 msgstr "Verificando... aguarde."
+
+#: lib/tymeslot_web/controllers/auth/account_restore_html.ex
+#, elixir-autogen, elixir-format
+msgid "Your account is in the process of being deleted (scheduled for %{for_date}). If you want to keep it, restore it here."
+msgstr "Sua conta está em processo de exclusão (agendada para %{for_date}). Se quiser mantê-la, restaure-a aqui."
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "At least %{count} characters"
+msgstr "Pelo menos %{count} caracteres"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One lowercase letter"
+msgstr "Uma letra minúscula"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One number"
+msgstr "Um número"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One special character"
+msgstr "Um caractere especial"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One uppercase letter"
+msgstr "Uma letra maiúscula"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "Password must contain:"
+msgstr "A senha deve conter:"

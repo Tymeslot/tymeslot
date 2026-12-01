@@ -32,7 +32,7 @@ defmodule Tymeslot.AppSettings.AppSettingsSchemaTest do
     test "rejects a well-formed code that is simply not in the supported set" do
       # "ja" is a real locale and would pass any format check; only the
       # configured set can reject it.
-      refute "ja" in Locales.supported_codes()
+      refute "ja" in Locales.supported_codes(:booking)
 
       changeset =
         AppSettingsSchema.changeset(%AppSettingsSchema{}, %{booking_default_locale: "ja"})

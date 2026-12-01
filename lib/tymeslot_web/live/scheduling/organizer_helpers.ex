@@ -126,18 +126,20 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
 
   @doc """
   Assigns a public page's language among the ones the organiser offers
-  (`Languages.visitor_locale/2`): the visitor's own pick (`:locale_choice`),
-  else the language the meeting was `booked` in, else the first of the
-  browser's languages (`:browser_locales`) offered, else the organiser's
-  original; a pick the organiser does not offer gives the original.
+  (`Languages.visitor_locale/2`): the URL's `?locale=` (`:locale_param`),
+  else the visitor's remembered choice (`:locale_choice`), else the language
+  the meeting was `booked` in, else the first of the browser's languages
+  (`:browser_locales`) offered, else the organiser's original. A pick the
+  organiser does not offer gives the original, as does a remembered
+  interface language they do not offer.
 
   Also assigns `:offered_locales`, which the language switcher lists,
   `:content_locale`, the language the organiser's texts are shown in (nil
-  for the original), and `:stale_locale_param`, whether the pick set aside
-  was the URL's own `?locale=` (`:locale_param`), which
-  `TymeslotWeb.Themes.Shared.LocaleHandler` replaces by reloading. A
-  remembered pick set aside is left as it is: the session's choice is shared
-  by every organiser's pages, and another organiser may offer it.
+  for the original), and `:stale_locale_param`, whether the URL's own
+  `?locale=` was set aside, which `TymeslotWeb.Themes.Shared.LocaleHandler`
+  replaces by reloading. A remembered choice set aside is left as it is: the
+  session's choice is shared by every organiser's pages, and another
+  organiser may offer it.
   """
   @spec assign_page_language(Phoenix.LiveView.Socket.t(), map(), String.t() | nil) ::
           Phoenix.LiveView.Socket.t()
@@ -152,19 +154,15 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
     |> assign(:locale, locale)
     |> assign(:offered_locales, Languages.offered(profile))
     |> assign(:content_locale, Languages.content_locale(profile, locale))
-    |> assign(:stale_locale_param, stale_param?(socket, profile, preferences[:picked]))
-  end
-
-  defp stale_param?(socket, profile, picked) do
-    picked != nil and picked == socket.assigns[:locale_param] and
-      Languages.stale_pick?(profile, picked)
+    |> assign(:stale_locale_param, Languages.stale_pick?(profile, preferences[:picked]))
   end
 
   # A socket mounted without `TymeslotWeb.Hooks.LocaleHook` has only its
   # locale to go on.
   defp language_preferences(socket, booked) do
     [
-      picked: socket.assigns[:locale_choice],
+      picked: socket.assigns[:locale_param],
+      remembered: socket.assigns[:locale_choice],
       booked: booked,
       browser: socket.assigns[:browser_locales] || List.wrap(socket.assigns[:locale])
     ]

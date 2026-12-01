@@ -53,7 +53,7 @@ defmodule Tymeslot.Emails.RecipientLocale do
   @doc "The locale to render for `user`, defaulting when unset or unsupported."
   @spec locale_for(map()) :: String.t()
   def locale_for(%{locale: locale}) do
-    if Locales.acceptable?(locale), do: locale, else: Locales.admin_default_locale()
+    if Locales.acceptable?(locale, :admin), do: locale, else: Locales.admin_default_locale()
   end
 
   def locale_for(_user), do: Locales.admin_default_locale()
@@ -78,7 +78,7 @@ defmodule Tymeslot.Emails.RecipientLocale do
   """
   @spec attendee_locale(map()) :: String.t()
   def attendee_locale(%{attendee_locale: locale}) when is_binary(locale) do
-    if Locales.acceptable?(locale), do: locale, else: Locales.booking_default_locale()
+    if Locales.acceptable?(locale, :booking), do: locale, else: Locales.booking_default_locale()
   end
 
   def attendee_locale(_details), do: Locales.booking_default_locale()

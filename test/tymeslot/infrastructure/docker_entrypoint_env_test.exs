@@ -14,11 +14,14 @@ defmodule Tymeslot.Infrastructure.DockerEntrypointEnvTest do
   This runs the script's own environment handling (the file load, the
   section-1 defaults and the exports handed to the release) over a fixture,
   so moving the load back below the defaults, or letting the file choose the
-  database, fails here. Nothing else in the script runs: it would start
-  PostgreSQL.
+  database, fails here. Section 2C, which picks the embedded cluster's
+  password when none is set, runs the same way against a temporary data
+  directory. Nothing else in the script runs: it would start PostgreSQL.
   """
 
   use ExUnit.Case, async: true
+
+  import Bitwise, only: [&&&: 2]
 
   @moduletag :infrastructure
 
@@ -46,7 +49,7 @@ defmodule Tymeslot.Infrastructure.DockerEntrypointEnvTest do
     {env, _output} = run(tmp_dir, "SMTP_PASSWORD=from_file\n")
 
     assert env["EMAIL_ADAPTER"] == "test"
-    assert env["POSTGRES_PASSWORD"] == "tymeslot"
+    assert env["POSTGRES_DB"] == "tymeslot"
     assert env["SMTP_HOST"] == ""
   end
 
@@ -92,6 +95,16 @@ defmodule Tymeslot.Infrastructure.DockerEntrypointEnvTest do
       assert section_6 =~ "ALTER USER ${POSTGRES_USER} WITH PASSWORD ${PG_PASSWORD_LITERAL}"
     end
 
+    test "reaches psql unchanged however many shell metacharacters it holds",
+         %{tmp_dir: tmp_dir} do
+      password = ~S|a$HOME`id`"b\c'd|
+
+      {sql, commands} = set_role_password(tmp_dir, password)
+
+      assert sql == ~S|CREATE USER tymeslot WITH PASSWORD 'a$HOME`id`"b\c''d';| <> "\n"
+      refute commands =~ password
+    end
+
     test "a single quote in the password cannot end the SQL literal" do
       section_6 = section(File.read!(@script), "SECTION 6:", "SECTION 7:")
 
@@ -109,6 +122,174 @@ defmodule Tymeslot.Infrastructure.DockerEntrypointEnvTest do
 
       assert literal == "'it''s o''clock'"
     end
+  end
+
+  describe "embedded cluster password when none is set" do
+    test "is generated at random and kept on the data volume, readable by its owner alone",
+         %{tmp_dir: tmp_dir} do
+      password = resolve_password(tmp_dir, embedded: true)
+      file = Path.join(tmp_dir, ".postgres_password")
+
+      assert password =~ ~r/\A[A-Za-z0-9]{40}\z/
+      assert File.read!(file) == password
+      assert (File.stat!(file).mode &&& 0o777) == 0o600
+    end
+
+    test "is the same on the next boot", %{tmp_dir: tmp_dir} do
+      first = resolve_password(tmp_dir, embedded: true)
+
+      assert resolve_password(tmp_dir, embedded: true) == first
+    end
+
+    test "differs between installs", %{tmp_dir: tmp_dir} do
+      one = Path.join(tmp_dir, "one")
+      two = Path.join(tmp_dir, "two")
+      File.mkdir_p!(one)
+      File.mkdir_p!(two)
+
+      refute resolve_password(one, embedded: true) == resolve_password(two, embedded: true)
+    end
+
+    test "gives way to one the operator set, and writes no file", %{tmp_dir: tmp_dir} do
+      assert resolve_password(tmp_dir, embedded: true, password: "chosen") == "chosen"
+      refute File.exists?(Path.join(tmp_dir, ".postgres_password"))
+    end
+
+    test "falls back to the old default for an external database", %{tmp_dir: tmp_dir} do
+      assert resolve_password(tmp_dir, embedded: false) == "tymeslot"
+      refute File.exists?(Path.join(tmp_dir, ".postgres_password"))
+    end
+  end
+
+  describe "embedded cluster authentication" do
+    # initdb's defaults, as an embedded cluster has them, plus the line the
+    # script appends at init and a comment that mentions the method.
+    @initdb_hba """
+    # "trust" lets anyone connect; see the PostgreSQL manual.
+    local   all             all                                     trust
+    host    all             all             127.0.0.1/32            trust
+    host    all             all             ::1/128                 trust
+    local   replication     all                                     trust
+    host    replication     all             127.0.0.1/32            trust
+    host    replication     all             ::1/128                 trust
+    host all all 0.0.0.0/0 md5
+    """
+
+    test "socket connections become peer and TCP ones need a password", %{tmp_dir: tmp_dir} do
+      {hba, output} = enforce_passwords(tmp_dir, @initdb_hba)
+
+      assert rules(hba) == [
+               ~w(local all all peer),
+               ~w(host all all 127.0.0.1/32 scram-sha-256),
+               ~w(host all all ::1/128 scram-sha-256),
+               ~w(local replication all peer),
+               ~w(host replication all 127.0.0.1/32 scram-sha-256),
+               ~w(host replication all ::1/128 scram-sha-256),
+               ~w(host all all 0.0.0.0/0 md5)
+             ]
+
+      assert hba =~ ~s(# "trust" lets anyone connect)
+      assert output =~ "now requires a password"
+    end
+
+    test "a cluster already moved over is left alone", %{tmp_dir: tmp_dir} do
+      {once, _output} = enforce_passwords(tmp_dir, @initdb_hba)
+      {twice, output} = enforce_passwords(tmp_dir, once)
+
+      assert twice == once
+      refute output =~ "now requires a password"
+    end
+  end
+
+  # Runs the script's section 3B over a pg_hba.conf with the given contents in
+  # a PGDATA under tmp_dir, with chown stubbed out (the test runs as neither
+  # root nor postgres). Returns the file afterwards and what the script printed.
+  defp enforce_passwords(tmp_dir, contents) do
+    pgdata = Path.join(tmp_dir, "pgdata")
+    File.mkdir_p!(pgdata)
+    hba = Path.join(pgdata, "pg_hba.conf")
+    File.write!(hba, contents)
+
+    harness = Path.join(tmp_dir, "auth_harness.sh")
+
+    File.write!(harness, """
+    set -eu
+    chown() { :; }
+    USING_EXTERNAL_DB=false
+    #{"#" <> section(File.read!(@script), "SECTION 3B:", "SECTION 4:")}
+    """)
+
+    {output, 0} = System.cmd("/bin/bash", [harness], env: [{"PGDATA", pgdata}])
+    {File.read!(hba), output}
+  end
+
+  # Runs the script's section 6 with `su` replaced by a recorder, so nothing
+  # reaches a real cluster. Returns the SQL that arrived on psql's stdin and
+  # the command lines `su` was handed.
+  defp set_role_password(tmp_dir, password) do
+    sql_log = Path.join(tmp_dir, "sql.log")
+    command_log = Path.join(tmp_dir, "commands.log")
+    harness = Path.join(tmp_dir, "role_harness.sh")
+
+    File.write!(harness, """
+    set -eu
+    exec </dev/null
+    su() { printf '%s\\n' "$*" >>"$COMMAND_LOG"; cat >>"$SQL_LOG"; }
+    USING_EXTERNAL_DB=false
+    POSTGRES_USER=tymeslot
+    POSTGRES_DB=tymeslot
+    PGDATA=/nonexistent
+    #{"#" <> section(File.read!(@script), "SECTION 6:", "SECTION 7:")}
+    """)
+
+    env = [
+      {"POSTGRES_PASSWORD", password},
+      {"SQL_LOG", sql_log},
+      {"COMMAND_LOG", command_log}
+    ]
+
+    {_output, 0} = System.cmd("/bin/bash", [harness], env: env)
+    {File.read!(sql_log), File.read!(command_log)}
+  end
+
+  defp rules(hba) do
+    for line <- String.split(hba, "\n"),
+        line = String.trim(line),
+        line != "",
+        not String.starts_with?(line, "#"),
+        do: String.split(line)
+  end
+
+  # Runs the script's section 2C against a data directory under tmp_dir, with
+  # section 1's view of POSTGRES_PASSWORD and section 2B's database choice
+  # given, and returns the password it hands on.
+  defp resolve_password(data_dir, opts) do
+    section_2c = section(File.read!(@script), "SECTION 2C:", "SECTION 3:")
+    file_line = "PG_PASSWORD_FILE=/app/data/.postgres_password"
+    assert section_2c =~ file_line
+
+    body =
+      String.replace(section_2c, file_line, ~S|PG_PASSWORD_FILE="$DATA_DIR/.postgres_password"|)
+
+    harness = """
+    set -eu
+    # The script's own progress output is dropped; fd 3 carries the result.
+    exec 3>&1 1>/dev/null
+    # As section 1 leaves it: set, and empty when the operator gave none.
+    POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}
+    USING_EXTERNAL_DB=#{not Keyword.fetch!(opts, :embedded)}
+    ##{body}
+    printf '%s' "$POSTGRES_PASSWORD" >&3
+    """
+
+    path = Path.join(data_dir, "password_harness.sh")
+    File.write!(path, harness)
+
+    # An empty value would unset the variable rather than pass it on.
+    env = [{"DATA_DIR", data_dir}, {"POSTGRES_PASSWORD", Keyword.get(opts, :password)}]
+
+    {password, 0} = System.cmd("/bin/bash", [path], env: env)
+    password
   end
 
   defp keys_listed(output, prefix) do

@@ -367,7 +367,7 @@ defmodule Tymeslot.ContentTranslations do
   @spec prune(map(), struct()) :: map()
   def prune(translations, record) do
     paths = record |> fields() |> MapSet.new(& &1.path)
-    supported = Locales.supported_codes()
+    supported = Locales.supported_codes(:booking)
 
     translations
     |> Enum.filter(fn {locale, entries} -> locale in supported and is_map(entries) end)
@@ -416,7 +416,7 @@ defmodule Tymeslot.ContentTranslations do
   def put_copied(%Ecto.Changeset{} = changeset, nil), do: changeset
 
   defp errors(translations, caps) do
-    supported = Locales.supported_codes()
+    supported = Locales.supported_codes(:booking)
 
     Enum.flat_map(translations, fn
       {locale, entries} when is_map(entries) ->

@@ -107,17 +107,20 @@ defmodule TymeslotWeb.CustomInputModeHelperTest do
         :min_advance_hours
       ]
 
-      rejected =
-        for field <- fields,
-            value <- CustomInputModeHelper.presets(field),
-            not AvailabilityScheduleSchema.policy_changeset(
-              %AvailabilityScheduleSchema{},
-              %{field => value}
-            ).valid?,
-            do: {field, value}
+      checked =
+        for field <- fields, value <- CustomInputModeHelper.presets(field), do: {field, value}
 
-      # Anchor: an empty preset table would make the rejection vacuous.
-      assert Enum.all?(fields, &(CustomInputModeHelper.presets(&1) != []))
+      # Anchor: a field with no presets would make its rejection vacuous.
+      assert fields -- Enum.map(checked, &elem(&1, 0)) == []
+
+      rejected =
+        Enum.reject(checked, fn {field, value} ->
+          AvailabilityScheduleSchema.policy_changeset(
+            %AvailabilityScheduleSchema{},
+            %{field => value}
+          ).valid?
+        end)
+
       assert rejected == []
     end
 

@@ -44,7 +44,7 @@ defmodule TymeslotWeb.StepNavigation do
       <.step_item
         step={1}
         current_step={@current_step}
-        label={dgettext("onboarding", "Duration")}
+        label={dgettext("booking", "Duration")}
         clickable={@current_step > 1 and 1 in @navigable_steps}
       />
 
@@ -53,7 +53,7 @@ defmodule TymeslotWeb.StepNavigation do
       <.step_item
         step={2}
         current_step={@current_step}
-        label={dgettext("onboarding", "Date & Time")}
+        label={dgettext("booking", "Date & Time")}
         target={@schedule_target}
         clickable={(@current_step > 2 && @slug != nil) and @schedule_target in @navigable_steps}
       />
@@ -63,7 +63,7 @@ defmodule TymeslotWeb.StepNavigation do
       <.step_item
         step={3}
         current_step={@current_step}
-        label={dgettext("onboarding", "Details")}
+        label={dgettext("booking", "Details")}
         target={@details_target}
         clickable={(@current_step > 3 && @slug != nil) and @details_target in @navigable_steps}
       />
@@ -73,7 +73,7 @@ defmodule TymeslotWeb.StepNavigation do
       <.step_item
         step={4}
         current_step={@current_step}
-        label={dgettext("onboarding", "Confirmation")}
+        label={dgettext("booking", "Confirmation")}
         clickable={false}
       />
     </div>

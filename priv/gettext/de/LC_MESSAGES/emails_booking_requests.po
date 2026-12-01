@@ -11,31 +11,6 @@ msgstr ""
 "Language: de\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} asked to move their confirmed booking to this time, and the request wasn't answered before its deadline. The previous time had already been given up for it, so the booking has been cancelled. %{name} has been told and can book a new time."
-msgstr "%{name} hat gebeten, die bestätigte Buchung auf diese Zeit zu verschieben, und die Anfrage wurde nicht vor Ablauf der Frist beantwortet. Die bisherige Zeit war dafür bereits freigegeben, daher wurde die Buchung storniert. %{name} wurde informiert und kann eine neue Zeit buchen."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} is still waiting on your answer."
-msgstr "%{name} wartet weiterhin auf Ihre Antwort."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} is waiting on your answer."
-msgstr "%{name} wartet auf Ihre Antwort."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} would like to book %{type} with you."
-msgstr "%{name} möchte %{type} mit Ihnen buchen."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} would like to move their confirmed booking to a new time."
-msgstr "%{name} möchte die bestätigte Buchung auf eine neue Zeit verschieben."
-
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} confirms each booking personally, so this isn't final yet."
@@ -68,23 +43,13 @@ msgstr "%{organizer} konnte diese Buchung nicht annehmen, daher ist die Zeit nic
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
-msgid "%{organizer} will reply by %{deadline} at the latest."
-msgstr "%{organizer} antwortet spätestens bis %{deadline}."
+msgid "%{organizer} will reply by %{by_deadline} at the latest."
+msgstr "%{organizer} antwortet spätestens bis %{by_deadline}."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} will review your request and get back to you shortly."
 msgstr "%{organizer} prüft Ihre Anfrage und meldet sich in Kürze bei Ihnen."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Approve"
-msgstr "Bestätigen"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Approve:"
-msgstr "Bestätigen:"
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -107,30 +72,9 @@ msgid "Booking Request Received"
 msgstr "Buchungsanfrage eingegangen"
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "Booking cancelled"
 msgstr "Buchung storniert"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Booking request still waiting"
-msgstr "Buchungsanfrage wartet weiterhin"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Booking request: %{name} - %{date}"
-msgstr "Buchungsanfrage: %{name} - %{date}"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Both buttons open the request for you to confirm. Nothing is decided until you choose there."
-msgstr "Beide Schaltflächen öffnen die Anfrage zur Bestätigung. Entschieden wird erst dort."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Both links open the request for you to confirm. Nothing is decided until you choose there."
-msgstr "Beide Links öffnen die Anfrage zur Bestätigung. Entschieden wird erst dort."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
@@ -156,37 +100,6 @@ msgstr "Neuen Termin wählen"
 #, elixir-autogen, elixir-format
 msgid "Choose a New Time:"
 msgstr "Neuen Termin wählen:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Date:"
-msgstr "Datum:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Decline"
-msgstr "Ablehnen"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Decline:"
-msgstr "Ablehnen:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Duration:"
-msgstr "Dauer:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "For %{name}, that's %{time}."
-msgstr "Für %{name} ist das %{time}."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
-#, elixir-autogen, elixir-format
-msgid "From:"
-msgstr "Von:"
 
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
@@ -257,37 +170,14 @@ msgstr "ich muss unser anstehendes Treffen leider verschieben. Bitte wählen Sie
 msgid "Let's find a new time"
 msgstr "Lassen Sie uns einen neuen Termin finden"
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Location:"
-msgstr "Ort:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #: lib/tymeslot/emails/templates/reschedule_request.ex
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting"
 msgstr "Termin"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Message:"
-msgstr "Nachricht:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Needs your answer"
-msgstr "Ihre Antwort wird benötigt"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "New booking request"
-msgstr "Neue Buchungsanfrage"
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
@@ -316,29 +206,16 @@ msgstr "Andere Zeit wählen"
 msgid "Pick another time:"
 msgstr "Andere Zeit wählen:"
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Previously scheduled for %{time}."
 msgstr "Ursprünglich geplant für %{time}."
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #: lib/tymeslot/emails/templates/booking_request_received.ex
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "REQUESTED TIME:"
 msgstr "GEWÜNSCHTE ZEIT:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Reminder - booking request: %{name} - %{date}"
-msgstr "Erinnerung - Buchungsanfrage: %{name} - %{date}"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Reminder - reschedule request: %{name} - %{date}"
-msgstr "Erinnerung - Verschiebungsanfrage: %{name} - %{date}"
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -360,15 +237,12 @@ msgstr "Anfrage eingegangen"
 msgid "Request received: %{title} - %{date}"
 msgstr "Anfrage eingegangen: %{title} - %{date}"
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #: lib/tymeslot/emails/templates/booking_request_received.ex
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "Requested New Time"
 msgstr "Gewünschte neue Zeit"
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -391,7 +265,6 @@ msgid "Reschedule Request"
 msgstr "Anfrage zur Terminverschiebung"
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "Reschedule Request Expired"
 msgstr "Verschiebungsanfrage abgelaufen"
@@ -411,30 +284,10 @@ msgstr "Anfrage zur Terminverschiebung: %{title} – %{date}"
 msgid "Reschedule declined, booking cancelled: %{title} - %{date}"
 msgstr "Verschiebung abgelehnt, Buchung storniert: %{title} - %{date}"
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Reschedule request"
-msgstr "Verschiebungsanfrage"
-
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
-#, elixir-autogen, elixir-format
-msgid "Reschedule request expired, booking cancelled: %{name} - %{date}"
-msgstr "Verschiebungsanfrage abgelaufen, Buchung storniert: %{name} - %{date}"
-
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Reschedule request expired, booking cancelled: %{title} - %{date}"
 msgstr "Verschiebungsanfrage abgelaufen, Buchung storniert: %{title} - %{date}"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Reschedule request still waiting"
-msgstr "Verschiebungsanfrage wartet weiterhin"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Reschedule request: %{name} - %{date}"
-msgstr "Verschiebungsanfrage: %{name} - %{date}"
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -446,11 +299,6 @@ msgstr "Verschiebung angefragt"
 msgid "Reschedule requested: %{title} - %{date}"
 msgstr "Verschiebung angefragt: %{title} - %{date}"
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Still waiting"
-msgstr "Weiterhin offen"
-
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
 msgid "Thank you for your understanding and flexibility."
@@ -460,16 +308,6 @@ msgstr "Vielen Dank für Ihr Verständnis und Ihre Flexibilität."
 #, elixir-autogen, elixir-format
 msgid "The new time is held for you in the meantime, so nobody else can take it. You'll get an email with the updated calendar entry as soon as %{organizer} accepts."
 msgstr "Die neue Zeit ist in der Zwischenzeit für Sie reserviert, sodass niemand anderes sie buchen kann. Sobald %{organizer} zustimmt, erhalten Sie eine E-Mail mit dem aktualisierten Kalendereintrag."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "The slot is held until you answer. If you haven't replied by %{deadline}, the request lapses and %{name} is told the time is free again."
-msgstr "Der Termin bleibt reserviert, bis Sie antworten. Ohne Antwort bis %{deadline} verfällt die Anfrage und %{name} erfährt, dass die Zeit wieder frei ist."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "The slot stays held for %{name} until you answer."
-msgstr "Der Termin bleibt für %{name} reserviert, bis Sie antworten."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -486,30 +324,10 @@ msgstr "Die Zeit ist währenddessen für Sie reserviert, niemand sonst kann sie 
 msgid "This time slot is available for booking again."
 msgstr "Dieses Zeitfenster ist wieder buchbar."
 
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Time:"
-msgstr "Uhrzeit:"
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "Timezone:"
-msgstr "Zeitzone:"
-
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Withdraw your request:"
 msgstr "Anfrage zurückziehen:"
-
-#: lib/tymeslot/emails/templates/reschedule_request_expired.ex
-#, elixir-autogen, elixir-format
-msgid "Your booking with %{name} has been cancelled."
-msgstr "Ihre Buchung mit %{name} wurde storniert."
-
-#: lib/tymeslot/emails/templates/booking_approval_request.ex
-#, elixir-autogen, elixir-format
-msgid "a meeting"
-msgstr "einen Termin"
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -543,13 +361,8 @@ msgstr "Bitte bestätigen Sie Ihre Buchung"
 
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format
-msgid "Your booking is not confirmed yet. Click the button below by %{deadline} to confirm it, and we will hold the time for you until then."
-msgstr "Ihre Buchung ist noch nicht bestätigt. Klicken Sie bis zum %{deadline} auf die Schaltfläche unten, um sie zu bestätigen. Bis dahin halten wir die Zeit für Sie frei."
-
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "%{name} didn't pick a new time, so your meeting has expired."
-msgstr "%{name} hat keine neue Zeit gewählt, daher ist Ihr Termin verfallen."
+msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold the time for you until then."
+msgstr "Ihre Buchung ist noch nicht bestätigt. Klicken Sie bis zum %{by_deadline} auf die Schaltfläche unten, um sie zu bestätigen. Bis dahin halten wir die Zeit für Sie frei."
 
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
@@ -566,34 +379,12 @@ msgstr "Neue Zeit buchen"
 msgid "Hi %{name}, the request to pick a new time has lapsed."
 msgstr "Hallo %{name}, die Anfrage, eine neue Zeit zu wählen, ist verfallen."
 
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "Meeting expired"
-msgstr "Termin verfallen"
-
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "No New Time Picked"
-msgstr "Keine neue Zeit gewählt"
-
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "No new time picked: %{title} - %{date}"
-msgstr "Keine neue Zeit gewählt: %{title} - %{date}"
-
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "Nobody picked a new time for %{title}, so it has expired."
-msgstr "Niemand hat eine neue Zeit für %{title} gewählt, daher ist der Termin verfallen."
-
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
 msgid "ORIGINAL TIME:"
 msgstr "URSPRÜNGLICHE ZEIT:"
 
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
 msgid "Original Time"
 msgstr "Ursprüngliche Zeit"
@@ -608,12 +399,7 @@ msgstr "Verschiebungsanfrage verfallen"
 msgid "Reschedule request lapsed: %{title} - %{date}"
 msgstr "Verschiebungsanfrage verfallen: %{title} - %{date}"
 
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
+#: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format
-msgid "You asked %{name} to pick a new time for this meeting, and the request lapsed before they did. Its original time had already been given up, so the meeting has expired. %{name} has been told and can book again from your booking page."
-msgstr "Sie haben %{name} gebeten, eine neue Zeit für diesen Termin zu wählen, doch die Anfrage ist verfallen, bevor %{name} das getan hat. Die ursprüngliche Zeit war bereits freigegeben, daher ist der Termin verfallen. %{name} wurde informiert und kann über Ihre Buchungsseite erneut buchen."
-
-#: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
-#, elixir-autogen, elixir-format
-msgid "You asked for this meeting to be moved, and the request lapsed before anyone still on it picked a new time. Its original time had already been given up, so the meeting has expired. The participants have been told and can book again from your booking page."
-msgstr "Sie haben darum gebeten, diesen Termin zu verschieben, doch die Anfrage ist verfallen, bevor einer der verbliebenen Teilnehmer eine neue Zeit gewählt hat. Die ursprüngliche Zeit war bereits freigegeben, daher ist der Termin verfallen. Die Teilnehmer wurden informiert und können über Ihre Buchungsseite erneut buchen."
+msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold your place until then."
+msgstr "Ihre Buchung ist noch nicht bestätigt. Klicken Sie bis zum %{by_deadline} auf die Schaltfläche unten, um sie zu bestätigen. Bis dahin halten wir Ihren Platz für Sie frei."

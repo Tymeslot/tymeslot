@@ -20,7 +20,7 @@ defmodule Tymeslot.Emails.Shared.PollStandings do
   @spec mjml(PollSchema.t(), String.t()) :: String.t()
   def mjml(%PollSchema{} = poll, locale) do
     """
-    #{Text.section_title(dgettext("emails_polls", "Current standings"))}
+    #{Text.section_title(dgettext("emails_host", "Current standings"))}
 
     #{Text.bullet_list(lines(poll, locale))}
 
@@ -32,7 +32,7 @@ defmodule Tymeslot.Emails.Shared.PollStandings do
   @spec text(PollSchema.t(), String.t()) :: String.t()
   def text(%PollSchema{} = poll, locale) do
     """
-    #{dgettext("emails_polls", "Current standings")}:
+    #{dgettext("emails_host", "Current standings")}:
     #{Enum.map_join(lines(poll, locale), "\n", &"- #{&1}")}
     #{voted(poll)}
     """
@@ -52,7 +52,7 @@ defmodule Tymeslot.Emails.Shared.PollStandings do
         |> Formatting.format_datetime(locale)
 
       line =
-        dgettext("emails_polls", "%{time}: %{yes} yes, %{if_need_be} if need be, %{no} no",
+        dgettext("emails_host", "%{time}: %{yes} yes, %{if_need_be} if need be, %{no} no",
           time: time,
           yes: Map.get(counts, :yes, 0),
           if_need_be: Map.get(counts, :if_need_be, 0),
@@ -60,14 +60,14 @@ defmodule Tymeslot.Emails.Shared.PollStandings do
         )
 
       if slot.id in leaders,
-        do: "★ " <> line <> " (" <> dgettext("emails_polls", "most votes") <> ")",
+        do: "★ " <> line <> " (" <> dgettext("emails_host", "most votes") <> ")",
         else: line
     end)
   end
 
   defp voted(poll) do
     dngettext(
-      "emails_polls",
+      "emails_host",
       "%{count} person has voted so far.",
       "%{count} people have voted so far.",
       Enum.count(poll.participants, & &1.voted_at)

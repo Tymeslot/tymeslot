@@ -660,11 +660,6 @@ msgstr[0] "Skupinové setkání: máte jedno z %{count} míst."
 msgstr[1] "Skupinové setkání: máte jedno z %{count} míst."
 msgstr[2] "Skupinové setkání: máte jedno z %{count} míst."
 
-#: lib/tymeslot_web/themes/shared/components/group_session.ex
-#, elixir-autogen, elixir-format
-msgid "Moving your spot on %{datetime}. Pick a new time below."
-msgstr "Přesouváte své místo z termínu %{datetime}. Níže vyberte nový čas."
-
 #: lib/tymeslot_web/themes/shared/seat_move_link.ex
 #, elixir-autogen, elixir-format
 msgid "This link to move your spot has already been used. You can book a new time below."
@@ -941,3 +936,41 @@ msgstr "Ověřeno"
 #, elixir-autogen, elixir-format
 msgid "Verifying... please wait."
 msgstr "Ověřování… chvíli strpení."
+
+#: lib/tymeslot_web/themes/shared/components/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Moving your spot on %{on_datetime}. Pick a new time below."
+msgstr "Přesouváte své místo z termínu %{on_datetime}. Níže vyberte nový čas."
+
+#: lib/tymeslot_web/themes/shared/booking_text.ex
+#, elixir-autogen, elixir-format
+msgid "%{price} per person"
+msgstr "%{price} za osobu"
+
+#: lib/tymeslot_web/themes/shared/components/submit_price.ex
+#, elixir-autogen, elixir-format
+msgid "%{total} for %{count} seat"
+msgid_plural "%{total} for %{count} seats"
+msgstr[0] "%{total} za %{count} místo"
+msgstr[1] "%{total} za %{count} místa"
+msgstr[2] "%{total} za %{count} míst"
+
+#: lib/tymeslot_web/components/step_navigation.ex
+#, elixir-autogen, elixir-format
+msgid "Confirmation"
+msgstr "Potvrzení"
+
+#: lib/tymeslot_web/components/step_navigation.ex
+#, elixir-autogen, elixir-format
+msgid "Date & Time"
+msgstr "Datum a čas"
+
+#: lib/tymeslot_web/components/step_navigation.ex
+#, elixir-autogen, elixir-format
+msgid "Details"
+msgstr "Podrobnosti"
+
+#: lib/tymeslot_web/components/step_navigation.ex
+#, elixir-autogen, elixir-format
+msgid "Duration"
+msgstr "Délka"

@@ -27,6 +27,8 @@ defmodule Tymeslot.Emails.Templates.IntegrationReauthRequired do
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Mailed to the host, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   alias Swoosh.Email
   alias Tymeslot.Emails.RecipientLocale

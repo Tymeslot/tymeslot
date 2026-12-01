@@ -27,6 +27,7 @@ defmodule Tymeslot.Emails.Templates.EventUpdateNotification do
   alias Tymeslot.Integrations.Calendar.IcsGenerator
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @intent :confirmed
 

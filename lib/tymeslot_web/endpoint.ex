@@ -74,7 +74,7 @@ defmodule TymeslotWeb.Endpoint do
       ]
     ]
 
-  # Allow Wallaby browser tests to share the Ecto sandbox connection
+  # Lets browser tests share the test's Ecto sandbox connection
   if Application.compile_env(:tymeslot, :environment) == :test do
     plug Phoenix.Ecto.SQL.Sandbox
   end

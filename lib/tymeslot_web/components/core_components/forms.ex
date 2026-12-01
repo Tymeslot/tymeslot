@@ -507,7 +507,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Forms do
     ~H"""
     <div id="password-requirements" class={["mt-2 text-xs sm:text-sm space-y-1.5", @class]}>
       <p class="text-tymeslot-500 font-bold uppercase tracking-wider text-token-2xs">
-        {dgettext("common", "Password must contain:")}
+        {dgettext("auth", "Password must contain:")}
       </p>
       <ul class="grid grid-cols-1 sm:grid-cols-2 gap-y-1 gap-x-2 sm:gap-x-4">
         <li
@@ -536,12 +536,12 @@ defmodule TymeslotWeb.Components.CoreComponents.Forms do
   end
 
   defp password_rule_label(:length),
-    do: dgettext("common", "At least %{count} characters", count: PasswordValidator.min_length())
+    do: dgettext("auth", "At least %{count} characters", count: PasswordValidator.min_length())
 
-  defp password_rule_label(:lowercase), do: dgettext("common", "One lowercase letter")
-  defp password_rule_label(:uppercase), do: dgettext("common", "One uppercase letter")
-  defp password_rule_label(:number), do: dgettext("common", "One number")
-  defp password_rule_label(:special), do: dgettext("common", "One special character")
+  defp password_rule_label(:lowercase), do: dgettext("auth", "One lowercase letter")
+  defp password_rule_label(:uppercase), do: dgettext("auth", "One uppercase letter")
+  defp password_rule_label(:number), do: dgettext("auth", "One number")
+  defp password_rule_label(:special), do: dgettext("auth", "One special character")
 
   # ========== FORM LAYOUT ==========
 

@@ -14,13 +14,13 @@ defmodule TymeslotWeb.BookingInvitationControllerTest do
 
   setup do
     user = insert(:user)
-    insert(:profile, user: user, username: "invitehost")
+    profile = insert(:profile, user: user, username: "invitehost")
 
     type =
       insert(:meeting_type, user: user, name: "Coaching", slug: "coaching", invitation_only: true)
 
     {:ok, invitation} = Invitations.create(user.id, type, %{})
-    %{user: user, type: type, invitation: invitation}
+    %{user: user, profile: profile, type: type, invitation: invitation}
   end
 
   test "a valid invitation redirects to the meeting type with the token", %{
@@ -57,6 +57,39 @@ defmodule TymeslotWeb.BookingInvitationControllerTest do
       {:ok, _revoked} = Invitations.revoke(user.id, invitation.id)
 
       assert_refused(conn, invitation, :revoked)
+    end
+  end
+
+  describe "the refusal is in the language the host's page is shown in" do
+    setup %{user: user, invitation: invitation} do
+      {:ok, _revoked} = Invitations.revoke(user.id, invitation.id)
+      :ok
+    end
+
+    test "a browser language the host offers", %{conn: conn, invitation: invitation} do
+      assert flash_for(conn, invitation, "de") == message_in("de", :revoked)
+    end
+
+    test "not a booking-only language the host has not added", %{
+      conn: conn,
+      invitation: invitation
+    } do
+      assert flash_for(conn, invitation, "nl") == message_in("en", :revoked)
+      assert flash_for(conn, invitation, "nl, de;q=0.8") == message_in("de", :revoked)
+    end
+
+    test "a booking-only language the host has added", %{
+      conn: conn,
+      profile: profile,
+      invitation: invitation
+    } do
+      profile
+      |> Changeset.change(content_locale: "en", translation_locales: ["nl"])
+      |> Repo.update!()
+
+      dutch = message_in("nl", :revoked)
+      assert dutch != message_in("en", :revoked)
+      assert flash_for(conn, invitation, "nl") == dutch
     end
   end
 
@@ -103,6 +136,22 @@ defmodule TymeslotWeb.BookingInvitationControllerTest do
   end
 
   defp recycle_with_ip(conn), do: %{recycle(conn) | remote_ip: conn.remote_ip}
+
+  defp flash_for(conn, invitation, accept_language) do
+    conn =
+      conn
+      |> put_req_header("accept-language", accept_language)
+      |> get("/invite/#{invitation.token}")
+
+    assert redirected_to(conn, 302) == "/invitehost"
+    Flash.get(conn.assigns.flash, :error)
+  end
+
+  defp message_in(locale, reason),
+    do:
+      Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+        InvitationMessages.message(reason)
+      end)
 
   defp assert_refused(conn, invitation, reason) do
     conn = get(conn, "/invite/#{invitation.token}")

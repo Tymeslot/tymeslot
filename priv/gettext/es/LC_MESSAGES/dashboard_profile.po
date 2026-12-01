@@ -134,11 +134,6 @@ msgstr "Actualizar URL"
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/avatar_upload_component.ex
 #, elixir-autogen, elixir-format
-msgid "Upload"
-msgstr "Subir"
-
-#: lib/tymeslot_web/live/dashboard/profile_settings/avatar_upload_component.ex
-#, elixir-autogen, elixir-format
 msgid "Upload New"
 msgstr "Subir otra"
 

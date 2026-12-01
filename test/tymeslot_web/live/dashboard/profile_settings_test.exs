@@ -220,23 +220,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsTest do
       assert Repo.reload!(profile).avatar == nil
     end
 
-    test "does not show error when no files are provided on submit (auto-upload fallback)", %{
-      conn: conn
-    } do
-      {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
-
-      # Submit without any file selected
-      view
-      |> form("#avatar-upload-form", %{})
-      |> render_submit()
-
-      # Wait for message processing
-      render(view)
-
-      # Should NOT show "No file was uploaded" anymore as we silently ignore empty results
-      refute render(view) =~ "No file was uploaded"
-    end
-
     test "fails with invalid file type", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
 

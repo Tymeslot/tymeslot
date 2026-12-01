@@ -39,17 +39,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.AvatarUploadComponent do
     {:noreply, socket}
   end
 
-  def handle_event("upload_avatar", _params, socket) do
-    case UploadHandler.settle_upload(socket, :avatar) do
-      {socket, :settled} -> rate_limit_and_consume(socket)
-      {socket, :in_progress} -> {:noreply, socket}
-    end
-  end
-
-  # `consume_uploaded_entries/3` raises while any entry is still in flight, and
-  # neither trigger guarantees the upload has settled: the progress callback
-  # runs per entry and reports only its own, and the button can be pressed
-  # mid-upload. Both therefore route through `settle_upload/2`.
+  # `consume_uploaded_entries/3` raises while any entry is still in flight,
+  # and the progress callback runs per entry and reports only its own, so
+  # the upload as a whole is settled first (`settle_upload/2`).
   defp handle_avatar_progress(_config, entry, socket) do
     if entry.done? do
       case UploadHandler.settle_upload(socket, :avatar) do
@@ -62,14 +54,26 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.AvatarUploadComponent do
   end
 
   defp rate_limit_and_consume(socket) do
-    RateLimit.with_rate_limit(
-      RateLimiter.check(:avatar_upload, socket.assigns.current_user.id),
-      socket,
-      fn ->
+    case RateLimiter.check(:avatar_upload, socket.assigns.current_user.id) do
+      :ok ->
         metadata = DashboardHelpers.get_security_metadata(socket)
         {:noreply, consume_avatar_upload(socket, metadata)}
-      end
-    )
+
+      refused ->
+        refuse(socket, refused)
+    end
+  end
+
+  # A refused entry left in the upload stays on screen as finished, and the
+  # file input fires no change for the same file picked again, so the host
+  # could not retry without reloading. Cancelling it frees the slot.
+  defp refuse(socket, refused) do
+    socket =
+      Enum.reduce(socket.assigns.uploads.avatar.entries, socket, fn entry, acc ->
+        cancel_upload(acc, :avatar, entry.ref)
+      end)
+
+    RateLimit.with_rate_limit(refused, socket, fn -> {:noreply, socket} end)
   end
 
   defp consume_avatar_upload(socket, metadata) do
@@ -104,7 +108,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.AvatarUploadComponent do
   defp handle_successful_avatar_upload(updated_profile, socket) do
     send(self(), {:profile_updated, updated_profile})
     Flash.info(dgettext("dashboard_profile", "Avatar updated successfully"))
-    socket = push_event(socket, "upload-complete", %{})
     assign(socket, profile: updated_profile)
   end
 
@@ -127,7 +130,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.AvatarUploadComponent do
     <div
       id="avatar-upload-container"
       class="lg:col-span-1 space-y-8 text-center pt-4"
-      phx-hook="AutoUpload"
     >
       <.subsection_header
         size={:lg}
@@ -152,7 +154,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.AvatarUploadComponent do
       <div class="space-y-4 max-w-[240px] mx-auto">
         <form
           id="avatar-upload-form"
-          phx-submit="upload_avatar"
           phx-change="validate_avatar"
           phx-target={@myself}
           class="flex flex-col items-center gap-4"
@@ -192,10 +193,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.AvatarUploadComponent do
               {dgettext("dashboard_profile", "Delete Photo")}
             </.action_button>
           <% end %>
-
-          <button type="submit" id="avatar-submit-btn" class="hidden">
-            {dgettext("dashboard_profile", "Upload")}
-          </button>
         </form>
 
         <p class="text-token-2xs text-tymeslot-400 font-bold uppercase tracking-widest pt-2">

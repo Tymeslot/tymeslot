@@ -34,8 +34,10 @@ defmodule Tymeslot.ContentTranslations.LanguagesTest do
       assert Languages.resolve(profile, ["xx", "fr"]) == "fr"
     end
 
-    test "a demo persona (a plain map) offers everything in the fallback language" do
-      assert Languages.offered(%{username: "demo"}) == Locales.supported_codes()
+    test "a demo persona (a plain map) offers every interface language in the fallback language" do
+      # The switcher's order: by name, diacritics ignored ("Čeština" first).
+      assert Languages.offered(%{username: "demo"}) == ~w(cs de en es fr it pl pt uk)
+
       assert Languages.original(%{username: "demo"}) == Locales.booking_default_locale()
     end
   end
@@ -85,6 +87,22 @@ defmodule Tymeslot.ContentTranslations.LanguagesTest do
       assert Languages.visitor_locale(profile, booked: "it", browser: ["pl"]) == "en"
     end
 
+    test "a remembered choice wins over the booked language and the browser", %{
+      profile: profile
+    } do
+      assert Languages.visitor_locale(profile, remembered: "fr", booked: "de", browser: ["de"]) ==
+               "fr"
+    end
+
+    test "the URL's pick wins over the remembered choice", %{profile: profile} do
+      assert Languages.visitor_locale(profile, picked: "de", remembered: "fr") == "de"
+    end
+
+    test "a remembered interface language not offered gives the original", %{profile: profile} do
+      assert Languages.visitor_locale(profile, remembered: "it", booked: "de", browser: ["fr"]) ==
+               "en"
+    end
+
     test "every pick is offered while every language is", %{profile: profile} do
       profile = %{profile | offer_all_locales: true}
 
@@ -105,7 +123,7 @@ defmodule Tymeslot.ContentTranslations.LanguagesTest do
       all =
         profile(content_locale: "en", translation_locales: ["en", "de"], offer_all_locales: true)
 
-      assert Languages.translatable(all) == Locales.supported_codes() -- ["en"]
+      assert Languages.translatable(all) == ~w(cs de es fr it pl pt uk)
 
       own =
         profile(content_locale: "en", translation_locales: ["en", "de"], offer_all_locales: false)
@@ -120,6 +138,77 @@ defmodule Tymeslot.ContentTranslations.LanguagesTest do
       assert Languages.content_locale(profile, "de") == "de"
       assert Languages.content_locale(profile, "fr") == nil
       assert Languages.content_locale(profile, "en") == nil
+    end
+  end
+
+  # Dutch is the booking-only language the configuration ships.
+  describe "a booking-only language" do
+    setup do
+      assert Locales.booking_only?("nl")
+      :ok
+    end
+
+    test "is not offered by offering every language until the organiser adds it" do
+      profile =
+        profile(content_locale: "en", translation_locales: ["de"], offer_all_locales: true)
+
+      refute "nl" in Languages.offered(profile)
+      refute "nl" in Languages.translatable(profile)
+      refute Languages.offers?(profile, "nl")
+      assert Languages.resolve(profile, ["nl", "fr"]) == "fr"
+    end
+
+    test "a guest asking for it on such a page gets the original, as for any language not offered" do
+      profile = profile(content_locale: "de", translation_locales: [], offer_all_locales: true)
+
+      assert Languages.visitor_locale(profile, picked: "nl", browser: ["fr"]) == "de"
+      assert Languages.stale_pick?(profile, "nl")
+      assert Languages.visitor_locale(profile, browser: ["nl"]) == "de"
+      assert Languages.visitor_locale(profile, booked: "nl", browser: ["fr"]) == "fr"
+    end
+
+    test "remembered from another organiser's page, it gives way to the browser" do
+      profile = profile(content_locale: "en", translation_locales: [], offer_all_locales: true)
+
+      assert Languages.visitor_locale(profile, remembered: "nl", browser: ["nl", "de"]) == "de"
+      assert Languages.visitor_locale(profile, remembered: "nl", booked: "fr") == "fr"
+      assert Languages.visitor_locale(profile, remembered: "nl") == "en"
+      refute Languages.stale_pick?(profile, nil)
+    end
+
+    test "remembered on a page that offers it, it is used" do
+      profile =
+        profile(content_locale: "en", translation_locales: ["nl"], offer_all_locales: true)
+
+      assert Languages.visitor_locale(profile, remembered: "nl", browser: ["de"]) == "nl"
+    end
+
+    test "is offered, beside every interface language, once added as a translation language" do
+      profile =
+        profile(content_locale: "en", translation_locales: ["nl"], offer_all_locales: true)
+
+      # Nederlands takes its place by name, between Italiano and Polski.
+      assert Languages.offered(profile) == ~w(cs de en es fr it nl pl pt uk)
+      assert "nl" in Languages.translatable(profile)
+      assert Languages.offers?(profile, "nl")
+      assert Languages.visitor_locale(profile, picked: "nl") == "nl"
+      refute Languages.stale_pick?(profile, "nl")
+    end
+
+    test "is offered when it is the original" do
+      profile = profile(content_locale: "nl", translation_locales: [], offer_all_locales: true)
+
+      assert Languages.offers?(profile, "nl")
+      assert Languages.visitor_locale(profile, browser: ["nl"]) == "nl"
+      refute "nl" in Languages.translatable(profile)
+    end
+
+    test "a restricted organiser who lists it keeps it" do
+      profile =
+        profile(content_locale: "en", translation_locales: ["nl"], offer_all_locales: false)
+
+      assert Languages.offered(profile) == ["en", "nl"]
+      assert Languages.offers?(profile, "nl")
     end
   end
 

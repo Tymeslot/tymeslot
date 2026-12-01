@@ -186,6 +186,7 @@ comment, so the ambiguity is visible rather than silently resolved.
 | click (a button or link) | **hacer clic en** **[DECIDED]** (`Haz clic en el botón de abajo`) |
 | press (a keyboard key) | **pulsar** (`pulsa Enter`), only for keys; never `presionar` |
 | amount (of money) | **cantidad**, or a rephrase (`la cantidad del reembolso`, `lo que se pagó por la reserva`) **[DECIDED]**; never `importe` (Spain) or `monto` (Latin America) |
+| card network (Visa, Mastercard: who holds a disputed payment's money) | **red de tarjetas** |
 | video | **video**, without an accent **[DECIDED]**; prefer **videollamada** where the meeting is meant (`las videollamadas están activadas`), keep `video` for the provider, link or file (`proveedor de video`, `enlace de video`) |
 | unlisted (a meeting type off the public page) | **oculto** **[DECIDED]** (never `no listado`, a calque) |
 | optional | **opcional** |

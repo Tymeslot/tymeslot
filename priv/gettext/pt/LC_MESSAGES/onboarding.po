@@ -27,26 +27,6 @@ msgstr "As configurações da conta e a saída ficam aqui no canto superior dire
 msgid "Back"
 msgstr "Voltar"
 
-#: lib/tymeslot_web/components/step_navigation.ex
-#, elixir-autogen, elixir-format
-msgid "Confirmation"
-msgstr "Confirmação"
-
-#: lib/tymeslot_web/components/step_navigation.ex
-#, elixir-autogen, elixir-format
-msgid "Date & Time"
-msgstr "Data e hora"
-
-#: lib/tymeslot_web/components/step_navigation.ex
-#, elixir-autogen, elixir-format
-msgid "Details"
-msgstr "Detalhes"
-
-#: lib/tymeslot_web/components/step_navigation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration"
-msgstr "Duração"
-
 #: lib/tymeslot_web/components/tour_overlay.ex
 #, elixir-autogen, elixir-format
 msgid "Finish"
@@ -217,3 +197,13 @@ msgstr "O calendário do seu painel, redesenhado"
 #, elixir-autogen, elixir-format
 msgid "We've redesigned the calendar from the ground up: a fresh look, a clearer layout with more room for your week, and quicker ways to plan, create and change your meetings. Have a look around, or read the docs for a tour of everything that's new."
 msgstr "Redesenhamos o calendário do zero: um visual novo, um layout mais claro com mais espaço para a sua semana e formas mais rápidas de planejar, criar e alterar suas reuniões. Dê uma olhada ou leia a documentação para conhecer todas as novidades."
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "A group meeting type can now take payment. Set a price and each person pays for their own spot when they book, including any guests they bring. Their spot is held while they pay, and if you cancel the session, everyone still booked can be refunded in full."
+msgstr "Agora um tipo de reunião em grupo pode receber pagamento. Defina um preço, e cada pessoa paga pela própria vaga ao agendar, incluindo as vagas dos convidados que levar. A vaga fica reservada enquanto o pagamento é feito e, se você cancelar a sessão, todos que ainda estiverem agendados podem ser reembolsados integralmente."
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "Charge for your group sessions"
+msgstr "Cobre pelas suas sessões em grupo"

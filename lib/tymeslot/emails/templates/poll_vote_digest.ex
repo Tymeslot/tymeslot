@@ -25,6 +25,8 @@ defmodule Tymeslot.Emails.Templates.PollVoteDigest do
   alias Tymeslot.Polls.{PollParticipantSchema, PollSchema}
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Mailed to the host, in the host's own language.
+  use TymeslotWeb.Gettext.Audience, :host
 
   @intent :confirmed
 
@@ -44,14 +46,14 @@ defmodule Tymeslot.Emails.Templates.PollVoteDigest do
           headline,
           headline,
           intent: @intent,
-          eyebrow: dgettext("emails_polls", "New responses"),
+          eyebrow: dgettext("emails_host", "New responses"),
           stage_title: headline,
           stage_subtitle: poll.title
         )
 
       MjmlEmail.base_email()
       |> to({host_name, poll.user.email})
-      |> subject(dgettext("emails_polls", "New responses on \"%{title}\"", title: poll.title))
+      |> subject(dgettext("emails_host", "New responses on \"%{title}\"", title: poll.title))
       |> html_body(html_body)
       |> text_body(
         build_text_body(headline, names, PollStandings.text(poll, locale), results_url)
@@ -61,7 +63,7 @@ defmodule Tymeslot.Emails.Templates.PollVoteDigest do
 
   defp headline(poll, voters) do
     dngettext(
-      "emails_polls",
+      "emails_host",
       "%{count} new response on %{title}",
       "%{count} new responses on %{title}",
       length(voters),
@@ -70,11 +72,11 @@ defmodule Tymeslot.Emails.Templates.PollVoteDigest do
   end
 
   defp from_line(names),
-    do: dgettext("emails_polls", "Responses from: %{names}", names: names)
+    do: dgettext("emails_host", "Responses from: %{names}", names: names)
 
   defp settings_note do
     dgettext(
-      "emails_polls",
+      "emails_host",
       "You get these updates, at most one every 15 minutes, because they are on for this poll. You can turn them off when you edit the poll."
     )
   end
@@ -85,7 +87,7 @@ defmodule Tymeslot.Emails.Templates.PollVoteDigest do
 
     #{standings}
 
-    #{Buttons.action_button(@intent, dgettext("emails_polls", "View Results"), results_url, full_width: true, size: :large)}
+    #{Buttons.action_button(@intent, dgettext("emails_host", "View Results"), results_url, full_width: true, size: :large)}
 
     #{Text.troubleshooting_link(results_url)}
 
@@ -100,7 +102,7 @@ defmodule Tymeslot.Emails.Templates.PollVoteDigest do
     #{from_line(names)}
 
     #{standings}
-    #{dgettext("emails_polls", "View the results:")}
+    #{dgettext("emails_host", "View the results:")}
     #{results_url}
 
     #{settings_note()}

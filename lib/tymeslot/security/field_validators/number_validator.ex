@@ -16,11 +16,16 @@ defmodule Tymeslot.Security.FieldValidators.NumberValidator do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Security.FieldValidators.FieldValidator
+
+  @behaviour FieldValidator
+
   # A signed 308-digit integer plus a decimal fraction comfortably fits; 320
   # leaves headroom for sign, decimal point and a short fractional part while
   # staying well below the ~309-significant-digit float overflow threshold.
   @max_length 320
 
+  @impl FieldValidator
   @spec validate(any(), keyword()) :: :ok | {:error, String.t()}
   def validate(value, opts \\ [])
 

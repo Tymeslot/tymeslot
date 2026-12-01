@@ -108,14 +108,14 @@ defmodule TymeslotWeb.Dashboard.Languages.TranslationStatus do
 
   @doc """
   The booking page's languages in a sentence: the original, then the
-  translation languages, or every language with the translation languages
-  named after it.
+  translation languages, or every interface language with the translation
+  languages named after it.
   """
   @spec offered_line(map()) :: String.t()
   def offered_line(%{offer_all: true, locales: locales}) do
     dgettext(
       "dashboard_languages",
-      "Booking page in every language; your texts are translated into %{languages}.",
+      "Booking page in every interface language; your texts are translated into %{languages}.",
       languages: Enum.map_join(locales, ", ", &Labels.language_name/1)
     )
   end

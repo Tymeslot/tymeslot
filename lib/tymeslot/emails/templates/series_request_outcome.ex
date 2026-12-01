@@ -30,6 +30,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequestOutcome do
   }
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
   @spec render(:declined | :expired, String.t(), Tymeslot.Emails.SeriesBuilder.t()) ::
           Swoosh.Email.t()

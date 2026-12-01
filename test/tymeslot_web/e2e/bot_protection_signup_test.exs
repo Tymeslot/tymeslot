@@ -17,21 +17,21 @@ defmodule TymeslotWeb.E2E.BotProtectionSignupTest do
   @moduletag :auth
   @moduletag :security
 
-  feature "a visitor signs up with ALTCHA", %{session: session} do
+  test "a visitor signs up with ALTCHA", %{conn: conn} do
     use_provider(:altcha, booking_enabled: false, signup_enabled: true)
     email = "altcha-signup-#{System.unique_integer([:positive])}@example.com"
 
-    session
+    conn
     |> visit("/auth/signup")
     |> wait_for_live()
-    |> assert_has(css("form#signup-form altcha-widget[name='user[altcha]']", visible: :any))
-    |> fill_in(css("input[name='user[email]']"), with: email)
-    |> fill_in(css("#password-input"), with: default_password())
+    |> assert_attached("form#signup-form altcha-widget[name='user[altcha]']")
+    |> fill_field("input[name='user[email]']", email)
+    |> fill_field("#password-input", default_password())
     |> wait_for_captcha()
-    |> click(css("button[type='submit']"))
+    |> click("button[type='submit']")
     # Unique to the verify-email screen: the signup page's own login button
     # reads "Log in".
-    |> assert_has(css("button", text: "Back to Login"))
+    |> assert_has("button", text: "Back to Login")
 
     assert [%UserSchema{email: ^email}] = Repo.all(UserSchema)
     assert Repo.aggregate(SpentChallengeSchema, :count) == 1

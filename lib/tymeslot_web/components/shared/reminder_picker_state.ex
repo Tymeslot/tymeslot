@@ -165,6 +165,8 @@ defmodule TymeslotWeb.Components.Shared.ReminderPickerState do
   end
 
   defp confirmation(reminder) do
-    dgettext("common", "Added %{label} before", label: ReminderPicker.reminder_label(reminder))
+    dgettext("dashboard_common", "Added %{label} before",
+      label: ReminderPicker.reminder_label(reminder)
+    )
   end
 end

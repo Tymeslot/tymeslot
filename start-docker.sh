@@ -85,7 +85,9 @@ fi
 # Set sensible defaults to avoid unbound variable errors when env vars are missing
 # These can be overridden by passing -e flags to 'docker run' or in /app/data/.env
 POSTGRES_USER=${POSTGRES_USER:-tymeslot}
-POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-tymeslot}
+# Left empty when unset: section 2C picks the password once it knows whether
+# the database is the embedded one.
+POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}
 POSTGRES_DB=${POSTGRES_DB:-tymeslot}
 PHX_HOST=${PHX_HOST:-localhost}
 PORT=${PORT:-4000}
@@ -227,6 +229,29 @@ if [ "${TYMESLOT_EMBEDDED_DB:-true}" = "false" ] && [ "$USING_EXTERNAL_DB" = fal
     exit 1
 fi
 
+# ==================== SECTION 2C: Embedded Database Password ====================
+# With no POSTGRES_PASSWORD set, the embedded cluster gets a random password
+# generated on first boot and kept on the data volume, so no install shares a
+# known one. Section 6 sets the role to it on every start, which also moves an
+# existing install off the old fixed default. An operator-set password always
+# wins. An external database keeps the old `tymeslot` fallback: its password
+# is whatever that server was created with.
+PG_PASSWORD_FILE=/app/data/.postgres_password
+if [ -z "$POSTGRES_PASSWORD" ] && [ "$USING_EXTERNAL_DB" = false ]; then
+    if [ -s "$PG_PASSWORD_FILE" ]; then
+        POSTGRES_PASSWORD=$(cat "$PG_PASSWORD_FILE")
+    else
+        POSTGRES_PASSWORD=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 40)
+        if ! (umask 077 && printf '%s' "$POSTGRES_PASSWORD" >"$PG_PASSWORD_FILE"); then
+            echo "✗ ERROR: could not write $PG_PASSWORD_FILE"
+            echo "  The data volume must be writable, or set POSTGRES_PASSWORD yourself."
+            exit 1
+        fi
+        echo "✓ Generated a password for the embedded database ($PG_PASSWORD_FILE)"
+    fi
+fi
+POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-tymeslot}
+
 echo ""
 
 # ==================== SECTION 3: PostgreSQL Database Initialization ====================
@@ -284,6 +309,26 @@ if [ "$USING_EXTERNAL_DB" = false ]; then
     fi
 fi
 
+# ==================== SECTION 3B: Embedded Database Authentication ====================
+# initdb trusts every local connection, so any process in the container could
+# connect as any role, the superuser included, and no password was ever
+# checked. Socket connections are matched to the OS user instead (peer, which
+# keeps this script's `su - postgres -c psql` working), and TCP ones, which
+# the app makes, need the role's password. Runs on every start, so a cluster
+# created by an earlier release is moved over too.
+if [ "$USING_EXTERNAL_DB" = false ]; then
+    PG_HBA="$PGDATA/pg_hba.conf"
+    if grep -qE '^[[:space:]]*(local|host[a-z]*)[[:space:]](.*[[:space:]])?trust([[:space:]]|$)' "$PG_HBA"; then
+        sed -i -E \
+            -e '/^[[:space:]]*local[[:space:]]/ s/([[:space:]])trust([[:space:]]|$)/\1peer\2/' \
+            -e '/^[[:space:]]*host[a-z]*[[:space:]]/ s/([[:space:]])trust([[:space:]]|$)/\1scram-sha-256\2/' \
+            "$PG_HBA"
+        chown postgres:postgres "$PG_HBA"
+        chmod 600 "$PG_HBA"
+        echo "✓ Embedded database now requires a password for TCP connections ($PG_HBA)"
+    fi
+fi
+
 # ==================== SECTION 4: Start PostgreSQL Service ====================
 # Only start embedded PostgreSQL if not using external database
 if [ "$USING_EXTERNAL_DB" = false ]; then
@@ -295,6 +340,9 @@ if [ "$USING_EXTERNAL_DB" = false ]; then
         echo "  Removing stale postmaster.pid..."
         rm -f "$PGDATA/postmaster.pid"
     fi
+    # The socket directory. With a read-only root filesystem it is a tmpfs,
+    # which mounts world-writable; give it back to postgres.
+    install -d -o postgres -g postgres -m 2775 /run/postgresql
     # Start PostgreSQL daemon and log output to a file
     if su - postgres -c "/usr/lib/postgresql/*/bin/pg_ctl -D $PGDATA -l $PGDATA/logfile start"; then
         echo "✓ PostgreSQL service started"
@@ -369,12 +417,17 @@ if [ "$USING_EXTERNAL_DB" = false ]; then
     # POSTGRES_PASSWORD: CREATE USER leaves an existing role untouched, so
     # without the ALTER a password set in /app/data/.env or rotated with -e
     # would never reach the cluster and the release could not authenticate.
-    # Single quotes are doubled so a quote in the password cannot end the SQL
-    # literal early.
+    # The statement reaches psql on stdin, never through the `su -c` command
+    # line, so no shell reads the password and `$`, backticks and double
+    # quotes in it stay literal. Single quotes are doubled so a quote cannot
+    # end the SQL literal early.
     PG_PASSWORD_LITERAL="'${POSTGRES_PASSWORD//\'/\'\'}'"
-    if su - postgres -c "psql -c \"CREATE USER ${POSTGRES_USER} WITH PASSWORD ${PG_PASSWORD_LITERAL};\"" 2>/dev/null; then
+    run_sql() {
+        printf '%s\n' "$1" | su - postgres -c "psql -X -q -v ON_ERROR_STOP=1"
+    }
+    if run_sql "CREATE USER ${POSTGRES_USER} WITH PASSWORD ${PG_PASSWORD_LITERAL};" 2>/dev/null; then
         echo "✓ Created database user: ${POSTGRES_USER}"
-    elif su - postgres -c "psql -c \"ALTER USER ${POSTGRES_USER} WITH PASSWORD ${PG_PASSWORD_LITERAL};\"" 2>/dev/null; then
+    elif run_sql "ALTER USER ${POSTGRES_USER} WITH PASSWORD ${PG_PASSWORD_LITERAL};" 2>/dev/null; then
         echo "  User '${POSTGRES_USER}' already exists; password set from POSTGRES_PASSWORD (OK)"
     else
         echo "✗ ERROR: Could not create database user '${POSTGRES_USER}' or set its password!"

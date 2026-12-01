@@ -94,11 +94,12 @@ cloudron exec --app tymeslot.yourdomain.com -- bin/tymeslot rpc 'Tymeslot.Releas
 
 ## Railway
 
-Railway runs the same release artifact as Docker. Use Railway's CLI
-(`railway run`) or the dashboard's web shell:
+Railway runs the same release artifact as Docker. `rpc` only reaches the
+server from inside its container, so open a shell there with `railway ssh`
+(not `railway run`, which runs the command on your own machine) and run:
 
 ```bash
-railway run bin/tymeslot rpc 'Tymeslot.Release.promote_admin("you@example.com")'
+bin/tymeslot rpc 'Tymeslot.Release.promote_admin("you@example.com")'
 ```
 
 If you prefer the web shell, paste the same command into it directly.

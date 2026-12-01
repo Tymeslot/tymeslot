@@ -255,7 +255,7 @@ defmodule Tymeslot.Polls.PollParticipantSchema do
         changeset
 
       locale ->
-        if locale in Locales.supported_codes(),
+        if locale in Locales.supported_codes(:booking),
           do: changeset,
           else: delete_change(changeset, :locale)
     end

@@ -11,6 +11,8 @@ defmodule TymeslotWeb.Themes.Folio.OnboardingPreview do
   shorter band with the name beside it, and shorter day cells.
   """
   use Phoenix.Component
+  # Rendered only in the host's onboarding wizard.
+  use TymeslotWeb.Gettext.Audience, :host
 
   alias Tymeslot.Utils.Colour
   alias TymeslotWeb.OnboardingLive.PreviewWeek

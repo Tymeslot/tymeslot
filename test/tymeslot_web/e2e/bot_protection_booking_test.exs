@@ -4,10 +4,9 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
   test can run: ALTCHA, whose widget, proof-of-work worker and submit hold
   only break for real in a browser under the real CSP, and none.
 
-  reCAPTCHA is not here: Wallaby cannot intercept requests, so it cannot
-  serve a stand-in for Google's script. Its server side is covered by the
-  LiveView booking matrix and its browser side by the stubbed cross-engine
-  suite.
+  reCAPTCHA is not here: its script comes from Google, which a browser test
+  must not reach. Its server side is covered by the LiveView booking matrix
+  and its browser side by the stubbed cross-engine suite.
 
   Test config gives ALTCHA tiny proof-of-work costs, so a widget solves in
   milliseconds. Each ALTCHA booking also leaves a row in
@@ -41,16 +40,12 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
   for theme <- ThemeTestMatrix.all(), provider <- [:altcha, :none] do
     @theme theme
     @provider provider
-    # Wallaby's `feature` evaluates its name again inside the test body, where
-    # the comprehension's variables are gone; an attribute is read at compile
-    # time in both places.
-    @feature_name "#{theme.slug}: books in a browser with bot protection #{provider}"
 
-    feature @feature_name, %{session: session} do
+    test "#{theme.slug}: books in a browser with bot protection #{provider}", %{conn: conn} do
       use_provider(@provider)
       %{profile: profile} = seed_organiser(@theme, @provider)
 
-      session
+      conn
       |> visit("/#{profile.username}")
       |> wait_for_live()
       |> advance_to_schedule()
@@ -58,7 +53,7 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
       |> fill_booking_form()
       |> wait_for_captcha()
       |> click_submit_booking()
-      |> assert_has(css("[data-testid='confirmation-heading']"))
+      |> assert_has("[data-testid='confirmation-heading']")
       |> assert_only_own_origin_requests()
       |> assert_worker_loaded(@provider)
 
@@ -67,7 +62,7 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
     end
   end
 
-  feature "submitting before the check finishes still books", %{session: session} do
+  test "submitting before the check finishes still books", %{conn: conn} do
     use_provider(:altcha)
     %{profile: profile} = seed_organiser(default_theme(), :altcha)
 
@@ -76,17 +71,17 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
     # leave it: the submit below is made before the check finishes, every
     # time, and only the hook's hold can carry it through. Without the hold it
     # posts with no payload, is refused, and nothing submits it again.
-    session
+    conn
     |> visit("/#{profile.username}")
     |> wait_for_live()
     |> gate_altcha_workers()
     |> advance_to_schedule()
     |> pick_first_slot()
     |> fill_booking_form()
-    |> assert_has(css("altcha-widget [data-state='verifying']", visible: :any))
+    |> assert_attached("altcha-widget [data-state='verifying']")
     |> click_submit_booking()
     |> execute_script("window.__altchaGate.open();")
-    |> assert_has(css("[data-testid='confirmation-heading']"))
+    |> assert_has("[data-testid='confirmation-heading']")
 
     assert Repo.aggregate(MeetingSchema, :count) == 1
     assert Repo.aggregate(SpentChallengeSchema, :count) == 1
@@ -97,15 +92,15 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
   # a fresh one on the corrected submit; without the reset the second submit
   # is refused as a replay. An invalid email would not prove this: the form is
   # validated before the bot check, so its payload is never spent.
-  feature "a refused submit, then a corrected resubmit, books", %{session: session} do
+  test "a refused submit, then a corrected resubmit, books", %{conn: conn} do
     use_provider(:altcha)
     %{profile: profile} = seed_organiser(default_theme(), :altcha)
 
     refused_email = "refused@example.com"
     saturate_booking_recipient(refused_email)
 
-    session =
-      session
+    conn =
+      conn
       |> visit("/#{profile.username}")
       |> wait_for_live()
       |> advance_to_schedule()
@@ -113,7 +108,7 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
       |> fill_booking_form(refused_email)
       |> wait_for_captcha()
       |> click_submit_booking()
-      |> assert_has(css("[role='alert']", text: "Too many booking attempts"))
+      |> assert_has("[role='alert']", text: "Too many booking attempts")
 
     assert Repo.aggregate(SpentChallengeSchema, :count) == 1
     assert Repo.aggregate(MeetingSchema, :count) == 0
@@ -121,16 +116,16 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
     # No wait for the check here, on purpose: the reset leaves the widget
     # unverified, so this submit is held until a fresh solution is made, as a
     # visitor's would be.
-    session
+    conn
     |> fill_booking_form("corrected@example.com")
     |> click_submit_booking()
-    |> assert_has(css("[data-testid='confirmation-heading']"))
+    |> assert_has("[data-testid='confirmation-heading']")
 
     assert Repo.aggregate(MeetingSchema, :count) == 1
     assert Repo.aggregate(SpentChallengeSchema, :count) == 2
   end
 
-  feature "ALTCHA works inside the booking embed", %{session: session} do
+  test "ALTCHA works inside the booking embed", %{conn: conn} do
     use_provider(:altcha)
     %{profile: profile} = seed_organiser(default_theme(), :altcha)
 
@@ -147,16 +142,16 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
     # lighter candidate, the embed-blocked notice, lays its body out as a
     # centred flex row that squeezes the frame, where the framed schedule
     # never showed.
-    session
+    conn
     |> visit("/#{profile.username}")
     |> frame(path)
-    |> assert_has(css("html[data-embedded]"))
+    |> assert_attached("html[data-embedded]")
     |> advance_to_schedule()
     |> pick_first_slot()
     |> fill_booking_form()
     |> wait_for_captcha()
     |> click_submit_booking()
-    |> assert_has(css("[data-testid='confirmation-heading']"))
+    |> assert_has("[data-testid='confirmation-heading']")
     |> assert_only_own_origin_requests()
 
     assert Repo.aggregate(MeetingSchema, :count) == 1
@@ -186,34 +181,34 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
 
   # ── Browser probes ─────────────────────────────────────────────────────
 
-  # Every resource the page (or, after `focus_frame`, the frame) fetched came
-  # from the app's own origin.
-  defp assert_only_own_origin_requests(session) do
+  # Every resource the page (or, for a frame's session, the frame) fetched
+  # came from the app's own origin.
+  defp assert_only_own_origin_requests(conn) do
     foreign =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       return performance.getEntriesByType("resource")
         .map((entry) => entry.name)
         .filter((name) => new URL(name).origin !== window.location.origin);
       """)
 
     assert foreign == [], "Requests left the app's origin: #{inspect(foreign)}"
-    session
+    conn
   end
 
   # The proof-of-work worker was fetched from its same-origin file, so it ran
   # under the page's CSP rather than being blocked.
-  defp assert_worker_loaded(session, :none), do: session
+  defp assert_worker_loaded(conn, :none), do: conn
 
-  defp assert_worker_loaded(session, :altcha) do
+  defp assert_worker_loaded(conn, :altcha) do
     names =
-      evaluate_script(session, """
+      evaluate_script(conn, """
       return performance.getEntriesByType("resource").map((entry) => entry.name);
       """)
 
     assert Enum.any?(names, &String.contains?(&1, "/assets/altcha-pbkdf2-worker")),
            "The ALTCHA worker was never fetched: #{inspect(names)}"
 
-    session
+    conn
   end
 
   # Holds back every message the page posts to a Web Worker until the test
@@ -221,8 +216,8 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
   # proof-of-work ones, so a challenge cannot be solved, however cheap, until
   # the gate opens: the submit that follows races a check that is still
   # running, every time.
-  defp gate_altcha_workers(session) do
-    execute_script(session, """
+  defp gate_altcha_workers(conn) do
+    execute_script(conn, """
     const post = Worker.prototype.postMessage;
     const queued = [];
     let open = false;
@@ -241,13 +236,13 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
 
   defp host_origin, do: Endpoint.url()
 
-  # Frames `path` on the host page and waits for its LiveView to connect (a
-  # rejected embed redirects to /embed-unavailable, which has no LiveView).
-  # The frame is tall enough that the form's submit is never clipped. Its
-  # Referer is this site, so the embed token takes the parent origin from
-  # `?parent-origin=`, which names this same host.
-  defp frame(session, path) do
-    session
+  # Frames `path` on the host page and returns the frame's session once its
+  # LiveView has connected (a rejected embed redirects to /embed-unavailable,
+  # which has no LiveView). The frame is tall enough that the form's submit is
+  # never clipped. Its Referer is this site, so the embed token takes the
+  # parent origin from `?parent-origin=`, which names this same host.
+  defp frame(conn, path) do
+    conn
     |> execute_script(
       """
       const frame = document.createElement("iframe");
@@ -259,7 +254,7 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
       """,
       [path]
     )
-    |> focus_frame(css("#embed-frame"))
-    |> assert_has(css("[data-phx-main].phx-connected"))
+    |> frame_session("#embed-frame")
+    |> wait_for_live()
   end
 end

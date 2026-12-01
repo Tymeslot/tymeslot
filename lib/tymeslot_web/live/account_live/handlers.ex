@@ -16,6 +16,7 @@ defmodule TymeslotWeb.AccountLive.Handlers do
   alias TymeslotWeb.AccountLive.Helpers
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Helpers.DeletionDate
+  alias TymeslotWeb.Helpers.LocaleFormat
   alias TymeslotWeb.Hooks.ModalHook
 
   # Provider constants
@@ -70,7 +71,9 @@ defmodule TymeslotWeb.AccountLive.Handlers do
   def handle_event("change_language", %{"locale" => locale}, socket) do
     case Auth.update_user_locale(socket.assigns.current_user, locale) do
       {:ok, updated_user} ->
-        new_locale = Locales.acceptable(updated_user.locale) || socket.assigns.ambient_locale
+        new_locale =
+          Locales.acceptable(updated_user.locale, :admin) || socket.assigns.ambient_locale
+
         Gettext.put_locale(new_locale)
 
         # Re-navigate to the same page so the whole LiveView remounts and every
@@ -226,8 +229,11 @@ defmodule TymeslotWeb.AccountLive.Handlers do
     else
       dgettext(
         "account",
-        "Your account will be deleted on %{date}. Sign in before then if you change your mind.",
-        date: DeletionDate.format(pending.deletion_scheduled_at, pending)
+        "Your account will be deleted on %{on_date}. Sign in before then if you change your mind.",
+        on_date:
+          pending.deletion_scheduled_at
+          |> DeletionDate.format(pending)
+          |> LocaleFormat.with_article(:none, Gettext.get_locale(TymeslotWeb.Gettext))
       )
     end
   end

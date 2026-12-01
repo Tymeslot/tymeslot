@@ -370,7 +370,7 @@ defmodule Tymeslot.Profiles.ProfileSchema do
   """
   @spec booking_languages_changeset(t(), map()) :: Ecto.Changeset.t()
   def booking_languages_changeset(profile, attrs) do
-    supported = Locales.supported_codes()
+    supported = Locales.supported_codes(:booking)
 
     profile
     |> cast(attrs, [:content_locale, :translation_locales, :offer_all_locales])

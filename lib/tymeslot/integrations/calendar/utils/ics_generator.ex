@@ -4,7 +4,9 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Gettext.Audience, :guest
 
+  alias Ecto.UUID
   alias Tymeslot.CustomFields.AnswerRenderer
   alias Tymeslot.Emails.Shared.BookingRequestLocation
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
@@ -163,7 +165,7 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
     }
   end
 
-  defp ics_uid(nil), do: ics_uid(UUID.uuid4())
+  defp ics_uid(nil), do: ics_uid(UUID.generate())
   defp ics_uid(uid), do: "#{uid}@#{Application.get_env(:tymeslot, :email)[:domain]}"
 
   # An all-day event has dates and no instants: RFC 5545 §3.3.4 date-only
@@ -281,15 +283,15 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
   end
 
   # RFC 5545 §3.2.10 — `LANGUAGE` carries the BCP-47 language tag of the
-  # property's human-readable text. The configured locale codes ("en", "de",
-  # "fr", "it", "uk", "cs", "pl", "pt", "es") are already valid BCP-47 primary
-  # subtags. We read the locale active for this render (set by
+  # property's human-readable text. The configured locale codes, booking-only
+  # ones included, are bare primary language subtags and so already valid
+  # BCP-47. We read the locale active for this render (set by
   # `generate_ics_with/4`) so it cannot drift from the surrounding email
   # translation.
   defp language_param do
     locale = Gettext.get_locale(TymeslotWeb.Gettext)
 
-    if locale in Locales.supported_codes(), do: ";LANGUAGE=#{locale}", else: ""
+    if locale in Locales.supported_codes(:booking), do: ";LANGUAGE=#{locale}", else: ""
   end
 
   # Only tag properties that actually carry text — an empty SUMMARY/LOCATION

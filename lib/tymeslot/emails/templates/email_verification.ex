@@ -3,6 +3,8 @@ defmodule Tymeslot.Emails.Templates.EmailVerification do
   Email template for user email verification.
   """
   use Gettext, backend: TymeslotWeb.Gettext
+  # Account mail to a user of the app, never to a booking guest.
+  use TymeslotWeb.Gettext.Audience, :host
 
   alias Swoosh.Email
   alias Tymeslot.Emails.RecipientLocale

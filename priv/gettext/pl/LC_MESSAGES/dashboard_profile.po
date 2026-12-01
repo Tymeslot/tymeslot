@@ -130,11 +130,6 @@ msgstr "Zmień adres URL"
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/avatar_upload_component.ex
 #, elixir-autogen, elixir-format
-msgid "Upload"
-msgstr "Prześlij"
-
-#: lib/tymeslot_web/live/dashboard/profile_settings/avatar_upload_component.ex
-#, elixir-autogen, elixir-format
 msgid "Upload New"
 msgstr "Prześlij nowe"
 

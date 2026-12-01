@@ -18,5 +18,5 @@ defmodule Tymeslot.Emails.Shared.SignInProvider do
   @spec display_name(map()) :: String.t()
   def display_name(%{provider: "google"}), do: "Google"
   def display_name(%{provider: "github"}), do: "GitHub"
-  def display_name(_user), do: dgettext("emails", "single sign-on")
+  def display_name(_user), do: dgettext("emails_account", "single sign-on")
 end

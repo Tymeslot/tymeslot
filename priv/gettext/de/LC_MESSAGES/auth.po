@@ -778,11 +778,6 @@ msgstr "Ihr Konto wird gelöscht"
 msgid "Your account is being deleted and can no longer be restored."
 msgstr "Ihr Konto wird gelöscht und kann nicht mehr wiederhergestellt werden."
 
-#: lib/tymeslot_web/controllers/auth/account_restore_html.ex
-#, elixir-autogen, elixir-format
-msgid "Your account is in the process of being deleted (scheduled for %{date}). If you want to keep it, restore it here."
-msgstr "Ihr Konto wird gerade gelöscht (geplant für den %{date}). Wenn Sie es behalten möchten, stellen Sie es hier wieder her."
-
 #: lib/tymeslot/auth/email_change.ex
 #, elixir-autogen, elixir-format
 msgid "The verification email could not be sent. Please try again."
@@ -835,3 +830,38 @@ msgstr "Wird überprüft..."
 #, elixir-autogen, elixir-format
 msgid "Verifying... please wait."
 msgstr "Wird überprüft... bitte warten."
+
+#: lib/tymeslot_web/controllers/auth/account_restore_html.ex
+#, elixir-autogen, elixir-format
+msgid "Your account is in the process of being deleted (scheduled for %{for_date}). If you want to keep it, restore it here."
+msgstr "Ihr Konto wird gerade gelöscht (geplant für den %{for_date}). Wenn Sie es behalten möchten, stellen Sie es hier wieder her."
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "At least %{count} characters"
+msgstr "Mindestens %{count} Zeichen"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One lowercase letter"
+msgstr "Einen Kleinbuchstaben"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One number"
+msgstr "Eine Ziffer"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One special character"
+msgstr "Ein Sonderzeichen"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "One uppercase letter"
+msgstr "Einen Großbuchstaben"
+
+#: lib/tymeslot_web/components/core_components/forms.ex
+#, elixir-autogen, elixir-format
+msgid "Password must contain:"
+msgstr "Das Passwort muss enthalten:"
