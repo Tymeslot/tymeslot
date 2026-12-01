@@ -634,7 +634,7 @@ msgid "Let hosts on this instance take payment from bookers via Stripe Connect. 
 msgstr ""
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format, fuzzy
+#, elixir-autogen, elixir-format
 msgid "Email sending"
 msgstr ""
 

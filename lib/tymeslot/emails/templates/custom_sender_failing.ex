@@ -13,6 +13,8 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
+  # Account mail to the organiser, never to a booking guest.
+  use TymeslotWeb.Gettext.Audience, :host
 
   alias Swoosh.Email
   alias Tymeslot.Emails.RecipientLocale

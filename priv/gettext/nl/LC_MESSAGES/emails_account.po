@@ -878,7 +878,7 @@ msgid "Your booking emails are not being sent"
 msgstr ""
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
-#, elixir-autogen, elixir-format, fuzzy
+#, elixir-autogen, elixir-format
 msgid "Your email sending settings were changed"
 msgstr ""
 

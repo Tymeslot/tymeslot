@@ -84,7 +84,8 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
     for {action, args} <- [
           {"send_poll_invitation", %{"participant_id" => context.participant.id}},
           {"send_poll_participant_link", %{"participant_id" => context.participant.id}},
-          {"send_poll_deadline_reminders", %{"poll_id" => context.poll.id}}
+          {"send_poll_deadline_reminders",
+           %{"poll_id" => context.poll.id, "relevant_until" => nil}}
         ] do
       assert :ok = run(job(action, args))
       body = message()
@@ -107,7 +108,8 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
       rcpt_replies: %{other.email => "451 Temporary mailbox failure"}
     )
 
-    job = job("send_poll_deadline_reminders", %{"poll_id" => context.poll.id})
+    job =
+      job("send_poll_deadline_reminders", %{"poll_id" => context.poll.id, "relevant_until" => nil})
 
     assert {:error, _reason} = run(job)
     first = message()
@@ -251,7 +253,9 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
     other = insert(:poll_participant, poll: context.poll)
     reference = make_ref()
     use_relay(context.certificates, after_data: {:await, reference})
-    job = job("send_poll_deadline_reminders", %{"poll_id" => context.poll.id})
+
+    job =
+      job("send_poll_deadline_reminders", %{"poll_id" => context.poll.id, "relevant_until" => nil})
 
     pending = Tasks.async_nolink(Tymeslot.TaskSupervisor, fn -> run(job) end)
     first = message()
