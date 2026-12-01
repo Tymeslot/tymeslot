@@ -12,23 +12,45 @@ defmodule TymeslotWeb.E2E.PublicBookingTest do
 
   @time "[data-fact='time']:not([disabled])"
 
-  # Brings the first visible time into view and returns a point on its
-  # bottom pixel row.
-  @bottom_edge_js """
-  const el = [...document.querySelectorAll(arguments[0])].find(el => el.checkVisibility());
-  el.scrollIntoView({block: 'center'});
-  const rect = el.getBoundingClientRect();
-  return [rect.left + rect.width / 2, rect.bottom - 0.5];
+  # Waits for the first visible time to hold still for five frames (the
+  # page may still be scrolling after the day's click), brings it into the
+  # middle of the view without animating, and returns a point on its bottom
+  # pixel row and its `data-value`; `null` if it never holds still.
+  @rest_point_js """
+  const selector = arguments[0];
+  const time = () => [...document.querySelectorAll(selector)].find(el => el.checkVisibility());
+  return new Promise(resolve => {
+    let last = null, still = 0, frames = 120;
+    const settle = () => {
+      const el = time();
+      const top = el ? el.getBoundingClientRect().top : null;
+      still = top !== null && top === last ? still + 1 : 0;
+      last = top;
+      if (still >= 5) {
+        el.scrollIntoView({block: 'center', behavior: 'instant'});
+        const rect = el.getBoundingClientRect();
+        resolve([rect.left + rect.width / 2, rect.bottom - 0.5, el.dataset.value]);
+      } else if (--frames > 0) {
+        requestAnimationFrame(settle);
+      } else {
+        resolve(null);
+      }
+    };
+    requestAnimationFrame(settle);
+  });
   """
 
-  # The distinct tops the first visible time is drawn at over twenty frames.
+  # The distinct tops the time with the given value is drawn at over twenty
+  # frames, looked up afresh on each, so a re-rendered time is measured where
+  # it is drawn; `null` for a frame it is missing from the page.
   @tops_over_frames_js """
-  const el = [...document.querySelectorAll(arguments[0])].find(el => el.checkVisibility());
+  const selector = `[data-fact='time'][data-value='${arguments[0]}']`;
   const tops = new Set();
   return new Promise(resolve => {
     let frames = 20;
     const sample = () => {
-      tops.add(el.getBoundingClientRect().top);
+      const el = [...document.querySelectorAll(selector)].find(el => el.checkVisibility());
+      tops.add(el ? el.getBoundingClientRect().top : null);
       if (--frames > 0) requestAnimationFrame(sample); else resolve([...tops]);
     };
     requestAnimationFrame(sample);
@@ -111,10 +133,16 @@ defmodule TymeslotWeb.E2E.PublicBookingTest do
           |> BookerSteps.pick_first_visible_day()
           |> assert_has(@time)
 
-        [x, y] = evaluate_script(acc, @bottom_edge_js, [@time])
+        point = evaluate_script(acc, @rest_point_js, [@time])
+        assert point, "#{theme.name}: the first time never held still after the day was picked"
+
+        [x, y, value] = point
         acc = mouse_move(acc, {x, y})
 
-        tops = evaluate_script(acc, @tops_over_frames_js, [@time])
+        tops = evaluate_script(acc, @tops_over_frames_js, [value])
+
+        refute nil in tops,
+               "#{theme.name}: the time under a resting pointer left the page, tops #{inspect(tops)}"
 
         assert length(tops) == 1,
                "#{theme.name}: a time under a resting pointer was drawn at tops #{inspect(tops)}"

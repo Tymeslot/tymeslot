@@ -191,7 +191,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
         |> wait_for_live()
         |> assert_has("[data-fact='slot'], [data-fact='date']")
         |> assert_no_horizontal_overflow(context)
-        |> choose_first_free_date()
+        |> click_first_free_date()
         |> assert_has("[data-fact='slot'], [data-fact='time']")
         |> assert_reachable("[data-fact='slot'], [data-fact='time']", "first time at #{context}")
         |> pick_first_free_slot()
@@ -351,15 +351,6 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
     |> resize_window(320, @height)
     |> assert_no_horizontal_overflow("booking form width=320px")
     |> assert_name_email_stacked("booking form width=320px")
-  end
-
-  # Clicks the first day on offer and waits for the server to take the click.
-  # Until then the times on screen may be the landed day's, which the reply
-  # swaps for the loading notice before the chosen day's times arrive.
-  defp choose_first_free_date(conn) do
-    conn
-    |> click_first_free_date()
-    |> refute_has(".phx-click-loading")
   end
 
   # ── Setup helpers ──────────────────────────────────────────────────────
