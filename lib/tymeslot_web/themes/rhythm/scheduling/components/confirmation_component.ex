@@ -36,7 +36,9 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
       assign(assigns,
         next_day_end: LocalizationHelpers.booking_next_day_end(assigns),
         follow_ups: ConfirmationText.follow_ups?(assigns),
-        series_count: SeriesSummary.booked_count(assigns)
+        series_count: SeriesSummary.booked_count(assigns),
+        calendar_path: PathHandlers.calendar_ics_path(assigns),
+        google_calendar_path: PathHandlers.google_calendar_path(assigns)
       )
 
     ~H"""
@@ -226,10 +228,8 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
 
               <div class="confirmation-actions-section">
                 <a
-                  :if={
-                    @follow_ups && is_nil(@series_count) && PathHandlers.calendar_ics_path(assigns)
-                  }
-                  href={PathHandlers.calendar_ics_path(assigns)}
+                  :if={@follow_ups && @calendar_path}
+                  href={@calendar_path}
                   download
                   class="action-button-primary calendar-download-button"
                   data-testid="add-to-calendar"
@@ -238,6 +238,17 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
                   {if ApprovalDisplay.awaiting_approval?(assigns),
                     do: dgettext("booking_confirmation", "Add tentative hold to calendar"),
                     else: dgettext("booking_confirmation", "Add to calendar")}
+                </a>
+                <a
+                  :if={@follow_ups && @google_calendar_path}
+                  href={@google_calendar_path}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="action-button-secondary calendar-download-button"
+                  data-testid="add-to-google-calendar"
+                >
+                  <.icon name="hero-arrow-top-right-on-square" class="calendar-download-icon" />
+                  {dgettext("booking_confirmation", "Add to Google Calendar")}
                 </a>
                 <button
                   type="button"

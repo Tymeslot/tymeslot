@@ -75,6 +75,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
 
       #{if payment_receipt, do: PaymentBlocks.attendee_receipt_html(payment_receipt)}
 
+      #{MeetingComponents.calendar_links_section(@intent, appointment_details, :booked)}
+
       #{MeetingComponents.actions_section(@intent, dgettext("emails_booking", "Need to make changes?"), [%{text: dgettext("emails_booking", "Reschedule"), url: Map.get(appointment_details, :reschedule_url), style: :secondary}, %{text: dgettext("emails_booking", "Cancel Appointment"), url: Map.get(appointment_details, :cancel_url), style: :danger}])}
 
       #{if appointment_details.organizer_contact_info do
@@ -288,7 +290,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
     #{dgettext("emails_booking", "I'm looking forward to our meeting. I've blocked the time on my calendar and will be ready for you.")}
 
     #{GroupSession.text(appointment_details)}#{dgettext("emails_booking", "MEETING DETAILS:")}
-    #{meeting_details}#{MeetingComponents.description_text(appointment_details)}#{TextBodyHelper.format_organizer_note(appointment_details, locale)}#{video_section}#{custom_answers}
+    #{meeting_details}#{MeetingComponents.description_text(appointment_details)}#{TextBodyHelper.format_organizer_note(appointment_details, locale)}#{video_section}#{custom_answers}#{MeetingComponents.calendar_links_text(appointment_details, :booked)}
     #{action_links}#{payment_section}
     #{if appointment_details.organizer_contact_info, do: "\n#{dgettext("emails_booking", "QUESTIONS?")}\n#{appointment_details.organizer_contact_info}\n"}
     #{if appointment_details.reminders_summary, do: "\n#{appointment_details.reminders_summary}\n", else: ""}

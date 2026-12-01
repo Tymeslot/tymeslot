@@ -46,7 +46,9 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
         badge_icon: ConfirmationText.badge_icon(assigns),
         follow_ups: ConfirmationText.follow_ups?(assigns),
         next_day_end: LocalizationHelpers.booking_next_day_end(assigns),
-        series_count: SeriesSummary.booked_count(assigns)
+        series_count: SeriesSummary.booked_count(assigns),
+        calendar_path: PathHandlers.calendar_ics_path(assigns),
+        google_calendar_path: PathHandlers.google_calendar_path(assigns)
       )
 
     ~H"""
@@ -161,8 +163,8 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
 
         <div class="folio-actions folio-actions--in-order">
           <a
-            :if={@follow_ups && is_nil(@series_count) && PathHandlers.calendar_ics_path(assigns)}
-            href={PathHandlers.calendar_ics_path(assigns)}
+            :if={@follow_ups && @calendar_path}
+            href={@calendar_path}
             download
             class="folio-button folio-button--primary"
             data-testid="add-to-calendar"
@@ -171,6 +173,17 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
             {if @pending,
               do: dgettext("booking_confirmation", "Add tentative hold to calendar"),
               else: dgettext("booking_confirmation", "Add to calendar")}
+          </a>
+          <a
+            :if={@follow_ups && @google_calendar_path}
+            href={@google_calendar_path}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="folio-button folio-button--secondary"
+            data-testid="add-to-google-calendar"
+          >
+            <.icon name="hero-arrow-top-right-on-square" class="folio-button__icon" />
+            {dgettext("booking_confirmation", "Add to Google Calendar")}
           </a>
           <button
             type="button"

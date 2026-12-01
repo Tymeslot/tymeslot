@@ -52,7 +52,7 @@ defmodule TymeslotWeb.Themes.NextDayEndComponentTest do
       selected_video_id: nil,
       submitting: false,
       validation_errors: %{},
-      seat_calendar_url: nil,
+      seat_token: nil,
       custom_field_answers: %{},
       custom_fields_snapshot: [],
       theme_tokens: nil,

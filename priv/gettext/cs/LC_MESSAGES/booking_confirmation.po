@@ -266,3 +266,11 @@ msgstr "Odkaz jsme poslali na %{email}. Rezervaci potvrdíte, když na něj klik
 #, elixir-autogen, elixir-format
 msgid "Your place was released because the booking was not confirmed in time. Please book again."
 msgstr "Vaše místo bylo uvolněno, protože rezervace nebyla včas potvrzena. Rezervujte si prosím znovu."
+
+#: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
+#: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
+#: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
+#: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
+#, elixir-autogen, elixir-format
+msgid "Add to Google Calendar"
+msgstr "Přidat do Google Calendar"

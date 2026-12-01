@@ -416,7 +416,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
         socket =
           socket
           |> assign(:meeting_uid, meeting.uid)
-          |> assign(:seat_calendar_url, nil)
+          |> assign(:seat_token, nil)
           |> BookingLocation.assign_booked(meeting)
           |> assign(:name, meeting.attendee_name)
           |> assign(:email, meeting.attendee_email)
@@ -477,7 +477,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
   defp assign_paid_seat(socket, {:ok, seat}, _participant_id) do
     socket
-    |> assign(:seat_calendar_url, seat_calendar_url(seat))
+    |> assign(:seat_token, seat_token(seat))
     |> assign(:meeting_status, seat.status)
     |> BookingLocation.assign_booked(seat)
   end
@@ -486,15 +486,15 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
     Logger.warning("Paid seat not found for its confirmation", participant_id: participant_id)
 
     socket
-    |> assign(:seat_calendar_url, nil)
+    |> assign(:seat_token, nil)
     |> assign(:meeting_status, nil)
     |> BookingLocation.assign_booked(socket.assigns[:awaiting_payment_meeting] || %{})
   end
 
-  defp seat_calendar_url(seat) do
+  defp seat_token(seat) do
     case Meetings.booker_calendar(seat) do
-      {:seat, url} -> url
-      _no_seat_file -> nil
+      {:seat, token} -> token
+      _no_seat_entry -> nil
     end
   end
 

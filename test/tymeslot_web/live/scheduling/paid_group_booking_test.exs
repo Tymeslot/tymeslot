@@ -229,10 +229,10 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
         SeatHolds.get(hold.id)
 
       {:ok, seat} = SeatView.for_participant(participant_id)
-      {:seat, calendar_url} = Meetings.booker_calendar(seat)
+      {:seat, token} = Meetings.booker_calendar(seat)
 
       assert has_element?(view, "[data-testid='confirmation-heading']")
-      assert has_element?(view, "a[href='#{calendar_url}']")
+      assert has_element?(view, "a[href='/seat/#{token}/calendar.ics']")
       assert has_element?(view, "[data-testid='confirmation-paid']", "€40.00")
       assert has_element?(view, "[data-testid='confirmation-location']", "Main Hall")
       assert render(view) =~ "Pay Pat"

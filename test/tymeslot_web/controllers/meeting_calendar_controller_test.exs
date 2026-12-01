@@ -35,6 +35,12 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
     )
   end
 
+  defp google_params(conn) do
+    assert [location] = get_resp_header(conn, "location")
+    assert "https://calendar.google.com/calendar/render?" <> query = location
+    URI.decode_query(query)
+  end
+
   describe "GET /:username/meeting/:meeting_uid/calendar.ics" do
     test "returns a downloadable iCalendar for the organiser's own meeting", %{conn: conn} do
       user = insert(:user)
@@ -271,6 +277,126 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
       conn = get(conn, ~p"/seat/not-a-real-token/calendar.ics")
 
       assert conn.status == 404
+    end
+  end
+
+  describe "GET /:username/meeting/:meeting_uid/google-calendar" do
+    setup do
+      user = insert(:user)
+      profile = insert(:profile, user: user, username: "googlehost")
+      %{user: user, profile: profile}
+    end
+
+    test "redirects to Google Calendar's form, prefilled with the meeting",
+         %{conn: conn, user: user, profile: profile} do
+      meeting =
+        confirmed_meeting(
+          organizer_user: user,
+          title: "Strategy Session",
+          start_time: ~U[2026-12-01 09:00:00Z],
+          end_time: ~U[2026-12-01 10:00:00Z],
+          location_kind: :video,
+          attendee_video_url: "https://video.tymeslot.test/room-xyz789",
+          description: "Bring your laptop."
+        )
+
+      conn = get(conn, ~p"/#{profile.username}/meeting/#{meeting.uid}/google-calendar")
+
+      assert conn.status == 302
+      assert get_resp_header(conn, "referrer-policy") == ["no-referrer"]
+
+      params = google_params(conn)
+      assert params["action"] == "TEMPLATE"
+      assert params["text"] == "Strategy Session"
+      assert params["dates"] == "20261201T090000Z/20261201T100000Z"
+      assert params["location"] == "https://video.tymeslot.test/room-xyz789"
+      assert params["details"] =~ "Bring your laptop."
+      # The booker's links let anyone holding them cancel the booking.
+      refute conn |> get_resp_header("location") |> List.first() =~ meeting.uid
+    end
+
+    test "adds the meeting's current time, so an older email's link follows a reschedule",
+         %{conn: conn, user: user, profile: profile} do
+      meeting = confirmed_meeting(organizer_user: user)
+
+      meeting
+      |> Changeset.change(
+        start_time: ~U[2027-01-05 08:00:00Z],
+        end_time: ~U[2027-01-05 08:30:00Z]
+      )
+      |> Repo.update!()
+
+      conn = get(conn, ~p"/#{profile.username}/meeting/#{meeting.uid}/google-calendar")
+
+      assert google_params(conn)["dates"] == "20270105T080000Z/20270105T083000Z"
+    end
+
+    test "404s for a request awaiting the host's approval, which the .ics marks tentative",
+         %{conn: conn, user: user, profile: profile} do
+      meeting = confirmed_meeting(organizer_user: user, status: :awaiting_approval)
+
+      assert get(conn, ~p"/#{profile.username}/meeting/#{meeting.uid}/google-calendar").status ==
+               404
+
+      assert get(conn, ~p"/#{profile.username}/meeting/#{meeting.uid}/calendar.ics").status ==
+               200
+    end
+
+    test "404s for a cancelled meeting", %{conn: conn, user: user, profile: profile} do
+      meeting = confirmed_meeting(organizer_user: user, status: :cancelled)
+
+      conn = get(conn, ~p"/#{profile.username}/meeting/#{meeting.uid}/google-calendar")
+
+      assert conn.status == 404
+    end
+
+    test "404s when the meeting belongs to a different organiser (IDOR guard)",
+         %{conn: conn, profile: profile} do
+      meeting = confirmed_meeting(organizer_user: insert(:user))
+
+      conn = get(conn, ~p"/#{profile.username}/meeting/#{meeting.uid}/google-calendar")
+
+      assert conn.status == 404
+    end
+
+    test "shares the .ics download's per-IP rate limit",
+         %{conn: conn, user: user, profile: profile} do
+      meeting = confirmed_meeting(organizer_user: user)
+      for _i <- 1..60, do: RateLimiter.check(:meeting_ics, "203.0.113.10")
+
+      conn =
+        get(
+          %{conn | remote_ip: {203, 0, 113, 10}},
+          ~p"/#{profile.username}/meeting/#{meeting.uid}/google-calendar"
+        )
+
+      assert conn.status == 429
+    end
+  end
+
+  describe "GET /seat/:token/google-calendar" do
+    test "redirects to Google Calendar with the participant's own view of the slot", %{conn: conn} do
+      meeting =
+        insert(:group_meeting,
+          organizer_user: insert(:user),
+          title: "Pottery Workshop",
+          status: :confirmed,
+          start_time: ~U[2026-12-01 09:00:00Z],
+          end_time: ~U[2026-12-01 10:00:00Z]
+        )
+
+      seat = insert(:participant, meeting: meeting, name: "Bea Booker", email: "bea@example.com")
+
+      conn = get(conn, ~p"/seat/#{seat.management_token}/google-calendar")
+
+      assert conn.status == 302
+      params = google_params(conn)
+      assert params["text"] =~ "Pottery Workshop"
+      assert params["dates"] == "20261201T090000Z/20261201T100000Z"
+    end
+
+    test "404s for a token naming no seat", %{conn: conn} do
+      assert get(conn, ~p"/seat/not-a-real-token/google-calendar").status == 404
     end
   end
 end
