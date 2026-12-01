@@ -484,3 +484,8 @@ msgstr "Evento eliminato, ma non è stato possibile avvisare i partecipanti."
 #, elixir-autogen, elixir-format
 msgid "Syncing with your calendar. Open the event to change the whole series."
 msgstr "Sincronizzazione con il tuo calendario in corso. Apri l'evento per modificare l'intera serie."
+
+#: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking page is no longer offered in that language. Please choose another one."
+msgstr "La tua pagina di prenotazione non è più disponibile in questa lingua. Scegline un'altra."

@@ -3,8 +3,8 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   A Tymeslot meeting booked from the calendar's side panel ("Send as a
   Tymeslot meeting"): the event the organiser drafted, already checked by
   `CreateParams.cast/4`, plus the name of the guest the meeting is with,
-  the language every email about it is written in, and the reminder emails
-  it sends.
+  the language every email about it is written in (one the organiser's
+  booking page is offered in), and the reminder emails it sends.
 
   `build/3` answers the params `EventCreation.run_create_ad_hoc_meeting/1`
   takes, or `{:error, field, reason}` for the first field that fails, as
@@ -25,11 +25,13 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
 
   alias Tymeslot.Bookings.CreateAdHoc
   alias Tymeslot.CalendarGrid.CreateParams
+  alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.Reminders
   alias Tymeslot.MeetingTypes.ReminderValidation
+  alias Tymeslot.Profiles
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.UniversalSanitizer
   alias Tymeslot.Venues
@@ -80,7 +82,7 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
 
   # What a meeting carries whoever it is with.
   defp shared(create, fields, user_id) do
-    with {:ok, locale} <- locale(fields["locale"]),
+    with {:ok, locale} <- locale(fields["locale"], user_id),
          {:ok, note} <- note(create.description),
          {:ok, reminders} <- reminders(fields["reminders"]),
          {:ok, location} <-
@@ -178,13 +180,18 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   end
 
   # No language leaves it to `CreateAdHoc`, which writes to the guests in the
-  # booking default.
-  defp locale(value) when value in [nil, ""], do: {:ok, nil}
+  # booking default. Any other must be one the organiser's booking page is
+  # offered in, since the meeting's own pages are shown only in such a
+  # language. The profile is read here, so a language dropped while the
+  # panel was open is refused.
+  defp locale(value, _user_id) when value in [nil, ""], do: {:ok, nil}
 
-  defp locale(value) do
-    case Locales.acceptable(value, :booking) do
-      nil -> {:error, :locale, :invalid}
-      code -> {:ok, code}
+  defp locale(value, user_id) do
+    with code when is_binary(code) <- Locales.acceptable(value, :booking),
+         true <- Languages.offers?(Profiles.get_profile(user_id), code) do
+      {:ok, code}
+    else
+      _unoffered -> {:error, :locale, :invalid}
     end
   end
 
