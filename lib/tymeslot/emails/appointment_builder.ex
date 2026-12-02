@@ -234,7 +234,8 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   defp with_seat_payment(details, _recipient), do: details
 
   # The slot's uid is never a participant's to add, so their calendar links
-  # are their seat's own, under its management token.
+  # are their seat's own, under its management token. Moving the seat gives
+  # it a new token, so an older email's links add nothing after a move.
   defp with_seat_calendar(details, %Recipient{kind: :participant, management_token: token})
        when is_binary(token) do
     Map.merge(details, %{
@@ -411,8 +412,9 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       view_url: links.view_url,
       reschedule_url: links.reschedule_url,
       cancel_url: links.cancel_url,
-      # Built at send time like the links above: the entries they serve are
-      # decided at each visit, so an older email adds the current time.
+      # Built at send time like the links above. The entries they serve are
+      # decided at each visit, so an older email adds the meeting's current
+      # time. A group seat's links are its own instead (`with_seat_calendar/2`).
       calendar_ics_url: calendar_urls.calendar_ics_url,
       google_calendar_url: calendar_urls.google_calendar_url,
       # The host's public booking page, resolved at send time rather than read

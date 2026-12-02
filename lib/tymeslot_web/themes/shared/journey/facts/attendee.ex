@@ -72,7 +72,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
 
   # A booking was made: its meeting's uid, or, for a seat on a group
   # meeting, whose uid names the shared slot and is never the booker's, the
-  # seat's own calendar link (`BookingSubmissionHandlerComponent`).
+  # seat's management token (`BookingSubmissionHandlerComponent`).
   @impl Fact
   def known?(assigns), do: booked?(assigns[:meeting_uid]) or booked?(assigns[:seat_token])
 
