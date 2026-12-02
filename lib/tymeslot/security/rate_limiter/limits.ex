@@ -480,13 +480,14 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               operation: "healthcheck",
               log: false
             ],
-            # ALTCHA challenges: one booking needs one, so 30 a minute is generous;
-            # the refusal is logged nowhere because a flood would write a warning
-            # per request.
+            # ALTCHA challenges: one booking needs one, but many visitors share an
+            # address behind one NAT (an office, a carrier-grade NAT), and issuing a
+            # challenge costs only an HMAC, so the cap is high. The refusal is logged
+            # nowhere because a flood would write a warning per request.
             altcha_challenge: [
               prefix: "altcha:challenge",
               scope: :source,
-              limit: 30,
+              limit: 120,
               window_ms: @minute,
               operation: "altcha challenge",
               log: false

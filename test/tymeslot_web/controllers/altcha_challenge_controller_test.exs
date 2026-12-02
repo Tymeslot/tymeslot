@@ -22,8 +22,8 @@ defmodule TymeslotWeb.AltchaChallengeControllerTest do
     assert byte_size(body["signature"]) > 0
   end
 
-  test "the 31st request in a minute is rate limited", %{conn: conn} do
-    for _attempt <- 1..30, do: assert(get(conn, "/altcha/challenge").status == 200)
+  test "the 121st request in a minute is rate limited", %{conn: conn} do
+    for _attempt <- 1..120, do: assert(get(conn, "/altcha/challenge").status == 200)
 
     conn = get(conn, "/altcha/challenge")
 
