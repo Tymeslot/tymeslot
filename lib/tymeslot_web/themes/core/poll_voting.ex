@@ -170,24 +170,30 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
     end
   end
 
-  # A refused request leaves the form up; it may have spent the ALTCHA
-  # payload, which is accepted once, so the widget starts again.
+  # The request is checked before the bot check, so a typo is refused without
+  # spending the visitor's ALTCHA payload. A request refused after the check
+  # may have spent it, and it is accepted once, so the widget starts again.
   defp register_participant(socket, params) do
     with_poll_limit(socket, :poll_register, fn socket ->
-      case attempt_registration(socket, params) do
-        {:ok, socket} ->
-          {:noreply, socket}
+      attrs = registration_attrs(socket, params)
 
-        {:error, socket} ->
-          {:noreply, SecurityFields.push_captcha_reset(socket, :booking, params)}
+      case Voting.validate_link_request(socket.assigns.poll, attrs) do
+        :ok -> {:noreply, verify_and_register(socket, params, attrs)}
+        {:error, reason} -> {:noreply, registration_refused(socket, reason)}
       end
     end)
   end
 
-  defp attempt_registration(socket, params) do
-    case verify_captcha(socket, params) do
-      :ok -> do_register(socket, params)
-      {:error, message} -> {:error, put_flash(socket, :error, message)}
+  defp verify_and_register(socket, params, attrs) do
+    result =
+      case verify_captcha(socket, params) do
+        :ok -> do_register(socket, attrs)
+        {:error, message} -> {:error, put_flash(socket, :error, message)}
+      end
+
+    case result do
+      {:ok, socket} -> socket
+      {:error, socket} -> SecurityFields.push_captcha_reset(socket, :booking, params)
     end
   end
 
@@ -225,31 +231,28 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
   # The page's locale is the one the voter reads, so their emails use it too.
   # The timezone is the one their browser reported; an unknown one is dropped
   # by `Voting`.
-  defp do_register(socket, params) do
-    attrs =
-      params
-      |> Map.take(["name", "email"])
-      |> Map.merge(%{
-        "locale" => socket.assigns[:locale],
-        "timezone" => socket.assigns[:voter_timezone]
-      })
+  defp registration_attrs(socket, params) do
+    params
+    |> Map.take(["name", "email"])
+    |> Map.merge(%{
+      "locale" => socket.assigns[:locale],
+      "timezone" => socket.assigns[:voter_timezone]
+    })
+  end
 
+  defp do_register(socket, attrs) do
     case Voting.request_link(socket.assigns.poll, attrs) do
-      {:ok, outcome} ->
-        {:ok, assign(socket, link_request: outcome)}
-
-      {:error, %Ecto.Changeset{} = changeset} ->
-        {:error,
-         show_field_errors(
-           socket,
-           changeset,
-           dgettext("booking_polls", "Please enter your name.")
-         )}
-
-      {:error, reason} ->
-        {:error, flash_after_reload(socket, reason, &register_error_message/1)}
+      {:ok, outcome} -> {:ok, assign(socket, link_request: outcome)}
+      {:error, reason} -> {:error, registration_refused(socket, reason)}
     end
   end
+
+  defp registration_refused(socket, %Ecto.Changeset{} = changeset) do
+    show_field_errors(socket, changeset, dgettext("booking_polls", "Please enter your name."))
+  end
+
+  defp registration_refused(socket, reason),
+    do: flash_after_reload(socket, reason, &register_error_message/1)
 
   @doc """
   Reloads the poll and tallies when a `{:poll_updated, poll_id}` broadcast, or

@@ -15,7 +15,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingAltchaTest do
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
-  alias Tymeslot.Polls.PollParticipantSchema
+  alias Tymeslot.Polls.{PollParticipantSchema, PollSchema}
   alias Tymeslot.Repo
   alias Tymeslot.Security.Captcha.Altcha
   alias Tymeslot.Test.AltchaHelpers
@@ -58,11 +58,40 @@ defmodule TymeslotWeb.Themes.Core.PollVotingAltchaTest do
     assert participant_count(poll) == 0
   end
 
-  test "a refused address after a passed check resets the widget", %{view: view, poll: poll} do
-    register_with_payload(view, "not-an-address", AltchaHelpers.solved_payload())
+  # The request is checked before the bot check: a typo costs no new solve.
+  test "a refused address leaves the payload unspent and the widget as it is", %{
+    view: view,
+    poll: poll
+  } do
+    payload = AltchaHelpers.solved_payload()
+
+    register_with_payload(view, "not-an-address", payload)
+
+    refute_push_event(view, "captcha:reset", %{})
+    assert :ok = Altcha.verify(payload)
+    assert participant_count(poll) == 0
+  end
+
+  test "a corrected address after a refused one goes through with the same payload", %{
+    view: view,
+    poll: poll
+  } do
+    payload = AltchaHelpers.solved_payload()
+
+    register_with_payload(view, "not-an-address", payload)
+    register_with_payload(view, "ada@example.com", payload)
+
+    assert participant_count(poll) == 1
+  end
+
+  test "a request refused after a passed check resets the widget", %{view: view, poll: poll} do
+    insert_list(PollSchema.max_participants(), :poll_participant, poll: poll)
+    payload = AltchaHelpers.solved_payload()
+
+    register_with_payload(view, "late@example.com", payload)
 
     assert_push_event(view, "captcha:reset", %{})
-    assert participant_count(poll) == 0
+    assert {:error, :replayed} = Altcha.verify(payload)
   end
 
   # A submit without a payload spent nothing; a reset would cut short a solve

@@ -349,6 +349,50 @@ defmodule Tymeslot.Polls.VotingRequestLinkTest do
     end
   end
 
+  describe "validate_link_request/2" do
+    test "a valid request on an open poll is :ok, and nothing is written or sent" do
+      poll = insert(:poll)
+
+      assert :ok =
+               Voting.validate_link_request(poll, %{name: "Alice", email: "alice@example.com"})
+
+      assert PollParticipantQueries.count_unconfirmed(poll.id) == 0
+      assert link_jobs() == []
+    end
+
+    test "an invalid address is the changeset request_link/2 would return" do
+      poll = insert(:poll)
+
+      assert {:error, %Ecto.Changeset{} = changeset} =
+               Voting.validate_link_request(poll, %{name: "Alice", email: "not-an-address"})
+
+      assert changeset.errors[:email]
+    end
+
+    test "a poll that is not open is :voting_closed" do
+      poll = insert(:poll, status: :cancelled)
+
+      assert {:error, :voting_closed} =
+               Voting.validate_link_request(poll, %{name: "Alice", email: "alice@example.com"})
+    end
+
+    test "an invite-only poll is :invite_only" do
+      poll = insert(:poll, invite_only: true)
+
+      assert {:error, :invite_only} =
+               Voting.validate_link_request(poll, %{name: "Alice", email: "alice@example.com"})
+    end
+
+    # The caps are counted when the request is routed, after the caller's
+    # own checks: a full poll still validates.
+    test "a full poll still validates" do
+      poll = insert(:poll)
+      insert_list(PollSchema.max_participants(), :poll_participant, poll: poll)
+
+      assert :ok = Voting.validate_link_request(poll, %{name: "Late", email: "late@example.com"})
+    end
+  end
+
   defp now, do: DateTime.utc_now(:second)
 
   defp link_jobs do
