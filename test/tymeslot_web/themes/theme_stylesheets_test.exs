@@ -66,7 +66,8 @@ defmodule TymeslotWeb.Themes.ThemeStylesheetsTest do
     unwatched =
       Enum.reject(keys, fn key ->
         watchers[String.to_existing_atom("tailwind_#{key}")] ==
-          {Tailwind, :install_and_run, [String.to_existing_atom(key), ["--watch"]]}
+          {Mix.Tymeslot.VerifiedWatcher, :install_and_run,
+           [Tailwind, String.to_existing_atom(key), ["--watch"]]}
       end)
 
     assert unwatched == [], "theme stylesheets with no dev watcher: #{inspect(unwatched)}"
