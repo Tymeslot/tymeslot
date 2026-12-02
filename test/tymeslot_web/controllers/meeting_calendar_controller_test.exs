@@ -41,6 +41,14 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
     URI.decode_query(query)
   end
 
+  @unavailable "This meeting can&#39;t be added to a calendar"
+
+  # The refusal a browser shows: an HTML page with the status kept.
+  defp refusal_page(conn, status) do
+    assert html_response(conn, status) =~ "<h1"
+    conn.resp_body
+  end
+
   describe "GET /:username/meeting/:meeting_uid/calendar.ics" do
     test "returns a downloadable iCalendar for the organiser's own meeting", %{conn: conn} do
       user = insert(:user)
@@ -102,7 +110,7 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
 
       conn = get(conn, ~p"/#{profile.username}/meeting/#{meeting.uid}/calendar.ics")
 
-      assert conn.status == 404
+      assert refusal_page(conn, 404) =~ @unavailable
     end
 
     test "404s for a confirmed meeting with a pending reschedule request, since the slot is void",
@@ -193,7 +201,7 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
           ~p"/#{profile.username}/meeting/#{UUID.generate()}/calendar.ics"
         )
 
-      assert response(conn, 429)
+      assert refusal_page(conn, 429) =~ "Too many attempts"
     end
   end
 
@@ -342,12 +350,29 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
                200
     end
 
-    test "404s for a cancelled meeting", %{conn: conn, user: user, profile: profile} do
+    test "answers a cancelled meeting with a page saying it can't be added",
+         %{conn: conn, user: user, profile: profile} do
       meeting = confirmed_meeting(organizer_user: user, status: :cancelled)
 
       conn = get(conn, ~p"/#{profile.username}/meeting/#{meeting.uid}/google-calendar")
 
-      assert conn.status == 404
+      body = refusal_page(conn, 404)
+      assert body =~ @unavailable
+      assert body =~ "It may have been cancelled or moved to another time"
+    end
+
+    test "writes the refusal in the browser's language",
+         %{conn: conn, user: user, profile: profile} do
+      meeting = confirmed_meeting(organizer_user: user, status: :cancelled)
+
+      conn =
+        conn
+        |> put_req_header("accept-language", "de-DE,de;q=0.9")
+        |> get(~p"/#{profile.username}/meeting/#{meeting.uid}/google-calendar")
+
+      body = refusal_page(conn, 404)
+      assert body =~ ~s(lang="de")
+      refute body =~ @unavailable
     end
 
     test "404s when the meeting belongs to a different organiser (IDOR guard)",
@@ -370,7 +395,9 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
           ~p"/#{profile.username}/meeting/#{meeting.uid}/google-calendar"
         )
 
-      assert conn.status == 429
+      body = refusal_page(conn, 429)
+      assert body =~ "Too many attempts"
+      assert body =~ "Please wait a moment and try again."
     end
   end
 
@@ -398,5 +425,52 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
     test "404s for a token naming no seat", %{conn: conn} do
       assert get(conn, ~p"/seat/not-a-real-token/google-calendar").status == 404
     end
+
+    test "answers a seat on a meeting the host cancelled with a page saying why", %{conn: conn} do
+      seat = insert(:participant, meeting: group_meeting(status: :cancelled))
+
+      conn = get(conn, ~p"/seat/#{seat.management_token}/google-calendar")
+
+      assert refusal_page(conn, 404) =~ @unavailable
+    end
+
+    test "404s for a seat awaiting the host's approval, which the .ics marks tentative",
+         %{conn: conn} do
+      seat = insert(:participant, meeting: group_meeting(status: :awaiting_approval))
+
+      assert refusal_page(get(conn, ~p"/seat/#{seat.management_token}/google-calendar"), 404) =~
+               @unavailable
+
+      assert get(conn, ~p"/seat/#{seat.management_token}/calendar.ics").status == 200
+    end
+
+    test "shares the .ics download's per-IP rate limit", %{conn: conn} do
+      seat = insert(:participant, meeting: group_meeting(status: :confirmed))
+      for _i <- 1..60, do: RateLimiter.check(:meeting_ics, "203.0.113.11")
+
+      conn =
+        get(
+          %{conn | remote_ip: {203, 0, 113, 11}},
+          ~p"/seat/#{seat.management_token}/google-calendar"
+        )
+
+      assert refusal_page(conn, 429) =~ "Too many attempts"
+    end
+  end
+
+  defp group_meeting(attrs) do
+    start_time = DateTime.utc_now() |> DateTime.add(3600) |> DateTime.truncate(:second)
+
+    insert(
+      :group_meeting,
+      Keyword.merge(
+        [
+          organizer_user: insert(:user),
+          start_time: start_time,
+          end_time: DateTime.add(start_time, 3600)
+        ],
+        attrs
+      )
+    )
   end
 end

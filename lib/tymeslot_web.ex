@@ -151,7 +151,8 @@ defmodule TymeslotWeb do
       end
 
       # Public, unauthenticated redirects a browser follows from a page or an
-      # email: no session, no layout, nothing rendered.
+      # email: no session and no layout; a controller that cannot redirect
+      # sets its own layout for the page it answers with instead.
       pipeline :public_redirect do
         plug :accepts, ["html"]
         plug TymeslotWeb.Plugs.SecurityHeadersPlug

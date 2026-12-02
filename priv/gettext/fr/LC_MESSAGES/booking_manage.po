@@ -212,6 +212,7 @@ msgid "This meeting is no longer taking responses"
 msgstr "Cette réunion n’accepte plus de réponses"
 
 #: lib/tymeslot_web/components/shared/token_page.ex
+#: lib/tymeslot_web/controllers/meeting_calendar_controller.ex
 #: lib/tymeslot_web/controllers/seat_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Too many attempts"
@@ -602,3 +603,14 @@ msgstr "Cette réservation n’est plus conservée"
 #, elixir-autogen, elixir-format
 msgid "The organiser is changing this meeting's time, so your booking cannot be confirmed for now. You can try again while your place is held."
 msgstr "L’organisateur est en train de modifier l’heure de cette réunion ; votre réservation ne peut donc pas être confirmée pour le moment. Vous pouvez réessayer tant que votre place vous est réservée."
+
+#: lib/tymeslot_web/controllers/meeting_calendar_html.ex
+#, elixir-autogen, elixir-format
+msgid "It may have been cancelled or moved to another time, or it may still be waiting for the host to confirm it. The most recent email about this meeting has the current details."
+msgstr "Elle a peut-être été annulée ou déplacée vers un autre créneau, à moins qu’elle n’attende encore la confirmation de l’organisateur. Vous trouverez les informations à jour dans le dernier e-mail concernant cette réunion."
+
+#: lib/tymeslot_web/controllers/meeting_calendar_controller.ex
+#: lib/tymeslot_web/controllers/meeting_calendar_html.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting can't be added to a calendar"
+msgstr "Cette réunion ne peut pas être ajoutée à un calendrier"

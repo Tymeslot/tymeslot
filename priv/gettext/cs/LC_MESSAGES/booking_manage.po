@@ -212,6 +212,7 @@ msgid "This meeting is no longer taking responses"
 msgstr "Na tuto schůzku už nelze odpovídat"
 
 #: lib/tymeslot_web/components/shared/token_page.ex
+#: lib/tymeslot_web/controllers/meeting_calendar_controller.ex
 #: lib/tymeslot_web/controllers/seat_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Too many attempts"
@@ -602,3 +603,14 @@ msgstr "Tato rezervace už není podržena"
 #, elixir-autogen, elixir-format
 msgid "The organiser is changing this meeting's time, so your booking cannot be confirmed for now. You can try again while your place is held."
 msgstr "Organizátor právě mění termín této schůzky, takže vaši rezervaci zatím nelze potvrdit. Můžete to zkusit později, dokud je pro vás místo rezervované."
+
+#: lib/tymeslot_web/controllers/meeting_calendar_html.ex
+#, elixir-autogen, elixir-format
+msgid "It may have been cancelled or moved to another time, or it may still be waiting for the host to confirm it. The most recent email about this meeting has the current details."
+msgstr "Mohla být zrušena nebo přesunuta na jiný termín, případně ještě čeká, až ji hostitel potvrdí. Aktuální podrobnosti najdete v nejnovějším e-mailu o této schůzce."
+
+#: lib/tymeslot_web/controllers/meeting_calendar_controller.ex
+#: lib/tymeslot_web/controllers/meeting_calendar_html.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting can't be added to a calendar"
+msgstr "Tuto schůzku nelze přidat do kalendáře"

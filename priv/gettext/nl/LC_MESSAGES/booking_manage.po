@@ -212,6 +212,7 @@ msgid "This meeting is no longer taking responses"
 msgstr "Op deze afspraak kun je niet meer reageren"
 
 #: lib/tymeslot_web/components/shared/token_page.ex
+#: lib/tymeslot_web/controllers/meeting_calendar_controller.ex
 #: lib/tymeslot_web/controllers/seat_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Too many attempts"
@@ -602,3 +603,14 @@ msgstr "Deze tijd is niet meer voor je gereserveerd"
 #, elixir-autogen, elixir-format
 msgid "The organiser is changing this meeting's time, so your booking cannot be confirmed for now. You can try again while your place is held."
 msgstr "De organisator wijzigt de tijd van deze afspraak, dus je boeking kan nu even niet worden bevestigd. Je kunt het opnieuw proberen zolang je plek voor je gereserveerd blijft."
+
+#: lib/tymeslot_web/controllers/meeting_calendar_html.ex
+#, elixir-autogen, elixir-format
+msgid "It may have been cancelled or moved to another time, or it may still be waiting for the host to confirm it. The most recent email about this meeting has the current details."
+msgstr "Mogelijk is de afspraak geannuleerd of naar een andere tijd verplaatst, of wacht hij nog op bevestiging van de organisator. In de laatste e-mail over deze afspraak vind je de actuele gegevens."
+
+#: lib/tymeslot_web/controllers/meeting_calendar_controller.ex
+#: lib/tymeslot_web/controllers/meeting_calendar_html.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting can't be added to a calendar"
+msgstr "Deze afspraak kan niet aan je agenda worden toegevoegd"

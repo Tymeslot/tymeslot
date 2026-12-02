@@ -18,18 +18,29 @@ defmodule TymeslotWeb.MeetingCalendarController do
   `google/2` and `seat_google/2` are the same entries opened in Google
   Calendar: a redirect to its prefilled new-event form, under the same access
   rules, and refused for a request still awaiting the host's approval
-  (`Tymeslot.Meetings.CalendarExport`). Building the address on each visit
-  means a link in an older email still adds the meeting's current time, and
-  nothing once it is cancelled.
+  (`Tymeslot.Meetings.CalendarExport`). The address is built on each visit
+  from the meeting as it stands, so a meeting's link adds its current time
+  and nothing once it is cancelled; a seat's link stops resolving once the
+  seat is given up or moved, since a move issues a new token.
+
+  These links are followed in a browser, most often from an email, so a
+  refusal is a short page saying why (`TymeslotWeb.MeetingCalendarHTML`),
+  with the 404 or 429 status, in the visitor's browser language.
   """
 
   use TymeslotWeb, :controller
+  use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.Meetings
   alias Tymeslot.Profiles
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
+  alias TymeslotWeb.Plugs.LocalePlug
+
+  # No session in these pipelines, so the refusal page takes the browser's
+  # language.
+  plug LocalePlug, surface: :booking, session: false
 
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def show(conn, %{"username" => username, "meeting_uid" => uid}),
@@ -51,14 +62,14 @@ defmodule TymeslotWeb.MeetingCalendarController do
   defp rate_limited(conn, serve) do
     case RateLimiter.check(:meeting_ics, ClientIP.get(conn)) do
       :ok -> serve.(conn)
-      {:error, :rate_limited, _message} -> send_status(conn, 429)
+      {:error, :rate_limited, _message} -> refuse(conn, :too_many_requests)
     end
   end
 
   defp serve_seat(conn, token, format) do
     case Meetings.seat_calendar_export(token, format) do
       {:ok, entry} -> send_entry(conn, entry, format, "meeting.ics")
-      {:error, :not_found} -> send_status(conn, 404)
+      {:error, :not_found} -> refuse(conn, :not_found)
     end
   end
 
@@ -67,7 +78,7 @@ defmodule TymeslotWeb.MeetingCalendarController do
          {:ok, entry} <- Meetings.calendar_export(uid, organizer_user_id, format) do
       send_entry(conn, entry, format, "meeting-#{uid}.ics")
     else
-      _not_found -> send_status(conn, 404)
+      _not_found -> refuse(conn, :not_found)
     end
   end
 
@@ -86,7 +97,24 @@ defmodule TymeslotWeb.MeetingCalendarController do
     |> redirect(external: google_url)
   end
 
-  defp send_status(conn, status) do
-    conn |> put_resp_content_type("text/plain") |> send_resp(status, "")
+  # A refusal renders as HTML whatever format the route negotiated: the `.ics`
+  # route accepts `ics`, which a browser's `*/*` selects.
+  defp refuse(conn, :not_found) do
+    title = dgettext("booking_manage", "This meeting can't be added to a calendar")
+    render_refusal(conn, :not_found, :unavailable, title)
+  end
+
+  defp refuse(conn, :too_many_requests) do
+    title = dgettext("booking_manage", "Too many attempts")
+    render_refusal(conn, :too_many_requests, :too_many_requests, title)
+  end
+
+  defp render_refusal(conn, status, template, title) do
+    conn
+    |> put_status(status)
+    |> put_format("html")
+    |> put_root_layout(html: {TymeslotWeb.Layouts, :root})
+    |> put_layout(html: false)
+    |> render(template, page_title: title, legal_links: Profiles.public_legal_links(nil))
   end
 end
