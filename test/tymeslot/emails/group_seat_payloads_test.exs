@@ -107,6 +107,8 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
       assert details.capacity == 4
       assert details.cancel_url == nil
       assert details.reschedule_url == nil
+      assert details.calendar_ics_url == nil
+      assert details.google_calendar_url == nil
       assert details.dashboard_url =~ "/dashboard/meetings"
       refute inspect(details) =~ participant.management_token
     end
