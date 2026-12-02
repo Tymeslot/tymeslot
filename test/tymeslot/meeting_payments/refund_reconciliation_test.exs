@@ -159,6 +159,65 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
       assert RefundReconciliation.plan([], [refund]) == []
     end
 
+    for status <- ["failed", "canceled"] do
+      test "a #{status} pre-release Tymeslot refund fails as legacy" do
+        refund = stripe_refund(unquote(status), %{"booking_payment_id" => @payment_id})
+
+        assert RefundReconciliation.plan([], [refund]) == [{:fail_legacy, refund}]
+      end
+    end
+
+    test "an ended pre-release refund a row records is that row's" do
+      failed =
+        row(
+          status: :failed,
+          failure_code: "refund_failed",
+          stripe_refund_id: "re_1",
+          source: :legacy
+        )
+
+      refund = stripe_refund("failed", %{"booking_payment_id" => @payment_id})
+
+      assert RefundReconciliation.plan([failed], [refund]) == []
+    end
+
+    test "an ended refund naming a row is not a legacy one" do
+      refund =
+        stripe_refund("failed", %{
+          "tymeslot_refund_id" => UUID.generate(),
+          "booking_payment_id" => @payment_id
+        })
+
+      assert RefundReconciliation.plan([], [refund]) == []
+    end
+
+    test "an ended refund a pending legacy-key row may have made is left to that row" do
+      since = ~U[2026-11-20 10:00:00Z]
+      keyed = row(legacy_idempotency_key: "series_refund:1", legacy_since: since)
+
+      refund =
+        "failed"
+        |> stripe_refund(%{"booking_payment_id" => @payment_id})
+        |> Map.put("created", DateTime.to_unix(since) + 60)
+
+      assert RefundReconciliation.plan([keyed], [refund]) == []
+    end
+
+    test "an ended refund no legacy-key row could have made fails as legacy" do
+      since = ~U[2026-11-20 10:00:00Z]
+      keyed = row(legacy_idempotency_key: "series_refund:1", legacy_since: since)
+      made = stripe_refund("failed", %{"booking_payment_id" => @payment_id})
+
+      before_key = Map.put(made, "created", DateTime.to_unix(since) - 3_600)
+      other_amount = Map.merge(made, %{"created" => DateTime.to_unix(since), "amount" => 500})
+      settled = %{keyed | status: :failed, failure_code: "retries_exhausted"}
+      made_after = Map.put(made, "created", DateTime.to_unix(since))
+
+      assert RefundReconciliation.plan([keyed], [before_key]) == [{:fail_legacy, before_key}]
+      assert RefundReconciliation.plan([keyed], [other_amount]) == [{:fail_legacy, other_amount}]
+      assert RefundReconciliation.plan([settled], [made_after]) == [{:fail_legacy, made_after}]
+    end
+
     test "one naming a row that is not the payment's is ignored" do
       refund = stripe_refund("succeeded", %{"tymeslot_refund_id" => UUID.generate()})
 

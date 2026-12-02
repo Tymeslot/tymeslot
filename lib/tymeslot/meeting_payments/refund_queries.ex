@@ -212,12 +212,13 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
   end
 
   @doc """
-  Inserts a refund made outside Tymeslot (`RefundSchema.external_changeset/2`),
-  or nothing when its Stripe refund is already recorded, returning
-  `{:ok, nil}` then.
+  Inserts a refund recorded from Stripe (`RefundSchema.external_changeset/2`,
+  `RefundSchema.legacy_failed_changeset/2`), or nothing when its Stripe
+  refund is already recorded, returning `{:ok, nil}` then.
   """
-  @spec insert_external(Changeset.t()) :: {:ok, RefundSchema.t() | nil} | {:error, Changeset.t()}
-  def insert_external(%Changeset{} = changeset) do
+  @spec insert_from_stripe(Changeset.t()) ::
+          {:ok, RefundSchema.t() | nil} | {:error, Changeset.t()}
+  def insert_from_stripe(%Changeset{} = changeset) do
     case Repo.insert(changeset,
            on_conflict: :nothing,
            conflict_target:
