@@ -256,16 +256,13 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlug do
       # frameable). Otherwise pin the computed value.
       frame_ancestors && "frame-ancestors #{frame_ancestors}",
       "base-uri 'self'",
-      # Chrome enforces form-action on the redirect that answers a form post,
-      # so a host a form post redirects to must be listed here. Accepting an
-      # invitation with Google or GitHub posts to a controller that redirects
-      # to the provider (accounts.google.com, github.com). The generic OAuth
-      # provider's host comes from operator config and is not listed, so an
-      # invitation accepted through it is still blocked. Payments and
-      # billing leave the app by top-level navigation, so Stripe appears only
-      # here; connect.stripe.com is the redirect target of the Connect
-      # onboarding form post.
-      "form-action 'self' https://accounts.google.com https://github.com https://billing.stripe.com https://checkout.stripe.com https://connect.stripe.com"
+      # Chrome enforces form-action on every redirect that follows a form
+      # post, so a host a form post redirects to must be listed here: the
+      # Stripe Checkout, billing portal and Connect onboarding posts redirect
+      # to these three. Accepting an invitation with a sign-in provider
+      # leaves by a refresh instead, which form-action does not govern, so no
+      # provider host belongs here.
+      "form-action 'self' https://billing.stripe.com https://checkout.stripe.com https://connect.stripe.com"
     ]
     |> Enum.reject(&(&1 == nil))
     |> Enum.join("; ")

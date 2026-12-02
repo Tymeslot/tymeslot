@@ -72,6 +72,14 @@ defmodule TymeslotWeb.InvitationController do
   Starts accepting the invitation with a social sign-in: checks the link and
   the provider, then sends the invitee to the provider. Nothing is spent
   until the provider's callback.
+
+  The invitee leaves through a page that refreshes to the provider rather
+  than through a redirect. This action answers a form post, and Chrome
+  checks every redirect after a form post against the CSP `form-action`
+  directive, so a redirect would be blocked for any provider host not listed
+  there: the generic provider's host is operator config, and an identity
+  provider may hop to further origins on its own. A refresh is a new
+  navigation that `form-action` does not govern.
   """
   @spec social(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def social(conn, %{"token" => token, "provider" => slug}) do
@@ -79,7 +87,7 @@ defmodule TymeslotWeb.InvitationController do
          {:ok, _user} <- Invitations.fetch(token),
          :ok <- Auth.check_social_rate_limit(:initiation, ClientIP.request_opts(conn)) do
       {conn, authorize_url} = OAuthFlow.authorize_invitation(conn, provider, token)
-      redirect(conn, external: authorize_url)
+      leave_for(conn, authorize_url)
     else
       {:error, :provider_unavailable} ->
         conn
@@ -105,6 +113,21 @@ defmodule TymeslotWeb.InvitationController do
     else
       _unknown_or_disabled -> {:error, :provider_unavailable}
     end
+  end
+
+  # The Refresh header navigates at once and, in Chrome, replaces this
+  # page's history entry, so Back from the provider returns to the
+  # invitation page; the link is for a browser that ignores the header.
+  defp leave_for(conn, url) do
+    conn
+    |> put_resp_header("refresh", "0;url=" <> url)
+    |> put_resp_header("cache-control", "no-store")
+    |> put_layout(html: false)
+    |> put_view(html: InvitationHTML)
+    |> render(:leaving,
+      page_title: dgettext("auth_invitation", "Accept your invitation"),
+      url: url
+    )
   end
 
   defp render_page(conn, token, email, error) do
