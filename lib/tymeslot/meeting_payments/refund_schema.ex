@@ -17,9 +17,10 @@ defmodule Tymeslot.MeetingPayments.RefundSchema do
   Stripe has stored an answer to replay (`nil`, so the next attempt takes
   its own).
 
-  `source` says what decided the refund. `:external` is a refund made outside
-  Tymeslot (in the Stripe dashboard) and recorded from Stripe; callers never
-  request one.
+  `source` says what decided the refund. Two are recorded from Stripe and
+  never requested: `:external`, a refund made outside Tymeslot (in the
+  Stripe dashboard), and `:legacy`, a refund Tymeslot made before refunds
+  were recorded one by one, recorded only once Stripe reports it ended.
   """
 
   use Ecto.Schema
@@ -31,14 +32,20 @@ defmodule Tymeslot.MeetingPayments.RefundSchema do
   @foreign_key_type :binary_id
 
   @requestable_sources [:host, :cancellation, :approval_release, :late_payment, :series_host]
-  @sources @requestable_sources ++ [:external]
+  @sources @requestable_sources ++ [:external, :legacy]
   @statuses [:pending, :succeeded, :failed]
 
   # The failure codes of a refund Stripe itself ended (`RefundOutcome`).
   @ended_at_stripe_codes ["refund_failed", "refund_canceled"]
 
   @type source ::
-          :host | :cancellation | :approval_release | :late_payment | :series_host | :external
+          :host
+          | :cancellation
+          | :approval_release
+          | :late_payment
+          | :series_host
+          | :external
+          | :legacy
   @type status :: :pending | :succeeded | :failed
 
   @type t :: %__MODULE__{
@@ -141,6 +148,36 @@ defmodule Tymeslot.MeetingPayments.RefundSchema do
     |> validate_number(:amount_cents, greater_than: 0)
     |> put_change(:source, :external)
     |> put_change(:status, :succeeded)
+    |> foreign_key_constraint(:booking_payment_id)
+    |> check_constraint(:amount_cents, name: :amount_positive)
+  end
+
+  @doc """
+  A refund Tymeslot made before refunds were recorded one by one, recorded
+  from Stripe as `failed` once Stripe reports it ended: `attrs` carry its
+  payment, amount, Stripe refund id, `failure_code` and `settled_at`.
+  """
+  @spec legacy_failed_changeset(t(), map()) :: Ecto.Changeset.t()
+  def legacy_failed_changeset(refund, attrs) do
+    refund
+    |> cast(attrs, [
+      :booking_payment_id,
+      :amount_cents,
+      :stripe_refund_id,
+      :failure_code,
+      :settled_at
+    ])
+    |> validate_required([
+      :booking_payment_id,
+      :amount_cents,
+      :stripe_refund_id,
+      :failure_code,
+      :settled_at
+    ])
+    |> validate_number(:amount_cents, greater_than: 0)
+    |> validate_inclusion(:failure_code, @ended_at_stripe_codes)
+    |> put_change(:source, :legacy)
+    |> put_change(:status, :failed)
     |> foreign_key_constraint(:booking_payment_id)
     |> check_constraint(:amount_cents, name: :amount_positive)
   end

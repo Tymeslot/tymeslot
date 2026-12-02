@@ -159,6 +159,38 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
       assert RefundReconciliation.plan([], [refund]) == []
     end
 
+    for status <- ["failed", "canceled"] do
+      test "a #{status} pre-release Tymeslot refund fails as legacy" do
+        refund = stripe_refund(unquote(status), %{"booking_payment_id" => @payment_id})
+
+        assert RefundReconciliation.plan([], [refund]) == [{:fail_legacy, refund}]
+      end
+    end
+
+    test "an ended pre-release refund a row records is that row's" do
+      failed =
+        row(
+          status: :failed,
+          failure_code: "refund_failed",
+          stripe_refund_id: "re_1",
+          source: :legacy
+        )
+
+      refund = stripe_refund("failed", %{"booking_payment_id" => @payment_id})
+
+      assert RefundReconciliation.plan([failed], [refund]) == []
+    end
+
+    test "an ended refund naming a row is not a legacy one" do
+      refund =
+        stripe_refund("failed", %{
+          "tymeslot_refund_id" => UUID.generate(),
+          "booking_payment_id" => @payment_id
+        })
+
+      assert RefundReconciliation.plan([], [refund]) == []
+    end
+
     test "one naming a row that is not the payment's is ignored" do
       refund = stripe_refund("succeeded", %{"tymeslot_refund_id" => UUID.generate()})
 

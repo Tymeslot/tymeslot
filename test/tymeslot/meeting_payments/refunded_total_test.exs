@@ -126,6 +126,40 @@ defmodule Tymeslot.MeetingPayments.RefundedTotalTest do
     end
   end
 
+  describe "with_legacy_refund_failed/3" do
+    test "lowers the refunds by the amount when Stripe's total no longer holds it" do
+      payment = paid(stripe_refunded_cents: 5_000)
+
+      assert RefundedTotal.with_legacy_refund_failed(payment, 3_000, 2_000) == %{
+               stripe_refunded_cents: 3_000,
+               disputed_lost_cents: 0,
+               refunded_amount_cents: 3_000,
+               status: :partially_refunded
+             }
+    end
+
+    test "never below Stripe's total, so a refund never counted is not taken off" do
+      payment = paid(stripe_refunded_cents: 3_000)
+
+      assert %{stripe_refunded_cents: 3_000} =
+               RefundedTotal.with_legacy_refund_failed(payment, 3_000, 2_000)
+    end
+
+    test "takes off only what the refunds hold above Stripe's total" do
+      payment = paid(stripe_refunded_cents: 4_000)
+
+      assert %{stripe_refunded_cents: 3_000} =
+               RefundedTotal.with_legacy_refund_failed(payment, 3_000, 2_000)
+    end
+
+    test "never raises the refunds to a total above them" do
+      payment = paid(stripe_refunded_cents: 1_000)
+
+      assert %{stripe_refunded_cents: 1_000} =
+               RefundedTotal.with_legacy_refund_failed(payment, 3_000, 2_000)
+    end
+  end
+
   describe "with_dispute_lost/2" do
     test "a full refund then a full lost dispute keeps both figures" do
       payment = paid(stripe_refunded_cents: 10_000)
