@@ -96,11 +96,18 @@ defmodule TymeslotWeb.E2E.BookerSteps do
 
   @doc """
   Clicks the first day on offer, by its `data-fact`, whichever theme renders
-  it.
+  it, and waits for the server to take the click.
+
+  Until then the times on screen may be the landed day's, even when the day
+  clicked is the landed day: the reply swaps them for the loading notice
+  before the chosen day's times arrive, so a time found before it is gone
+  after it.
   """
   @spec click_first_free_date(Playwright.t()) :: Playwright.t()
   def click_first_free_date(conn) do
-    pick_first(conn, "[data-fact='date']:not([disabled])")
+    conn
+    |> pick_first("[data-fact='date']:not([disabled])")
+    |> refute_has(".phx-click-loading")
   end
 
   @doc """
