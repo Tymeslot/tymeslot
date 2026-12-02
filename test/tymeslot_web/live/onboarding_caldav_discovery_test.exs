@@ -58,6 +58,29 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
     end)
   end
 
+  # Like stub_caldav_discovery_success/0, but the first request anywhere
+  # reports {:discovery_started, pid} to the test and then blocks until the
+  # test sends that pid :release. This holds discovery in flight for as long
+  # as the test needs; an instant stub can let the task finish first.
+  defp stub_gated_caldav_discovery_success do
+    test_pid = self()
+    gate = :atomics.new(1, [])
+
+    Mox.stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
+      if :atomics.compare_exchange(gate, 1, 0, 1) == :ok do
+        send(test_pid, {:discovery_started, self()})
+
+        receive do
+          :release -> :ok
+        after
+          5_000 -> :ok
+        end
+      end
+
+      {:ok, %Req.Response{status: 207, body: @propfind_calendar_response}}
+    end)
+  end
+
   describe "discover_caldav_calendars (validation gate)" do
     test "submitting with blank fields does not attempt discovery", %{conn: conn} do
       {:ok, view, _html, _user} = setup_onboarding(conn)
@@ -321,10 +344,11 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
       view = navigate_to_calendar_step(view)
 
       open_caldav_form(view)
-      stub_caldav_discovery_success()
+      stub_gated_caldav_discovery_success()
 
       # First submit starts the async discovery/creation task and flips
-      # caldav_discovering to true.
+      # caldav_discovering to true. The task then blocks in its first HTTP
+      # request until released, so it is still in flight for the second submit.
       view
       |> form("#caldav-form", %{
         "url" => "https://cal.example.com",
@@ -332,6 +356,8 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
         "password" => "secret"
       })
       |> render_submit()
+
+      assert_receive {:discovery_started, discovery_pid}, 2000
 
       # Second submit, with different credentials, arrives while
       # caldav_discovering is still true — the guard in
@@ -344,6 +370,8 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
         "password" => "secret"
       })
       |> render_submit()
+
+      send(discovery_pid, :release)
 
       # See the success test above for why this exceeds render_async/1's
       # 1 s default.
