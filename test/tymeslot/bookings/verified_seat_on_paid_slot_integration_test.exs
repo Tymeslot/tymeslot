@@ -35,6 +35,7 @@ defmodule Tymeslot.Bookings.VerifiedSeatOnPaidSlotIntegrationTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.SeatHolds
+  alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
@@ -221,6 +222,55 @@ defmodule Tymeslot.Bookings.VerifiedSeatOnPaidSlotIntegrationTest do
 
       expect(Tymeslot.EmailServiceMock, :send_appointment_confirmation_to_attendee, fn
         "payer@example.com", _details -> {:ok, "sent"}
+      end)
+
+      assert :ok = perform_job(EmailWorker, confirmation_args)
+      refute_received {:organizer, _kind}
+    end
+
+    test "a free seat booked onto it tells the organiser it is back on", ctx do
+      # The type asks no verification now, so the free seat counts at once.
+      MeetingTypeSchema
+      |> Repo.get!(ctx.slot.meeting_type_id)
+      |> Changeset.change(requires_email_verification: false)
+      |> Repo.update!()
+
+      params = %{
+        date: Date.add(Date.utc_today(), 2),
+        time: "14:00",
+        duration: "60min",
+        user_timezone: "America/New_York",
+        organizer_user_id: ctx.slot.organizer_user_id,
+        meeting_type_id: ctx.slot.meeting_type_id
+      }
+
+      assert {:ok, %MeetingSchema{id: slot_id}} =
+               Create.execute(params, %{
+                 "name" => "Free",
+                 "email" => "free@example.com",
+                 "message" => ""
+               })
+
+      assert slot_id == ctx.slot.id
+      assert reload(ctx.slot).status == :confirmed
+      assert SeatHolds.get(ctx.hold.id).status == :held
+
+      free_seat =
+        Repo.get_by!(ParticipantSchema, meeting_id: ctx.slot.id, email: "free@example.com")
+
+      seat_args = %{"meeting_id" => ctx.slot.id, "participant_id" => free_seat.id}
+
+      revived_args = Map.put(seat_args, "action", "send_seat_slot_revived")
+      assert_enqueued(worker: EmailWorker, args: revived_args)
+      assert :ok = perform_job(EmailWorker, revived_args)
+      assert_received {:organizer, :revived}
+
+      # The seat's own confirmation reaches its booker and nobody else.
+      confirmation_args = Map.put(seat_args, "action", "send_seat_confirmation_emails")
+      assert_enqueued(worker: EmailWorker, args: confirmation_args)
+
+      expect(Tymeslot.EmailServiceMock, :send_appointment_confirmation_to_attendee, fn
+        "free@example.com", _details -> {:ok, "sent"}
       end)
 
       assert :ok = perform_job(EmailWorker, confirmation_args)
