@@ -10,6 +10,11 @@ defmodule Mix.Tymeslot.VerifiedWatcherTest do
   @expected Base.encode16(:crypto.hash(:sha256, "tailwind"), case: :lower)
 
   describe "ensure_verified/3" do
+    setup %{tmp_dir: dir} do
+      key = {VerifiedWatcher, Path.join(dir, "tailwind-bin")}
+      on_exit(fn -> :persistent_term.erase(key) end)
+    end
+
     test "installs a missing executable, then checks it", %{tmp_dir: dir} do
       path = Path.join(dir, "tailwind-bin")
 
@@ -80,6 +85,58 @@ defmodule Mix.Tymeslot.VerifiedWatcherTest do
       assert Task.await(second) == :ok
       refute_received {:installing, _}
     end
+  end
+
+  describe "ensure_verified/3 memoisation" do
+    setup %{tmp_dir: dir} do
+      path = Path.join(dir, "tailwind-bin")
+      File.write!(path, "tailwind")
+      on_exit(fn -> :persistent_term.erase({VerifiedWatcher, path}) end)
+      %{path: path}
+    end
+
+    test "checks an unchanged executable once across calls", %{path: path} do
+      assert VerifiedWatcher.ensure_verified(path, installer(path, "tailwind"), counting_verify()) ==
+               :ok
+
+      assert VerifiedWatcher.ensure_verified(path, installer(path, "tailwind"), counting_verify()) ==
+               :ok
+
+      assert_received :verified
+      refute_received :verified
+      refute_received :installed
+    end
+
+    test "checks again once the executable has changed", %{path: path} do
+      assert VerifiedWatcher.ensure_verified(path, installer(path, "tailwind"), counting_verify()) ==
+               :ok
+
+      assert_received :verified
+
+      File.write!(path, "a different, longer executable")
+
+      assert VerifiedWatcher.ensure_verified(path, installer(path, "tailwind"), counting_verify()) ==
+               :ok
+
+      assert_received :verified
+    end
+
+    test "does not record an executable that failed its check", %{path: path} do
+      failing = fn -> raise Mix.Error, "failed its checksum check" end
+
+      assert {:error, _message} =
+               VerifiedWatcher.ensure_verified(path, installer(path, "tailwind"), failing)
+
+      assert VerifiedWatcher.ensure_verified(path, installer(path, "tailwind"), counting_verify()) ==
+               :ok
+
+      assert_received :verified
+    end
+  end
+
+  defp counting_verify do
+    test = self()
+    fn -> send(test, :verified) end
   end
 
   defp installer(path, contents) do
