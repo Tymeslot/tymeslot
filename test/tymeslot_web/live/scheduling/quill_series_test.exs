@@ -76,10 +76,6 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
       payment_application_fee_bp: 50
     )
 
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, recaptcha) end)
-
     TestMocks.setup_all_mocks()
 
     Tymeslot.CalendarMock
