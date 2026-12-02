@@ -384,6 +384,14 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
     end
   end
 
+  # A slot awaiting payment the move confirmed reports `created_meeting?:
+  # true`, as one the move created does, and gets its jobs after commit like
+  # any new slot. One its organiser was told was cancelled is announced as
+  # going ahead after all here, with the move, as a held slot is above.
+  defp activate_if_held(%{created_meeting?: true, meeting: slot, participant: seat}) do
+    with :ok <- SlotActivation.announce_revival(slot, seat, emails: false), do: {:ok, nil}
+  end
+
   defp activate_if_held(_booking), do: {:ok, nil}
 
   # Cancels the old seat, then the old meeting if that seat was its last. A
