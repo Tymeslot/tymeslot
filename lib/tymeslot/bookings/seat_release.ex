@@ -62,8 +62,10 @@ defmodule Tymeslot.Bookings.SeatRelease do
   refuses. A pending reschedule request is cleared with the rest: it asked
   the confirmed guests, now gone, for a new time, and left standing it would
   void the slot's time, so that no held seat could be verified. The slot
-  keeps its `email_verified_at`, the record that the organiser knew of the
-  meeting: its status hides it while held, and should its last held seat
+  keeps its `email_verified_at`, or takes one if it was confirmed without a
+  verified seat (a first seat the meeting type did not gate, a hold's
+  payment), as the record that the organiser knew of the meeting and was
+  told it was cancelled: its status hides it while held, and should its last held seat
   lapse it ends as the cancelled meeting it was to them, in their history,
   rather than as a hold nobody saw. The same holds when its last held seat
   leaves it to seat holds alone (`:awaiting_payment` again) and the last of
@@ -432,9 +434,11 @@ defmodule Tymeslot.Bookings.SeatRelease do
   # `calendar_uid` with no `provider_event_id` is what makes the next
   # activation's calendar job a create of a new event. The old event's
   # calendar (`calendar_integration_id`, `calendar_path`) stays, for the job
-  # deleting it, and `email_verified_at` stays as the module doc says.
+  # deleting it, and `email_verified_at` is kept or set as the module doc
+  # says.
   defp return_to_held(meeting, deadline) do
     changes = [
+      email_verified_at: meeting.email_verified_at || DateTime.truncate(Clock.utc_now(), :second),
       verification_deadline_at: deadline,
       reschedule_requested_at: nil,
       calendar_uid: UUID.generate(),

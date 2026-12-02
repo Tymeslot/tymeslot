@@ -20,9 +20,9 @@ defmodule Tymeslot.Bookings.SlotActivation do
   the first-seat effects.
 
   A held slot is not always new. One held again when its last confirmed seat
-  left beside held seats (`Tymeslot.Bookings.SeatRelease`) keeps the
-  `email_verified_at` of its first life, and its organiser was told the
-  meeting had been cancelled. The seat bringing it back owes them more than
+  left beside held seats (`Tymeslot.Bookings.SeatRelease`) carries
+  `email_verified_at`, kept from its first life or set as it was held
+  again, and its organiser was told the meeting had been cancelled. The seat bringing it back owes them more than
   the plain "a spot was booked": an email that the meeting goes ahead after
   all, which takes the place of the organiser's part of the seat's own
   confirmation. A slot held from the start has no `email_verified_at`, so
