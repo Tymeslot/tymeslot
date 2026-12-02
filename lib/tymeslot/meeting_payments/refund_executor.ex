@@ -61,6 +61,7 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
   alias Tymeslot.MeetingPayments.ChargeBackfill
   alias Tymeslot.MeetingPayments.RefundOutcome
   alias Tymeslot.MeetingPayments.RefundQueries
+  alias Tymeslot.MeetingPayments.RefundReconciliation
   alias Tymeslot.MeetingPayments.Refunds.FailureNotice
   alias Tymeslot.MeetingPayments.Refunds.Settlement
   alias Tymeslot.MeetingPayments.RefundSchema
@@ -71,8 +72,7 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
 
   # How long Stripe keeps an idempotency key, and the margin given for the
   # gap between Stripe's clock and ours, taken in the safe direction: the
-  # key is trusted a little less long, and a refund counts as made since
-  # `legacy_since` a little earlier.
+  # key is trusted a little less long.
   @legacy_key_kept_seconds 24 * 60 * 60
   @clock_margin_seconds 5 * 60
 
@@ -266,27 +266,21 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
         )
       end
 
-      {:ok, Enum.find(refunds, &made_for?(&1, refund, payment))}
+      {:ok, Enum.find(refunds, &made_for?(&1, refund))}
     end
   end
 
   # A refund carries the id of the row it was made for, except one sent
-  # under a legacy key, which is known by its payment and amount instead:
-  # one made no earlier than the key could have been sent, and recorded on
-  # no row yet, since a payment can have many refunds of one amount (a
-  # series refunded session by session).
-  defp made_for?(%{"metadata" => %{"tymeslot_refund_id" => id}}, refund, _payment),
+  # under a legacy key (`RefundReconciliation.made_under_legacy_key?/2`),
+  # which must also be recorded on no row yet, since a payment can have
+  # many refunds of one amount (a series refunded session by session).
+  defp made_for?(%{"metadata" => %{"tymeslot_refund_id" => id}}, refund),
     do: id == refund.id
 
-  defp made_for?(%{"metadata" => %{"booking_payment_id" => payment_id}} = made, refund, payment)
-       when is_binary(refund.legacy_idempotency_key) do
-    payment_id == payment.id and made["amount"] == refund.amount_cents and
-      is_integer(made["created"]) and
-      made["created"] >= DateTime.to_unix(refund.legacy_since) - @clock_margin_seconds and
-      is_nil(RefundQueries.by_stripe_refund_id(made["id"]))
-  end
-
-  defp made_for?(_made, _refund, _payment), do: false
+  defp made_for?(made, refund),
+    do:
+      RefundReconciliation.made_under_legacy_key?(refund, made) and
+        is_nil(RefundQueries.by_stripe_refund_id(made["id"]))
 
   defp create(refund, payment, opts) do
     {params, key} = request(refund, payment)

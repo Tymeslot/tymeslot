@@ -32,7 +32,10 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliation do
       already in the payment's refunded total;
     * such a refund, naming its payment and no row, that Stripe reports
       ended has the money back with the host (`:fail_legacy`). Recorded as
-      it is taken off, so it is taken off once.
+      it is taken off, so it is taken off once. Not when a pending row sent
+      under a legacy key may have made it (`made_under_legacy_key?/2`):
+      that request names no row either, and the row's own attempt settles
+      it.
 
   Anything else, a row already in the state Stripe reports included, plans
   nothing, so a refund seen twice is acted on once.
@@ -42,6 +45,10 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliation do
 
   @committed ["succeeded", "pending", "requires_action"]
   @ended ["failed", "canceled"]
+
+  # The gap allowed between Stripe's clock and ours, taken so that a refund
+  # counts as made since a row's `legacy_since` a little earlier.
+  @clock_margin_seconds 5 * 60
 
   @type action ::
           {:settle_succeeded, RefundSchema.t(), stripe_refund :: map()}
@@ -73,13 +80,32 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliation do
   defp add_amount(%{"amount" => amount}, total) when is_integer(amount) and amount >= 0,
     do: total + amount
 
+  @doc """
+  Whether `row`, sent under a legacy idempotency key, may have made
+  `stripe_refund`. Such a request names the payment but no row, so the
+  refund is known by its payment and amount instead, and by being made no
+  earlier than the key could have been sent.
+  """
+  @spec made_under_legacy_key?(RefundSchema.t(), map()) :: boolean()
+  def made_under_legacy_key?(
+        %RefundSchema{legacy_idempotency_key: key, legacy_since: %DateTime{} = since} = row,
+        %{"metadata" => %{"booking_payment_id" => payment_id}} = stripe_refund
+      )
+      when is_binary(key) do
+    payment_id == row.booking_payment_id and stripe_refund["amount"] == row.amount_cents and
+      is_integer(stripe_refund["created"]) and
+      stripe_refund["created"] >= DateTime.to_unix(since) - @clock_margin_seconds
+  end
+
+  def made_under_legacy_key?(_row, _stripe_refund), do: false
+
   @spec plan([RefundSchema.t()], [map()]) :: [action()]
   def plan(rows, stripe_refunds) when is_list(rows) and is_list(stripe_refunds),
     do: Enum.flat_map(stripe_refunds, &plan_refund(&1, rows))
 
   defp plan_refund(stripe_refund, rows) do
     case row_for(stripe_refund, rows) do
-      nil -> unowned(named_row(stripe_refund, rows), stripe_refund)
+      nil -> unowned(named_row(stripe_refund, rows), stripe_refund, rows)
       row -> action(row, stripe_refund)
     end
   end
@@ -135,18 +161,18 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliation do
 
   # A refund no row owns: `named` is the row its metadata names, which
   # records another Stripe refund, or nil.
-  defp unowned(named, %{"id" => id, "status" => status, "amount" => amount} = refund)
+  defp unowned(named, %{"id" => id, "status" => status, "amount" => amount} = refund, _rows)
        when is_binary(id) and status in @committed and is_integer(amount) and amount > 0,
        do: committed_unowned(named, refund)
 
-  defp unowned(nil, %{"id" => id, "status" => status, "amount" => amount} = refund)
+  defp unowned(nil, %{"id" => id, "status" => status, "amount" => amount} = refund, rows)
        when is_binary(id) and status in @ended and is_integer(amount) and amount > 0 do
-    if made_before_rows?(metadata(refund)),
+    if made_before_rows?(metadata(refund)) and not pending_legacy_key_made?(rows, refund),
       do: [{:fail_legacy, refund}],
       else: []
   end
 
-  defp unowned(_named, _refund), do: []
+  defp unowned(_named, _refund, _rows), do: []
 
   defp committed_unowned(%RefundSchema{} = named, refund), do: [{:duplicate, named, refund}]
 
@@ -163,6 +189,9 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliation do
   defp made_before_rows?(%{"tymeslot_refund_id" => row_id}) when is_binary(row_id), do: false
   defp made_before_rows?(%{"booking_payment_id" => payment_id}), do: is_binary(payment_id)
   defp made_before_rows?(_metadata), do: false
+
+  defp pending_legacy_key_made?(rows, refund),
+    do: Enum.any?(rows, &(&1.status == :pending and made_under_legacy_key?(&1, refund)))
 
   defp stale_committed?(
          %{"status" => status, "amount" => amount} = refund,
