@@ -20,7 +20,7 @@ Users can only choose port 465 (implicit TLS) or port 587 (required STARTTLS). T
 
 | Mail | Sender |
 | --- | --- |
-| Booking confirmations, reminders, cancellations, rescheduling, approvals, guest invitations, group seats and other booking notices | The booking's organiser, for every recipient copy including the organiser's own |
+| Booking confirmations, reminders, cancellations, rescheduling, approvals, email verification links, booking series, guest invitations, group seats and other booking notices | The booking's organiser, for every recipient copy including the organiser's own |
 | Poll invitations, voting links, reminders, results and nudges | The poll's host |
 | Dashboard calendar invitations, updates and cancellations | The event's owner |
 | Refund notices for a customer's booking payment | The host who took the payment |

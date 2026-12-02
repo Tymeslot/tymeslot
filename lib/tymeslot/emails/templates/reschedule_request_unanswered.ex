@@ -64,7 +64,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestUnanswered do
           stage_subtitle: summary(meeting)
         )
 
-      MjmlEmail.base_email()
+      MjmlEmail.base_email(sender: Map.get(meeting, :email_sender))
       |> to({meeting.organizer_name, meeting.organizer_email})
       |> put_reply_to(meeting)
       |> subject(

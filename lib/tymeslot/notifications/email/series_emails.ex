@@ -9,6 +9,10 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   Each job but the answer writes to the booker and the organiser, claiming
   each send on the job (`Tymeslot.Workers.DeliveryClaims`), so a retry sends
   only what has not gone out.
+
+  With custom sending enabled, each job resolves the organiser's sending
+  identity once and every copy it writes goes out through it, as a single
+  booking's emails do (`MeetingEmails.with_meeting/3`).
   """
 
   require Logger
@@ -18,6 +22,7 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   alias Tymeslot.BookingSeries.Notifications
   alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.Emails.SeriesBuilder
+  alias Tymeslot.EmailSending
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings.Approval
@@ -212,11 +217,25 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   defp with_series(series_id, fun) do
     case SeriesQueries.get(series_id) do
       {:ok, series} ->
-        fun.(series)
+        with_sender(series, fun)
 
       {:error, :not_found} ->
         Logger.warning("Series not found, discarding its email", series_id: series_id)
         {:discard, @series_gone}
+    end
+  end
+
+  defp with_sender(series, fun) do
+    if EmailSending.deployment_enabled?() do
+      case EmailSending.resolve_booking_sender(series) do
+        {:ok, sender} -> fun.(%{series | email_sender: sender})
+        {:error, :owner_not_found} -> {:discard, @series_gone}
+        {:error, _reason} = error -> error
+      end
+    else
+      # As for a single booking: deployments that have not opted in keep the
+      # platform-only payloads.
+      fun.(series)
     end
   end
 

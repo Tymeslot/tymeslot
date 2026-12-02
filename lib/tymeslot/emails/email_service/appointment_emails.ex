@@ -5,7 +5,6 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
 
   alias Swoosh.Email
   alias Tymeslot.Emails.BookingDelivery
-  alias Tymeslot.Emails.Delivery
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Integrations.Calendar.IcsGenerator
 
@@ -78,7 +77,7 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
   @spec send_booking_email_verification(Meeting.t(), String.t()) ::
           {:ok, any()} | {:error, any()}
   def send_booking_email_verification(%Meeting{} = meeting, verify_url) do
-    Delivery.deliver(BookingEmailVerification.render(meeting, verify_url))
+    BookingDelivery.deliver(meeting, &BookingEmailVerification.render(&1, verify_url))
   end
 
   @doc """
@@ -89,7 +88,7 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
   @spec send_seat_email_verification(Meeting.t(), ParticipantSchema.t(), String.t()) ::
           {:ok, any()} | {:error, any()}
   def send_seat_email_verification(%Meeting{} = slot, %ParticipantSchema{} = seat, verify_url) do
-    Delivery.deliver(BookingEmailVerification.render_seat(slot, seat, verify_url))
+    BookingDelivery.deliver(slot, &BookingEmailVerification.render_seat(&1, seat, verify_url))
   end
 
   @doc """
