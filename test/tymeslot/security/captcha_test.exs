@@ -202,6 +202,21 @@ defmodule Tymeslot.Security.CaptchaTest do
       refute Captcha.active?(:booking)
     end
 
+    test "a provider atom from a deployment's config is read like its string" do
+      configure(provider: :altcha, signup_enabled: false, booking_enabled: true)
+
+      assert Captcha.provider() == :altcha
+      assert Captcha.active?(:booking)
+    end
+
+    test "an unrecognised provider is read as the computed default, never as none" do
+      configure(provider: "altcah", signup_enabled: false, booking_enabled: true)
+      with_recaptcha_keys()
+
+      assert Captcha.provider() == :recaptcha
+      assert Captcha.active?(:booking)
+    end
+
     test "loads_google? is false under altcha even with keys present" do
       configure(provider: "altcha", signup_enabled: true, booking_enabled: true)
       with_recaptcha_keys()

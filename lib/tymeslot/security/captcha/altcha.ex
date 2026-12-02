@@ -79,11 +79,17 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   @doc """
   PBKDF2 iteration count for a difficulty preset (`"low"`, `"standard"` or
   `"high"`). Overridable through `config :tymeslot, #{inspect(__MODULE__)}, costs: %{...}`.
+  Any other value, which only hand-edited data or a deployment's own config
+  can produce, is priced as `"standard"` so the challenge endpoint keeps
+  working.
   """
-  @spec cost(String.t()) :: pos_integer()
+  @spec cost(String.t() | atom()) :: pos_integer()
+  def cost(difficulty) when is_atom(difficulty),
+    do: cost(Atom.to_string(difficulty))
+
   def cost(difficulty) do
     costs = Application.get_env(:tymeslot, __MODULE__, [])[:costs] || @default_costs
-    Map.fetch!(costs, difficulty)
+    Map.get_lazy(costs, difficulty, fn -> Map.fetch!(costs, "standard") end)
   end
 
   @doc "Issues a signed challenge priced by the live difficulty setting."

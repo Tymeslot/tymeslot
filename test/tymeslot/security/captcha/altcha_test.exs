@@ -165,6 +165,16 @@ defmodule Tymeslot.Security.Captcha.AltchaTest do
              {2_500, 5_000, 15_000}
   end
 
+  test "cost/1 reads an atom preset like its string, and prices anything else as standard" do
+    original = Application.get_env(:tymeslot, Altcha)
+    on_exit(fn -> Application.put_env(:tymeslot, Altcha, original) end)
+    Application.delete_env(:tymeslot, Altcha)
+
+    assert Altcha.cost(:high) == 15_000
+    assert Altcha.cost("extreme") == 5_000
+    assert Altcha.cost(nil) == 5_000
+  end
+
   describe "secret_key_base handling" do
     setup do
       original = Application.get_env(:tymeslot, TymeslotWeb.Endpoint)

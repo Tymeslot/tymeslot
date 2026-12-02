@@ -27,13 +27,18 @@ defmodule Tymeslot.Security.Captcha do
   @recaptcha_field "g-recaptcha-response"
   @altcha_field "altcha"
 
-  @doc "The provider this instance runs."
+  @doc """
+  The provider this instance runs.
+
+  A value outside the three, which only hand-edited data or a deployment's
+  own config can produce, is read as the computed default rather than as
+  `none`, so a typo never switches protection off.
+  """
   @spec provider() :: provider()
   def provider do
-    case AppSettings.get(:captcha_provider) do
-      "recaptcha" -> :recaptcha
-      "altcha" -> :altcha
-      _none -> :none
+    case parse_provider(AppSettings.get(:captcha_provider)) do
+      {:ok, provider} -> provider
+      :error -> default_provider()
     end
   end
 
@@ -201,6 +206,19 @@ defmodule Tymeslot.Security.Captcha do
   end
 
   defp any_active?, do: active?(:signup) or active?(:booking)
+
+  defp parse_provider(value) when is_atom(value),
+    do: parse_provider(Atom.to_string(value))
+
+  defp parse_provider("none"), do: {:ok, :none}
+  defp parse_provider("recaptcha"), do: {:ok, :recaptcha}
+  defp parse_provider("altcha"), do: {:ok, :altcha}
+  defp parse_provider(_unrecognised), do: :error
+
+  defp default_provider do
+    {:ok, provider} = parse_provider(ProviderDefault.compute(ProviderDefault.env()))
+    provider
+  end
 
   defp toggle_on?(:signup), do: signup_enabled?()
   defp toggle_on?(:booking), do: booking_enabled?()
