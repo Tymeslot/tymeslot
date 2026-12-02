@@ -104,7 +104,8 @@ defmodule Tymeslot.Security.Captcha do
 
   @doc "Whether pages must allow Google's origins (reCAPTCHA is in use)."
   @spec loads_google?() :: boolean()
-  def loads_google?, do: provider() == :recaptcha and any_active?()
+  def loads_google?,
+    do: provider() == :recaptcha and any_toggle_on?() and recaptcha_keys_present?()
 
   @doc """
   Verifies the token in `params` for `form`.
@@ -205,7 +206,7 @@ defmodule Tymeslot.Security.Captcha do
     end
   end
 
-  defp any_active?, do: active?(:signup) or active?(:booking)
+  defp any_toggle_on?, do: signup_enabled?() or booking_enabled?()
 
   defp parse_provider(value) when is_atom(value),
     do: parse_provider(Atom.to_string(value))
