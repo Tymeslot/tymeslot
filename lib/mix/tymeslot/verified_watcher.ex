@@ -37,8 +37,15 @@ defmodule Mix.Tymeslot.VerifiedWatcher do
   """
   @spec install_and_run(Esbuild | Tailwind, atom(), [String.t()]) :: non_neg_integer()
   def install_and_run(package, profile, args) do
-    verifier = Map.fetch!(@verifiers, package)
+    run_verified(package, Map.fetch!(@verifiers, package), profile, args)
+  end
 
+  # Takes the package and its verify task explicitly, so the check can be
+  # exercised without the real executables. `package` provides `bin_path/0`,
+  # `install/0` and `run/2`; `verifier` provides `run/1`.
+  @doc false
+  @spec run_verified(module(), module(), atom(), [String.t()]) :: non_neg_integer()
+  def run_verified(package, verifier, profile, args) do
     case ensure_verified(package.bin_path(), &package.install/0, fn -> verifier.run([]) end) do
       :ok ->
         package.run(profile, args)

@@ -1,5 +1,6 @@
 defmodule Mix.Tymeslot.VerifiedWatcherTest do
-  use ExUnit.Case, async: true
+  # Mix.shell/1 is global, so this module cannot run beside others.
+  use ExUnit.Case, async: false
 
   @moduletag :security
   @moduletag :tmp_dir
@@ -131,6 +132,89 @@ defmodule Mix.Tymeslot.VerifiedWatcherTest do
                :ok
 
       assert_received :verified
+    end
+  end
+
+  describe "run_verified/4" do
+    # Both stand-ins read their behaviour from the calling process, which is
+    # the test process, so no global state is shared between tests.
+    defmodule StandInPackage do
+      @moduledoc false
+
+      @spec bin_path() :: Path.t()
+      def bin_path, do: Process.get(:stand_in_bin_path)
+
+      @spec install() :: :ok
+      def install do
+        send(self(), :installed)
+        File.write!(bin_path(), "stand-in")
+      end
+
+      @spec run(atom(), [String.t()]) :: non_neg_integer()
+      def run(profile, args) do
+        send(self(), {:ran, profile, args})
+        Process.get(:stand_in_exit_status)
+      end
+    end
+
+    defmodule StandInVerifier do
+      @moduledoc false
+
+      @spec run([String.t()]) :: :ok
+      def run([]) do
+        case Process.get(:stand_in_check) do
+          :pass -> :ok
+          {:fail, reason} -> raise Mix.Error, reason
+        end
+      end
+    end
+
+    setup %{tmp_dir: dir} do
+      path = Path.join(dir, "stand-in-bin")
+      Process.put(:stand_in_bin_path, path)
+      Process.put(:stand_in_exit_status, 7)
+
+      previous_shell = Mix.shell()
+      Mix.shell(Mix.Shell.Process)
+
+      on_exit(fn ->
+        Mix.shell(previous_shell)
+        :persistent_term.erase({VerifiedWatcher, path})
+      end)
+    end
+
+    test "runs the profile with its args after a passing check and returns the exit status" do
+      Process.put(:stand_in_check, :pass)
+
+      assert VerifiedWatcher.run_verified(
+               StandInPackage,
+               StandInVerifier,
+               :default,
+               ["--watch"]
+             ) == 7
+
+      assert_received :installed
+      assert_received {:ran, :default, ["--watch"]}
+      refute_received {:mix_shell, :error, _}
+    end
+
+    test "stops with :shutdown and names the profile and reason after a failed check" do
+      Process.put(:stand_in_check, {:fail, "checksum mismatch for the stand-in"})
+
+      assert catch_exit(
+               VerifiedWatcher.run_verified(
+                 StandInPackage,
+                 StandInVerifier,
+                 :marketing,
+                 ["--watch"]
+               )
+             ) == :shutdown
+
+      refute_received {:ran, _, _}
+      assert_received {:mix_shell, :error, [message]}
+      assert message =~ "Not starting the"
+      assert message =~ "marketing watcher"
+      assert message =~ "checksum mismatch for the stand-in"
     end
   end
 
