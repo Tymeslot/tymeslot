@@ -17,8 +17,10 @@
  *
  * A submit made before the widget reports `verified` is held back (see
  * held_submit.js) and sent again once it does. It is released anyway on a
- * widget `error`, after PENDING_SUBMIT_TIMEOUT_MS, or when the script fails to
- * load (CSP, an extension), rather than the page hanging. After a widget
+ * widget `error`, when the script fails to load (CSP, an extension), or after
+ * PENDING_SUBMIT_TIMEOUT_MS unless the widget is still `verifying` then: a slow
+ * device's solve is waited for (up to MAX_VERIFYING_HOLD_MS), since releasing
+ * it would post no payload. After a widget
  * `error` (no challenge could be fetched: a refused `/altcha/challenge`, the
  * network failing) the field posts UNREACHABLE_MARKER, and the server asks the
  * visitor to try again; otherwise the form posts without a payload and the
@@ -26,7 +28,9 @@
  *
  * Each payload is accepted once. The server pushes `captcha:reset` after a
  * submit that spent one without completing (a validation error, a taken slot),
- * and the hook resets the widget, so the corrected submit carries a new one.
+ * and the hook resets the widget, so the corrected submit carries a new one. A
+ * submit that carried no payload (or only a marker) gets no reset, so a solve
+ * still running is not cut short.
  *
  * Widget interface used (altcha 3.5.0, vendor/altcha/altcha.js; the element's
  * attributes are auto, challenge, configuration, display, form, language,
@@ -48,8 +52,13 @@ import { HeldSubmit } from './held_submit';
 // (Tymeslot.Security.Captcha.Altcha) answers it with "please try again".
 export const UNREACHABLE_MARKER = 'ALTCHA_CHALLENGE_UNREACHABLE';
 
-// Upper bound on how long a submit made before verification is held back.
-const PENDING_SUBMIT_TIMEOUT_MS = 15 * 1000;
+// How long a submit made before verification is held back, unless the widget
+// is still verifying then (see `onHeldTimeout`).
+export const PENDING_SUBMIT_TIMEOUT_MS = 15 * 1000;
+
+// The longest a running solve keeps a submit held, so a worker that never
+// finishes cannot hang the page.
+export const MAX_VERIFYING_HOLD_MS = 2 * 60 * 1000;
 
 // One script and one stylesheet per page, however many forms ask for them.
 let scriptLoad = null;
@@ -112,15 +121,13 @@ export const AltchaHook = {
     this.state = 'unverified';
     this.unavailable = false;
     this.loading = null;
+    this.heldFor = 0;
 
     if (!this.form || !this.widget) return;
 
     this.heldSubmit = new HeldSubmit(this.form, {
       timeoutMs: PENDING_SUBMIT_TIMEOUT_MS,
-      onTimeout: () => {
-        console.warn('ALTCHA did not verify within 15 seconds; submitting without it');
-        this.heldSubmit.release();
-      }
+      onTimeout: () => this.onHeldTimeout()
     });
 
     this.handleInteraction = () => this.load();
@@ -180,6 +187,7 @@ export const AltchaHook = {
     if (this.state === 'verified' || this.unavailable) return;
 
     if (!this.heldSubmit.hold(event)) return;
+    this.heldFor = 0;
 
     if (this.loading) {
       this.loading.then((loaded) => loaded && !this.isDestroyed && this.startVerification());
@@ -201,10 +209,29 @@ export const AltchaHook = {
     }
   },
 
+  // A solve still running keeps the submit held, up to MAX_VERIFYING_HOLD_MS:
+  // it ends in `verified`, `error` or `expired`, each of which moves the
+  // submit on. Anything else (the script still loading, the widget idle) lets
+  // the server answer.
+  onHeldTimeout() {
+    this.heldFor += PENDING_SUBMIT_TIMEOUT_MS;
+
+    if (this.currentState() === 'verifying' && this.heldFor < MAX_VERIFYING_HOLD_MS) {
+      this.heldSubmit.rearm();
+    } else {
+      console.warn('ALTCHA did not verify in time; submitting without it');
+      this.heldSubmit.release();
+    }
+  },
+
+  currentState() {
+    return this.widget.getState ? this.widget.getState() : this.state;
+  },
+
   // Starts the proof of work unless it is running or done.
   startVerification() {
     if (this.isDestroyed) return;
-    const state = this.widget.getState ? this.widget.getState() : this.state;
+    const state = this.currentState();
     if (state === 'verifying' || state === 'verified') return;
 
     Promise.resolve(this.widget.verify()).catch((error) => {

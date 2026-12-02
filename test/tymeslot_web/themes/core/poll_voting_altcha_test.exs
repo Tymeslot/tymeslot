@@ -65,6 +65,16 @@ defmodule TymeslotWeb.Themes.Core.PollVotingAltchaTest do
     assert participant_count(poll) == 0
   end
 
+  # A submit without a payload spent nothing; a reset would cut short a solve
+  # still running in the visitor's browser.
+  test "a submit without a payload leaves the widget as it is", %{view: view, poll: poll} do
+    html = register_with_payload(view, "ada@example.com", "")
+
+    assert html =~ "Security verification is currently unavailable"
+    refute_push_event(view, "captcha:reset", %{})
+    assert participant_count(poll) == 0
+  end
+
   # The widget writes its hidden input on the client, so the event is sent the
   # way the browser posts the form.
   defp register_with_payload(view, email, payload) do

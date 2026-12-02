@@ -79,6 +79,20 @@ defmodule Tymeslot.Security.CaptchaTest do
     end
   end
 
+  describe "altcha_payload?/1" do
+    test "a submitted payload counts, solved or not" do
+      assert Captcha.altcha_payload?(%{"altcha" => AltchaHelpers.solved_payload()})
+      assert Captcha.altcha_payload?(%{"altcha" => "garbage"})
+    end
+
+    test "nothing, or the hook's marker in place of a payload, does not" do
+      refute Captcha.altcha_payload?(%{})
+      refute Captcha.altcha_payload?(%{"altcha" => ""})
+      refute Captcha.altcha_payload?(%{"altcha" => "ALTCHA_CHALLENGE_UNREACHABLE"})
+      refute Captcha.altcha_payload?(%{"altcha" => %{"crafted" => "map"}})
+    end
+  end
+
   describe "recaptcha" do
     setup do
       configure(provider: "recaptcha", booking_enabled: true, signup_enabled: false)

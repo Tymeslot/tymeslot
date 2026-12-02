@@ -80,25 +80,26 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
         pretend_registered(socket, message, user_params)
 
       {:error, :input, errors} when is_map(errors) ->
-        {:noreply, refuse(socket, errors, :after_check)}
+        {:noreply, refuse(socket, errors, {:after_check, user_params})}
 
       {:error, :rate_limited, message} ->
         {:noreply, refuse(socket, %{general: message}, :before_check)}
 
       {:error, _reason, message} ->
-        {:noreply, refuse(socket, %{general: message}, :after_check)}
+        {:noreply, refuse(socket, %{general: message}, {:after_check, user_params})}
     end
   end
 
   # The form stays up with the errors. Sign-up runs the bot check before it
   # validates the fields (`Auth.register_user/2`), so every refusal but the
-  # source's rate limit, which comes first, has spent the ALTCHA payload: it
-  # is accepted once, so the widget starts again. A rate-limited submit kept
-  # its payload, and the widget keeps it for the next try.
-  defp refuse(socket, errors, :after_check) do
+  # source's rate limit, which comes first, has spent the ALTCHA payload the
+  # submit carried: it is accepted once, so the widget starts again. A
+  # rate-limited submit kept its payload, and the widget keeps it for the next
+  # try.
+  defp refuse(socket, errors, {:after_check, user_params}) do
     socket
     |> SecurityHelper.set_errors(errors)
-    |> SecurityFields.push_captcha_reset(:signup)
+    |> SecurityFields.push_captcha_reset(:signup, user_params)
   end
 
   defp refuse(socket, errors, :before_check), do: SecurityHelper.set_errors(socket, errors)

@@ -206,9 +206,10 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
     )
   end
 
-  # From here on the submit has spent its ALTCHA payload, whatever follows.
+  # From here on the submit has spent its ALTCHA payload, if it carried one,
+  # whatever follows.
   defp verify_captcha(socket, raw_params) do
-    socket = SecurityFields.captcha_reached(socket)
+    socket = SecurityFields.captcha_reached(socket, raw_params)
 
     metadata = %{
       ip: ClientIP.get(socket),

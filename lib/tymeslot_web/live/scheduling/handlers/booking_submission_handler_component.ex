@@ -130,10 +130,11 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   end
 
   # A submit that ends here, on the form, back on the schedule or back on the
-  # series moment, after the bot check ran (`BookingGuards`) has spent its
-  # ALTCHA payload, which is accepted once: the widget starts again, so the
+  # series moment, after the bot check ran (`BookingGuards`) with a payload
+  # has spent it, and it is accepted once: the widget starts again, so the
   # visitor's next submit carries a fresh one. A refusal before the check (a
-  # field the form rejects) leaves the payload unspent and the widget as it is.
+  # field the form rejects), or one that carried no payload, leaves the widget
+  # as it is.
   defp reset_captcha_on_failure({outcome, socket})
        when outcome in [:error, :slot_taken, :series_unavailable],
        do: {outcome, SecurityFields.push_captcha_reset_if_reached(socket, :booking)}

@@ -87,6 +87,15 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   end
 
   @doc """
+  Whether `value` is something `verify/1` checks as a payload (and so spends
+  when it verifies): not nothing, and not a marker the hook posts in place of
+  one.
+  """
+  @spec payload?(term()) :: boolean()
+  def payload?(value) when value in [nil, "", @unreachable_marker], do: false
+  def payload?(value), do: is_binary(value)
+
+  @doc """
   Verifies the base64 (or raw) JSON payload the widget submits and spends it.
 
   `:ok` means the payload carries a challenge we issued, unexpired, solved

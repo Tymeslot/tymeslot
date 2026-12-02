@@ -7,10 +7,11 @@
  * submit listener on the form runs first: it calls `hold(event)`, which cancels
  * the event before LiveView sees it, and `release()` once the token is there.
  *
- * A held submit is never kept waiting for longer than `timeoutMs`: `onTimeout`
- * runs then (it normally calls `release()`), so the server answers a visitor
- * whose check is stuck with its usual visible error instead of the page
- * hanging.
+ * After `timeoutMs` a held submit runs `onTimeout`, which normally calls
+ * `release()`, so the server answers a visitor whose check is stuck with its
+ * usual visible error instead of the page hanging. A check that is still
+ * making progress may call `rearm()` there instead, to wait another
+ * `timeoutMs`.
  */
 export class HeldSubmit {
   constructor(form, { timeoutMs, onTimeout }) {
@@ -37,12 +38,22 @@ export class HeldSubmit {
     if (this.pending) return false;
 
     this.pending = { submitter: event.submitter || null };
+    this.startTimer();
+
+    return true;
+  }
+
+  // Keeps the held submit for another `timeoutMs`.
+  rearm() {
+    if (this.pending) this.startTimer();
+  }
+
+  startTimer() {
+    if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = null;
       if (this.pending) this.onTimeout();
     }, this.timeoutMs);
-
-    return true;
   }
 
   // Submits the held form again, if one is held and still on the page.

@@ -5,7 +5,8 @@
  * - the widget script is not fetched until the visitor touches the form, and
  *   is inserted once per page, with the page's CSP nonce;
  * - a submit made before the widget reports `verified` is held back and sent
- *   again once it does, and never held for longer than fifteen seconds;
+ *   again once it does, released after fifteen seconds unless the widget is
+ *   still solving then, and never held past the solve's own limit;
  * - a script that fails to load lets the submit through;
  * - the server's `captcha:reset` resets the widget.
  *
@@ -14,7 +15,12 @@
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import { AltchaHook, UNREACHABLE_MARKER, resetAltchaScriptForTests } from '../hooks/altcha_hook';
+import {
+  AltchaHook,
+  MAX_VERIFYING_HOLD_MS,
+  UNREACHABLE_MARKER,
+  resetAltchaScriptForTests
+} from '../hooks/altcha_hook';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -245,17 +251,73 @@ describe('AltchaHook', () => {
       expect(submits.posted).toEqual(['booking-form']);
     });
 
-    test('it is released after the timeout', async () => {
+    test('it is released after the timeout while the script is still loading', async () => {
+      vi.useFakeTimers();
+      const { form, wrapper } = makeForm();
+      mountHook(wrapper);
+
+      form.requestSubmit();
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(submits.posted).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(submits.posted).toEqual(['booking-form']);
+    });
+
+    test('a solve still running at the timeout keeps the submit held until verified', async () => {
+      vi.useFakeTimers();
+      const { form, wrapper, widget } = makeForm();
+      mountHook(wrapper);
+      const posted = [];
+      const listener = (event) => posted.push(new FormData(event.target).getAll('booking[altcha]'));
+      window.addEventListener('submit', listener);
+
+      form.requestSubmit();
+      loadScript();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(widget.getState()).toBe('verifying');
+
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect(submits.posted).toEqual([]);
+      expect(widget.resetCalls).toBe(0);
+
+      const payload = document.createElement('input');
+      payload.type = 'hidden';
+      payload.name = 'booking[altcha]';
+      payload.value = 'solved-payload';
+      widget.appendChild(payload);
+      widget.setState('verified');
+      window.removeEventListener('submit', listener);
+
+      expect(submits.posted).toEqual(['booking-form']);
+      expect(posted).toEqual([['solved-payload']]);
+    });
+
+    test('a solve that never finishes releases the submit at its limit', async () => {
       vi.useFakeTimers();
       const { form, wrapper } = makeForm();
       mountHook(wrapper);
 
       form.requestSubmit();
       loadScript();
-      await vi.advanceTimersByTimeAsync(14_999);
+      await vi.advanceTimersByTimeAsync(MAX_VERIFYING_HOLD_MS - 1);
       expect(submits.posted).toEqual([]);
 
       await vi.advanceTimersByTimeAsync(1);
+      expect(submits.posted).toEqual(['booking-form']);
+    });
+
+    test('a solve that fails after the timeout releases the submit then', async () => {
+      vi.useFakeTimers();
+      const { form, wrapper, widget } = makeForm();
+      mountHook(wrapper);
+
+      form.requestSubmit();
+      loadScript();
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(submits.posted).toEqual([]);
+
+      widget.setState('error');
       expect(submits.posted).toEqual(['booking-form']);
     });
 

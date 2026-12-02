@@ -175,8 +175,11 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
   defp register_participant(socket, params) do
     with_poll_limit(socket, :poll_register, fn socket ->
       case attempt_registration(socket, params) do
-        {:ok, socket} -> {:noreply, socket}
-        {:error, socket} -> {:noreply, SecurityFields.push_captcha_reset(socket, :booking)}
+        {:ok, socket} ->
+          {:noreply, socket}
+
+        {:error, socket} ->
+          {:noreply, SecurityFields.push_captcha_reset(socket, :booking, params)}
       end
     end)
   end

@@ -74,6 +74,18 @@ defmodule TymeslotWeb.AuthLiveSignupAltchaTest do
     assert {:error, :replayed} = Altcha.verify(payload)
   end
 
+  # A submit without a payload spent nothing; a reset would cut short a solve
+  # still running in the visitor's browser.
+  test "a submit without a payload leaves the widget as it is", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/auth/signup")
+
+    assert submit_signup(view, "altcha-none@example.com", "") =~
+             "Security verification unavailable"
+
+    refute_push_event(view, "captcha:reset", %{})
+    assert Repo.aggregate(UserSchema, :count, :id) == 0
+  end
+
   # The source's rate limit comes before the bot check: the payload is
   # unspent, so the widget keeps it.
   test "a rate-limited submit leaves the widget as it is", %{conn: conn} do

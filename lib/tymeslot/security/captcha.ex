@@ -119,6 +119,15 @@ defmodule Tymeslot.Security.Captcha do
     end
   end
 
+  @doc """
+  Whether `params` carry an ALTCHA payload for `verify/3` to check, which
+  spends it: false when they carry none, or only a marker the widget posts
+  when it could not run. Forms reset their widget after a refused submit only
+  when this holds, so a solve still running is not cut short.
+  """
+  @spec altcha_payload?(map()) :: boolean()
+  def altcha_payload?(params), do: Altcha.payload?(params[@altcha_field])
+
   # reCAPTCHA
 
   # A switched-on check without both keys does not run: misconfiguration

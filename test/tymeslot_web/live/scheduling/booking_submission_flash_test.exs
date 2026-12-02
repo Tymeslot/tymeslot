@@ -271,6 +271,8 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
                "Security verification is currently unavailable"
 
       assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+      # Nothing was spent, and a reset would cut short a solve still running.
+      refute_push_event(view, "captcha:reset", %{})
 
       # The submission was released, so the retry is judged on its merits.
       Application.put_env(:tymeslot, :captcha, booking_enabled: false, provider: "altcha")
@@ -364,6 +366,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
 
       assert html =~ "Security verification failed. Please try again."
       refute html =~ "JavaScript"
+      refute_push_event(view, "captcha:reset", %{})
       assert Repo.aggregate(MeetingSchema, :count, :id) == 0
     end
 

@@ -15,7 +15,7 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
     * none, or the form's check switched off: nothing at all.
 
   After a submit that spent an ALTCHA payload without completing, the form's
-  handler calls `push_captcha_reset/2`: each payload is accepted once.
+  handler calls `push_captcha_reset/3`: each payload is accepted once.
 
   The honeypot these forms also carry is
   `TymeslotWeb.Components.CoreComponents.Forms.honeypot_field/1`, shared with every
@@ -168,37 +168,42 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   end
 
   @doc """
-  Tells the form's ALTCHA widget to start again, after a submit that spent
-  its payload without completing. Leaves the socket as it is otherwise.
+  Tells the form's ALTCHA widget to start again, after a refused submit whose
+  `params` went through the bot check carrying a payload, which the check
+  spent (`Captcha.altcha_payload?/1`). Leaves the socket as it is otherwise:
+  a submit that carried no payload, or only a marker, spent nothing, and a
+  reset would cut short a solve still running in the visitor's browser.
   """
-  @spec push_captcha_reset(LiveView.Socket.t(), form()) :: LiveView.Socket.t()
-  def push_captcha_reset(socket, form) do
-    if active_provider(form) == :altcha,
+  @spec push_captcha_reset(LiveView.Socket.t(), form(), map()) :: LiveView.Socket.t()
+  def push_captcha_reset(socket, form, params) do
+    if active_provider(form) == :altcha and Captcha.altcha_payload?(params),
       do: LiveView.push_event(socket, "captcha:reset", %{}),
       else: socket
   end
 
   @doc """
-  Records whether the current submit has reached the bot check, for a form
-  whose refusals can come before it or after it: only a submit that reached
-  it spent its payload (`push_captcha_reset_if_reached/2`). A submit starts
-  with `false`; the guard that runs the check sets `true`.
+  Records the params with which the current submit reached the bot check, or
+  `false` before it has, for a form whose refusals can come before the check
+  or after it: only a submit that reached it with a payload spent one
+  (`push_captcha_reset_if_reached/2`). A submit starts with `false`; the
+  guard that runs the check records its params.
   """
-  @spec captcha_reached(LiveView.Socket.t(), boolean()) :: LiveView.Socket.t()
-  def captcha_reached(socket, reached? \\ true),
-    do: LiveView.put_private(socket, :captcha_reached, reached?)
+  @spec captcha_reached(LiveView.Socket.t(), map() | false) :: LiveView.Socket.t()
+  def captcha_reached(socket, params_or_false),
+    do: LiveView.put_private(socket, :captcha_reached, params_or_false)
 
   @doc """
-  `push_captcha_reset/2`, for a refused submit that reached the bot check
+  `push_captcha_reset/3`, for a refused submit that reached the bot check
   (`captcha_reached/2`). A refusal before it, such as a field the form
   rejects, leaves the payload unspent, so the widget keeps it and the
   corrected submit goes straight through.
   """
   @spec push_captcha_reset_if_reached(LiveView.Socket.t(), form()) :: LiveView.Socket.t()
   def push_captcha_reset_if_reached(socket, form) do
-    if socket.private[:captcha_reached],
-      do: push_captcha_reset(socket, form),
-      else: socket
+    case socket.private[:captcha_reached] do
+      params when is_map(params) -> push_captcha_reset(socket, form, params)
+      _not_reached -> socket
+    end
   end
 
   defp active_provider(form) do
