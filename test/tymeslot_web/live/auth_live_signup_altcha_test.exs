@@ -86,6 +86,16 @@ defmodule TymeslotWeb.AuthLiveSignupAltchaTest do
     assert Repo.aggregate(UserSchema, :count, :id) == 0
   end
 
+  test "a page served over plain HTTP is told the form cannot be verified", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/auth/signup")
+
+    assert submit_signup(view, "altcha-insecure@example.com", "ALTCHA_INSECURE_CONTEXT") =~
+             "Security verification needs a secure (HTTPS) connection"
+
+    refute_push_event(view, "captcha:reset", %{})
+    assert Repo.aggregate(UserSchema, :count, :id) == 0
+  end
+
   # The source's rate limit comes before the bot check: the payload is
   # unspent, so the widget keeps it.
   test "a rate-limited submit leaves the widget as it is", %{conn: conn} do

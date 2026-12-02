@@ -32,6 +32,10 @@ defmodule Tymeslot.Security.Captcha.AltchaTest do
       assert {:error, :unreachable} = Altcha.verify("ALTCHA_CHALLENGE_UNREACHABLE")
     end
 
+    test "the hook's marker for a page that is not a secure context is :insecure_context" do
+      assert {:error, :insecure_context} = Altcha.verify("ALTCHA_INSECURE_CONTEXT")
+    end
+
     test "a tampered signature is invalid and records nothing" do
       assert {:error, :invalid} = Altcha.verify(payload_with(tamper_signature: true))
       assert Repo.aggregate(SpentChallengeSchema, :count) == 0
@@ -98,6 +102,30 @@ defmodule Tymeslot.Security.Captcha.AltchaTest do
             ~s({"challenge": {"parameters": {"expiresAt": "soon"}, "signature": "x"}, "solution": {"counter": "a"}})
           ] do
         assert {:error, :invalid} = Altcha.verify(Base.encode64(json))
+      end
+    end
+  end
+
+  describe "secure_origin?/1" do
+    test "https, and http on a loopback host, give a secure context" do
+      for url <- [
+            "https://book.example.com",
+            "http://localhost:4000",
+            "http://app.localhost",
+            "http://127.0.0.1",
+            "http://[::1]:4000"
+          ] do
+        assert Altcha.secure_origin?(url), url
+      end
+    end
+
+    test "http on any other host does not" do
+      for url <- [
+            "http://book.example.com",
+            "http://192.168.1.20:4000",
+            "http://localhost.example.com"
+          ] do
+        refute Altcha.secure_origin?(url), url
       end
     end
   end

@@ -11,6 +11,8 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   alias Tymeslot.AppSettings.Choices
   alias Tymeslot.Locales
   alias Tymeslot.Security.Captcha
+  alias Tymeslot.Security.Captcha.Altcha
+  alias TymeslotWeb.Endpoint
 
   @doc "Human-readable label for an `AppSettings` key."
   @spec humanise(atom()) :: String.t()
@@ -311,6 +313,16 @@ defmodule TymeslotWeb.AdminLive.Formatters do
         dgettext(
           "dashboard_admin",
           "RECAPTCHA_SITE_KEY or RECAPTCHA_SECRET_KEY is not set, so no reCAPTCHA check runs and every form is accepted without one. Set both keys, or choose ALTCHA."
+        )
+  end
+
+  def warning(:captcha_provider, %{value: "altcha"}) do
+    if Altcha.secure_origin?(Endpoint.url()),
+      do: nil,
+      else:
+        dgettext(
+          "dashboard_admin",
+          "This instance's public address starts with http://, and ALTCHA only runs on pages served over HTTPS, so visitors cannot send any form it protects. Serve Tymeslot over HTTPS and set URL_SCHEME=https, or choose another bot check."
         )
   end
 

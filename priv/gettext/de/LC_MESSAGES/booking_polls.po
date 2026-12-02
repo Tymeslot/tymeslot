@@ -240,3 +240,8 @@ msgstr "Der über diese Umfrage vereinbarte Termin wurde abgesagt."
 #, elixir-autogen, elixir-format
 msgid "Video call. The link follows once a time is confirmed."
 msgstr "Videoanruf. Der Link folgt, sobald eine Zeit bestätigt ist."
+
+#: lib/tymeslot_web/themes/core/poll_voting.ex
+#, elixir-autogen, elixir-format
+msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+msgstr "Die Sicherheitsüberprüfung erfordert eine sichere Verbindung (HTTPS), diese Seite wurde jedoch nicht über HTTPS geladen. Daher kann das Formular nicht abgesendet werden. Bitte informieren Sie den Betreiber der Website."

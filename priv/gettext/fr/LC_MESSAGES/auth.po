@@ -865,3 +865,8 @@ msgstr "Une lettre majuscule"
 #, elixir-autogen, elixir-format
 msgid "Password must contain:"
 msgstr "Le mot de passe doit contenir :"
+
+#: lib/tymeslot/auth/signup_security.ex
+#, elixir-autogen, elixir-format
+msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+msgstr "La vérification de sécurité exige une connexion sécurisée (HTTPS). Cette page n’ayant pas été chargée en HTTPS, le formulaire ne peut pas être envoyé. Veuillez prévenir le responsable du site."

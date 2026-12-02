@@ -240,3 +240,8 @@ msgstr "De afspraak die via deze peiling is gepland, is geannuleerd."
 #, elixir-autogen, elixir-format
 msgid "Video call. The link follows once a time is confirmed."
 msgstr "Videogesprek. Je krijgt de link zodra er een tijd is bevestigd."
+
+#: lib/tymeslot_web/themes/core/poll_voting.ex
+#, elixir-autogen, elixir-format
+msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+msgstr "De beveiligingscontrole vereist een beveiligde verbinding (HTTPS), maar deze pagina is niet via zo'n verbinding geladen. Daarom kan het formulier niet worden verstuurd. Laat het de eigenaar van deze site weten."

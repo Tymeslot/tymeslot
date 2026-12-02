@@ -22,7 +22,7 @@ defmodule Tymeslot.Security.Captcha do
 
   @type provider :: :none | :recaptcha | :altcha
   @type form :: :signup | :booking | :contact
-  @type error :: :captcha_failed | :captcha_unavailable
+  @type error :: :captcha_failed | :captcha_unavailable | :captcha_insecure_context
 
   @recaptcha_field "g-recaptcha-response"
   @altcha_field "altcha"
@@ -107,8 +107,10 @@ defmodule Tymeslot.Security.Captcha do
   `params` is the map that holds the token field. Returns `:ok` when the
   check is off or passes, `{:error, :captcha_failed}` when the check ran and
   failed (a payload replayed, or an ALTCHA widget that could not fetch a
-  challenge and asks the visitor to try again), and `{:error, :captcha_unavailable}`
-  when the visitor's browser could not run it (script blocked, no payload).
+  challenge and asks the visitor to try again), `{:error, :captcha_unavailable}`
+  when the visitor's browser could not run it (script blocked, no payload), and
+  `{:error, :captcha_insecure_context}` when the ALTCHA widget cannot run on
+  the page at all, because it was not served over HTTPS (see `Altcha`).
   """
   @spec verify(form(), map(), map()) :: :ok | {:error, error()}
   def verify(form, params, metadata) do
@@ -173,6 +175,17 @@ defmodule Tymeslot.Security.Captcha do
     case Altcha.verify(params[@altcha_field]) do
       :ok ->
         :ok
+
+      # The instance is misconfigured, not the visitor: a warning, so it
+      # stands out in the logs.
+      {:error, :insecure_context} ->
+        SecurityLogger.log_security_event(
+          "captcha_insecure_context",
+          Map.merge(metadata, %{provider: :altcha, form: form, reason: :insecure_context}),
+          :warning
+        )
+
+        {:error, :captcha_insecure_context}
 
       {:error, reason} ->
         SecurityLogger.log_security_event(

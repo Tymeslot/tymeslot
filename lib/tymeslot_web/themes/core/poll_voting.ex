@@ -212,6 +212,13 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
     )
   end
 
+  defp captcha_error_message(:captcha_insecure_context) do
+    dgettext(
+      "booking_polls",
+      "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+    )
+  end
+
   defp captcha_error_message(_reason),
     do: dgettext("booking_polls", "Security verification failed. Please try again.")
 

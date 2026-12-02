@@ -37,6 +37,7 @@ defmodule Tymeslot.Auth.SignupSecurity do
           | {:error, :rate_limited, String.t()}
           | {:error, :captcha_failed, String.t()}
           | {:error, :captcha_unavailable, String.t()}
+          | {:error, :captcha_insecure_context, String.t()}
 
   @doc """
   Decides whether a signup submission should proceed to registration.
@@ -109,6 +110,13 @@ defmodule Tymeslot.Auth.SignupSecurity do
       {:error, :captcha_failed} ->
         {:error, :captcha_failed,
          dgettext("auth", "Security verification failed. Please try again.")}
+
+      {:error, :captcha_insecure_context} ->
+        {:error, :captcha_insecure_context,
+         dgettext(
+           "auth",
+           "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+         )}
 
       {:error, :captcha_unavailable} ->
         {:error, :captcha_unavailable,

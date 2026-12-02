@@ -8,6 +8,8 @@
  *   again once it does, released after fifteen seconds unless the widget is
  *   still solving then, and never held past the solve's own limit;
  * - a script that fails to load lets the submit through;
+ * - on a page that is not a secure context nothing loads, and a submit goes
+ *   straight through with the insecure-context marker;
  * - the server's `captcha:reset` resets the widget.
  *
  * jsdom never fetches the script, so a test fires its `load` event itself, and
@@ -17,6 +19,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   AltchaHook,
+  INSECURE_CONTEXT_MARKER,
   MAX_VERIFYING_HOLD_MS,
   UNREACHABLE_MARKER,
   resetAltchaScriptForTests
@@ -136,6 +139,7 @@ describe('AltchaHook', () => {
   afterEach(() => {
     submits.stop();
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     document.body.innerHTML = '';
     document.head.querySelectorAll('script, meta, link').forEach((el) => el.remove());
     delete globalThis.$altcha;
@@ -388,6 +392,40 @@ describe('AltchaHook', () => {
 
       form.requestSubmit();
       expect(submits.posted).toEqual(['booking-form', 'booking-form']);
+    });
+  });
+
+  describe('on a page that is not a secure context', () => {
+    beforeEach(() => vi.stubGlobal('isSecureContext', false));
+
+    test('a submit goes straight through with the insecure-context marker', () => {
+      const { form, wrapper, field } = makeForm();
+      mountHook(wrapper);
+      const posted = [];
+      const listener = (event) => posted.push(new FormData(event.target).getAll('booking[altcha]'));
+      window.addEventListener('submit', listener);
+
+      field.focus();
+      form.requestSubmit();
+      window.removeEventListener('submit', listener);
+
+      expect(submits.posted).toEqual(['booking-form']);
+      expect(posted).toEqual([[INSECURE_CONTEXT_MARKER]]);
+      expect(document.head.querySelector(scriptSelector)).toBeNull();
+    });
+
+    test('the marker posts with a form the check renders outside of', () => {
+      const { form, wrapper } = makeForm({ outside: true });
+      mountHook(wrapper);
+
+      expect(new FormData(form).getAll('booking[altcha]')).toEqual([INSECURE_CONTEXT_MARKER]);
+    });
+
+    test('destroying the hook is safe', () => {
+      const { wrapper } = makeForm();
+      const hook = mountHook(wrapper);
+
+      expect(() => hook.destroyed()).not.toThrow();
     });
   });
 

@@ -31,6 +31,15 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   `ALTCHA_CHALLENGE_UNREACHABLE` in place of a payload, so the visitor is
   told to try again rather than to check their browser: `verify/1` answers
   it `{:error, :unreachable}`.
+
+  ## Insecure context
+
+  The widget runs only in a secure context: a page served over HTTPS, or over
+  plain HTTP from a loopback host. Anywhere else the hook posts
+  `ALTCHA_INSECURE_CONTEXT`, and `verify/1` answers it
+  `{:error, :insecure_context}`: no retry can pass, so the visitor is told
+  the form cannot be verified on this connection. `secure_origin?/1` says
+  whether a public URL gives its pages a secure context.
   """
 
   alias Altcha.V2
@@ -44,8 +53,10 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   # treated as forged.
   @expiry_slack_seconds 60
   @max_payload_bytes 10_000
-  # Posted by assets/js/hooks/altcha_hook.js when no challenge could be fetched.
+  # Posted by assets/js/hooks/altcha_hook.js when no challenge could be fetched,
+  # and when the page is not a secure context, where the widget cannot run.
   @unreachable_marker "ALTCHA_CHALLENGE_UNREACHABLE"
+  @insecure_context_marker "ALTCHA_INSECURE_CONTEXT"
   @secret_salt "tymeslot altcha challenge v1"
   # PBKDF2 iterations per attempt. A solve tries counters until a derived key
   # starts with one zero byte, 256 attempts on average, so the work grows with
@@ -92,7 +103,9 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   one.
   """
   @spec payload?(term()) :: boolean()
-  def payload?(value) when value in [nil, "", @unreachable_marker], do: false
+  def payload?(value) when value in [nil, "", @unreachable_marker, @insecure_context_marker],
+    do: false
+
   def payload?(value), do: is_binary(value)
 
   @doc """
@@ -102,10 +115,13 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   correctly, and not seen before.
   """
   @spec verify(String.t() | nil) ::
-          :ok | {:error, :missing | :unreachable | :invalid | :expired | :replayed}
+          :ok
+          | {:error,
+             :missing | :unreachable | :insecure_context | :invalid | :expired | :replayed}
   def verify(nil), do: {:error, :missing}
   def verify(""), do: {:error, :missing}
   def verify(@unreachable_marker), do: {:error, :unreachable}
+  def verify(@insecure_context_marker), do: {:error, :insecure_context}
   def verify(payload) when not is_binary(payload), do: {:error, :invalid}
   def verify(payload) when byte_size(payload) > @max_payload_bytes, do: {:error, :invalid}
 
@@ -122,6 +138,31 @@ defmodule Tymeslot.Security.Captcha.Altcha do
       {:error, _reason} = error -> error
       _other -> {:error, :invalid}
     end
+  end
+
+  @doc """
+  Whether browsers treat pages served from `url` as a secure context, which
+  the widget needs: an `https` URL, or an `http` one whose host is loopback
+  (`localhost`, a `*.localhost` name, `127.0.0.0/8` or `[::1]`).
+  """
+  @spec secure_origin?(String.t()) :: boolean()
+  def secure_origin?(url) do
+    case URI.parse(url) do
+      %URI{scheme: "https"} -> true
+      %URI{scheme: "http", host: host} when is_binary(host) -> loopback_host?(host)
+      _other -> false
+    end
+  end
+
+  defp loopback_host?(host) do
+    host = String.downcase(host)
+
+    host == "localhost" or String.ends_with?(host, ".localhost") or
+      case :inet.parse_address(String.to_charlist(host)) do
+        {:ok, {127, _b, _c, _d}} -> true
+        {:ok, {0, 0, 0, 0, 0, 0, 0, 1}} -> true
+        _other -> false
+      end
   end
 
   # The signature covers the parameters in canonical JSON, which follows

@@ -26,6 +26,11 @@
  * visitor to try again; otherwise the form posts without a payload and the
  * server answers with its "verification unavailable" message.
  *
+ * The widget runs only in a secure context (HTTPS, or a loopback host). On a
+ * page that is not one (plain HTTP), the hook loads nothing, holds no submit,
+ * and the field posts INSECURE_CONTEXT_MARKER, which the server answers by
+ * telling the visitor the form cannot be verified on this connection.
+ *
  * Each payload is accepted once. The server pushes `captcha:reset` after a
  * submit that spent one without completing (a validation error, a taken slot),
  * and the hook resets the widget, so the corrected submit carries a new one. A
@@ -51,6 +56,10 @@ import { HeldSubmit } from './held_submit';
 // Posted in the widget's field after a widget `error`; the server
 // (Tymeslot.Security.Captcha.Altcha) answers it with "please try again".
 export const UNREACHABLE_MARKER = 'ALTCHA_CHALLENGE_UNREACHABLE';
+
+// Posted in the widget's field on a page that is not a secure context, where
+// the widget throws before it fetches a challenge.
+export const INSECURE_CONTEXT_MARKER = 'ALTCHA_INSECURE_CONTEXT';
 
 // How long a submit made before verification is held back, unless the widget
 // is still verifying then (see `onHeldTimeout`).
@@ -124,6 +133,14 @@ export const AltchaHook = {
     this.heldFor = 0;
 
     if (!this.form || !this.widget) return;
+
+    // `isSecureContext` is false only where a browser says so; an environment
+    // without it is treated as secure.
+    if (globalThis.isSecureContext === false) {
+      this.unavailable = true;
+      this.setMarker(INSECURE_CONTEXT_MARKER);
+      return;
+    }
 
     this.heldSubmit = new HeldSubmit(this.form, {
       timeoutMs: PENDING_SUBMIT_TIMEOUT_MS,
@@ -200,7 +217,7 @@ export const AltchaHook = {
     if (!state || this.isDestroyed) return;
     this.state = state;
 
-    this.setUnreachable(state === 'error');
+    this.setMarker(state === 'error' ? UNREACHABLE_MARKER : null);
 
     if (state === 'verified' || state === 'error') {
       this.heldSubmit.release();
@@ -239,28 +256,29 @@ export const AltchaHook = {
     });
   },
 
-  // After a widget error, a hidden input of our own posts the marker under the
-  // widget's field name, beside the widget's own empty one; it follows it in
-  // the form, so its value is the one the server reads. Removed once the
-  // widget moves on.
-  setUnreachable(unreachable) {
-    if (unreachable && !this.marker) {
+  // When the widget cannot produce a payload, a hidden input of our own posts
+  // a marker (`value`) under the widget's field name, beside the widget's own
+  // empty one; it follows it in the form, so its value is the one the server
+  // reads. `null` removes it, once the widget moves on.
+  setMarker(value) {
+    if (value && !this.marker) {
       this.marker = document.createElement('input');
       this.marker.type = 'hidden';
       this.marker.name = this.widget.getAttribute('name');
-      this.marker.value = UNREACHABLE_MARKER;
       const formId = this.widget.getAttribute('form');
       if (formId) this.marker.setAttribute('form', formId);
       this.el.appendChild(this.marker);
-    } else if (!unreachable && this.marker) {
+    } else if (!value && this.marker) {
       this.marker.remove();
       this.marker = null;
     }
+
+    if (this.marker) this.marker.value = value;
   },
 
   // The server spent this payload without completing the submit.
   reset() {
-    this.setUnreachable(false);
+    this.setMarker(null);
     this.state = 'unverified';
     if (typeof this.widget.reset === 'function') this.widget.reset();
   },

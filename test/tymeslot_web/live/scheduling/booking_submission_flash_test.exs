@@ -370,6 +370,18 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       assert Repo.aggregate(MeetingSchema, :count, :id) == 0
     end
 
+    # The hook posts this marker on a page that is not a secure context
+    # (plain HTTP), where the widget cannot run: no retry can pass, so the
+    # visitor is told why, and nothing was spent to reset.
+    test "a page served over plain HTTP is told the form cannot be verified", %{view: view} do
+      html = submit_booking(view, "altcha-insecure@example.com", "ALTCHA_INSECURE_CONTEXT")
+
+      assert html =~ "Security verification needs a secure (HTTPS) connection"
+      refute html =~ "Please try again"
+      refute_push_event(view, "captcha:reset", %{})
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+    end
+
     test "a booking that goes through pushes no reset", %{view: view} do
       submit_booking(view, "altcha-booked@example.com", AltchaHelpers.solved_payload())
 

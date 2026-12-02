@@ -75,6 +75,17 @@ defmodule TymeslotWeb.Themes.Core.PollVotingAltchaTest do
     assert participant_count(poll) == 0
   end
 
+  test "a page served over plain HTTP is told the form cannot be verified", %{
+    view: view,
+    poll: poll
+  } do
+    html = register_with_payload(view, "ada@example.com", "ALTCHA_INSECURE_CONTEXT")
+
+    assert html =~ "Security verification needs a secure (HTTPS) connection"
+    refute_push_event(view, "captcha:reset", %{})
+    assert participant_count(poll) == 0
+  end
+
   # The widget writes its hidden input on the client, so the event is sent the
   # way the browser posts the form.
   defp register_with_payload(view, email, payload) do

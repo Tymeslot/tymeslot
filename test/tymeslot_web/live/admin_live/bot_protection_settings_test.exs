@@ -205,6 +205,29 @@ defmodule TymeslotWeb.AdminLive.BotProtectionSettingsTest do
       assert has_element?(lv, "#setting-warning-captcha_provider", "RECAPTCHA_SECRET_KEY")
     end
 
+    # The widget runs only on pages browsers treat as a secure context, so an
+    # instance served over plain HTTP refuses every form ALTCHA protects.
+    test "ALTCHA on a plain-HTTP public address warns on the provider row", %{conn: conn} do
+      serve_from("http://book.example.com")
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+      refute has_element?(lv, "#setting-warning-captcha_provider")
+
+      lv |> element("#admin-setting-captcha_provider-altcha") |> render_click()
+      assert has_element?(lv, "#setting-warning-captcha_provider", "URL_SCHEME=https")
+    end
+
+    test "ALTCHA on an HTTPS or local public address shows no warning", %{conn: conn} do
+      setup_config(:tymeslot, :captcha, provider: "altcha")
+
+      for url <- ["https://book.example.com", "http://localhost:4000"] do
+        serve_from(url)
+
+        {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+        refute has_element?(lv, "#setting-warning-captcha_provider"), url
+      end
+    end
+
     test "an invalid choice value is refused", %{conn: conn} do
       {:ok, lv, _html} = live(conn, ~p"/admin/settings")
 
@@ -239,6 +262,16 @@ defmodule TymeslotWeb.AdminLive.BotProtectionSettingsTest do
 
       refute has_element?(lv, "#admin-setting-altcha_difficulty-reset")
     end
+  end
+
+  # `Endpoint.url/0` reads the URL the endpoint warmed up into
+  # `:persistent_term`: swapping it changes the public address every caller
+  # sees until the test exits.
+  defp serve_from(url) do
+    key = {Phoenix.Endpoint, TymeslotWeb.Endpoint}
+    original = :persistent_term.get(key)
+    :persistent_term.put(key, %{original | url: url, struct_url: URI.parse(url)})
+    on_exit(fn -> :persistent_term.put(key, original) end)
   end
 
   # The booking page as far as the attendee form, where the bot check sits.

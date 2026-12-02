@@ -8,6 +8,7 @@ defmodule Tymeslot.Security.CaptchaTest do
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Security.Captcha
   alias Tymeslot.Test.AltchaHelpers
+  alias Tymeslot.Test.LogCapture
 
   @moduletag :security
   @moduletag :unit
@@ -67,6 +68,19 @@ defmodule Tymeslot.Security.CaptchaTest do
       assert {:error, :captcha_failed} = Captcha.verify(:booking, params, %{})
     end
 
+    test "the widget's insecure-context marker is :captcha_insecure_context, logged as a warning" do
+      LogCapture.attach()
+      params = %{"altcha" => "ALTCHA_INSECURE_CONTEXT"}
+
+      assert {:error, :captcha_insecure_context} =
+               Captcha.verify(:booking, params, %{ip_address: "203.0.113.9"})
+
+      event = LogCapture.await_log("Security event")
+      assert event.level == :warning
+      assert event.meta[:event_type] == "captcha_insecure_context"
+      assert event.meta[:reason] == :insecure_context
+    end
+
     test "a tampered payload is :captcha_failed" do
       params = %{"altcha" => AltchaHelpers.payload_with(tamper_signature: true)}
       assert {:error, :captcha_failed} = Captcha.verify(:booking, params, %{})
@@ -89,6 +103,7 @@ defmodule Tymeslot.Security.CaptchaTest do
       refute Captcha.altcha_payload?(%{})
       refute Captcha.altcha_payload?(%{"altcha" => ""})
       refute Captcha.altcha_payload?(%{"altcha" => "ALTCHA_CHALLENGE_UNREACHABLE"})
+      refute Captcha.altcha_payload?(%{"altcha" => "ALTCHA_INSECURE_CONTEXT"})
       refute Captcha.altcha_payload?(%{"altcha" => %{"crafted" => "map"}})
     end
   end

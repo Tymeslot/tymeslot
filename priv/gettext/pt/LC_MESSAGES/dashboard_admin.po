@@ -707,3 +707,8 @@ msgstr "Quanto trabalho o navegador do visitante faz antes de um formulário ser
 #, elixir-autogen, elixir-format
 msgid "Default: Off, because a deprecated RECAPTCHA_*_ENABLED variable turns a check on but no reCAPTCHA keys are set, so no check ran before the upgrade. Choose ALTCHA here, or set CAPTCHA_PROVIDER=altcha, to protect your forms."
 msgstr "Padrão: Desligada, porque uma variável obsoleta RECAPTCHA_*_ENABLED liga uma verificação, mas nenhuma chave do reCAPTCHA está definida, por isso nenhuma verificação era feita antes da atualização. Escolha ALTCHA aqui, ou defina CAPTCHA_PROVIDER=altcha, para proteger os seus formulários."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "This instance's public address starts with http://, and ALTCHA only runs on pages served over HTTPS, so visitors cannot send any form it protects. Serve Tymeslot over HTTPS and set URL_SCHEME=https, or choose another bot check."
+msgstr "O endereço público desta instância começa com http://, e o ALTCHA só funciona em páginas servidas via HTTPS, por isso os visitantes não conseguem enviar nenhum formulário protegido por ele. Disponibilize o Tymeslot via HTTPS e defina URL_SCHEME=https ou escolha outra verificação contra bots."

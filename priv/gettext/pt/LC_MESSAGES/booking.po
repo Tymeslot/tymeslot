@@ -966,3 +966,8 @@ msgstr "Detalhes"
 #, elixir-autogen, elixir-format
 msgid "Duration"
 msgstr "Duração"
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
+#, elixir-autogen, elixir-format
+msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+msgstr "A verificação de segurança precisa de uma conexão segura (HTTPS), mas esta página não foi carregada via HTTPS, por isso não é possível enviar o formulário. Avise quem administra o site."

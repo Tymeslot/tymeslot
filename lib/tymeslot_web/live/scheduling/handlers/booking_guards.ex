@@ -231,6 +231,18 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
     )
   end
 
+  defp captcha_error(socket, :captcha_insecure_context) do
+    socket
+    |> release_submission()
+    |> Flash.put_flash(
+      :error,
+      dgettext(
+        "booking",
+        "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+      )
+    )
+  end
+
   defp captcha_error(socket, :captcha_unavailable) do
     socket
     |> release_submission()
