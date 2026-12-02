@@ -310,6 +310,15 @@
   grid-column: 1 / -1;
   margin-top: var(--space-sm);
   font-size: var(--theme-font-size-sm);
+  /* The widget's height, held before it renders (on the form's first focus)
+     so the action row below does not move: its padding and border twice,
+     around a row as tall as the checkbox or one line of its label (line
+     height 1.25), whichever is taller. The checkbox size is the widget's
+     default, which its stylesheet sets only once it loads. */
+  min-height: calc(
+    2 * var(--altcha-padding) + 2 * var(--altcha-border-width) +
+      max(var(--altcha-checkbox-size, 22px), 1.25em)
+  );
 
   --altcha-max-width: 100%;
   --altcha-padding: var(--space-sm);
