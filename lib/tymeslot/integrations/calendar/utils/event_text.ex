@@ -15,6 +15,12 @@ defmodule Tymeslot.Integrations.Calendar.EventText do
   alias Tymeslot.Emails.Shared.BookingRequestLocation
   alias Tymeslot.Payments
 
+  # Over a byte budget the free text gives way first, in this order, so the
+  # video link and the free-tier footer survive whatever the guest typed.
+  @trim_order [:organizer_note, :attendee_message, :description, :custom_answers]
+  @separator "\n\n"
+  @ellipsis "…"
+
   @doc """
   The event's description: the meeting's own description, the organiser's
   and the attendee's messages, the video link, the custom question answers
@@ -22,19 +28,83 @@ defmodule Tymeslot.Integrations.Calendar.EventText do
   out.
   """
   @spec description(map()) :: String.t()
-  def description(meeting_details) do
-    parts = [
-      Map.get(meeting_details, :description),
-      build_organizer_note_section(meeting_details),
-      build_attendee_message_section(meeting_details),
-      build_video_url_section(meeting_details),
-      build_custom_answers_section(meeting_details),
-      build_branding_section(meeting_details)
-    ]
+  def description(meeting_details), do: meeting_details |> sections() |> join()
 
-    parts
-    |> Enum.filter(&(&1 && String.trim(&1) != ""))
-    |> Enum.join("\n\n")
+  @doc """
+  `description/1` within `max_bytes` of UTF-8. Over the budget, the
+  organiser's note is cut first, then the attendee's message, the meeting's
+  description and the custom answers, each at a character boundary and ending
+  in an ellipsis, or left out when nothing of it fits; the video link and the
+  footer stay whole.
+  """
+  @spec description(map(), pos_integer()) :: String.t()
+  def description(meeting_details, max_bytes) do
+    meeting_details
+    |> sections()
+    |> fit(max_bytes)
+    |> join()
+    |> truncate(max_bytes)
+  end
+
+  # `{key, heading, body}` in display order. A cut shortens the body and keeps
+  # the heading that names its author.
+  defp sections(meeting_details) do
+    Enum.filter(
+      [
+        {:description, "", Map.get(meeting_details, :description)},
+        build_organizer_note_section(meeting_details),
+        build_attendee_message_section(meeting_details),
+        {:video_url, "", build_video_url_section(meeting_details)},
+        {:custom_answers, "", build_custom_answers_section(meeting_details)},
+        {:branding, "", build_branding_section(meeting_details)}
+      ],
+      fn
+        {_key, heading, body} when is_binary(body) -> String.trim(heading <> body) != ""
+        _empty -> false
+      end
+    )
+  end
+
+  defp join(sections),
+    do: Enum.map_join(sections, @separator, fn {_key, heading, body} -> heading <> body end)
+
+  defp fit(sections, max_bytes) do
+    Enum.reduce(@trim_order, sections, fn key, sections ->
+      excess = byte_size(join(sections)) - max_bytes
+
+      case List.keyfind(sections, key, 0) do
+        {^key, heading, body} when excess > 0 ->
+          case truncate(body, byte_size(body) - excess) do
+            "" -> List.keydelete(sections, key, 0)
+            body -> List.keyreplace(sections, key, 0, {key, heading, body})
+          end
+
+        _fits_or_absent ->
+          sections
+      end
+    end)
+  end
+
+  # Cut at a character boundary to fit `max_bytes` with the ellipsis, or `""`
+  # when not one character fits.
+  defp truncate(text, max_bytes) when byte_size(text) <= max_bytes, do: text
+
+  defp truncate(text, max_bytes) do
+    budget = max_bytes - byte_size(@ellipsis)
+
+    kept =
+      text
+      |> String.graphemes()
+      |> Enum.reduce_while({[], 0}, fn grapheme, {kept, size} ->
+        size = size + byte_size(grapheme)
+        if size > budget, do: {:halt, {kept, size}}, else: {:cont, {[grapheme | kept], size}}
+      end)
+      |> elem(0)
+      |> Enum.reverse()
+      |> Enum.join()
+      |> String.trim_trailing()
+
+    if kept == "", do: "", else: kept <> @ellipsis
   end
 
   # Credited to the organiser by name, as the attendee's message is to the
@@ -42,7 +112,9 @@ defmodule Tymeslot.Integrations.Calendar.EventText do
   defp build_organizer_note_section(meeting_details) do
     case Map.get(meeting_details, :organizer_note) do
       note when is_binary(note) and note != "" ->
-        "#{dgettext("emails", "Message from %{name}:", name: meeting_details.organizer_name)}\n#{String.trim(note)}"
+        {:organizer_note,
+         dgettext("emails", "Message from %{name}:", name: meeting_details.organizer_name) <> "\n",
+         String.trim(note)}
 
       _other ->
         nil
@@ -54,7 +126,9 @@ defmodule Tymeslot.Integrations.Calendar.EventText do
       message when is_binary(message) and message != "" ->
         attendee_label = Map.get(meeting_details, :attendee_name, dgettext("emails", "attendee"))
 
-        "#{dgettext("emails", "Message from %{name}:", name: attendee_label)}\n#{String.trim(message)}"
+        {:attendee_message,
+         dgettext("emails", "Message from %{name}:", name: attendee_label) <> "\n",
+         String.trim(message)}
 
       _other ->
         nil

@@ -26,7 +26,6 @@ defmodule Tymeslot.Integrations.Calendar.GoogleCalendarLink do
   # over-long address. Capped in UTF-8 bytes, so the encoded address stays
   # within a few kilobytes whatever the script.
   @max_description_bytes 1500
-  @ellipsis "…"
 
   @doc """
   The prefilled form's address for `meeting_details` (the map
@@ -44,7 +43,7 @@ defmodule Tymeslot.Integrations.Calendar.GoogleCalendarLink do
         action: "TEMPLATE",
         text: Map.get(meeting_details, :title) || dgettext("emails", "Meeting"),
         dates: dates(meeting_details),
-        details: meeting_details |> EventText.description() |> truncate(),
+        details: EventText.description(meeting_details, @max_description_bytes),
         location: location(meeting_details)
       ]
 
@@ -69,22 +68,5 @@ defmodule Tymeslot.Integrations.Calendar.GoogleCalendarLink do
   defp location(meeting_details) do
     EventText.place(meeting_details) || EventText.video_url(meeting_details) ||
       EventText.recorded_location(meeting_details)
-  end
-
-  defp truncate(text) when byte_size(text) <= @max_description_bytes, do: text
-
-  defp truncate(text) do
-    budget = @max_description_bytes - byte_size(@ellipsis)
-
-    text
-    |> String.graphemes()
-    |> Enum.reduce_while({[], 0}, fn grapheme, {kept, size} ->
-      size = size + byte_size(grapheme)
-      if size > budget, do: {:halt, {kept, size}}, else: {:cont, {[grapheme | kept], size}}
-    end)
-    |> elem(0)
-    |> Enum.reverse()
-    |> Enum.join()
-    |> Kernel.<>(@ellipsis)
   end
 end
