@@ -31,7 +31,8 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
     approval_release: :approval_release_refund,
     late_payment: :late_payment_refund,
     series_host: :series_host_refund,
-    external: :external_refund
+    external: :external_refund,
+    legacy: :legacy_refund
   }
 
   # The failure code of a refund an operator settled failed
