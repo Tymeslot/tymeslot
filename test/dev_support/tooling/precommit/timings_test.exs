@@ -17,6 +17,7 @@ defmodule Tymeslot.Precommit.TimingsTest do
 
   defp run(path, opts) do
     timings = Timings.start(["--affected"], path: path)
+    opts = Keyword.put(opts, :durations_dir, Path.dirname(path))
     capture_io(fn -> Runner.run(@steps, false, Timings.instrument(timings, @steps, opts)) end)
     path |> File.read!() |> String.split("\n", trim: true) |> Enum.map(&JSON.decode!/1)
   end

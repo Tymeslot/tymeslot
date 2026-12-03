@@ -23,8 +23,8 @@ defmodule Tymeslot.Precommit.Runner do
     * **The suite** starts in the background straight away. It is the long pole
       and the only step under `MIX_ENV=test`, so it takes a different build lock
       from everything else and never waits on it. Given a `:suite_plan`, it is
-      also split into `mix test --partitions` runs of its own (see
-      *Partitioning the suite*).
+      also split into `mix test` runs of its own (see *Partitioning the
+      suite*).
     * **Steps that write the dev build** (`gettext.check`, which recompiles when
       its inputs moved) run next, one at a time in the foreground, so nothing
       reads the build while it is being rewritten.
@@ -92,11 +92,13 @@ defmodule Tymeslot.Precommit.Runner do
   processes, so they run those modules side by side. The `:suite_plan` option
   is called when the suite starts and returns how many partitions to run and how
   many schedulers each may use (see `Tymeslot.Precommit.CpuBudget`), or `nil` to
-  run it whole.
+  run it whole. Which files each partition runs is chosen by recorded file
+  durations where there are any, and by `mix test --partitions` otherwise (see
+  `Tymeslot.Precommit.TestDurations`).
 
   Each partition gets its own database and upload directory through
   `MIX_TEST_PARTITION`, which `mix test --partitions` requires to be the bare
-  partition number. A worktree already uses that variable as its database
+  partition number, and which a partition given its own files keeps as well. A worktree already uses that variable as its database
   suffix, so the incoming value is passed on as `MIX_TEST_PARTITION_BASE` and
   the test config joins the two: partition 3 in a worktree suffixed `_next`
   uses `tymeslot_test_next3`. The databases are created and migrated by the
@@ -110,6 +112,7 @@ defmodule Tymeslot.Precommit.Runner do
   alias Mix.SCM.Path, as: PathSCM
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Precommit.Tee
+  alias Tymeslot.Precommit.TestDurations
 
   @barrier_prefix "compile"
   @result_prefix "precommit: "
@@ -147,7 +150,11 @@ defmodule Tymeslot.Precommit.Runner do
     cmd_fun = Keyword.get(opts, :cmd, &cmd/2)
     capture_fun = Keyword.get(opts, :capture, &capture/3)
     suite_plan_fun = Keyword.get(opts, :suite_plan, fn -> nil end)
-    {results, warnings} = run_all(steps, fail_fast?, cmd_fun, {capture_fun, suite_plan_fun})
+    # Where the suite's file durations are kept; see TestDurations.
+    durations_dir = Keyword.get(opts, :durations_dir, File.cwd!())
+
+    {results, warnings} =
+      run_all(steps, fail_fast?, cmd_fun, {capture_fun, suite_plan_fun, durations_dir})
 
     Keyword.get(opts, :on_results, fn _results -> :ok end).(results)
     report(results, Keyword.get(opts, :skipped, []), warnings)
@@ -163,7 +170,7 @@ defmodule Tymeslot.Precommit.Runner do
   # failure cannot also be waiting on a step that only reports at the end.
   defp run_all(steps, true, cmd_fun, _background), do: {run_steps(steps, true, cmd_fun, []), []}
 
-  defp run_all(steps, false, cmd_fun, {capture_fun, suite_plan_fun}) do
+  defp run_all(steps, false, cmd_fun, {capture_fun, suite_plan_fun, durations_dir}) do
     {head, tail} = split_after_last_barrier(steps)
     head_results = run_steps(head, false, cmd_fun, [])
 
@@ -175,7 +182,12 @@ defmodule Tymeslot.Precommit.Runner do
       # Started here rather than at the top of the run because the suite needs
       # the beams the compile steps produce, and a build that does not compile
       # is the case those barriers exist to stop.
-      tasks = Enum.map(backgrounded, &start_background(&1, capture_fun, suite_plan_fun))
+      tasks =
+        Enum.map(
+          backgrounded,
+          &start_background(&1, capture_fun, {suite_plan_fun, durations_dir})
+        )
+
       beside_suite? = backgrounded != []
       {tail_results, warnings} = run_tail(head, tail, cmd_fun, {capture_fun, beside_suite?})
 
@@ -270,7 +282,7 @@ defmodule Tymeslot.Precommit.Runner do
     end)
   end
 
-  defp start_background({name, args, env}, capture_fun, suite_plan_fun) do
+  defp start_background({name, args, env}, capture_fun, {suite_plan_fun, durations_dir}) do
     plan = suite_plan_fun.()
 
     Mix.shell().info([
@@ -283,7 +295,7 @@ defmodule Tymeslot.Precommit.Runner do
 
     task =
       Tasks.async(fn ->
-        {output, code} = capture_suite(args, env, capture_fun, plan)
+        {output, code} = capture_suite(args, env, capture_fun, plan, durations_dir)
         announce(status(name, code))
         print_block(block_header(name, "  (background output)"), output)
         code
@@ -300,31 +312,41 @@ defmodule Tymeslot.Precommit.Runner do
   defp describe_plan(%{partitions: partitions, schedulers: schedulers}),
     do: "#{partitions} partitions of #{schedulers} schedulers each, "
 
-  defp capture_suite(args, env, capture_fun, nil), do: capture_fun.(args, env, [])
+  defp capture_suite(args, env, capture_fun, nil, _dir), do: capture_fun.(args, env, [])
 
-  defp capture_suite(args, env, capture_fun, %{partitions: count, schedulers: schedulers}) do
+  defp capture_suite(args, env, capture_fun, %{partitions: count, schedulers: schedulers}, dir) do
     base = System.get_env("MIX_TEST_PARTITION", "")
     erl_flags = erl_flags(schedulers)
-    partition_args = args ++ ["--partitions", Integer.to_string(count)]
+    partitions = TestDurations.partition_args(args, count, dir)
+    count = length(partitions)
 
-    1..count
-    |> Tasks.async_stream(
-      fn index ->
-        capture_fun.(partition_args, env, [
-          {"MIX_TEST_PARTITION", Integer.to_string(index)},
-          {"MIX_TEST_PARTITION_BASE", base},
-          {"ERL_FLAGS", erl_flags}
-        ])
-      end,
-      max_concurrency: count,
-      timeout: :infinity
-    )
-    |> Enum.with_index(1)
-    |> Enum.reduce({[], 0}, fn {{:ok, {output, code}}, index}, {outputs, worst} ->
-      header = "\n--- partition #{index} of #{count} ---\n"
-      {[outputs, header, output], if(worst == 0, do: code, else: worst)}
-    end)
-    |> then(fn {outputs, code} -> {IO.iodata_to_binary(outputs), code} end)
+    result =
+      partitions
+      |> Enum.with_index(1)
+      |> Tasks.async_stream(
+        fn {{partition_args, durations_env}, index} ->
+          capture_fun.(
+            partition_args,
+            env,
+            [
+              {"MIX_TEST_PARTITION", Integer.to_string(index)},
+              {"MIX_TEST_PARTITION_BASE", base},
+              {"ERL_FLAGS", erl_flags}
+            ] ++ durations_env
+          )
+        end,
+        max_concurrency: count,
+        timeout: :infinity
+      )
+      |> Enum.with_index(1)
+      |> Enum.reduce({[], 0}, fn {{:ok, {output, code}}, index}, {outputs, worst} ->
+        header = "\n--- partition #{index} of #{count} ---\n"
+        {[outputs, header, output], if(worst == 0, do: code, else: worst)}
+      end)
+      |> then(fn {outputs, code} -> {IO.iodata_to_binary(outputs), code} end)
+
+    TestDurations.record(count, dir)
+    result
   end
 
   # No timeout: the step takes as long as it takes, and a run that has already
