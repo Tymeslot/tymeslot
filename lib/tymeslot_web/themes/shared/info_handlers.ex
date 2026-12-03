@@ -282,7 +282,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   # first update in a quiet period refreshes immediately, and any further
   # ones within the window collapse into a single re-check once it elapses,
   # rather than one full refetch per broadcast per page.
-  @seat_update_debounce_ms 500
+  @seat_update_debounce_ms Application.compile_env(:tymeslot, :seat_update_debounce_ms, 500)
 
   @doc """
   Handles a `{:seat_update, meeting_type_id}` broadcast from the domain layer.

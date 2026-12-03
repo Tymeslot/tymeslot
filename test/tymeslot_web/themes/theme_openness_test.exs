@@ -45,6 +45,16 @@ defmodule TymeslotWeb.Themes.ThemeOpennessTest do
   # their ids among them as quoted literals.
   @fixture_names ~r/FixtureTheme|fixture_emblem|EmblemPanel|ClipsPanel|fixture_intro_clip|fixture_outro_clip|fixture_intro_captions|:fixture\b|ShowcaseTheme|:showcase\b|JourneyFixture|:fixture_(scroll|talk|express|two)\b|#{Regex.escape(~s("99"))}|#{Regex.escape(~s("97"))}|#{Regex.escape(~s("96"))}|#{Regex.escape(~s("95"))}|#{Regex.escape(~s("94"))}|#{Regex.escape(~s("93"))}/
 
+  # The shared-code scan reads about two thousand files; reading them once for
+  # the module keeps that I/O out of the test's own timeout, where it would
+  # queue behind every other test's file access.
+  setup_all do
+    shared = Path.wildcard("lib/**/*.{ex,exs,heex}")
+    configs = Path.wildcard("config/*.exs") -- ["config/test.exs"]
+
+    %{sources: for(file <- ["mix.exs" | shared ++ configs], do: {file, File.read!(file)})}
+  end
+
   setup :verify_on_exit!
 
   setup tags do
@@ -416,16 +426,14 @@ defmodule TymeslotWeb.Themes.ThemeOpennessTest do
   describe "shared code" do
     # A source check: it reads the shared code rather than calling it.
     # credo:disable-for-next-line Jump.CredoChecks.VacuousTest
-    test "names nothing the test-only themes add" do
-      shared = Path.wildcard("lib/**/*.{ex,exs,heex}")
-      configs = Path.wildcard("config/*.exs") -- ["config/test.exs"]
-      files = ["mix.exs" | shared ++ configs]
+    test "names nothing the test-only themes add", %{sources: sources} do
+      files = Enum.map(sources, fn {file, _content} -> file end)
 
       # The two directories the openness goal names must be among those read.
-      assert Enum.any?(shared, &String.starts_with?(&1, "lib/tymeslot/theme_customizations/"))
-      assert Enum.any?(shared, &String.starts_with?(&1, "lib/tymeslot_web/themes/shared/"))
+      assert Enum.any?(files, &String.starts_with?(&1, "lib/tymeslot/theme_customizations/"))
+      assert Enum.any?(files, &String.starts_with?(&1, "lib/tymeslot_web/themes/shared/"))
 
-      naming = Enum.filter(files, &(File.read!(&1) =~ @fixture_names))
+      naming = for {file, content} <- sources, content =~ @fixture_names, do: file
 
       assert naming == [], "shared code names a test-only theme: #{inspect(naming)}"
     end

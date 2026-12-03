@@ -37,8 +37,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
   alias Tymeslot.Workers.CalendarEventDeleteWorker
   alias Tymeslot.Workers.EmailWorker
 
-  @async_timeout 1_000
-
   setup %{conn: conn}, do: owner(conn)
 
   defp request(user, start_at, attrs \\ []) do
@@ -143,7 +141,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
       lv |> element("#calendar-preview-decline") |> render_click()
 
       lv |> form("#decline-request-form", %{"reason" => "Away"}) |> render_submit()
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert reload(meeting).status == :cancelled
 
@@ -201,7 +199,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
       {:ok, _approved} = Approval.approve(meeting)
 
       lv |> form("#decline-request-form", %{"reason" => "Away"}) |> render_submit()
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert render(lv) =~ "That request had already been answered."
       assert reload(meeting).status == :confirmed

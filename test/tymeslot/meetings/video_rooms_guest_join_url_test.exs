@@ -255,7 +255,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
   defp delivered_email_to(address) do
     emails =
       Enum.map(1..3, fn _one_of_three ->
-        assert_receive {:email, email}, 1_000
+        assert_receive {:email, email}
         email
       end)
 

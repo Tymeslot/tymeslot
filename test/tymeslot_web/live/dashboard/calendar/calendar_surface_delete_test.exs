@@ -230,7 +230,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceDeleteTest do
 
   # The newest payload pushed so far.
   defp latest_ids(lv, last \\ nil) do
-    assert_push_event(lv, "calendar:events", %{events: events}, 1_000)
+    assert_push_event(lv, "calendar:events", %{events: events})
     drain_ids(lv, Enum.map(events, & &1.id))
   rescue
     ExUnit.AssertionError -> last || []

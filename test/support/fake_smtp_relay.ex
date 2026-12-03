@@ -134,9 +134,46 @@ defmodule Tymeslot.Test.FakeSmtpRelay do
   @doc """
   Issues a throwaway CA and a leaf certificate for `dns_name`, and writes the
   CA to a PEM file for `SMTP_CACERTFILE`.
+
+  Generating the four RSA-2048 keys a chain needs takes seconds on a loaded
+  machine, so the chain is generated once per `dns_name` for the whole BEAM
+  and reused. The PEM file is written afresh on every call, so each test
+  still owns, and removes, its own `cacertfile`.
   """
   @spec certificates(charlist()) :: %{cert: binary(), key: term(), cacertfile: Path.t()}
   def certificates(dns_name \\ ~c"localhost") do
+    %{cert: cert, key: key, cacerts: cacerts} = chain(dns_name)
+
+    path =
+      Path.join(System.tmp_dir!(), "tymeslot-relay-ca-#{System.unique_integer([:positive])}.pem")
+
+    File.write!(
+      path,
+      :public_key.pem_encode(Enum.map(cacerts, &{:Certificate, &1, :not_encrypted}))
+    )
+
+    on_exit(fn -> File.rm(path) end)
+
+    %{cert: cert, key: key, cacertfile: path}
+  end
+
+  # Concurrent first calls may each generate a chain; the last `put` wins and
+  # every chain is valid.
+  defp chain(dns_name) do
+    cache_key = {__MODULE__, :chain, dns_name}
+
+    case :persistent_term.get(cache_key, nil) do
+      nil ->
+        chain = generate_chain(dns_name)
+        :persistent_term.put(cache_key, chain)
+        chain
+
+      chain ->
+        chain
+    end
+  end
+
+  defp generate_chain(dns_name) do
     subject_alt_name = {:Extension, {2, 5, 29, 17}, false, [dNSName: dns_name]}
 
     server =
@@ -149,17 +186,7 @@ defmodule Tymeslot.Test.FakeSmtpRelay do
         client_chain: %{root: @key_params, intermediates: [], peer: @key_params}
       })[:server_config]
 
-    path =
-      Path.join(System.tmp_dir!(), "tymeslot-relay-ca-#{System.unique_integer([:positive])}.pem")
-
-    File.write!(
-      path,
-      :public_key.pem_encode(Enum.map(server[:cacerts], &{:Certificate, &1, :not_encrypted}))
-    )
-
-    on_exit(fn -> File.rm(path) end)
-
-    %{cert: server[:cert], key: server[:key], cacertfile: path}
+    %{cert: server[:cert], key: server[:key], cacerts: server[:cacerts]}
   end
 
   defp accept_loop(listen, owner, opts) do

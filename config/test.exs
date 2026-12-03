@@ -10,6 +10,14 @@ config :tymeslot, :verification_resend_tick_ms, :timer.hours(1)
 # Lets a test freeze the clock a mounted LiveView reads (see Tymeslot.Clock).
 config :tymeslot, :clock_follows_callers, true
 
+# A booking page refreshes on the first seat update in a quiet period and
+# coalesces the rest of the window into one trailing refresh. The window is
+# measured from before the first refresh's refetch, which a loaded machine
+# can stretch past the production half second, so a burst a test sends
+# straight after would be taken for a new quiet period. No test waits for
+# the trailing refresh itself.
+config :tymeslot, :seat_update_debounce_ms, :timer.minutes(1)
+
 # Reduce bcrypt cost for tests — default log_rounds (12) adds ~200-400ms per
 # password hash, which compounds across hundreds of factory user inserts.
 config :bcrypt_elixir, log_rounds: 4
@@ -111,6 +119,17 @@ config :tymeslot,
        :upload_directory,
        Path.join(System.tmp_dir!(), "tymeslot_test_uploads#{test_run_suffix}")
 
+# Where ExUnit records failed tests for `mix test --failed`. Partitions running
+# side by side would overwrite one shared manifest, so a partitioned run names
+# one per partition in MIX_TEST_FAILURES_MANIFEST and gathers them into this
+# default afterwards (Tymeslot.Precommit.FailedTests, which holds the same
+# default path). Relative to the project being tested, which in the SaaS
+# build, importing this file, is the SaaS repository.
+config :ex_unit,
+  failures_manifest_path:
+    System.get_env("MIX_TEST_FAILURES_MANIFEST") ||
+      Path.expand("_build/test/.mix_test_failures")
+
 config :tymeslot, TymeslotWeb.Endpoint,
   http: [ip: {127, 0, 0, 1}, port: String.to_integer(System.get_env("TEST_PORT") || "4002")],
   url: [
@@ -139,12 +158,25 @@ config :tymeslot, Tymeslot.Security.Encryption,
 # Configure the database.
 # An async test holds exactly one sandbox connection for its whole lifetime
 # (see Tymeslot.DataCase.setup_sandbox/1), so the pool is the hard ceiling on
-# suite parallelism: `max_cases` can never usefully exceed it. Sizing it one
-# per scheduler plus a small margin lets Tymeslot.Test.SuiteConfig derive a
-# `max_cases` that actually fills the machine, while the floor keeps small
-# hosts at the previous fixed value rather than below it. TEST_DB_POOL_SIZE
-# overrides it.
-default_pool_size = max(System.schedulers_online() + 4, 10)
+# suite parallelism: Tymeslot.Test.SuiteConfig derives `max_cases` as
+# `min(2 * schedulers, pool_size - 2)`, keeping two connections spare for
+# checkouts made outside a case's own. The pool is therefore sized from the
+# cases a run is meant to have: two per scheduler on a small host, and one per
+# scheduler plus two (at least eight) on a larger one, where Postgres rather
+# than the schedulers is what binds. Every pool connection is opened at boot,
+# so a larger pool would only hold idle connections, once per test partition.
+#
+# The floor is for the synchronous race tests (Tymeslot.Test.RaceConductor):
+# each contender commits on a connection of its own while the test holds its
+# sandbox one, and the conductor checks out one more to count the contenders
+# waiting on a lock. The largest race has five contenders, so seven at once,
+# and a race left queueing for the pool can never reach the point it is
+# staged at; the floor leaves headroom above that.
+#
+# TEST_DB_POOL_SIZE overrides it; `max_cases` then follows the override.
+schedulers = System.schedulers_online()
+async_cases = min(2 * schedulers, max(schedulers + 2, 8))
+default_pool_size = max(async_cases + 2, 10)
 
 test_pool_size =
   case System.get_env("TEST_DB_POOL_SIZE") do
@@ -341,11 +373,6 @@ config :tymeslot, :show_branding, true
 config :tymeslot, :pricing,
   pro_monthly_cents: 500,
   pro_annual_cents: 5000
-
-# Health check timeouts for faster testing
-config :tymeslot, Tymeslot.Integrations.HealthCheck,
-  yield_timeout: 100,
-  stream_timeout: 200
 
 # Browser suite (PhoenixTest.Playwright). otp_app names the app whose
 # ecto_repos the case checks out; it passes the sandbox metadata to the

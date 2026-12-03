@@ -21,8 +21,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSeriesRequestsTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
 
-  @async_timeout 1_000
-
   setup %{conn: conn}, do: owner(conn)
 
   # One request for three sessions of a series, all held together, within
@@ -66,7 +64,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSeriesRequestsTest do
     open(lv, Enum.at(sessions, 1))
 
     lv |> element("#calendar-preview-accept") |> render_click()
-    render_async(lv, @async_timeout)
+    render_async(lv)
 
     assert statuses(sessions) == [:confirmed, :confirmed, :confirmed]
 
@@ -82,7 +80,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSeriesRequestsTest do
 
     lv |> element("#calendar-preview-decline") |> render_click()
     lv |> form("#decline-request-form", %{"reason" => ""}) |> render_submit()
-    render_async(lv, @async_timeout)
+    render_async(lv)
 
     assert statuses(sessions) == [:cancelled, :cancelled, :cancelled]
 

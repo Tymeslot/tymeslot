@@ -14,6 +14,14 @@ name: Flake hunt
 # non-zero when it finds a flake, because a red scheduled run is how anyone
 # hears about it; a green tick with the finding buried in a log would just be a
 # quieter way of never looking.
+#
+# It hunts twice, side by side. The `idle` variant runs the suite as CI
+# does, on a runner with nothing else to do. The `loaded` variant runs it the
+# way the local gate's partitions run: one scheduler (`+S 1:1`, which with the
+# pool CI configures gives the same two async cases as a gate partition) on a
+# CPU contended by hog processes. A test that only fails when its process is
+# starved of CPU, which is how most of the gate's flakes fail, never fails on
+# an idle runner and so needs the second variant to be found at all.
 on:
   schedule:
     # Nightly at 23:11 UTC. Deliberately hours clear of the 03:17
@@ -29,9 +37,14 @@ on:
   workflow_dispatch:
     inputs:
       runs:
-        description: "Number of suite runs"
+        description: "Number of suite runs, idle variant"
         required: false
         default: "12"
+        type: number
+      loaded_runs:
+        description: "Number of suite runs, loaded variant"
+        required: false
+        default: "4"
         type: number
 
 permissions:
@@ -39,7 +52,20 @@ permissions:
 
 jobs:
   flake-hunt:
+    name: flake-hunt (${{ matrix.variant }})
     runs-on: ubuntu-latest
+    strategy:
+      # Each variant reports on its own; one going red must not cancel the
+      # other's hunt halfway.
+      fail-fast: false
+      matrix:
+        include:
+          - variant: idle
+            erl_flags: ""
+            hogs_per_cpu: 0
+          - variant: loaded
+            erl_flags: "+S 1:1"
+            hogs_per_cpu: 1
     # Only run on GitHub, not Gitea
     if: github.server_url == 'https://github.com'
     # Nightlies have measured between 1.5 and 2.5 hours, so this leaves the
@@ -69,7 +95,12 @@ jobs:
       # catching a one-in-ten flake on any given night and is near-certain to
       # catch one across a week of them. Raising N mostly buys a faster answer, not a
       # different one, and it is a manual-dispatch input for exactly that.
-      RUNS: ${{ github.event.inputs.runs || '12' }}
+      #
+      # The loaded variant runs on one scheduler, sharing every core with a
+      # hog, so one run takes several times as long as an idle one; four of
+      # them are sized to fit the same timeout. `--max-failures 1` still ends a
+      # red run early.
+      RUNS: ${{ matrix.variant == 'loaded' && (github.event.inputs.loaded_runs || '4') || (github.event.inputs.runs || '12') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,6 +168,10 @@ jobs:
       # forever is the worse trade for 3%.
       - name: Hunt
         id: hunt
+        # Set on this step alone, so the build above keeps every scheduler.
+        env:
+          ERL_FLAGS: ${{ matrix.erl_flags }}
+          HOGS_PER_CPU: ${{ matrix.hogs_per_cpu }}
         run: |
           set -u
           # Degrade to /dev/null rather than letting `set -u` abort the step and
@@ -154,6 +189,17 @@ jobs:
           esac
           mkdir -p flake-logs
           failed=0
+          # The loaded variant's CPU hogs: busy loops at the suite's own
+          # priority, HOGS_PER_CPU of them per vCPU, so every core is contended
+          # for the whole hunt (none in the idle variant). `yes` is on every
+          # runner image, where stress-ng would need installing first. They are
+          # killed however the step ends.
+          hogs=()
+          trap 'if [ "${#hogs[@]}" -gt 0 ]; then kill "${hogs[@]}" 2>/dev/null || true; fi' EXIT
+          for _ in $(seq 1 $(( $(nproc) * HOGS_PER_CPU ))); do
+            yes > /dev/null &
+            hogs+=("$!")
+          done
           for i in $(seq 1 "$RUNS"); do
             log="flake-logs/run-$i.log"
             echo "::group::Run $i of $RUNS"
@@ -178,7 +224,7 @@ jobs:
           # misleading; the full output of every red run is above, in that run's
           # log group.
           {
-            echo "## Flake hunt: $failed of $RUNS runs failed"
+            echo "## Flake hunt (${{ matrix.variant }}): $failed of $RUNS runs failed"
             echo
             if [ "$failed" -eq 0 ]; then
               echo "No failures."
@@ -205,5 +251,5 @@ jobs:
       - name: Report
         if: steps.hunt.outputs.failed != '0'
         run: |
-          echo "${{ steps.hunt.outputs.failed }} of $RUNS runs failed. See the job summary."
+          echo "${{ steps.hunt.outputs.failed }} of $RUNS ${{ matrix.variant }} runs failed. See the job summary."
           exit 1

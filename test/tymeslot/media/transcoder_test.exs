@@ -154,11 +154,12 @@ defmodule Tymeslot.Media.TranscoderTest do
       # Records its pid beside itself, then becomes a process that would
       # outlast the test by far. `$0` for the same reason as above.
       stub = Path.join(tmp_dir, "ffmpeg")
-      File.write!(stub, "#!/bin/sh\necho $$ > \"$0.pid\"\nexec /bin/sleep 5\n")
+      File.write!(stub, "#!/bin/sh\necho $$ > \"$0.pid\"\nexec /bin/sleep 60\n")
       File.chmod!(stub, 0o755)
 
-      # Long enough for the stub to have written its pid before it is killed.
-      variant = [codec: "libx264", max_height: 1080, format: "mp4", timeout: 1_000]
+      # Long enough for the stub to have forked and written its pid before it
+      # is killed, on a loaded machine too.
+      variant = [codec: "libx264", max_height: 1080, format: "mp4", timeout: 3_000]
 
       assert {:error, :timeout} =
                with_path(tmp_dir, fn -> Transcoder.transcode(source, output, variant) end)

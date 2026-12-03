@@ -164,7 +164,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompletedTest do
         })
 
       assert :ok = CheckoutSessionCompleted.handle(event)
-      assert_receive :paid, 1_000
+      assert_receive :paid
     end
 
     test "returns :ok when no booking_payment matches (event for foreign meeting)" do

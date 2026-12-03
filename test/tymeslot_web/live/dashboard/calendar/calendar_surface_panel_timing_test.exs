@@ -284,7 +284,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelTimingTest do
 
     lv |> element("#calendar-canvas") |> render_hook("calendar:undo", %{})
 
-    assert_receive {:written, ^uid, payload}, 1_000
+    assert_receive {:written, ^uid, payload}
     assert same?(payload.start_time, ~U[2026-10-14 09:00:00Z])
     assert same?(payload.end_time, ~U[2026-10-14 10:00:00Z])
   end

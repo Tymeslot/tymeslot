@@ -53,10 +53,13 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTimeoutTest do
         Process.sleep(:infinity)
       end)
 
-      Application.put_env(:tymeslot, :calendar_timeout_ms, 50)
+      # The stub never returns, so the deadline decides however long it is;
+      # it only has to outlast loading the meeting and reaching the stub, on
+      # a loaded machine too.
+      Application.put_env(:tymeslot, :calendar_timeout_ms, 1_000)
 
       try do
-        assert CalendarEventWorker.attempt_timeout_ms() == 50
+        assert CalendarEventWorker.attempt_timeout_ms() == 1_000
 
         assert {:snooze, _seconds} =
                  perform_job(CalendarEventWorker, %{
