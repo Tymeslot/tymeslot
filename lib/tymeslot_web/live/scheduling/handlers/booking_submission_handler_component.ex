@@ -207,20 +207,20 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   defp assign_booked_identity(socket, _meeting, DemoOrchestrator) do
     socket
     |> assign(:meeting_uid, nil)
-    |> assign(:seat_calendar_url, nil)
+    |> assign(:seat_token, nil)
   end
 
   defp assign_booked_identity(socket, meeting, _orchestrator) do
-    {meeting_uid, seat_calendar_url} =
+    {meeting_uid, seat_token} =
       case Meetings.booker_calendar(meeting) do
         {:meeting, uid} -> {uid, nil}
-        {:seat, url} -> {nil, url}
+        {:seat, token} -> {nil, token}
         :none -> {nil, nil}
       end
 
     socket
     |> assign(:meeting_uid, meeting_uid)
-    |> assign(:seat_calendar_url, seat_calendar_url)
+    |> assign(:seat_token, seat_token)
   end
 
   # Handles booking submission errors: updates the socket with the

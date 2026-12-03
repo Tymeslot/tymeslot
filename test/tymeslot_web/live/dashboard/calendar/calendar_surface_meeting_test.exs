@@ -118,6 +118,55 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingTest do
       refute has_element?(lv, ~s|#calendar-panel-meeting-locale option[value="nl"]|)
       refute has_element?(lv, "#calendar-panel-meeting-locale option[selected]")
     end
+
+    test "sent as one the page is not offered in, books nothing and the panel says why", %{
+      conn: conn,
+      integration: integration
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      open_meeting_draft(lv, integration)
+      tick_meeting(lv)
+      trace_surface(lv)
+
+      book_meeting(lv, %{"locale" => "nl"})
+
+      assert has_element?(
+               lv,
+               "#calendar-panel [role=status]",
+               "Your booking page is no longer offered in that language."
+             )
+
+      refute_receive {:trace, _pid, :receive,
+                      {:execute_create_ad_hoc_meeting, _request, _params}},
+                     100
+
+      assert Repo.aggregate(MeetingSchema, :count) == 0
+    end
+
+    test "chosen before the organiser stopped offering it, is refused", %{
+      conn: conn,
+      user: user,
+      integration: integration
+    } do
+      update_profile(user, translation_locales: ["nl"])
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      open_meeting_draft(lv, integration)
+      tick_meeting(lv)
+      trace_surface(lv)
+      update_profile(user, translation_locales: [])
+
+      book_meeting(lv, %{"locale" => "nl"})
+
+      assert has_element?(
+               lv,
+               "#calendar-panel [role=status]",
+               "Your booking page is no longer offered in that language."
+             )
+
+      refute_receive {:trace, _pid, :receive,
+                      {:execute_create_ad_hoc_meeting, _request, _params}},
+                     100
+    end
   end
 
   test "ticked, it asks for the guest's name, language and reminders in place of what a meeting cannot use",

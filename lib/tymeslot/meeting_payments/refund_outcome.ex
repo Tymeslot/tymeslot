@@ -81,9 +81,9 @@ defmodule Tymeslot.MeetingPayments.RefundOutcome do
   defp refused_key?(_error), do: false
 
   @doc """
-  What a failed read of the charge's refunds comes to. The read is made
-  because an earlier request may have refunded, so it never fails the
-  refund: that would free its share of the balance for a second refund.
+  What a failed read of the charge's refunds, or of the refund a replayed
+  request names, comes to. The read is made because an earlier request may
+  have refunded, so it never fails the refund: that would free its share of the balance for a second refund.
   One a later read can get past is retried, as is a refused API key, which
   configuration can fix; any other refusal (a Connect account that revoked
   access, say) is `{:unlistable, error}`, the refund left pending for a

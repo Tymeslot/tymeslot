@@ -266,3 +266,11 @@ msgstr "Wir haben einen Link an %{email} gesendet. Klicken Sie bis zum %{by_dead
 #, elixir-autogen, elixir-format
 msgid "Your place was released because the booking was not confirmed in time. Please book again."
 msgstr "Ihr Platz wurde freigegeben, weil die Buchung nicht rechtzeitig bestätigt wurde. Bitte buchen Sie erneut."
+
+#: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
+#: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
+#: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
+#: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
+#, elixir-autogen, elixir-format
+msgid "Add to Google Calendar"
+msgstr "Zu Google Calendar hinzufügen"

@@ -139,6 +139,7 @@ defmodule TymeslotWeb.Live.Themes.TalkJourneyTest do
     test "offers the free days as chips, and once a time is chosen names the day",
          %{conn: conn} do
       %{view: view} = open_talk(conn, "talk-day")
+      BookingDriver.load(view)
 
       assert has_element?(view, "#day-step [data-fact='date']")
 

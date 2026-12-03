@@ -47,11 +47,11 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugTest do
       assert csp =~ "base-uri 'self'"
       assert csp =~ "form-action 'self'"
 
-      # Invitation social sign-in and Connect onboarding post to controllers
-      # that redirect to the provider or connect.stripe.com; Chrome enforces
-      # form-action on the redirect.
+      # Stripe's hosts answer form posts by redirect, and Chrome enforces
+      # form-action on the redirect. No sign-in provider is listed: the
+      # invitation flow leaves for one by a refresh.
       assert csp =~
-               "form-action 'self' https://accounts.google.com https://github.com https://billing.stripe.com https://checkout.stripe.com https://connect.stripe.com"
+               "form-action 'self' https://billing.stripe.com https://checkout.stripe.com https://connect.stripe.com"
     end
 
     test "fonts and stylesheets load only from this instance", %{conn: conn} do

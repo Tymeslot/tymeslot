@@ -20,6 +20,7 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
   alias Tymeslot.Emails.Templates.SeatUpdateForOrganizer
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Notifications.ContentBuilder
+  alias TymeslotWeb.Endpoint
 
   setup do
     organizer = insert(:user, locale: "uk", name: "Host")
@@ -75,6 +76,19 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
       assert details.uid == participant.id
       assert details.ical_sequence == 0
     end
+
+    test "links to the participant's own calendar entry, never the slot's", %{
+      meeting: meeting,
+      participant: participant,
+      seat: seat
+    } do
+      details = AppointmentBuilder.from_meeting(meeting, seat, nil)
+      seat_entry = "#{Endpoint.url()}/seat/#{participant.management_token}"
+
+      assert details.calendar_ics_url == seat_entry <> "/calendar.ics"
+      assert details.google_calendar_url == seat_entry <> "/google-calendar"
+      refute inspect(Map.take(details, [:calendar_ics_url, :google_calendar_url])) =~ meeting.uid
+    end
   end
 
   describe "the organiser's view of one seat" do
@@ -93,6 +107,8 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
       assert details.capacity == 4
       assert details.cancel_url == nil
       assert details.reschedule_url == nil
+      assert details.calendar_ics_url == nil
+      assert details.google_calendar_url == nil
       assert details.dashboard_url =~ "/dashboard/meetings"
       refute inspect(details) =~ participant.management_token
     end

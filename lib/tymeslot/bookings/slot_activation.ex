@@ -20,13 +20,21 @@ defmodule Tymeslot.Bookings.SlotActivation do
   the first-seat effects.
 
   A held slot is not always new. One held again when its last confirmed seat
-  left beside held seats (`Tymeslot.Bookings.SeatRelease`) keeps the
-  `email_verified_at` of its first life, and its organiser was told the
-  meeting had been cancelled. The seat bringing it back owes them more than
+  left beside held seats (`Tymeslot.Bookings.SeatRelease`) carries
+  `email_verified_at`, kept from its first life or set as it was held
+  again, and its organiser was told the meeting had been cancelled. The seat bringing it back owes them more than
   the plain "a spot was booked": an email that the meeting goes ahead after
   all, which takes the place of the organiser's part of the seat's own
   confirmation. A slot held from the start has no `email_verified_at`, so
   its first seat is announced as booked, as any other.
+
+  Such a slot can also come back by way of payment. When its last held seat
+  lapses while seats are held for bookers still paying, it awaits payment
+  again (`Tymeslot.Meetings.EmailVerification`), still carrying
+  `email_verified_at`, and the seat that confirms it there
+  (`Tymeslot.Meetings.SeatWrites`, reporting `created_meeting?: true`) owes
+  the organiser the same email. A slot the seat created, or one only holds
+  ever took, carries none.
   """
 
   alias Tymeslot.Bookings.SeatEffects
@@ -75,14 +83,28 @@ defmodule Tymeslot.Bookings.SlotActivation do
     with {:ok, confirmed} <-
            MeetingTransitionQueries.transition_from_awaiting_verification(slot.id, changes),
          :ok <- announce_revival(slot, confirmed, participant, opts) do
-      schedule_seat_effects(confirmed, participant, true, opts)
+      schedule_effects(confirmed, participant, true, opts)
     end
   end
 
   defp activate_locked(slot, participant, opts),
-    do: schedule_seat_effects(slot, participant, false, opts)
+    do: schedule_effects(slot, participant, false, opts)
 
-  # See the module doc. The seat is marked as told to the organiser in this
+  @doc """
+  Tells the organiser that `slot`, which `participant`'s seat has just
+  confirmed from `:awaiting_payment` or created, goes ahead after all when
+  they were told it was cancelled (it carries `email_verified_at`; see the
+  module doc), inside the caller's transaction. `:ok` for any other slot.
+
+  `opts` are as for `schedule_seat_effects/4`: with `emails: false` the
+  seat sends no confirmation, so it is not marked as told.
+  """
+  @spec announce_revival(Meeting.t(), Participant.t(), keyword()) :: :ok | {:error, term()}
+  def announce_revival(%Meeting{} = slot, %Participant{} = participant, opts),
+    do: announce_revival(slot, slot, participant, opts)
+
+  # See the module doc; `told` is the slot as it stood before the seat
+  # counted. The seat is marked as told to the organiser in this
   # transaction, with the revival email scheduled, so that its confirmation
   # job, run now or once the video room exists, sends the organiser nothing
   # beside it. A seat sending no confirmation (a move, a series' seat) is
@@ -90,7 +112,7 @@ defmodule Tymeslot.Bookings.SlotActivation do
   defp announce_revival(%Meeting{email_verified_at: nil}, _confirmed, _participant, _opts),
     do: :ok
 
-  defp announce_revival(_held, confirmed, participant, opts) do
+  defp announce_revival(_told, confirmed, participant, opts) do
     with {:ok, _scheduled} <- Seats.slot_revived(confirmed, participant) do
       if Keyword.get(opts, :emails, true),
         do: ParticipantQueries.mark_organizer_notified(participant),
@@ -112,10 +134,22 @@ defmodule Tymeslot.Bookings.SlotActivation do
   of a booking series, which is announced whole
   (`Tymeslot.BookingSeries.Automation`). A slot such a seat brings to life
   still gets its reminders and video room, the room holding nothing back.
+
+  A first seat (`first_seat?`) on a slot it confirmed from
+  `:awaiting_payment` announces the slot's revival too
+  (`announce_revival/3`).
   """
   @spec schedule_seat_effects(Meeting.t(), Participant.t(), boolean(), keyword()) ::
           {:ok, Events.pending()} | {:error, term()}
-  def schedule_seat_effects(meeting, participant, first_seat?, opts) do
+  def schedule_seat_effects(meeting, participant, true, opts) do
+    with :ok <- announce_revival(meeting, participant, opts),
+         do: schedule_effects(meeting, participant, true, opts)
+  end
+
+  def schedule_seat_effects(meeting, participant, false, opts),
+    do: schedule_effects(meeting, participant, false, opts)
+
+  defp schedule_effects(meeting, participant, first_seat?, opts) do
     emails? = Keyword.get(opts, :emails, true)
 
     with {:ok, _job} <- SeatEffects.schedule_calendar_job(meeting, first_seat?),

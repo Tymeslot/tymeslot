@@ -175,11 +175,19 @@ defmodule Tymeslot.Meetings.Recipient do
 
   @doc """
   The public URL of a seat's own calendar file
-  (`Tymeslot.Meetings.seat_calendar_export/1`), beside the seat-management
+  (`Tymeslot.Meetings.seat_calendar_export/2`), beside the seat-management
   links its participant's emails carry.
   """
   @spec seat_calendar_url(String.t()) :: String.t()
   def seat_calendar_url(token) when is_binary(token), do: seat_url(token, "calendar.ics")
+
+  @doc """
+  The public URL that opens a seat's own calendar entry in Google Calendar,
+  the `:google` export of `Tymeslot.Meetings.seat_calendar_export/2`.
+  """
+  @spec seat_google_calendar_url(String.t()) :: String.t()
+  def seat_google_calendar_url(token) when is_binary(token),
+    do: seat_url(token, "google-calendar")
 
   # The public seat-management links carried by a participant's own emails.
   defp seat_urls(token) when is_binary(token) do

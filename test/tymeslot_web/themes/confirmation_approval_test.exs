@@ -128,14 +128,10 @@ defmodule TymeslotWeb.Themes.ConfirmationApprovalTest do
   describe "the \"Add to calendar\" link" do
     for {theme, render} <- [quill: :render_quill, rhythm: :render_rhythm] do
       test "#{theme}: points at the seat's own file for a group booking" do
-        seat_url = "https://tymeslot.example/seat/tok/calendar.ics"
-
         html =
-          unquote(render)(
-            Map.merge(confirmed_assigns(), %{meeting_uid: nil, seat_calendar_url: seat_url})
-          )
+          unquote(render)(Map.merge(confirmed_assigns(), %{meeting_uid: nil, seat_token: "tok"}))
 
-        assert calendar_href(html) == seat_url
+        assert calendar_href(html) == "/seat/tok/calendar.ics"
       end
 
       test "#{theme}: points at the meeting's file for a solo booking" do
@@ -150,6 +146,48 @@ defmodule TymeslotWeb.Themes.ConfirmationApprovalTest do
         refute html =~ ~s(data-testid="add-to-calendar")
       end
     end
+  end
+
+  # `PathHandlers.google_calendar_path/1` decides: the same entry as the
+  # file's link, opened in a new tab, and none for a held request, which
+  # Google's form cannot mark as tentative.
+  describe "the \"Add to Google Calendar\" link" do
+    for {theme, render} <- [quill: :render_quill, rhythm: :render_rhythm] do
+      test "#{theme}: opens the meeting's entry in a new tab for a solo booking" do
+        [link] = google_link(unquote(render)(confirmed_assigns()))
+
+        assert Floki.attribute(link, "href") == ["/hostuser/meeting/abc123/google-calendar"]
+        assert Floki.attribute(link, "target") == ["_blank"]
+        assert Floki.attribute(link, "rel") == ["noopener noreferrer"]
+      end
+
+      test "#{theme}: opens the seat's own entry for a group booking" do
+        html =
+          unquote(render)(Map.merge(confirmed_assigns(), %{meeting_uid: nil, seat_token: "tok"}))
+
+        assert [link] = google_link(html)
+        assert Floki.attribute(link, "href") == ["/seat/tok/google-calendar"]
+      end
+
+      test "#{theme}: is left out for a held request, which still offers the tentative file" do
+        html = unquote(render)(held_assigns())
+
+        assert google_link(html) == []
+        assert calendar_href(html) == "/hostuser/meeting/abc123/calendar.ics"
+      end
+
+      test "#{theme}: is left out when nothing was booked" do
+        html = unquote(render)(Map.put(confirmed_assigns(), :meeting_uid, nil))
+
+        assert google_link(html) == []
+      end
+    end
+  end
+
+  defp google_link(html) do
+    html
+    |> Floki.parse_fragment!()
+    |> Floki.find("[data-testid='add-to-google-calendar']")
   end
 
   defp calendar_href(html) do
@@ -184,7 +222,7 @@ defmodule TymeslotWeb.Themes.ConfirmationApprovalTest do
       organizer_profile: build(:profile, full_name: "Jane Organizer"),
       meeting_type: build(:meeting_type, requires_approval: false),
       meeting_uid: "abc123",
-      seat_calendar_url: nil,
+      seat_token: nil,
       custom_fields_snapshot: [],
       custom_field_answers: %{},
       is_rescheduling: false

@@ -259,6 +259,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeeting do
         "Add a title. A meeting without a main participant is known by its title."
       )
 
+  # A language the organiser stopped offering while the panel was open.
+  def refusal_message(:locale, :invalid),
+    do:
+      dgettext(
+        "dashboard_calendar_events",
+        "Your booking page is no longer offered in that language. Please choose another one."
+      )
+
   def refusal_message(:location, :invalid),
     do:
       dgettext(
@@ -291,7 +299,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeeting do
   # neither a saved location nor a place typed in, say); they come from
   # forged input.
   def refusal_message(field, reason)
-      when field in [:guests, :guest_name, :note, :locale, :all_day, :location],
+      when field in [:guests, :guest_name, :note, :all_day, :location],
       do: Creation.refusal_message(:params, reason)
 
   def refusal_message(field, reason), do: Creation.refusal_message(field, reason)

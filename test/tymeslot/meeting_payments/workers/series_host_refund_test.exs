@@ -22,6 +22,7 @@ defmodule Tymeslot.MeetingPayments.Workers.SeriesHostRefundTest do
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.MeetingPayments.Workers.SeriesHostRefund
   alias Tymeslot.Repo
+  alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.Workers.SendSeriesRefundFailed
@@ -82,6 +83,17 @@ defmodule Tymeslot.MeetingPayments.Workers.SeriesHostRefundTest do
     assert DateTime.compare(refund.legacy_since, job.inserted_at) == :eq
 
     StripeStub.expect(:create_refund, StripeStubResponses.refund("re_SERIES_OLD"))
+
+    # A replayed key's answer is read again for the refund's state now.
+    StripeStub.expect(
+      :retrieve_refund,
+      StripeFixtures.object("refund_with_charge", %{
+        "id" => "re_SERIES_OLD",
+        "amount" => 3000,
+        "charge" => %{"amount_refunded" => 3000}
+      })
+    )
+
     assert :ok = perform_job(ExecuteRefund, %{refund_id: refund.id})
 
     assert [%{form: %{"amount" => "3000"}, headers: headers}] =

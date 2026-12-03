@@ -92,3 +92,8 @@ msgstr "Ваш пароль встановлено. Увійдіть, щоб п�
 #, elixir-autogen, elixir-format
 msgid "You have been invited to Tymeslot with this email address. Open the invitation link we emailed you to choose how you will sign in. If the link has expired, ask your administrator to send a new one."
 msgstr "На цю адресу електронної пошти надіслано запрошення до Tymeslot. Відкрийте посилання із запрошенням, яке ми надіслали вам електронною поштою, і виберіть спосіб входу. Якщо термін дії посилання минув, попросіть адміністратора надіслати нове."
+
+#: lib/tymeslot_web/controllers/invitation_html.ex
+#, elixir-autogen, elixir-format
+msgid "Continue to sign in"
+msgstr "Продовжити вхід"

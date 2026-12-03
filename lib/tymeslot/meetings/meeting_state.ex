@@ -462,9 +462,9 @@ defmodule Tymeslot.Meetings.MeetingState do
   hidden while it is held. That is nearly always also the first rule below,
   but not for a group slot held again once its last confirmed seat left
   beside seats still awaiting verification
-  (`Tymeslot.Bookings.SeatRelease`): it keeps the `email_verified_at` of its
-  first life, so that should it end held it stays in the organiser's history
-  as the meeting they knew of.
+  (`Tymeslot.Bookings.SeatRelease`): it carries `email_verified_at`, kept
+  from its first life or set as it was held again, so that should it end
+  held it stays in the organiser's history as the meeting they knew of.
 
   Two kinds of booking never reach the organiser, because neither became a
   booking anyone agreed to:

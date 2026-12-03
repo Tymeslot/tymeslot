@@ -118,7 +118,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   test "an expired invitation is refused at the callback", %{invitee: invitee, path: path} do
     stub_sso(%{"sub" => "sub-late", "email" => "late@example.com", "email_verified" => true})
     start = post(build_conn(), path <> "/oauth")
-    %{"state" => state} = start |> redirected_to(302) |> authorise_params()
+    %{"state" => state} = start |> provider_url() |> authorise_params()
 
     eight_days_ago = DateTime.add(DateTime.utc_now(:second), -8, :day)
 
@@ -145,7 +145,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
     # The flow starts while the invitation is still live: the raw token now
     # waits in the session for the callback.
     start = post(build_conn(), path <> "/github")
-    %{"state" => state} = start |> redirected_to(302) |> authorise_params()
+    %{"state" => state} = start |> provider_url() |> authorise_params()
 
     {:ok, _revoked} = Invitations.revoke(insert(:user, is_admin: true), invitee.id)
 
@@ -172,7 +172,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
     ])
 
     abandoned = post(build_conn(), path <> "/github")
-    assert redirected_to(abandoned, 302) =~ "github.com"
+    assert provider_url(abandoned) =~ "https://github.com/"
 
     conn = abandoned |> recycle() |> sign_in("github")
 
@@ -208,7 +208,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
 
     conn = %{build_conn() | remote_ip: {10, 77, 0, 4}}
     start = post(conn, path <> "/github")
-    %{"state" => state} = start |> redirected_to(302) |> authorise_params()
+    %{"state" => state} = start |> provider_url() |> authorise_params()
 
     exhaust_limit!(:invitation_accept, "10.77.0.4")
 
@@ -248,11 +248,43 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
     assert Flash.get(conn.assigns.flash, :error) =~ "not available"
   end
 
-  # Follows the invitation page's provider button through the provider's
-  # authorise redirect and back to its callback.
+  test "every provider is reached by a refresh, never a redirect form-action would check", %{
+    path: path
+  } do
+    for {provider, authorise_prefix} <- [
+          {"github", "https://github.com/login/oauth/authorize?"},
+          {"google", "https://accounts.google.com/o/oauth2/v2/auth?"},
+          {"oauth", "https://sso.example.com/authorize?"}
+        ] do
+      start = post(build_conn(), path <> "/" <> provider)
+
+      assert get_resp_header(start, "location") == [], provider
+      assert String.starts_with?(provider_url(start), authorise_prefix), provider
+    end
+  end
+
+  # The page the provider button's post answers with: a refresh to the
+  # provider's authorise URL, and a link to it for a browser that ignores the
+  # refresh. Returns the URL.
+  defp provider_url(start) do
+    page = html_response(start, 200)
+    assert ["0;url=" <> url] = get_resp_header(start, "refresh")
+
+    link =
+      page
+      |> LazyHTML.from_document()
+      |> LazyHTML.query(~s|[data-testid="invitation-continue-to-provider"]|)
+      |> LazyHTML.attribute("href")
+
+    assert link == [url]
+    url
+  end
+
+  # Follows the invitation page's provider button through the page that
+  # passes the invitee to the provider, and back to its callback.
   defp accept_with(conn, path, provider) do
     start = post(conn, path <> "/" <> provider)
-    %{"state" => state} = start |> redirected_to(302) |> authorise_params()
+    %{"state" => state} = start |> provider_url() |> authorise_params()
 
     start
     |> recycle()

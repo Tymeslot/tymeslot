@@ -8,12 +8,16 @@ defmodule Tymeslot.CalendarGrid.MeetingParamsTest do
   meeting spends.
   """
 
-  use ExUnit.Case, async: true
+  # The language is checked against the organiser's profile, so this needs
+  # the database.
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :meetings
-  @moduletag :unit
 
+  import Tymeslot.Factory, only: [insert: 1, insert: 2]
+
+  alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.CreateParams
   alias Tymeslot.CalendarGrid.MeetingParams
   alias Tymeslot.Meetings.Guests
@@ -173,6 +177,31 @@ defmodule Tymeslot.CalendarGrid.MeetingParamsTest do
 
     assert {:ok, %{attendee_locale: nil}} =
              MeetingParams.build(create(), %{@fields | "locale" => ""}, 42)
+  end
+
+  test "a language the organiser's booking page is not offered in is refused" do
+    profile = insert(:profile, offer_all_locales: false, content_locale: "de")
+    fields = %{@fields | "locale" => "fr"}
+
+    assert MeetingParams.build(create(), fields, profile.user_id) == {:error, :locale, :invalid}
+
+    assert {:ok, %{attendee_locale: "de"}} =
+             MeetingParams.build(create(), %{fields | "locale" => "de"}, profile.user_id)
+
+    assert {:ok, %{attendee_locale: nil}} =
+             MeetingParams.build(create(), %{fields | "locale" => ""}, profile.user_id)
+  end
+
+  test "a booking-only language is refused until the organiser adds it" do
+    profile = insert(:profile)
+    fields = %{@fields | "locale" => "nl"}
+
+    assert MeetingParams.build(create(), fields, profile.user_id) == {:error, :locale, :invalid}
+
+    Repo.update!(Changeset.change(profile, translation_locales: ["nl"]))
+
+    assert {:ok, %{attendee_locale: "nl"}} =
+             MeetingParams.build(create(), fields, profile.user_id)
   end
 
   test "any lead time a meeting type could have is taken, string keys and all" do
