@@ -61,7 +61,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceWritesTest do
       # surface's removal: the guardian's queue is adopted and its changes
       # reloaded.
       update_surface(lv, calendar_left: 1)
-      assert_push_event(lv, "calendar:events", %{}, 500)
+      assert_push_event(lv, "calendar:events", %{})
 
       # Updated again with the same count: adopted already.
       update_surface(lv, calendar_left: 1)
@@ -124,7 +124,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceWritesTest do
       )
 
       render(lv)
-      assert_push_event(lv, "calendar:events", %{reset: true}, 500)
+      assert_push_event(lv, "calendar:events", %{reset: true})
     end
   end
 

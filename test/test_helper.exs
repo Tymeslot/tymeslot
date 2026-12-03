@@ -33,15 +33,18 @@ Tymeslot.Test.SuiteConfig.setup_log_capture()
 
 ExUnit.start()
 
-# A bare `assert_receive` waits ExUnit's default 100 ms, too little on a loaded
-# machine for a message from another process; a passing assertion returns as
-# soon as its message arrives, so a longer bound costs nothing. Absence checks
-# (`refute_receive`) keep their own short default.
+# The bound for a bare `assert_receive` and for `render_async/1`, which reads
+# it. ExUnit's 100 ms default is far too little for a message from another
+# process on a loaded machine: the gate runs one scheduler per partition on a
+# CPU quota it can oversubscribe, so a whole node can stall for 100 ms at a
+# time. A passing assertion returns as soon as its message arrives, so a long
+# bound costs nothing. Absence checks (`refute_receive`) keep their own short
+# default.
 base_config = [
   capture_log: true,
   exclude: Tymeslot.Test.SuiteConfig.default_exclude_tags(),
   formatters: Tymeslot.Test.SuiteConfig.formatters(),
-  assert_receive_timeout: 1_000
+  assert_receive_timeout: 5_000
 ]
 
 exunit_config =

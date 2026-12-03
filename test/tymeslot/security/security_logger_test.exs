@@ -452,7 +452,7 @@ defmodule Tymeslot.Security.SecurityLoggerTest do
         })
       end)
 
-      assert_receive {:webhook_body, payload}, 1000
+      assert_receive {:webhook_body, payload}
       assert payload["lockout_type"] == "account_throttled"
       assert payload["email_masked"] == "a***@example.com"
       refute Jason.encode!(payload) =~ "alice@example.com"
@@ -470,7 +470,7 @@ defmodule Tymeslot.Security.SecurityLoggerTest do
         SecurityLogger.log_rate_limit_violation("dave@example.com", "signup", %{})
       end)
 
-      assert_receive {:webhook_body, payload}, 1000
+      assert_receive {:webhook_body, payload}
       assert payload["limit_type"] == "signup"
     end
 
@@ -486,7 +486,7 @@ defmodule Tymeslot.Security.SecurityLoggerTest do
         SecurityLogger.log_social_auth_event("github", false, %{ip_address: "203.0.113.5"})
       end)
 
-      assert_receive {:webhook_body, payload}, 1000
+      assert_receive {:webhook_body, payload}
       assert payload["provider"] == "github"
     end
   end

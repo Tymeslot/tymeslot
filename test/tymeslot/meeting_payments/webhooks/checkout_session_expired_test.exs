@@ -155,7 +155,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpiredTest do
         })
 
       assert :ok = CheckoutSessionExpired.handle(event)
-      assert_receive :expired, 1_000
+      assert_receive :expired
     end
 
     # An organiser can cancel a booking still awaiting payment, and that
@@ -181,7 +181,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpiredTest do
         })
 
       assert :ok = CheckoutSessionExpired.handle(event)
-      assert_receive :expired, 1_000
+      assert_receive :expired
 
       assert Repo.reload!(bp).status == :failed
       assert {:ok, %{status: :cancelled}} = MeetingQueries.get_meeting(meeting.id)
@@ -210,7 +210,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpiredTest do
       assert :ok = CheckoutSessionExpired.handle(expired_event("evt_FAILED_HELD", object))
 
       assert {:ok, %{status: :expired}} = MeetingQueries.get_meeting(meeting.id)
-      assert_receive :expired, 1_000
+      assert_receive :expired
 
       reloaded = Repo.reload!(bp)
       assert reloaded.status == :failed

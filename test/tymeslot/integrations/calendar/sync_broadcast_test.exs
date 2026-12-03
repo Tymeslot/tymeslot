@@ -83,8 +83,8 @@ defmodule Tymeslot.Integrations.Calendar.SyncBroadcastTest do
 
       on_exit(fn -> if Process.alive?(short_pid), do: Process.exit(short_pid, :kill) end)
 
-      assert_receive {^ref, :alive_subscribed}, 1_000
-      assert_receive {^ref, :short_subscribed}, 1_000
+      assert_receive {^ref, :alive_subscribed}
+      assert_receive {^ref, :short_subscribed}
 
       # Fire immediately — the short-lived subscriber has exited and may
       # or may not still be in the Registry. The broadcaster must be
@@ -96,7 +96,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncBroadcastTest do
                      1_000
 
       assert received_user_id == user.id
-      assert_receive {:DOWN, ^short_ref, :process, ^short_pid, _}, 1_000
+      assert_receive {:DOWN, ^short_ref, :process, ^short_pid, _}
     end
 
     @tag capture_log: true
@@ -139,8 +139,8 @@ defmodule Tymeslot.Integrations.Calendar.SyncBroadcastTest do
 
       on_exit(fn -> if Process.alive?(alive_pid), do: Process.exit(alive_pid, :kill) end)
 
-      assert_receive {^ref, :crash_subscribed}, 1_000
-      assert_receive {^ref, :alive_subscribed}, 1_000
+      assert_receive {^ref, :crash_subscribed}
+      assert_receive {^ref, :alive_subscribed}
 
       assert :ok = SyncBroadcast.broadcast_sync_complete(user.id, 42)
 

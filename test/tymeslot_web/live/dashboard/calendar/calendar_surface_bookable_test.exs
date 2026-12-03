@@ -173,7 +173,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookableTest do
       Availability.changed(user.id)
       Availability.changed(user.id)
 
-      assert_push_event(lv, "calendar:bookable", %{on: false}, 1_000)
+      assert_push_event(lv, "calendar:bookable", %{on: false})
       refute_push_event(lv, "calendar:bookable", _payload, 500)
     end
 
@@ -218,7 +218,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookableTest do
       end)
 
       {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
-      assert_receive {:fetching, first}, 1_000
+      assert_receive {:fetching, first}
 
       lv
       |> form("#calendar-rail-bookable-form")
@@ -229,7 +229,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookableTest do
 
       # The first load's answer is never pushed: the next push is the fresh
       # load for the workshop, and nothing follows it.
-      assert_push_event(lv, "calendar:bookable", layer, 1_000)
+      assert_push_event(lv, "calendar:bookable", layer)
       assert %{meeting_type: %{name: "Workshop"}, error: false} = layer
       assert on_day?(layer, "2026-10-15")
       refute_push_event(lv, "calendar:bookable", _payload, 300)

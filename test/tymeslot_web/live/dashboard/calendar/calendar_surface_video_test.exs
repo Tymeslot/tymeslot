@@ -170,7 +170,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceVideoTest do
     open_panel(lv, id)
     lv |> element("#calendar-panel-video-add") |> render_click()
 
-    assert_eventually(fn ->
+    eventually(fn ->
       render(lv) =~ "The video provider did not return a meeting link"
     end)
 
@@ -284,7 +284,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceVideoTest do
     open_panel(lv, id)
     lv |> element("#calendar-panel-video-add") |> render_click()
 
-    assert_eventually(fn -> render(lv) =~ "The video provider did not return a meeting link" end)
+    eventually(fn -> render(lv) =~ "The video provider did not return a meeting link" end)
     assert has_element?(lv, "#calendar-panel-status", "The change was put back.")
   end
 
@@ -347,7 +347,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceVideoTest do
     |> form("#calendar-panel-video-form")
     |> render_change(%{"video_integration_id" => to_string(talk.id)})
 
-    assert_eventually(fn -> has_element?(lv, ~s|#calendar-panel-join[href="#{url}"]|) end)
+    eventually(fn -> has_element?(lv, ~s|#calendar-panel-join[href="#{url}"]|) end)
     assert has_element?(lv, "#calendar-panel-status", "Saved")
     refute has_element?(lv, "#calendar-panel-video", "Creating the video call")
   end
@@ -410,24 +410,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceVideoTest do
       refute_receive :room_requested, 300
       assert has_element?(lv, "#calendar-panel-status", "moving to another calendar")
       assert has_element?(lv, "#calendar-panel-video-field-1")
-    end
-  end
-
-  # Polls a condition the LiveView reaches once a background task answers,
-  # rendering between attempts; fails after about a second.
-  defp assert_eventually(fun, attempts \\ 20) do
-    cond do
-      fun.() ->
-        :ok
-
-      attempts == 0 ->
-        flunk("condition never held")
-
-      true ->
-        receive do
-        after
-          50 -> assert_eventually(fun, attempts - 1)
-        end
     end
   end
 end

@@ -64,7 +64,7 @@ defmodule Tymeslot.Workers.PollDeadlineRemindersTest do
                  "poll_id" => poll.id
                })
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert "unvoted@example.com" in recipients(email)
       # Their own link: voting is only possible through it.
       assert email.text_body =~ "/hostname/poll/#{poll.token}?p=#{unvoted.token}"
@@ -104,8 +104,8 @@ defmodule Tymeslot.Workers.PollDeadlineRemindersTest do
       assert :ok = EmailWorker.perform(job)
       assert :ok = EmailWorker.perform(job)
 
-      assert_receive {:email, first}, 1000
-      assert_receive {:email, second}, 1000
+      assert_receive {:email, first}
+      assert_receive {:email, second}
       refute_receive {:email, _duplicate}, 200
 
       assert Enum.sort(recipients(first) ++ recipients(second)) ==
@@ -138,7 +138,7 @@ defmodule Tymeslot.Workers.PollDeadlineRemindersTest do
                  "poll_id" => poll.id
                })
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
 
       expected =
         deadline

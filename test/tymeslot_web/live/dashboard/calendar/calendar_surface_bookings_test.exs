@@ -30,7 +30,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
 
-  @async_timeout 1_000
   # One at a time: the module runs `async: false`.
   @hold_handler :calendar_surface_bookings_hold_answer
 
@@ -158,7 +157,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
       html = lv |> element("#calendar-preview-accept") |> render_click()
       assert html =~ "Accepting…"
 
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert reload(meeting).status == :confirmed
       assert render(lv) =~ "Booking confirmed. The invitee has been told."
@@ -180,7 +179,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
       refute has_element?(lv, "#calendar-preview")
 
       lv |> form("#decline-request-form", %{"reason" => "Away that week"}) |> render_submit()
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       stored = reload(meeting)
       assert stored.status == :cancelled
@@ -213,7 +212,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
       {:ok, _declined} = Approval.decline(meeting, "Already handled")
 
       lv |> element("#calendar-preview-accept") |> render_click()
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert reload(meeting).status == :cancelled
       assert render(lv) =~ "That request had already been answered."
@@ -397,10 +396,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
       ref = hold_answer(meeting)
 
       lv |> element("#calendar-preview-accept") |> render_click()
-      assert_receive {:held, ^ref, task}, @async_timeout
+      assert_receive {:held, ^ref, task}
       hook(lv, "booking:accept", %{"id" => meeting.id})
       send(task, {:release, ref})
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       html = render(lv)
       assert html =~ "Booking confirmed. The invitee has been told."
@@ -414,10 +413,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
       ref = hold_answer(meeting)
 
       lv |> element("#calendar-preview-accept") |> render_click()
-      assert_receive {:held, ^ref, task}, @async_timeout
+      assert_receive {:held, ^ref, task}
       hook(lv, "booking:accept", %{"id" => String.upcase(meeting.id)})
       send(task, {:release, ref})
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       html = render(lv)
       assert html =~ "Booking confirmed. The invitee has been told."
@@ -431,11 +430,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
       ref = hold_answer(meeting)
 
       lv |> element("#calendar-preview-accept") |> render_click()
-      assert_receive {:held, ^ref, task}, @async_timeout
+      assert_receive {:held, ^ref, task}
       hook(lv, "booking:decline", %{"id" => meeting.id})
       refute has_element?(lv, "#calendar-decline-request")
       send(task, {:release, ref})
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       html = render(lv)
       assert html =~ "Booking confirmed. The invitee has been told."
@@ -453,10 +452,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
       ref = hold_answer(meeting)
 
       hook(lv, "booking:accept", %{"id" => meeting.id})
-      assert_receive {:held, ^ref, task}, @async_timeout
+      assert_receive {:held, ^ref, task}
       lv |> form("#decline-request-form", %{"reason" => "Away"}) |> render_submit()
       send(task, {:release, ref})
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert reload(meeting).status == :confirmed
       html = render(lv)
@@ -474,14 +473,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
       ref = hold_answer(first)
 
       hook(lv, "booking:accept", %{"id" => first.id})
-      assert_receive {:held, ^ref, task}, @async_timeout
+      assert_receive {:held, ^ref, task}
       hook(lv, "booking:decline", %{"id" => second.id})
 
       assert has_element?(lv, "#calendar-decline-request #decline-request-form", "Ben Ode")
       refute render(lv) =~ "Declining..."
 
       send(task, {:release, ref})
-      render_async(lv, @async_timeout)
+      render_async(lv)
     end
 
     test "one request's answer finishing leaves another's still in flight", %{
@@ -494,14 +493,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
       ref = hold_answer(first)
 
       hook(lv, "booking:accept", %{"id" => first.id})
-      assert_receive {:held, ^ref, task}, @async_timeout
+      assert_receive {:held, ^ref, task}
       hook(lv, "booking:accept", %{"id" => second.id})
       eventually(fn -> render(lv) =~ "Booking confirmed. The invitee has been told." end)
 
       # The first answer is still running, so its Accept stays refused.
       hook(lv, "booking:accept", %{"id" => first.id})
       send(task, {:release, ref})
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert reload(first).status == :confirmed
       assert reload(second).status == :confirmed
@@ -518,7 +517,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
       {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
 
       hook(lv, "booking:accept", %{"id" => theirs.id})
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert reload(theirs).status == :awaiting_approval
       assert render(lv) =~ "That request could not be found."
@@ -571,7 +570,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
       hook(lv, "booking:cancel", %{"id" => ["x"]})
       hook(lv, "booking:close", %{"modal" => "nope"})
       hook(lv, "booking:explode", %{})
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert Process.alive?(lv.pid)
       assert reload(meeting).status == :awaiting_approval
@@ -611,7 +610,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
           do: assert(:ok = RateLimiter.check(:dashboard_meeting_approval, user.id))
 
       lv |> form("#decline-request-form", %{"reason" => "Away"}) |> render_submit()
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert render(lv) =~ "reached the limit"
       assert reload(meeting).status == :awaiting_approval

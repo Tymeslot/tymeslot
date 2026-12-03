@@ -90,7 +90,7 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
 
   defp assert_released(%{meeting: meeting, profile: profile, date: date}) do
     assert {:ok, %{status: :expired}} = MeetingQueries.get_meeting(meeting.id)
-    assert_receive :expired, 1_000
+    assert_receive :expired
     assert bookable?(profile, date)
   end
 

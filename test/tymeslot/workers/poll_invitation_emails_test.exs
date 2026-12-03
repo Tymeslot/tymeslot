@@ -49,7 +49,7 @@ defmodule Tymeslot.Workers.PollInvitationEmailsTest do
                  "participant_id" => invitee.id
                })
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert email.to == [{"", "ada@example.com"}]
       assert email.subject =~ "Team sync"
       assert email.text_body =~ "/hostname/poll/#{poll.token}?p=#{invitee.token}"

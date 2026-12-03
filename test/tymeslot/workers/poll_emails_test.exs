@@ -265,7 +265,7 @@ defmodule Tymeslot.Workers.PollEmailsTest do
                  "participant_id" => participant.id
                })
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert email.to == [{"", "ada@example.com"}]
       assert email.subject =~ "Team sync"
       assert email.text_body =~ "/hostname/poll/#{poll.token}?p=#{participant.token}"
@@ -359,7 +359,7 @@ defmodule Tymeslot.Workers.PollEmailsTest do
                  "participant_id" => participant.id
                })
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert "ada@example.com" in recipients(email)
       assert email.text_body =~ "/hostname/poll/#{poll.token}?p=#{participant.token}"
       assert email.text_body =~ ": Yes"
@@ -382,7 +382,7 @@ defmodule Tymeslot.Workers.PollEmailsTest do
                  "variant" => "all_voted"
                })
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert user.email in recipients(email)
     end
 
@@ -416,7 +416,7 @@ defmodule Tymeslot.Workers.PollEmailsTest do
       assert :ok = EmailWorker.perform(job)
       assert :ok = EmailWorker.perform(job)
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert user.email in recipients(email)
       refute_receive {:email, _duplicate}, 200
     end
