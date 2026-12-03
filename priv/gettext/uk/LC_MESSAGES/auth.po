@@ -826,12 +826,12 @@ msgstr "Перевірено"
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verifying..."
-msgstr "Перевірка..."
+msgstr "Перевірка…"
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verifying... please wait."
-msgstr "Перевірка... зачекайте."
+msgstr "Перевірка… зачекайте."
 
 #: lib/tymeslot_web/controllers/auth/account_restore_html.ex
 #, elixir-autogen, elixir-format

@@ -134,7 +134,7 @@ msgstr "Saisissez votre nom et votre e-mail : nous vous enverrons un lien person
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Nothing there after a few minutes? Check your spam folder."
-msgstr "Rien reçu après quelques minutes ? Vérifiez votre dossier de spam."
+msgstr "Rien reçu après quelques minutes ? Vérifiez votre dossier des spams."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format

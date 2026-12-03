@@ -420,7 +420,7 @@ msgstr "Оплату не знайдено."
 #: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
 #, elixir-autogen, elixir-format
 msgid "Security verification failed. Please try again."
-msgstr "Помилка перевірки безпеки. Спробуйте ще раз."
+msgstr "Не вдалося пройти перевірку безпеки. Спробуйте ще раз."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
 #, elixir-autogen, elixir-format

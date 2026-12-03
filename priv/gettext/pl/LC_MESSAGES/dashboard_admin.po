@@ -687,7 +687,7 @@ msgstr "Przywróć domyślne"
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Which check protects the forms switched on below. ALTCHA runs a short proof-of-work in the visitor's browser and contacts no third party. reCAPTCHA needs RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY and loads Google's script."
-msgstr "Która weryfikacja chroni formularze włączone poniżej. ALTCHA wykonuje krótki dowód pracy w przeglądarce odwiedzającego i nie łączy się z nikim z zewnątrz. reCAPTCHA wymaga RECAPTCHA_SITE_KEY i RECAPTCHA_SECRET_KEY i wczytuje skrypt Google."
+msgstr "Która weryfikacja chroni formularze włączone poniżej. ALTCHA wykonuje w przeglądarce odwiedzającego krótkie zadanie typu proof-of-work i nie łączy się z nikim z zewnątrz. reCAPTCHA wymaga RECAPTCHA_SITE_KEY i RECAPTCHA_SECRET_KEY i wczytuje skrypt Google."
 
 #: lib/tymeslot_web/live/admin_live/components/settings.ex
 #, elixir-autogen, elixir-format

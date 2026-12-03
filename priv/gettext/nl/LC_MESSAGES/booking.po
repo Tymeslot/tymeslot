@@ -970,4 +970,4 @@ msgstr "Duur"
 #: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
 #, elixir-autogen, elixir-format
 msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
-msgstr "De beveiligingscontrole vereist een beveiligde verbinding (HTTPS), maar deze pagina is niet via zo'n verbinding geladen. Daarom kan het formulier niet worden verstuurd. Laat het de eigenaar van deze site weten."
+msgstr "De beveiligingscontrole vereist een beveiligde verbinding (HTTPS), maar deze pagina is niet via zo'n verbinding geladen. Daarom kan het formulier niet worden verstuurd. Laat het de beheerder van deze site weten."

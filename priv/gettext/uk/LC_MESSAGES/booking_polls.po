@@ -49,7 +49,7 @@ msgstr "Заплановано на %{time}"
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Security verification failed. Please try again."
-msgstr "Помилка перевірки безпеки. Спробуйте ще раз."
+msgstr "Не вдалося пройти перевірку безпеки. Спробуйте ще раз."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format

@@ -804,17 +804,17 @@ msgstr "Ich bin kein Roboter"
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verification expired. Try again."
-msgstr "Die Überprüfung ist abgelaufen. Bitte versuchen Sie es erneut."
+msgstr "Die Prüfung ist abgelaufen. Bitte versuchen Sie es erneut."
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verification failed. Try again later."
-msgstr "Die Überprüfung ist fehlgeschlagen. Bitte versuchen Sie es später erneut."
+msgstr "Die Prüfung ist fehlgeschlagen. Bitte versuchen Sie es später erneut."
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verification required!"
-msgstr "Überprüfung erforderlich!"
+msgstr "Prüfung erforderlich!"
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
@@ -824,12 +824,12 @@ msgstr "Verifiziert"
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verifying..."
-msgstr "Wird überprüft..."
+msgstr "Wird geprüft…"
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verifying... please wait."
-msgstr "Wird überprüft... bitte warten."
+msgstr "Wird geprüft… bitte warten."
 
 #: lib/tymeslot_web/controllers/auth/account_restore_html.ex
 #, elixir-autogen, elixir-format

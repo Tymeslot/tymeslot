@@ -230,7 +230,7 @@ msgstr "Não há mais horários nesta data"
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "This site is protected by reCAPTCHA and the Google %{privacy_link} and %{terms_link} apply."
-msgstr "Este site é protegido por reCAPTCHA, e a %{privacy_link} e os %{terms_link} do Google se aplicam."
+msgstr "Este site é protegido pelo reCAPTCHA, e a %{privacy_link} e os %{terms_link} do Google se aplicam."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/you_moment.ex
 #: lib/tymeslot_web/themes/quill/scheduling/components/booking_component.ex
@@ -238,7 +238,7 @@ msgstr "Este site é protegido por reCAPTCHA, e a %{privacy_link} e os %{terms_l
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verifying..."
-msgstr "Conferindo…"
+msgstr "Verificando…"
 
 #: lib/tymeslot_web/themes/shared/components/awaiting_payment.ex
 #, elixir-autogen, elixir-format
@@ -928,7 +928,7 @@ msgstr "Verificado"
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verifying... please wait."
-msgstr "Conferindo… aguarde."
+msgstr "Verificando… aguarde."
 
 #: lib/tymeslot_web/themes/shared/components/group_session.ex
 #, elixir-autogen, elixir-format

@@ -501,7 +501,7 @@ msgstr "Aceito os %{terms} e a %{privacy_policy}"
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "This site is protected by reCAPTCHA and the Google %{privacy_policy} and %{terms} apply."
-msgstr "Este site é protegido por reCAPTCHA, e a %{privacy_policy} e os %{terms} do Google se aplicam."
+msgstr "Este site é protegido pelo reCAPTCHA, e a %{privacy_policy} e os %{terms} do Google se aplicam."
 
 #: lib/tymeslot_web/controllers/auth/helpers/controller_helpers.ex
 #, elixir-autogen, elixir-format
@@ -824,12 +824,12 @@ msgstr "Verificado"
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verifying..."
-msgstr "Verificando..."
+msgstr "Verificando…"
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verifying... please wait."
-msgstr "Verificando... aguarde."
+msgstr "Verificando… aguarde."
 
 #: lib/tymeslot_web/controllers/auth/account_restore_html.ex
 #, elixir-autogen, elixir-format

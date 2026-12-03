@@ -606,17 +606,17 @@ msgstr "Захист від ботів у формах бронювання ув
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Bot protection on signup"
-msgstr "Захист від ботів при реєстрації"
+msgstr "Захист від ботів під час реєстрації"
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Bot protection on signup turned off."
-msgstr "Захист від ботів при реєстрації вимкнено."
+msgstr "Захист від ботів під час реєстрації вимкнено."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Bot protection on signup turned on."
-msgstr "Захист від ботів при реєстрації увімкнено."
+msgstr "Захист від ботів під час реєстрації увімкнено."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
