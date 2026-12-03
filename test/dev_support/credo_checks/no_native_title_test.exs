@@ -16,9 +16,21 @@ defmodule CredoChecks.NoNativeTitleTest do
 
   @moduletag :dev_support
 
+  # The two sweeps over the real tree read and parse every `.ex` and `.heex`
+  # file under lib/; doing that once for the module keeps the I/O and the
+  # parsing out of each test's own timeout, where the reads would queue behind
+  # every other test's file access.
   setup_all do
     Application.ensure_all_started(:credo)
-    :ok
+
+    %{
+      real_forwarding:
+        "lib/**/*.ex"
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> NoNativeTitle.forwarding_components(),
+      heex_sources: for(file <- Path.wildcard("lib/**/*.heex"), do: {file, File.read!(file)})
+    }
   end
 
   defp issues(template, filename \\ "lib/tymeslot_web/example.ex", preamble \\ "") do
@@ -163,10 +175,9 @@ defmodule CredoChecks.NoNativeTitleTest do
       refute MapSet.member?(forwarding, "card")
     end
 
-    test "the real components include the inputs and buttons, not the headings" do
-      forwarding =
-        NoNativeTitle.forwarding_components(Enum.map(Path.wildcard("lib/**/*.ex"), &File.read!/1))
-
+    test "the real components include the inputs and buttons, not the headings", %{
+      real_forwarding: forwarding
+    } do
       for name <- ~w(input select action_button icon_button loading_button icon pill) do
         assert MapSet.member?(forwarding, name), "expected #{name} to forward a title"
       end
@@ -178,14 +189,12 @@ defmodule CredoChecks.NoNativeTitleTest do
   end
 
   # Credo reads no `.heex` file, so the templates are checked here instead.
-  test "every .heex template under lib/ passes" do
-    files = Path.wildcard("lib/**/*.heex")
-    assert files != []
+  test "every .heex template under lib/ passes", %{heex_sources: heex_sources} do
+    assert heex_sources != []
 
     offenders =
-      Enum.flat_map(files, fn file ->
-        file
-        |> File.read!()
+      Enum.flat_map(heex_sources, fn {file, content} ->
+        content
         |> SourceFile.parse(file)
         |> NoNativeTitle.run([])
       end)
