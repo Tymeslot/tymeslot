@@ -26,7 +26,8 @@ defmodule Tymeslot.TestHelpers.Eventually do
 
     * `:timeout` - how long to keep trying, in milliseconds (default 5000)
     * `:interval` - pause between attempts, in milliseconds (default 50)
-    * `:message` - replaces the explanation in the failure message
+    * `:message` - explains what was being waited for; the failure message
+      gives it ahead of the last attempt's own failure
   """
 
   @default_timeout 5_000
@@ -95,9 +96,11 @@ defmodule Tymeslot.TestHelpers.Eventually do
     header =
       "eventually/2 gave up after #{now() - state.started}ms and #{state.attempts} attempts"
 
+    last = "Last failure:\n#{describe(failure)}"
+
     case state.message do
-      nil -> "#{header}\n\nLast failure:\n#{describe(failure)}"
-      custom -> "#{header}\n\n#{custom}"
+      nil -> "#{header}\n\n#{last}"
+      custom -> "#{header}\n\n#{custom}\n\n#{last}"
     end
   end
 
