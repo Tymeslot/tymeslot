@@ -48,6 +48,8 @@ defmodule Tymeslot.Precommit.Suite do
   Options: `:capture` runs a mix command (`Tymeslot.Precommit.Runner.capture/3`),
   `:failures_manifest` is the manifest `mix test --failed` reads, and
   `:cpu_sample` samples the CPU quota (`Tymeslot.Precommit.Throttle.sample/0`).
+  `diagnose/2` also reads `:rerun_switch`, the value of
+  `PRECOMMIT_RERUN_FAILED`.
   """
   @spec run([String.t()], atom(), Tymeslot.Precommit.CpuBudget.plan() | nil, keyword()) ::
           outcome()
@@ -91,7 +93,8 @@ defmodule Tymeslot.Precommit.Suite do
         env: outcome.env,
         manifest: Keyword.fetch!(opts, :failures_manifest),
         partition_base: System.get_env("MIX_TEST_PARTITION", ""),
-        erl_flags: Runner.erl_flags(System.schedulers_online())
+        erl_flags: Runner.erl_flags(System.schedulers_online()),
+        switch: Keyword.get(opts, :rerun_switch)
       )
 
     {outcome.notes ++ lines, output}

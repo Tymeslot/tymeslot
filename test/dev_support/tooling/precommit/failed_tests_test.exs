@@ -141,6 +141,17 @@ defmodule Tymeslot.Precommit.FailedTestsTest do
       refute env["MIX_TEST_FAILURES_MANIFEST"] == manifest
     end
 
+    test "is skipped when PRECOMMIT_RERUN_FAILED turns it off", %{
+      manifest: manifest,
+      failures: failures
+    } do
+      capture = fn _args, _env, _extra_env -> flunk("the rerun is switched off") end
+      opts = [{:switch, "0"} | rerun_opts(manifest, capture)]
+
+      assert FailedTests.rerun(failures, opts) ==
+               {["failed tests not rerun alone: PRECOMMIT_RERUN_FAILED=0"], ""}
+    end
+
     test "a rerun that never reached its tally is not read as tests failing",
          %{manifest: manifest, failures: failures} do
       capture = fn _args, _env, _extra_env ->

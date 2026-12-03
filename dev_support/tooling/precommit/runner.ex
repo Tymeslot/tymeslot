@@ -94,8 +94,10 @@ defmodule Tymeslot.Precommit.Runner do
   many schedulers each may use (see `Tymeslot.Precommit.CpuBudget`), or `nil` to
   run it whole. `Tymeslot.Precommit.Suite` runs it either way, and its notes
   (a CPU-throttled run, failed tests rerun alone) follow the summary without
-  changing the result. `:failures_manifest` and `:cpu_sample` replace the
-  manifest `mix test --failed` reads and the CPU-quota sampler, for tests.
+  changing the result. `:rerun_switch` is the value of
+  `PRECOMMIT_RERUN_FAILED`, which `mix precommit` reads; left out, the failed
+  tests are rerun. `:failures_manifest` and `:cpu_sample` replace the manifest
+  `mix test --failed` reads and the CPU-quota sampler, for tests.
   """
 
   alias Mix.Project
@@ -147,7 +149,8 @@ defmodule Tymeslot.Precommit.Runner do
       plan: Keyword.get(opts, :suite_plan, fn -> nil end),
       failures_manifest:
         Keyword.get_lazy(opts, :failures_manifest, &FailedTests.default_manifest/0),
-      cpu_sample: Keyword.get(opts, :cpu_sample, &Throttle.sample/0)
+      cpu_sample: Keyword.get(opts, :cpu_sample, &Throttle.sample/0),
+      rerun_switch: Keyword.get(opts, :rerun_switch)
     }
 
     {results, warnings, notes} = run_all(steps, fail_fast?, cmd_fun, suite)

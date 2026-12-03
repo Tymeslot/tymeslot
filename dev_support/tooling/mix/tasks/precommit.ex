@@ -92,6 +92,7 @@ defmodule Mix.Tasks.Precommit do
 
   alias Tymeslot.Precommit.Affected
   alias Tymeslot.Precommit.CpuBudget
+  alias Tymeslot.Precommit.FailedTests
   alias Tymeslot.Precommit.Guard
   alias Tymeslot.Precommit.PassRecord
   alias Tymeslot.Precommit.Runner
@@ -173,6 +174,7 @@ defmodule Mix.Tasks.Precommit do
         Timings.instrument(timings, steps,
           skipped: left_out ++ passed ++ narrowed.skipped,
           suite_plan: CpuBudget.planner(narrowed.suite),
+          rerun_switch: System.get_env(FailedTests.rerun_switch()),
           on_results: &PassRecord.save(record, steps, &1)
         )
       )
@@ -185,6 +187,7 @@ defmodule Mix.Tasks.Precommit do
         Timings.instrument(timings, selected,
           skipped: left_out,
           suite_plan: CpuBudget.planner(nil),
+          rerun_switch: System.get_env(FailedTests.rerun_switch()),
           on_results: &PassRecord.save(record, selected, &1)
         )
       )

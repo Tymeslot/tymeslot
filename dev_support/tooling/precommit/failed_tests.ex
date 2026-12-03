@@ -49,6 +49,10 @@ defmodule Tymeslot.Precommit.FailedTests do
   @spec default_manifest() :: Path.t()
   def default_manifest, do: Path.expand(@default_manifest)
 
+  @doc "The environment variable that turns the rerun off when set to `0`."
+  @spec rerun_switch() :: String.t()
+  def rerun_switch, do: @rerun_switch
+
   @doc "The environment variable that names a run's manifest."
   @spec manifest_env() :: String.t()
   def manifest_env, do: @manifest_env
@@ -90,11 +94,12 @@ defmodule Tymeslot.Precommit.FailedTests do
   @doc """
   Reruns `failures` alone and returns the summary's lines about them along with
   the rerun's output (empty when it did not run). `capture` runs a mix command
-  as `Tymeslot.Precommit.Runner.capture/3` does.
+  as `Tymeslot.Precommit.Runner.capture/3` does, and `switch` is the value of
+  `#{@rerun_switch}`, read by the caller.
   """
   @spec rerun(failures(), keyword()) :: {[String.t()], String.t()}
   def rerun(failures, opts) do
-    case skip_reason(failures, System.get_env(@rerun_switch)) do
+    case skip_reason(failures, Keyword.get(opts, :switch)) do
       nil -> run_alone(failures, opts)
       reason -> {["failed tests not rerun alone: #{reason}"], ""}
     end
