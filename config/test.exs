@@ -10,6 +10,14 @@ config :tymeslot, :verification_resend_tick_ms, :timer.hours(1)
 # Lets a test freeze the clock a mounted LiveView reads (see Tymeslot.Clock).
 config :tymeslot, :clock_follows_callers, true
 
+# A booking page refreshes on the first seat update in a quiet period and
+# coalesces the rest of the window into one trailing refresh. The window is
+# measured from before the first refresh's refetch, which a loaded machine
+# can stretch past the production half second, so a burst a test sends
+# straight after would be taken for a new quiet period. No test waits for
+# the trailing refresh itself.
+config :tymeslot, :seat_update_debounce_ms, :timer.minutes(1)
+
 # Reduce bcrypt cost for tests — default log_rounds (12) adds ~200-400ms per
 # password hash, which compounds across hundreds of factory user inserts.
 config :bcrypt_elixir, log_rounds: 4
