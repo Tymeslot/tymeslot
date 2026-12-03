@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingDeadlineTest do
 
   alias Ecto.Changeset
   alias Ecto.UUID
+  alias Tymeslot.Clock
   alias Tymeslot.Repo
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -38,7 +39,9 @@ defmodule TymeslotWeb.Themes.Core.PollVotingDeadlineTest do
     assert %{ref: ref, deadline: ^deadline} =
              :sys.get_state(view.pid).socket.assigns.deadline_timer
 
-    expected_ms = DateTime.diff(deadline, DateTime.utc_now(), :millisecond)
+    # The page arms its timer from the clock `seed_booking_account/3` froze, so
+    # the expectation is measured from the same clock.
+    expected_ms = DateTime.diff(deadline, Clock.utc_now(), :millisecond)
     assert_in_delta Process.read_timer(ref), expected_ms, 2_000
   end
 
