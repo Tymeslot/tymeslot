@@ -3,7 +3,7 @@
  * (calendar/render.js). The layout never draws a block under 20px, so the
  * layout is stubbed here to hand the renderer a short one.
  */
-import { afterEach, expect, test, vi } from "vitest";
+import { afterAll, afterEach, expect, test, vi } from "vitest";
 
 vi.mock("../../calendar/layout.js", async (importOriginal) => {
   const real = await importOriginal();
@@ -12,6 +12,10 @@ vi.mock("../../calendar/layout.js", async (importOriginal) => {
     layoutColumn: (segments, opts) => real.layoutColumn(segments, opts).map((item) => ({ ...item, height: 14 })),
   };
 });
+
+// Test files share a worker (isolate: false in vitest.config.js), and Vitest
+// keeps a file's module mocks for the files after it; drop this one when done.
+afterAll(() => vi.doUnmock("../../calendar/layout.js"));
 
 const { renderGrid } = await import("../../calendar/render.js");
 const { addDays, normaliseEvent, parseWall } = await import("../../calendar/time.js");
