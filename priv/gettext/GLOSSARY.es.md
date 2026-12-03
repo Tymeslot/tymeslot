@@ -205,6 +205,12 @@ comment, so the ambiguity is visible rather than silently resolved.
 | transactional email | **correo automático** |
 | approve (a booking request) | **aprobar** (never `aceptar`, which is the guest's own yes) |
 | reCAPTCHA score | **puntuación** **[DECIDED]**, as in Google's own Spanish reCAPTCHA documentation (`developers.google.com/recaptcha/docs/v3?hl=es-419`, «Interpreta la puntuación») |
+| bot check (the check an admin chooses for the forms: *Bot check*, *the bot check chosen above*, *choose another bot check*, *the optional bot check runs on your own server*) | **comprobación contra bots** **[DECIDED]** (`Comprobación contra bots`, `elige otra comprobación contra bots`, `la comprobación opcional contra bots`); a bare *check* in the same settings is **comprobación** (`Qué comprobación protege…`, `comprobación de reCAPTCHA`), so the `Off` option agrees with it: `Desactivada`. Never `comprobación antispam` for *bot check* (see *spam*) |
+| bot protection (the feature, turned on per form) | **protección contra bots** **[DECIDED]** (`Protección contra bots en el registro`, `Protección contra bots en los formularios de reserva activada` / `desactivada`) |
+| security verification / security check (the neutral wording visitors see when the bot check fails or cannot run) | **verificación de seguridad** for both **[DECIDED]** (`Falló la verificación de seguridad. Inténtalo de nuevo.`, `No se pudo completar la verificación de seguridad.`); visitors never read `bots` or `comprobación` here, which stay the admin's words. *failed* → `Falló…`, *could not be completed* → `No se pudo completar…`; keep the two apart |
+| spam | **spam**, only where the English says *spam* (`los formularios de reserva se protegen contra el spam`, *spam check* → `comprobación antispam`, `carpeta de spam`); never a stand-in for *bot check* or *bot protection* |
+| proof of work (how ALTCHA works) | **prueba de trabajo** (`una comprobación de prueba de trabajo (ALTCHA)`, `ALTCHA ejecuta una breve prueba de trabajo`) |
+| site owner (whoever runs the Tymeslot instance or the website the page sits on, as visitors are told) | **la persona responsable del sitio** **[DECIDED]** (`Avisa a la persona responsable del sitio.`); gender-neutral, unlike `propietario` or `dueño`. Never `anfitrión` or `organizador`: they run a meeting, not the site |
 | translation (noun; booking-page languages) | **traducción** (f., pl. **traducciones**); *%{language} translations* → **Traducciones: %{language}**, *Your %{language} translations* → **Tus traducciones (%{language})**: `%{language}` is filled with the language's own name, so it goes after a colon or in brackets, never after *al* or *en* |
 | translate | **traducir**; the participle agrees with *textos* (*%{translated}/%{total} traducidos*) |
 | original language (the language the host writes their texts in) | **idioma original**; *in %{language}* → **en el idioma original (%{language})**; the original text is **el original**, and the badge beside that language reads **original** |
@@ -311,7 +317,7 @@ Search→Buscar · Edit→Editar · Copy→Copiar.
 ## 3. DO NOT TRANSLATE: keep verbatim
 
 **Tymeslot** (no hyphenated compounds in Spanish: write `cuenta de Tymeslot`, not
-`Tymeslot-cuenta`), Stripe, Stripe Checkout, Stripe Connect, reCAPTCHA, Google,
+`Tymeslot-cuenta`), Stripe, Stripe Checkout, Stripe Connect, reCAPTCHA, ALTCHA, Google,
 **Google Calendar**, Google Meet, GitHub, Outlook, Microsoft Teams, Zoom, CalDAV, Nextcloud,
 Nextcloud Talk, iCloud, Fastmail, Zimbra, Radicale, mailbox.org, MiroTalk, Keycloak,
 Authentik, Lemonldap, JavaScript, OAuth, OIDC, SSO, Oban, UTM, Cloudron.

@@ -14,7 +14,7 @@ Scope: guest-facing text only, that is the public booking pages and the email gu
 
 ## Names kept as written
 
-Tymeslot, Google, Google Meet, Zoom, Microsoft Teams, Outlook, MiroTalk, Stripe, Stripe Checkout, reCAPTCHA, Privacy Badger, uBlock Origin. A brand never takes a Dutch article in a way that changes its form (*via Stripe*, *in Zoom*). Calendar apps take their Dutch product names: *Google Agenda*, *Apple Agenda*, *Outlook*. *Stripe dashboard* becomes *Stripe-dashboard* (hyphenated compound with a name).
+Tymeslot, Google, Google Meet, Zoom, Microsoft Teams, Outlook, MiroTalk, Stripe, Stripe Checkout, ALTCHA, reCAPTCHA, Privacy Badger, uBlock Origin. A brand never takes a Dutch article in a way that changes its form (*via Stripe*, *in Zoom*). Calendar apps take their Dutch product names: *Google Agenda*, *Apple Agenda*, *Outlook*. *Stripe dashboard* becomes *Stripe-dashboard* (hyphenated compound with a name).
 
 ## Placeholders
 
@@ -83,7 +83,11 @@ Tymeslot, Google, Google Meet, Zoom, Microsoft Teams, Outlook, MiroTalk, Stripe,
 | integration / provider | koppeling / aanbieder | *agendakoppeling*, *doelagenda*. |
 | time zone | tijdzone | *Tijden in %{timezone}*. |
 | booking page | boekingspagina | As in `embed.js`. |
-| verify / verification code | bevestigen / verificatiecode | *Bevestig je e-mailadres*. Security check (reCAPTCHA) → *beveiligingscontrole*. |
+| verify / verification code | bevestigen / verificatiecode | *Bevestig je e-mailadres*. For the check against bots, see *security verification* below. |
+| security verification, security check | beveiligingscontrole | One term for both *verification* and *check*, whichever bot check the site uses (ALTCHA, reCAPTCHA or another): *De beveiligingscontrole is mislukt. Probeer het opnieuw.* Keep it as neutral as the source; do not add *bot*, *robot* or a brand name. Not *beveiligingsverificatie*. |
+| verifying, verified, verification (inside the bot-check widget) | controleren, gecontroleerd, controle | Inside the widget, where *Ik ben geen robot* already gives the context, the bare short form: *Controleren...*, *Gecontroleerd*, *Controle mislukt*, *Controle verlopen*, *Controle vereist!* Not *verifiëren*, *geverifieerd*. |
+| bot check / bot protection | botcontrole / bescherming tegen bots | Not used in any guest-facing catalogue yet; use these if a source string names bots explicitly. |
+| site owner | beheerder van deze site | Whoever runs the Tymeslot instance or the website the page sits on: *Laat het de beheerder van deze site weten.* Not *eigenaar* (reads as the organiser whose page it is), never *organisator*. |
 | email, email address | e-mail, e-mailadres | Hyphenated. *mail* is fine in compounds (*bevestigingsmail*). |
 | in person / phone call | op locatie / telefoongesprek | |
 | Privacy Policy / Terms of Service | privacybeleid / servicevoorwaarden | Mind the articles: *het privacybeleid*, *de servicevoorwaarden*. |

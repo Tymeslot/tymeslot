@@ -176,6 +176,12 @@ Settled while translating; reuse rather than re-coining.
 | Missing (a text not translated yet) | **Manquant** as the status pill; in running text the verb **manquer** (*certains textes manquent*) |
 | Translated (status) | **Traduit** |
 | Review (the link to a language's review page) | **Vérifier** |
+| **bot check** (the check itself, as an admin chooses it: ALTCHA or reCAPTCHA) | **vérification anti-bots** **[SETTLED]** (*Vérification anti-bots*, *la vérification anti-bots choisie ci-dessus*, *choisissez une autre vérification anti-bots*, *la vérification anti-bots facultative s’exécute sur votre propre serveur*). Never *vérification anti-spam* (the English says *bot*, not *spam*) and never *anti-robots*: *bot* is the word the catalogue already uses for Slack and Telegram bots. A bare "check" in the same admin context stays **vérification** |
+| **bot protection** (the feature an admin switches on per form) | **protection anti-bots** **[SETTLED]** (*Protection anti-bots*, *Protection anti-bots pour l’inscription*, *Protection anti-bots pour les formulaires de réservation activée / désactivée*). Never *protection anti-robots* |
+| **security verification** / **security check** (the neutral wording visitors see in errors) | **vérification de sécurité** **[SETTLED]** for both English words (*La vérification de sécurité a échoué*, *La vérification de sécurité n’a pas pu être effectuée*): visitors are not told what kind of check it is, so never *anti-bots* or *anti-spam* here, and French gains nothing from splitting *verification* and *check* into two words |
+| **spam** | **spam** (m.), only where the English says *spam*: *protégés contre le spam*, *vérification anti-spam* (*spam check*), *finissent en spam*. Never a stand-in for the bot check. The mail folder is **dossier des spams** **[SETTLED]** (*vérifiez votre dossier des spams*) |
+| **proof of work** | **preuve de travail**; "a proof-of-work check" → *une vérification par preuve de travail* |
+| **site owner** (whoever runs the Tymeslot instance or the website the page is on, as visitors are told) | **responsable du site** **[SETTLED]** (*Veuillez prévenir le responsable du site*). Not *propriétaire du site* (the person running it need not own it) and never *organisateur*: it is not the host of a meeting |
 
 **Weekday abbreviations:** `Lun.` · `Mar.` · `Mer.` · `Jeu.` · `Ven.` · `Sam.` · `Dim.`
 **[SETTLED]**, with the full stop. French abbreviation by truncation takes a point, and
@@ -253,7 +259,7 @@ Analytics→Statistiques.
 
 ## 3. DO NOT TRANSLATE: keep verbatim
 
-**Tymeslot**, Stripe, Stripe Checkout, Stripe Connect, reCAPTCHA, Google,
+**Tymeslot**, Stripe, Stripe Checkout, Stripe Connect, reCAPTCHA, ALTCHA, Google,
 Google Meet, GitHub, Outlook, Microsoft Teams, Zoom, CalDAV, Nextcloud, iCloud, Fastmail,
 Zimbra, Radicale, mailbox.org, MiroTalk, Keycloak, Authentik, Lemonldap, JavaScript, OAuth,
 OIDC, SSO, Oban, UTM, Cloudron.

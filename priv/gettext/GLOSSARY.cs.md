@@ -146,6 +146,12 @@ Genitive singular and genitive plural are given wherever a translator will need 
 | Missing (a text not translated yet) | **Chybí** as the status pill; attributive **chybějící** (*Jen chybějící nebo neaktuální*) |
 | Translated (status) | **Přeloženo** (impersonal neuter, safe for any text) |
 | Review (the link to a language's review page) | **Zkontrolovat** |
+| bot check (the check itself, as an admin chooses it: ALTCHA, reCAPTCHA or none) | **kontrola proti botům** **[DECIDED]** (f., gen. kontroly proti botům): *Bot check* → **Kontrola proti botům**, *the bot check chosen above* → **výše zvolená kontrola proti botům**, *choose another bot check* → **zvolte jinou kontrolu proti botům**, *the optional bot check runs on your own server* → **volitelná kontrola proti botům běží na vašem serveru**. Admin settings and marketing copy only; never *ochrana* here (that is the feature below), never *captcha* |
+| bot protection (the feature, switched on or off per form) | **ochrana proti botům** **[DECIDED]** (f.): *Bot protection* → **Ochrana proti botům**, *on signup* → **při registraci**, *on booking forms* → **u rezervačních formulářů**; *turned on / off* → **zapnuta / vypnuta**, agreeing with *ochrana*. The feature runs a bot check; keep the two nouns apart |
+| security verification / security check (the neutral wording visitors see in errors) | **bezpečnostní ověření** **[DECIDED]** (n.) for both English wordings: *Security verification failed.* → **Bezpečnostní ověření se nezdařilo.**, *The security check could not be completed* → **Bezpečnostní ověření se nepodařilo dokončit.** Visitor-facing text never mentions bots and never uses *kontrola proti botům* |
+| spam | **spam** (m.i., gen. spamu), only where the English says spam: *protected against spam* → **chrání před spamem**, *spam check* → **kontrola proti spamu**, *spam folder* → **složka se spamem**. Never a synonym for *kontrola proti botům* |
+| proof of work (how ALTCHA works) | **proof-of-work** **[DECIDED]**, verbatim and attributive with *typu*: *a proof-of-work check* → **kontrola typu proof-of-work**, *runs a short proof-of-work* → **provede krátký výpočet typu proof-of-work**. Never a standalone noun (*krátký proof-of-work*), never *důkaz prací* |
+| site owner (as visitors are told: whoever runs the Tymeslot instance or the website the page sits on) | **provozovatel webu** **[DECIDED]** (m.a., gen. provozovatele webu): *Please let the site owner know.* → **Informujte prosím provozovatele webu.** Never *hostitel* (the host of a meeting), never *majitel* or *vlastník*; matches *provozovatel serveru* and *provozovatel této služby Tymeslot* |
 
 ### Booking series
 
@@ -280,7 +286,7 @@ Ecto field errors are lowercase fragments appended to a field label of arbitrary
 
 ## 5. DO NOT TRANSLATE: keep verbatim
 
-**Tymeslot**, Stripe, Stripe Checkout, Stripe Connect, reCAPTCHA, Google, **Google Calendar**, Google Meet, GitHub, Outlook, Microsoft Teams, Zoom, CalDAV, Nextcloud, iCloud, Fastmail, Zimbra, Radicale, mailbox.org, MiroTalk, Keycloak, Authentik, Lemonldap, JavaScript, OAuth, OIDC, SSO, Oban, UTM, Cloudron.
+**Tymeslot**, Stripe, Stripe Checkout, Stripe Connect, reCAPTCHA, ALTCHA (uninflected: *Obtížnost ALTCHA*, *zvolte ALTCHA*), Google, **Google Calendar**, Google Meet, GitHub, Outlook, Microsoft Teams, Zoom, CalDAV, Nextcloud, iCloud, Fastmail, Zimbra, Radicale, mailbox.org, MiroTalk, Keycloak, Authentik, Lemonldap, JavaScript, OAuth, OIDC, SSO, Oban, UTM, Cloudron.
 
 Also verbatim, established by the other termbases and applying equally here: Quill, Rhythm, Baikal, Docker, PostgreSQL, Railway, AGPLv3, WordPress, Apple Pay, Google Pay.
 

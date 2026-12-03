@@ -142,6 +142,20 @@ A host has one **main page** at `/<username>` and may add extra **booking pages*
 | draft (a booking page not public yet because it lists no meeting type) | **чернетка** (same word as the poll draft) |
 | address (the URL path of a page, `/<username>/<page>`) | **адреса** Ніколи `URL` чи `шлях`; адреса електронної пошти й адреса місця проведення є іншими поняттями зі своїм перекладом |
 
+### Bot protection, security checks and the site owner
+
+An admin chooses which **bot check** protects the public forms: ALTCHA (a proof-of-work check that runs on the instance itself) or Google reCAPTCHA. The admin dashboard names it plainly; what visitors see in error messages is deliberately neutral and never mentions bots. Marketing copy speaks of **spam**. Keep the three registers apart.
+
+| English | Ukrainian |
+|---|---|
+| **bot check** (the check itself, as an admin chooses it: *Bot check*, *the bot check chosen above*, *choose another bot check*, *the optional bot check runs on your own server*) | **перевірка на ботів** **[DECIDED]**; a bare *check* that refers back to it is **перевірка** (`Яка перевірка захищає форми…`). Never `капча` as a common noun, never `антибот` |
+| **bot protection** (the feature and its toggles: *Bot protection*, *Bot protection on signup*, *Bot protection on booking forms turned on/off*) | **захист від ботів** **[DECIDED]**: `Захист від ботів у формах бронювання увімкнено`. *on signup* → **під час реєстрації**, never `при реєстрації` |
+| **security verification** / **security check** (the neutral wording visitors see in error messages) | **перевірка безпеки** **[DECIDED]**, one term for both English words: `перевірка` covers *verification* and *check* alike, and `верифікація` would be a needless loan. *Security verification failed* → **Не вдалося пройти перевірку безпеки**. Keep these messages as neutral as the English: no bots, no spam |
+| **spam** / **protected against spam** / **spam check** (marketing copy) | **спам** / **захищає від спаму** / **антиспамова перевірка**, only where the English says *spam*; never a stand-in for *bot check*. The mail folder is **папка «Спам»** |
+| **proof-of-work check** (how ALTCHA works) | **перевірка обчисленням** **[DECIDED]** (`перевірка обчисленням (ALTCHA)`). Admin help text may add the technical term once in brackets, `(proof-of-work)`; marketing copy never does |
+| **site owner** (whoever runs the Tymeslot instance or the website the page is on: *Please let the site owner know.*) | **власник сайту** **[DECIDED]** (`Повідомте про це власника сайту.`). Never **організатор** (the host of a meeting) and never **адміністратор** (a Tymeslot role) |
+| ALTCHA, reCAPTCHA | verbatim (§5) |
+
 ### Sessions, lessons, no-shows, deposits and other marketing terms
 
 These recur across the `/for` profession pages and the marketing catalogues. They were drifting
@@ -363,7 +377,7 @@ For the **adjectival** sense (`Default` as an option name or badge), use **`Ст
 
 ## 5. DO NOT TRANSLATE: keep verbatim
 
-**Tymeslot**, Stripe, Stripe Checkout, Stripe Connect, reCAPTCHA, Google, Google Calendar,
+**Tymeslot**, Stripe, Stripe Checkout, Stripe Connect, reCAPTCHA, ALTCHA, Google, Google Calendar,
 Google Meet, GitHub, Outlook, Microsoft Teams, Zoom, CalDAV, Nextcloud, iCloud, Fastmail,
 Zimbra, Radicale, mailbox.org, MiroTalk, Keycloak, Authentik, Lemonldap, JavaScript, OAuth,
 OIDC, SSO, SLA, DPA, Oban, UTM, Cloudron, Quill, Rhythm, Docker, PostgreSQL, Railway, AGPLv3.
