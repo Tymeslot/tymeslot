@@ -71,6 +71,14 @@ defmodule Mix.Tasks.Precommit do
   `Tymeslot.Precommit.CpuBudget` for the sizing and `Tymeslot.Precommit.Runner`
   for how partitions get their own databases.
 
+  ## When the suite fails
+
+  `mix test --failed` afterwards reruns every partition's failures. Before the
+  summary, the gate also reruns them once itself, unpartitioned, and reports
+  which passed alone and so are likely load-sensitive; the gate stays failed
+  either way. `PRECOMMIT_RERUN_FAILED=0` skips that rerun, and it never runs for
+  more than twenty failures. `Tymeslot.Precommit.FailedTests` has the details.
+
   ## Why each step is a separate process
 
   Mix resolves `MIX_ENV` once, from the invoked task. The suite has to run in

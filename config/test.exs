@@ -119,6 +119,17 @@ config :tymeslot,
        :upload_directory,
        Path.join(System.tmp_dir!(), "tymeslot_test_uploads#{test_run_suffix}")
 
+# Where ExUnit records failed tests for `mix test --failed`. Partitions running
+# side by side would overwrite one shared manifest, so a partitioned run names
+# one per partition in MIX_TEST_FAILURES_MANIFEST and gathers them into this
+# default afterwards (Tymeslot.Precommit.FailedTests, which holds the same
+# default path). Relative to the project being tested, which in the SaaS
+# build, importing this file, is the SaaS repository.
+config :ex_unit,
+  failures_manifest_path:
+    System.get_env("MIX_TEST_FAILURES_MANIFEST") ||
+      Path.expand("_build/test/.mix_test_failures")
+
 config :tymeslot, TymeslotWeb.Endpoint,
   http: [ip: {127, 0, 0, 1}, port: String.to_integer(System.get_env("TEST_PORT") || "4002")],
   url: [

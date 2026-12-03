@@ -126,5 +126,22 @@ defmodule Tymeslot.Precommit.RunnerHelpersTest do
     # `System.get_env/2` default; the branch that matters is tested above.
   end
 
+  # Beside the suite dialyzer is capped harder than its usual cap; the two
+  # must not both reach the BEAM, whichever of them it would honour.
+  describe "command_env/3" do
+    test "an extra variable replaces the step's own instead of joining it" do
+      [{"ERL_FLAGS", beside}] = Runner.beside_suite_env(["dialyzer.incremental"])
+      env = Runner.command_env(["dialyzer.incremental"], :dev, [{"ERL_FLAGS", beside}])
+
+      assert env == [{"MIX_ENV", "dev"}, {"ERL_FLAGS", beside}]
+      assert beside =~ ~r/\+S #{min(2, System.schedulers_online())}:\d+$/
+    end
+
+    test "keeps the step's own variables when nothing replaces them" do
+      assert Runner.command_env(["dialyzer"], :dev, [{"OTHER", "1"}]) ==
+               [{"MIX_ENV", "dev"} | Runner.step_env(["dialyzer"])] ++ [{"OTHER", "1"}]
+    end
+  end
+
   defp expected_dialyzer_schedulers, do: min(8, System.schedulers_online())
 end
