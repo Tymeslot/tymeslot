@@ -71,16 +71,23 @@ defmodule Tymeslot.Precommit.FailedTests do
   end
 
   @doc """
-  Gathers the partitions' failures and writes them to `manifest`. A partition
-  that recorded `:all` (its suite stopped before its tests finished) makes the
-  whole result `:all`, which `mix test --failed` reads as "run everything". A
-  partition that wrote no manifest contributes nothing.
+  Gathers the partitions' failures and writes them to `manifest`, given each
+  partition's exit code in partition order. A partition that recorded `:all`
+  (its suite stopped before its tests finished) makes the whole result `:all`,
+  which `mix test --failed` reads as "run everything". So does a partition that
+  failed without writing a manifest at all: ExUnit writes it only once the suite
+  has run, so the partition died first (killed, or its database setup failed)
+  and which of its tests would have failed is unknown. A partition that passed
+  without a manifest ran no tests and contributes nothing.
   """
-  @spec gather(Path.t(), pos_integer()) :: failures()
-  def gather(manifest, count) do
+  @spec gather(Path.t(), [non_neg_integer()]) :: failures()
+  def gather(manifest, exit_codes) do
     failures =
-      1..count
-      |> Enum.map(&read(partition_manifest(manifest, &1)))
+      exit_codes
+      |> Enum.with_index(1)
+      |> Enum.map(fn {code, index} ->
+        read_partition(partition_manifest(manifest, index), code)
+      end)
       |> Enum.reduce(%{}, fn
         :all, _acc -> :all
         _partition, :all -> :all
@@ -175,6 +182,10 @@ defmodule Tymeslot.Precommit.FailedTests do
 
   defp completed?(:all, _output), do: false
   defp completed?(_failures, output), do: output =~ @tally
+
+  defp read_partition(path, code) do
+    if code != 0 and not File.exists?(path), do: :all, else: read(path)
+  end
 
   # The manifest's format is ExUnit's own: `{version, failures}` as an Erlang
   # term. A version this module does not know reads as no failures, which is

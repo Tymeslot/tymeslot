@@ -56,7 +56,7 @@ defmodule Tymeslot.Precommit.FailedTestsTest do
       write_failures(FailedTests.partition_manifest(manifest, 1), [{A.Test, :"test a", a}])
       write_failures(FailedTests.partition_manifest(manifest, 3), [{B.Test, :"test b", b}])
 
-      assert FailedTests.gather(manifest, 3) == %{
+      assert FailedTests.gather(manifest, [2, 0, 2]) == %{
                {A.Test, :"test a"} => a,
                {B.Test, :"test b"} => b
              }
@@ -74,7 +74,7 @@ defmodule Tymeslot.Precommit.FailedTestsTest do
 
       FailedTests.reset(manifest, 2)
 
-      assert FailedTests.gather(manifest, 2) == %{}
+      assert FailedTests.gather(manifest, [0, 0]) == %{}
       assert failed_ids(manifest) == []
     end
 
@@ -88,7 +88,23 @@ defmodule Tymeslot.Precommit.FailedTestsTest do
 
       FailuresManifest.fail_all!(FailedTests.partition_manifest(manifest, 2))
 
-      assert FailedTests.gather(manifest, 2) == :all
+      assert FailedTests.gather(manifest, [2, 2]) == :all
+      assert Filters.failure_info(manifest) == :all
+    end
+
+    # ExUnit writes the manifest only once the suite has run, so a partition
+    # killed mid-run, or whose database setup failed, leaves none behind.
+    test "a partition that failed without writing a manifest makes the failures unknown",
+         %{tmp_dir: tmp} do
+      manifest = Path.join(tmp, ".mix_test_failures")
+
+      write_failures(FailedTests.partition_manifest(manifest, 1), [
+        {A.Test, :"test a", test_file(tmp, "a_test.exs")}
+      ])
+
+      refute File.exists?(FailedTests.partition_manifest(manifest, 2))
+
+      assert FailedTests.gather(manifest, [2, 137]) == :all
       assert Filters.failure_info(manifest) == :all
     end
   end

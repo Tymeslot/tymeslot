@@ -115,7 +115,7 @@ defmodule Tymeslot.Precommit.Suite do
     partition_args = args ++ ["--partitions", Integer.to_string(count)]
     FailedTests.reset(manifest, count)
 
-    {output, code} =
+    {output, code, exit_codes} =
       1..count
       |> Tasks.async_stream(
         fn index ->
@@ -130,12 +130,14 @@ defmodule Tymeslot.Precommit.Suite do
         timeout: :infinity
       )
       |> Enum.with_index(1)
-      |> Enum.reduce({[], 0}, fn {{:ok, {output, code}}, index}, {outputs, worst} ->
+      |> Enum.reduce({[], 0, []}, fn {{:ok, {output, code}}, index}, {outputs, worst, codes} ->
         header = "\n--- partition #{index} of #{count} ---\n"
-        {[outputs, header, output], if(worst == 0, do: code, else: worst)}
+        {[outputs, header, output], if(worst == 0, do: code, else: worst), [code | codes]}
       end)
-      |> then(fn {outputs, code} -> {IO.iodata_to_binary(outputs), code} end)
+      |> then(fn {outputs, code, codes} ->
+        {IO.iodata_to_binary(outputs), code, Enum.reverse(codes)}
+      end)
 
-    {output, code, FailedTests.gather(manifest, count)}
+    {output, code, FailedTests.gather(manifest, exit_codes)}
   end
 end
