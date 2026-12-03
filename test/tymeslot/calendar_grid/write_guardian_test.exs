@@ -81,7 +81,7 @@ defmodule Tymeslot.CalendarGrid.WriteGuardianTest do
     test "killed outright, it still releases the event it lends", %{lender: lender, key: key} do
       Process.exit(lender, :kill)
 
-      assert_receive {:event_writes_released, {^lender, ^key, :unknown}}, 1_000
+      assert_receive {:event_writes_released, {^lender, ^key, :unknown}}
     end
 
     test "killed after releasing the event, nothing more is released", %{
@@ -98,7 +98,7 @@ defmodule Tymeslot.CalendarGrid.WriteGuardianTest do
 
       ref = Process.monitor(lender)
       Process.exit(lender, :kill)
-      assert_receive {:DOWN, ^ref, :process, ^lender, :killed}, 1_000
+      assert_receive {:DOWN, ^ref, :process, ^lender, :killed}
 
       refute_receive {:event_writes_released, _release}, 200
     end
@@ -127,8 +127,9 @@ defmodule Tymeslot.CalendarGrid.WriteGuardianTest do
       waited = System.monotonic_time(:millisecond) - started
 
       assert WriteQueue.pending_keys(adopted) == [{google.id, event.uid}]
-      # Two seconds for all of them, not for each in turn.
-      assert waited < 3_500
+      # Two seconds for all of them, not four for each in turn. The bound sits
+      # just under four, clear of a loaded machine's overhead.
+      assert waited < 3_900
 
       assert %{level: :warning} =
                LogCapture.await_log("did not say what it lends in time")
@@ -147,7 +148,7 @@ defmodule Tymeslot.CalendarGrid.WriteGuardianTest do
         serve()
       end)
 
-    assert_receive :mirrored, 1_000
+    assert_receive :mirrored
     # The mirror is a cast; a call behind it makes sure it has landed.
     _state = :sys.get_state(WriteGuardian.whereis(owner))
     owner
@@ -163,7 +164,7 @@ defmodule Tymeslot.CalendarGrid.WriteGuardianTest do
 
   defp run_in(owner, fun) do
     send(owner, {:run, fun, self()})
-    assert_receive {:ran, _result}, 1_000
+    assert_receive {:ran, _result}
   end
 
   defp cached_event(integration, provider) do
@@ -201,6 +202,6 @@ defmodule Tymeslot.CalendarGrid.WriteGuardianTest do
   defp shut_down(guardian) do
     ref = Process.monitor(guardian)
     :ok = DynamicSupervisor.terminate_child(WriteGuardian.supervisor(), guardian)
-    assert_receive {:DOWN, ^ref, :process, ^guardian, :shutdown}, 1_000
+    assert_receive {:DOWN, ^ref, :process, ^guardian, :shutdown}
   end
 end

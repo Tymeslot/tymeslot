@@ -267,26 +267,34 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SubscriptionConnectTest do
     test "a genuine double submission is refused with a changeset error rather than a crash", %{
       user: user
     } do
-      # Widens the gap between the duplicate check and the insert enough that
-      # both concurrent submissions pass the check before either commits,
-      # reproducing the race a double-submit (or two browser tabs) can hit.
+      test_pid = self()
+
+      # The feed probe sits between the duplicate check and the insert. Each
+      # submission waits there until both have arrived, so both have passed
+      # the check before either commits: the race a double-submit (or two
+      # browser tabs) can hit, reproduced however the two are scheduled.
       stub(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
-        Process.sleep(50)
+        send(test_pid, {:probing, self()})
+        receive do: (:respond -> :ok)
         {:ok, %Req.Response{status: 200, body: @ics, headers: %{}}}
       end)
 
       params = %{"name" => "Race calendar", "url" => @feed_url}
-      test_pid = self()
 
-      results =
-        [1, 2]
-        |> Enum.map(fn _attempt ->
+      tasks =
+        Enum.map([1, 2], fn _attempt ->
           Task.async(fn ->
             allow(Tymeslot.HTTPClientMock, test_pid, self())
             Calendar.create_subscription_with_validation(user.id, params)
           end)
         end)
-        |> Enum.map(&Task.await(&1, 5_000))
+
+      assert_receive {:probing, first}
+      assert_receive {:probing, second}
+      send(first, :respond)
+      send(second, :respond)
+
+      results = Task.await_many(tasks, 30_000)
 
       assert Enum.count(results, &match?({:ok, _integration}, &1)) == 1
       assert Enum.count(results, &match?({:error, {:changeset, _changeset}}, &1)) == 1
