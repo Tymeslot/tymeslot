@@ -7,6 +7,7 @@ defmodule Tymeslot.Precommit.SuiteTest do
 
   alias ExUnit.Filters
   alias Tymeslot.Precommit.Runner
+  alias Tymeslot.Precommit.Suite
 
   @ansi ~r/\e\[[0-9;]*m/
 
@@ -134,7 +135,6 @@ defmodule Tymeslot.Precommit.SuiteTest do
           {"1 test, 1 failure\n", 2}
 
         ["test", "--failed"], :test, extra_env ->
-          assert_received :credo_finished
           env = Map.new(extra_env)
           send(test_pid, {:rerun, env})
           write_manifest(env["MIX_TEST_FAILURES_MANIFEST"], %{{A.Test, :"test 2"} => file})
@@ -153,7 +153,12 @@ defmodule Tymeslot.Precommit.SuiteTest do
                  ) == {:shutdown, 1}
         end)
 
-      assert_received {:rerun, env}
+      # Credo had finished before the rerun started.
+      {:messages, messages} = Process.info(self(), :messages)
+
+      assert [:credo_finished, {:rerun, env}] =
+               Enum.filter(messages, &(&1 == :credo_finished or match?({:rerun, _env}, &1)))
+
       assert env["MIX_TEST_PARTITION"] == "1"
       assert env["ERL_FLAGS"] =~ ~r/\+S #{System.schedulers_online()}:\d+$/
 
@@ -203,6 +208,32 @@ defmodule Tymeslot.Precommit.SuiteTest do
 
       assert output =~ "whole"
       refute output =~ "partition"
+    end
+  end
+
+  describe "diagnose/2" do
+    @tag :tmp_dir
+    test "turns an error raised by the rerun into a line of the summary", %{tmp_dir: tmp} do
+      outcome = %{
+        command: "test",
+        env: :test,
+        output: "",
+        code: 2,
+        notes: ["a throttle note"],
+        failures: %{{A.Test, :"test a"} => "test/a_test.exs"}
+      }
+
+      capture = fn _args, _env, _extra_env ->
+        raise File.Error, reason: :enospc, action: "write"
+      end
+
+      assert {["a throttle note", line], ""} =
+               Suite.diagnose(outcome,
+                 capture: capture,
+                 failures_manifest: Path.join(tmp, "manifest")
+               )
+
+      assert line =~ "failed tests rerun alone: the rerun raised ** (File.Error)"
     end
   end
 end

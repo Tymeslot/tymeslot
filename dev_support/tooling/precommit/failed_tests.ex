@@ -1,6 +1,7 @@
 defmodule Tymeslot.Precommit.FailedTests do
   @max_rerun 20
   @rerun_switch "PRECOMMIT_RERUN_FAILED"
+  @rerun_timeout_minutes 10
 
   @moduledoc """
   The failed tests of a partitioned suite: where each partition records them,
@@ -34,7 +35,9 @@ defmodule Tymeslot.Precommit.FailedTests do
   failures at once point at something broken rather than at load, and when
   `#{@rerun_switch}=0` turns it off. It reuses the first partition's
   database, which is free once the partitions have finished, and a manifest of
-  its own, so that what it records does not replace the gate's.
+  its own, so that what it records does not replace the gate's. A rerun still
+  running after #{@rerun_timeout_minutes} minutes is abandoned, so that a hung
+  test cannot hold back a summary whose result is already known.
   """
 
   @manifest_env "MIX_TEST_FAILURES_MANIFEST"
@@ -101,8 +104,9 @@ defmodule Tymeslot.Precommit.FailedTests do
   @doc """
   Reruns `failures` alone and returns the summary's lines about them along with
   the rerun's output (empty when it did not run). `capture` runs a mix command
-  as `Tymeslot.Precommit.Runner.capture/3` does, and `switch` is the value of
-  `#{@rerun_switch}`, read by the caller.
+  as `Tymeslot.Precommit.Runner.capture/3` does; `switch` is the value of
+  `#{@rerun_switch}`, read by the caller; `timeout` replaces the
+  #{@rerun_timeout_minutes}-minute bound, in milliseconds.
   """
   @spec rerun(failures(), keyword()) :: {[String.t()], String.t()}
   def rerun(failures, opts) do
@@ -132,7 +136,7 @@ defmodule Tymeslot.Precommit.FailedTests do
     manifest = Keyword.fetch!(opts, :manifest) <> ".rerun"
     write!(manifest, failures)
 
-    {output, code} =
+    capture = fn ->
       Keyword.fetch!(opts, :capture).(
         [Keyword.fetch!(opts, :command), "--failed"],
         Keyword.fetch!(opts, :env),
@@ -143,9 +147,42 @@ defmodule Tymeslot.Precommit.FailedTests do
           {"ERL_FLAGS", Keyword.fetch!(opts, :erl_flags)}
         ]
       )
+    end
 
-    {verdicts(failures, read(manifest), output, code), output}
+    timeout = Keyword.get(opts, :timeout, :timer.minutes(@rerun_timeout_minutes))
+
+    case bounded(capture, timeout) do
+      {:ok, {output, code}} ->
+        {verdicts(failures, read(manifest), output, code), output}
+
+      :timeout ->
+        {["failed tests rerun alone: the rerun did not finish within #{format_ms(timeout)}"], ""}
+    end
   end
+
+  # Killing the task closes the port to `mix test`, which the rerun's own
+  # per-test timeouts then bring to an end; the gate does not wait for that.
+  # An error in the task is raised again here rather than crashing the caller
+  # through the link, so the caller can rescue it.
+  defp bounded(fun, timeout) do
+    task =
+      Task.async(fn ->
+        try do
+          {:returned, fun.()}
+        rescue
+          exception -> {:raised, exception, __STACKTRACE__}
+        end
+      end)
+
+    case Task.yield(task, timeout) || Task.shutdown(task, :brutal_kill) do
+      {:ok, {:returned, result}} -> {:ok, result}
+      {:ok, {:raised, exception, stacktrace}} -> reraise exception, stacktrace
+      nil -> :timeout
+    end
+  end
+
+  defp format_ms(ms) when rem(ms, 60_000) == 0, do: "#{div(ms, 60_000)} minutes"
+  defp format_ms(ms), do: "#{ms} ms"
 
   @doc false
   @spec verdicts(failures(), failures(), String.t(), non_neg_integer()) :: [String.t()]

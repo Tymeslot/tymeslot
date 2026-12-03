@@ -168,6 +168,24 @@ defmodule Tymeslot.Precommit.FailedTestsTest do
                {["failed tests not rerun alone: PRECOMMIT_RERUN_FAILED=0"], ""}
     end
 
+    test "a rerun that does not finish in time is abandoned rather than waited on",
+         %{manifest: manifest, failures: failures} do
+      test_pid = self()
+
+      capture = fn _args, _env, _extra_env ->
+        send(test_pid, {:rerun_started, self()})
+        receive do: (:never -> :ok)
+      end
+
+      opts = [{:timeout, 50} | rerun_opts(manifest, capture)]
+
+      assert FailedTests.rerun(failures, opts) ==
+               {["failed tests rerun alone: the rerun did not finish within 50 ms"], ""}
+
+      assert_received {:rerun_started, rerun_pid}
+      refute Process.alive?(rerun_pid)
+    end
+
     test "a rerun that never reached its tally is not read as tests failing",
          %{manifest: manifest, failures: failures} do
       capture = fn _args, _env, _extra_env ->

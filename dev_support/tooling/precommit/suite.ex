@@ -81,21 +81,30 @@ defmodule Tymeslot.Precommit.Suite do
   @doc """
   The summary's lines on a finished run, and the output of the rerun they come
   from (empty when nothing was rerun). Only a failed partitioned run has its
-  failed tests rerun alone: a whole run already had the gate's schedulers.
+  failed tests rerun alone: a whole run already had the gate's schedulers. The
+  rerun only informs the summary, so an error raised while running it becomes a
+  line of its own rather than ending the gate before the summary.
   """
   @spec diagnose(outcome(), keyword()) :: {[String.t()], String.t()}
   def diagnose(%{code: code, failures: failures} = outcome, opts)
       when code != 0 and failures != nil do
     {lines, output} =
-      FailedTests.rerun(failures,
-        capture: Keyword.fetch!(opts, :capture),
-        command: outcome.command,
-        env: outcome.env,
-        manifest: Keyword.fetch!(opts, :failures_manifest),
-        partition_base: System.get_env("MIX_TEST_PARTITION", ""),
-        erl_flags: Runner.erl_flags(System.schedulers_online()),
-        switch: Keyword.get(opts, :rerun_switch)
-      )
+      try do
+        FailedTests.rerun(failures,
+          capture: Keyword.fetch!(opts, :capture),
+          command: outcome.command,
+          env: outcome.env,
+          manifest: Keyword.fetch!(opts, :failures_manifest),
+          partition_base: System.get_env("MIX_TEST_PARTITION", ""),
+          erl_flags: Runner.erl_flags(System.schedulers_online()),
+          switch: Keyword.get(opts, :rerun_switch)
+        )
+      rescue
+        exception ->
+          {[
+             "failed tests rerun alone: the rerun raised #{Exception.format_banner(:error, exception)}"
+           ], ""}
+      end
 
     {outcome.notes ++ lines, output}
   end
