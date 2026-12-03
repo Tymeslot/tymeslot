@@ -87,6 +87,10 @@ defmodule Tymeslot.Precommit.RunnerHelpersTest do
   end
 
   describe "step_env/1" do
+    # The scheduler count is a measured speed setting (see `step_env/1` for the
+    # numbers), and losing it is the kind of regression nothing else in a `mix
+    # precommit` run would report: the gate would simply get slower, silently
+    # and by about a fifth. Hence a test on the flag itself.
     test "caps schedulers for the dialyzer step" do
       assert [{"ERL_FLAGS", flags}] = Runner.step_env(["dialyzer"])
 
