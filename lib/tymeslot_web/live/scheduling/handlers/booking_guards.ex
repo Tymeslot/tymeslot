@@ -41,12 +41,13 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
 
   import Phoenix.Component, only: [assign: 3]
 
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
+  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Live.Scheduling.PreviewMode
   alias TymeslotWeb.Live.Shared.Flash
+  alias TymeslotWeb.Themes.Shared.SecurityFields
 
   require Logger
 
@@ -64,7 +65,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   def run(socket, sanitized_params, raw_params) do
     with {:ok, socket} <- check_duplicate_submission(socket),
          {:ok, socket} <- check_rate_limit(socket),
-         :ok <- verify_recaptcha(socket, raw_params) do
+         {:ok, socket} <- verify_captcha(socket, raw_params) do
       check_recipient_rate_limit(socket, sanitized_params)
     end
   end
@@ -205,21 +206,23 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
     )
   end
 
-  defp verify_recaptcha(socket, raw_params) do
+  # From here on the submit has spent its ALTCHA payload, if it carried one,
+  # whatever follows.
+  defp verify_captcha(socket, raw_params) do
+    socket = SecurityFields.captcha_reached(socket, raw_params)
+
     metadata = %{
       ip: ClientIP.get(socket),
       user_agent: ClientIP.get_user_agent(socket)
     }
 
-    token = Map.get(raw_params, "g-recaptcha-response", "")
-
-    case RecaptchaHelpers.verify(:booking, token, metadata) do
-      :ok -> :ok
-      {:error, reason} -> {:error, recaptcha_error(socket, reason)}
+    case Captcha.verify(:booking, raw_params, metadata) do
+      :ok -> {:ok, socket}
+      {:error, reason} -> {:error, captcha_error(socket, reason)}
     end
   end
 
-  defp recaptcha_error(socket, :recaptcha_failed) do
+  defp captcha_error(socket, :captcha_failed) do
     socket
     |> release_submission()
     |> Flash.put_flash(
@@ -228,7 +231,19 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
     )
   end
 
-  defp recaptcha_error(socket, :recaptcha_script_blocked) do
+  defp captcha_error(socket, :captcha_insecure_context) do
+    socket
+    |> release_submission()
+    |> Flash.put_flash(
+      :error,
+      dgettext(
+        "booking",
+        "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+      )
+    )
+  end
+
+  defp captcha_error(socket, :captcha_unavailable) do
     socket
     |> release_submission()
     |> Flash.put_flash(

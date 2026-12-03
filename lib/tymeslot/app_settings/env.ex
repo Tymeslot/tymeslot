@@ -28,6 +28,7 @@ defmodule Tymeslot.AppSettings.Env do
   """
 
   alias Tymeslot.AppSettings.AppSettingsSchema
+  alias Tymeslot.Security.Captcha.ProviderDefault
 
   # Sentinel marking "no baseline captured yet" — distinct from a captured
   # `:error` (the key had no config value to snapshot).
@@ -43,10 +44,16 @@ defmodule Tymeslot.AppSettings.Env do
   def default_for(:google_auth_enabled), do: false
   def default_for(:github_auth_enabled), do: false
   def default_for(:oauth_auth_enabled), do: false
-  def default_for(:recaptcha_signup_enabled), do: false
-  def default_for(:recaptcha_booking_enabled), do: false
+  def default_for(:captcha_signup_enabled), do: false
+  def default_for(:captcha_booking_enabled), do: false
   def default_for(:recaptcha_signup_min_score), do: 0.3
   def default_for(:recaptcha_booking_min_score), do: 0.3
+
+  # Computed from the process environment at call time. It is a fallback, not
+  # a config value: `read/1` applies it only when no config layer holds one,
+  # and `fetch_config/1` (which feeds the baseline) never sees it.
+  def default_for(:captcha_provider), do: ProviderDefault.compute(ProviderDefault.env())
+  def default_for(:altcha_difficulty), do: "standard"
   def default_for(:admin_alerts_enabled), do: false
   def default_for(:admin_alert_email), do: nil
   def default_for(:meeting_payments_enabled), do: false
@@ -72,12 +79,15 @@ defmodule Tymeslot.AppSettings.Env do
   def read(key) do
     case config_path(key) do
       [top] ->
-        Application.get_env(:tymeslot, top, default_for(key))
+        case Application.fetch_env(:tymeslot, top) do
+          {:ok, value} -> value
+          :error -> default_for(key)
+        end
 
       [parent, child] ->
         :tymeslot
         |> Application.get_env(parent, [])
-        |> Keyword.get(child, default_for(key))
+        |> Keyword.get_lazy(child, fn -> default_for(key) end)
     end
   end
 
@@ -111,6 +121,23 @@ defmodule Tymeslot.AppSettings.Env do
     end
   end
 
+  # Test seam: replaces `key`'s captured baseline (`{:ok, value}`, `:error`, or
+  # `:not_captured` to forget it) and returns the previous one, so a test can
+  # restore it.
+  @doc false
+  @spec put_baseline(atom(), {:ok, term()} | :error | :not_captured) ::
+          {:ok, term()} | :error | :not_captured
+  def put_baseline(key, captured) do
+    previous = baseline_value(key)
+
+    case captured do
+      :not_captured -> :persistent_term.erase(baseline_term(key))
+      value -> :persistent_term.put(baseline_term(key), value)
+    end
+
+    previous
+  end
+
   @doc """
   Snapshots the current config-layer value for every editable key. The
   baseline is only captured once per BEAM lifetime; subsequent calls are
@@ -135,7 +162,7 @@ defmodule Tymeslot.AppSettings.Env do
   @doc """
   Applies all setting overrides from `settings` to the Application env in a
   way that avoids the TOCTOU window for nested keys. Keys that share a parent
-  keyword list (e.g. :social_auth, :recaptcha) are merged together before
+  keyword list (e.g. :social_auth, :recaptcha, :captcha) are merged together before
   being written, so each parent key receives exactly one `Application.put_env`
   call rather than a sequence of read-modify-write operations that concurrent
   updates could interleave. Pinned keys are left untouched.
@@ -217,8 +244,10 @@ defmodule Tymeslot.AppSettings.Env do
   defp config_path(:google_auth_enabled), do: [:social_auth, :google_enabled]
   defp config_path(:github_auth_enabled), do: [:social_auth, :github_enabled]
   defp config_path(:oauth_auth_enabled), do: [:social_auth, :oauth_enabled]
-  defp config_path(:recaptcha_signup_enabled), do: [:recaptcha, :signup_enabled]
-  defp config_path(:recaptcha_booking_enabled), do: [:recaptcha, :booking_enabled]
+  defp config_path(:captcha_signup_enabled), do: [:captcha, :signup_enabled]
+  defp config_path(:captcha_booking_enabled), do: [:captcha, :booking_enabled]
+  defp config_path(:captcha_provider), do: [:captcha, :provider]
+  defp config_path(:altcha_difficulty), do: [:captcha, :altcha_difficulty]
   defp config_path(:recaptcha_signup_min_score), do: [:recaptcha, :signup_min_score]
   defp config_path(:recaptcha_booking_min_score), do: [:recaptcha, :booking_min_score]
   defp config_path(key), do: [key]

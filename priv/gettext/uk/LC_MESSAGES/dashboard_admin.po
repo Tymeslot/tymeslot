@@ -165,21 +165,6 @@ msgstr "admin@example.com"
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
-msgid "reCAPTCHA"
-msgstr "reCAPTCHA"
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "reCAPTCHA on booking"
-msgstr "reCAPTCHA при бронюванні"
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "reCAPTCHA on signup"
-msgstr "reCAPTCHA при реєстрації"
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
 msgid "Analytics"
 msgstr "Аналітика"
 
@@ -252,16 +237,6 @@ msgstr "Неможливо вимкнути автентифікацію за п
 #, elixir-autogen, elixir-format
 msgid "Collect privacy-friendly analytics for booking pages on this instance: page views, traffic source (UTM/referrer), and conversion. Counts unique visitors with a daily-rotating, cookieless fingerprint - no raw IP is stored. Off by default; review your privacy policy before enabling."
 msgstr "Збирати аналітику з дотриманням конфіденційності для сторінок бронювання на цьому екземплярі: перегляди сторінок, джерела трафіку (UTM/реферер) та конверсії. Унікальні відвідувачі підраховуються за допомогою щоденно оновлюваного відбитка без використання файлів cookie - необроблені IP-адреси не зберігаються. Вимкнено за замовчуванням; перед увімкненням перегляньте свою політику конфіденційності."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "Require a passing reCAPTCHA v3 score on the public booking form. Requires RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY to be set in the environment - when keys are missing the toggle is honoured but verification is silently skipped."
-msgstr "Вимагати проходження перевірки reCAPTCHA v3 на загальнодоступній формі бронювання. Потребує налаштування змінних середовища RECAPTCHA_SITE_KEY та RECAPTCHA_SECRET_KEY - якщо ключі відсутні, перемикач залишається активним, але перевірка непомітно пропускається."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "Require a passing reCAPTCHA v3 score on the public signup form. Requires RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY to be set in the environment - when keys are missing the toggle is honoured but verification is silently skipped."
-msgstr "Вимагати проходження перевірки reCAPTCHA v3 на загальнодоступній формі реєстрації. Потребує налаштування змінних середовища RECAPTCHA_SITE_KEY та RECAPTCHA_SECRET_KEY - якщо ключі відсутні, перемикач залишається активним, але перевірка непомітно пропускається."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -513,26 +488,6 @@ msgstr "Реєстрацію вимкнено."
 msgid "Registration turned on."
 msgstr "Реєстрацію увімкнено."
 
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "reCAPTCHA on booking turned off."
-msgstr "reCAPTCHA при бронюванні вимкнено."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "reCAPTCHA on booking turned on."
-msgstr "reCAPTCHA при бронюванні увімкнено."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "reCAPTCHA on signup turned off."
-msgstr "reCAPTCHA при реєстрації вимкнено."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "reCAPTCHA on signup turned on."
-msgstr "reCAPTCHA при реєстрації увімкнено."
-
 #: lib/tymeslot_web/live/admin_live/components/settings.ex
 #, elixir-autogen, elixir-format
 msgid "Changes here take effect immediately. A setting fixed by an environment variable, such as REGISTRATION_ENABLED, is greyed out and changes only when you edit that variable and restart Tymeslot."
@@ -632,3 +587,128 @@ msgstr "Налаштуйте змінні середовища STRIPE_SECRET_KEY
 #, elixir-autogen, elixir-format
 msgid "Let hosts on this instance take payment from bookers via Stripe Connect. Requires STRIPE_SECRET_KEY and STRIPE_CONNECT_WEBHOOK_SECRET to be set in the environment: without them the toggle stays locked. Hosts connect their Stripe account with STRIPE_CONNECT_CLIENT_ID: without it, hosts who are already connected keep taking payments, but no new host can connect, and a host who disconnects keeps Tymeslot's access to their Stripe account until it is set."
 msgstr "Дозволити організаторам на цьому екземплярі приймати платежі від клієнтів через Stripe Connect. Потребує налаштування змінних середовища STRIPE_SECRET_KEY та STRIPE_CONNECT_WEBHOOK_SECRET: без них перемикач залишатиметься заблокованим. Організатори підключають свій обліковий запис Stripe через STRIPE_CONNECT_CLIENT_ID: без цієї змінної вже підключені організатори й далі приймають платежі, але новий організатор підключитися не зможе, а якщо організатор від'єднається, Tymeslot зберігатиме доступ до його облікового запису Stripe, доки змінну не буде налаштовано."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection on booking forms"
+msgstr "Захист від ботів у формах бронювання"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection on booking forms turned off."
+msgstr "Захист від ботів у формах бронювання вимкнено."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection on booking forms turned on."
+msgstr "Захист від ботів у формах бронювання увімкнено."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection on signup"
+msgstr "Захист від ботів при реєстрації"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection on signup turned off."
+msgstr "Захист від ботів при реєстрації вимкнено."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection on signup turned on."
+msgstr "Захист від ботів при реєстрації увімкнено."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "ALTCHA difficulty"
+msgstr "Складність ALTCHA"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Ask visitors to pass the bot check chosen above before a public booking form is accepted."
+msgstr "Вимагати від відвідувачів пройти вибрану вище перевірку на ботів, перш ніж публічну форму бронювання буде прийнято."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Ask visitors to pass the bot check chosen above before the public signup form is accepted."
+msgstr "Вимагати від відвідувачів пройти вибрану вище перевірку на ботів, перш ніж публічну форму реєстрації буде прийнято."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot check"
+msgstr "Перевірка на ботів"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection"
+msgstr "Захист від ботів"
+
+#: lib/tymeslot_web/live/admin_live.ex
+#, elixir-autogen, elixir-format
+msgid "Choose one of the options shown."
+msgstr "Виберіть один із показаних варіантів."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Default: ALTCHA, because no reCAPTCHA keys are set."
+msgstr "Типово: ALTCHA, бо ключі reCAPTCHA не задано."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Default: reCAPTCHA, because reCAPTCHA keys are set."
+msgstr "Типово: reCAPTCHA, бо ключі reCAPTCHA задано."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "High"
+msgstr "Висока"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Low"
+msgstr "Низька"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Off"
+msgstr "Вимкнено"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "RECAPTCHA_SITE_KEY or RECAPTCHA_SECRET_KEY is not set, so no reCAPTCHA check runs and every form is accepted without one. Set both keys, or choose ALTCHA."
+msgstr "RECAPTCHA_SITE_KEY або RECAPTCHA_SECRET_KEY не задано, тож перевірка reCAPTCHA не виконується і кожну форму приймають без неї. Задайте обидва ключі або виберіть ALTCHA."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Standard"
+msgstr "Стандартна"
+
+#: lib/tymeslot_web/live/admin_live/components/settings.ex
+#, elixir-autogen, elixir-format
+msgid "Use default"
+msgstr "Скинути до типового"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Which check protects the forms switched on below. ALTCHA runs a short proof-of-work in the visitor's browser and contacts no third party. reCAPTCHA needs RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY and loads Google's script."
+msgstr "Яка перевірка захищає форми, увімкнені нижче. ALTCHA виконує коротку перевірку обчисленням (proof-of-work) у браузері відвідувача й не звертається до третіх сторін. reCAPTCHA потребує RECAPTCHA_SITE_KEY і RECAPTCHA_SECRET_KEY та завантажує скрипт Google."
+
+#: lib/tymeslot_web/live/admin_live/components/settings.ex
+#, elixir-autogen, elixir-format
+msgid "Use the default for %{name}"
+msgstr "Скинути до типового: %{name}"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second or two for Standard, and a few seconds for High."
+msgstr "Скільки роботи виконує браузер відвідувача перед надсиланням форми. Вищий рівень зупиняє більше автоматичних надсилань, але триває довше: на бюджетному телефоні приблизно секунду для рівня Низька, одну-дві секунди для Стандартна і кілька секунд для Висока."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Default: Off, because a deprecated RECAPTCHA_*_ENABLED variable turns a check on but no reCAPTCHA keys are set, so no check ran before the upgrade. Choose ALTCHA here, or set CAPTCHA_PROVIDER=altcha, to protect your forms."
+msgstr "Типово: Вимкнено, бо застаріла змінна RECAPTCHA_*_ENABLED вмикає перевірку, але ключі reCAPTCHA не задано, тож до оновлення жодна перевірка не виконувалася. Щоб захистити форми, виберіть тут ALTCHA або задайте CAPTCHA_PROVIDER=altcha."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "This instance's public address starts with http://, and ALTCHA only runs on pages served over HTTPS, so visitors cannot send any form it protects. Serve Tymeslot over HTTPS and set URL_SCHEME=https, or choose another bot check."
+msgstr "Публічна адреса цього екземпляра починається з http://, а ALTCHA працює лише на сторінках, відкритих через HTTPS, тож відвідувачі не можуть надіслати жодної форми, яку захищає ця перевірка. Забезпечте роботу Tymeslot через HTTPS і задайте URL_SCHEME=https або виберіть іншу перевірку на ботів."

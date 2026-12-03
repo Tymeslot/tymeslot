@@ -59,9 +59,9 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitCompositionTest do
     # Disable reCAPTCHA so we don't have to wire a token through the
     # form — we're exercising availability/validation branches that run
     # regardless of the security gate.
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_cfg) end)
+    old_cfg = Application.get_env(:tymeslot, :captcha, [])
+    Application.put_env(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
+    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_cfg) end)
 
     TestMocks.setup_all_mocks()
 

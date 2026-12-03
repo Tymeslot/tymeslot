@@ -211,6 +211,24 @@ describe('RecaptchaV3Hook', () => {
     expect(tokenField(form).value).toBe('token-second');
   });
 
+  test('fills a token input outside the form that names it, as the booking pages render it', async () => {
+    executeMock.mockResolvedValueOnce('token-first');
+
+    const form = makeForm();
+    form.id = 'booking-form';
+    const hidden = tokenField(form);
+    hidden.setAttribute('form', 'booking-form');
+    document.body.appendChild(hidden);
+    expect(form.contains(hidden)).toBe(false);
+
+    mountHook(form);
+    focusField(form);
+    await flush();
+
+    expect(hidden.value).toBe('token-first');
+    expect(new FormData(form).get('booking[g-recaptcha-response]')).toBe('token-first');
+  });
+
   describe('submitting before any token exists', () => {
     test('holds the submit back and re-dispatches it once a token arrives', async () => {
       executeMock.mockResolvedValueOnce('token-late');

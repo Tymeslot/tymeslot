@@ -12,6 +12,7 @@ defmodule TymeslotWeb.AdminLive.EnvPinsTest do
   import Phoenix.LiveViewTest
   import Tymeslot.AdminPageHelpers
   import Tymeslot.AppSettingsEnvHelpers
+  import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
 
   alias Tymeslot.AppSettings
 
@@ -20,6 +21,9 @@ defmodule TymeslotWeb.AdminLive.EnvPinsTest do
   setup :admin_conn
 
   setup do
+    # The score rows apply only under reCAPTCHA; under any other provider they
+    # are disabled whatever their pin says.
+    setup_config(:tymeslot, :captcha, provider: "recaptcha")
     Application.put_env(:tymeslot, :registration_enabled, true)
     pin_setting(:registration_enabled, "REGISTRATION_ENABLED")
     pin_setting(:recaptcha_signup_min_score, "RECAPTCHA_SIGNUP_MIN_SCORE")
@@ -103,5 +107,37 @@ defmodule TymeslotWeb.AdminLive.EnvPinsTest do
 
     assert html =~ "Set by the RECAPTCHA_SIGNUP_MIN_SCORE environment variable"
     assert %{recaptcha_signup_min_score: nil} = AppSettings.get!()
+  end
+
+  test "CAPTCHA_PROVIDER pins the control", %{conn: conn} do
+    pin_setting(:captcha_provider, "CAPTCHA_PROVIDER")
+
+    {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+    for value <- ["none", "recaptcha", "altcha"] do
+      assert has_element?(lv, "#admin-setting-captcha_provider-#{value}[disabled]")
+    end
+
+    assert has_element?(lv, "#setting-pinned-captcha_provider", "CAPTCHA_PROVIDER")
+    refute has_element?(lv, "#admin-setting-captcha_provider-reset")
+  end
+
+  test "a stale choice on a pinned key is refused with the reason", %{conn: conn} do
+    pin_setting(:captcha_provider, "CAPTCHA_PROVIDER")
+
+    {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+    html = render_click(lv, "set_choice", %{"key" => "captcha_provider", "choice" => "altcha"})
+
+    assert html =~ "Set by the CAPTCHA_PROVIDER environment variable"
+    assert %{captcha_provider: nil} = AppSettings.get!()
+  end
+
+  test "an unpinned choice control is live", %{conn: conn} do
+    {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+    assert has_element?(lv, "#admin-setting-captcha_provider-altcha")
+    refute has_element?(lv, "#admin-setting-captcha_provider-altcha[disabled]")
+    refute has_element?(lv, "#setting-pinned-captcha_provider")
   end
 end

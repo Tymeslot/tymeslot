@@ -54,9 +54,9 @@ defmodule TymeslotWeb.Live.Scheduling.StripeConnectOnboardingJourneyTest do
       stripe_connect_webhook_secret: @secret
     )
 
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, recaptcha) end)
+    recaptcha = Application.get_env(:tymeslot, :captcha, [])
+    Application.put_env(:tymeslot, :captcha, Keyword.put(recaptcha, :booking_enabled, false))
+    on_exit(fn -> Application.put_env(:tymeslot, :captcha, recaptcha) end)
 
     Tymeslot.CalendarMock
     |> stub(:get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)

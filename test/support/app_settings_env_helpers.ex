@@ -13,6 +13,7 @@ defmodule Tymeslot.AppSettingsEnvHelpers do
   import ExUnit.Callbacks, only: [on_exit: 1]
 
   alias Tymeslot.AppSettings
+  alias Tymeslot.AppSettings.Env
 
   @doc """
   ExUnit `setup` callback that snapshots and restores the AppSettings-related
@@ -111,5 +112,17 @@ defmodule Tymeslot.AppSettingsEnvHelpers do
   def pin_setting(key, var) do
     pins = Application.get_env(:tymeslot, :env_pinned_settings, %{})
     Application.put_env(:tymeslot, :env_pinned_settings, Map.put(pins, key, var))
+  end
+
+  @doc """
+  Makes `key`'s boot-time config snapshot empty for the current test, as on
+  an install whose config never set it, so clearing an admin override
+  removes the config value instead of restoring the test config's. Restores
+  the snapshot on exit.
+  """
+  @spec without_config_baseline(atom()) :: :ok
+  def without_config_baseline(key) do
+    original = Env.put_baseline(key, :error)
+    on_exit(fn -> Env.put_baseline(key, original) end)
   end
 end

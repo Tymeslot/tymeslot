@@ -8,7 +8,6 @@ defmodule TymeslotWeb.Registration.SignupComponent do
 
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
-  import TymeslotWeb.Components.CoreComponents.TranslatedLink, only: [link_html: 2]
   import TymeslotWeb.Shared.Auth.LayoutComponents
   import TymeslotWeb.Shared.Auth.FormComponents
   import TymeslotWeb.Shared.Auth.ButtonComponents
@@ -16,8 +15,8 @@ defmodule TymeslotWeb.Registration.SignupComponent do
   import TymeslotWeb.Shared.PasswordToggleButtonComponent
   use TymeslotWeb.Components.CoreComponents
 
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
+  alias TymeslotWeb.Themes.Shared.SecurityFields
 
   @doc """
   Renders the signup page with animated background and form.
@@ -43,20 +42,7 @@ defmodule TymeslotWeb.Registration.SignupComponent do
           phx-submit="submit_signup"
           loading={@loading}
           csrf_token={@csrf_token}
-          rest={
-            if RecaptchaHelpers.signup_active?() do
-              %{
-                :"data-site-key" => RecaptchaHelpers.site_key(),
-                :"data-recaptcha-action" => "signup_form",
-                :"data-recaptcha-event" => "submit_signup",
-                :"data-recaptcha-param-root" => "user",
-                :"data-recaptcha-require-token" => "true",
-                :"phx-hook" => "RecaptchaV3"
-              }
-            else
-              %{}
-            end
-          }
+          rest={SecurityFields.captcha_form_attrs(:signup, "signup_form", "user")}
         >
           <.honeypot_field id="signup-website" param_root="user" />
           <div class="space-y-4 sm:space-y-5 mb-2">
@@ -99,42 +85,14 @@ defmodule TymeslotWeb.Registration.SignupComponent do
             <% end %>
           </div>
 
-          <%= if RecaptchaHelpers.signup_active?() do %>
-            <input
-              type="hidden"
-              name="user[g-recaptcha-response]"
-              id="signup-g-recaptcha-response"
-              value=""
-            />
-            <div class="text-xs text-tymeslot-500 text-center mt-3">
-              {raw(
-                dgettext(
-                  "auth",
-                  "This site is protected by reCAPTCHA and the Google %{privacy_policy} and %{terms} apply.",
-                  privacy_policy:
-                    link_html(dgettext("auth", "Privacy Policy"),
-                      href: "https://policies.google.com/privacy",
-                      target: "_blank",
-                      rel: "noopener noreferrer",
-                      class: "text-turquoise-600 underline hover:text-turquoise-700"
-                    ),
-                  terms:
-                    link_html(dgettext("auth", "Terms of Service"),
-                      href: "https://policies.google.com/terms",
-                      target: "_blank",
-                      rel: "noopener noreferrer",
-                      class: "text-turquoise-600 underline hover:text-turquoise-700"
-                    )
-                )
-              )}
-            </div>
-          <% end %>
-
           <%= if Map.get(@errors, :general) do %>
             <div class="mt-4 p-3 bg-red-50 border border-red-200 rounded-md">
               <p class="text-sm text-red-600">{@errors.general}</p>
             </div>
           <% end %>
+
+          <SecurityFields.captcha_field form={:signup} id_prefix="signup" param_root="user" />
+          <SecurityFields.captcha_notice form={:signup} />
 
           <.auth_button
             type="submit"

@@ -246,6 +246,8 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.YouMoment do
 
       <VerificationNotice.line meeting_type={@meeting_type} />
 
+      <BookingForm.bot_check />
+
       <div class="folio-actions folio-actions--in-order">
         <SeriesSummary.price
           meeting_type={@meeting_type}

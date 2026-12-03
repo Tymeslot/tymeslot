@@ -200,7 +200,7 @@ msgstr "Потрібно ввести пароль"
 msgid "Please enter your email and password."
 msgstr "Введіть свою електронну пошту та пароль."
 
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Privacy Policy"
 msgstr "Політика конфіденційності"
@@ -291,7 +291,7 @@ msgstr "Плануйте зустрічі легко й без зайвих кр
 msgid "Success!"
 msgstr "Успішно!"
 
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Terms of Service"
 msgstr "Умови використання"
@@ -499,7 +499,7 @@ msgstr "Термін дії вашого сеансу минув. Увійдіт
 msgid "I accept the %{terms} and %{privacy_policy}"
 msgstr "Я приймаю %{terms} та %{privacy_policy}"
 
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "This site is protected by reCAPTCHA and the Google %{privacy_policy} and %{terms} apply."
 msgstr "Цей сайт захищено системою reCAPTCHA; до нього застосовуються %{privacy_policy} та %{terms} Google."
@@ -779,11 +779,6 @@ msgstr "Ваш обліковий запис видаляється"
 msgid "Your account is being deleted and can no longer be restored."
 msgstr "Ваш обліковий запис видаляється, і його вже не можна відновити."
 
-#: lib/tymeslot_web/controllers/auth/account_restore_html.ex
-#, elixir-autogen, elixir-format
-msgid "Your account is in the process of being deleted (scheduled for %{for_date}). If you want to keep it, restore it here."
-msgstr "Ваш обліковий запис видаляється (заплановано на %{for_date}). Якщо ви хочете його зберегти, відновіть його тут."
-
 #: lib/tymeslot/auth/email_change.ex
 #, elixir-autogen, elixir-format
 msgid "The verification email could not be sent. Please try again."
@@ -802,6 +797,46 @@ msgid_plural "Welcome back. Your account has been restored, but %{names} need re
 msgstr[0] "З поверненням. Ваш обліковий запис відновлено, але інтеграцію %{names} потрібно перепідключити. Доки ви її не перепідключите, ваша сторінка бронювання може не пропонувати слотів і не приймати бронювань."
 msgstr[1] "З поверненням. Ваш обліковий запис відновлено, але інтеграції %{names} потрібно перепідключити. Доки ви їх не перепідключите, ваша сторінка бронювання може не пропонувати слотів і не приймати бронювань."
 msgstr[2] "З поверненням. Ваш обліковий запис відновлено, але інтеграції %{names} потрібно перепідключити. Доки ви їх не перепідключите, ваша сторінка бронювання може не пропонувати слотів і не приймати бронювань."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "I'm not a robot"
+msgstr "Я не робот"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification expired. Try again."
+msgstr "Час перевірки минув. Спробуйте ще раз."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification failed. Try again later."
+msgstr "Не вдалося пройти перевірку. Спробуйте пізніше."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification required!"
+msgstr "Потрібна перевірка!"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verified"
+msgstr "Перевірено"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verifying..."
+msgstr "Перевірка..."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verifying... please wait."
+msgstr "Перевірка... зачекайте."
+
+#: lib/tymeslot_web/controllers/auth/account_restore_html.ex
+#, elixir-autogen, elixir-format
+msgid "Your account is in the process of being deleted (scheduled for %{for_date}). If you want to keep it, restore it here."
+msgstr "Ваш обліковий запис видаляється (заплановано на %{for_date}). Якщо ви хочете його зберегти, відновіть його тут."
 
 #: lib/tymeslot_web/components/core_components/forms.ex
 #, elixir-autogen, elixir-format
@@ -832,3 +867,8 @@ msgstr "Одна велика літера"
 #, elixir-autogen, elixir-format
 msgid "Password must contain:"
 msgstr "Пароль має містити:"
+
+#: lib/tymeslot/auth/signup_security.ex
+#, elixir-autogen, elixir-format
+msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+msgstr "Для перевірки безпеки потрібне захищене з'єднання (HTTPS), але цю сторінку завантажено без нього, тому форму не можна надіслати. Повідомте про це власника сайту."

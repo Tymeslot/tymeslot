@@ -13,7 +13,6 @@ defmodule TymeslotWeb.SeriesBookingHelpers do
   """
 
   import ExUnit.Assertions
-  import ExUnit.Callbacks, only: [on_exit: 1]
   import Mox
   import Phoenix.ConnTest, only: [get: 2]
   import Phoenix.LiveViewTest
@@ -58,7 +57,7 @@ defmodule TymeslotWeb.SeriesBookingHelpers do
 
   @doc """
   The setup every series suite runs: rate limits and the availability cache
-  cleared, payments on, the booking reCAPTCHA off, an empty calendar.
+  cleared, payments on, an empty calendar.
   Returns `%{day: tomorrow}`.
   """
   @spec setup_series(map()) :: map()
@@ -72,10 +71,6 @@ defmodule TymeslotWeb.SeriesBookingHelpers do
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50
     )
-
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, recaptcha) end)
 
     TestMocks.setup_all_mocks()
 

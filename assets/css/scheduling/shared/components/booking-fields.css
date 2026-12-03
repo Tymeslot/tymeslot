@@ -20,6 +20,8 @@
    notice under the form and its two links (defaults in shared/tokens.css:
    the theme's --ink-2 and --ink-1; the links are underlined, so they need
    no hue of their own to stand apart).
+   The ALTCHA widget's wrapper, .altcha-field, maps the widget's own
+   properties onto the theme's roles (see its section below).
    ========================================================================== */
 
 /* ===== Add Guests field ===== */
@@ -294,6 +296,63 @@
 
 .scheduling-app .recaptcha-notice a {
   color: var(--recaptcha-notice-link-ink);
+}
+
+/* ===== ALTCHA widget (Shared.SecurityFields.captcha_field/1) =====
+   The widget's stylesheet (vendor/altcha/altcha.css, loaded with the widget
+   by the Altcha hook) defines its --altcha-* properties on :root; set here on the wrapper, they
+   follow the theme's roles, so the widget takes each theme's surface, inks
+   and lines, light or dark, and its primary, success and danger colours. */
+
+.scheduling-app .altcha-field {
+  display: block;
+  /* A full row in a theme that lays the form out as a grid (Rhythm). */
+  grid-column: 1 / -1;
+  margin-top: var(--space-sm);
+  font-size: var(--theme-font-size-sm);
+  /* The widget's height, held before it renders (on the form's first focus)
+     so the action row below does not move: its padding and border twice,
+     around a row as tall as the checkbox or one line of its label (line
+     height 1.25), whichever is taller. The checkbox size is the widget's
+     default, which its stylesheet sets only once it loads. */
+  min-height: calc(
+    2 * var(--altcha-padding) + 2 * var(--altcha-border-width) +
+      max(var(--altcha-checkbox-size, 22px), 1.25em)
+  );
+
+  --altcha-max-width: 100%;
+  --altcha-padding: var(--space-sm);
+  --altcha-border-width: var(--border-width-thin);
+  --altcha-border-radius: var(--radius-control);
+  --altcha-color-base: var(--surface-1);
+  --altcha-color-base-content: var(--ink-1);
+  --altcha-border-color: var(--line-2);
+  --altcha-color-neutral: var(--line-2);
+  --altcha-color-neutral-content: var(--ink-2);
+  --altcha-checkbox-border-color: var(--line-2);
+  --altcha-checkbox-outline-color: var(--theme-primary);
+  --altcha-input-background-color: var(--surface-1);
+  --altcha-input-color: var(--ink-1);
+  --altcha-spinner-color: var(--theme-primary);
+  --altcha-color-primary: var(--theme-primary);
+  --altcha-color-primary-content: var(--theme-on-primary);
+  --altcha-color-success: var(--theme-success);
+  --altcha-color-success-content: var(--on-success);
+  --altcha-color-error: var(--theme-danger);
+  --altcha-color-error-content: var(--on-danger);
+}
+
+/* Under a finger the widget's label, tied to its 22px checkbox through
+   for/id, takes a full touch target's height, its text centred on the
+   checkbox row. The negative margins give back all but one line, which the
+   checkbox already exceeds, so the hit area reaches into the widget's
+   padding and the box keeps its size. */
+@media (pointer: coarse) {
+  .scheduling-app .altcha-field .altcha-checkbox-wrap > label {
+    align-items: center;
+    min-height: var(--min-touch-target);
+    margin-block: calc((1lh - var(--min-touch-target)) / 2);
+  }
 }
 
 /* ===== Privacy notice (Shared.Components.BookingForm) =====

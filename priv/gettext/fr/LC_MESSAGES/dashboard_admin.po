@@ -165,21 +165,6 @@ msgstr "admin@example.com"
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
-msgid "reCAPTCHA"
-msgstr "reCAPTCHA"
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "reCAPTCHA on booking"
-msgstr "reCAPTCHA pour la réservation"
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "reCAPTCHA on signup"
-msgstr "reCAPTCHA pour l’inscription"
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
 msgid "Analytics"
 msgstr "Statistiques"
 
@@ -252,16 +237,6 @@ msgstr "Impossible de désactiver l’authentification par mot de passe tant qu�
 #, elixir-autogen, elixir-format
 msgid "Collect privacy-friendly analytics for booking pages on this instance: page views, traffic source (UTM/referrer), and conversion. Counts unique visitors with a daily-rotating, cookieless fingerprint - no raw IP is stored. Off by default; review your privacy policy before enabling."
 msgstr "Collecter des statistiques respectueuses de la vie privée pour les pages de réservation de cette instance : pages vues, source du trafic (UTM/référent) et conversion. Les visiteurs uniques sont comptabilisés à l’aide d’une empreinte sans cookie renouvelée chaque jour ; aucune adresse IP brute n’est stockée. Désactivé par défaut ; consultez votre politique de confidentialité avant d’activer cette option."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "Require a passing reCAPTCHA v3 score on the public booking form. Requires RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY to be set in the environment - when keys are missing the toggle is honoured but verification is silently skipped."
-msgstr "Exiger un score reCAPTCHA v3 suffisant sur le formulaire public de réservation. Nécessite que RECAPTCHA_SITE_KEY et RECAPTCHA_SECRET_KEY soient définis dans l’environnement : si les clés sont absentes, l’option est respectée mais la vérification est ignorée silencieusement."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "Require a passing reCAPTCHA v3 score on the public signup form. Requires RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY to be set in the environment - when keys are missing the toggle is honoured but verification is silently skipped."
-msgstr "Exiger un score reCAPTCHA v3 suffisant sur le formulaire public d’inscription. Nécessite que RECAPTCHA_SITE_KEY et RECAPTCHA_SECRET_KEY soient définis dans l’environnement : si les clés sont absentes, l’option est respectée mais la vérification est ignorée silencieusement."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -513,26 +488,6 @@ msgstr "Inscription désactivée."
 msgid "Registration turned on."
 msgstr "Inscription activée."
 
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "reCAPTCHA on booking turned off."
-msgstr "reCAPTCHA désactivé pour la réservation."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "reCAPTCHA on booking turned on."
-msgstr "reCAPTCHA activé pour la réservation."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "reCAPTCHA on signup turned off."
-msgstr "reCAPTCHA désactivé pour l’inscription."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "reCAPTCHA on signup turned on."
-msgstr "reCAPTCHA activé pour l’inscription."
-
 #: lib/tymeslot_web/live/admin_live/components/settings.ex
 #, elixir-autogen, elixir-format
 msgid "Changes here take effect immediately. A setting fixed by an environment variable, such as REGISTRATION_ENABLED, is greyed out and changes only when you edit that variable and restart Tymeslot."
@@ -632,3 +587,128 @@ msgstr "Définissez STRIPE_SECRET_KEY et STRIPE_CONNECT_WEBHOOK_SECRET dans l’
 #, elixir-autogen, elixir-format
 msgid "Let hosts on this instance take payment from bookers via Stripe Connect. Requires STRIPE_SECRET_KEY and STRIPE_CONNECT_WEBHOOK_SECRET to be set in the environment: without them the toggle stays locked. Hosts connect their Stripe account with STRIPE_CONNECT_CLIENT_ID: without it, hosts who are already connected keep taking payments, but no new host can connect, and a host who disconnects keeps Tymeslot's access to their Stripe account until it is set."
 msgstr "Permettre aux organisateurs de cette instance de recevoir les paiements des personnes qui réservent via Stripe Connect. Nécessite que STRIPE_SECRET_KEY et STRIPE_CONNECT_WEBHOOK_SECRET soient définis dans l’environnement : sans ces valeurs, l’option reste verrouillée. Les organisateurs connectent leur compte Stripe avec STRIPE_CONNECT_CLIENT_ID : sans cette variable, les organisateurs déjà connectés continuent de recevoir des paiements, mais aucun nouvel organisateur ne peut se connecter, et si un organisateur se déconnecte, Tymeslot conserve l’accès à son compte Stripe tant qu’elle n’est pas définie."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection on booking forms"
+msgstr "Protection anti-bots pour les formulaires de réservation"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection on booking forms turned off."
+msgstr "Protection anti-bots pour les formulaires de réservation désactivée."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection on booking forms turned on."
+msgstr "Protection anti-bots pour les formulaires de réservation activée."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection on signup"
+msgstr "Protection anti-bots pour l’inscription"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection on signup turned off."
+msgstr "Protection anti-bots pour l’inscription désactivée."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection on signup turned on."
+msgstr "Protection anti-bots pour l’inscription activée."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "ALTCHA difficulty"
+msgstr "Difficulté ALTCHA"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Ask visitors to pass the bot check chosen above before a public booking form is accepted."
+msgstr "Demander aux visiteurs de réussir la vérification anti-bots choisie ci-dessus avant qu’un formulaire de réservation public soit accepté."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Ask visitors to pass the bot check chosen above before the public signup form is accepted."
+msgstr "Demander aux visiteurs de réussir la vérification anti-bots choisie ci-dessus avant que le formulaire d’inscription public soit accepté."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot check"
+msgstr "Vérification anti-bots"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Bot protection"
+msgstr "Protection anti-bots"
+
+#: lib/tymeslot_web/live/admin_live.ex
+#, elixir-autogen, elixir-format
+msgid "Choose one of the options shown."
+msgstr "Choisissez l’une des options proposées."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Default: ALTCHA, because no reCAPTCHA keys are set."
+msgstr "Par défaut : ALTCHA, car aucune clé reCAPTCHA n’est définie."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Default: reCAPTCHA, because reCAPTCHA keys are set."
+msgstr "Par défaut : reCAPTCHA, car les clés reCAPTCHA sont définies."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "High"
+msgstr "Élevée"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Low"
+msgstr "Faible"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Off"
+msgstr "Désactivée"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "RECAPTCHA_SITE_KEY or RECAPTCHA_SECRET_KEY is not set, so no reCAPTCHA check runs and every form is accepted without one. Set both keys, or choose ALTCHA."
+msgstr "RECAPTCHA_SITE_KEY ou RECAPTCHA_SECRET_KEY n’est pas défini : aucune vérification reCAPTCHA n’a lieu et tous les formulaires sont acceptés sans elle. Définissez les deux clés ou choisissez ALTCHA."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Standard"
+msgstr "Standard"
+
+#: lib/tymeslot_web/live/admin_live/components/settings.ex
+#, elixir-autogen, elixir-format
+msgid "Use default"
+msgstr "Revenir au défaut"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Which check protects the forms switched on below. ALTCHA runs a short proof-of-work in the visitor's browser and contacts no third party. reCAPTCHA needs RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY and loads Google's script."
+msgstr "La vérification qui protège les formulaires activés ci-dessous. ALTCHA fait effectuer une courte preuve de travail par le navigateur du visiteur et ne contacte aucun tiers. reCAPTCHA nécessite RECAPTCHA_SITE_KEY et RECAPTCHA_SECRET_KEY et charge le script de Google."
+
+#: lib/tymeslot_web/live/admin_live/components/settings.ex
+#, elixir-autogen, elixir-format
+msgid "Use the default for %{name}"
+msgstr "Revenir au défaut pour %{name}"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second or two for Standard, and a few seconds for High."
+msgstr "Quantité de calcul demandée au navigateur du visiteur avant l’envoi d’un formulaire. Plus elle est élevée, plus elle bloque d’envois automatisés, mais plus elle prend de temps : sur un téléphone d’entrée de gamme, environ une seconde en Faible, une à deux secondes en Standard et quelques secondes en Élevée."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Default: Off, because a deprecated RECAPTCHA_*_ENABLED variable turns a check on but no reCAPTCHA keys are set, so no check ran before the upgrade. Choose ALTCHA here, or set CAPTCHA_PROVIDER=altcha, to protect your forms."
+msgstr "Par défaut : Désactivée, car une variable obsolète RECAPTCHA_*_ENABLED active une vérification alors qu’aucune clé reCAPTCHA n’est définie : aucune vérification n’avait donc lieu avant la mise à jour. Choisissez ALTCHA ici, ou définissez CAPTCHA_PROVIDER=altcha, pour protéger vos formulaires."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "This instance's public address starts with http://, and ALTCHA only runs on pages served over HTTPS, so visitors cannot send any form it protects. Serve Tymeslot over HTTPS and set URL_SCHEME=https, or choose another bot check."
+msgstr "L’adresse publique de cette instance commence par http:// alors qu’ALTCHA ne fonctionne que sur les pages servies en HTTPS : les visiteurs ne peuvent donc envoyer aucun des formulaires qu’il protège. Servez Tymeslot en HTTPS et définissez URL_SCHEME=https, ou choisissez une autre vérification anti-bots."

@@ -235,6 +235,7 @@ msgstr "Questo sito è protetto da reCAPTCHA e si applicano l'%{privacy_link} e 
 #: lib/tymeslot_web/themes/folio/scheduling/components/you_moment.ex
 #: lib/tymeslot_web/themes/quill/scheduling/components/booking_component.ex
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/booking_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verifying..."
 msgstr "Verifica in corso..."
@@ -654,11 +655,6 @@ msgid_plural "Group session: you have one of %{count} spots."
 msgstr[0] "Sessione di gruppo: hai uno dei %{count} posti."
 msgstr[1] "Sessione di gruppo: hai uno dei %{count} posti."
 
-#: lib/tymeslot_web/themes/shared/components/group_session.ex
-#, elixir-autogen, elixir-format
-msgid "Moving your spot on %{on_datetime}. Pick a new time below."
-msgstr "Stai spostando il tuo posto %{on_datetime}. Scegli un nuovo orario qui sotto."
-
 #: lib/tymeslot_web/themes/shared/seat_move_link.ex
 #, elixir-autogen, elixir-format
 msgid "This link to move your spot has already been used. You can book a new time below."
@@ -904,6 +900,41 @@ msgstr "%{page} con %{name}"
 msgid "We'll email you a link to confirm this booking."
 msgstr "Ti invieremo via email un link per confermare questa prenotazione."
 
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "I'm not a robot"
+msgstr "Non sono un robot"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification expired. Try again."
+msgstr "Verifica scaduta. Riprova."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification failed. Try again later."
+msgstr "Verifica non riuscita. Riprova più tardi."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification required!"
+msgstr "Verifica richiesta!"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verified"
+msgstr "Verificato"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verifying... please wait."
+msgstr "Verifica in corso... attendi."
+
+#: lib/tymeslot_web/themes/shared/components/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Moving your spot on %{on_datetime}. Pick a new time below."
+msgstr "Stai spostando il tuo posto %{on_datetime}. Scegli un nuovo orario qui sotto."
+
 #: lib/tymeslot_web/themes/shared/booking_text.ex
 #, elixir-autogen, elixir-format
 msgid "%{price} per person"
@@ -935,3 +966,8 @@ msgstr "Dettagli"
 #, elixir-autogen, elixir-format
 msgid "Duration"
 msgstr "Durata"
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
+#, elixir-autogen, elixir-format
+msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+msgstr "La verifica di sicurezza richiede una connessione sicura (HTTPS), ma questa pagina non è stata caricata in HTTPS, quindi non è possibile inviare il modulo. Avvisa il gestore del sito."

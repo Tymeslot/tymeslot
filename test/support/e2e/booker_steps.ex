@@ -9,7 +9,15 @@ defmodule TymeslotWeb.E2E.BookerSteps do
   import PhoenixTest
   import PhoenixTest.Playwright, only: [click: 2, type: 3]
 
-  import TymeslotWeb.E2EHelpers, only: [attrs: 4, execute_script: 2, present?: 2]
+  import TymeslotWeb.E2EHelpers,
+    only: [
+      assert_attached: 2,
+      attrs: 3,
+      attrs: 4,
+      execute_script: 2,
+      fill_field: 4,
+      present?: 2
+    ]
 
   alias PhoenixTest.Playwright
 
@@ -50,7 +58,8 @@ defmodule TymeslotWeb.E2E.BookerSteps do
   Picks the first available day on screen and then its first time, leaving
   the booker on the step that follows the schedule. The time is clicked only
   once the day shows as chosen: until then the times on screen may still be
-  the landed day's.
+  the landed day's. A paged theme moves on through its Next; a theme that
+  opens the details on the same page has no Next, and is left there.
   """
   @spec pick_first_slot(Playwright.t()) :: Playwright.t()
   def pick_first_slot(conn) do
@@ -61,11 +70,17 @@ defmodule TymeslotWeb.E2E.BookerSteps do
       |> assert_has("#{day}:not([disabled])")
       |> attrs("#{day}:not([disabled])", "data-value", visible: true)
 
-    conn
-    |> click("#{day}[data-value='#{date}']")
-    |> assert_has("#{day}[data-value='#{date}'][aria-pressed='true']")
-    |> pick_first("[data-testid='time-slot']")
-    |> click_next_step()
+    conn =
+      conn
+      |> click("#{day}[data-value='#{date}']")
+      |> assert_has("#{day}[data-value='#{date}'][aria-pressed='true']")
+      |> pick_first("[data-testid='time-slot']")
+      # Whichever of the two shows up is the way on.
+      |> assert_has("[data-testid='next-step'], [data-testid='booking-form']")
+
+    if present?(conn, "[data-testid='booking-form']"),
+      do: conn,
+      else: click_next_step(conn)
   end
 
   @doc """
@@ -81,6 +96,45 @@ defmodule TymeslotWeb.E2E.BookerSteps do
     |> type("input[name='booking[email]']", "jane@example.com")
     |> click("[data-testid='submit-booking']")
     |> assert_has("[data-testid='confirmation-heading']")
+  end
+
+  @doc """
+  Fills the booking form's name and email (`email` defaults to
+  `jane@example.com`), replacing what the fields hold, so a refused form can
+  be filled again. The focus stays in the email field: a submit need not
+  wait for the server to see the values.
+  """
+  @spec fill_booking_form(Playwright.t(), String.t()) :: Playwright.t()
+  def fill_booking_form(conn, email \\ "jane@example.com") do
+    conn
+    |> assert_has("[data-testid='booking-form']")
+    |> fill_field("input[name='booking[name]']", "Jane Doe", blur: false)
+    |> fill_field("input[name='booking[email]']", email, blur: false)
+  end
+
+  @doc "Clicks the booking form's submit button."
+  @spec click_submit_booking(Playwright.t()) :: Playwright.t()
+  def click_submit_booking(conn) do
+    click(conn, "[data-testid='submit-booking']")
+  end
+
+  @doc """
+  When the page carries an ALTCHA widget, waits until it reports `verified`;
+  otherwise returns the session as it is.
+
+  The widget loads on the first focus or input in its form, so call this
+  after the form has been touched (on every shipped theme the details mount
+  late, after a time is picked). The widget's root carries its state in
+  `data-state`. The bare `<altcha-widget>` has no size until its script
+  defines it, so both checks count hidden elements too. The widget is
+  server-rendered with the form, so the page is read once for it rather than
+  waiting out the timeout on a page without one.
+  """
+  @spec wait_for_captcha(Playwright.t()) :: Playwright.t()
+  def wait_for_captcha(conn) do
+    if attrs(conn, "altcha-widget", "name") == [],
+      do: conn,
+      else: assert_attached(conn, "altcha-widget [data-state='verified']")
   end
 
   @doc """

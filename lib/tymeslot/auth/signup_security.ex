@@ -21,7 +21,7 @@ defmodule Tymeslot.Auth.SignupSecurity do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Auth.RateLimit
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
+  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.Honeypot
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
@@ -35,8 +35,9 @@ defmodule Tymeslot.Auth.SignupSecurity do
           :ok
           | :honeypot
           | {:error, :rate_limited, String.t()}
-          | {:error, :recaptcha_failed, String.t()}
-          | {:error, :recaptcha_script_blocked, String.t()}
+          | {:error, :captcha_failed, String.t()}
+          | {:error, :captcha_unavailable, String.t()}
+          | {:error, :captcha_insecure_context, String.t()}
 
   @doc """
   Decides whether a signup submission should proceed to registration.
@@ -61,7 +62,7 @@ defmodule Tymeslot.Auth.SignupSecurity do
       :honeypot
     else
       with :ok <- check_rate_limit(user_params, metadata) do
-        if bot_checks?, do: verify_recaptcha(user_params, metadata), else: :ok
+        if bot_checks?, do: verify_captcha(user_params, metadata), else: :ok
       end
     end
   end
@@ -101,19 +102,24 @@ defmodule Tymeslot.Auth.SignupSecurity do
     end
   end
 
-  defp verify_recaptcha(user_params, metadata) do
-    token = Map.get(user_params, "g-recaptcha-response", "")
-
-    case RecaptchaHelpers.verify(:signup, token, metadata) do
+  defp verify_captcha(user_params, metadata) do
+    case Captcha.verify(:signup, user_params, metadata) do
       :ok ->
         :ok
 
-      {:error, :recaptcha_failed} ->
-        {:error, :recaptcha_failed,
+      {:error, :captcha_failed} ->
+        {:error, :captcha_failed,
          dgettext("auth", "Security verification failed. Please try again.")}
 
-      {:error, :recaptcha_script_blocked} ->
-        {:error, :recaptcha_script_blocked,
+      {:error, :captcha_insecure_context} ->
+        {:error, :captcha_insecure_context,
+         dgettext(
+           "auth",
+           "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+         )}
+
+      {:error, :captcha_unavailable} ->
+        {:error, :captcha_unavailable,
          dgettext(
            "auth",
            "Security verification unavailable. Please enable JavaScript and refresh the page, or contact support if the problem persists."

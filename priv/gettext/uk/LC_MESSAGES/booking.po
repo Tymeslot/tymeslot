@@ -235,6 +235,7 @@ msgstr "Цей сайт захищено системою reCAPTCHA; до ньо
 #: lib/tymeslot_web/themes/folio/scheduling/components/you_moment.ex
 #: lib/tymeslot_web/themes/quill/scheduling/components/booking_component.ex
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/booking_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verifying..."
 msgstr "Перевірка…"
@@ -659,11 +660,6 @@ msgstr[0] "Групова зустріч: у вас одне з %{count} міс�
 msgstr[1] "Групова зустріч: у вас одне з %{count} місць."
 msgstr[2] "Групова зустріч: у вас одне з %{count} місць."
 
-#: lib/tymeslot_web/themes/shared/components/group_session.ex
-#, elixir-autogen, elixir-format
-msgid "Moving your spot on %{on_datetime}. Pick a new time below."
-msgstr "Ви переносите своє місце з %{on_datetime}. Оберіть новий час нижче."
-
 #: lib/tymeslot_web/themes/shared/seat_move_link.ex
 #, elixir-autogen, elixir-format
 msgid "This link to move your spot has already been used. You can book a new time below."
@@ -911,6 +907,41 @@ msgstr "%{page} з %{name}"
 msgid "We'll email you a link to confirm this booking."
 msgstr "Ми надішлемо вам листом посилання для підтвердження цього бронювання."
 
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "I'm not a robot"
+msgstr "Я не робот"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification expired. Try again."
+msgstr "Час перевірки минув. Спробуйте ще раз."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification failed. Try again later."
+msgstr "Не вдалося пройти перевірку. Спробуйте пізніше."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification required!"
+msgstr "Потрібна перевірка!"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verified"
+msgstr "Перевірено"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verifying... please wait."
+msgstr "Перевірка… зачекайте."
+
+#: lib/tymeslot_web/themes/shared/components/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Moving your spot on %{on_datetime}. Pick a new time below."
+msgstr "Ви переносите своє місце з %{on_datetime}. Оберіть новий час нижче."
+
 #: lib/tymeslot_web/themes/shared/booking_text.ex
 #, elixir-autogen, elixir-format
 msgid "%{price} per person"
@@ -943,3 +974,8 @@ msgstr "Деталі"
 #, elixir-autogen, elixir-format
 msgid "Duration"
 msgstr "Тривалість"
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
+#, elixir-autogen, elixir-format
+msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+msgstr "Для перевірки безпеки потрібне захищене з'єднання (HTTPS), але цю сторінку завантажено без нього, тому форму не можна надіслати. Повідомте про це власника сайту."

@@ -125,6 +125,10 @@ config :tymeslot, TymeslotWeb.Endpoint,
   session_signing_salt: "test_session_signing_salt",
   server: false
 
+# Cheap proof-of-work so tests solve challenges instantly.
+config :tymeslot, Tymeslot.Security.Captcha.Altcha,
+  costs: %{"low" => 1, "standard" => 1, "high" => 2}
+
 # Data-at-rest encryption key, decoupled from SECRET_KEY_BASE. A fixed default is
 # used in test; production supplies DATA_ENCRYPTION_KEY via runtime.exs.
 config :tymeslot, Tymeslot.Security.Encryption,
@@ -315,8 +319,9 @@ config :tymeslot, :calendar_providers, %{
   debug: [enabled: false]
 }
 
-# Configure reCAPTCHA for tests
-config :tymeslot, :recaptcha, signup_enabled: false, booking_enabled: false
+# Bot protection is off in tests unless a test turns it on
+# Tests that exercise a provider set it themselves.
+config :tymeslot, :captcha, signup_enabled: false, booking_enabled: false, provider: "none"
 
 # Payment system configuration for tests
 config :tymeslot, :subscription_manager, Tymeslot.Payments.SubscriptionManagerMock

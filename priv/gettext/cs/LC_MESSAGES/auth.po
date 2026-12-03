@@ -200,7 +200,7 @@ msgstr "Heslo je povinné"
 msgid "Please enter your email and password."
 msgstr "Zadejte prosím e-mail a heslo."
 
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Privacy Policy"
 msgstr "Zásady ochrany osobních údajů"
@@ -291,7 +291,7 @@ msgstr "Plánujte schůzky snadno. Bez zbytečných překážek, s plnou kontro
 msgid "Success!"
 msgstr "Hotovo!"
 
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Terms of Service"
 msgstr "Smluvní podmínky"
@@ -499,7 +499,7 @@ msgstr "Platnost vaší relace vypršela. Přihlaste se prosím znovu."
 msgid "I accept the %{terms} and %{privacy_policy}"
 msgstr "Přijímám %{terms} a %{privacy_policy}"
 
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "This site is protected by reCAPTCHA and the Google %{privacy_policy} and %{terms} apply."
 msgstr "Tento web je chráněn službou reCAPTCHA a platí %{privacy_policy} a %{terms} společnosti Google."
@@ -779,11 +779,6 @@ msgstr "Váš účet se maže"
 msgid "Your account is being deleted and can no longer be restored."
 msgstr "Váš účet se maže a už ho nelze obnovit."
 
-#: lib/tymeslot_web/controllers/auth/account_restore_html.ex
-#, elixir-autogen, elixir-format
-msgid "Your account is in the process of being deleted (scheduled for %{for_date}). If you want to keep it, restore it here."
-msgstr "Váš účet se právě maže (naplánováno na %{for_date}). Pokud ho chcete zachovat, obnovte ho zde."
-
 #: lib/tymeslot/auth/email_change.ex
 #, elixir-autogen, elixir-format
 msgid "The verification email could not be sent. Please try again."
@@ -802,6 +797,46 @@ msgid_plural "Welcome back. Your account has been restored, but %{names} need re
 msgstr[0] "Vítejte zpět. Váš účet byl obnoven, ale integraci %{names} je potřeba připojit znovu. Dokud ji znovu nepřipojíte, vaše rezervační stránka nemusí nabízet termíny ani přijímat rezervace."
 msgstr[1] "Vítejte zpět. Váš účet byl obnoven, ale integrace %{names} je potřeba připojit znovu. Dokud je znovu nepřipojíte, vaše rezervační stránka nemusí nabízet termíny ani přijímat rezervace."
 msgstr[2] "Vítejte zpět. Váš účet byl obnoven, ale integrace %{names} je potřeba připojit znovu. Dokud je znovu nepřipojíte, vaše rezervační stránka nemusí nabízet termíny ani přijímat rezervace."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "I'm not a robot"
+msgstr "Nejsem robot"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification expired. Try again."
+msgstr "Platnost ověření vypršela. Zkuste to prosím znovu."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification failed. Try again later."
+msgstr "Ověření se nezdařilo. Zkuste to prosím později."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification required!"
+msgstr "Vyžaduje se ověření!"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verified"
+msgstr "Ověřeno"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verifying..."
+msgstr "Ověřování..."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verifying... please wait."
+msgstr "Ověřování... chvíli strpení."
+
+#: lib/tymeslot_web/controllers/auth/account_restore_html.ex
+#, elixir-autogen, elixir-format
+msgid "Your account is in the process of being deleted (scheduled for %{for_date}). If you want to keep it, restore it here."
+msgstr "Váš účet se právě maže (naplánováno na %{for_date}). Pokud ho chcete zachovat, obnovte ho zde."
 
 #: lib/tymeslot_web/components/core_components/forms.ex
 #, elixir-autogen, elixir-format
@@ -832,3 +867,8 @@ msgstr "Jedno velké písmeno"
 #, elixir-autogen, elixir-format
 msgid "Password must contain:"
 msgstr "Heslo musí obsahovat:"
+
+#: lib/tymeslot/auth/signup_security.ex
+#, elixir-autogen, elixir-format
+msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+msgstr "Bezpečnostní ověření vyžaduje zabezpečené připojení (HTTPS), tato stránka však přes něj načtena nebyla, takže formulář nelze odeslat. Informujte prosím provozovatele webu."

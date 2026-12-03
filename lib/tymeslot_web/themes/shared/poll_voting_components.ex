@@ -263,19 +263,20 @@ defmodule TymeslotWeb.Themes.Shared.PollVotingComponents do
     assigns =
       assign(
         assigns,
-        :recaptcha_attrs,
-        SecurityFields.recaptcha_form_attrs(RecaptchaHelpers.booking_action(), "poll")
+        :captcha_attrs,
+        SecurityFields.captcha_form_attrs(:booking, RecaptchaHelpers.booking_action(), "poll")
       )
 
     ~H"""
     <%!-- The id is load-bearing: phx-hook is ignored without one, and the
-          RecaptchaV3 hook is what fills the token field before submit. --%>
+          RecaptchaV3 hook is what fills the token field before submit. The
+          bot check is the booking form's (`Captcha.active?(:booking)`). --%>
     <form
       id="poll-register-form"
       phx-submit="register_participant"
       class="poll-identity-form"
       data-testid="poll-register-form"
-      {@recaptcha_attrs}
+      {@captcha_attrs}
       novalidate
     >
       <p class="poll-voting-notice">
@@ -288,17 +289,6 @@ defmodule TymeslotWeb.Themes.Shared.PollVotingComponents do
       <%!-- Honeypot: hidden from real users, tempting to bots. A non-empty
             value is silently rejected by the register handler. --%>
       <.honeypot_field id="poll-website" />
-
-      <%!-- The RecaptchaV3 hook finds this by id when the form posts flat
-            params rather than a nested param root. Rendered only when booking
-            reCAPTCHA is configured; the server verifies it either way. --%>
-      <input
-        :if={RecaptchaHelpers.booking_active?()}
-        type="hidden"
-        id="g-recaptcha-response"
-        name="g-recaptcha-response"
-        value=""
-      />
 
       <div class="poll-field">
         <label class="poll-field-label" for="poll-name">{dgettext("booking_polls", "Your name")}</label>
@@ -336,11 +326,15 @@ defmodule TymeslotWeb.Themes.Shared.PollVotingComponents do
         <.poll_field_error id="poll-email-error" message={@field_errors[:email]} />
       </div>
 
+      <%!-- Posted flat (no param root), as `PollVoting` reads it. The server
+            verifies the check whether or not it rendered. --%>
+      <SecurityFields.captcha_field form={:booking} id_prefix="poll" />
+
       <button type="submit" class="poll-submit-button" data-testid="poll-register-submit">
         {dgettext("booking_polls", "Email me my voting link")}
       </button>
 
-      <SecurityFields.recaptcha_notice_block />
+      <SecurityFields.captcha_notice form={:booking} />
     </form>
     """
   end

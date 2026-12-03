@@ -79,6 +79,7 @@ config :tymeslot, TymeslotWeb.Endpoint,
       esbuild_iframe_embed:
         {VerifiedWatcher, :install_and_run,
          [Esbuild, :iframe_embed, ~w(--sourcemap=inline --watch)]},
+      esbuild_altcha: {VerifiedWatcher, :install_and_run, [Esbuild, :altcha, ~w(--watch)]},
       tailwind: {VerifiedWatcher, :install_and_run, [Tailwind, :tymeslot, ~w(--watch)]}
     ] ++
       for(
@@ -110,6 +111,10 @@ config :tymeslot, Tymeslot.Security.Encryption,
 
 # Enable dev routes for dashboard and mailbox
 config :tymeslot, dev_routes: true
+
+# Where reCAPTCHA tokens are verified: Google's siteverify unless set. A
+# browser test run points it at a local stub, so reCAPTCHA works without Google.
+config :tymeslot, :recaptcha, verify_url: System.get_env("RECAPTCHA_VERIFY_URL")
 
 # Show metadata fields in development logs for observability
 config :logger, :console,

@@ -56,6 +56,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Themes.Shared.BookingLocation
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
+  alias TymeslotWeb.Themes.Shared.SecurityFields
   alias TymeslotWeb.Themes.Shared.VerificationResend
 
   require Logger
@@ -122,6 +123,25 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   def submit_booking(socket, booking_params) do
     Logger.info("Submit event triggered for booking form")
 
+    socket
+    |> SecurityFields.captcha_reached(false)
+    |> attempt_booking(booking_params)
+    |> reset_captcha_on_failure()
+  end
+
+  # A submit that ends here, on the form, back on the schedule or back on the
+  # series moment, after the bot check ran (`BookingGuards`) with a payload
+  # has spent it, and it is accepted once: the widget starts again, so the
+  # visitor's next submit carries a fresh one. A refusal before the check (a
+  # field the form rejects), or one that carried no payload, leaves the widget
+  # as it is.
+  defp reset_captcha_on_failure({outcome, socket})
+       when outcome in [:error, :slot_taken, :series_unavailable],
+       do: {outcome, SecurityFields.push_captcha_reset_if_reached(socket, :booking)}
+
+  defp reset_captcha_on_failure(result), do: result
+
+  defp attempt_booking(socket, booking_params) do
     # The cheapest gate, checked before validation: a tripped honeypot means
     # nothing else about the submission is worth processing.
     if Honeypot.tripped?(booking_params) do

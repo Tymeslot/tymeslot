@@ -77,7 +77,7 @@ defmodule Tymeslot.Infrastructure.Security.Recaptcha do
 
     headers = [{"Content-Type", "application/x-www-form-urlencoded"}]
 
-    case Config.http_client_module().post(@verify_url, body, headers,
+    case Config.http_client_module().post(verify_url(), body, headers,
            receive_timeout: 5000,
            connect_options: [timeout: 5000]
          ) do
@@ -104,6 +104,13 @@ defmodule Tymeslot.Infrastructure.Security.Recaptcha do
         Logger.error("reCAPTCHA siteverify unreachable", error: LogFormat.reason(exception))
         {:error, :recaptcha_service_unavailable}
     end
+  end
+
+  # Google's endpoint, unless config points elsewhere: `config/dev.exs` sets
+  # `verify_url` from `RECAPTCHA_VERIFY_URL`, for a browser test run's stub.
+  # Production config never sets it.
+  defp verify_url do
+    Keyword.get(Application.get_env(:tymeslot, :recaptcha, []), :verify_url) || @verify_url
   end
 
   defp handle_verification_response(response_body, min_score, expected_action, expected_hostnames) do

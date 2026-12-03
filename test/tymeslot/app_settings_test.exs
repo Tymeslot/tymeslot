@@ -10,10 +10,12 @@ defmodule Tymeslot.AppSettingsTest do
   alias Ecto.Changeset
   alias Tymeslot.Analytics
   alias Tymeslot.AppSettings
+  alias Tymeslot.AppSettings.Env
   alias Tymeslot.Auth
   alias Tymeslot.Infrastructure.AdminAlerts.EmailNotifier
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Locales
+  alias Tymeslot.Security.Captcha
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Helpers.ClientIP
 
@@ -256,20 +258,20 @@ defmodule Tymeslot.AppSettingsTest do
       assert Keyword.get(social_auth, :oauth_enabled) == true
     end
 
-    test "recaptcha_signup_enabled flips RecaptchaHelpers.signup_enabled?/0" do
-      {:ok, _settings} = AppSettings.update(%{recaptcha_signup_enabled: true})
-      assert RecaptchaHelpers.signup_enabled?()
+    test "a DB override of captcha_signup_enabled flips signup_enabled?" do
+      {:ok, _settings} = AppSettings.update(%{captcha_signup_enabled: true})
+      assert Captcha.signup_enabled?()
 
-      {:ok, _settings} = AppSettings.update(%{recaptcha_signup_enabled: false})
-      refute RecaptchaHelpers.signup_enabled?()
+      {:ok, _settings} = AppSettings.update(%{captcha_signup_enabled: false})
+      refute Captcha.signup_enabled?()
     end
 
-    test "recaptcha_booking_enabled flips RecaptchaHelpers.booking_enabled?/0" do
-      {:ok, _settings} = AppSettings.update(%{recaptcha_booking_enabled: true})
-      assert RecaptchaHelpers.booking_enabled?()
+    test "a DB override of captcha_booking_enabled flips booking_enabled?" do
+      {:ok, _settings} = AppSettings.update(%{captcha_booking_enabled: true})
+      assert Captcha.booking_enabled?()
 
-      {:ok, _settings} = AppSettings.update(%{recaptcha_booking_enabled: false})
-      refute RecaptchaHelpers.booking_enabled?()
+      {:ok, _settings} = AppSettings.update(%{captcha_booking_enabled: false})
+      refute Captcha.booking_enabled?()
     end
 
     test "booking_analytics_enabled flips Analytics.enabled?/0" do
@@ -326,7 +328,7 @@ defmodule Tymeslot.AppSettingsTest do
       # `Application.delete_env` here would be overwritten by the baseline
       # restoration that runs after each AppSettings.update/1. Force the
       # baseline back to "unset" for the duration of this test.
-      baseline_key = {Tymeslot.AppSettings.Env, :baseline, :admin_alert_email}
+      baseline_key = {Env, :baseline, :admin_alert_email}
       original_baseline = :persistent_term.get(baseline_key, :__missing__)
       original_value = Application.get_env(:tymeslot, :admin_alert_email)
 
@@ -367,6 +369,88 @@ defmodule Tymeslot.AppSettingsTest do
     end
   end
 
+  describe "bot-protection provider and difficulty" do
+    @recaptcha_vars ["RECAPTCHA_SITE_KEY", "RECAPTCHA_SECRET_KEY"]
+
+    setup do
+      originals = Map.new(@recaptcha_vars, &{&1, System.get_env(&1)})
+      original_captcha = Application.get_env(:tymeslot, :captcha, [])
+      provider_baseline = {Env, :baseline, :captcha_provider}
+      original_baseline = :persistent_term.get(provider_baseline, :none_captured)
+
+      Enum.each(@recaptcha_vars, &System.delete_env/1)
+
+      on_exit(fn ->
+        Enum.each(originals, fn
+          {var, nil} -> System.delete_env(var)
+          {var, value} -> System.put_env(var, value)
+        end)
+
+        Application.put_env(:tymeslot, :captcha, original_captcha)
+
+        case original_baseline do
+          :none_captured -> :persistent_term.erase(provider_baseline)
+          captured -> :persistent_term.put(provider_baseline, captured)
+        end
+      end)
+
+      :ok
+    end
+
+    test "a stored provider overrides the default" do
+      assert {:ok, _updated} = AppSettings.update(%{captcha_provider: "none"})
+
+      assert AppSettings.get(:captcha_provider) == "none"
+    end
+
+    test "an unknown provider is refused" do
+      assert {:error, %Changeset{} = changeset} =
+               AppSettings.update(%{captcha_provider: "hcaptcha"})
+
+      assert Keyword.has_key?(changeset.errors, :captcha_provider)
+      assert %{captcha_provider: nil} = AppSettings.get!()
+    end
+
+    test "'both' is not a provider" do
+      assert {:error, %Changeset{}} = AppSettings.update(%{captcha_provider: "both"})
+    end
+
+    test "an unknown difficulty is refused by the changeset" do
+      assert {:error, %Changeset{} = changeset} =
+               AppSettings.update(%{altcha_difficulty: "extreme"})
+
+      assert Keyword.has_key?(changeset.errors, :altcha_difficulty)
+    end
+
+    test "a stored difficulty overrides the standard default" do
+      assert AppSettings.get(:altcha_difficulty) == "standard"
+
+      assert {:ok, _updated} = AppSettings.update(%{altcha_difficulty: "high"})
+
+      assert AppSettings.get(:altcha_difficulty) == "high"
+    end
+
+    test "clearing the stored provider falls back to the computed default" do
+      # config/test.exs sets provider: "recaptcha", a config value that outranks
+      # the computed default. Remove it and re-take the baseline so that
+      # resetting really leaves nothing but the default.
+      captcha = Application.get_env(:tymeslot, :captcha, [])
+      Application.put_env(:tymeslot, :captcha, Keyword.delete(captcha, :provider))
+      :persistent_term.erase({Env, :baseline, :captcha_provider})
+      Env.capture_baselines()
+
+      {:ok, _set} = AppSettings.update(%{captcha_provider: "none"})
+      assert AppSettings.get(:captcha_provider) == "none"
+
+      {:ok, _cleared} = AppSettings.reset(:captcha_provider)
+      assert AppSettings.get(:captcha_provider) == "altcha"
+
+      System.put_env("RECAPTCHA_SITE_KEY", "site")
+      System.put_env("RECAPTCHA_SECRET_KEY", "secret")
+      assert AppSettings.get(:captcha_provider) == "recaptcha"
+    end
+  end
+
   # Bridge coverage for the nested-keyword projections — settings that don't
   # live at the top level of Application env (e.g. :social_auth, :recaptcha)
   # need their writes to land in the right child key so existing call sites
@@ -378,10 +462,23 @@ defmodule Tymeslot.AppSettingsTest do
       assert Keyword.get(Application.get_env(:tymeslot, :social_auth), :google_enabled) == true
     end
 
-    test "recaptcha_signup_enabled writes into :recaptcha keyword list" do
-      {:ok, _settings} = AppSettings.update(%{recaptcha_signup_enabled: true})
+    test "captcha_signup_enabled writes into :captcha keyword list" do
+      {:ok, _settings} = AppSettings.update(%{captcha_signup_enabled: true})
 
-      assert Keyword.get(Application.get_env(:tymeslot, :recaptcha), :signup_enabled) == true
+      assert Keyword.get(Application.get_env(:tymeslot, :captcha), :signup_enabled) == true
+    end
+
+    test "a toggle write keeps the other keys under :captcha" do
+      original_captcha = Application.get_env(:tymeslot, :captcha, [])
+      on_exit(fn -> Application.put_env(:tymeslot, :captcha, original_captcha) end)
+
+      Application.put_env(:tymeslot, :captcha, Keyword.put(original_captcha, :sibling_probe, "x"))
+
+      {:ok, _settings} = AppSettings.update(%{captcha_booking_enabled: true})
+
+      captcha = Application.get_env(:tymeslot, :captcha)
+      assert Keyword.get(captcha, :booking_enabled) == true
+      assert Keyword.get(captcha, :sibling_probe) == "x"
     end
 
     test "resetting recaptcha_signup_min_score restores the captured baseline" do
@@ -389,7 +486,7 @@ defmodule Tymeslot.AppSettingsTest do
       # so clear it explicitly to force a fresh snapshot from the value we
       # plant below. Otherwise reset/1 restores whatever runtime.exs set at
       # app boot — irrelevant for this test.
-      baseline_key = {Tymeslot.AppSettings.Env, :baseline, :recaptcha_signup_min_score}
+      baseline_key = {Env, :baseline, :recaptcha_signup_min_score}
       :persistent_term.erase(baseline_key)
 
       original_recaptcha = Application.get_env(:tymeslot, :recaptcha) || []
