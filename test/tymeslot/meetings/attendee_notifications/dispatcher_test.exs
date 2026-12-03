@@ -32,12 +32,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.DispatcherTest do
     test "schedules the job ~120s in the future", %{event: event} do
       before = DateTime.utc_now()
       {:ok, :scheduled} = Dispatcher.schedule_update(event.id, :provider_calendar_event)
+      after_call = DateTime.utc_now()
       [job] = all_enqueued(worker: Worker)
 
-      # Allow a small tolerance for clock drift / test runtime.
-      diff = DateTime.diff(job.scheduled_at, before)
-      assert diff >= 118
-      assert diff <= 125
+      # Scheduled 120 s after some instant during the call, however long the
+      # call took.
+      assert DateTime.diff(job.scheduled_at, before, :millisecond) >= 120_000
+      assert DateTime.diff(job.scheduled_at, after_call, :millisecond) <= 120_000
     end
 
     test "a second call within the window replaces the existing job", %{
