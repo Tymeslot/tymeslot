@@ -37,12 +37,15 @@ defmodule Tymeslot.Precommit.CpuBudget do
   1 alike. Four
   partitions of one scheduler run the suite in under half the time of one
   partition of four, on the same allowance. Given all 9 CPUs, 6 of 1 took
-  187s against 223s for 3 of 3.
+  187s against 223s for 3 of 3, and 9 of 1 took 174s against 198s to 228s
+  for 6 of 1.
 
   On a 16-core host the gain flattened past 6 partitions (126s whole, 73s at
   4, about 60s at 6 and at 8), and capping each of 6 partitions to 3
   schedulers cost 9% against uncapped while using half the CPU. Hence one
-  partition per allowed core, at most six, each capped to its share. This
+  partition per allowed core, at most nine, each capped to its share. Each
+  partition is a BEAM with its own database pool, so the cap also bounds what
+  one gate asks of memory and of Postgres connections on a large host. This
   matters most on a small allowance, such as the share the workspace `mix.sh`
   gives each of two gates run side by side: at three cores per partition, a
   4-core share planned a single partition and the suite ran serially for ten
@@ -54,7 +57,7 @@ defmodule Tymeslot.Precommit.CpuBudget do
   hand, and gets no plan, so the suite runs whole as they set it up.
   """
 
-  @max_partitions 6
+  @max_partitions 9
   @min_schedulers 1
 
   @type plan :: %{partitions: pos_integer(), schedulers: pos_integer()}

@@ -6,12 +6,12 @@ defmodule Tymeslot.Precommit.CpuBudgetTest do
   alias Tymeslot.Precommit.CpuBudget
 
   describe "plan/2" do
-    test "a 16-core allowance gets six partitions of two schedulers" do
-      assert CpuBudget.plan(16) == %{partitions: 6, schedulers: 2}
+    test "a 16-core allowance gets nine partitions of one scheduler" do
+      assert CpuBudget.plan(16) == %{partitions: 9, schedulers: 1}
     end
 
-    test "never plans more than six partitions, however many cores are allowed" do
-      assert CpuBudget.plan(64) == %{partitions: 6, schedulers: 10}
+    test "never plans more than nine partitions, however many cores are allowed" do
+      assert CpuBudget.plan(64) == %{partitions: 9, schedulers: 7}
     end
 
     test "a smaller allowance (a CPU quota) gets one partition per core" do
