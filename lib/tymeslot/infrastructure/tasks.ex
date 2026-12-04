@@ -7,8 +7,16 @@ defmodule Tymeslot.Infrastructure.Tasks do
   ties them to the request or job that started it, and a crash in it is
   recorded with no user, request or job attached. Each function here mirrors
   the `Task` or `Task.Supervisor` function of the same name, capturing the
-  caller's context with `ErrorTracking.capture_context/0`, and its Gettext
-  locale, and restoring both in the task before the task's function runs.
+  caller's context with `ErrorTracking.capture_context/0`, its Gettext locale
+  and its `$callers` chain, and restoring all three in the task before the
+  task's function runs.
+
+  `$callers` names the processes that caused this one: the caller, then its
+  own callers. `Task` sets it for a task the caller spawns itself; restoring it
+  matters for a function run by a server on the caller's behalf
+  (`with_context/1`), whose process would otherwise name the server instead.
+  Tooling that follows the chain then finds the right owner: the SQL sandbox's
+  connection, a test's Mox stubs, and `Tymeslot.ProcessScope`.
 
   Every task in the application is spawned through this module;
   `CredoChecks.TaskSpawnBoundary` flags a direct `Task` or `Task.Supervisor`
@@ -99,10 +107,14 @@ defmodule Tymeslot.Infrastructure.Tasks do
     end
   end
 
-  defp capture, do: {ErrorTracking.capture_context(), Gettext.get_locale(TymeslotWeb.Gettext)}
+  defp capture do
+    {ErrorTracking.capture_context(), Gettext.get_locale(TymeslotWeb.Gettext),
+     [self() | Process.get(:"$callers", [])]}
+  end
 
-  defp restore({error_context, locale}) do
+  defp restore({error_context, locale, callers}) do
     ErrorTracking.restore_context(error_context)
     Gettext.put_locale(TymeslotWeb.Gettext, locale)
+    Process.put(:"$callers", callers)
   end
 end
