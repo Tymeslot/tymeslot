@@ -565,3 +565,43 @@ msgstr "Excluir"
 #, elixir-autogen, elixir-format
 msgid "Delete %{name}"
 msgstr "Excluir %{name}"
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Create the key in your Whereby Embedded dashboard, under Configure"
+msgstr ""
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Every booking gets its own room, created automatically on your account."
+msgstr ""
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Hosted video meetings on your Whereby Embedded account"
+msgstr ""
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/edit_video_integration_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Leave blank to keep the stored API key"
+msgstr ""
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "My Whereby"
+msgstr ""
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Whereby"
+msgstr ""
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Whereby is a hosted service and always uses this API address, which cannot be changed."
+msgstr ""
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "your-whereby-api-key"
+msgstr ""

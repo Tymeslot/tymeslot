@@ -62,6 +62,7 @@ msgid "App password is required"
 msgstr "Heslo pro aplikaci je povinné"
 
 #: lib/tymeslot/integrations/video/providers/mirotalk_provider.ex
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Authentication failed - Please check your API key"
 msgstr "Ověření se nezdařilo – zkontrolujte prosím svůj API klíč"
@@ -90,6 +91,7 @@ msgid "Connected to Nextcloud Talk %{version}"
 msgstr "Připojeno k Nextcloud Talk %{version}"
 
 #: lib/tymeslot/integrations/video/providers/mirotalk_provider.ex
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Connection failed: %{reason}"
 msgstr "Připojení se nezdařilo: %{reason}"
@@ -100,6 +102,7 @@ msgid "Connection refused - Server may be down or URL incorrect"
 msgstr "Připojení bylo odmítnuto – server může být mimo provoz nebo je URL nesprávná"
 
 #: lib/tymeslot/integrations/video/providers/mirotalk_provider.ex
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Connection successful - API key is valid"
 msgstr "Připojení se zdařilo – API klíč je platný"
@@ -614,3 +617,33 @@ msgstr "Obnovení tokenu Zoom po chybě 401 se nezdařilo. Připojte prosím sv�
 #, elixir-autogen, elixir-format
 msgid "Google Meet was connected without permission to create meetings. Please reconnect your Google account and allow Google Meet access."
 msgstr "Služba Google Meet byla připojena bez oprávnění k vytváření schůzek. Připojte prosím svůj účet Google znovu a povolte přístup ke službě Google Meet."
+
+#: lib/tymeslot/integrations/video/provider_config.ex
+#, elixir-autogen, elixir-format
+msgid "API key integration with automatic room creation"
+msgstr ""
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Connection timed out - Please try again later"
+msgstr ""
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Domain not found - Please try again later"
+msgstr ""
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Rate limited by Whereby - Please try again shortly"
+msgstr ""
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Unexpected response (status %{status}) - Please verify your API key"
+msgstr ""
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Whereby server error (status %{status}) - Please try again later"
+msgstr ""
