@@ -3,7 +3,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingLocationTest do
   The public voting page names where the meeting will be held, so a visitor
   can tell before answering whether they could come at all.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :polls
 
   import Phoenix.LiveViewTest

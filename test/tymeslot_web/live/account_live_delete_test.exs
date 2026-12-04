@@ -15,7 +15,6 @@ defmodule TymeslotWeb.AccountLiveDeleteTest do
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.AccountDeletionWorker
   alias TymeslotWeb.Helpers.LocaleFormat
 
@@ -41,7 +40,6 @@ defmodule TymeslotWeb.AccountLiveDeleteTest do
   end
 
   setup %{conn: conn} do
-    RateLimiter.clear_all()
     with_config(:tymeslot, account_deletion_grace_days: 14, collect_deletion_feedback: false)
     user = insert(:user, onboarding_completed_at: DateTime.utc_now(:second))
     insert(:profile, user: user)

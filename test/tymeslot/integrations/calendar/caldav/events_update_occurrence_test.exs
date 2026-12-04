@@ -7,7 +7,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsUpdateOccurrenceTest do
   master, and the rest goes back untouched. Like an occurrence delete, the
   rewrite lands only on the copy the server holds, never on a stale one.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :calendar
   @moduletag :integrations

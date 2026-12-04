@@ -23,7 +23,7 @@ defmodule TymeslotWeb.AccountDeletion.AccountDeletionJourneyTest do
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Release
   alias Tymeslot.Repo
-  alias Tymeslot.Security.{Encryption, RateLimiter}
+  alias Tymeslot.Security.Encryption
   alias Tymeslot.Slack.SlackIntegrationSchema
 
   alias Tymeslot.Workers.{
@@ -40,7 +40,6 @@ defmodule TymeslotWeb.AccountDeletion.AccountDeletionJourneyTest do
   setup :verify_on_exit!
 
   setup do
-    RateLimiter.clear_all()
     with_config(:tymeslot, account_deletion_hook: nil, collect_deletion_feedback: false)
     stub(Tymeslot.ZoomOAuthHelperMock, :validate_token, fn _config -> {:ok, :valid} end)
     :ok

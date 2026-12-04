@@ -38,7 +38,6 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBookingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     old_cfg = Application.get_env(:tymeslot, :captcha, [])

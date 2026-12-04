@@ -3,9 +3,7 @@ defmodule TymeslotWeb.Dashboard.PollEmailLimitsTest do
   What the create form says when the poll email limits turn an invitation
   away.
   """
-  # async: false: these tests fill shared rate-limit buckets, which another
-  # module's setup would otherwise clear mid-test.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

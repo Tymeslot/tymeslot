@@ -15,7 +15,6 @@ defmodule Tymeslot.AnalyticsTest do
 
   setup do
     user = Factory.insert(:user)
-    RateLimiter.clear_all()
     %{user: user}
   end
 

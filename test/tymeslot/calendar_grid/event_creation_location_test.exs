@@ -4,7 +4,7 @@ defmodule Tymeslot.CalendarGrid.EventCreationLocationTest do
   own location field, and an event without one sends none.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

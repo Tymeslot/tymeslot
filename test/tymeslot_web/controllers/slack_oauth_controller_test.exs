@@ -30,8 +30,6 @@ defmodule TymeslotWeb.SlackOAuthControllerTest do
       environment: :test
     )
 
-    RateLimiter.clear_all()
-
     :ok
   end
 

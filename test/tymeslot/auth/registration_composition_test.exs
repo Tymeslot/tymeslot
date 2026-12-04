@@ -58,10 +58,6 @@ defmodule Tymeslot.Auth.RegistrationCompositionTest do
         else: Application.delete_env(:tymeslot, :user_registered_hook)
     end)
 
-    RateLimiter.clear_all()
-
-    on_exit(fn -> RateLimiter.clear_all() end)
-
     :ok
   end
 

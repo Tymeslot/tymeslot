@@ -21,7 +21,6 @@ defmodule TymeslotWeb.Live.Themes.ScrollPaidReturnTest do
 
   alias Tymeslot.CalendarMock
   alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.TestMocks
@@ -33,7 +32,6 @@ defmodule TymeslotWeb.Live.Themes.ScrollPaidReturnTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     setup_config(:tymeslot,

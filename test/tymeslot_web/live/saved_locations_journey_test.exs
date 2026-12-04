@@ -56,7 +56,6 @@ defmodule TymeslotWeb.SavedLocationsJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     old_cfg = Application.get_env(:tymeslot, :captcha, [])
@@ -617,8 +616,10 @@ defmodule TymeslotWeb.SavedLocationsJourneyTest do
       assert kept.address_to_arrange == false
 
       RateLimiter.clear_all()
+      RateLimiter.clear_all()
       AvailabilityCache.clear_all()
 
+      AvailabilityCache.invalidate_for_user(ctx.profile.user_id)
       next = navigate_to_booking_form(ctx.conn, ctx.profile, nil)
       assert has_element?(next, "[data-testid='location-stated']", @note)
       refute has_element?(next, "[data-testid='location-stated']", "Berlin office")

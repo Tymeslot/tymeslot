@@ -25,7 +25,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
   setup :setup_dashboard_user
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 

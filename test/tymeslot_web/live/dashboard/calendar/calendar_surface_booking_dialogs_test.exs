@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
 
   # Answers run in a task off the LiveView, and the Stripe mock is reached
   # from the LiveView's process, as in `CalendarSurfaceBookingsTest`.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

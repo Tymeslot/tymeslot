@@ -24,7 +24,6 @@ defmodule TymeslotWeb.Live.Scheduling.SinglePhoneLocationFlowTest do
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -32,7 +31,6 @@ defmodule TymeslotWeb.Live.Scheduling.SinglePhoneLocationFlowTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     old_cfg = Application.get_env(:tymeslot, :captcha, [])

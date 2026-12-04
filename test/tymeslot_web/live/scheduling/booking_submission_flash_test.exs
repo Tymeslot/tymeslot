@@ -40,7 +40,6 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     # Disable reCAPTCHA by default so tests targeting the other gates stay
@@ -183,6 +182,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       # The window passes and the booker tries again.
       RateLimiter.clear_all()
 
+      RateLimiter.clear_all()
       assert_retry_succeeds(view, "retry-ip@example.com")
     end
 
@@ -198,6 +198,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
 
       RateLimiter.clear_all()
 
+      RateLimiter.clear_all()
       assert_retry_succeeds(view, "retry-mailbox@example.com")
     end
 

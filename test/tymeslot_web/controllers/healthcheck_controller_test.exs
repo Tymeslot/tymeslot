@@ -10,10 +10,8 @@ defmodule TymeslotWeb.HealthcheckControllerTest do
   import ExUnit.CaptureLog
 
   alias Tymeslot.Infrastructure.HealthQueries
-  alias Tymeslot.Security.RateLimiter
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 

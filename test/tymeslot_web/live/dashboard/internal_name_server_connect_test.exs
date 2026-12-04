@@ -24,7 +24,6 @@ defmodule TymeslotWeb.Dashboard.InternalNameServerConnectTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
 
   @calendar_server "http://nextcloud/remote.php/dav"
   @talk_server "http://nextcloud"
@@ -54,7 +53,6 @@ defmodule TymeslotWeb.Dashboard.InternalNameServerConnectTest do
   setup do
     with_config(:tymeslot, :allow_private_ips_for_calendar, false)
     with_config(:tymeslot, :allow_private_ips_for_video, nil)
-    RateLimiter.clear_all()
     :ok
   end
 

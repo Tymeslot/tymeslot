@@ -17,13 +17,11 @@ defmodule TymeslotWeb.SeatControllerTest do
   alias Tymeslot.MeetingTypes.Slugs
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup do
-    RateLimiter.clear_all()
     TestMocks.setup_calendar_mocks()
 
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->

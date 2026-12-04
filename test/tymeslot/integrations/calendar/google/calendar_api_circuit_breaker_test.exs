@@ -1,10 +1,5 @@
 defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPICircuitBreakerTest do
-  # async: false is required: the calendar circuit breakers are global, and
-  # nothing scopes one to a test. `DataCase.reset_stateful_components/1` clears
-  # them in every sync test's setup, which is safe only because sync modules run
-  # alone; under async: true a sibling module's tests would still be running
-  # against the breaker this one trips.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   import Tymeslot.Factory

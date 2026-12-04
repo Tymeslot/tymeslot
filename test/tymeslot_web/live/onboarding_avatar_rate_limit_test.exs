@@ -7,7 +7,7 @@ defmodule TymeslotWeb.OnboardingAvatarRateLimitTest do
   table that is cleared in setup.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :live
   @moduletag :security
@@ -26,7 +26,6 @@ defmodule TymeslotWeb.OnboardingAvatarRateLimitTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     {:ok, conn: setup_onboarding_session(tags.conn)}
   end
 

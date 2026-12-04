@@ -39,7 +39,6 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
   setup do
     # Every mount here resolves the same loopback client_ip, so a test that
     # saturates the bucket must not bleed into the next.
-    RateLimiter.clear_all()
     TestMocks.stub_no_calendar_events()
 
     user = insert(:user)

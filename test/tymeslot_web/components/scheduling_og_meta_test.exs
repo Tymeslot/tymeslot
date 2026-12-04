@@ -3,7 +3,7 @@ defmodule TymeslotWeb.SchedulingOgMetaTest do
   Verifies the Open Graph / Twitter social-share meta tags rendered into the
   scheduling root layout when a booking link is shared.
   """
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :seo
 
   import Tymeslot.Factory

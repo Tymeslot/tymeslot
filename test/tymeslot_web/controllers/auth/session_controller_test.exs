@@ -9,7 +9,7 @@ defmodule TymeslotWeb.SessionControllerTest do
   alias Tymeslot.Factory
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Repo
-  alias Tymeslot.Security.{Password, RateLimiter}
+  alias Tymeslot.Security.Password
 
   describe "POST /auth/session" do
     setup do
@@ -227,8 +227,6 @@ defmodule TymeslotWeb.SessionControllerTest do
 
   describe "rate limiting — POST /auth/session" do
     setup do
-      on_exit(fn -> RateLimiter.clear_all() end)
-
       password = "Password1234!"
 
       user =

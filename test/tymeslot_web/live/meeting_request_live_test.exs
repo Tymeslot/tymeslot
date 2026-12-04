@@ -30,7 +30,6 @@ defmodule TymeslotWeb.MeetingRequestLiveTest do
   setup do
     # Every mount in this file resolves the same loopback client_ip, so a
     # test that saturates the approval bucket must not bleed into the next.
-    RateLimiter.clear_all()
 
     # The reschedule submit re-reads the host's connected calendars
     # (`Tymeslot.Bookings.CalendarCheck`); these hosts have nothing in theirs.

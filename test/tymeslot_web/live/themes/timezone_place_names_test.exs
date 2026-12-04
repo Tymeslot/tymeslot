@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Live.Themes.TimezonePlaceNamesTest do
   this pins the page: the picker's trigger and its search answer in German.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :bookings
   @moduletag :i18n
 

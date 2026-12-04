@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguageTextsTest do
   are shown translated.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :i18n
@@ -20,10 +20,8 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguageTextsTest do
   alias Tymeslot.AuthTestHelpers
   alias Tymeslot.BookingPages
   alias Tymeslot.ContentTranslations.Catalogue
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
 
@@ -31,8 +29,6 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguageTextsTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
     TestMocks.setup_all_mocks()
 

@@ -9,7 +9,7 @@ defmodule TymeslotWeb.OnboardingLivePreviewTest do
   calendar, and theme/colour selections persist and redraw the stage.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :onboarding
 
   import Phoenix.LiveViewTest

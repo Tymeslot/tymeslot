@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Shared.ApiResponseTest do
   organiser's message all branch on the reason.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :calendar
   @moduletag :integrations

@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmbeddedRefusalRedirectTest do
   hands the flash over in its redirect tuple and so cannot see it lost.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :embed

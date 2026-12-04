@@ -21,7 +21,6 @@ defmodule TymeslotWeb.InvitationBookingTest do
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Profiles.ReservedPaths
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Live.Scheduling.InvitationMessages
@@ -35,7 +34,6 @@ defmodule TymeslotWeb.InvitationBookingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 

@@ -20,14 +20,12 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.StuckChangesTest do
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
   setup :setup_dashboard_user
 
   setup %{user: user} do
     with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    RateLimiter.clear_all()
 
     integration =
       insert(:calendar_integration, user: user, provider: "caldav", calendar_paths: ["/cal/"])

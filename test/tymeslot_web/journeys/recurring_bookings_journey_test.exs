@@ -38,7 +38,6 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.PaidSeriesTestHelpers, as: Paid
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
@@ -65,7 +64,6 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     setup_config(:tymeslot,
@@ -340,6 +338,7 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
     insert(:participant, meeting: week_three, email: "grace@example.com")
     AvailabilityCache.clear_all()
 
+    AvailabilityCache.invalidate_for_user(user.id)
     view = to_series(conn, profile, day)
     assert length(occurrences(view, "available")) == 6
 

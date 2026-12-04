@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.PollCustomReminderTest do
   hook's event crashed the page and lost everything typed into the poll.
   The picker shows only for a poll with invitees, so each case has one.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

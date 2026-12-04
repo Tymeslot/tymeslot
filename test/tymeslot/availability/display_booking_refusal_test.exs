@@ -5,7 +5,7 @@ defmodule Tymeslot.Availability.DisplayBookingRefusalTest do
   booker who reaches the submit path without passing through the page.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :integration

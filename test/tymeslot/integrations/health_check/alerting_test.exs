@@ -1,6 +1,5 @@
 defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
-  # async: false: `capture_admin_alerts` and the threshold overrides swap
-  # global application config.
+  # Not async: `capture_admin_alerts` and the threshold overrides swap global config.
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
 

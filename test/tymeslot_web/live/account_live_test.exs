@@ -19,7 +19,6 @@ defmodule TymeslotWeb.AccountLiveTest do
   alias TymeslotWeb.Helpers.ClientIP
 
   setup %{conn: conn} do
-    RateLimiter.clear_all()
     user = create_user_fixture()
     # Ensure user is fully verified and onboarded
     {:ok, user} =

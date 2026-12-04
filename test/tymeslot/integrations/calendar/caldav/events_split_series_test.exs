@@ -6,7 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsSplitSeriesTest do
   `If-Match`, and the new resource deleted again if the series cannot be
   ended, so no occurrence is ever shown twice.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :calendar
   @moduletag :integrations

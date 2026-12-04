@@ -3,7 +3,7 @@ defmodule TymeslotWeb.BookingPagePublicTest do
   The public side of booking pages: a page's start page, the flow under its
   address, and the profile's own page left as it was.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :scheduling
 
   import Mox
@@ -13,7 +13,6 @@ defmodule TymeslotWeb.BookingPagePublicTest do
   alias Ecto.Changeset
   alias Plug.Conn
   alias Tymeslot.BookingPages
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias TymeslotWeb.Live.Scheduling.PreviewToken
@@ -22,7 +21,6 @@ defmodule TymeslotWeb.BookingPagePublicTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
     :ok
   end

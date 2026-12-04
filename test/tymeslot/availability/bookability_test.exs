@@ -6,7 +6,7 @@ defmodule Tymeslot.Availability.BookabilityTest do
   the booking page and the calendar at once.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :calendar

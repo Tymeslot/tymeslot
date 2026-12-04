@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Live.Themes.NothingFreeNoticeTest do
   period. An organiser with no weekly hours has no free day anywhere, which
   is also where the landing search gives up and leaves the booker.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :scheduling
@@ -15,7 +15,6 @@ defmodule TymeslotWeb.Live.Themes.NothingFreeNoticeTest do
   import Tymeslot.JourneyFixtureHelpers
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
 
   @notice "#schedule-step [data-testid='slot-list-nothing-free']"
@@ -25,7 +24,6 @@ defmodule TymeslotWeb.Live.Themes.NothingFreeNoticeTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock

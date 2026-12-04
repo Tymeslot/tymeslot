@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Live.Scheduling.SlotHourToggleTest do
   comes off a `phx-value-hour` attribute, which a visitor controls.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :live
@@ -24,16 +24,12 @@ defmodule TymeslotWeb.Live.Scheduling.SlotHourToggleTest do
 
   alias Tymeslot.Availability.TimeSlots
   alias Tymeslot.BookingTestHelpers
-  alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

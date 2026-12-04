@@ -24,7 +24,6 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatConfirmationTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -32,7 +31,6 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatConfirmationTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     old_cfg = Application.get_env(:tymeslot, :captcha, [])

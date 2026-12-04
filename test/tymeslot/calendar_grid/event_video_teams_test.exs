@@ -15,9 +15,7 @@ defmodule Tymeslot.CalendarGrid.EventVideoTeamsTest do
   reported to the test in the order it was made.
   """
 
-  # Not async: room creation runs through the application-wide Teams circuit
-  # breaker, which DataCase resets only between non-async modules.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

@@ -16,14 +16,12 @@ defmodule TymeslotWeb.Live.Themes.DefaultPagesJourneyTest do
 
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

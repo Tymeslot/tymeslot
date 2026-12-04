@@ -12,7 +12,7 @@ defmodule TymeslotWeb.Live.Scheduling.VisitorTodayTest do
   run; at every instant one of them is.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :themes
@@ -25,7 +25,6 @@ defmodule TymeslotWeb.Live.Scheduling.VisitorTodayTest do
   alias Tymeslot.Availability.Calculate
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Profiles
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -33,8 +32,6 @@ defmodule TymeslotWeb.Live.Scheduling.VisitorTodayTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

@@ -6,7 +6,6 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
   alias Tymeslot.Infrastructure.Security.Recaptcha
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.SuiteConfig
 
   @moduletag :recaptcha_signup_test
@@ -16,8 +15,6 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
   @moduletag :security
 
   setup do
-    RateLimiter.clear_all()
-
     # Save original config and env vars
     old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
     old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])

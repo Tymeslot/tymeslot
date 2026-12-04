@@ -1,6 +1,5 @@
 defmodule Tymeslot.Integrations.Shared.OAuth.RefreshTest do
-  # async: false: the lock table is global.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integrations
 

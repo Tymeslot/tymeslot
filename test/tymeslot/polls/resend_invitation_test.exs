@@ -5,9 +5,7 @@ defmodule Tymeslot.Polls.ResendInvitationTest do
   per resend window and within the poll email limits.
   """
 
-  # async: false: several tests fill shared rate-limit buckets, which another
-  # module's setup would otherwise clear mid-test.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :polls

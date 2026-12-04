@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleEntryTest do
   Both halves share `Tymeslot.RescheduleTestSetup`.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :bookings

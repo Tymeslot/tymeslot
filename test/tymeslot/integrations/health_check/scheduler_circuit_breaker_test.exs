@@ -1,7 +1,6 @@
 defmodule Tymeslot.Integrations.HealthCheck.SchedulerCircuitBreakerTest do
-  # Host breakers are dynamically registered, global processes shared with
-  # every other test, and DataCase resets them in its setup; async: false
-  # keeps a concurrently running module from resetting the one tripped here.
+  # Not async: a test here asserts that a log line is absent, and the capture
+  # sees every process's events.
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
 

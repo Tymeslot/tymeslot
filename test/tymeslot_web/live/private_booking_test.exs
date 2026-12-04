@@ -5,14 +5,13 @@ defmodule TymeslotWeb.PrivateBookingTest do
   the public overview, and the back-to-overview control being suppressed on
   direct entry.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :scheduling
 
   import Mox
   import Tymeslot.Factory
 
   alias Tymeslot.BookingTestHelpers
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
@@ -21,7 +20,6 @@ defmodule TymeslotWeb.PrivateBookingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
     :ok
   end

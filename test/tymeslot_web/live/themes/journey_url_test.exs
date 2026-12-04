@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Live.Themes.JourneyUrlTest do
   was. The page's own patch enters nothing again, so nothing chosen is
   lost. The classic journey keeps the route the visit arrived on.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :integration
@@ -19,7 +19,6 @@ defmodule TymeslotWeb.Live.Themes.JourneyUrlTest do
 
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.BookingDriver.Page
@@ -28,7 +27,6 @@ defmodule TymeslotWeb.Live.Themes.JourneyUrlTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock

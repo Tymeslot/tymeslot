@@ -26,7 +26,7 @@ defmodule Tymeslot.Integrations.HealthCheck.MonitorConcurrentTest do
       the grace period.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations

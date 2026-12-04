@@ -46,14 +46,12 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitCompositionTest do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     # Disable reCAPTCHA so we don't have to wire a token through the

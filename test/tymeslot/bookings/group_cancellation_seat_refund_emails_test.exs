@@ -7,7 +7,7 @@ defmodule Tymeslot.Bookings.GroupCancellationSeatRefundEmailsTest do
   a refund, which the host may yet decline.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings

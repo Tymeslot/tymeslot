@@ -17,7 +17,7 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyTest do
   fuzzes the same invariant across timezones, durations and event layouts.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :integration

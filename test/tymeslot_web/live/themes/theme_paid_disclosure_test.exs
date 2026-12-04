@@ -19,7 +19,6 @@ defmodule TymeslotWeb.Live.Themes.ThemePaidDisclosureTest do
   alias Tymeslot.CalendarMock
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingPayments
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Themes.Shared.BookingText
@@ -29,7 +28,6 @@ defmodule TymeslotWeb.Live.Themes.ThemePaidDisclosureTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     setup_config(:tymeslot,

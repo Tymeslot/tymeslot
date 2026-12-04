@@ -1,7 +1,7 @@
 defmodule Tymeslot.Integrations.Calendar.RecurrenceExpanderByRulesTest do
   # Captures the expander's own warning, so it must not share the log with
   # other modules' tests.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :calendar
 

@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Scheduling.BookingUnverifiableTest do
   the check worked as meant and already logged its cause.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   import ExUnit.CaptureLog
   import Mox
@@ -19,14 +19,12 @@ defmodule TymeslotWeb.Scheduling.BookingUnverifiableTest do
   alias Ecto.Changeset
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     TestMocks.setup_calendar_mocks()
     TestMocks.setup_email_mocks()
 

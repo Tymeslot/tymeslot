@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.PollManagementTest do
   an open poll (deadline, reminders, new times), taking someone off it, and
   deleting a poll that is over.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :polls

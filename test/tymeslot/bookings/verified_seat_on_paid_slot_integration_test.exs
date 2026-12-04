@@ -15,7 +15,7 @@ defmodule Tymeslot.Bookings.VerifiedSeatOnPaidSlotIntegrationTest do
   lapsing ends it as the cancelled meeting they were told of.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox

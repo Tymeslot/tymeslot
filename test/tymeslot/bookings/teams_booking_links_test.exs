@@ -11,9 +11,7 @@ defmodule Tymeslot.Bookings.TeamsBookingLinksTest do
   as the attendee would.
   """
 
-  # Not async: room creation runs through the application-wide Teams circuit
-  # breaker, which DataCase resets only between non-async modules.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings

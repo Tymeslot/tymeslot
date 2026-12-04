@@ -4,7 +4,7 @@ defmodule Tymeslot.Onboarding.MeetingSetupTest do
   edits, and the ownership checks its saves keep.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :onboarding
 
@@ -97,7 +97,6 @@ defmodule Tymeslot.Onboarding.MeetingSetupTest do
     end
 
     test "a save keeps the cached calendar events", %{user: user, meeting_type: meeting_type} do
-      AvailabilityCache.clear_all()
       key = AvailabilityCache.booking_window_events_key(user.id)
       {:ok, [:cached]} = AvailabilityCache.get_or_compute_events(key, fn -> {:ok, [:cached]} end)
 

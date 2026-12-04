@@ -21,7 +21,7 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTest do
   failed rather than returned an empty month.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :live
@@ -30,9 +30,7 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTest do
   import Tymeslot.Factory
 
   alias Phoenix.LiveView.Socket
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Profiles
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.Live.Scheduling.NextAvailable
   alias TymeslotWeb.Themes.Shared.Journey
@@ -68,8 +66,6 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTest do
   describe "landing on the first available day" do
     setup tags do
       Mox.set_mox_from_context(tags)
-      RateLimiter.clear_all()
-      AvailabilityCache.clear_all()
       TestMocks.setup_all_mocks()
 
       user = insert(:user)

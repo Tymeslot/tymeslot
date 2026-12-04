@@ -19,7 +19,6 @@ defmodule TymeslotWeb.AuthLiveSignupAltchaTest do
   alias Tymeslot.Test.AltchaHelpers
 
   setup do
-    RateLimiter.clear_all()
     setup_config(:tymeslot, :captcha, signup_enabled: true, provider: "altcha")
     :ok
   end

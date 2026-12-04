@@ -6,7 +6,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerReauthTest do
   flag must clear so the sweep-level `needs_reauth` filter doesn't keep the
   integration stranded.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar

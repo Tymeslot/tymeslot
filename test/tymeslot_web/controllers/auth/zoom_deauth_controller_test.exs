@@ -5,15 +5,12 @@ defmodule TymeslotWeb.ZoomDeauthControllerTest do
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
-  alias Tymeslot.Security.RateLimiter
 
   @path "/auth/zoom/deauthorize"
   @secret "zoom-deauth-test-secret"
   @client_id "zoom-test-client-id"
 
   setup do
-    RateLimiter.clear_all()
-
     original = Application.get_env(:tymeslot, :zoom_oauth)
 
     Application.put_env(

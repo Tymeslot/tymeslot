@@ -9,7 +9,6 @@ defmodule TymeslotWeb.BookingHoneypotTest do
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   @moduledoc """
@@ -24,7 +23,6 @@ defmodule TymeslotWeb.BookingHoneypotTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     # Disable reCAPTCHA so these tests focus on honeypot detection only,

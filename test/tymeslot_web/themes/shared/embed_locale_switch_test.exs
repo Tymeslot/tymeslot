@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Themes.Shared.EmbedLocaleSwitchTest do
   every visitor into a previewer and failed their booking closed.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :themes
   @moduletag :bookings

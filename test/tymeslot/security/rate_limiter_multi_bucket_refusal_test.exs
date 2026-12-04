@@ -22,7 +22,6 @@ defmodule Tymeslot.Security.RateLimiterMultiBucketRefusalTest do
   alias Tymeslot.Test.LogCapture
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 

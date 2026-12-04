@@ -39,7 +39,6 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeWebhookFixtures
@@ -55,7 +54,6 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     setup_config(:tymeslot,

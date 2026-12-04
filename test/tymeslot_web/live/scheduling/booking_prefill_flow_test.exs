@@ -23,7 +23,6 @@ defmodule TymeslotWeb.Live.Scheduling.BookingPrefillFlowTest do
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   @name_input "#booking-form input[name='booking[name]']"
@@ -33,7 +32,6 @@ defmodule TymeslotWeb.Live.Scheduling.BookingPrefillFlowTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     # Submitting without a reCAPTCHA token; the gate is orthogonal to prefill.

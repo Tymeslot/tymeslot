@@ -10,10 +10,8 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLiveTest do
 
   alias Tymeslot.Analytics.EventQueries
   alias Tymeslot.CalendarGrid
-  alias Tymeslot.Security.RateLimiter
 
   setup %{conn: conn} do
-    RateLimiter.clear_all()
     setup_dashboard_user(%{conn: conn})
   end
 

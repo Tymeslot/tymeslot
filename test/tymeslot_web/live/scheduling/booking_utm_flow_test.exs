@@ -24,14 +24,12 @@ defmodule TymeslotWeb.Live.Scheduling.BookingUtmFlowTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.Slugs
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     # Disable reCAPTCHA so the booking form can be submitted without a

@@ -8,10 +8,8 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Profiles
-  alias Tymeslot.Security.RateLimiter
 
   setup do
-    RateLimiter.clear_all()
     meeting = Factory.insert(:meeting)
     {:ok, [guest]} = Guests.create_for_meeting(meeting.id, ["guest@example.com"])
     %{guest: guest}

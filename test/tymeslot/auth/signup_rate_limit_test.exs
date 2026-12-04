@@ -24,7 +24,6 @@ defmodule Tymeslot.Auth.SignupRateLimitTest do
   @opts [ip: "203.0.113.9", user_agent: "signup-rate-limit-test/1.0"]
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 

@@ -6,8 +6,8 @@ defmodule Tymeslot.Workers.VideoSyncWorkerReleaseTest do
   the meeting no longer points at the room by the time it runs.
   """
 
-  # Not async, like `Tymeslot.Workers.VideoSyncWorkerTest`: these tests call
-  # the Zoom provider through the application-wide video circuit breaker.
+  # Not async: a test here asserts that a log line is absent, and the capture
+  # sees every process's events.
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :workers

@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.Live.Themes.ThemeHookTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :utils
 
   import Phoenix.LiveViewTest

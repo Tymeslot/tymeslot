@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingTimezoneTest do
   timezone their browser reports, which the confirmed meeting's emails use
   when that voter becomes its main participant.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :polls
 
   import Phoenix.LiveViewTest

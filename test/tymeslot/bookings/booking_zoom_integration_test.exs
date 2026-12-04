@@ -17,7 +17,7 @@ defmodule Tymeslot.Bookings.BookingZoomIntegrationTest do
   seam between them so a booking can never silently skip the Zoom API calls.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
 

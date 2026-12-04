@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.AccountDeletion.FrozenAccountTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
@@ -12,13 +12,11 @@ defmodule TymeslotWeb.AccountDeletion.FrozenAccountTest do
   alias Tymeslot.Auth.{UserQueries, UserSchema}
   alias Tymeslot.Infrastructure.PubSub
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.AccountDeletionWorker
 
   @password "Password123!"
 
   setup do
-    RateLimiter.clear_all()
     user = insert(:user, onboarding_completed_at: DateTime.utc_now(:second))
 
     insert(:profile,

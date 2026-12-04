@@ -579,7 +579,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
 
   describe "rate limiting" do
     setup do
-      RateLimiter.clear_all()
       :ok
     end
 

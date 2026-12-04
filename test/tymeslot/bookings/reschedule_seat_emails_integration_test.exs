@@ -10,7 +10,7 @@ defmodule Tymeslot.Bookings.RescheduleSeatEmailsIntegrationTest do
   `Tymeslot.Bookings.CancelSeatIntegrationTest` gives.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :emails

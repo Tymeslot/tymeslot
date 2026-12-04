@@ -36,7 +36,6 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.TestMocks
@@ -52,7 +51,6 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     # Landing on the cancelled page ends the checkout at Stripe.

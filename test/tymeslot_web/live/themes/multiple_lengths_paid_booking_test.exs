@@ -27,7 +27,6 @@ defmodule TymeslotWeb.Live.Themes.MultipleLengthsPaidBookingTest do
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.TestMocks
@@ -43,7 +42,6 @@ defmodule TymeslotWeb.Live.Themes.MultipleLengthsPaidBookingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     setup_config(:tymeslot,

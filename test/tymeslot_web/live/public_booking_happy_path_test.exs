@@ -1,12 +1,11 @@
 defmodule TymeslotWeb.PublicBookingHappyPathTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :utils
 
   import Mox
   import Tymeslot.Factory
 
   alias Tymeslot.BookingTestHelpers
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
@@ -15,7 +14,6 @@ defmodule TymeslotWeb.PublicBookingHappyPathTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
     TestMocks.setup_all_mocks()
 

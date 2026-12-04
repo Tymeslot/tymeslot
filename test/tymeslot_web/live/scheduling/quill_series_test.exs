@@ -28,7 +28,6 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.TestMocks
@@ -67,7 +66,6 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     setup_config(:tymeslot,
@@ -358,6 +356,7 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
     clash(user, at_nine(day, 2))
     AvailabilityCache.clear_all()
 
+    AvailabilityCache.invalidate_for_user(user.id)
     BookingDriver.submit(view, %{name: "Late", email: "late@example.com"})
     render_async(view)
 
@@ -477,6 +476,7 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
 
       Agent.update(calendar, fn _state -> :down end)
       AvailabilityCache.clear_all()
+      AvailabilityCache.invalidate_for_user(profile.user_id)
       BookingDriver.continue(view)
       render_async(view)
 

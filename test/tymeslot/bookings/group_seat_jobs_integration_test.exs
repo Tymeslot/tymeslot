@@ -11,7 +11,7 @@ defmodule Tymeslot.Bookings.GroupSeatJobsIntegrationTest do
   `Tymeslot.Bookings.GroupBookingEmailsIntegrationTest` gives.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :emails

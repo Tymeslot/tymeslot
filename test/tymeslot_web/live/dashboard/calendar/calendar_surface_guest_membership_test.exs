@@ -13,7 +13,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGuestMembershipTest do
   one test makes the job table refuse inserts.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

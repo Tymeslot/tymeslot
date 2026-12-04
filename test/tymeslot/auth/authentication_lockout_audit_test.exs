@@ -22,7 +22,6 @@ defmodule Tymeslot.Auth.AuthenticationLockoutAuditTest do
   # outlives the sandbox transaction, so each test clears it on the way out.
   setup do
     user = insert(:user, password_hash: Password.hash_password(@password))
-    on_exit(fn -> RateLimiter.clear_all() end)
     {:ok, user: user}
   end
 

@@ -21,13 +21,11 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.LogCapture
 
   setup :verify_on_exit!
 
   setup do
-    RateLimiter.clear_all()
     put_env(:outlook_calendar_oauth_helper, OAuthHelper)
 
     put_env(:outlook_oauth,

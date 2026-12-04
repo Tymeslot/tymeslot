@@ -4,7 +4,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
   and notifying the owner once per false to true transition.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :security

@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Themes.NextDayEndTest do
   (`ThemeTestMatrix.all/0`).
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :live
@@ -15,8 +15,6 @@ defmodule TymeslotWeb.Themes.NextDayEndTest do
   import Tymeslot.Factory
 
   alias Tymeslot.BookingTestHelpers
-  alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -26,8 +24,6 @@ defmodule TymeslotWeb.Themes.NextDayEndTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
     :ok
   end

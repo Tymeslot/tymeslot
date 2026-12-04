@@ -12,11 +12,8 @@ defmodule TymeslotWeb.VideoOAuthControllerZoomTest do
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Integrations.Video.Zoom.ZoomOAuthHelper
-  alias Tymeslot.Security.RateLimiter
 
   setup do
-    RateLimiter.clear_all()
-
     modules = [ZoomOAuthHelper, VideoIntegrationQueries]
 
     for mod <- modules do

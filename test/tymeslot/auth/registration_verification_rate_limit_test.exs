@@ -39,7 +39,6 @@ defmodule Tymeslot.Auth.RegistrationVerificationRateLimitTest do
   @verification_hourly_limit 5
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 

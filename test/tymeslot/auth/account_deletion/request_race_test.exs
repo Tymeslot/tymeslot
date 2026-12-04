@@ -22,13 +22,11 @@ defmodule Tymeslot.Auth.AccountDeletion.RequestRaceTest do
   alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.RaceConductor
 
   @opts [ip: "203.0.113.7", user_agent: "ExUnit"]
 
   setup do
-    RateLimiter.clear_all()
     started_at = DateTime.utc_now()
 
     admins =

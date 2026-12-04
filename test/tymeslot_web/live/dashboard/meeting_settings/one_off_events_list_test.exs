@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.OneOffEventsListTest do
   signed up told, and shown without a link once cancelled.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live

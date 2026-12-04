@@ -18,7 +18,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguagesTest do
   organiser's pages share.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :i18n
@@ -29,11 +29,9 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguagesTest do
 
   alias Ecto.Changeset
   alias Tymeslot.CustomFields.FieldDefinition
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
@@ -42,8 +40,6 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguagesTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
     TestMocks.setup_all_mocks()
 

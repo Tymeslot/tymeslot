@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Themes.FixtureThemeMarkupTest do
   The steps are reached through their existing test ids; the week grid's
   `load_week` is sent by hand, since LiveViewTest runs no JS bindings.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :scheduling
@@ -15,7 +15,6 @@ defmodule TymeslotWeb.Themes.FixtureThemeMarkupTest do
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
@@ -28,7 +27,6 @@ defmodule TymeslotWeb.Themes.FixtureThemeMarkupTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_email_mocks()
     TestMocks.setup_subscription_mocks()
 

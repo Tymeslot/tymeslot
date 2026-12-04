@@ -22,7 +22,6 @@ defmodule Tymeslot.MeetingPayments.PendingDeletionCheckoutTest do
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
@@ -35,7 +34,6 @@ defmodule Tymeslot.MeetingPayments.PendingDeletionCheckoutTest do
   @opts [ip: "203.0.113.9", user_agent: "ExUnit"]
 
   setup do
-    RateLimiter.clear_all()
     with_config(:tymeslot, account_deletion_grace_days: 14, account_deletion_hook: nil)
     :ok
   end

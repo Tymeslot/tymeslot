@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SubscriptionAllEventsBusyTest d
   no availability at all. The flag makes every event in the feed block.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :integrations

@@ -26,7 +26,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectBookingCalendarTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.CalDAVDiscoveryStub
 
   @base_url "http://localhost:65432"
@@ -39,7 +38,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectBookingCalendarTest do
     with_config(:tymeslot, :allow_private_ips_for_calendar, true)
     CalendarCircuitBreaker.reset(:caldav)
     CalendarCircuitBreaker.reset(:caldav, ProviderBreakers.host_from_base_url(@base_url))
-    RateLimiter.clear_all()
     :ok
   end
 

@@ -10,7 +10,7 @@ defmodule Tymeslot.Availability.OfferCalendarCacheTest do
   refuses a slot taken in the meantime.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :bookings
@@ -32,7 +32,6 @@ defmodule Tymeslot.Availability.OfferCalendarCacheTest do
 
   setup do
     TestMocks.setup_all_mocks()
-    AvailabilityCache.clear_all()
     on_exit(&AvailabilityCache.clear_all/0)
 
     %{user: user, profile: profile} = create_bookable_profile(timezone: @timezone)

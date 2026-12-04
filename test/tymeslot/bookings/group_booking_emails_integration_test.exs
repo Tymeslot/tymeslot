@@ -15,7 +15,7 @@ defmodule Tymeslot.Bookings.GroupBookingEmailsIntegrationTest do
   on the arguments handed to the mock.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
 

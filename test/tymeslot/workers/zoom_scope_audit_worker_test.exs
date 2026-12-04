@@ -4,7 +4,7 @@ defmodule Tymeslot.Workers.ZoomScopeAuditWorkerTest do
   needs, before the user discovers the gap by rescheduling a booking.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers

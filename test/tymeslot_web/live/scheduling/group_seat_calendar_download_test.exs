@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatCalendarDownloadTest do
   download is the new seat's own event and names nobody else on the slot.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :bookings
@@ -25,10 +25,8 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatCalendarDownloadTest do
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Repo
   alias Tymeslot.RescheduleTestSetup
-  alias Tymeslot.Security.RateLimiter
 
   setup tags do
-    RateLimiter.clear_all()
     context = RescheduleTestSetup.reschedule_journey(tags)
     user = Keyword.fetch!(context, :user)
 

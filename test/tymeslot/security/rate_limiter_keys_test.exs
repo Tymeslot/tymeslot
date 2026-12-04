@@ -8,7 +8,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
   checks.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
 
@@ -130,8 +130,6 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
   }
 
   setup do
-    RateLimiter.clear_all()
-    on_exit(&RateLimiter.clear_all/0)
     :ok
   end
 

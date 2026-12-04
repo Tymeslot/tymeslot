@@ -8,7 +8,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompletedLegacyRowTes
   retried for good while the money sits taken.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :payments
   @moduletag :integration

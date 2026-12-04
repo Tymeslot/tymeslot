@@ -28,7 +28,6 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.Meetings.MeetingQueries
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.TestMocks
@@ -41,7 +40,6 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
   setup do
     TestMocks.setup_all_mocks()
     TestMocks.stub_no_calendar_events()
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
     on_exit(&AvailabilityCache.clear_all/0)
     with_config(:tymeslot, account_deletion_grace_days: 14, account_deletion_hook: nil)

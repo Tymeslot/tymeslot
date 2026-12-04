@@ -13,12 +13,10 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
   alias Phoenix.Token
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Endpoint
 
   setup do
-    RateLimiter.clear_all()
     previous_payments = Application.get_env(:tymeslot, :meeting_payments_enabled)
     Application.put_env(:tymeslot, :meeting_payments_enabled, true)
 

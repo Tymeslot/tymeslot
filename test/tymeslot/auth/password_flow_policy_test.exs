@@ -20,15 +20,12 @@ defmodule Tymeslot.Auth.PasswordFlowPolicyTest do
   alias Tymeslot.Auth
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
 
   @registration_disabled "Registration is currently disabled."
   @password_auth_disabled "Password authentication is currently disabled."
 
   setup do
-    RateLimiter.clear_all()
-    on_exit(fn -> RateLimiter.clear_all() end)
     :ok
   end
 

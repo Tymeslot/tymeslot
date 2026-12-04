@@ -11,7 +11,6 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.SuiteConfig
   alias Tymeslot.TestMocks
 
@@ -24,7 +23,6 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
 
     TestMocks.setup_calendar_mocks()
     TestMocks.setup_email_mocks()

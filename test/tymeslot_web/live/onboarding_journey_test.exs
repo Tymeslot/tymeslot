@@ -11,7 +11,7 @@ defmodule TymeslotWeb.OnboardingJourneyTest do
   the OAuth return is.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :onboarding
 

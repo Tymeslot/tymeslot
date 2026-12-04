@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Dashboard.TimeFormatConsistencyTest do
       until a full page load, since the sidebar patches rather than remounts
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :availability

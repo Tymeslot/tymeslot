@@ -1,5 +1,5 @@
 defmodule Tymeslot.Meetings.AttendeeNotificationsTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration

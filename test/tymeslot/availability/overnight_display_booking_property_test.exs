@@ -22,7 +22,7 @@ defmodule Tymeslot.Availability.OvernightDisplayBookingPropertyTest do
   date from an enclosing week or month they read anyway.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use ExUnitProperties
 
   @moduletag :availability

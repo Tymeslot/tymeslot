@@ -27,7 +27,6 @@ defmodule TymeslotWeb.Live.Themes.MeetingPriceTest do
   alias Tymeslot.CalendarMock
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.TestMocks
@@ -40,7 +39,6 @@ defmodule TymeslotWeb.Live.Themes.MeetingPriceTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     # A paid type is offered, and so priced, only while the organiser can

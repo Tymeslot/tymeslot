@@ -6,7 +6,7 @@ defmodule Tymeslot.MeetingTypes.GroupCapacityFollowsTypeTest do
   a type turned back to one seat stops taking joins and seat moves.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meeting_types
   @moduletag :bookings

@@ -41,7 +41,7 @@ defmodule TymeslotWeb.Dashboard.EmbedSettingsCompositionTest do
       `profile_settings_test.exs:189`.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :dashboard

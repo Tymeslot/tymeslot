@@ -6,7 +6,7 @@ defmodule Tymeslot.Meetings.SeatVisibilityTest do
   it.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
 

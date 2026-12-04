@@ -1,5 +1,5 @@
 defmodule Tymeslot.Integrations.Calendar.RequestCoalescerTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :integrations
 
   alias Tymeslot.Infrastructure.ErrorTracking

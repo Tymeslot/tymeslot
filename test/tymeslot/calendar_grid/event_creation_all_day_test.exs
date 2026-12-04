@@ -4,7 +4,7 @@ defmodule Tymeslot.CalendarGrid.EventCreationAllDayTest do
   sends has to carry the event's dates, since it has no instants to send.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

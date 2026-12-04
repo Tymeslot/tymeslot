@@ -47,8 +47,6 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
   @silent @quiet ++ @audited_by_auth ++ @logged_by_sync ++ @logged_by_caller
 
   setup do
-    RateLimiter.clear_all()
-    on_exit(&RateLimiter.clear_all/0)
     :ok
   end
 

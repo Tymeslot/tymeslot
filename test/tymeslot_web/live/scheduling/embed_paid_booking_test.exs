@@ -40,7 +40,6 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
@@ -53,7 +52,6 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     # `:meeting_payments_enabled` defaults to false in Core (self-hosters opt

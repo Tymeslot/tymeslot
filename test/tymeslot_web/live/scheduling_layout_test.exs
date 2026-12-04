@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Live.SchedulingLayoutTest do
   root layout, which sets `data-embed-layout` on `<html>` so theme CSS
   can render the wide-canvas variant.
   """
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :themes
   @moduletag :live
   @moduletag :integration

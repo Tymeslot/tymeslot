@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRowSyncTest do
   refusing, with Retry offered only while the calendar is syncing.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :calendar
 

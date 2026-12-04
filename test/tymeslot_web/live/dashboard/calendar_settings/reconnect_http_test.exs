@@ -31,7 +31,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.CalDAVDiscoveryStub
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
@@ -57,7 +56,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       ProviderBreakers.host_from_base_url("http://localhost:65432")
     )
 
-    RateLimiter.clear_all()
     :ok
   end
 

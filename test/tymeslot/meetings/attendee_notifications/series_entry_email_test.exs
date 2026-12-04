@@ -19,7 +19,6 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryEmailTest do
   @moduletag :notifications
   @moduletag :emails
 
-  import Tymeslot.Factory
   import Tymeslot.Test.AttendeeEmailDelivery
 
   alias Ecto.Changeset

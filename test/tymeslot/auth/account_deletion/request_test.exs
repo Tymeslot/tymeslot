@@ -13,7 +13,7 @@ defmodule Tymeslot.Auth.AccountDeletion.RequestTest do
   alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Auth.{UserSchema, UserSessionQueries}
   alias Tymeslot.Repo
-  alias Tymeslot.Security.{RateLimiter, Token}
+  alias Tymeslot.Security.Token
   alias Tymeslot.Workers.{AccountDeletionWorker, EmailWorker}
   alias TymeslotWeb.Endpoint
 
@@ -37,8 +37,6 @@ defmodule Tymeslot.Auth.AccountDeletion.RequestTest do
   end
 
   setup do
-    RateLimiter.clear_all()
-
     with_config(:tymeslot,
       account_deletion_grace_days: 14,
       collect_deletion_feedback: true,

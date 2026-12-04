@@ -12,14 +12,12 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
 
   alias Tymeslot.Auth.SignupSecurity
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.Test.LogCapture
 
   @meta [ip: "203.0.113.5", user_agent: "tymeslot-test/1.0"]
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 
