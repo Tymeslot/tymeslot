@@ -117,46 +117,59 @@ defmodule Tymeslot.Precommit.Suite do
   end
 
   defp capture(args, env, %{partitions: count} = plan, opts) do
-    capture_fun = Keyword.fetch!(opts, :capture)
     manifest = Keyword.fetch!(opts, :failures_manifest)
     dir = Keyword.fetch!(opts, :durations_dir)
-    base = System.get_env("MIX_TEST_PARTITION", "")
     partitions = TestDurations.partition_args(args, count, dir)
     count = length(partitions)
     FailedTests.reset(manifest, count)
 
+    run = %{
+      capture: Keyword.fetch!(opts, :capture),
+      env: env,
+      plan: plan,
+      manifest: manifest,
+      dir: dir,
+      base: System.get_env("MIX_TEST_PARTITION", "")
+    }
+
     {output, code, exit_codes} =
       partitions
       |> Enum.with_index(1)
-      |> Tasks.async_stream(
-        fn {{partition_args, durations_env}, index} ->
-          {output, code} =
-            capture_fun.(
-              partition_args,
-              env,
-              [
-                {"MIX_TEST_PARTITION", Integer.to_string(index)},
-                {"MIX_TEST_PARTITION_BASE", base},
-                {"ERL_FLAGS", Runner.erl_flags(CpuBudget.schedulers(plan, index))},
-                {FailedTests.manifest_env(), FailedTests.partition_manifest(manifest, index)}
-              ] ++ durations_env
-            )
-
-          {[output | TestDurations.rerun_hint(partition_args, code, index, dir)], code}
-        end,
-        max_concurrency: count,
-        timeout: :infinity
-      )
-      |> Enum.with_index(1)
-      |> Enum.reduce({[], 0, []}, fn {{:ok, {output, code}}, index}, {outputs, worst, codes} ->
-        header = "\n--- partition #{index} of #{count} ---\n"
-        {[outputs, header, output], if(worst == 0, do: code, else: worst), [code | codes]}
-      end)
-      |> then(fn {outputs, code, codes} ->
-        {IO.iodata_to_binary(outputs), code, Enum.reverse(codes)}
-      end)
+      |> Tasks.async_stream(&run_partition(&1, run), max_concurrency: count, timeout: :infinity)
+      |> Enum.map(fn {:ok, result} -> result end)
+      |> merge_partitions(count)
 
     TestDurations.record(count, dir)
     {output, code, FailedTests.gather(manifest, exit_codes)}
+  end
+
+  defp run_partition({{partition_args, durations_env}, index}, run) do
+    {output, code} =
+      run.capture.(
+        partition_args,
+        run.env,
+        [
+          {"MIX_TEST_PARTITION", Integer.to_string(index)},
+          {"MIX_TEST_PARTITION_BASE", run.base},
+          {"ERL_FLAGS", Runner.erl_flags(CpuBudget.schedulers(run.plan, index))},
+          {FailedTests.manifest_env(), FailedTests.partition_manifest(run.manifest, index)}
+        ] ++ durations_env
+      )
+
+    {[output, TestDurations.rerun_hint(partition_args, code, index, run.dir)], code}
+  end
+
+  # The run's code is the first partition's non-zero one; the exit codes stay
+  # in partition order for `FailedTests.gather/2`.
+  defp merge_partitions(results, count) do
+    outputs =
+      results
+      |> Enum.with_index(1)
+      |> Enum.map(fn {{output, _code}, index} ->
+        ["\n--- partition #{index} of #{count} ---\n", output]
+      end)
+
+    codes = Enum.map(results, &elem(&1, 1))
+    {IO.iodata_to_binary(outputs), Enum.find(codes, 0, &(&1 != 0)), codes}
   end
 end
