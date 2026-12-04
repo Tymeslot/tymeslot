@@ -492,3 +492,8 @@ msgstr "%{name} (non répertorié)"
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
 msgstr "Non répertorié"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "%{title} code"
+msgstr "Code « %{title} »"

@@ -51,7 +51,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.PalettePanel do
           aria-expanded={to_string(@palette_picker_open)}
           aria-controls="custom-palette-picker"
           class={[
-            "flex items-center gap-2 px-3.5 py-2 rounded-token-xl border-2 text-token-2xs font-black uppercase tracking-widest transition-all duration-300",
+            "flex items-center gap-2 px-3.5 py-2 pointer-coarse:min-h-11 rounded-token-xl border-2 text-token-2xs font-black uppercase tracking-widest transition-all duration-300",
             if(@palette_picker_open,
               do:
                 "bg-turquoise-50 border-turquoise-300 text-turquoise-700 shadow-sm shadow-turquoise-500/10",

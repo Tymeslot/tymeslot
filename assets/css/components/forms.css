@@ -121,6 +121,13 @@
     @apply cursor-pointer pr-10 bg-none transition-all;
   }
 
+  /* A field never asks its grid or flex track for more than the track
+     offers: on a touch screen it holds the native select, which WebKit
+     otherwise sizes to its longest option (see `.select-native` below). */
+  .select-field {
+    min-width: 0;
+  }
+
   .select-trigger {
     @apply cursor-pointer pr-10 text-left;
   }
@@ -201,7 +208,7 @@
   }
 
   .date-picker-grid th {
-    @apply text-center text-token-2xs font-medium text-tymeslot-400 uppercase pb-1;
+    @apply text-center text-token-2xs font-medium text-tymeslot-500 uppercase pb-1;
   }
 
   .date-picker-day {
@@ -402,9 +409,15 @@
 }
 
 /* Native on touch: the option list is the system's, the field the same box.
-   Outside the layer, like the icon utilities it must beat. */
+   Outside the layer, like the icon utilities it must beat. WebKit sizes a
+   native select to its longest option and will not let a column shrink it,
+   so the control is held to its container (and the field, in the
+   components layer above, may shrink inside a grid or flex track): the shown
+   option truncates instead of widening the page. */
 .select-native {
   display: none;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .select-field[data-select-force-native] .select-native {

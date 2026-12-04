@@ -33,10 +33,20 @@ defmodule Tymeslot.Bookings.CalendarCheck do
   (`Tymeslot.Availability.Bookability.apply_to_busy/3`), so an all-day event
   the organiser treats as busy refuses here exactly when the page leaves it
   out, and one they treat as free is not a clash.
+
+  ## A clash means the cached view is stale
+
+  A clash `probe/3` finds is one the page's cached events did not know about,
+  and a refused booker is sent back to pick another time from those same
+  events. Left in place, the cache would offer them the time they just lost,
+  and keep offering it to every visitor until it expired. So a clash records
+  the host's availability as changed, and the reload reads the calendars
+  again.
   """
 
   require Logger
 
+  alias Tymeslot.Availability
   alias Tymeslot.Availability.Bookability
   alias Tymeslot.Availability.Calculate
   alias Tymeslot.Bookings.Validation
@@ -118,11 +128,18 @@ defmodule Tymeslot.Bookings.CalendarCheck do
     range = fetch_range(slot, Calculate.config_buffers(config))
 
     with {:ok, blocking} <- fetch_blocking(organizer_user_id, range, @fetch_timeout_ms, opts) do
-      check_slot(slot, blocking, config)
+      slot
+      |> check_slot(blocking, config)
+      |> tap(&invalidate_on_clash(&1, organizer_user_id))
     end
   end
 
   def probe(_slot, _config, _opts), do: {:error, :organizer_required}
+
+  defp invalidate_on_clash({:error, :slot_unavailable}, organizer_user_id),
+    do: Availability.changed(organizer_user_id)
+
+  defp invalidate_on_clash(_result, _organizer_user_id), do: :ok
 
   @doc """
   `probe/3` with the refusal policy both submits share applied.

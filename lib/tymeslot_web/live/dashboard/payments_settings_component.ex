@@ -305,7 +305,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
         Flash.info(
           dgettext(
             "dashboard_payments",
-            "Currency updated. Paid event-type prices have been reset."
+            "Currency updated. Paid meeting-type prices have been reset."
           )
         )
 

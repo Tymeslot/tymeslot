@@ -19,6 +19,16 @@ defmodule TymeslotWeb.BrowserCase do
       @tag browser_context_opts: [timezone_id: "Asia/Kolkata"]
       @tag browser_context_opts: [permissions: ["clipboard-read"]]
 
+  Application config a test needs goes in a tag too, keyed by app:
+
+      @moduletag app_config: [tymeslot: [meeting_payments_enabled: true]]
+
+  The case puts it before the browser context exists and restores it after
+  the context has closed, so no LiveView the pages still hold can mount or
+  reconnect under the restored values. `with_config/2` in a test's own
+  `setup` restores first and the context closes after, leaving that window
+  open.
+
   `@tag expected_page_errors: [...]` names the errors a test's page logs on
   purpose (see `TymeslotWeb.E2E.PageErrors`).
 
@@ -73,6 +83,10 @@ defmodule TymeslotWeb.BrowserCase do
     # value when the suite runs under that overlay. The runtime override below
     # ensures Core E2E tests never see the legal gate.
     with_config(:tymeslot, :enforce_legal_agreements, false)
+
+    # This setup runs before the Playwright case's, which creates the browser
+    # context, so these restores run after the context has closed.
+    for {app, config} <- Map.get(tags, :app_config, []), do: with_config(app, config)
 
     # Browser requests are handled by a different OS process than the test,
     # so Mox expectations must be set globally.

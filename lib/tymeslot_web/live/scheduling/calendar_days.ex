@@ -81,6 +81,33 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
   end
 
   @doc """
+  Whether a loaded calendar has no day the booker can pick: true only once
+  `availability_status` is `:loaded`, so the claim never flashes up while a
+  month or week is still loading, nor stands beside a failed load as if it
+  were known. `days` are a month grid's (`get_calendar_days/7`, whose padding
+  days of the neighbouring months do not count) or a week strip's
+  (`get_week_days/5`).
+  """
+  @spec nothing_free?([map()], atom()) :: boolean()
+  def nothing_free?(days, :loaded), do: none_free?(days)
+  def nothing_free?(_days, _availability_status), do: false
+
+  @doc """
+  Whether `days` hold none the booker can pick, whatever the load status:
+  the rule under `nothing_free?/2`, for a theme that says something of its
+  own while a load has failed. A padding day of another month does not
+  count, and an empty list has nothing to say, so it is not called empty.
+  """
+  @spec none_free?([map()]) :: boolean()
+  def none_free?(days) do
+    own = Enum.reject(days, &(&1[:current_month] == false))
+    own != [] and not Enum.any?(own, &free?/1)
+  end
+
+  defp free?(day),
+    do: day[:available] == true and day[:past] != true and day[:loading] != true
+
+  @doc """
   Drops trailing calendar weeks made up entirely of adjacent-month days.
 
   The underlying grid is a fixed 6 weeks, which for shorter months ends in a row

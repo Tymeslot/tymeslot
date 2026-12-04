@@ -493,6 +493,26 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTest do
       assert {_socket, :done} = NextAvailable.apply(socket)
     end
 
+    test "reaches a window that ends on the 1st of next month, and lands on that day" do
+      # The window's last bookable day is the 1st of next month, and it is
+      # the only free day. The forward arrow still reaches that month, so the
+      # search must go there too rather than settle on an empty month.
+      today = Date.utc_today()
+      first_of_next = today |> Date.end_of_month() |> Date.add(1)
+      socket = socket_with(%{}, advance_booking_days: Date.diff(first_of_next, today))
+
+      assert {moved, :refetch} = NextAvailable.apply(socket)
+
+      assert {moved.assigns.current_year, moved.assigns.current_month} ==
+               {first_of_next.year, first_of_next.month}
+
+      first = Date.to_string(first_of_next)
+      fetched = %{moved | assigns: %{moved.assigns | month_availability_map: %{first => true}}}
+
+      assert {landed, :done} = NextAvailable.apply(fetched)
+      assert landed.assigns.selected_date == first
+    end
+
     test "lands on a journey's own slot moment, whatever it is called" do
       tomorrow = Date.utc_today() |> Date.add(1) |> Date.to_string()
       socket = socket_with(%{tomorrow => true}, journey: @own_journey, current_state: :when)

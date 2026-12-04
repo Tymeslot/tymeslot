@@ -138,7 +138,7 @@ defmodule TymeslotWeb.Shared.Auth.LayoutComponents do
         <a
           :if={Config.logo_links_to_marketing?()}
           href={Config.site_home_path()}
-          class="sm:hidden mx-auto mt-4 flex w-fit items-center gap-1 rounded-token-full bg-white/80 px-3 py-1.5 text-sm font-semibold text-tymeslot-700 hover:bg-white transition-colors"
+          class="sm:hidden mx-auto mt-4 flex w-fit items-center gap-1 pointer-coarse:min-h-11 rounded-token-full bg-white/80 px-3 py-1.5 text-sm font-semibold text-tymeslot-700 hover:bg-white transition-colors"
         >
           <.icon name="hero-arrow-left-mini" class="h-4 w-4" />
           {dgettext("auth", "Back to Website")}
@@ -164,14 +164,14 @@ defmodule TymeslotWeb.Shared.Auth.LayoutComponents do
           type="button"
           phx-click={assigns[:"phx-click"]}
           phx-value-to={assigns[:"phx-value-to"]}
-          class="font-bold text-turquoise-600 hover:text-turquoise-700 transition-colors ml-2 bg-turquoise-50 hover:bg-turquoise-100 px-4 py-2 rounded-xl text-sm inline-block border-none cursor-pointer"
+          class="font-bold text-turquoise-700 hover:text-turquoise-800 transition-colors ml-2 bg-turquoise-50 hover:bg-turquoise-100 px-4 py-2 pointer-coarse:min-h-11 rounded-xl text-sm inline-flex items-center border-none cursor-pointer"
         >
           {@link_text}
         </button>
       <% else %>
         <a
           href={@href}
-          class="font-bold text-turquoise-600 hover:text-turquoise-700 transition-colors ml-2 bg-turquoise-50 hover:bg-turquoise-100 px-4 py-2 rounded-xl text-sm inline-block"
+          class="font-bold text-turquoise-700 hover:text-turquoise-800 transition-colors ml-2 bg-turquoise-50 hover:bg-turquoise-100 px-4 py-2 pointer-coarse:min-h-11 rounded-xl text-sm inline-flex items-center"
         >
           {@link_text}
         </a>

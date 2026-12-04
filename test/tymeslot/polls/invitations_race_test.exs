@@ -11,6 +11,10 @@ defmodule Tymeslot.Polls.InvitationsRaceTest do
   @moduletag :polls
   @moduletag :integration
 
+  # Contenders commit real transactions against each other, which a loaded
+  # machine can slow far past `Task.await/1`'s five seconds.
+  @await_ms 30_000
+
   import Ecto.Query, only: [from: 2]
   import Tymeslot.Factory
   import Tymeslot.Test.RaceConductor, only: [unboxed: 1]
@@ -74,10 +78,10 @@ defmodule Tymeslot.Polls.InvitationsRaceTest do
     send(host_pid, :release)
 
     assert {:ok, %{invited: [%PollParticipantSchema{email: "ada@example.com"} = invited]}} =
-             Task.await(host)
+             Task.await(host, @await_ms)
 
     # It then meets the address as one whose link has just gone out.
-    assert Task.await(voter) == {:ok, :throttled}
+    assert Task.await(voter, @await_ms) == {:ok, :throttled}
 
     assert [participant] =
              unboxed(fn ->

@@ -83,7 +83,7 @@ defmodule Tymeslot.Infrastructure.IndexHealthTest do
 
       # Matched on the `index` key rather than the level alone, so a warning
       # from a concurrently running async test cannot satisfy it.
-      assert_receive {:captured_log, %{level: :warning, meta: %{index: _reported} = meta}}, 1_000
+      assert_receive {:captured_log, %{level: :warning, meta: %{index: _reported} = meta}}
       assert meta.index == @index
       assert meta.table == @table
       assert meta.db_schema == "public"
@@ -113,7 +113,7 @@ defmodule Tymeslot.Infrastructure.IndexHealthTest do
       # %DBConnection.OwnershipError{}}`.
       spawn(fn -> send(test_process, {:checked, IndexHealth.check()}) end)
 
-      assert_receive {:checked, :ok}, 1_000
+      assert_receive {:checked, :ok}
     end
 
     test "returns :ok when the repo is not running" do

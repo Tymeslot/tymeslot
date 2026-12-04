@@ -492,3 +492,8 @@ msgstr "%{name} (neveřejný)"
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
 msgstr "Neveřejné"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "%{title} code"
+msgstr "Kód – %{title}"

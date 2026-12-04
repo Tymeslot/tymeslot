@@ -42,6 +42,22 @@ defmodule Tymeslot.Test.ClockHelpers do
     freeze_clock(DateTime.new!(wednesday, ~T[12:00:00], "Etc/UTC"))
   end
 
+  @doc """
+  Freezes the clock at the current instant, unless the test froze it already.
+
+  For a fixture whose rows only make sense against one "now": a booking page
+  with no minimum notice offers a slot minutes away, and the submit re-checks
+  it against the clock, so a walk slowed down by a loaded machine could
+  otherwise outlive the slot it picked.
+  """
+  @spec freeze_clock_unless_frozen() :: :ok
+  def freeze_clock_unless_frozen do
+    case Process.get(Clock.process_key()) do
+      nil -> freeze_clock(Clock.utc_now())
+      %DateTime{} -> :ok
+    end
+  end
+
   @doc "Removes any frozen clock for the current process."
   @spec unfreeze_clock() :: :ok
   def unfreeze_clock do

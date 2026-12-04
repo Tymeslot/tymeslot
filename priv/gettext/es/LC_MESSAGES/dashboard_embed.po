@@ -492,3 +492,8 @@ msgstr "%{name} (oculto)"
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
 msgstr "Oculto"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "%{title} code"
+msgstr "Código de «%{title}»"

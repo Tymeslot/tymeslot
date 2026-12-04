@@ -19,15 +19,15 @@ defmodule TymeslotWeb.Live.Shared.PollDeadlineTimerTest do
   defp in_ms(ms), do: DateTime.add(DateTime.utc_now(), ms, :millisecond)
 
   test "fires at the deadline with the poll's id" do
-    # One clock reading for both: under load the gap between two readings
-    # can outlast the 50 ms, leaving the deadline already passed.
+    # One reading of now for both, so the deadline is still ahead however long
+    # the machine takes to get from building the poll to arming the timer.
     now = DateTime.utc_now()
     poll = open_poll(DateTime.add(now, 50, :millisecond))
 
     assert %PollDeadlineTimer{} = PollDeadlineTimer.sync(nil, [poll], now)
 
     poll_id = poll.id
-    assert_receive {:poll_deadline_reached, ^poll_id}, 1_000
+    assert_receive {:poll_deadline_reached, ^poll_id}
   end
 
   test "arms for the earliest of several deadlines" do

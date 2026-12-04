@@ -89,11 +89,6 @@ msgstr "Ta waluta nie jest obsługiwana."
 msgid "Currency updated."
 msgstr "Waluta zmieniona."
 
-#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
-#, elixir-autogen, elixir-format
-msgid "Currency updated. Paid event-type prices have been reset."
-msgstr "Waluta zmieniona. Ceny płatnych typów spotkań zostały wyzerowane."
-
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #: lib/tymeslot_web/live/dashboard/payments_settings/payments_table.ex
 #, elixir-autogen, elixir-format
@@ -350,11 +345,6 @@ msgstr "Konto Stripe jest odłączone. Podłącz je ponownie, aby znów przyjmow
 #, elixir-autogen, elixir-format
 msgid "Refund %{attendee} for %{meeting_type}."
 msgstr "Zwrot płatności – uczestnik: %{attendee}, typ spotkania: %{meeting_type}."
-
-#: lib/tymeslot_web/live/dashboard/payments_settings/currency_selector.ex
-#, elixir-autogen, elixir-format
-msgid "Changing the currency will reset every paid event type to free - existing prices are recorded in the previous currency and would otherwise be charged at the new one."
-msgstr "Zmiana waluty ustawi wszystkie płatne typy spotkań jako bezpłatne – dotychczasowe ceny są zapisane w poprzedniej walucie i inaczej zostałyby pobrane w nowej."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
@@ -616,3 +606,13 @@ msgstr "Rezygnacja %{on_date}"
 #, elixir-autogen, elixir-format
 msgid "Not booked, paid %{on_date}"
 msgstr "Bez rezerwacji, opłacono %{on_date}"
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/currency_selector.ex
+#, elixir-autogen, elixir-format
+msgid "Changing the currency will reset every paid meeting type to free - existing prices are recorded in the previous currency and would otherwise be charged at the new one."
+msgstr "Zmiana waluty ustawi wszystkie płatne typy spotkań jako bezpłatne – dotychczasowe ceny są zapisane w poprzedniej walucie i inaczej zostałyby pobrane w nowej."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Currency updated. Paid meeting-type prices have been reset."
+msgstr "Waluta zmieniona. Ceny płatnych typów spotkań zostały wyzerowane."

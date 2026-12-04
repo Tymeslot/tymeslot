@@ -18,16 +18,65 @@ export const Flash = {
       }
     }, 6000);
     
+    // A toast is fixed over the page, so on a phone or tablet it can sit on
+    // the very field the user moves to after a save. While the focused field
+    // lies under it, the toast steps aside (`.flash-yield`), and it comes back
+    // once the focus leaves that field. Only closable toasts carry this hook;
+    // the "Connection Lost" toast has its own and always stays.
+    this.focused = document.activeElement;
+    this.onFocusIn = (event) => {
+      this.focused = event.target;
+      this.yieldToFocus();
+    };
+    this.onFocusOut = (event) => {
+      this.focused = event.relatedTarget;
+      this.yieldToFocus();
+    };
+    // A phone's keyboard opening resizes the viewport and moves a
+    // bottom-anchored toast up, possibly over the field just focused.
+    this.onResize = () => this.yieldToFocus();
+    document.addEventListener("focusin", this.onFocusIn);
+    document.addEventListener("focusout", this.onFocusOut);
+    window.addEventListener("resize", this.onResize);
+    this.yieldToFocus();
+
     // Trigger mounted event for additional handling if needed
     window.dispatchEvent(new CustomEvent("flash:mounted", { 
       detail: { id: this.el.id } 
     }));
   },
+
+  // A patch rewrites the class attribute from the server's markup.
+  updated() {
+    this.yieldToFocus();
+  },
+
+  yieldToFocus() {
+    this.el.classList.toggle("flash-yield", covers(this.el, this.focused));
+  },
   
   destroyed() {
     clearTimeout(this.timer);
+    document.removeEventListener("focusin", this.onFocusIn);
+    document.removeEventListener("focusout", this.onFocusOut);
+    window.removeEventListener("resize", this.onResize);
   }
 };
+
+// Whether `toast` lies over `field`, a form control the user is typing into.
+// The toast keeps its box while it yields (only its opacity changes), so the
+// answer does not flip as it fades.
+const FIELD =
+  "input, select, textarea, [contenteditable], [role='combobox'], [role='textbox'], [aria-haspopup='listbox']";
+
+function covers(toast, field) {
+  if (!field || !field.matches?.(FIELD) || toast.contains(field)) return false;
+  if (toast.style.display === "none") return false;
+
+  const a = toast.getBoundingClientRect();
+  const b = field.getBoundingClientRect();
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
 
 // Connection status hook for LiveView disconnects.
 // Shows the "Attempting to reconnect" toast on LiveView disconnects.

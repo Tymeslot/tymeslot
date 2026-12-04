@@ -67,7 +67,7 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
       </p>
       <%= if @email do %>
         <div class="mt-6 p-4 bg-tymeslot-50/50 border-2 border-tymeslot-100/50 rounded-2xl inline-block">
-          <p class="text-token-2xs font-black text-tymeslot-400 uppercase tracking-widest mb-1">
+          <p class="text-token-2xs font-black text-tymeslot-500 uppercase tracking-widest mb-1">
             {dgettext("auth", "Sent to")}
           </p>
           <p class="text-tymeslot-900 font-bold text-base">{@email}</p>

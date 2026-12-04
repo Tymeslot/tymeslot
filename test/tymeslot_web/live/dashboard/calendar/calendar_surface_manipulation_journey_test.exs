@@ -63,7 +63,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceManipulationJourneyTest 
   # row is what says the write is over.
   defp written(row, start_at, end_at) do
     uid = row.uid
-    assert_receive {:written, ^uid, payload}, 1_000
+    assert_receive {:written, ^uid, payload}
 
     eventually(fn ->
       saved = Repo.reload!(row)

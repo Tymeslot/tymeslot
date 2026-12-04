@@ -11,12 +11,12 @@ defmodule CredoChecks.TestGlobalConfigRequiresSync do
   that key during the window, which is why this class of failure reproduces only
   in a full run and passes in isolation.
 
-  `Tymeslot.ConfigTestHelpers.with_config/2,3` is the project's wrapper around
-  the same write and counts the same.
+  `Tymeslot.ConfigTestHelpers.with_config/2,3` and `setup_config/2,3` are the
+  project's wrappers around the same write and count the same.
 
   Two ways a module acquires the mutation, and the check looks for both:
 
-    * **Directly** — it calls `with_config`, `Application.put_env` or
+    * **Directly** — it calls `with_config`, `setup_config`, `Application.put_env` or
       `Application.delete_env` in its own body.
     * **Through a case template** — it does neither, but `use`s a template whose
       own `setup` does. `Tymeslot.HttpTransportCase` points `:http_client_module`
@@ -219,8 +219,9 @@ defmodule CredoChecks.TestGlobalConfigRequiresSync do
   defp direct_call(body) do
     {_ast, found} =
       Macro.prewalk(body, nil, fn
-        {:with_config, _meta, args} = node, nil when is_list(args) ->
-          {node, "with_config"}
+        {helper, _meta, args} = node, nil
+        when helper in [:with_config, :setup_config] and is_list(args) ->
+          {node, Atom.to_string(helper)}
 
         {{:., _dot, [{:__aliases__, _am, [:Application]}, fun]}, _meta, _args} = node, nil
         when fun in [:put_env, :delete_env] ->

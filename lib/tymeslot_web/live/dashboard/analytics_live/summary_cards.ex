@@ -68,7 +68,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.SummaryCards do
   defp stat_card(assigns) do
     ~H"""
     <.card class="flex h-full flex-col" {@rest}>
-      <div class="text-token-sm font-black uppercase tracking-widest text-tymeslot-400">
+      <div class="text-token-sm font-black uppercase tracking-widest text-tymeslot-500">
         {@label}
       </div>
       <div class="mt-auto pt-3">

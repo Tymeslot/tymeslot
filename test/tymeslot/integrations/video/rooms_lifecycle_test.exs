@@ -262,11 +262,9 @@ defmodule Tymeslot.Integrations.Video.RoomsLifecycleTest do
           Rooms.create_meeting_room(user.id, integration_id: integration.id)
         end)
 
-      # Wait for both to finish
-      results = Task.yield_many([t1, t2])
-
-      for {_task, {:ok, res}} <- results do
-        assert {:ok, room} = res
+      # Both must finish: a task still running is a failure, not a skip.
+      for result <- Task.await_many([t1, t2], 30_000) do
+        assert {:ok, room} = result
         assert room.provider_type == :google_meet
       end
 

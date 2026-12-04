@@ -264,7 +264,7 @@ defmodule Tymeslot.Security.RateLimitTest do
 
         results =
           for racer <- racers do
-            assert_receive {:took, ^racer, result}, 1_000
+            assert_receive {:took, ^racer, result}
             result
           end
 

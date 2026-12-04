@@ -93,11 +93,6 @@ msgstr "Валюта не підтримується."
 msgid "Currency updated."
 msgstr "Валюту оновлено."
 
-#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
-#, elixir-autogen, elixir-format
-msgid "Currency updated. Paid event-type prices have been reset."
-msgstr "Валюту оновлено. Ціни на платні типи подій скинуто."
-
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #: lib/tymeslot_web/live/dashboard/payments_settings/payments_table.ex
 #, elixir-autogen, elixir-format
@@ -354,11 +349,6 @@ msgstr "Ваш обліковий запис Stripe від'єднано. Під�
 #, elixir-autogen, elixir-format
 msgid "Refund %{attendee} for %{meeting_type}."
 msgstr "Повернути кошти учаснику %{attendee} за %{meeting_type}."
-
-#: lib/tymeslot_web/live/dashboard/payments_settings/currency_selector.ex
-#, elixir-autogen, elixir-format
-msgid "Changing the currency will reset every paid event type to free - existing prices are recorded in the previous currency and would otherwise be charged at the new one."
-msgstr "Зміна валюти зробить усі платні типи подій безкоштовними - поточні ціни збережено в попередній валюті, інакше кошти стягувалися б у новій."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
@@ -620,3 +610,13 @@ msgstr "Участь скасовано %{on_date}"
 #, elixir-autogen, elixir-format
 msgid "Not booked, paid %{on_date}"
 msgstr "Не заброньовано, оплачено %{on_date}"
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/currency_selector.ex
+#, elixir-autogen, elixir-format
+msgid "Changing the currency will reset every paid meeting type to free - existing prices are recorded in the previous currency and would otherwise be charged at the new one."
+msgstr "Зміна валюти зробить усі платні типи зустрічей безкоштовними - поточні ціни збережено в попередній валюті, інакше кошти стягувалися б у новій."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Currency updated. Paid meeting-type prices have been reset."
+msgstr "Валюту оновлено. Ціни на платні типи зустрічей скинуто."

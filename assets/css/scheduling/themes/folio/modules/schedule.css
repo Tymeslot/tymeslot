@@ -149,8 +149,21 @@
   opacity: 0.6;
 }
 
+/* On a phone the seven columns are sized from what the frame leaves, so
+   the frame gives back its inline padding until each day reaches a 40px
+   touch target: at 360px with a slim frame, and at 320px by dropping the
+   frame and letting the calendar reach into the page gutter (its heading
+   stays on the column). The days keep their gap and grow as real boxes. */
+@container scheduling (width < 25rem) {
+  .folio-calendar {
+    padding-inline: var(--space-3xs);
+  }
+}
+
 @container scheduling (width < 22rem) {
   .folio-calendar {
-    padding: var(--space-sm) var(--space-2xs);
+    margin-inline: calc(var(--space-xs) - var(--folio-gutter));
+    padding: var(--space-sm) 0;
+    border: 0;
   }
 }

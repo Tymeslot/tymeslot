@@ -80,14 +80,14 @@ defmodule TymeslotWeb.Shared.Auth.FormComponents do
                 href: @terms_url,
                 target: "_blank",
                 class:
-                  "text-turquoise-600 hover:text-turquoise-700 font-bold underline decoration-turquoise-100 underline-offset-4"
+                  "text-turquoise-700 hover:text-turquoise-800 font-bold underline decoration-turquoise-100 underline-offset-4"
               ),
             privacy_policy:
               link_html(dgettext("auth", "privacy policy"),
                 href: @privacy_url,
                 target: "_blank",
                 class:
-                  "text-turquoise-600 hover:text-turquoise-700 font-bold underline decoration-turquoise-100 underline-offset-4"
+                  "text-turquoise-700 hover:text-turquoise-800 font-bold underline decoration-turquoise-100 underline-offset-4"
               )
           )
         )}

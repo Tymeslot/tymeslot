@@ -172,7 +172,8 @@ defmodule Tymeslot.Emails.SMTPDeliveryTest do
     #
     # The send deadline has to outlast connecting, logging in and sending the
     # message, or it fires mid-handshake and the message never arrives. Warm,
-    # that takes 90-320ms even on a contended machine, but the first delivery
+    # that takes 90-320ms on a contended machine, and a CPU-throttled one can
+    # stall for several hundred more, hence ten times that. The first delivery
     # in a fresh VM took 5.4s there, and in a partitioned suite this can be the
     # first. One delivery to a relay that answers takes the first-use cost
     # before the deadline starts counting.
@@ -189,7 +190,7 @@ defmodule Tymeslot.Emails.SMTPDeliveryTest do
 
       relay = FakeSmtpRelay.start(after_data: :silent)
       use_relay(relay)
-      setup_config(:tymeslot, :email_send_deadline_ms, 1_000)
+      setup_config(:tymeslot, :email_send_deadline_ms, 3_000)
 
       assert {:ok, :assumed_delivered} =
                Delivery.deliver(email("Relay stalls after DATA"), breaker: breaker)

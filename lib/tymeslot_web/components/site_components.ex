@@ -402,7 +402,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
               rel="noopener noreferrer"
               data-analytics-event="github_cta_clicked"
               data-analytics-props={Jason.encode!(%{source_page: "footer"})}
-              class="inline-flex items-center gap-2 px-4 py-2 bg-linear-to-r from-turquoise-500 to-turquoise-600 text-white font-semibold rounded-token-lg hover:from-turquoise-600 hover:to-turquoise-700 hover:scale-105 transition-all duration-200 shadow-lg hover:shadow-turquoise-500/25 text-token-sm"
+              class="inline-flex items-center gap-2 px-4 py-2 pointer-coarse:min-h-11 bg-linear-to-r from-turquoise-500 to-turquoise-600 text-white font-semibold rounded-token-lg hover:from-turquoise-600 hover:to-turquoise-700 hover:scale-105 transition-all duration-200 shadow-lg hover:shadow-turquoise-500/25 text-token-sm"
             >
               <.icon name="brand-github" class="w-4 h-4" />
               {dgettext("dashboard_common", "View on GitHub")}
@@ -440,11 +440,13 @@ defmodule TymeslotWeb.Components.SiteComponents do
       <h3 class="text-white font-bold text-token-sm mb-4 uppercase tracking-widest">
         {@heading}
       </h3>
-      <ul class="space-y-3">
+      <%!-- On touch screens each link is a 44px row of its own, and the list
+           drops its spacing so the rhythm stays about the same. --%>
+      <ul class="space-y-3 pointer-coarse:space-y-0">
         <li :for={link <- @links}>
           <.nav_sublink
             url={link.url}
-            class="text-tymeslot-400 hover:text-turquoise-400 transition-colors text-token-sm hyphens-auto wrap-break-word"
+            class="text-tymeslot-400 hover:text-turquoise-400 transition-colors text-token-sm hyphens-auto wrap-break-word pointer-coarse:inline-flex pointer-coarse:items-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
             {link.label}
           </.nav_sublink>

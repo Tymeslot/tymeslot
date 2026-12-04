@@ -93,11 +93,6 @@ msgstr "Tato měna není podporována."
 msgid "Currency updated."
 msgstr "Měna byla změněna."
 
-#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
-#, elixir-autogen, elixir-format
-msgid "Currency updated. Paid event-type prices have been reset."
-msgstr "Měna byla změněna. Ceny placených typů schůzek byly vynulovány."
-
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #: lib/tymeslot_web/live/dashboard/payments_settings/payments_table.ex
 #, elixir-autogen, elixir-format
@@ -354,11 +349,6 @@ msgstr "Váš účet Stripe je odpojený. Připojte jej znovu a začněte opět
 #, elixir-autogen, elixir-format
 msgid "Refund %{attendee} for %{meeting_type}."
 msgstr "Vrátit platbu účastníkovi %{attendee} za typ schůzky %{meeting_type}."
-
-#: lib/tymeslot_web/live/dashboard/payments_settings/currency_selector.ex
-#, elixir-autogen, elixir-format
-msgid "Changing the currency will reset every paid event type to free - existing prices are recorded in the previous currency and would otherwise be charged at the new one."
-msgstr "Změna měny vynuluje cenu u všech placených typů schůzek – stávající ceny jsou uložené v původní měně a jinak by se účtovaly v nové."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
@@ -620,3 +610,13 @@ msgstr "Místo zrušeno %{on_date}"
 #, elixir-autogen, elixir-format
 msgid "Not booked, paid %{on_date}"
 msgstr "Nerezervováno, zaplaceno %{on_date}"
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/currency_selector.ex
+#, elixir-autogen, elixir-format
+msgid "Changing the currency will reset every paid meeting type to free - existing prices are recorded in the previous currency and would otherwise be charged at the new one."
+msgstr "Změna měny vynuluje cenu u všech placených typů schůzek – stávající ceny jsou uložené v původní měně a jinak by se účtovaly v nové."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Currency updated. Paid meeting-type prices have been reset."
+msgstr "Měna byla změněna. Ceny placených typů schůzek byly vynulovány."

@@ -318,12 +318,11 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.WhenMoment do
     )
   end
 
-  defp month_empty?(days, status) when status in [:loaded, :error] do
-    own = Enum.filter(days, & &1[:current_month])
-    own != [] and not Enum.any?(own, &(&1[:available] && !&1[:past]))
-  end
-
-  defp month_empty?(_days, _status), do: false
+  # Folio says so beside its slow-load line too, where the shared rule
+  # (`CalendarDays.nothing_free?/2`) keeps quiet, since its month notice is a
+  # neutral note that may offer a way on rather than a claim about the month.
+  defp month_empty?(days, :error), do: CalendarDays.none_free?(days)
+  defp month_empty?(days, status), do: CalendarDays.nothing_free?(days, status)
 
   # The page landed the visitor on a free day (`landing_week/1` is set only
   # then) in another month than the one on show; `calendar_landing` keeps

@@ -120,15 +120,21 @@ defmodule Tymeslot.Precommit.Timings do
 
   def instrument(timings, steps, opts) do
     names = Map.new(steps, fn {name, args, _env} -> {args, name} end)
+
+    suites =
+      for {name, [command | _args], _env} = step <- steps,
+          Runner.suite?(step),
+          do: {command, name}
+
     cmd = Keyword.get(opts, :cmd, &Runner.cmd/2)
     capture = Keyword.get(opts, :capture, &Runner.capture/3)
     suite_plan = Keyword.get(opts, :suite_plan, fn -> nil end)
     on_results = Keyword.get(opts, :on_results, fn _results -> :ok end)
 
     Keyword.merge(opts,
-      cmd: fn args, env -> time(timings, names, args, [], fn -> cmd.(args, env) end) end,
+      cmd: fn args, env -> time(timings, {names, suites}, args, [], fn -> cmd.(args, env) end) end,
       capture: fn args, env, extra_env ->
-        time(timings, names, args, extra_env, fn -> capture.(args, env, extra_env) end)
+        time(timings, {names, suites}, args, extra_env, fn -> capture.(args, env, extra_env) end)
       end,
       suite_plan: fn ->
         plan = suite_plan.()
@@ -149,7 +155,7 @@ defmodule Tymeslot.Precommit.Timings do
     entry =
       put_partition(
         %{
-          step: step_name(names, args),
+          step: step_name(names, args, extra_env),
           started_s: seconds(started - timings.started),
           wall_s: seconds(now() - started),
           code: exit_code(result)
@@ -167,15 +173,16 @@ defmodule Tymeslot.Precommit.Timings do
   defp put_partition(entry, {_key, partition}), do: Map.put(entry, :partition, partition)
   defp put_partition(entry, nil), do: entry
 
-  # A partition runs its step's command with `--partitions <n>` appended.
-  defp step_name(names, args) do
-    base =
-      case Enum.split(args, -2) do
-        {base, ["--partitions", _count]} -> base
-        _other -> args
-      end
+  # A suite partition runs its own arguments (its share of the files, or
+  # `--partitions`), so it is named after the suite step it is part of.
+  defp step_name({names, suites}, [command | _rest] = args, extra_env) do
+    suite =
+      List.keymember?(extra_env, "MIX_TEST_PARTITION", 0) && List.keyfind(suites, command, 0)
 
-    Map.get(names, args) || Map.get(names, base) || Enum.join(args, " ")
+    case suite do
+      {_command, name} -> name
+      _not_a_partition -> Map.get(names, args) || Enum.join(args, " ")
+    end
   end
 
   defp finish(timings, results) do

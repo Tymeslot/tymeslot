@@ -19,6 +19,10 @@ defmodule Tymeslot.Polls.LifecycleConcurrencyTest do
   @moduletag :polls
   @moduletag :integration
 
+  # Contenders commit real transactions against each other, which a loaded
+  # machine can slow far past `Task.await/1`'s five seconds.
+  @await_ms 30_000
+
   import Ecto.Query, only: [from: 2]
   import Tymeslot.Factory
   import Tymeslot.Test.RaceConductor, only: [race: 1, unboxed: 1]
@@ -131,8 +135,8 @@ defmodule Tymeslot.Polls.LifecycleConcurrencyTest do
 
     send(publisher_pid, :release)
 
-    assert {:ok, %PollSchema{status: :open}} = Task.await(publisher)
-    assert Task.await(deletion) == {:error, :still_open}
+    assert {:ok, %PollSchema{status: :open}} = Task.await(publisher, @await_ms)
+    assert Task.await(deletion, @await_ms) == {:error, :still_open}
     assert %PollSchema{status: :open} = committed_poll(draft)
   end
 
@@ -201,10 +205,10 @@ defmodule Tymeslot.Polls.LifecycleConcurrencyTest do
     confirmed =
       case progress do
         {:finished, result} -> result
-        :blocked -> Task.await(confirm, 30_000)
+        :blocked -> Task.await(confirm, @await_ms)
       end
 
-    assert {:ok, %PollSchema{}} = Task.await(edit, 30_000)
+    assert {:ok, %PollSchema{}} = Task.await(edit, @await_ms)
     assert {:ok, %MeetingSchema{}} = confirmed
     assert committed_poll(ctx.poll).status == :confirmed
     assert pending_deadline_jobs(ctx.poll) == []
@@ -274,16 +278,16 @@ defmodule Tymeslot.Polls.LifecycleConcurrencyTest do
         end)
       end)
 
-    assert :blocked = RaceConductor.await_finished_or_blocked(invite, 5_000)
+    assert :blocked = RaceConductor.await_finished_or_blocked(invite)
     send(confirm_pid, :release)
 
-    assert {:ok, %MeetingSchema{}} = Task.await(confirm, 30_000)
+    assert {:ok, %MeetingSchema{}} = Task.await(confirm, @await_ms)
 
     # Its lock read now returns, and it parks there for the test to release.
     assert_receive {:parked, invite_pid}, 5_000
     send(invite_pid, :release)
 
-    assert {:error, :not_open} = Task.await(invite, 30_000)
+    assert {:error, :not_open} = Task.await(invite, @await_ms)
     assert committed_poll(ctx.poll).status == :confirmed
     refute invitee_on_poll?(ctx.poll, email)
     assert invitation_jobs(ctx.poll) == []

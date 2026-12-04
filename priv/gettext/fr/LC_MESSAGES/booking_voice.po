@@ -71,18 +71,6 @@ msgctxt "paper"
 msgid "Meeting rescheduled"
 msgstr "Rendez-vous déplacé"
 
-#: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
-#, elixir-autogen, elixir-format
-msgctxt "paper"
-msgid "No times available this month"
-msgstr "Aucun horaire disponible ce mois-ci"
-
-#: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
-#, elixir-autogen, elixir-format
-msgctxt "paper"
-msgid "No times available this week"
-msgstr "Aucun horaire disponible cette semaine"
-
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
