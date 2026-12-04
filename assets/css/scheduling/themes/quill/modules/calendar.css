@@ -316,11 +316,15 @@
   opacity: 0.85;
 }
 
+/* The gaps keep the heading off the month arrows when both just fit on one
+   line, and space the arrows below it once the row wraps. */
 .calendar-month-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  column-gap: var(--space-sm);
+  row-gap: var(--space-3xs);
   margin-bottom: var(--space-3xs);
 }
 
