@@ -492,3 +492,8 @@ msgstr "%{name} (non in elenco)"
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
 msgstr "Non in elenco"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "%{title} code"
+msgstr "Codice: %{title}"
