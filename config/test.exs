@@ -360,6 +360,10 @@ config :tymeslot, :calendar_providers, %{
 # Tests that exercise a provider set it themselves.
 config :tymeslot, :captcha, signup_enabled: false, booking_enabled: false, provider: "none"
 
+# The time-to-submit check is off in tests, which submit forms the moment they
+# render; tests of the check turn it on themselves.
+config :tymeslot, Tymeslot.Security.SubmitTiming, min_ms: 0
+
 # Payment system configuration for tests
 config :tymeslot, :subscription_manager, Tymeslot.Payments.SubscriptionManagerMock
 

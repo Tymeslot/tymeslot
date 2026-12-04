@@ -52,6 +52,22 @@ defmodule Tymeslot.Clock do
     end
   end
 
+  @doc """
+  A millisecond reading for measuring how long something took.
+
+  Unfrozen, it is `System.monotonic_time(:millisecond)`, which no change to
+  the system time moves. Frozen, it is the frozen instant in Unix
+  milliseconds, so a test that moves its freeze moves the reading the same
+  distance. Only the difference between two readings means anything.
+  """
+  @spec monotonic_ms() :: integer()
+  def monotonic_ms do
+    case frozen_at() do
+      %DateTime{} = frozen -> DateTime.to_unix(frozen, :millisecond)
+      _not_frozen -> System.monotonic_time(:millisecond)
+    end
+  end
+
   @doc "Today's UTC date, derived from `utc_now/0` (so it honours a frozen clock)."
   @spec utc_today() :: Date.t()
   def utc_today, do: DateTime.to_date(utc_now())

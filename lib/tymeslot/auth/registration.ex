@@ -39,6 +39,10 @@ defmodule Tymeslot.Auth.Registration do
   ## Options
     - `:ip` (required), `:user_agent` - the requesting client, for the rate
       limit, the audit trail and the registration broadcast
+    - `:form_shown_at` - when the sign-up form appeared, as
+      `Tymeslot.Security.SubmitTiming.start/0` read it; a form sent sooner
+      after than a person could is refused (`Tymeslot.Auth.SignupSecurity`).
+      Left out, the submit is not timed
     - `:via` - `:signup_form` (the default) or `:provisioning`, for trusted
       server-side callers with no browser. Provisioning skips the honeypot
       and reCAPTCHA, which only a browser form can satisfy, and its

@@ -4,12 +4,17 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   booking domain.
 
   Booking is unauthenticated and creates records, sends mail and can take
-  payment, so it is the most attractive endpoint in the product to abuse. Six
+  payment, so it is the most attractive endpoint in the product to abuse. Seven
   independent defences guard it, each covering a gap the others leave:
 
     * **Honeypot**: a hidden `website` field no human fills in. Checked before
       anything else because it is free, and answered with a *fake success* so a
       bot cannot tell a tripped honeypot from a real booking and adapt.
+    * **Time to submit** (`Tymeslot.Security.SubmitTiming`): refuses a submit
+      sent faster after the form appeared than a person or an agent reading
+      it could, with an error the booker can retry, since a real booker
+      refused here must not be told their booking was made. Checked before
+      the rate limits and the bot check, so a refusal spends neither.
     * **Duplicate lock**: a per-session flag stopping a double-clicked form
       from creating two meetings.
     * **Per-IP rate limit**: the general flood defence.
@@ -26,9 +31,10 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
       has passed, and a refusal is logged as a `booking_host_cap_reached`
       security event.
 
-  The rate limits are skipped for a verified owner preview, which creates
-  nothing to be limited; see `preview_submission?/1` for why the weaker
-  `:theme_preview` claim does not qualify.
+  The time to submit and the rate limits are skipped for a verified owner
+  preview: it creates nothing to limit, and it is the host trying their own
+  page. See `preview_submission?/1` for why the weaker `:theme_preview` claim
+  does not qualify.
 
   ## Why they are composed here
 
@@ -50,9 +56,11 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
+  alias Tymeslot.Security.SubmitTiming
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Live.Scheduling.PreviewMode
   alias TymeslotWeb.Live.Shared.Flash
+  alias TymeslotWeb.Live.Shared.SubmitClock
   alias TymeslotWeb.Themes.Shared.SecurityFields
 
   require Logger
@@ -69,7 +77,8 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   """
   @spec run(socket(), map(), map()) :: result()
   def run(socket, sanitized_params, raw_params) do
-    with {:ok, socket} <- check_duplicate_submission(socket),
+    with {:ok, socket} <- check_submit_timing(socket),
+         {:ok, socket} <- check_duplicate_submission(socket),
          {:ok, socket} <- check_rate_limit(socket),
          {:ok, socket} <- verify_captcha(socket, raw_params),
          {:ok, socket} <- check_recipient_rate_limit(socket, sanitized_params) do
@@ -157,6 +166,20 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   # the limit. An unbacked claim is refused later, but it still costs an
   # outbound reCAPTCHA verification, so it stays rate-limited.
   defp preview_submission?(socket), do: PreviewMode.owner_preview?(socket)
+
+  defp check_submit_timing(socket) do
+    cond do
+      preview_submission?(socket) -> {:ok, socket}
+      SubmitClock.check(socket, :booking) == :ok -> {:ok, socket}
+      true -> {:error, submitted_too_fast(socket)}
+    end
+  end
+
+  defp submitted_too_fast(socket) do
+    socket
+    |> release_submission()
+    |> Flash.put_flash(:error, SubmitTiming.message())
+  end
 
   defp check_rate_limit(socket) do
     if preview_submission?(socket) do

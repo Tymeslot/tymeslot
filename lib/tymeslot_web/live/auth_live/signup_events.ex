@@ -27,6 +27,7 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
   alias Tymeslot.Auth
   alias TymeslotWeb.AuthLive.{SecurityHelper, StateHelper}
   alias TymeslotWeb.Helpers.ClientIP
+  alias TymeslotWeb.Live.Shared.SubmitClock
   alias TymeslotWeb.Themes.Shared.SecurityFields
 
   @typedoc "A LiveView `handle_event/3` return value."
@@ -55,7 +56,8 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
 
   @doc """
   Submits the signup form once CSRF passes. The anti-abuse gate (honeypot,
-  rate limit, bot check) runs in the domain, as part of registering.
+  time to submit, rate limit, bot check) runs in the domain, as part of
+  registering.
   """
   @spec submit(map(), Phoenix.LiveView.Socket.t()) :: reply()
   def submit(%{"user" => user_params} = params, socket) do
@@ -69,7 +71,9 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
   end
 
   defp register(socket, user_params) do
-    case Auth.register_user(user_params, ClientIP.request_opts(socket)) do
+    opts = [form_shown_at: SubmitClock.shown_at(socket)] ++ ClientIP.request_opts(socket)
+
+    case Auth.register_user(user_params, opts) do
       {:ok, user, message} ->
         {:noreply, answer_signup(socket, message, user_params, %{id: user.id, email: user.email})}
 
@@ -82,7 +86,7 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
       {:error, :input, errors} when is_map(errors) ->
         {:noreply, refuse(socket, errors, {:after_check, user_params})}
 
-      {:error, :rate_limited, message} ->
+      {:error, reason, message} when reason in [:too_fast, :rate_limited] ->
         {:noreply, refuse(socket, %{general: message}, :before_check)}
 
       {:error, _reason, message} ->
@@ -92,10 +96,10 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
 
   # The form stays up with the errors. Sign-up runs the bot check before it
   # validates the fields (`Auth.register_user/2`), so every refusal but the
-  # source's rate limit, which comes first, has spent the ALTCHA payload the
-  # submit carried: it is accepted once, so the widget starts again. A
-  # rate-limited submit kept its payload, and the widget keeps it for the next
-  # try.
+  # time to submit and the source's rate limit, which come first, has spent
+  # the ALTCHA payload the submit carried: it is accepted once, so the widget
+  # starts again. A submit refused before the check kept its payload, and the
+  # widget keeps it for the next try.
   defp refuse(socket, errors, {:after_check, user_params}) do
     socket
     |> SecurityHelper.set_errors(errors)

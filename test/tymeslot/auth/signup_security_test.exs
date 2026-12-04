@@ -10,9 +10,13 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
   @moduletag :security
   @moduletag :unit
 
+  import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
+  import Tymeslot.Test.ClockHelpers
+
   alias Tymeslot.Auth.SignupSecurity
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Security.SubmitTiming
   alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.Test.LogCapture
 
@@ -60,6 +64,35 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
 
       assert :ok = SignupSecurity.gate(params_a, @meta)
       assert :ok = SignupSecurity.gate(params_b, @meta)
+    end
+  end
+
+  describe "gate/2 — time to submit" do
+    setup do
+      setup_config(:tymeslot, SubmitTiming, min_ms: 1_000)
+      freeze_clock(~U[2026-06-10 12:00:00Z])
+      %{shown_at: SubmitTiming.start()}
+    end
+
+    test "refuses a sign-up sent as the form appears, without charging the rate limit",
+         %{shown_at: shown_at} do
+      params = %{"email" => "quick@example.com"}
+      too_soon = [form_shown_at: shown_at] ++ @meta
+
+      for _attempt <- 1..6 do
+        assert {:error, :too_fast, message} = SignupSecurity.gate(params, too_soon)
+        assert message == SubmitTiming.message()
+      end
+
+      freeze_clock(~U[2026-06-10 12:00:01Z])
+      assert :ok = SignupSecurity.gate(params, too_soon)
+    end
+
+    test "bot_checks: false does not time the submit", %{shown_at: shown_at} do
+      params = %{"email" => "provisioned@example.com"}
+      opts = [form_shown_at: shown_at, bot_checks: false] ++ @meta
+
+      assert :ok = SignupSecurity.gate(params, opts)
     end
   end
 

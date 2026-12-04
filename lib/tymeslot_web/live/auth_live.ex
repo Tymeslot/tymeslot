@@ -24,7 +24,7 @@ defmodule TymeslotWeb.AuthLive do
   # surface; a booking guest never needs an account.
   use TymeslotWeb.Gettext.Audience, :host
 
-  import Phoenix.LiveView, only: [push_patch: 2, put_flash: 3]
+  import Phoenix.LiveView, only: [on_mount: 1, push_patch: 2, put_flash: 3]
 
   alias Phoenix.Controller
   alias Tymeslot.Auth
@@ -34,6 +34,7 @@ defmodule TymeslotWeb.AuthLive do
   alias TymeslotWeb.AuthLive.StateHelper
   alias TymeslotWeb.AuthLive.VerificationEvents
   alias TymeslotWeb.Helpers.ClientIP
+  alias TymeslotWeb.Live.Shared.SubmitClock
   alias TymeslotWeb.Registration.CompleteRegistrationComponent
   alias TymeslotWeb.Registration.SignupComponent
   alias TymeslotWeb.Registration.VerifyEmailComponent
@@ -42,6 +43,9 @@ defmodule TymeslotWeb.AuthLive do
   alias TymeslotWeb.UserAuth
 
   require Logger
+
+  # Times the sign-up form (`TymeslotWeb.Live.Shared.SubmitClock`).
+  on_mount SubmitClock
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
@@ -66,9 +70,12 @@ defmodule TymeslotWeb.AuthLive do
 
   @impl Phoenix.LiveView
   def handle_params(params, uri, socket) do
+    previous_state = socket.assigns.current_state
+
     socket =
       socket
       |> StateHelper.determine_auth_state(params, uri)
+      |> start_signup_clock(previous_state)
       |> StateHelper.handle_auth_params(params)
       |> prefill_verification_email()
       |> StateHelper.clear_errors()
@@ -155,6 +162,14 @@ defmodule TymeslotWeb.AuthLive do
        do: assign(socket, :form_data, %{email: email})
 
   defp prefill_verification_email(socket), do: socket
+
+  # The sign-up form appears when the page opens on it or moves to it from
+  # another screen; a patch that stays on it keeps its clock.
+  defp start_signup_clock(%{assigns: %{current_state: :signup}} = socket, previous_state)
+       when previous_state != :signup,
+       do: SubmitClock.start(socket)
+
+  defp start_signup_clock(socket, _previous_state), do: socket
 
   defp navigate(state, socket) do
     if StateHelper.valid_state?(state) do
