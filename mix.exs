@@ -195,7 +195,10 @@ defmodule Tymeslot.MixProject do
       # the same queue; under CPU contention a LiveView's first render can wait
       # there long enough to time out. One batch up front costs no measurable
       # time and matches a release, which boots with every module loaded.
-      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test --preload-modules"],
+      #
+      # `test.prepare_db` creates and migrates the test database, rebuilding it
+      # first when a migration it already ran has changed since.
+      test: ["test.prepare_db -r Tymeslot.Repo", "test --preload-modules"],
       # Every `:e2e` test module lives in this repo, and the endpoint's server
       # and the Playwright driver start only when E2E is set, so the tag is
       # unrunnable without this alias. It is slow and needs a browser, which
@@ -208,8 +211,7 @@ defmodule Tymeslot.MixProject do
         &set_e2e_env/1,
         &ensure_playwright/1,
         "assets.build",
-        "ecto.create --quiet",
-        "ecto.migrate --quiet",
+        "test.prepare_db -r Tymeslot.Repo",
         &run_e2e_tests/1
       ],
       # The Vitest suite under assets/, which `mix test` does not reach. A

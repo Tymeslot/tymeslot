@@ -2,10 +2,6 @@
 Application.put_env(:swoosh, :api_client, false)
 Application.put_env(:tymeslot, Tymeslot.Mailer, adapter: Swoosh.Adapters.Test)
 
-# Run migrations before tests
-Mix.Task.run("ecto.create", ["--quiet"])
-Mix.Task.run("ecto.migrate", ["--quiet"])
-
 # Start Ecto sandbox - ensure Repo is ready first
 {:ok, _result} = Application.ensure_all_started(:tymeslot)
 
