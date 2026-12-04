@@ -208,7 +208,12 @@ config :tymeslot, Tymeslot.Repo,
   # the same reason: a case that queues repeatedly can exhaust the 60_000 ms
   # default and surface it as a confusing "owner exited" error instead.
   timeout: 30_000,
-  ownership_timeout: 120_000
+  ownership_timeout: 120_000,
+  # Test data is thrown away, so a commit need not wait for its WAL flush. The
+  # commits that remain (race-test contenders, unboxed runs, migrations) then
+  # release their locks without a disk round trip. Per connection, so the dev
+  # databases in the same cluster keep full durability.
+  parameters: [synchronous_commit: "off"]
 
 # Configure Oban for testing
 # Queues are loaded at runtime in application.ex from :oban_queues config
