@@ -106,7 +106,8 @@ defmodule Tymeslot.Onboarding.DashboardTour do
         placement: :center,
         requires: nil,
         title: dgettext("onboarding", "You're set"),
-        body: dgettext("onboarding", "Go create your first meeting type - and let people book you.")
+        body:
+          dgettext("onboarding", "Go create your first meeting type - and let people book you.")
       }
     ]
   end
