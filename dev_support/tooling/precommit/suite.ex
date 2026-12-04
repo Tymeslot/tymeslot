@@ -7,10 +7,16 @@ defmodule Tymeslot.Precommit.Suite do
   ## Partitions
 
   Given a plan (see `Tymeslot.Precommit.CpuBudget`), the suite runs as that
-  many `mix test --partitions` processes at once, each with its scheduler
-  count appended to `ERL_FLAGS`. Each gets its own database and upload
-  directory through `MIX_TEST_PARTITION`, which `mix test --partitions`
-  requires to be the bare partition number. A worktree already uses that
+  many `mix test` processes at once, each with its scheduler count appended to
+  `ERL_FLAGS`. Which files each partition runs is chosen by recorded file
+  durations where there are any, and by `mix test --partitions` otherwise (see
+  `Tymeslot.Precommit.TestDurations`); a failed partition given its own files
+  keeps them for running again.
+
+  Each partition gets its own database and upload directory through
+  `MIX_TEST_PARTITION`, set to the bare partition number whether Mix deals the
+  partition's files or the partition is given its own, since `mix test
+  --partitions` requires that form. A worktree already uses that
   variable as its database suffix, so the incoming value is passed on as
   `MIX_TEST_PARTITION_BASE` and the test config joins the two: partition 3 in a
   worktree suffixed `_next` uses `tymeslot_test_next3`. The databases are
@@ -29,8 +35,10 @@ defmodule Tymeslot.Precommit.Suite do
   """
 
   alias Tymeslot.Infrastructure.Tasks
+  alias Tymeslot.Precommit.CpuBudget
   alias Tymeslot.Precommit.FailedTests
   alias Tymeslot.Precommit.Runner
+  alias Tymeslot.Precommit.TestDurations
   alias Tymeslot.Precommit.Throttle
 
   @type outcome :: %{
@@ -46,12 +54,14 @@ defmodule Tymeslot.Precommit.Suite do
   Runs the suite step `args` under `plan` (`nil` runs it whole).
 
   Options: `:capture` runs a mix command (`Tymeslot.Precommit.Runner.capture/3`),
-  `:failures_manifest` is the manifest `mix test --failed` reads, and
-  `:cpu_sample` samples the CPU quota (`Tymeslot.Precommit.Throttle.sample/0`).
+  `:failures_manifest` is the manifest `mix test --failed` reads,
+  `:cpu_sample` samples the CPU quota (`Tymeslot.Precommit.Throttle.sample/0`),
+  and `:durations_dir` is where the suite's file durations are kept (see
+  `Tymeslot.Precommit.TestDurations`).
   `diagnose/2` also reads `:rerun_switch`, the value of
   `PRECOMMIT_RERUN_FAILED`.
   """
-  @spec run([String.t()], atom(), Tymeslot.Precommit.CpuBudget.plan() | nil, keyword()) ::
+  @spec run([String.t()], atom(), CpuBudget.plan() | nil, keyword()) ::
           outcome()
   def run([command | _rest] = args, env, plan, opts) do
     sample = Keyword.fetch!(opts, :cpu_sample)
@@ -67,16 +77,6 @@ defmodule Tymeslot.Precommit.Suite do
       failures: failures
     }
   end
-
-  @doc "How the suite is split, for the line that starts it."
-  @spec describe_plan(Tymeslot.Precommit.CpuBudget.plan() | nil) :: String.t()
-  def describe_plan(nil), do: ""
-
-  def describe_plan(%{partitions: 1, schedulers: schedulers}),
-    do: "1 partition of #{schedulers} schedulers, "
-
-  def describe_plan(%{partitions: partitions, schedulers: schedulers}),
-    do: "#{partitions} partitions of #{schedulers} schedulers each, "
 
   @doc """
   The summary's lines on a finished run, and the output of the rerun they come
@@ -116,24 +116,33 @@ defmodule Tymeslot.Precommit.Suite do
     {output, code, nil}
   end
 
-  defp capture(args, env, %{partitions: count, schedulers: schedulers}, opts) do
+  defp capture(args, env, %{partitions: count} = plan, opts) do
     capture_fun = Keyword.fetch!(opts, :capture)
     manifest = Keyword.fetch!(opts, :failures_manifest)
+    dir = Keyword.fetch!(opts, :durations_dir)
     base = System.get_env("MIX_TEST_PARTITION", "")
-    erl_flags = Runner.erl_flags(schedulers)
-    partition_args = args ++ ["--partitions", Integer.to_string(count)]
+    partitions = TestDurations.partition_args(args, count, dir)
+    count = length(partitions)
     FailedTests.reset(manifest, count)
 
     {output, code, exit_codes} =
-      1..count
+      partitions
+      |> Enum.with_index(1)
       |> Tasks.async_stream(
-        fn index ->
-          capture_fun.(partition_args, env, [
-            {"MIX_TEST_PARTITION", Integer.to_string(index)},
-            {"MIX_TEST_PARTITION_BASE", base},
-            {"ERL_FLAGS", erl_flags},
-            {FailedTests.manifest_env(), FailedTests.partition_manifest(manifest, index)}
-          ])
+        fn {{partition_args, durations_env}, index} ->
+          {output, code} =
+            capture_fun.(
+              partition_args,
+              env,
+              [
+                {"MIX_TEST_PARTITION", Integer.to_string(index)},
+                {"MIX_TEST_PARTITION_BASE", base},
+                {"ERL_FLAGS", Runner.erl_flags(CpuBudget.schedulers(plan, index))},
+                {FailedTests.manifest_env(), FailedTests.partition_manifest(manifest, index)}
+              ] ++ durations_env
+            )
+
+          {[output | TestDurations.rerun_hint(partition_args, code, index, dir)], code}
         end,
         max_concurrency: count,
         timeout: :infinity
@@ -147,6 +156,7 @@ defmodule Tymeslot.Precommit.Suite do
         {IO.iodata_to_binary(outputs), code, Enum.reverse(codes)}
       end)
 
+    TestDurations.record(count, dir)
     {output, code, FailedTests.gather(manifest, exit_codes)}
   end
 end

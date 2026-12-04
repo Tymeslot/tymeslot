@@ -3,7 +3,7 @@
  * (hooks/calendar_canvas/zoom.js).
  */
 import { afterEach, expect, test, vi } from "vitest";
-import { mountHook, settings, unmountAll } from "./canvas_harness.js";
+import { mountHook, settings, stubScrollTop, unmountAll } from "./canvas_harness.js";
 
 const wheel = (el, deltaY, extra = {}) => {
   const event = new WheelEvent("wheel", { deltaY, bubbles: true, cancelable: true, ...extra });
@@ -89,8 +89,7 @@ test("the time under the pointer stays under the pointer", () => {
   // jsdom has no layout: model one, with the scroller at scrollTop and the
   // columns starting 100px below the top of the viewport minus the scroll.
   let scrollTop = 300;
-  vi.spyOn(HTMLElement.prototype, "scrollTop", "get").mockImplementation(() => scrollTop);
-  vi.spyOn(HTMLElement.prototype, "scrollTop", "set").mockImplementation((value) => {
+  stubScrollTop(() => scrollTop, (value) => {
     scrollTop = value;
   });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function () {

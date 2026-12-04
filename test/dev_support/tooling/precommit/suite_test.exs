@@ -35,17 +35,20 @@ defmodule Tymeslot.Precommit.SuiteTest do
       %{
         steps: steps,
         cmd: stub(%{["compile"] => 0}),
-        manifest: Path.join(tmp_dir, ".mix_test_failures")
+        manifest: Path.join(tmp_dir, ".mix_test_failures"),
+        dir: tmp_dir
       }
     end
 
     test "runs one mix test per partition, each numbered and capped, all at once",
-         %{steps: steps, cmd: cmd, manifest: manifest} do
+         %{steps: steps, cmd: cmd, manifest: manifest, dir: dir} do
       test_pid = self()
 
       # Each partition reports and blocks until released, and the test releases
       # them only once all three have reported, so they must overlap.
-      capture_fun = fn ["test", "--partitions", "3"], :test, extra_env ->
+      # No durations are recorded in `dir`, so Mix deals out the files.
+      capture_fun = fn ["test" | args], :test, extra_env ->
+        assert Enum.take(args, -2) == ["--partitions", "3"]
         env = Map.new(extra_env)
         send(test_pid, {:partition, env["MIX_TEST_PARTITION"], env, self()})
 
@@ -61,8 +64,9 @@ defmodule Tymeslot.Precommit.SuiteTest do
               Runner.run(steps, false,
                 cmd: cmd,
                 capture: capture_fun,
-                suite_plan: fn -> %{partitions: 3, schedulers: 4} end,
-                failures_manifest: manifest
+                suite_plan: fn -> %{partitions: 3, schedulers: 4, spare: 0} end,
+                failures_manifest: manifest,
+                durations_dir: dir
               )
             end)
 
@@ -89,7 +93,12 @@ defmodule Tymeslot.Precommit.SuiteTest do
       assert output =~ "ok      test"
     end
 
-    test "one failing partition fails the suite", %{steps: steps, cmd: cmd, manifest: manifest} do
+    test "one failing partition fails the suite", %{
+      steps: steps,
+      cmd: cmd,
+      manifest: manifest,
+      dir: dir
+    } do
       capture_fun = fn _args, :test, extra_env ->
         case List.keyfind(extra_env, "MIX_TEST_PARTITION", 0) do
           {_key, "2"} -> {"1 failure\n", 2}
@@ -103,8 +112,9 @@ defmodule Tymeslot.Precommit.SuiteTest do
                    Runner.run(steps, false,
                      cmd: cmd,
                      capture: capture_fun,
-                     suite_plan: fn -> %{partitions: 3, schedulers: 2} end,
-                     failures_manifest: manifest
+                     suite_plan: fn -> %{partitions: 3, schedulers: 2, spare: 0} end,
+                     failures_manifest: manifest,
+                     durations_dir: dir
                    )
                  ) == {:shutdown, 1}
         end)
@@ -117,7 +127,7 @@ defmodule Tymeslot.Precommit.SuiteTest do
     # it was told to; the rerun stands in for `mix test --failed`, passing one
     # test and failing the other.
     test "reruns the failed tests alone once every step is done, and stays failed",
-         %{steps: steps, cmd: cmd, manifest: manifest, tmp_dir: tmp_dir} do
+         %{steps: steps, cmd: cmd, manifest: manifest, dir: dir, tmp_dir: tmp_dir} do
       test_pid = self()
       steps = steps ++ [{"credo", ["credo"], :dev}]
       file = Path.join(tmp_dir, "a_test.exs")
@@ -128,17 +138,17 @@ defmodule Tymeslot.Precommit.SuiteTest do
           send(test_pid, :credo_finished)
           {"", 0}
 
-        ["test", "--partitions", "2"], :test, extra_env ->
-          env = Map.new(extra_env)
-          name = Map.fetch!(%{"1" => :"test 1", "2" => :"test 2"}, env["MIX_TEST_PARTITION"])
-          write_manifest(env["MIX_TEST_FAILURES_MANIFEST"], %{{A.Test, name} => file})
-          {"1 test, 1 failure\n", 2}
-
         ["test", "--failed"], :test, extra_env ->
           env = Map.new(extra_env)
           send(test_pid, {:rerun, env})
           write_manifest(env["MIX_TEST_FAILURES_MANIFEST"], %{{A.Test, :"test 2"} => file})
           {"Result: 1/2 passed\nFailed: 1 test\n", 2}
+
+        ["test" | _partition_args], :test, extra_env ->
+          env = Map.new(extra_env)
+          name = Map.fetch!(%{"1" => :"test 1", "2" => :"test 2"}, env["MIX_TEST_PARTITION"])
+          write_manifest(env["MIX_TEST_FAILURES_MANIFEST"], %{{A.Test, name} => file})
+          {"1 test, 1 failure\n", 2}
       end
 
       output =
@@ -147,8 +157,9 @@ defmodule Tymeslot.Precommit.SuiteTest do
                    Runner.run(steps, false,
                      cmd: cmd,
                      capture: capture_fun,
-                     suite_plan: fn -> %{partitions: 2, schedulers: 1} end,
-                     failures_manifest: manifest
+                     suite_plan: fn -> %{partitions: 2, schedulers: 1, spare: 0} end,
+                     failures_manifest: manifest,
+                     durations_dir: dir
                    )
                  ) == {:shutdown, 1}
         end)
@@ -172,7 +183,7 @@ defmodule Tymeslot.Precommit.SuiteTest do
     end
 
     test "a throttled run says so under the summary and still passes",
-         %{steps: steps, cmd: cmd, manifest: manifest} do
+         %{steps: steps, cmd: cmd, manifest: manifest, dir: dir} do
       samples = :counters.new(1, [])
 
       cpu_sample = fn ->
@@ -186,8 +197,9 @@ defmodule Tymeslot.Precommit.SuiteTest do
           assert Runner.run(steps, false,
                    cmd: cmd,
                    capture: fn _args, :test, _extra_env -> {"", 0} end,
-                   suite_plan: fn -> %{partitions: 2, schedulers: 1} end,
+                   suite_plan: fn -> %{partitions: 2, schedulers: 1, spare: 0} end,
                    failures_manifest: manifest,
+                   durations_dir: dir,
                    cpu_sample: cpu_sample
                  ) == :ok
         end)

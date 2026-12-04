@@ -23,8 +23,8 @@ defmodule Tymeslot.Precommit.Runner do
     * **The suite** starts in the background straight away. It is the long pole
       and the only step under `MIX_ENV=test`, so it takes a different build lock
       from everything else and never waits on it. Given a `:suite_plan`, it is
-      also split into `mix test --partitions` runs of its own (see
-      *Partitioning the suite*).
+      also split into `mix test` runs of its own (see *Partitioning the
+      suite*).
     * **Steps that write the dev build** (`gettext.check`, which recompiles when
       its inputs moved) run next, one at a time in the foreground, so nothing
       reads the build while it is being rewritten.
@@ -92,17 +92,21 @@ defmodule Tymeslot.Precommit.Runner do
   processes, so they run those modules side by side. The `:suite_plan` option
   is called when the suite starts and returns how many partitions to run and how
   many schedulers each may use (see `Tymeslot.Precommit.CpuBudget`), or `nil` to
-  run it whole. `Tymeslot.Precommit.Suite` runs it either way, and its notes
-  (a CPU-throttled run, failed tests rerun alone) follow the summary without
-  changing the result. `:rerun_switch` is the value of
-  `PRECOMMIT_RERUN_FAILED`, which `mix precommit` reads; left out, the failed
-  tests are rerun. `:failures_manifest` and `:cpu_sample` replace the manifest
-  `mix test --failed` reads and the CPU-quota sampler, for tests.
+  run it whole. `Tymeslot.Precommit.Suite` runs it either way, choosing which
+  files each partition runs by recorded file durations where there are any
+  (see `Tymeslot.Precommit.TestDurations`), and its notes (a CPU-throttled
+  run, failed tests rerun alone) follow the summary without changing the
+  result. `:rerun_switch` is the value of `PRECOMMIT_RERUN_FAILED`, which `mix
+  precommit` reads; left out, the failed tests are rerun. `:failures_manifest`
+  and `:cpu_sample` replace the manifest `mix test --failed` reads and the
+  CPU-quota sampler, and `:durations_dir` the directory the file durations are
+  kept under, for tests.
   """
 
   alias Mix.Project
   alias Mix.SCM.Path, as: PathSCM
   alias Tymeslot.Infrastructure.Tasks
+  alias Tymeslot.Precommit.CpuBudget
   alias Tymeslot.Precommit.FailedTests
   alias Tymeslot.Precommit.Suite
   alias Tymeslot.Precommit.Tee
@@ -123,7 +127,7 @@ defmodule Tymeslot.Precommit.Runner do
   @type cmd_fun :: ([String.t()], atom() -> non_neg_integer())
   @type capture_fun ::
           ([String.t()], atom(), [{String.t(), String.t()}] -> {String.t(), non_neg_integer()})
-  @type suite_plan_fun :: (-> Tymeslot.Precommit.CpuBudget.plan() | nil)
+  @type suite_plan_fun :: (-> CpuBudget.plan() | nil)
 
   # `test.elixir` is the suite in the repository that consumes Core as a path
   # dependency, whose `test` alias also runs the JavaScript suites; its gate
@@ -150,7 +154,9 @@ defmodule Tymeslot.Precommit.Runner do
       failures_manifest:
         Keyword.get_lazy(opts, :failures_manifest, &FailedTests.default_manifest/0),
       cpu_sample: Keyword.get(opts, :cpu_sample, &Throttle.sample/0),
-      rerun_switch: Keyword.get(opts, :rerun_switch)
+      rerun_switch: Keyword.get(opts, :rerun_switch),
+      # Where the suite's file durations are kept; see TestDurations.
+      durations_dir: Keyword.get_lazy(opts, :durations_dir, &File.cwd!/0)
     }
 
     {results, warnings, notes} = run_all(steps, fail_fast?, cmd_fun, suite)
@@ -301,7 +307,7 @@ defmodule Tymeslot.Precommit.Runner do
       "\n==> #{name}",
       :reset,
       :faint,
-      "  mix #{Enum.join(args, " ")}  (#{Suite.describe_plan(plan)}in the background; output follows when it finishes)"
+      "  mix #{Enum.join(args, " ")}  (#{CpuBudget.describe(plan)}in the background; output follows when it finishes)"
     ])
 
     task =
