@@ -173,7 +173,6 @@ defmodule Tymeslot.Precommit.Timings do
   defp put_partition(entry, {_key, partition}), do: Map.put(entry, :partition, partition)
   defp put_partition(entry, nil), do: entry
 
-  # A partition runs its step's command with `--partitions <n>` appended.
   # A suite partition runs its own arguments (its share of the files, or
   # `--partitions`), so it is named after the suite step it is part of.
   defp step_name({names, suites}, [command | _rest] = args, extra_env) do

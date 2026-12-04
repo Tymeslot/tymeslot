@@ -97,9 +97,11 @@ defmodule Tymeslot.Precommit.Runner do
   `Tymeslot.Precommit.TestDurations`).
 
   Each partition gets its own database and upload directory through
-  `MIX_TEST_PARTITION`, which `mix test --partitions` requires to be the bare
-  partition number, and which a partition given its own files keeps as well. A worktree already uses that variable as its database
-  suffix, so the incoming value is passed on as `MIX_TEST_PARTITION_BASE` and
+  `MIX_TEST_PARTITION`, set to the bare partition number whether Mix deals
+  the partition's files or the partition is given its own, since `mix test
+  --partitions` requires that form. A worktree already uses that variable as
+  its database suffix, so the incoming value is passed on as
+  `MIX_TEST_PARTITION_BASE` and
   the test config joins the two: partition 3 in a worktree suffixed `_next`
   uses `tymeslot_test_next3`. The databases are created and migrated by the
   `test` alias on first use.
