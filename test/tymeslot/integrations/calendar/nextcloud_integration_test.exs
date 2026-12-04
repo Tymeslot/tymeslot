@@ -29,9 +29,6 @@ defmodule Tymeslot.Integrations.Calendar.NextcloudIntegrationTest do
 
   import Tymeslot.ConfigTestHelpers
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
-
-  alias Tymeslot.Infrastructure.ProviderBreakers
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.Nextcloud.Provider, as: NextcloudProvider
   alias Tymeslot.Integrations.Calendar.Providers.CaldavCommon
@@ -53,15 +50,6 @@ defmodule Tymeslot.Integrations.Calendar.NextcloudIntegrationTest do
     # through a test plug; a live server needs the real client on both counts.
     with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
     with_config(:tymeslot, :req_test_plug, nil)
-
-    # Discovery runs behind the calendar circuit breaker, which opens after a
-    # few consecutive failures against a host and then rejects everything with
-    # `:circuit_open`. Without a reset per case, one genuinely broken URL shape
-    # cascades into spurious failures for every shape that runs after it, and
-    # the suite's result depends on the seed rather than on the code.
-    CalendarCircuitBreaker.reset(:nextcloud)
-    ProviderBreakers.reset_all_hosts()
-    :ok
   end
 
   # Nextcloud runs on loopback here, which the discovery SSRF guard blocks by

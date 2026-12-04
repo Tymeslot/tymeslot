@@ -17,6 +17,11 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
   `CircuitBreakerRegistry`, so two hosts differing only in punctuation never
   share one.
 
+  In the test suite every breaker is a test's own: `name/3` adds the caller's
+  `Tymeslot.ProcessScope` to the key, so a provider's breaker is registered
+  per test like a host's, started on first use, and stopped when the test
+  exits. One test tripping a breaker then never refuses another's calls.
+
   `CalendarCircuitBreaker` and `VideoCircuitBreaker` remain as the per-kind
   entry points their callers already use.
   """
@@ -25,9 +30,13 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.ProviderConfig, as: CalendarProviderConfig
   alias Tymeslot.Integrations.Video.ProviderConfig, as: VideoProviderConfig
+  # Unused when `@scoped` (below) compiles the scoped branch out.
+  alias Tymeslot.ProcessScope, warn: false
   require Logger
 
   @registry Tymeslot.Infrastructure.CircuitBreakerRegistry
+  # Whether breakers are a test's own (see the moduledoc); set in config/test.exs.
+  @scoped Application.compile_env(:tymeslot, :process_scoped_test_state, false)
   @dynamic_supervisor Tymeslot.Infrastructure.DynamicCircuitBreakerSupervisor
 
   @type kind :: :calendar | :video
@@ -120,9 +129,25 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
   def name(kind, provider, host \\ nil)
 
   def name(kind, provider, host) when is_atom(provider) and is_host(host),
-    do: {:via, Registry, {@registry, {kind, provider, String.downcase(host)}}}
+    do: registered({kind, provider, String.downcase(host)})
 
-  def name(kind, provider, _host), do: Map.get(@static_names, {kind, provider})
+  def name(kind, provider, _host), do: provider_name(kind, provider)
+
+  if @scoped do
+    defp provider_name(kind, provider) do
+      if Map.has_key?(@static_names, {kind, provider}), do: registered({kind, provider, nil})
+    end
+
+    defp registered(key), do: {:via, Registry, {@registry, {ProcessScope.current(), key}}}
+
+    defp owner, do: [owner: ProcessScope.current()]
+  else
+    defp provider_name(kind, provider), do: Map.get(@static_names, {kind, provider})
+
+    defp registered(key), do: {:via, Registry, {@registry, key}}
+
+    defp owner, do: []
+  end
 
   @doc """
   The host of a self-hosted provider's `base_url`, for keying its breaker.
@@ -160,8 +185,12 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
   @spec call(kind(), atom(), (-> any())) :: result()
   def call(kind, provider, fun) when is_function(fun, 0) do
     case name(kind, provider) do
-      nil -> {:error, {:invalid_provider, provider}}
-      name -> run(name, kind, [provider: provider], fun)
+      nil ->
+        {:error, {:invalid_provider, provider}}
+
+      name ->
+        ensure_started(name, config(kind, provider))
+        run(name, kind, [provider: provider], fun)
     end
   end
 
@@ -196,24 +225,6 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
     end
   end
 
-  @doc """
-  Closes every host breaker of either kind.
-
-  Host breakers are started per host and otherwise keep their failure counts;
-  used by tests, where breaker state must not leak between cases.
-  """
-  @spec reset_all_hosts() :: :ok
-  def reset_all_hosts do
-    for {_id, pid, :worker, _modules} when is_pid(pid) <-
-          DynamicSupervisor.which_children(@dynamic_supervisor),
-        key <- Registry.keys(@registry, pid) do
-      # By name, not pid: the persisted snapshot is keyed by the name.
-      CircuitBreaker.reset({:via, Registry, {@registry, key}})
-    end
-
-    :ok
-  end
-
   @doc "Whether the breaker registered as `name` is running."
   @spec breaker_exists?(GenServer.name()) :: boolean()
   def breaker_exists?({:via, Registry, {registry, key}}), do: Registry.lookup(registry, key) != []
@@ -221,17 +232,27 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
 
   defp existing(kind, provider, host) do
     case name(kind, provider, host) do
-      nil -> {:error, {:invalid_provider, provider}}
-      name -> if breaker_exists?(name), do: {:ok, name}, else: {:error, :breaker_not_found}
+      nil ->
+        {:error, {:invalid_provider, provider}}
+
+      name ->
+        # A provider-level breaker always exists, a test's own included.
+        unless is_host(host), do: ensure_started(name, config(kind, provider))
+        if breaker_exists?(name), do: {:ok, name}, else: {:error, :breaker_not_found}
     end
   end
+
+  # The statically named provider breakers are started by
+  # `CircuitBreakerSupervisor`; every registered one is started here.
+  defp ensure_started(name, _config) when is_atom(name), do: :ok
 
   defp ensure_started(name, config) do
     unless breaker_exists?(name) do
       DynamicSupervisor.start_child(
         @dynamic_supervisor,
         {CircuitBreaker,
-         name: name, config: config, idle_timeout: CircuitBreaker.default_idle_timeout()}
+         [name: name, config: config, idle_timeout: CircuitBreaker.default_idle_timeout()] ++
+           owner()}
       )
     end
   end

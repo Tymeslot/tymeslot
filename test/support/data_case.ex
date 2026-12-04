@@ -19,10 +19,7 @@ defmodule Tymeslot.DataCase do
   alias Ecto.Adapters.SQL.Sandbox
   alias Ecto.Changeset
   alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Infrastructure.CircuitBreaker
-  alias Tymeslot.Infrastructure.ProviderBreakers
-  alias Tymeslot.Infrastructure.VideoCircuitBreaker
   alias Tymeslot.Repo
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
@@ -73,9 +70,9 @@ defmodule Tymeslot.DataCase do
   end
 
   @doc """
-  Resets the stateful components shared by the whole VM: the circuit breakers
-  and the availability cache. The rate limiter needs no reset: its buckets are
-  scoped to the test that charged them (`Tymeslot.ProcessScope`).
+  Resets the stateful components shared by the whole VM: the email circuit
+  breaker and the availability cache. The rate limiter and the provider
+  breakers need no reset: each test has its own (`Tymeslot.ProcessScope`).
 
   **Sync modules only, which is why this takes the test tags and does nothing
   for an async one.** None of that state is scoped to the test process, so a
@@ -88,31 +85,13 @@ defmodule Tymeslot.DataCase do
   module has finished, and runs them one at a time, so nothing is concurrently
   depending on what they clear.
 
-  A test that genuinely needs this state reset (a circuit breaker, usually)
-  belongs in a sync module; `calendar_api_circuit_breaker_test.exs` is the
-  precedent.
+  A test that genuinely needs this state reset belongs in a sync module.
   """
   @spec reset_stateful_components(map()) :: :ok
   def reset_stateful_components(%{async: true}), do: :ok
 
   def reset_stateful_components(_tags) do
-    # Reset calendar circuit breakers
-    providers = [:caldav, :radicale, :nextcloud, :google, :outlook]
-
-    Enum.each(providers, fn p ->
-      CalendarCircuitBreaker.reset(p)
-    end)
-
-    # Host-keyed breakers are registered dynamically and are not covered by
-    # the per-provider reset above
-    ProviderBreakers.reset_all_hosts()
-
-    # Video provider breakers. These matter now that `ProviderAdapter` routes
-    # room create/update/delete through them: three induced provider failures
-    # in one test would otherwise open the breaker for every test after it.
-    Enum.each([:mirotalk, :google_meet, :teams, :zoom], &VideoCircuitBreaker.reset/1)
-
-    # Reset other circuit breakers
+    # The email breaker is node-wide, not a test's own
     if Process.whereis(:email_service_breaker), do: CircuitBreaker.reset(:email_service_breaker)
 
     # Clear availability cache
