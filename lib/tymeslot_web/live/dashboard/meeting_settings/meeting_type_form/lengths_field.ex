@@ -72,7 +72,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LengthsField do
         />
         <div
           :for={{minutes, index} <- Enum.with_index(@extra_lengths)}
-          class="flex items-center gap-1"
+          class="flex items-center gap-2"
           data-testid="extra-length"
         >
           <.input
@@ -90,19 +90,16 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LengthsField do
             phx-target={@myself}
             class="w-28"
           />
-          <.tooltip text={dgettext("dashboard_meeting_lengths", "Remove this duration")}>
-            <button
-              type="button"
-              phx-click="remove_length"
-              phx-value-index={index}
-              phx-target={@myself}
-              class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-token-full border border-tymeslot-200 bg-white text-tymeslot-500 hover:text-red-600 hover:border-red-300"
-              aria-label={dgettext("dashboard_meeting_lengths", "Remove this duration")}
-              data-testid="remove-length"
-            >
-              <.icon name="hero-trash" class="h-4 w-4" />
-            </button>
-          </.tooltip>
+          <.icon_button
+            icon="hero-trash"
+            label={dgettext("dashboard_meeting_lengths", "Remove this duration")}
+            variant={:danger}
+            class="rounded-token-full"
+            phx-click="remove_length"
+            phx-value-index={index}
+            phx-target={@myself}
+            data-testid="remove-length"
+          />
         </div>
         <%!-- As tall as an input (h-12), so the button centres on the
               fields beside it rather than on their bottom edge. --%>
@@ -113,18 +110,14 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LengthsField do
           }
           class="flex h-12 items-center"
         >
-          <.tooltip text={dgettext("dashboard_meeting_lengths", "Offer another duration")}>
-            <button
-              type="button"
-              phx-click="add_length"
-              phx-target={@myself}
-              class="inline-flex h-9 w-9 items-center justify-center rounded-token-full border border-turquoise-200 bg-white text-turquoise-600 hover:text-turquoise-700 hover:border-turquoise-300"
-              aria-label={dgettext("dashboard_meeting_lengths", "Offer another duration")}
-              data-testid="add-length"
-            >
-              <.icon name="hero-plus" class="h-5 w-5" />
-            </button>
-          </.tooltip>
+          <.icon_button
+            icon="hero-plus"
+            label={dgettext("dashboard_meeting_lengths", "Offer another duration")}
+            class="rounded-token-full border-turquoise-200 text-turquoise-600"
+            phx-click="add_length"
+            phx-target={@myself}
+            data-testid="add-length"
+          />
         </div>
       </div>
       <p

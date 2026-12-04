@@ -50,6 +50,20 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormLengthsTest do
     assert stored(meeting_type, user) == [45]
   end
 
+  # The .icon-button class is what stretches a control's hit area to 44px on
+  # touch screens (buttons.css); raw buttons would stay 36px taps.
+  test "the add and remove controls are icon buttons with a touch-sized hit area",
+       %{conn: conn, user: user} do
+    meeting_type =
+      insert(:meeting_type, user: user, duration_minutes: 30, extra_lengths_minutes: [60])
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard/meeting-settings")
+    open_edit_form(view, meeting_type)
+
+    assert has_element?(view, "button.icon-button[data-testid='add-length']")
+    assert has_element?(view, "button.icon-button[data-testid='remove-length']")
+  end
+
   test "changing a further duration saves the new value", %{conn: conn, user: user} do
     meeting_type =
       insert(:meeting_type, user: user, duration_minutes: 30, extra_lengths_minutes: [60, 90])
