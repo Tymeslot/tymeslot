@@ -16,16 +16,7 @@ defmodule TymeslotWeb.E2E.FlashAutoDismissTest do
   # Only a browser runs the Flash hook, LiveView's click-away and the modal
   # together, which is why this lives here rather than in a LiveView test.
 
-  setup do
-    previous_catalogs = Application.get_env(:tymeslot, :announcement_catalogs)
-    Application.put_env(:tymeslot, :announcement_catalogs, [AnnouncementsSingleTestCatalog])
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :announcement_catalogs, previous_catalogs)
-    end)
-
-    :ok
-  end
+  @moduletag app_config: [tymeslot: [announcement_catalogs: [AnnouncementsSingleTestCatalog]]]
 
   test "the sign-in flash dismisses itself and leaves the announcement modal open",
        %{conn: conn} do
