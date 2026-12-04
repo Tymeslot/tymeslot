@@ -31,9 +31,11 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
   - `:log`: `false` where a refusal writes no log line here: the flood caps
     on machine-to-machine endpoints, whose refusals would otherwise write one
     warning per request under a flood; limits whose refusal has never been
-    logged (form keystrokes, public poll voting, settings edits); and the
+    logged (form keystrokes, public poll voting, settings edits); the
     auth limits, whose refusals the auth flows log once as a
-    `rate_limit_violation` security event (`Tymeslot.Auth.RateLimit`).
+    `rate_limit_violation` security event (`Tymeslot.Auth.RateLimit`); and
+    the per-host booking cap, whose refusal the booking guard logs as a
+    `booking_host_cap_reached` security event.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -254,6 +256,20 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               tiers: [{"1h", 5, @hour}, {"1d", 20, @day}],
               operation: "booking",
               action: dgettext_noop("errors", "bookings")
+            ],
+            # The two limits above are keyed on what the submitter controls, so a
+            # script rotating addresses and inventing attendees stays under both
+            # while it fills one host's calendar. This one is keyed on the host,
+            # across all their meeting types, so spreading a flood over several
+            # types gains nothing. Anyone can spend it to close a host's page, so
+            # it sits far above a real host's peak, and the booking guard charges
+            # it only after every other gate has passed.
+            booking_host_page: [
+              prefix: "booking_host_page",
+              scope: :user,
+              tiers: [{"1h", 60, @hour}, {"1d", 300, @day}],
+              operation: "booking to one host",
+              log: false
             ],
             # A series' sessions are checked against the host's calendars afresh, up
             # to a year of them, on every change to the choice (its count, a

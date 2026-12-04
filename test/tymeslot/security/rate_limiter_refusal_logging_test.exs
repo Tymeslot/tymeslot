@@ -7,7 +7,7 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
   settings edits), the auth limits, whose refusal the auth flows log once
   as a security event, and the series rule read budget, whose refusal ends
   the sync run's reads with one line of its own, and the integration OAuth
-  callbacks, whose callers log their own; a second line per refusal
+  callbacks and the per-host booking cap, whose callers log their own; a second line per refusal
   would bury the ones worth reading.
   """
 
@@ -41,8 +41,9 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
   # that once.
   @logged_by_sync ~w(series_rule_read)a
 
-  # The integration OAuth callbacks log their refusal themselves.
-  @logged_by_caller ~w(integration_oauth_callback)a
+  # The integration OAuth callbacks log their refusal themselves, and the
+  # booking guard logs a per-host cap refusal as a security event.
+  @logged_by_caller ~w(integration_oauth_callback booking_host_page)a
 
   @silent @quiet ++ @audited_by_auth ++ @logged_by_sync ++ @logged_by_caller
 

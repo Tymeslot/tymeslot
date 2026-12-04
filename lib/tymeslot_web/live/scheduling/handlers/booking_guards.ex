@@ -4,23 +4,29 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   booking domain.
 
   Booking is unauthenticated and creates records, sends mail and can take
-  payment, so it is the most attractive endpoint in the product to abuse. Five
+  payment, so it is the most attractive endpoint in the product to abuse. Six
   independent defences guard it, each covering a gap the others leave:
 
-    * **Honeypot** — a hidden `website` field no human fills in. Checked before
+    * **Honeypot**: a hidden `website` field no human fills in. Checked before
       anything else because it is free, and answered with a *fake success* so a
       bot cannot tell a tripped honeypot from a real booking and adapt.
-    * **Duplicate lock** — a per-session flag stopping a double-clicked form
+    * **Duplicate lock**: a per-session flag stopping a double-clicked form
       from creating two meetings.
-    * **Per-IP rate limit** — the general flood defence.
-    * **reCAPTCHA** — scripted submissions that pace themselves under the IP
-      limit.
-    * **Per-recipient rate limit** — keyed on the attendee's email, this is the
+    * **Per-IP rate limit**: the general flood defence.
+    * **Bot check** (ALTCHA or reCAPTCHA): stops scripted submissions that pace
+      themselves under the IP limit.
+    * **Per-recipient rate limit**: keyed on the attendee's email, this is the
       one that survives an attacker rotating source IPs to bomb a single
       mailbox with confirmation mail. It runs on the *validated* address, so it
       must come after form validation.
+    * **Per-host rate limit**: keyed on the organiser, the one limit whose key
+      the submitter does not choose, so it caps what a script rotating both
+      addresses and attendees can pour onto one host's page. Anyone can spend
+      it to close that page, so it is charged last, only once every other gate
+      has passed, and a refusal is logged as a `booking_host_cap_reached`
+      security event.
 
-  Both rate limits are skipped for a verified owner preview, which creates
+  The rate limits are skipped for a verified owner preview, which creates
   nothing to be limited; see `preview_submission?/1` for why the weaker
   `:theme_preview` claim does not qualify.
 
@@ -65,8 +71,9 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   def run(socket, sanitized_params, raw_params) do
     with {:ok, socket} <- check_duplicate_submission(socket),
          {:ok, socket} <- check_rate_limit(socket),
-         {:ok, socket} <- verify_captcha(socket, raw_params) do
-      check_recipient_rate_limit(socket, sanitized_params)
+         {:ok, socket} <- verify_captcha(socket, raw_params),
+         {:ok, socket} <- check_recipient_rate_limit(socket, sanitized_params) do
+      check_host_rate_limit(socket)
     end
   end
 
@@ -194,9 +201,40 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
     end
   end
 
-  # Deliberately the same wording for the per-IP and per-recipient limits: a
-  # distinguishable message would tell an attacker which limit they hit and so
-  # which axis to vary.
+  defp check_host_rate_limit(socket) do
+    if preview_submission?(socket) do
+      {:ok, socket}
+    else
+      enforce_host_rate_limit(socket)
+    end
+  end
+
+  defp enforce_host_rate_limit(socket) do
+    host_id = socket.assigns.organizer_user_id
+
+    case RateLimiter.check(:booking_host_page, host_id) do
+      :ok ->
+        {:ok, socket}
+
+      {:error, :rate_limited, _message} ->
+        SecurityLogger.log_security_event(
+          "booking_host_cap_reached",
+          %{
+            user_id: host_id,
+            ip_address: ClientIP.get(socket),
+            user_agent: ClientIP.get_user_agent(socket),
+            limit_type: "host_page"
+          },
+          :warning
+        )
+
+        {:error, too_many_attempts(socket)}
+    end
+  end
+
+  # Deliberately the same wording for every rate limit: a distinguishable
+  # message would tell an attacker which limit they hit and so which axis to
+  # vary.
   defp too_many_attempts(socket) do
     socket
     |> release_submission()

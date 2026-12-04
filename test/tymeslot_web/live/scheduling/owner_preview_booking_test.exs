@@ -148,6 +148,21 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBookingTest do
       assert client_ip_for(visitor) == client_ip
       wait_until(fn -> Repo.aggregate(MeetingSchema, :count, :id) == 1 end)
     end
+
+    test "is not refused by a host cap a flood has spent", %{
+      conn: conn,
+      user: user,
+      profile: profile,
+      event_type: event_type
+    } do
+      Enum.each(1..60, fn _i -> RateLimiter.check(:booking_host_page, user.id) end)
+
+      preview = navigate_to_preview(conn, profile, event_type, PreviewToken.sign(user.id))
+      html = submit_booking(preview, "owner-preview@example.com")
+
+      refute html =~ "Too many booking attempts"
+      assert html =~ ~s(data-testid="confirmation-heading")
+    end
   end
 
   describe "the confirmation's calendar download" do

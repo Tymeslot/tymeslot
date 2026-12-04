@@ -34,6 +34,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
   alias Tymeslot.Security.Captcha.Altcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.AltchaHelpers
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -167,6 +168,41 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     _drain = :sys.get_state(view.pid)
 
     assert render(view) =~ "Too many booking attempts"
+  end
+
+  describe "the per-host booking cap" do
+    test "refuses a fresh IP and attendee once the host's cap is spent, and logs it", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type
+    } do
+      view = navigate_to_booking_form(conn, profile, event_type)
+      saturate_host_cap(profile.user_id)
+      LogCapture.attach()
+
+      # The per-IP and per-recipient buckets are empty, so only the host's cap
+      # can refuse this.
+      assert submit_booking(view, "fresh-booker@example.com") =~ "Too many booking attempts"
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+
+      event = await_security_event("booking_host_cap_reached")
+      assert event.level == :warning
+      assert event.meta.user_id == profile.user_id
+      assert event.meta.limit_type == "host_page"
+    end
+
+    test "leaves another host's page bookable", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type
+    } do
+      other_host = insert(:user)
+      saturate_host_cap(other_host.id)
+
+      view = navigate_to_booking_form(conn, profile, event_type)
+
+      assert_retry_succeeds(view, "unaffected-booker@example.com")
+    end
   end
 
   describe "retrying in the same session after a gate rejected the submission" do
@@ -442,6 +478,21 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     Enum.each(1..5, fn _i ->
       RateLimiter.check(:booking_recipient, email)
     end)
+  end
+
+  defp saturate_host_cap(host_id) do
+    # `:booking_host_page` allows 60 bookings per hour per host.
+    Enum.each(1..60, fn _i ->
+      RateLimiter.check(:booking_host_page, host_id)
+    end)
+  end
+
+  defp await_security_event(event_type) do
+    receive do
+      {:captured_log, %{meta: %{event_type: ^event_type}} = event} -> event
+    after
+      1_000 -> flunk("no #{event_type} security event was logged")
+    end
   end
 
   defp saturate_booking_rate_limit(client_ip) do
