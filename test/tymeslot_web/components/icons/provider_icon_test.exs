@@ -56,7 +56,8 @@ defmodule TymeslotWeb.Components.Icons.ProviderIconTest do
         {"baikal", "calendar"},
         {"outlook", "calendar"},
         {"teams", "video"},
-        {"kmeet", "video"}
+        {"kmeet", "video"},
+        {"whereby", "video"}
       ]
 
       missing =

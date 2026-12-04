@@ -17,7 +17,17 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   alias Tymeslot.Integrations.Shared.Providers.Families
   alias Tymeslot.Integrations.Video.Providers
 
-  @providers [:mirotalk, :google_meet, :teams, :zoom, :kmeet, :jitsi, :nextcloud_talk, :custom]
+  @providers [
+    :mirotalk,
+    :google_meet,
+    :teams,
+    :zoom,
+    :kmeet,
+    :jitsi,
+    :nextcloud_talk,
+    :whereby,
+    :custom
+  ]
   @dev_only_providers []
 
   # Compile-time lookup from the provider's string form to its atom, covering
@@ -39,6 +49,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
     kmeet: Providers.KmeetProvider,
     jitsi: Providers.JitsiProvider,
     nextcloud_talk: Providers.NextcloudTalkProvider,
+    whereby: Providers.WherebyProvider,
     custom: Providers.CustomProvider
   }
 
@@ -150,6 +161,21 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
         ),
       button_text: "Connect Nextcloud Talk",
       click_event: "connect_nextcloud_talk",
+      circuit_breaker_enabled: true
+    },
+    whereby: %{
+      probe_on_create: true,
+      family: :other,
+      display_name: "Whereby",
+      rooms: [],
+      icon: "whereby",
+      description:
+        dgettext_noop(
+          "integrations_video",
+          "API key integration with automatic room creation"
+        ),
+      button_text: "Connect Whereby",
+      click_event: "connect_whereby",
       circuit_breaker_enabled: true
     },
     custom: %{
