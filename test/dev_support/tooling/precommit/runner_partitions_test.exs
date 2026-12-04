@@ -99,6 +99,8 @@ defmodule Tymeslot.Precommit.RunnerPartitionsTest do
 
       assert output =~ "--- partition 2 of 3 ---\n1 failure"
       assert output =~ "failed  test (2)"
+      # Mix dealt the files, and deals the same ones again: nothing to keep.
+      refute output =~ "Run them again"
     end
 
     test "with recorded durations, gives each partition its own files and records their times",
@@ -164,6 +166,58 @@ defmodule Tymeslot.Precommit.RunnerPartitionsTest do
                Map.new(files, &{&1, %{"seconds" => 1.0, "async" => false}})
 
       assert dir |> Path.join("_build") |> File.ls!() == ["test_durations.json"]
+    end
+
+    test "a failed partition given its own files keeps them for running again",
+         %{cmd: cmd, dir: dir} do
+      files = ~w[test/a_test.exs test/b_test.exs]
+      File.mkdir_p!(Path.join(dir, "test"))
+      Enum.each(files, &File.write!(Path.join(dir, &1), ""))
+
+      File.mkdir_p!(Path.join(dir, "_build"))
+
+      File.write!(
+        Path.join(dir, "_build/test_durations.json"),
+        JSON.encode!(%{
+          "test/a_test.exs" => %{"seconds" => 2.0, "async" => false},
+          "test/b_test.exs" => %{"seconds" => 1.0, "async" => false}
+        })
+      )
+
+      # The partition given a_test.exs fails; the other passes.
+      capture_fun = fn args, :test, _extra_env ->
+        if "test/a_test.exs" in args, do: {"1 failure\n", 2}, else: {"", 0}
+      end
+
+      steps = [
+        {"compile", ["compile"], :dev},
+        {"test", ["test", "--warnings-as-errors" | files], :test}
+      ]
+
+      output =
+        capture_plain(fn ->
+          assert catch_exit(
+                   Runner.run(steps, false,
+                     cmd: cmd,
+                     capture: capture_fun,
+                     suite_plan: fn -> %{partitions: 2, schedulers: 1, spare: 0} end,
+                     durations_dir: dir
+                   )
+                 ) == {:shutdown, 1}
+        end)
+
+      [{index, kept}] =
+        for index <- [1, 2],
+            path = Path.join(dir, "_build/test_partition.#{index}.args"),
+            File.exists?(path),
+            do: {index, File.read!(path)}
+
+      assert kept == "test --warnings-as-errors test/a_test.exs\n"
+
+      assert output =~
+               "1 failure\n\nThis partition's files are in _build/test_partition.#{index}.args"
+
+      assert output =~ "mix $(cat _build/test_partition.#{index}.args) --seed <seed>"
     end
 
     test "no plan runs the suite whole", %{steps: steps, cmd: cmd} do

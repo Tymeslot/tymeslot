@@ -32,6 +32,14 @@ defmodule Tymeslot.Precommit.TestDurations do
   Without any durations yet, or when the suite's files cannot be named from its
   arguments, the run falls back to `--partitions` and records durations for the
   next one.
+
+  ## Running a failed partition again
+
+  The split follows durations that each run then updates, so the next run may
+  divide the files differently, and a failure that depends on what else ran in
+  its partition would not come back. A failed partition that was given its own
+  files therefore keeps its arguments in `_build/test_partition.<n>.args` and
+  says how to run them again (see `rerun_hint/4`).
   """
 
   alias Mix.Project
@@ -67,7 +75,7 @@ defmodule Tymeslot.Precommit.TestDurations do
           {[String.t()], [{String.t(), String.t()}]}
         ]
   def partition_args(args, count, dir \\ File.cwd!()) do
-    formatter = ["--formatter", inspect(Formatter), "--formatter", "ExUnit.CLIFormatter"]
+    formatter = formatter_args()
 
     groups =
       with durations when durations != %{} <- load(dir),
@@ -108,6 +116,27 @@ defmodule Tymeslot.Precommit.TestDurations do
     end
 
     Enum.each(files, &File.rm/1)
+  end
+
+  @doc """
+  What partition `index` adds to its output once it has finished with exit
+  status `code`: nothing if it passed or if Mix dealt its files, otherwise
+  where its arguments are now kept and the command that runs them again.
+  """
+  @spec rerun_hint([String.t()], non_neg_integer(), pos_integer(), String.t()) :: String.t()
+  def rerun_hint(_args, 0, _index, _dir), do: ""
+
+  def rerun_hint(args, _code, index, dir) do
+    if "--partitions" in args do
+      ""
+    else
+      kept = "_build/test_partition.#{index}.args"
+      File.mkdir_p!(Path.join(dir, "_build"))
+      File.write!(Path.join(dir, kept), Enum.join(args -- formatter_args(), " ") <> "\n")
+
+      "\nThis partition's files are in #{kept}. Run them again, with the seed " <>
+        "printed above, as: mix $(cat #{kept}) --seed <seed>\n"
+    end
   end
 
   @doc """
@@ -219,6 +248,10 @@ defmodule Tymeslot.Precommit.TestDurations do
       _missing_or_corrupt -> %{}
     end
   end
+
+  # The gate's own formatter, plus ExUnit's, which naming any formatter drops.
+  defp formatter_args,
+    do: ["--formatter", inspect(Formatter), "--formatter", "ExUnit.CLIFormatter"]
 
   defp partition_file(dir, index), do: Path.join(dir, "_build/test_durations.#{index}.json")
 end

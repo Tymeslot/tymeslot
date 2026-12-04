@@ -319,15 +319,18 @@ defmodule Tymeslot.Precommit.Runner do
       |> Enum.with_index(1)
       |> Tasks.async_stream(
         fn {{partition_args, durations_env}, index} ->
-          capture_fun.(
-            partition_args,
-            env,
-            [
-              {"MIX_TEST_PARTITION", Integer.to_string(index)},
-              {"MIX_TEST_PARTITION_BASE", base},
-              {"ERL_FLAGS", erl_flags(CpuBudget.schedulers(plan, index))}
-            ] ++ durations_env
-          )
+          {output, code} =
+            capture_fun.(
+              partition_args,
+              env,
+              [
+                {"MIX_TEST_PARTITION", Integer.to_string(index)},
+                {"MIX_TEST_PARTITION_BASE", base},
+                {"ERL_FLAGS", erl_flags(CpuBudget.schedulers(plan, index))}
+              ] ++ durations_env
+            )
+
+          {[output | TestDurations.rerun_hint(partition_args, code, index, dir)], code}
         end,
         max_concurrency: count,
         timeout: :infinity
