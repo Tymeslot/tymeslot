@@ -144,10 +144,13 @@
   margin-top: var(--space-xl);
 }
 
-/* Side-by-side Name + Email — auto-stacks when too narrow */
+/* Name and Email side by side once each column has room for a typical
+   email address, stacked below that. The threshold is the form's own width,
+   not the viewport's, because the same form is drawn inside an embed's
+   iframe, whose width is the host page's choice. */
 .booking-inline-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: var(--space-sm);
 }
 
