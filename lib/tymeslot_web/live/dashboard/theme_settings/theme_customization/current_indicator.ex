@@ -36,7 +36,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.CurrentIndicato
     ]}>
       <span class={[
         "text-token-2xs font-black uppercase tracking-widest",
-        if(@highlighted, do: "text-turquoise-500", else: "text-tymeslot-400")
+        if(@highlighted, do: "text-turquoise-700", else: "text-tymeslot-500")
       ]}>
         {dgettext("dashboard_appearance", "Current")}
       </span>

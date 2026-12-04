@@ -46,7 +46,7 @@ defmodule TymeslotWeb.Dashboard.AgendaDetailModal do
         <div :if={@entry.target}>
           <p
             id="agenda-colour-picker-label"
-            class="text-token-xs font-black uppercase tracking-widest text-tymeslot-400 mb-2"
+            class="text-token-xs font-black uppercase tracking-widest text-tymeslot-500 mb-2"
           >
             {dgettext("dashboard_home", "Colour")}
           </p>

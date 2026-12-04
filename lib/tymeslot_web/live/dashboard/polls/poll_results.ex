@@ -475,7 +475,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
 
   defp response_bar(%{total: 0} = assigns) do
     ~H"""
-    <p class="text-token-xs text-tymeslot-400">
+    <p class="text-token-xs text-tymeslot-500">
       {dgettext("dashboard_polls", "No responses yet.")}
     </p>
     """

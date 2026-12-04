@@ -201,7 +201,7 @@
   }
 
   .date-picker-grid th {
-    @apply text-center text-token-2xs font-medium text-tymeslot-400 uppercase pb-1;
+    @apply text-center text-token-2xs font-medium text-tymeslot-500 uppercase pb-1;
   }
 
   .date-picker-day {

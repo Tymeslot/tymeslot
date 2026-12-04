@@ -290,7 +290,7 @@ defmodule TymeslotWeb.Dashboard.DashboardOverview.ComponentView do
 
     ~H"""
     <div class="flex gap-3">
-      <div class="w-12 shrink-0 pt-3.5 text-right text-token-xs font-black tabular-nums text-tymeslot-400">
+      <div class="w-12 shrink-0 pt-3.5 text-right text-token-xs font-black tabular-nums text-tymeslot-500">
         {DashboardFormat.start_label(@entry, @timezone, @time_format)}
       </div>
       <.rail node={if @in_progress?, do: :live, else: :event} colour_class={@colour_class} />
@@ -315,7 +315,7 @@ defmodule TymeslotWeb.Dashboard.DashboardOverview.ComponentView do
     <div class="flex gap-3">
       <div class="w-12 shrink-0"></div>
       <.rail node={:none} dashed />
-      <div class="flex-1 py-2 text-token-xs font-bold text-tymeslot-400 flex items-center gap-1.5">
+      <div class="flex-1 py-2 text-token-xs font-bold text-tymeslot-500 flex items-center gap-1.5">
         <.icon name="hero-sparkles-mini" class="w-3.5 h-3.5 text-tymeslot-300" />
         {AgendaTimeline.format_gap(@minutes)}
       </div>

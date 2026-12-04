@@ -34,7 +34,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.SourcesTable do
 
     ~H"""
     <.card padding={:none} class="overflow-hidden" data-testid="analytics-sources">
-      <div class="px-6 pt-6 pb-4 text-token-xs font-black uppercase tracking-widest text-tymeslot-400">
+      <div class="px-6 pt-6 pb-4 text-token-xs font-black uppercase tracking-widest text-tymeslot-500">
         {dgettext("dashboard_analytics", "Traffic sources")}
       </div>
       <div :if={@loading?} class="space-y-3 p-4" aria-hidden="true">
@@ -57,7 +57,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.SourcesTable do
 
       <table :if={!@loading? and @rows != []} class="hidden w-full text-token-sm sm:table">
         <thead class="bg-tymeslot-50">
-          <tr class="text-token-xs font-black uppercase tracking-widest text-tymeslot-400">
+          <tr class="text-token-xs font-black uppercase tracking-widest text-tymeslot-500">
             <th class="px-4 py-3 text-left">{dgettext("dashboard_analytics", "Source")}</th>
             <th class="px-4 py-3 text-right">{dgettext("dashboard_analytics", "Visits")}</th>
             <th class="px-4 py-3 text-right">{dgettext("dashboard_analytics", "Bookings")}</th>
@@ -80,15 +80,15 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.SourcesTable do
           <div class="font-semibold text-tymeslot-900">{row.label}</div>
           <dl class="mt-2 grid grid-cols-3 gap-2 text-token-xs">
             <div>
-              <dt class="text-tymeslot-400">{dgettext("dashboard_analytics", "Visits")}</dt>
+              <dt class="text-tymeslot-500">{dgettext("dashboard_analytics", "Visits")}</dt>
               <dd class="tabular-nums font-semibold text-tymeslot-900">{row.visits}</dd>
             </div>
             <div>
-              <dt class="text-tymeslot-400">{dgettext("dashboard_analytics", "Bookings")}</dt>
+              <dt class="text-tymeslot-500">{dgettext("dashboard_analytics", "Bookings")}</dt>
               <dd class="tabular-nums font-semibold text-tymeslot-900">{row.bookings}</dd>
             </div>
             <div>
-              <dt class="text-tymeslot-400">{dgettext("dashboard_analytics", "Conversion")}</dt>
+              <dt class="text-tymeslot-500">{dgettext("dashboard_analytics", "Conversion")}</dt>
               <dd class="tabular-nums font-semibold text-tymeslot-900">{row.conversion}%</dd>
             </div>
           </dl>

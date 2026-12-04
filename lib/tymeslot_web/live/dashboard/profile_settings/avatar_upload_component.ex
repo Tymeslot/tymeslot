@@ -195,7 +195,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.AvatarUploadComponent do
           <% end %>
         </form>
 
-        <p class="text-token-2xs text-tymeslot-400 font-bold uppercase tracking-widest pt-2">
+        <p class="text-token-2xs text-tymeslot-500 font-bold uppercase tracking-widest pt-2">
           {dgettext("dashboard_profile", "JPG, PNG, GIF or WebP. Max 10MB.")}
         </p>
 
