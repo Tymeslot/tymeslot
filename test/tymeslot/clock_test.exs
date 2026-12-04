@@ -48,7 +48,7 @@ defmodule Tymeslot.ClockTest do
     end
   end
 
-  # `config/test.exs` sets `:clock_follows_callers`; see the moduledoc.
+  # `config/test.exs` sets `:process_scoped_test_state`; see the moduledoc.
   describe "a process spawned by the test" do
     test "reads the test's frozen clock through its $callers" do
       freeze_clock(~U[2026-07-03 12:00:00Z])

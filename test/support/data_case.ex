@@ -24,7 +24,6 @@ defmodule Tymeslot.DataCase do
   alias Tymeslot.Infrastructure.ProviderBreakers
   alias Tymeslot.Infrastructure.VideoCircuitBreaker
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.Test.LeftoverProcesses
@@ -74,27 +73,24 @@ defmodule Tymeslot.DataCase do
   end
 
   @doc """
-  Resets the stateful components shared by the whole VM: the circuit breakers,
-  the rate-limiter and account-lockout ETS tables, and the availability cache.
+  Resets the stateful components shared by the whole VM: the circuit breakers
+  and the availability cache. The rate limiter needs no reset: its buckets are
+  scoped to the test that charged them (`Tymeslot.ProcessScope`).
 
   **Sync modules only, which is why this takes the test tags and does nothing
   for an async one.** None of that state is scoped to the test process, so a
   reset issued from an async test's setup wipes state that other async tests
-  are part-way through relying on. A test that primes a rate-limit bucket loses
-  it the moment any concurrent setup fires, and a per-test-unique bucket key is
-  no defence against a table-wide delete. That is the mechanism behind a class
-  of seed-dependent failures this suite used to carry; `--seed 636119` was one
-  reproduction.
+  are part-way through relying on: a cache entry or an open breaker disappears
+  under a concurrent test, and a per-test-unique key is no defence against a
+  table-wide delete.
 
   Sync modules are safe: `ExUnit.Runner` takes them only once every async
   module has finished, and runs them one at a time, so nothing is concurrently
   depending on what they clear.
 
-  An async test therefore has to scope its own reset: derive a bucket key
-  unique to the test and clear just that one with
-  `Tymeslot.Security.RateLimiter.clear_bucket/1`. A test that genuinely needs
-  global state reset (a circuit breaker, usually) belongs in a sync module
-  instead; `calendar_api_circuit_breaker_test.exs` is the precedent.
+  A test that genuinely needs this state reset (a circuit breaker, usually)
+  belongs in a sync module; `calendar_api_circuit_breaker_test.exs` is the
+  precedent.
   """
   @spec reset_stateful_components(map()) :: :ok
   def reset_stateful_components(%{async: true}), do: :ok
@@ -118,9 +114,6 @@ defmodule Tymeslot.DataCase do
 
     # Reset other circuit breakers
     if Process.whereis(:email_service_breaker), do: CircuitBreaker.reset(:email_service_breaker)
-
-    # Clear rate limiter, including the failed-login throttle
-    RateLimiter.clear_all()
 
     # Clear availability cache
     AvailabilityCache.clear_all()
