@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SecuritySection do
   @spec security_section(map()) :: Phoenix.LiveView.Rendered.t()
   def security_section(assigns) do
     ~H"""
-    <div class="bg-white rounded-token-2xl border-2 border-tymeslot-200 p-8">
+    <div class="bg-white rounded-token-2xl border-2 border-tymeslot-200 p-5 sm:p-8">
       <div class="flex items-start justify-between mb-6">
         <div class="flex-1">
           <div class="flex items-center space-x-3 mb-2">
@@ -173,8 +173,9 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SecuritySection do
           </div>
 
           <%!-- Action Buttons --%>
-          <div class="flex space-x-3">
-            <.action_button type="submit">
+          <%!-- Wraps, and lets a label break, so a long one fits a phone. --%>
+          <div class="flex flex-wrap gap-3">
+            <.action_button type="submit" class="max-w-full whitespace-normal">
               {dgettext("dashboard_embed", "Add Domain")}
             </.action_button>
             <%= if @allowed_domains != ["none"] and @allowed_domains != [] do %>
@@ -182,6 +183,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SecuritySection do
                 variant={:secondary}
                 phx-click="clear_embed_domains"
                 phx-target={@myself}
+                class="max-w-full whitespace-normal"
               >
                 {dgettext("dashboard_embed", "Disable All Embedding")}
               </.action_button>
