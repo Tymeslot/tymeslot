@@ -14,8 +14,8 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.CustomConfig.TemplatePreviewBox
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.JitsiConfig
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.KmeetConfig
-  alias TymeslotWeb.Components.Dashboard.Integrations.Video.WherebyConfig
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.NextcloudTalkConfig
+  alias TymeslotWeb.Components.Dashboard.Integrations.Video.WherebyConfig
 
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.SharedFormComponents,
     as: SharedForm
