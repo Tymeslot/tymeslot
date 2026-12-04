@@ -87,6 +87,7 @@ defmodule Tymeslot.Integrations.Shared.ConnectionProbe do
           :caldav
           | :nextcloud
           | :mirotalk
+          | :whereby
           | :custom
           | :kmeet
           | :jitsi

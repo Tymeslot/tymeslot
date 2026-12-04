@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Video do
           | :teams
           | :zoom
           | :mirotalk
+          | :whereby
           | :custom
           | :kmeet
           | :jitsi
