@@ -55,6 +55,7 @@ Genitive singular and genitive plural are given wherever a translator will need 
 | attendee | **účastník** | m.a. | účastníka | účastníci | účastníků |
 | guest | **host** (note the trap: English *host* is Czech **hostitel**, English *guest* is Czech **host**) | m.a. | hosta | hosté | hostů |
 | invitee | **pozvaný** where it means an invited person, **host** where it means guest | m.a. (adj. decl.) | pozvaného | pozvaní | pozvaných |
+| invitation (to an account or an organisation) / pending invitations | **pozvánka** / **Čekající pozvánky**, never the verbal noun *pozvání*; revoke → **zrušit pozvánku**, accept → **přijmout pozvánku**. Mind agreement: *Pozvánka byla odeslána*, *Platnost pozvánky vypršela*. The invite-only meeting-type feature keeps its own fixed phrases: **odkaz na pozvání**, **jen na pozvání** | f. | pozvánky | pozvánky | pozvánek |
 | buffer | **časová rezerva** **[DECIDED]**: always both words, so it can never be misread as *rezervace* | f. | časové rezervy | časové rezervy | časových rezerv |
 | minimum notice | **minimální předstih** | m.i. | předstihu | n/a | n/a |
 | advance booking window / booking horizon | **období pro rezervace** **[DECIDED]**, matching the dashboard label *Období pro rezervace*; never *horizont rezervací*. Only *období* declines: *s obdobím pro rezervace 120 dní*, *krátké / kratší období pro rezervace*; with a length, prefer *nastavte období pro rezervace na šest týdnů* | n. | období pro rezervace | n/a | n/a |
