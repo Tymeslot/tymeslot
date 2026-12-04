@@ -979,3 +979,13 @@ msgstr "Délka"
 #, elixir-autogen, elixir-format
 msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
 msgstr "Bezpečnostní ověření vyžaduje zabezpečené připojení (HTTPS), tato stránka však přes něj načtena nebyla, takže formulář nelze odeslat. Informujte prosím provozovatele webu."
+
+#: lib/tymeslot_web/themes/shared/components/slot_list.ex
+#, elixir-autogen, elixir-format
+msgid "No times available this month"
+msgstr "Tento měsíc nejsou volné termíny"
+
+#: lib/tymeslot_web/themes/shared/components/slot_list.ex
+#, elixir-autogen, elixir-format
+msgid "No times available this week"
+msgstr "Tento týden nejsou volné termíny"

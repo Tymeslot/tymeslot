@@ -971,3 +971,13 @@ msgstr "Duración"
 #, elixir-autogen, elixir-format
 msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
 msgstr "La verificación de seguridad requiere una conexión segura (HTTPS), pero esta página no se cargó con una, así que no se puede enviar el formulario. Avisa a la persona responsable del sitio."
+
+#: lib/tymeslot_web/themes/shared/components/slot_list.ex
+#, elixir-autogen, elixir-format
+msgid "No times available this month"
+msgstr "No hay horarios disponibles este mes"
+
+#: lib/tymeslot_web/themes/shared/components/slot_list.ex
+#, elixir-autogen, elixir-format
+msgid "No times available this week"
+msgstr "No hay horarios disponibles esta semana"

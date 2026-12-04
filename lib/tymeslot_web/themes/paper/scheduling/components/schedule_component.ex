@@ -143,8 +143,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ScheduleComponent do
           BookingText.price_label(assigns.meeting_type, assigns.host_currency, assigns.locale),
         days: days,
         month_empty:
-          view == "month" and assigns.availability_status == :loaded and days != [] and
-            not Enum.any?(days, &bookable?/1)
+          view == "month" and CalendarDays.nothing_free?(days, assigns.availability_status)
       )
 
     ~H"""
@@ -223,7 +222,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ScheduleComponent do
                 role="status"
                 data-testid="paper-week-empty"
               >
-                {dpgettext("booking_voice", "paper", "No times available this week")}
+                {SlotList.nothing_free(:paper, :week)}
               </p>
             </:before_days>
           </WeekGrid.week_grid>
@@ -461,7 +460,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ScheduleComponent do
         role="status"
         data-testid="paper-month-empty"
       >
-        {dpgettext("booking_voice", "paper", "No times available this month")}
+        {SlotList.nothing_free(:paper, :month)}
       </p>
 
       <div class="paper-calendar__weekdays" aria-hidden="true">

@@ -12,7 +12,8 @@ defmodule TymeslotWeb.Themes.Paper.Voice do
   acknowledgement. Yes and No, the paid and request labels and the "with
   <organiser>" fragment would read the same in Paper's words, so they keep
   the shared wording, and the organiser's own wording still wins over all of
-  it. Paper's own lines (its pickers' prompt, an empty week, the
+  it. An empty month or week reads the same in Paper's words and keeps the
+  shared wording too. Paper's own lines (its pickers' prompt, the
   confirmation's headline and message) are in its components, in the same
   `booking_voice` context.
   """

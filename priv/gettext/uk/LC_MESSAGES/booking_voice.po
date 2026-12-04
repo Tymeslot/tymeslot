@@ -71,18 +71,6 @@ msgctxt "paper"
 msgid "Meeting rescheduled"
 msgstr "Зустріч перенесено"
 
-#: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
-#, elixir-autogen, elixir-format
-msgctxt "paper"
-msgid "No times available this month"
-msgstr "Цього місяця немає вільного часу"
-
-#: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
-#, elixir-autogen, elixir-format
-msgctxt "paper"
-msgid "No times available this week"
-msgstr "Цього тижня немає вільного часу"
-
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
