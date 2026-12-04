@@ -621,29 +621,29 @@ msgstr "Google Meet wurde ohne die Berechtigung zum Erstellen von Meetings verbu
 #: lib/tymeslot/integrations/video/provider_config.ex
 #, elixir-autogen, elixir-format
 msgid "API key integration with automatic room creation"
-msgstr ""
+msgstr "Integration per API-Schlüssel mit automatischer Raumerstellung"
 
 #: lib/tymeslot/integrations/video/providers/whereby_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Connection timed out - Please try again later"
-msgstr ""
+msgstr "Zeitüberschreitung der Verbindung - bitte versuchen Sie es später erneut"
 
 #: lib/tymeslot/integrations/video/providers/whereby_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Domain not found - Please try again later"
-msgstr ""
+msgstr "Domain nicht gefunden - bitte versuchen Sie es später erneut"
 
 #: lib/tymeslot/integrations/video/providers/whereby_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Rate limited by Whereby - Please try again shortly"
-msgstr ""
+msgstr "Anfragelimit von Whereby erreicht - bitte versuchen Sie es später erneut"
 
 #: lib/tymeslot/integrations/video/providers/whereby_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Unexpected response (status %{status}) - Please verify your API key"
-msgstr ""
+msgstr "Unerwartete Antwort (Status %{status}) - bitte überprüfen Sie Ihren API-Schlüssel"
 
 #: lib/tymeslot/integrations/video/providers/whereby_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Whereby server error (status %{status}) - Please try again later"
-msgstr ""
+msgstr "Whereby-Serverfehler (Status %{status}) - bitte versuchen Sie es später erneut"

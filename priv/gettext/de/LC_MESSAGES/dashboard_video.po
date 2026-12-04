@@ -569,39 +569,39 @@ msgstr "%{name} löschen"
 #: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
 #, elixir-autogen, elixir-format
 msgid "Create the key in your Whereby Embedded dashboard, under Configure"
-msgstr ""
+msgstr "Erstellen Sie den Schlüssel in Ihrem Whereby Embedded Dashboard im Bereich „Configure“."
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
 #, elixir-autogen, elixir-format
 msgid "Every booking gets its own room, created automatically on your account."
-msgstr ""
+msgstr "Jede Buchung erhält automatisch einen eigenen Raum in Ihrem Konto."
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
 #, elixir-autogen, elixir-format
 msgid "Hosted video meetings on your Whereby Embedded account"
-msgstr ""
+msgstr "Gehostete Video-Meetings in Ihrem Whereby Embedded Konto"
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/edit_video_integration_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Leave blank to keep the stored API key"
-msgstr ""
+msgstr "Leer lassen, um den gespeicherten API-Schlüssel beizubehalten."
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
 #, elixir-autogen, elixir-format
 msgid "My Whereby"
-msgstr ""
+msgstr "Mein Whereby"
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
 #, elixir-autogen, elixir-format
 msgid "Whereby"
-msgstr ""
+msgstr "Whereby"
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
 #, elixir-autogen, elixir-format
 msgid "Whereby is a hosted service and always uses this API address, which cannot be changed."
-msgstr ""
+msgstr "Whereby ist ein gehosteter Dienst und verwendet immer diese API-Adresse, die sich nicht ändern lässt."
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
 #, elixir-autogen, elixir-format
 msgid "your-whereby-api-key"
-msgstr ""
+msgstr "your-whereby-api-key"
