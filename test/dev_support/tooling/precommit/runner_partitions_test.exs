@@ -46,7 +46,7 @@ defmodule Tymeslot.Precommit.RunnerPartitionsTest do
               Runner.run(steps, false,
                 cmd: cmd,
                 capture: capture_fun,
-                suite_plan: fn -> %{partitions: 3, schedulers: 4} end,
+                suite_plan: fn -> %{partitions: 3, schedulers: 4, spare: 1} end,
                 durations_dir: dir
               )
             end)
@@ -62,14 +62,16 @@ defmodule Tymeslot.Precommit.RunnerPartitionsTest do
 
           assert partitions |> Enum.map(&elem(&1, 0)) |> Enum.sort() == ["1", "2", "3"]
 
-          for {_number, env} <- partitions do
-            assert env["ERL_FLAGS"] =~ ~r/\+S 4:4$/
+          # The first `spare` partitions get one scheduler more.
+          for {number, env} <- partitions do
+            expected = if number == "1", do: ~r/\+S 5:5$/, else: ~r/\+S 4:4$/
+            assert env["ERL_FLAGS"] =~ expected
           end
 
           assert Task.await(runner) == :ok
         end)
 
-      assert output =~ "3 partitions of 4 schedulers each"
+      assert output =~ "3 partitions of 4 schedulers each, 1 with one more"
       assert output =~ "--- partition 1 of 3 ---\npartition 1 ran"
       assert output =~ "--- partition 3 of 3 ---\npartition 3 ran"
       assert output =~ "ok      test"
@@ -89,7 +91,7 @@ defmodule Tymeslot.Precommit.RunnerPartitionsTest do
                    Runner.run(steps, false,
                      cmd: cmd,
                      capture: capture_fun,
-                     suite_plan: fn -> %{partitions: 3, schedulers: 2} end,
+                     suite_plan: fn -> %{partitions: 3, schedulers: 2, spare: 0} end,
                      durations_dir: dir
                    )
                  ) == {:shutdown, 1}
@@ -143,7 +145,7 @@ defmodule Tymeslot.Precommit.RunnerPartitionsTest do
         assert Runner.run(steps, false,
                  cmd: cmd,
                  capture: capture_fun,
-                 suite_plan: fn -> %{partitions: 2, schedulers: 1} end,
+                 suite_plan: fn -> %{partitions: 2, schedulers: 1, spare: 0} end,
                  durations_dir: dir
                ) == :ok
       end)

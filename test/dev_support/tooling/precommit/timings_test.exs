@@ -36,7 +36,7 @@ defmodule Tymeslot.Precommit.TimingsTest do
       run(path,
         cmd: fn ["compile"], :dev -> 0 end,
         capture: stub_capture(%{}),
-        suite_plan: fn -> %{partitions: 2, schedulers: 3} end
+        suite_plan: fn -> %{partitions: 2, schedulers: 3, spare: 0} end
       )
 
     steps = Enum.map(line["steps"], &{&1["step"], &1["partition"], &1["code"]})
@@ -49,7 +49,7 @@ defmodule Tymeslot.Precommit.TimingsTest do
                {"credo", nil, 0}
              ])
 
-    assert line["plan"] == %{"partitions" => 2, "schedulers" => 3}
+    assert line["plan"] == %{"partitions" => 2, "schedulers" => 3, "spare" => 0}
     assert line["result"] == "passed"
     assert line["argv"] == ["--affected"]
     assert line["repo"] == "tymeslot"

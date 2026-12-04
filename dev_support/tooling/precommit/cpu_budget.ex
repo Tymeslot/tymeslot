@@ -43,7 +43,10 @@ defmodule Tymeslot.Precommit.CpuBudget do
   On a 16-core host the gain flattened past 6 partitions (126s whole, 73s at
   4, about 60s at 6 and at 8), and capping each of 6 partitions to 3
   schedulers cost 9% against uncapped while using half the CPU. Hence one
-  partition per allowed core, at most nine, each capped to its share. Each
+  partition per allowed core, at most nine, each capped to its share. Where
+  the allowance does not divide evenly, the first partitions get one
+  scheduler more (see `schedulers/2`), so nine partitions on 16 cores use all
+  sixteen rather than nine. Each
   partition is a BEAM with its own database pool, so the cap also bounds what
   one gate asks of memory and of Postgres connections on a large host. This
   matters most on a small allowance, such as the share the workspace `mix.sh`
@@ -58,9 +61,16 @@ defmodule Tymeslot.Precommit.CpuBudget do
   """
 
   @max_partitions 9
-  @min_schedulers 1
 
-  @type plan :: %{partitions: pos_integer(), schedulers: pos_integer()}
+  @typedoc """
+  How the suite is split: `partitions` runs of `schedulers` schedulers each,
+  the first `spare` of them with one more.
+  """
+  @type plan :: %{
+          partitions: pos_integer(),
+          schedulers: pos_integer(),
+          spare: non_neg_integer()
+        }
 
   @doc "Plans the suite for the cores this run may use."
   @spec suite_plan() :: plan() | nil
@@ -83,13 +93,14 @@ defmodule Tymeslot.Precommit.CpuBudget do
   A selection is partitioned like the full suite, since it can still be
   thousands of tests, but never into more partitions than it has files: `mix
   test --partitions` deals files out one per partition in turn, and a
-  partition dealt none exits 1.
+  partition dealt none exits 1. The fewer partitions share the whole
+  allowance between them.
   """
   @spec planner(map() | nil) :: (-> plan() | nil)
   def planner(%{scope: :selection, files: files}) do
     fn ->
       case suite_plan() do
-        %{partitions: count} = plan -> %{plan | partitions: min(count, length(files))}
+        %{partitions: count} -> plan(System.schedulers_online(), min(count, length(files)))
         nil -> nil
       end
     end
@@ -104,8 +115,38 @@ defmodule Tymeslot.Precommit.CpuBudget do
   @spec plan(pos_integer(), pos_integer() | nil) :: plan()
   def plan(cores, partitions \\ nil) do
     partitions = partitions || partitions_for(cores)
-    %{partitions: partitions, schedulers: max(div(cores, partitions), @min_schedulers)}
+
+    case div(cores, partitions) do
+      0 -> %{partitions: partitions, schedulers: 1, spare: 0}
+      share -> %{partitions: partitions, schedulers: share, spare: rem(cores, partitions)}
+    end
   end
+
+  @doc """
+  The schedulers partition `index` (counted from 1) of `plan` may use: its
+  share, plus one for each of the first `spare` partitions.
+  """
+  @spec schedulers(plan(), pos_integer()) :: pos_integer()
+  def schedulers(%{schedulers: schedulers, spare: spare}, index) when index <= spare,
+    do: schedulers + 1
+
+  def schedulers(%{schedulers: schedulers}, _index), do: schedulers
+
+  @doc """
+  `plan` as the gate announces it, ready to lead a parenthesis: `""` for no
+  plan, otherwise ending in `", "`.
+  """
+  @spec describe(plan() | nil) :: String.t()
+  def describe(nil), do: ""
+
+  def describe(%{partitions: 1, schedulers: schedulers}),
+    do: "1 partition of #{schedulers} schedulers, "
+
+  def describe(%{partitions: partitions, schedulers: schedulers, spare: 0}),
+    do: "#{partitions} partitions of #{schedulers} schedulers each, "
+
+  def describe(%{partitions: partitions, schedulers: schedulers, spare: spare}),
+    do: "#{partitions} partitions of #{schedulers} schedulers each, #{spare} with one more, "
 
   defp partitions_for(cores) do
     min(cores, @max_partitions)

@@ -113,6 +113,7 @@ defmodule Tymeslot.Precommit.Runner do
   alias Mix.Project
   alias Mix.SCM.Path, as: PathSCM
   alias Tymeslot.Infrastructure.Tasks
+  alias Tymeslot.Precommit.CpuBudget
   alias Tymeslot.Precommit.Tee
   alias Tymeslot.Precommit.TestDurations
 
@@ -130,7 +131,7 @@ defmodule Tymeslot.Precommit.Runner do
   @type cmd_fun :: ([String.t()], atom() -> non_neg_integer())
   @type capture_fun ::
           ([String.t()], atom(), [{String.t(), String.t()}] -> {String.t(), non_neg_integer()})
-  @type suite_plan_fun :: (-> Tymeslot.Precommit.CpuBudget.plan() | nil)
+  @type suite_plan_fun :: (-> CpuBudget.plan() | nil)
 
   # `test.elixir` is the suite in the repository that consumes Core as a path
   # dependency, whose `test` alias also runs the JavaScript suites; its gate
@@ -292,7 +293,7 @@ defmodule Tymeslot.Precommit.Runner do
       "\n==> #{name}",
       :reset,
       :faint,
-      "  mix #{Enum.join(args, " ")}  (#{describe_plan(plan)}in the background; output follows when it finishes)"
+      "  mix #{Enum.join(args, " ")}  (#{CpuBudget.describe(plan)}in the background; output follows when it finishes)"
     ])
 
     task =
@@ -306,19 +307,10 @@ defmodule Tymeslot.Precommit.Runner do
     {name, task}
   end
 
-  defp describe_plan(nil), do: ""
-
-  defp describe_plan(%{partitions: 1, schedulers: schedulers}),
-    do: "1 partition of #{schedulers} schedulers, "
-
-  defp describe_plan(%{partitions: partitions, schedulers: schedulers}),
-    do: "#{partitions} partitions of #{schedulers} schedulers each, "
-
   defp capture_suite(args, env, capture_fun, nil, _dir), do: capture_fun.(args, env, [])
 
-  defp capture_suite(args, env, capture_fun, %{partitions: count, schedulers: schedulers}, dir) do
+  defp capture_suite(args, env, capture_fun, %{partitions: count} = plan, dir) do
     base = System.get_env("MIX_TEST_PARTITION", "")
-    erl_flags = erl_flags(schedulers)
     partitions = TestDurations.partition_args(args, count, dir)
     count = length(partitions)
 
@@ -333,7 +325,7 @@ defmodule Tymeslot.Precommit.Runner do
             [
               {"MIX_TEST_PARTITION", Integer.to_string(index)},
               {"MIX_TEST_PARTITION_BASE", base},
-              {"ERL_FLAGS", erl_flags}
+              {"ERL_FLAGS", erl_flags(CpuBudget.schedulers(plan, index))}
             ] ++ durations_env
           )
         end,
