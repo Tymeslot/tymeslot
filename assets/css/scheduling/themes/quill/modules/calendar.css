@@ -529,10 +529,32 @@
   }
 }
 
-/* Narrow container — compact calendar */
+/* Narrow container — compact calendar. The week strip keeps the card body's
+   padding as its only inline inset, so its seven days stay as wide as the
+   card allows. */
 @container scheduling (max-width: 399px) {
   .calendar-section {
-    padding: var(--space-xs);
+    padding: var(--space-xs) 0;
+  }
+}
+
+/* Phones: the schedule step's gutters around the card give way to the week
+   strip, so each day reaches a 40px touch target from a 360px phone up, and
+   from 320px with the card all but edge to edge. The days stay real boxes
+   (a stretched hit area would overlap the neighbouring day). */
+@media (max-width: 25rem) {
+  .quill-container:has(.calendar-card) {
+    padding-inline: var(--space-xs);
+  }
+
+  .schedule-content-area {
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 22rem) {
+  .quill-container:has(.calendar-card) {
+    padding-inline: var(--space-3xs);
   }
 }
 

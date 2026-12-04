@@ -462,6 +462,18 @@ body.rhythm-theme {
   }
 }
 
+/* The gutters above are for a box floating on the background. A phone's box
+   runs edge to edge at every height (the mobile rule), so a short phone, such
+   as a 320x568 one, keeps the width its week of days needs for 40px taps. */
+@media (max-width: 479px) {
+  :where(html:not([data-embedded])) {
+    .video-background-theme,
+    .video-background-theme.theme-grid .content-area {
+      padding: 0;
+    }
+  }
+}
+
 /* Bare minimum for extremely constrained viewports */
 @media (max-height: 350px) {
   :where(html:not([data-embedded])) {
