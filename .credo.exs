@@ -138,6 +138,7 @@
           {CredoChecks.Phoenix.RequireComponentAttrs, [priority: :high]},
           {CredoChecks.TestModuleTagRequired, [priority: :high]},
           {CredoChecks.TestGlobalConfigRequiresSync, [priority: :high]},
+          {CredoChecks.AppEnvAccessor, [priority: :high]},
           # Logger hygiene: violations are :low while being cleared; raise to :high after Phase 3-4
           {CredoChecks.NoStringInterpolationInLogger, [priority: :high]},
           {CredoChecks.NoMapMetadataInLogger, [priority: :high]},

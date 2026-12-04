@@ -7,6 +7,7 @@ defmodule Tymeslot.Features do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Features.AccessErrors
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -16,7 +17,7 @@ defmodule Tymeslot.Features do
   @spec check_access(integer(), atom()) :: :ok | {:error, access_error()}
   def check_access(user_id, feature) when is_integer(user_id) and is_atom(feature) do
     module =
-      Application.get_env(
+      AppEnv.get_env(
         :tymeslot,
         :feature_access_checker,
         Tymeslot.Features.DefaultAccessChecker

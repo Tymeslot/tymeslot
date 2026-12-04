@@ -5,6 +5,7 @@ defmodule Tymeslot.Demo do
   This delegates to the configured demo provider (NoOp by default, or SaaS implementation).
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Bookings.Orchestrator
 
   @doc """
@@ -12,7 +13,7 @@ defmodule Tymeslot.Demo do
   """
   @spec provider() :: module()
   def provider do
-    Application.get_env(:tymeslot, :demo_provider, Tymeslot.Demo.NoOp)
+    AppEnv.get_env(:tymeslot, :demo_provider, Tymeslot.Demo.NoOp)
   end
 
   # Delegate all behavior functions to the provider

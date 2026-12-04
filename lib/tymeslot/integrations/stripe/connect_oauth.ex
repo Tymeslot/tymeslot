@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Stripe.ConnectOAuth do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Integrations.Stripe
 
@@ -49,7 +50,7 @@ defmodule Tymeslot.Integrations.Stripe.ConnectOAuth do
           :ok | {:error, :not_connected | :controlled_account | :oauth_failed}
   def deauthorize(stripe_account_id) do
     form = %{
-      "client_id" => Application.get_env(:tymeslot, :stripe_connect_client_id),
+      "client_id" => AppEnv.get_env(:tymeslot, :stripe_connect_client_id),
       "stripe_user_id" => stripe_account_id
     }
 

@@ -9,6 +9,7 @@ defmodule Tymeslot.Profiles do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Availability
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.MeetingTypes
@@ -297,7 +298,7 @@ defmodule Tymeslot.Profiles do
   end
 
   defp legal_link(profile, field, config_key),
-    do: (profile && Map.get(profile, field)) || Application.get_env(:tymeslot, config_key)
+    do: (profile && Map.get(profile, field)) || AppEnv.get_env(:tymeslot, config_key)
 
   @doc """
   Updates the full name for a profile.

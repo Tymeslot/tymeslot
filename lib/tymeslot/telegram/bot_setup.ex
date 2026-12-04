@@ -7,6 +7,7 @@ defmodule Tymeslot.Telegram.BotSetup do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Telegram.API
   alias Tymeslot.Utils.UrlBuilder
 
@@ -17,7 +18,7 @@ defmodule Tymeslot.Telegram.BotSetup do
   # its real cost: at the production base delay, exhausting the retries sleeps
   # for 30 seconds.
   defp initial_delay_ms do
-    Application.get_env(:tymeslot, :telegram_webhook_retry_delay_ms, @initial_delay_ms)
+    AppEnv.get_env(:tymeslot, :telegram_webhook_retry_delay_ms, @initial_delay_ms)
   end
 
   @spec register_webhook() :: :ok | {:error, term()}
@@ -26,8 +27,8 @@ defmodule Tymeslot.Telegram.BotSetup do
   end
 
   defp do_register(attempt) do
-    bot_token = Application.get_env(:tymeslot, :telegram_bot_token)
-    webhook_secret = Application.get_env(:tymeslot, :telegram_webhook_secret)
+    bot_token = AppEnv.get_env(:tymeslot, :telegram_bot_token)
+    webhook_secret = AppEnv.get_env(:tymeslot, :telegram_webhook_secret)
 
     cond do
       is_nil(bot_token) ->

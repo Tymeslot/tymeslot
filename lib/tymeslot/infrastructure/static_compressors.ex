@@ -21,12 +21,14 @@ defmodule Tymeslot.Infrastructure.StaticCompressors do
   question rather than a second list that has to be kept in sync.
   """
 
+  alias Tymeslot.AppEnv
+
   @doc """
   Whether `path` names a file worth compressing.
   """
   @spec compressible?(Path.t()) :: boolean()
   def compressible?(path) do
-    Path.extname(path) in Application.fetch_env!(:phoenix, :gzippable_exts)
+    Path.extname(path) in AppEnv.fetch_env!(:phoenix, :gzippable_exts)
   end
 
   @doc """

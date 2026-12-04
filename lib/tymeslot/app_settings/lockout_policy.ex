@@ -26,6 +26,7 @@ defmodule Tymeslot.AppSettings.LockoutPolicy do
   only being greyed out in the UI.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings.Env
   alias Tymeslot.Auth.AdminRoles
   alias Tymeslot.MeetingPayments
@@ -182,7 +183,7 @@ defmodule Tymeslot.AppSettings.LockoutPolicy do
   end
 
   def sso_credentials_present?(:oauth_auth_enabled) do
-    config = Application.get_env(:tymeslot, :oauth_provider, [])
+    config = AppEnv.get_env(:tymeslot, :oauth_provider, [])
 
     value_present?(Keyword.get(config, :client_id)) and
       value_present?(Keyword.get(config, :client_secret))

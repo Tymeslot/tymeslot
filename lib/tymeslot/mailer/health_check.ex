@@ -27,7 +27,7 @@ defmodule Tymeslot.Mailer.HealthCheck do
 
   ## Example
 
-      config = Application.get_env(:tymeslot, Tymeslot.Mailer)
+      config = Tymeslot.AppEnv.get_env(:tymeslot, Tymeslot.Mailer)
       Tymeslot.Mailer.HealthCheck.validate_startup_config(config)
   """
 

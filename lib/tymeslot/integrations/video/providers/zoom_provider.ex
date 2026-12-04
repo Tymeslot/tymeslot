@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -466,6 +467,6 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider do
   defp api_options(opts), do: [label: "Zoom", detail: &Payload.error_detail/1] ++ opts
 
   defp zoom_oauth_helper do
-    Application.get_env(:tymeslot, :zoom_oauth_helper, ZoomOAuthHelper)
+    AppEnv.get_env(:tymeslot, :zoom_oauth_helper, ZoomOAuthHelper)
   end
 end

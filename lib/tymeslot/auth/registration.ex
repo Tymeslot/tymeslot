@@ -7,6 +7,8 @@ defmodule Tymeslot.Auth.Registration do
 
   require Logger
 
+  alias Tymeslot.AppEnv
+
   alias Tymeslot.Auth.{
     AdminBootstrap,
     ErrorFormatter,
@@ -192,7 +194,7 @@ defmodule Tymeslot.Auth.Registration do
   end
 
   defp validate_terms(params, validated_params) do
-    if Application.get_env(:tymeslot, :enforce_legal_agreements, false) do
+    if AppEnv.get_env(:tymeslot, :enforce_legal_agreements, false) do
       if Validation.terms_accepted?(params["terms_accepted"]) do
         {:ok, validated_params}
       else

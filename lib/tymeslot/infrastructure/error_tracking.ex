@@ -18,6 +18,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking do
   be visible only as a log line.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.ErrorTracking.ErrorTrackingQueries
   alias Tymeslot.Infrastructure.ErrorTracking.HandledError
   alias Tymeslot.Infrastructure.ErrorTracking.ReasonScrubber
@@ -115,7 +116,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking do
   `report_error/3` stop doing work the moment it is off.
   """
   @spec enabled?() :: boolean()
-  def enabled?, do: Application.get_env(:error_tracker, :enabled, true) not in [false, nil]
+  def enabled?, do: AppEnv.get_env(:error_tracker, :enabled, true) not in [false, nil]
 
   @doc "Returns true inside `with_direct_report/1` in the calling process."
   @spec direct_report?() :: boolean()

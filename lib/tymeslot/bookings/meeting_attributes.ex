@@ -8,6 +8,7 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
   meeting type, calendar and video integrations along the way.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.Bookings.BookingTitle
   alias Tymeslot.Bookings.BuildParams
@@ -423,7 +424,7 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
   end
 
   defp configured_sender do
-    email_config = Application.get_env(:tymeslot, :email)
+    email_config = AppEnv.get_env(:tymeslot, :email)
     {email_config[:from_name], email_config[:from_email]}
   end
 

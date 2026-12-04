@@ -24,6 +24,7 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Infrastructure.Logging.Redactor
@@ -202,7 +203,7 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
 
   # Private helper functions (token validation, API calls)
   defp google_oauth_helper do
-    Application.get_env(:tymeslot, :google_calendar_oauth_helper, GoogleOAuthHelper)
+    AppEnv.get_env(:tymeslot, :google_calendar_oauth_helper, GoogleOAuthHelper)
   end
 
   @doc """

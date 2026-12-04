@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Endpoint do
   use ErrorTracker.Integrations.Plug
 
   alias Plug.Static
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.StaticCompressors
   alias Tymeslot.Media.Uploads
   alias TymeslotWeb.Helpers.ClientIP
@@ -121,7 +122,7 @@ defmodule TymeslotWeb.Endpoint do
 
   defp serve_robots(%{request_path: "/robots.txt"} = conn, _opts) do
     {app, file} =
-      case Application.get_env(:tymeslot, :robots_file, "robots.core.txt") do
+      case AppEnv.get_env(:tymeslot, :robots_file, "robots.core.txt") do
         {app, file} when is_atom(app) and is_binary(file) -> {app, file}
         file when is_binary(file) -> {:tymeslot, file}
       end
@@ -309,7 +310,7 @@ defmodule TymeslotWeb.Endpoint do
   plug Plug.Session, @session_options
 
   defp dynamic_router(conn, _opts) do
-    router = Application.get_env(:tymeslot, :router, TymeslotWeb.Router)
+    router = AppEnv.get_env(:tymeslot, :router, TymeslotWeb.Router)
     router.call(conn, router.init([]))
   end
 

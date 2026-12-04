@@ -18,6 +18,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
   too, so the notifier formats and deduplicates every alert the same way.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypeProvider
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes.{DedupKey, Messages}
 
@@ -129,7 +130,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
 
   # Read at call time, not with `compile_env`, so that tests can swap the
   # providers with `with_config`.
-  defp providers, do: Application.get_env(:tymeslot, :admin_alert_type_providers, [])
+  defp providers, do: AppEnv.get_env(:tymeslot, :admin_alert_type_providers, [])
 
   defp provider_for(type) when is_map_key(@registry, type), do: nil
 

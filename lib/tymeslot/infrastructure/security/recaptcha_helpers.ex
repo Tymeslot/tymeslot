@@ -3,6 +3,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   Helper functions for reCAPTCHA v3 integration.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Security.Recaptcha
   alias Tymeslot.Security.Captcha.ProviderDefault
   require Logger
@@ -21,19 +22,19 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
 
   @spec signup_min_score() :: float()
   def signup_min_score do
-    recaptcha_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    recaptcha_cfg = AppEnv.get_env(:tymeslot, :recaptcha, [])
     Keyword.get(recaptcha_cfg, :signup_min_score, 0.3)
   end
 
   @spec signup_action() :: String.t()
   defp signup_action do
-    recaptcha_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    recaptcha_cfg = AppEnv.get_env(:tymeslot, :recaptcha, [])
     Keyword.get(recaptcha_cfg, :signup_action, "signup_form")
   end
 
   @spec expected_hostnames() :: [String.t()]
   def expected_hostnames do
-    recaptcha_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    recaptcha_cfg = AppEnv.get_env(:tymeslot, :recaptcha, [])
     Keyword.get(recaptcha_cfg, :expected_hostnames, [])
   end
 
@@ -51,13 +52,13 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   """
   @spec booking_min_score() :: float()
   def booking_min_score do
-    recaptcha_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    recaptcha_cfg = AppEnv.get_env(:tymeslot, :recaptcha, [])
     Keyword.get(recaptcha_cfg, :booking_min_score, @default_booking_min_score)
   end
 
   @spec booking_action() :: String.t()
   def booking_action do
-    recaptcha_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    recaptcha_cfg = AppEnv.get_env(:tymeslot, :recaptcha, [])
     Keyword.get(recaptcha_cfg, :booking_action, "booking_form")
   end
 

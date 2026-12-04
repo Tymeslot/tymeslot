@@ -35,6 +35,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesSection do
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.MeetingPayments.Money
   alias Tymeslot.MeetingTypes.SeriesSettings
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
@@ -446,7 +447,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesSection do
   # Bracket access works for both a keyword list and a map. Core leaves the
   # config unset; the managed overlay registers one.
   defp placeholder_component do
-    case Application.get_env(:tymeslot, :feature_placeholder_components) do
+    case AppEnv.get_env(:tymeslot, :feature_placeholder_components) do
       nil -> nil
       placeholders -> placeholders[:recurring_bookings]
     end

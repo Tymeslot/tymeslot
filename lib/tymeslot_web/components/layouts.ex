@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Layouts do
   use TymeslotWeb.Components.CoreComponents
 
   alias Phoenix.VerifiedRoutes
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileSchema
@@ -238,7 +239,7 @@ defmodule TymeslotWeb.Layouts do
   """
   @spec render_theme_extensions(map()) :: Phoenix.LiveView.Rendered.t()
   def render_theme_extensions(assigns) do
-    extensions = Application.get_env(:tymeslot, :theme_extensions, [])
+    extensions = AppEnv.get_env(:tymeslot, :theme_extensions, [])
     assigns = assign(assigns, :extensions, filter_valid_extensions(extensions))
 
     ~H"""

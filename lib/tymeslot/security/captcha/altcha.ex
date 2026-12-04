@@ -44,6 +44,7 @@ defmodule Tymeslot.Security.Captcha.Altcha do
 
   alias Altcha.V2
   alias Plug.Crypto.KeyGenerator
+  alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings
   alias Tymeslot.Security.Captcha.SpentChallengeQueries
 
@@ -88,7 +89,7 @@ defmodule Tymeslot.Security.Captcha.Altcha do
     do: cost(Atom.to_string(difficulty))
 
   def cost(difficulty) do
-    costs = Application.get_env(:tymeslot, __MODULE__, [])[:costs] || @default_costs
+    costs = AppEnv.get_env(:tymeslot, __MODULE__, [])[:costs] || @default_costs
     Map.get_lazy(costs, difficulty, fn -> Map.fetch!(costs, "standard") end)
   end
 
@@ -248,7 +249,7 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   end
 
   defp secret_key_base do
-    case Application.get_env(:tymeslot, TymeslotWeb.Endpoint)[:secret_key_base] do
+    case AppEnv.get_env(:tymeslot, TymeslotWeb.Endpoint)[:secret_key_base] do
       base when is_binary(base) and byte_size(base) >= 32 ->
         base
 

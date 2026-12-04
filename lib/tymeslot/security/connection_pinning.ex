@@ -49,6 +49,7 @@ defmodule Tymeslot.Security.ConnectionPinning do
   original hostname, so the client's own evaluation of it is still correct.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.ProxyConfig
 
   @type address :: :inet.ip_address()
@@ -143,6 +144,6 @@ defmodule Tymeslot.Security.ConnectionPinning do
   end
 
   defp test_plug_configured? do
-    not is_nil(Application.get_env(:tymeslot, :req_test_plug))
+    not is_nil(AppEnv.get_env(:tymeslot, :req_test_plug))
   end
 end

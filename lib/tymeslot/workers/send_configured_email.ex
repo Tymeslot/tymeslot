@@ -28,6 +28,7 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
@@ -156,7 +157,7 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
   # atoms, and must not name a payment template's key: merged over it, the
   # entry would be silently dropped or would widen what that key may run.
   defp allowed_templates do
-    extra = Application.get_env(:tymeslot, :extra_configured_email_templates, %{})
+    extra = AppEnv.get_env(:tymeslot, :extra_configured_email_templates, %{})
 
     cond do
       not valid_extra?(extra) ->
@@ -228,7 +229,7 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
   defp json_string?(string), do: String.valid?(string) and not String.contains?(string, "\u0000")
 
   defp configured_template(key) do
-    template = Application.get_env(:tymeslot, key)
+    template = AppEnv.get_env(:tymeslot, key)
     if template && Code.ensure_loaded?(template), do: template
   end
 

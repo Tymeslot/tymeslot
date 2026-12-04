@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.HealthCheck.SyncGating do
   doesn't halt sync for hours.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
 
   @default_threshold 10
@@ -47,6 +48,6 @@ defmodule Tymeslot.Integrations.HealthCheck.SyncGating do
   """
   @spec threshold() :: pos_integer()
   def threshold do
-    Application.get_env(:tymeslot, :sync_pause_hard_failure_threshold, @default_threshold)
+    AppEnv.get_env(:tymeslot, :sync_pause_hard_failure_threshold, @default_threshold)
   end
 end

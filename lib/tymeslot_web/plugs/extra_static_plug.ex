@@ -27,6 +27,7 @@ defmodule TymeslotWeb.Plugs.ExtraStatic do
   require Logger
 
   alias Plug.Static
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
   @impl Plug
@@ -35,7 +36,7 @@ defmodule TymeslotWeb.Plugs.ExtraStatic do
   @impl Plug
   def call(conn, _opts) do
     :tymeslot
-    |> Application.get_env(:extra_static_sources, [])
+    |> AppEnv.get_env(:extra_static_sources, [])
     |> Enum.reduce_while(conn, fn source, conn ->
       case static_opts(source) do
         {:ok, opts} ->

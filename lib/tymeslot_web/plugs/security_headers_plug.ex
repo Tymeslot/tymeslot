@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlug do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Profiles
   alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.Token
@@ -32,7 +33,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlug do
   @spec call(Plug.Conn.t(), any()) :: Plug.Conn.t()
   def call(conn, opts) do
     allow_embedding = Keyword.get(opts, :allow_embedding, false)
-    env = Application.get_env(:tymeslot, :environment)
+    env = AppEnv.get_env(:tymeslot, :environment)
 
     # Per-request CSP nonce. Generated here so the same plug that builds the
     # CSP header also owns the value the templates render — a page either gets
