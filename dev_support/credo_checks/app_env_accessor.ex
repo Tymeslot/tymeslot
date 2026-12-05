@@ -23,7 +23,9 @@ defmodule CredoChecks.AppEnvAccessor do
   Only Core's `lib/` is checked. `lib/tymeslot/app_env.ex` is the accessor
   itself, and `lib/mix/` holds Mix tasks, which never run inside a test's
   process tree. Test files and any path containing `tymeslot_saas` are
-  skipped, as in the other Core-only checks in this directory.
+  skipped, as in the other Core-only checks in this directory. Credo reads
+  only `.ex` and `.exs` files, so a read in a `.heex` template goes unchecked:
+  keep templates on `AppEnv` by hand, or read the value in the component.
 
   ## Examples
 
