@@ -25,7 +25,7 @@ defmodule CredoChecks.AppEnvAccessor do
 
   ## Examples
 
-      # Bad — a scoped override never reaches this read
+      # Bad: a scoped override never reaches this read
       def timeout_ms, do: Application.get_env(:tymeslot, :calendar_timeout_ms, 10_000)
 
       # Good

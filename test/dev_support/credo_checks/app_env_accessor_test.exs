@@ -4,12 +4,11 @@ Code.require_file(
 )
 
 defmodule CredoChecks.AppEnvAccessorTest do
-  use Credo.Test.Case, async: false
+  use Credo.Test.Case, async: true
 
   alias CredoChecks.AppEnvAccessor
 
   @moduletag :dev_support
-  @moduletag sync: :app_env
 
   setup_all do
     Application.ensure_all_started(:credo)
