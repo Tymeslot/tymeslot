@@ -15,7 +15,7 @@ defmodule TymeslotWeb.Live.Scheduling.PageAddressTest do
 
   setup do
     user = insert(:user)
-    profile = insert(:profile, user: user, username: "joern", booking_theme: "1")
+    profile = insert(:profile, user: user, username: "joern-19", booking_theme: "1")
     page = insert(:booking_page, profile: profile, slug: "einfachiso", booking_theme: "2")
 
     %{user: user, profile: profile, page: page}
@@ -29,7 +29,7 @@ defmodule TymeslotWeb.Live.Scheduling.PageAddressTest do
     :ok = BookingPages.set_meeting_type(page, type.id, true)
 
     assert {:ok, %{"page" => "einfachiso"}, :overview, organiser} =
-             PageAddress.settle(%{"username" => "joern", "slug" => "einfachiso"}, :schedule)
+             PageAddress.settle(%{"username" => "joern-19", "slug" => "einfachiso"}, :schedule)
 
     assert organiser.booking_page.id == page.id
     assert organiser.booking_theme == "2"
@@ -37,7 +37,7 @@ defmodule TymeslotWeb.Live.Scheduling.PageAddressTest do
 
   test "a draft page lends nothing to the meeting type URL it falls through to" do
     assert {:ok, %{"slug" => "einfachiso"}, :schedule, organiser} =
-             PageAddress.settle(%{"username" => "joern", "slug" => "einfachiso"}, :schedule)
+             PageAddress.settle(%{"username" => "joern-19", "slug" => "einfachiso"}, :schedule)
 
     assert organiser.booking_page == nil
     assert organiser.booking_theme == "1"
@@ -45,7 +45,7 @@ defmodule TymeslotWeb.Live.Scheduling.PageAddressTest do
 
   test "a draft page wears its look for its owner's preview", %{user: user} do
     params = %{
-      "username" => "joern",
+      "username" => "joern-19",
       "slug" => "einfachiso",
       "preview_token" => PreviewToken.sign(user.id)
     }
@@ -56,7 +56,7 @@ defmodule TymeslotWeb.Live.Scheduling.PageAddressTest do
 
   test "the username's own page hands on the bare profile", %{profile: profile} do
     assert {:ok, _params, :overview, organiser} =
-             PageAddress.settle(%{"username" => "joern"}, :overview)
+             PageAddress.settle(%{"username" => "joern-19"}, :overview)
 
     assert organiser.id == profile.id
     assert organiser.booking_page == nil

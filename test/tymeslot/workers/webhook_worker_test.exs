@@ -171,7 +171,7 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
     end
 
     test "carries the booking page the meeting was booked through" do
-      profile = insert(:profile, username: "joern")
+      profile = insert(:profile, username: "joern-14")
       page = insert(:booking_page, profile: profile, name: "Einfach ISO", slug: "einfachiso")
       meeting = insert(:meeting, organizer_user_id: profile.user_id, booking_page_id: page.id)
       webhook = insert(:webhook)
@@ -182,7 +182,7 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
         assert booking_page == %{
                  "name" => "Einfach ISO",
                  "slug" => "einfachiso",
-                 "url" => Endpoint.url() <> "/joern/einfachiso"
+                 "url" => Endpoint.url() <> "/joern-14/einfachiso"
                }
 
         {:ok, %{status: 200, body: "ok"}}

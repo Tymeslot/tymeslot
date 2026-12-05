@@ -31,7 +31,7 @@ defmodule TymeslotWeb.BookingPagePublicTest do
     user = insert(:user)
 
     profile =
-      insert(:profile, user: user, username: "joern", booking_theme: "1", timezone: @timezone)
+      insert(:profile, user: user, username: "joern-4", booking_theme: "1", timezone: @timezone)
 
     schedule =
       insert(:availability_schedule,
@@ -74,7 +74,7 @@ defmodule TymeslotWeb.BookingPagePublicTest do
   end
 
   test "a page shows its own texts and meeting types under the username", %{conn: conn} do
-    {:ok, _view, html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
+    {:ok, _view, html} = live(conn, ~p"/joern-4/einfachiso?timezone=#{@timezone}")
 
     assert html =~ "ISO consulting"
     assert html =~ "Choose a session"
@@ -85,10 +85,10 @@ defmodule TymeslotWeb.BookingPagePublicTest do
   test "a page's browser title names the page and its host", %{conn: conn, profile: profile} do
     profile |> Changeset.change(full_name: "Jörn Weber") |> Repo.update!()
 
-    {:ok, view, _html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
+    {:ok, view, _html} = live(conn, ~p"/joern-4/einfachiso?timezone=#{@timezone}")
     assert page_title(view) =~ "einfachISO with Jörn Weber"
 
-    {:ok, own, _html} = live(conn, ~p"/joern?timezone=#{@timezone}")
+    {:ok, own, _html} = live(conn, ~p"/joern-4?timezone=#{@timezone}")
     assert page_title(own) =~ "Schedule with Jörn Weber"
   end
 
@@ -98,14 +98,14 @@ defmodule TymeslotWeb.BookingPagePublicTest do
     profile |> Changeset.change(full_name: "Jörn Weber") |> Repo.update!()
     page |> Changeset.change(booking_theme: "2", booking_text_enabled: false) |> Repo.update!()
 
-    {:ok, _view, html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
+    {:ok, _view, html} = live(conn, ~p"/joern-4/einfachiso?timezone=#{@timezone}")
 
     assert html =~ "einfachISO with Jörn Weber"
     refute html =~ "Schedule with Jörn Weber"
   end
 
   test "the username's page is as it was", %{conn: conn} do
-    {:ok, _view, html} = live(conn, ~p"/joern?timezone=#{@timezone}")
+    {:ok, _view, html} = live(conn, ~p"/joern-4?timezone=#{@timezone}")
 
     refute html =~ "ISO consulting"
     assert html =~ "ISO audit"
@@ -118,11 +118,11 @@ defmodule TymeslotWeb.BookingPagePublicTest do
   end
 
   test "a page's start page keeps its address on every patch", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
+    {:ok, view, _html} = live(conn, ~p"/joern-4/einfachiso?timezone=#{@timezone}")
 
     # A patch resets the live action to the route's (`/:username/:slug`), which
     # must be read as the page's start page again, not as a meeting type.
-    render_patch(view, ~p"/joern/einfachiso?timezone=#{@timezone}&utm_source=x")
+    render_patch(view, ~p"/joern-4/einfachiso?timezone=#{@timezone}&utm_source=x")
 
     assert render(view) =~ "ISO consulting"
     assert :sys.get_state(view.pid).socket.assigns.live_action == :overview
@@ -135,18 +135,18 @@ defmodule TymeslotWeb.BookingPagePublicTest do
 
     test "is not there for visitors, at its address or under it", %{conn: conn} do
       # `/<username>/<x>` names a meeting type when `x` is no page.
-      assert {:error, {:redirect, %{to: "/joern", flash: %{"error" => "Invalid meeting type"}}}} =
-               live(conn, ~p"/joern/draft-page?timezone=#{@timezone}")
+      assert {:error, {:redirect, %{to: "/joern-4", flash: %{"error" => "Invalid meeting type"}}}} =
+               live(conn, ~p"/joern-4/draft-page?timezone=#{@timezone}")
 
-      assert_error_sent 404, fn -> get(conn, "/joern/draft-page/iso-audit") end
-      assert_error_sent 404, fn -> get(conn, "/joern/draft-page/thank-you") end
+      assert_error_sent 404, fn -> get(conn, "/joern-4/draft-page/iso-audit") end
+      assert_error_sent 404, fn -> get(conn, "/joern-4/draft-page/thank-you") end
     end
 
     test "shows its owner's preview, with its empty state", %{conn: conn, user: user} do
       token = PreviewToken.sign(user.id)
 
       {:ok, _view, html} =
-        live(conn, ~p"/joern/draft-page?#{[preview: "true", preview_token: token]}")
+        live(conn, ~p"/joern-4/draft-page?#{[preview: "true", preview_token: token]}")
 
       assert html =~ "No meeting types available"
       refute html =~ "Automation call"
@@ -155,8 +155,8 @@ defmodule TymeslotWeb.BookingPagePublicTest do
     test "is no preview for someone else's token", %{conn: conn} do
       token = PreviewToken.sign(insert(:user).id)
 
-      assert {:error, {:redirect, %{to: "/joern" <> _query}}} =
-               live(conn, ~p"/joern/draft-page?#{[preview: "true", preview_token: token]}")
+      assert {:error, {:redirect, %{to: "/joern-4" <> _query}}} =
+               live(conn, ~p"/joern-4/draft-page?#{[preview: "true", preview_token: token]}")
     end
 
     test "is published once it lists a type, and a draft again once it lists none", %{
@@ -177,11 +177,11 @@ defmodule TymeslotWeb.BookingPagePublicTest do
   describe "an address typed with capitals" do
     test "redirects to the lowercase path, query kept", %{conn: conn} do
       for {typed, canonical} <- [
-            {"/Joern/EinfachISO", "/joern/einfachiso"},
-            {"/joern/EINFACHISO", "/joern/einfachiso"},
-            {"/JOERN/einfachiso/iso-audit", "/joern/einfachiso/iso-audit"},
-            {"/Joern", "/joern"},
-            {"/Joern/automation-call", "/joern/automation-call"}
+            {"/Joern-4/EinfachISO", "/joern-4/einfachiso"},
+            {"/joern-4/EINFACHISO", "/joern-4/einfachiso"},
+            {"/JOERN-4/einfachiso/iso-audit", "/joern-4/einfachiso/iso-audit"},
+            {"/Joern-4", "/joern-4"},
+            {"/Joern-4/automation-call", "/joern-4/automation-call"}
           ] do
         assert {:error, {:redirect, %{to: to}}} = live(conn, typed <> "?timezone=UTC")
         assert to == canonical <> "?timezone=UTC"
@@ -201,27 +201,27 @@ defmodule TymeslotWeb.BookingPagePublicTest do
       {:ok, _page} = BookingPages.update_details(page, %{"slug" => "iso-pages"})
 
       for {old, new} <- [
-            {"/joern/einfachiso", "/joern/iso-pages"},
-            {"/joern/einfachiso/iso-audit", "/joern/iso-pages/iso-audit"},
-            {"/joern/einfachiso/iso-audit/book", "/joern/iso-pages/iso-audit/book"},
-            {"/joern/einfachiso/thank-you", "/joern/iso-pages/thank-you"},
-            {"/joern/EinfachISO", "/joern/iso-pages"}
+            {"/joern-4/einfachiso", "/joern-4/iso-pages"},
+            {"/joern-4/einfachiso/iso-audit", "/joern-4/iso-pages/iso-audit"},
+            {"/joern-4/einfachiso/iso-audit/book", "/joern-4/iso-pages/iso-audit/book"},
+            {"/joern-4/einfachiso/thank-you", "/joern-4/iso-pages/thank-you"},
+            {"/joern-4/EinfachISO", "/joern-4/iso-pages"}
           ] do
         assert {:error, {:redirect, %{to: to}}} = live(conn, old <> "?timezone=UTC")
         assert to == new <> "?timezone=UTC"
       end
 
-      {:ok, _view, html} = live(conn, ~p"/joern/iso-pages?timezone=#{@timezone}")
+      {:ok, _view, html} = live(conn, ~p"/joern-4/iso-pages?timezone=#{@timezone}")
       assert html =~ "ISO consulting"
     end
 
     test "leads to the username's page once the page is deleted", %{conn: conn, page: page} do
       {:ok, _deleted} = BookingPages.delete(page)
 
-      assert {:error, {:redirect, %{to: "/joern"}}} = live(conn, ~p"/joern/einfachiso")
+      assert {:error, {:redirect, %{to: "/joern-4"}}} = live(conn, ~p"/joern-4/einfachiso")
 
-      assert {:error, {:redirect, %{to: "/joern/iso-audit"}}} =
-               live(conn, ~p"/joern/einfachiso/iso-audit")
+      assert {:error, {:redirect, %{to: "/joern-4/iso-audit"}}} =
+               live(conn, ~p"/joern-4/einfachiso/iso-audit")
     end
 
     test "is another host's own to use", %{conn: conn, page: page} do
@@ -233,7 +233,7 @@ defmodule TymeslotWeb.BookingPagePublicTest do
   end
 
   test "a page address that names no page is a 404", %{conn: conn} do
-    assert_error_sent 404, fn -> get(conn, "/joern/no-such-page/iso-audit") end
+    assert_error_sent 404, fn -> get(conn, "/joern-4/no-such-page/iso-audit") end
   end
 
   test "a private type ticked onto a page is on the page, not on the username's page", %{
@@ -244,8 +244,8 @@ defmodule TymeslotWeb.BookingPagePublicTest do
     secret = insert(:meeting_type, user: user, name: "Private strategy", is_private: true)
     :ok = BookingPages.set_meeting_type(page, secret.id, true)
 
-    {:ok, _view, page_html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
-    {:ok, _view, own_html} = live(conn, ~p"/joern?timezone=#{@timezone}")
+    {:ok, _view, page_html} = live(conn, ~p"/joern-4/einfachiso?timezone=#{@timezone}")
+    {:ok, _view, own_html} = live(conn, ~p"/joern-4?timezone=#{@timezone}")
 
     assert page_html =~ "Private strategy"
     refute own_html =~ "Private strategy"
@@ -265,18 +265,18 @@ defmodule TymeslotWeb.BookingPagePublicTest do
     :ok = BookingPages.set_meeting_type(page, secret.id, true)
 
     assert BookingPages.meeting_type_path(profile, secret) ==
-             "/joern/einfachiso/private-strategy"
+             "/joern-4/einfachiso/private-strategy"
 
     assert {:error, {:redirect, %{to: to}}} =
-             live(conn, ~p"/joern/private-strategy?timezone=#{@timezone}")
+             live(conn, ~p"/joern-4/private-strategy?timezone=#{@timezone}")
 
-    assert to == "/joern/einfachiso/private-strategy?timezone=America%2FNew_York"
+    assert to == "/joern-4/einfachiso/private-strategy?timezone=America%2FNew_York"
 
-    assert {:error, {:redirect, %{to: "/joern/einfachiso/private-strategy/book" <> _query}}} =
-             live(conn, ~p"/joern/private-strategy/book?date=2030-01-01&time=10:00")
+    assert {:error, {:redirect, %{to: "/joern-4/einfachiso/private-strategy/book" <> _query}}} =
+             live(conn, ~p"/joern-4/private-strategy/book?date=2030-01-01&time=10:00")
 
     # Both pages list it, so both serve it.
-    for address <- ["/joern/einfachiso", "/joern/coaching"] do
+    for address <- ["/joern-4/einfachiso", "/joern-4/coaching"] do
       {:ok, view, _html} = live(conn, "#{address}/private-strategy?timezone=#{@timezone}")
       assert :sys.get_state(view.pid).socket.assigns.meeting_type.id == secret.id
     end
@@ -293,17 +293,17 @@ defmodule TymeslotWeb.BookingPagePublicTest do
     book = insert(:meeting_type, user: user, name: "Book", is_private: true)
     :ok = BookingPages.set_meeting_type(page, book.id, true)
 
-    assert BookingPages.meeting_type_path(profile, book) == "/joern/einfachiso/book"
+    assert BookingPages.meeting_type_path(profile, book) == "/joern-4/einfachiso/book"
 
-    assert {:error, {:redirect, %{to: "/joern/einfachiso/book?timezone=America%2FNew_York"}}} =
-             live(conn, ~p"/joern/book?timezone=#{@timezone}")
+    assert {:error, {:redirect, %{to: "/joern-4/einfachiso/book?timezone=America%2FNew_York"}}} =
+             live(conn, ~p"/joern-4/book?timezone=#{@timezone}")
 
-    {:ok, view, _html} = live(conn, ~p"/joern/einfachiso/book?timezone=#{@timezone}")
+    {:ok, view, _html} = live(conn, ~p"/joern-4/einfachiso/book?timezone=#{@timezone}")
     assert has_element?(view, "button[phx-click='next_month']")
     assert :sys.get_state(view.pid).socket.assigns.meeting_type.id == book.id
 
     # A patch resets the live action to the route's, `:booking` here.
-    render_patch(view, ~p"/joern/einfachiso/book?timezone=#{@timezone}&utm_source=x")
+    render_patch(view, ~p"/joern-4/einfachiso/book?timezone=#{@timezone}&utm_source=x")
     assert :sys.get_state(view.pid).socket.assigns.live_action == :schedule
     assert has_element?(view, "button[phx-click='next_month']")
   end
@@ -316,9 +316,9 @@ defmodule TymeslotWeb.BookingPagePublicTest do
     profile: profile
   } do
     hidden = insert(:meeting_type, user: user, name: "Hidden review", is_private: true)
-    assert BookingPages.meeting_type_path(profile, hidden) == "/joern/hidden-review"
+    assert BookingPages.meeting_type_path(profile, hidden) == "/joern-4/hidden-review"
 
-    for address <- ["joern/einfachiso", "joern"] do
+    for address <- ["joern-4/einfachiso", "joern-4"] do
       {:ok, _view, start_html} = live(conn, "/#{address}?timezone=#{@timezone}")
       refute start_html =~ "Hidden review"
 
@@ -341,10 +341,10 @@ defmodule TymeslotWeb.BookingPagePublicTest do
         name: "Automation call"
       )
 
-    assert BookingPages.meeting_type_path(profile, automation) == "/joern/automation-call"
+    assert BookingPages.meeting_type_path(profile, automation) == "/joern-4/automation-call"
 
-    assert {:error, {:redirect, %{to: "/joern/automation-call?timezone=America%2FNew_York"}}} =
-             live(conn, ~p"/joern/einfachiso/automation-call?timezone=#{@timezone}")
+    assert {:error, {:redirect, %{to: "/joern-4/automation-call?timezone=America%2FNew_York"}}} =
+             live(conn, ~p"/joern-4/einfachiso/automation-call?timezone=#{@timezone}")
   end
 
   test "a type listed on another page only goes to its link there", %{
@@ -356,10 +356,10 @@ defmodule TymeslotWeb.BookingPagePublicTest do
     session = insert(:meeting_type, user: user, name: "Coaching session", is_private: true)
     :ok = BookingPages.set_meeting_type(other, session.id, true)
 
-    assert {:error, {:redirect, %{to: "/joern/coaching/coaching-session"}}} =
-             live(conn, ~p"/joern/einfachiso/coaching-session")
+    assert {:error, {:redirect, %{to: "/joern-4/coaching/coaching-session"}}} =
+             live(conn, ~p"/joern-4/einfachiso/coaching-session")
 
-    {:ok, view, _html} = live(conn, ~p"/joern/coaching/coaching-session?timezone=#{@timezone}")
+    {:ok, view, _html} = live(conn, ~p"/joern-4/coaching/coaching-session?timezone=#{@timezone}")
     assert :sys.get_state(view.pid).socket.assigns.meeting_type.id == session.id
   end
 
@@ -369,7 +369,7 @@ defmodule TymeslotWeb.BookingPagePublicTest do
   # is a pushed `select_duration`.
   describe "a type the address does not offer, named by duration" do
     test "is not taken from a crafted select_duration on a page", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
+      {:ok, view, _html} = live(conn, ~p"/joern-4/einfachiso?timezone=#{@timezone}")
       moment = :sys.get_state(view.pid).socket.assigns.current_state
 
       send(view.pid, {:step_event, moment, :select_duration, "automation-call"})
@@ -388,15 +388,15 @@ defmodule TymeslotWeb.BookingPagePublicTest do
     } do
       insert(:meeting_type, user: user, name: "Hidden review", is_private: true)
 
-      assert {:error, {:redirect, %{to: "/joern/hidden-review?timezone=" <> _zone}}} =
-               live(conn, ~p"/joern?duration=hidden-review&step=schedule&timezone=#{@timezone}")
+      assert {:error, {:redirect, %{to: "/joern-4/hidden-review?timezone=" <> _zone}}} =
+               live(conn, ~p"/joern-4?duration=hidden-review&step=schedule&timezone=#{@timezone}")
     end
 
     test "leaves a private type's own link working", %{conn: conn, user: user} do
       hidden = insert(:meeting_type, user: user, name: "Hidden review", is_private: true)
 
       {:ok, view, _html} =
-        live(conn, ~p"/joern/hidden-review?duration=hidden-review&timezone=#{@timezone}")
+        live(conn, ~p"/joern-4/hidden-review?duration=hidden-review&timezone=#{@timezone}")
 
       assert :sys.get_state(view.pid).socket.assigns.meeting_type.id == hidden.id
       assert has_element?(view, "button[phx-click='next_month']")
@@ -404,7 +404,7 @@ defmodule TymeslotWeb.BookingPagePublicTest do
   end
 
   test "links inside the flow stay under the page's address", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/joern/einfachiso/iso-audit?timezone=#{@timezone}")
+    {:ok, view, _html} = live(conn, ~p"/joern-4/einfachiso/iso-audit?timezone=#{@timezone}")
 
     assert has_element?(view, "button[phx-click='next_month']")
 
@@ -413,7 +413,7 @@ defmodule TymeslotWeb.BookingPagePublicTest do
     assert {:error, {:redirect, %{to: to}}} =
              render_hook(view, "change_locale", %{"locale" => "de"})
 
-    assert URI.parse(to).path == "/joern/einfachiso/iso-audit"
+    assert URI.parse(to).path == "/joern-4/einfachiso/iso-audit"
   end
 
   test "an unknown address is a 404", %{conn: conn} do
@@ -428,7 +428,7 @@ defmodule TymeslotWeb.BookingPagePublicTest do
     |> Changeset.change(allowed_embed_domains: ["einfachiso.de"])
     |> Repo.update!()
 
-    conn = get(conn, "/joern/einfachiso")
+    conn = get(conn, "/joern-4/einfachiso")
 
     assert [csp] = Conn.get_resp_header(conn, "content-security-policy")
     assert csp =~ "einfachiso.de"
@@ -437,7 +437,7 @@ defmodule TymeslotWeb.BookingPagePublicTest do
   test "a page's address renders in its own theme", %{conn: conn, page: page} do
     {:ok, _page} = BookingPages.update_theme(page, "2")
 
-    conn = get(conn, "/joern/einfachiso?timezone=#{@timezone}")
+    conn = get(conn, "/joern-4/einfachiso?timezone=#{@timezone}")
 
     assert html_response(conn, 200) =~ "rhythm-theme"
   end

@@ -24,7 +24,7 @@ defmodule TymeslotWeb.Dashboard.BookingPagesReadOnlyTest do
 
   setup %{profile: profile} do
     with_scoped_config(:tymeslot, :feature_access_checker, BookingPagesDeniedChecker)
-    profile = profile |> Changeset.change(username: "joern") |> Repo.update!()
+    profile = profile |> Changeset.change(username: "joern-6") |> Repo.update!()
     page = insert(:booking_page, profile: profile, name: "Audits", slug: "audits")
     %{profile: profile, page: page}
   end

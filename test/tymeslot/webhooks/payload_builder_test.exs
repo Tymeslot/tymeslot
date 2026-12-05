@@ -347,7 +347,7 @@ defmodule Tymeslot.Webhooks.PayloadBuilderTest do
 
   describe "build_payload/3 booking_page" do
     test "names the page a booking came through, with its full address" do
-      profile = build(:profile, username: "joern")
+      profile = build(:profile, username: "joern-22")
       page = build(:booking_page, profile: profile, name: "Einfach ISO", slug: "einfachiso")
       meeting = build(:meeting, booking_page: page)
 
@@ -356,7 +356,7 @@ defmodule Tymeslot.Webhooks.PayloadBuilderTest do
       assert payload.data.meeting.booking_page == %{
                name: "Einfach ISO",
                slug: "einfachiso",
-               url: Endpoint.url() <> "/joern/einfachiso"
+               url: Endpoint.url() <> "/joern-22/einfachiso"
              }
     end
 

@@ -19,7 +19,7 @@ defmodule Tymeslot.BookingPages.AccessTest do
 
   setup do
     user = insert(:user)
-    profile = insert(:profile, user: user, username: "joern", booking_theme: "1")
+    profile = insert(:profile, user: user, username: "joern-12", booking_theme: "1")
     type = insert(:meeting_type, user: user, name: "Audit", is_private: true)
     page = insert(:booking_page, profile: profile, slug: "audits", name: "Audits")
     insert(:booking_page_meeting_type, booking_page: page, meeting_type: type)
