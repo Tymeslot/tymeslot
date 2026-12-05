@@ -29,7 +29,9 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
       addresses and attendees can pour onto one host's page. Anyone can spend
       it to close that page, so it is charged last, only once every other gate
       has passed, and a refusal is logged as a `booking_host_cap_reached`
-      security event.
+      security event. A demo page skips it: its organiser is not a user, so
+      there is no account to key the limit on, and a demo booking creates
+      nothing and sends nothing.
 
   The time to submit and the rate limits are skipped for a verified owner
   preview: it creates nothing to limit, and it is the host trying their own
@@ -53,6 +55,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
 
   import Phoenix.Component, only: [assign: 3]
 
+  alias Tymeslot.Demo
   alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
@@ -225,7 +228,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   end
 
   defp check_host_rate_limit(socket) do
-    if preview_submission?(socket) do
+    if preview_submission?(socket) or Demo.demo_mode?(socket) do
       {:ok, socket}
     else
       enforce_host_rate_limit(socket)
