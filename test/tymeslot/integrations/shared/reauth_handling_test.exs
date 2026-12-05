@@ -4,10 +4,11 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
   and notifying the owner once per false to true transition.
   """
 
-  use Tymeslot.DataCase, async: true
+  use Tymeslot.DataCase, async: false
 
   @moduletag :integrations
   @moduletag :security
+  @moduletag sync: :migrations
 
   use Oban.Testing, repo: Tymeslot.Repo
 

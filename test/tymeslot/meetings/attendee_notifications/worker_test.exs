@@ -1,10 +1,11 @@
 defmodule Tymeslot.Meetings.AttendeeNotifications.WorkerTest do
-  use Tymeslot.DataCase, async: true
+  use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration
   @moduletag :meetings
   @moduletag :notifications
+  @moduletag sync: :migrations
 
   import Ecto.Query, only: [from: 2]
 

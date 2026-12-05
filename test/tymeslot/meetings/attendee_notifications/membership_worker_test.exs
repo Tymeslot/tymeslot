@@ -6,11 +6,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorkerTest do
   journey itself is `TymeslotWeb.Dashboard.CalendarGrid.QueuedEditNotifyLiveViewTest`.
   """
 
-  use Tymeslot.DataCase, async: true
+  use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration
   @moduletag :notifications
+  @moduletag sync: :migrations
 
   alias Ecto.Changeset
   alias Tymeslot.Meetings.AttendeeNotifications.MembershipWorker

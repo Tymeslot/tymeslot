@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.RemovedCalendarsPathsTest do
   on the integration and schedules the one email about it, and none of them
   deselects anything on a failed read or an empty answer.
   """
-  use Tymeslot.DataCase, async: true
+  use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.RemovedCalendarsPathsTest do
   alias Tymeslot.Workers.EmailWorker
 
   @moduletag :capture_log
+  @moduletag sync: :migrations
 
   setup :verify_on_exit!
 

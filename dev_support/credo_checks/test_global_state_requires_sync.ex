@@ -46,6 +46,12 @@ defmodule CredoChecks.TestGlobalStateRequiresSync do
       handler throughout every run, so an async module doing the same corrupts
       `capture_log` for the rest of the suite. `Tymeslot.Test.LogCapture`
       explains the race.
+    * Changes the database schema: a `query` or `query!` call whose SQL
+      literal creates, alters or drops a table, trigger, index, function or
+      constraint, or renames one. The change is rolled back with the test's
+      sandbox transaction, but the table lock it takes is held until then, so
+      every concurrent test writing that table (`oban_jobs`, for a trigger
+      that refuses a job) waits behind it, and two such tests can deadlock.
 
   ## The deliberate carve-out
 
@@ -285,6 +291,7 @@ defmodule CredoChecks.TestGlobalStateRequiresSync do
       call = lowered_log_level_call(body) -> {:ok, {:log_capture, call}}
       macro = refute_absence_call(body) -> {:ok, {:refute_absence, macro}}
       call = logger_handler_call(body) -> {:ok, {:logger_handler, call}}
+      statement = schema_change_call(body) -> {:ok, {:schema_change, statement}}
       true -> :none
     end
   end
@@ -399,6 +406,33 @@ defmodule CredoChecks.TestGlobalStateRequiresSync do
     found
   end
 
+  @ddl ~r/\b(?:(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:TABLE|TRIGGER|INDEX|FUNCTION|CONSTRAINT)|RENAME\s+TO)\b/i
+
+  defp schema_change_call(body) do
+    {_ast, found} =
+      Macro.prewalk(body, nil, fn
+        {{:., _dot, [_module, fun]}, _meta, args} = node, nil when fun in [:query, :query!] ->
+          {node, Enum.find_value(args, &ddl_statement/1)}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    found
+  end
+
+  defp ddl_statement(sql) when is_binary(sql) do
+    case Regex.run(@ddl, sql) do
+      [statement] -> String.upcase(statement)
+      nil -> nil
+    end
+  end
+
+  defp ddl_statement({:<<>>, _meta, parts}),
+    do: parts |> Enum.filter(&is_binary/1) |> Enum.join() |> ddl_statement()
+
+  defp ddl_statement(_arg), do: nil
+
   defp captured_log_pattern?(args) do
     {_ast, found} =
       Macro.prewalk(args, false, fn
@@ -450,6 +484,18 @@ defmodule CredoChecks.TestGlobalStateRequiresSync do
           ":logger handler is global — a concurrent test's log can satisfy or defeat the " <>
           "assertion. Declare async: false, or opt out with " <>
           "`# credo:global-state-safe — <reason>`.",
+      line_no: line_no,
+      trigger: "async: true"
+    )
+  end
+
+  defp build_issue(issue_meta, line_no, {:schema_change, statement}) do
+    format_issue(issue_meta,
+      message:
+        "Test module is async: true and runs #{statement} in the database. The table lock " <>
+          "it takes is held until the test's transaction rolls back, so concurrent tests " <>
+          "writing that table wait behind it or deadlock. Declare async: false with " <>
+          "sync: :migrations, or opt out with `# credo:global-state-safe: <reason>`.",
       line_no: line_no,
       trigger: "async: true"
     )

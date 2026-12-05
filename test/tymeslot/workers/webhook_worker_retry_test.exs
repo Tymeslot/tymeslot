@@ -4,10 +4,11 @@ defmodule Tymeslot.Workers.WebhookWorkerRetryTest do
   delivery the receiver already accepted is never posted a second time because its
   delivery log could not be written.
   """
-  use Tymeslot.DataCase, async: true
+  use Tymeslot.DataCase, async: false
 
   @moduletag :workers
   @moduletag :webhooks
+  @moduletag sync: :migrations
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox

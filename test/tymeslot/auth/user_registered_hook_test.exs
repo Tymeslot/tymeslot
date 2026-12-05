@@ -12,7 +12,7 @@ defmodule Tymeslot.Auth.UserRegisteredHookTest do
 
   @moduletag :auth
   @moduletag :workers
-  @moduletag sync: :app_env
+  @moduletag sync: [:app_env, :migrations]
 
   import Tymeslot.AdminAlertsCaptureHelpers
 

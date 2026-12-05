@@ -11,7 +11,7 @@ defmodule Tymeslot.Security.CredentialReencryptionRotationTest do
 
   @moduletag :security
   @moduletag :integration
-  @moduletag sync: :app_env
+  @moduletag sync: [:app_env, :migrations]
 
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema

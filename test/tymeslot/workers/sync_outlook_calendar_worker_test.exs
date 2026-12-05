@@ -3,7 +3,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorkerTest do
 
   @moduletag :workers
   @moduletag :calendar
-  @moduletag sync: :mox_global
+  @moduletag sync: [:mox_global, :migrations]
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox

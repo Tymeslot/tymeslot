@@ -13,7 +13,7 @@ defmodule Tymeslot.Workers.AccountFilesPurgeWorkerTest do
 
   @moduletag :auth
   @moduletag :profiles
-  @moduletag sync: [:app_env, :file_system]
+  @moduletag sync: [:app_env, :file_system, :migrations]
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.Factory

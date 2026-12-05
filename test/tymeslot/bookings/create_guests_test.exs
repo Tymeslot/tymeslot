@@ -7,7 +7,7 @@ defmodule Tymeslot.Bookings.CreateGuestsTest do
   use Tymeslot.DataCase, async: false
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: :app_env
+  @moduletag sync: [:app_env, :migrations]
 
   import ExUnit.CaptureLog
   import Mox
