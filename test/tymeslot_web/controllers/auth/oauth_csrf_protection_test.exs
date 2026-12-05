@@ -15,14 +15,15 @@ defmodule TymeslotWeb.OAuthCSRFProtectionTest do
   raw OAuth `code` to logs.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :auth
-  @moduletag sync: :app_env
 
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
+  import Tymeslot.ConfigTestHelpers
 
   alias Phoenix.Flash
+  alias Tymeslot.AppEnv
   alias Tymeslot.Factory
   alias Tymeslot.Infrastructure.DashboardCache
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
@@ -34,31 +35,13 @@ defmodule TymeslotWeb.OAuthCSRFProtectionTest do
   @outlook_secret "test_outlook_state_secret_csrf"
 
   setup do
-    original_google_oauth = Application.get_env(:tymeslot, :google_oauth)
-    original_outlook_oauth = Application.get_env(:tymeslot, :outlook_oauth)
-    original_video_providers = Application.get_env(:tymeslot, :video_providers)
-
-    Application.put_env(
-      :tymeslot,
-      :google_oauth,
-      Keyword.merge(original_google_oauth || [], state_secret: @google_secret)
+    with_scoped_config(:tymeslot,
+      google_oauth: with_state_secret(:google_oauth, @google_secret),
+      outlook_oauth: with_state_secret(:outlook_oauth, @outlook_secret),
+      video_providers: %{teams: %{enabled: true}}
     )
-
-    Application.put_env(
-      :tymeslot,
-      :outlook_oauth,
-      Keyword.merge(original_outlook_oauth || [], state_secret: @outlook_secret)
-    )
-
-    Application.put_env(:tymeslot, :video_providers, %{teams: %{enabled: true}})
 
     if is_nil(Process.whereis(DashboardCache)), do: DashboardCache.start_link([])
-
-    on_exit(fn ->
-      restore_env(:google_oauth, original_google_oauth)
-      restore_env(:outlook_oauth, original_outlook_oauth)
-      restore_env(:video_providers, original_video_providers)
-    end)
 
     :ok
   end
@@ -283,13 +266,14 @@ defmodule TymeslotWeb.OAuthCSRFProtectionTest do
     end
   end
 
+  defp with_state_secret(key, secret) do
+    Keyword.merge(AppEnv.get_env(:tymeslot, key, []), state_secret: secret)
+  end
+
   defp video_integration_exists?(user_id, provider) do
     case VideoIntegrationQueries.get_by_provider_for_user(user_id, provider) do
       {:ok, _integration} -> true
       {:error, :not_found} -> false
     end
   end
-
-  defp restore_env(key, nil), do: Application.delete_env(:tymeslot, key)
-  defp restore_env(key, value), do: Application.put_env(:tymeslot, key, value)
 end

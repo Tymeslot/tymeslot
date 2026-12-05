@@ -8,14 +8,14 @@ defmodule Tymeslot.Meetings.VideoRoomsGroupJoinUrlTest do
   room URL.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meetings
   @moduletag :video
-  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Meetings.MeetingSchema
@@ -31,17 +31,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGroupJoinUrlTest do
   setup do
     TestMocks.setup_all_mocks()
 
-    original_video_module = Application.get_env(:tymeslot, :video_module)
-    Application.put_env(:tymeslot, :video_module, __MODULE__.NamingVideoModule)
-
-    on_exit(fn ->
-      case original_video_module do
-        nil -> Application.delete_env(:tymeslot, :video_module)
-        mod -> Application.put_env(:tymeslot, :video_module, mod)
-      end
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, :video_module, __MODULE__.NamingVideoModule)
   end
 
   test "a group meeting's participant link is the shared one, and nothing is logged as failing" do

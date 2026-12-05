@@ -11,20 +11,19 @@ defmodule TymeslotWeb.Live.Themes.MultipleLengthsPaidBookingTest do
   is `paid_booking_return_test.exs`'s.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :payments
   @moduletag :scheduling
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
@@ -43,23 +42,15 @@ defmodule TymeslotWeb.Live.Themes.MultipleLengthsPaidBookingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50
     )
 
-    old_captcha = Application.get_env(:tymeslot, :captcha, [])
-
-    Application.put_env(
-      :tymeslot,
-      :captcha,
-      Keyword.put(old_captcha, :booking_enabled, false)
-    )
-
-    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_captcha) end)
+    old_captcha = AppEnv.get_env(:tymeslot, :captcha, [])
+    with_scoped_config(:tymeslot, :captcha, Keyword.put(old_captcha, :booking_enabled, false))
 
     TestMocks.setup_all_mocks()
 

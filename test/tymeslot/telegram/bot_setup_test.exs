@@ -15,48 +15,37 @@ defmodule Tymeslot.Telegram.BotSetupTest do
   rewired to stop retrying.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :telegram
   @moduletag :integrations
   @moduletag :unit
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Telegram.BotSetup
 
   setup :verify_on_exit!
 
   setup do
-    original = [
-      token: Application.get_env(:tymeslot, :telegram_bot_token),
-      secret: Application.get_env(:tymeslot, :telegram_webhook_secret),
-      delay: Application.get_env(:tymeslot, :telegram_webhook_retry_delay_ms)
-    ]
-
-    Application.put_env(:tymeslot, :telegram_bot_token, "123456:test-bot-token")
-    Application.put_env(:tymeslot, :telegram_webhook_secret, "test-webhook-secret")
-    Application.put_env(:tymeslot, :telegram_webhook_retry_delay_ms, 1)
-
-    on_exit(fn ->
-      restore(:telegram_bot_token, original[:token])
-      restore(:telegram_webhook_secret, original[:secret])
-      restore(:telegram_webhook_retry_delay_ms, original[:delay])
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot,
+      telegram_bot_token: "123456:test-bot-token",
+      telegram_webhook_secret: "test-webhook-secret",
+      telegram_webhook_retry_delay_ms: 1
+    )
   end
 
   describe "configuration guards" do
     test "returns :missing_config when the bot token is absent" do
-      Application.delete_env(:tymeslot, :telegram_bot_token)
+      without_scoped_config(:tymeslot, :telegram_bot_token)
 
       assert BotSetup.register_webhook() == {:error, :missing_config}
     end
 
     test "returns :missing_config when the webhook secret is absent" do
-      Application.delete_env(:tymeslot, :telegram_webhook_secret)
+      without_scoped_config(:tymeslot, :telegram_webhook_secret)
 
       assert BotSetup.register_webhook() == {:error, :missing_config}
     end
@@ -64,13 +53,13 @@ defmodule Tymeslot.Telegram.BotSetupTest do
     test "returns :missing_config when the webhook secret is empty" do
       # TELEGRAM_WEBHOOK_SECRET="" passes a presence check, but every update
       # would then be refused. verify_on_exit! fails on any Telegram call.
-      Application.put_env(:tymeslot, :telegram_webhook_secret, "")
+      with_scoped_config(:tymeslot, :telegram_webhook_secret, "")
 
       assert BotSetup.register_webhook() == {:error, :missing_config}
     end
 
     test "never calls Telegram when configuration is incomplete" do
-      Application.delete_env(:tymeslot, :telegram_bot_token)
+      without_scoped_config(:tymeslot, :telegram_bot_token)
 
       # No `expect` is set, so `verify_on_exit!` fails the test if the HTTP
       # boundary is touched at all. A registration attempt with no token would
@@ -102,7 +91,7 @@ defmodule Tymeslot.Telegram.BotSetupTest do
       assert url =~ "123456:test-bot-token/setWebhook"
       assert payload["secret_token"] == "test-webhook-secret"
       # The endpoint's configured port is kept; the old hand-built URL dropped it.
-      port = Application.get_env(:tymeslot, TymeslotWeb.Endpoint)[:url][:port]
+      port = AppEnv.get_env(:tymeslot, TymeslotWeb.Endpoint)[:url][:port]
       assert payload["url"] == "http://localhost:#{port}/api/telegram/webhook"
     end
 
@@ -167,7 +156,4 @@ defmodule Tymeslot.Telegram.BotSetupTest do
       end)
     end)
   end
-
-  defp restore(key, nil), do: Application.delete_env(:tymeslot, key)
-  defp restore(key, value), do: Application.put_env(:tymeslot, key, value)
 end

@@ -1,7 +1,8 @@
 defmodule TymeslotWeb.SessionControllerTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :auth
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Phoenix.Flash
   alias Tymeslot.Auth.UserSessionQueries
@@ -190,9 +191,7 @@ defmodule TymeslotWeb.SessionControllerTest do
 
   describe "POST /auth/session — password auth disabled" do
     setup do
-      original = Application.get_env(:tymeslot, :password_auth_enabled)
-      Application.put_env(:tymeslot, :password_auth_enabled, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :password_auth_enabled, original) end)
+      with_scoped_config(:tymeslot, :password_auth_enabled, false)
 
       password = "Password1234!"
 

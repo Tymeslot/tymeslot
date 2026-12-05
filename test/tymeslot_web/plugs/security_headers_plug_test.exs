@@ -1,14 +1,11 @@
 defmodule TymeslotWeb.Plugs.SecurityHeadersPlugTest do
-  # async: false: :analytics_providers is read by SecurityHeadersPlug on every request and
-  # by the layout on every render, so writing it concurrently rewrites the CSP
-  # of every test in flight.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :plugs
   @moduletag :security
-  @moduletag sync: :app_env
 
   alias TymeslotWeb.Plugs.SecurityHeadersPlug
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   describe "security headers without embedding" do
@@ -407,16 +404,10 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugTest do
   end
 
   describe "analytics provider script-src origins" do
-    setup do
-      original = Application.get_env(:tymeslot, :analytics_providers)
-      on_exit(fn -> Application.put_env(:tymeslot, :analytics_providers, original) end)
-      :ok
-    end
-
     test "includes analytics script origin in script-src when a provider is configured", %{
       conn: conn
     } do
-      Application.put_env(:tymeslot, :analytics_providers, [
+      with_scoped_config(:tymeslot, :analytics_providers, [
         %{
           provider: :umami,
           script_url: "https://umami.example.com/script.js",
@@ -436,7 +427,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugTest do
     test "does not add extra origins to script-src when no providers are configured", %{
       conn: conn
     } do
-      Application.put_env(:tymeslot, :analytics_providers, [])
+      with_scoped_config(:tymeslot, :analytics_providers, [])
 
       conn = SecurityHeadersPlug.call(conn, [])
       [csp] = get_resp_header(conn, "content-security-policy")
@@ -450,7 +441,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugTest do
     end
 
     test "does not allow 'unsafe-eval' or 'unsafe-inline' in script-src", %{conn: conn} do
-      Application.put_env(:tymeslot, :analytics_providers, [])
+      with_scoped_config(:tymeslot, :analytics_providers, [])
 
       conn = SecurityHeadersPlug.call(conn, [])
       [csp] = get_resp_header(conn, "content-security-policy")
@@ -480,7 +471,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugTest do
     end
 
     test "deduplicates origins when two providers share the same host", %{conn: conn} do
-      Application.put_env(:tymeslot, :analytics_providers, [
+      with_scoped_config(:tymeslot, :analytics_providers, [
         %{
           provider: :umami,
           script_url: "https://analytics.example.com/script.js",

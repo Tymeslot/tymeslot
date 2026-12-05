@@ -13,14 +13,14 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVWriteTest do
   created in another client comes back with its participants replaced by
   `CONTACT` lines and their invitations dropped.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.WorkerTestHelpers, only: [running_job: 2]
 
   alias Tymeslot.CalendarGrid.Changes
@@ -57,16 +57,7 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVWriteTest do
   """
 
   setup do
-    previous_module = Application.get_env(:tymeslot, :calendar_module)
-    Application.put_env(:tymeslot, :calendar_module, Operations)
-
-    on_exit(fn ->
-      if previous_module do
-        Application.put_env(:tymeslot, :calendar_module, previous_module)
-      else
-        Application.delete_env(:tymeslot, :calendar_module)
-      end
-    end)
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
 
     user = insert(:user)
 

@@ -1,17 +1,15 @@
 defmodule Tymeslot.Auth.RegistrationTermsLocaleTest do
-  # Changes the application-wide :enforce_legal_agreements flag.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :auth
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Auth.Registration
   alias TymeslotWeb.Helpers.ClientIP
 
   setup do
-    previous = Application.get_env(:tymeslot, :enforce_legal_agreements)
-    Application.put_env(:tymeslot, :enforce_legal_agreements, true)
-    on_exit(fn -> Application.put_env(:tymeslot, :enforce_legal_agreements, previous) end)
+    with_scoped_config(:tymeslot, :enforce_legal_agreements, true)
   end
 
   # The refusal reaches the sign-up form in the visitor's language, with no

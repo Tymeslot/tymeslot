@@ -6,9 +6,10 @@ defmodule TymeslotWeb.AnalyticsTest do
   In non-strict mode (prod) the event is dropped and only key NAMES are logged,
   never prop values.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :infrastructure
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Analytics
@@ -56,9 +57,7 @@ defmodule TymeslotWeb.AnalyticsTest do
 
   describe "non-strict mode (analytics_strict: false, prod)" do
     setup do
-      prior = Application.get_env(:tymeslot, :analytics_strict, true)
-      Application.put_env(:tymeslot, :analytics_strict, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :analytics_strict, prior) end)
+      with_scoped_config(:tymeslot, :analytics_strict, false)
     end
 
     test "drops the event (no push queued) instead of raising" do

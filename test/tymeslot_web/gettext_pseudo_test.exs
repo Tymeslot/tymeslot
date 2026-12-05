@@ -1,29 +1,20 @@
 defmodule TymeslotWeb.GettextPseudoTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :utils
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias TymeslotWeb.Gettext, as: Backend
 
   setup do
-    original = Application.get_env(:tymeslot, :pseudo_locale_enabled)
-
-    on_exit(fn ->
-      if is_nil(original) do
-        Application.delete_env(:tymeslot, :pseudo_locale_enabled)
-      else
-        Application.put_env(:tymeslot, :pseudo_locale_enabled, original)
-      end
-
-      Gettext.put_locale(Backend, "en")
-    end)
+    on_exit(fn -> Gettext.put_locale(Backend, "en") end)
 
     :ok
   end
 
   describe "pseudo locale enabled" do
     setup do
-      Application.put_env(:tymeslot, :pseudo_locale_enabled, true)
+      with_scoped_config(:tymeslot, :pseudo_locale_enabled, true)
       Gettext.put_locale(Backend, "pseudo")
       :ok
     end
@@ -58,7 +49,7 @@ defmodule TymeslotWeb.GettextPseudoTest do
 
   describe "real locales are unaffected" do
     setup do
-      Application.put_env(:tymeslot, :pseudo_locale_enabled, true)
+      with_scoped_config(:tymeslot, :pseudo_locale_enabled, true)
       :ok
     end
 
@@ -81,7 +72,7 @@ defmodule TymeslotWeb.GettextPseudoTest do
 
   describe "pseudo locale disabled" do
     test "does not transform even when the pseudo locale is set" do
-      Application.put_env(:tymeslot, :pseudo_locale_enabled, false)
+      with_scoped_config(:tymeslot, :pseudo_locale_enabled, false)
       Gettext.put_locale(Backend, "pseudo")
 
       result = Gettext.dgettext(Backend, "dashboard_common", "Save")

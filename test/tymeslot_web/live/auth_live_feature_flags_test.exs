@@ -10,18 +10,16 @@ defmodule TymeslotWeb.AuthLiveFeatureFlagsTest do
   apart from `TymeslotWeb.AuthLiveTest`, which exercises the same LiveView with
   both flags at their defaults.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :auth
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Auth
 
   describe "Registration disabled" do
     setup do
-      original = Application.get_env(:tymeslot, :registration_enabled)
-      Application.put_env(:tymeslot, :registration_enabled, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :registration_enabled, original) end)
-      :ok
+      with_scoped_config(:tymeslot, :registration_enabled, false)
     end
 
     test "redirects /auth/signup to login with flash", %{conn: conn} do
@@ -54,10 +52,7 @@ defmodule TymeslotWeb.AuthLiveFeatureFlagsTest do
 
   describe "Password auth disabled" do
     setup do
-      original = Application.get_env(:tymeslot, :password_auth_enabled)
-      Application.put_env(:tymeslot, :password_auth_enabled, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :password_auth_enabled, original) end)
-      :ok
+      with_scoped_config(:tymeslot, :password_auth_enabled, false)
     end
 
     test "redirects /auth/signup to login with flash", %{conn: conn} do

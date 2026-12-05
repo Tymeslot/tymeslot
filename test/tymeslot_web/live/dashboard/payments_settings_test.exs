@@ -1,13 +1,13 @@
 defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :database
   @moduletag :payments
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
@@ -38,38 +38,16 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
   setup do
     # Force the Core default checker so the runtime feature flag is
     # honoured regardless of whether the SaaS overlay is configured.
-    previous_checker = Application.get_env(:tymeslot, :feature_access_checker)
-
-    Application.put_env(
-      :tymeslot,
-      :feature_access_checker,
-      Tymeslot.Features.DefaultAccessChecker
-    )
-
-    on_exit(fn ->
-      if previous_checker do
-        Application.put_env(:tymeslot, :feature_access_checker, previous_checker)
-      else
-        Application.delete_env(:tymeslot, :feature_access_checker)
-      end
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, :feature_access_checker, Tymeslot.Features.DefaultAccessChecker)
   end
 
   defp enable_payments do
-    previous = Application.get_env(:tymeslot, :meeting_payments_enabled)
-    Application.put_env(:tymeslot, :meeting_payments_enabled, true)
-    on_exit(fn -> Application.put_env(:tymeslot, :meeting_payments_enabled, previous) end)
-    :ok
+    with_scoped_config(:tymeslot, :meeting_payments_enabled, true)
   end
 
   describe "/dashboard/payments — when feature disabled" do
     setup do
-      previous = Application.get_env(:tymeslot, :meeting_payments_enabled)
-      Application.put_env(:tymeslot, :meeting_payments_enabled, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :meeting_payments_enabled, previous) end)
-      :ok
+      with_scoped_config(:tymeslot, :meeting_payments_enabled, false)
     end
 
     test "keeps the payments tab hidden inside the hub", %{conn: conn} do

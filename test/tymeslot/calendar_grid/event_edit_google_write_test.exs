@@ -14,13 +14,13 @@ defmodule Tymeslot.CalendarGrid.EventEditGoogleWriteTest do
   loss is invisible from either end: the payload is complete, the write
   succeeds and the organiser's rename lands.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
@@ -32,25 +32,12 @@ defmodule Tymeslot.CalendarGrid.EventEditGoogleWriteTest do
 
   setup :verify_on_exit!
 
-  defp swap_env(key, module) do
-    previous = Application.get_env(:tymeslot, key)
-    Application.put_env(:tymeslot, key, module)
-
-    on_exit(fn ->
-      if previous do
-        Application.put_env(:tymeslot, key, previous)
-      else
-        Application.delete_env(:tymeslot, key)
-      end
-    end)
-  end
-
   setup do
     # Both seams the test env stubs out are pointed back at the runtime
     # modules, so only the HTTP client is left mocked and the body Google
     # would receive is the thing under test.
-    swap_env(:calendar_module, Operations)
-    swap_env(:google_calendar_api_module, CalendarAPI)
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
+    with_scoped_config(:tymeslot, :google_calendar_api_module, CalendarAPI)
 
     user = insert(:user)
 

@@ -11,13 +11,13 @@ defmodule Tymeslot.CalendarGrid.CalDAVZonedSeriesEditTest do
   write travels down to the HTTP client.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EventCreation
@@ -31,14 +31,7 @@ defmodule Tymeslot.CalendarGrid.CalDAVZonedSeriesEditTest do
   @first_start ~U[2026-10-05 07:00:00Z]
 
   setup do
-    previous_module = Application.get_env(:tymeslot, :calendar_module)
-    Application.put_env(:tymeslot, :calendar_module, Operations)
-
-    on_exit(fn ->
-      if previous_module,
-        do: Application.put_env(:tymeslot, :calendar_module, previous_module),
-        else: Application.delete_env(:tymeslot, :calendar_module)
-    end)
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
 
     user = insert(:user)
 

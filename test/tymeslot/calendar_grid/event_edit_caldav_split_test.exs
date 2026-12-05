@@ -10,15 +10,15 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVSplitTest do
   `:calendar_module` seam points back at the runtime module, so the edit
   travels the whole way down to the HTTP client.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :video
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.WorkerTestHelpers, only: [running_job: 2]
 
   alias Ecto.Changeset
@@ -57,16 +57,7 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVSplitTest do
                ) <> "\r\n"
 
   setup do
-    previous_module = Application.get_env(:tymeslot, :calendar_module)
-    Application.put_env(:tymeslot, :calendar_module, Operations)
-
-    on_exit(fn ->
-      if previous_module do
-        Application.put_env(:tymeslot, :calendar_module, previous_module)
-      else
-        Application.delete_env(:tymeslot, :calendar_module)
-      end
-    end)
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
 
     user = insert(:user)
 

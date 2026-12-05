@@ -1,10 +1,11 @@
 defmodule TymeslotWeb.ZoomDeauthControllerTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :integrations
-  @moduletag sync: :app_env
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
 
   @path "/auth/zoom/deauthorize"
@@ -12,23 +13,13 @@ defmodule TymeslotWeb.ZoomDeauthControllerTest do
   @client_id "zoom-test-client-id"
 
   setup do
-    original = Application.get_env(:tymeslot, :zoom_oauth)
+    original = AppEnv.get_env(:tymeslot, :zoom_oauth)
 
-    Application.put_env(
+    with_scoped_config(
       :tymeslot,
       :zoom_oauth,
       Keyword.merge(original || [], deauth_secret: @secret, client_id: @client_id)
     )
-
-    on_exit(fn ->
-      if is_nil(original) do
-        Application.delete_env(:tymeslot, :zoom_oauth)
-      else
-        Application.put_env(:tymeslot, :zoom_oauth, original)
-      end
-    end)
-
-    :ok
   end
 
   describe "POST /auth/zoom/deauthorize — signature verification" do

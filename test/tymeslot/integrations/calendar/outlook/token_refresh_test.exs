@@ -3,12 +3,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.TokenRefreshTest do
   The live Outlook calendar token refresh, `CalendarAPI.refresh_token/1`.
   """
 
-  # async: false: :outlook_oauth is application-wide, and LogCapture attaches a
-  # global `:logger` handler.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
-  @moduletag sync: :app_env
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Mox
 
@@ -20,14 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.TokenRefreshTest do
 
   describe "refresh_token/1" do
     setup do
-      prior = Application.get_env(:tymeslot, :outlook_oauth)
-      Application.put_env(:tymeslot, :outlook_oauth, client_id: "client", client_secret: "secret")
-
-      on_exit(fn ->
-        if prior,
-          do: Application.put_env(:tymeslot, :outlook_oauth, prior),
-          else: Application.delete_env(:tymeslot, :outlook_oauth)
-      end)
+      with_scoped_config(:tymeslot, :outlook_oauth, client_id: "client", client_secret: "secret")
 
       integration =
         insert(:calendar_integration,

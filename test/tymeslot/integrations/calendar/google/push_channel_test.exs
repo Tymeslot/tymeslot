@@ -15,12 +15,12 @@ defmodule Tymeslot.Integrations.Calendar.Google.PushChannelTest do
   supersedes it and when the integration is disconnected.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :integration
-  @moduletag sync: :app_env
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Mox
   import ExUnit.CaptureLog
@@ -37,16 +37,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.PushChannelTest do
   setup do
     CalendarCircuitBreaker.reset(:google)
     on_exit(fn -> CalendarCircuitBreaker.reset(:google) end)
-
-    prior = Application.get_env(:tymeslot, :webhook_base_url)
-
-    on_exit(fn ->
-      if prior do
-        Application.put_env(:tymeslot, :webhook_base_url, prior)
-      else
-        Application.delete_env(:tymeslot, :webhook_base_url)
-      end
-    end)
 
     user = insert(:user)
 
@@ -86,7 +76,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.PushChannelTest do
     test "returns :webhook_base_url_not_configured when the config is missing", %{
       integration: integration
     } do
-      Application.delete_env(:tymeslot, :webhook_base_url)
+      without_scoped_config(:tymeslot, :webhook_base_url)
 
       assert {:error, :webhook_base_url_not_configured} =
                PushChannel.register_push_channel(integration)
@@ -95,7 +85,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.PushChannelTest do
     test "persists channel id, resource id, secret, and expiry on success", %{
       integration: integration
     } do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hooks.example.com")
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hooks.example.com")
 
       expires_ms = System.os_time(:millisecond) + 6 * 24 * 3_600_000
       test_pid = self()
@@ -138,7 +128,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.PushChannelTest do
     test "backfills a 7-day expiry when Google omits the expiration field", %{
       integration: integration
     } do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hooks.example.com")
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hooks.example.com")
 
       expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
         {:ok,
@@ -160,7 +150,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.PushChannelTest do
     test "returns :circuit_open when the Google breaker is already tripped", %{
       integration: integration
     } do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hooks.example.com")
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hooks.example.com")
 
       Enum.each(1..5, fn _i ->
         CalendarCircuitBreaker.call(:google, fn -> {:provider_error, :api_failure} end)
@@ -172,7 +162,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.PushChannelTest do
     end
 
     test "surfaces a 401 from the watch endpoint as :unauthorized", %{integration: integration} do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hooks.example.com")
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hooks.example.com")
 
       expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
         {:ok, %Req.Response{status: 401}}
@@ -184,7 +174,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.PushChannelTest do
 
   describe "replacing a stored channel" do
     setup %{integration: integration} do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hooks.example.com")
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hooks.example.com")
       %{integration: with_stored_channel(integration)}
     end
 

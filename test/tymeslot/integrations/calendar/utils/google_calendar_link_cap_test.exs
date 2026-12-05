@@ -5,14 +5,12 @@ defmodule Tymeslot.Integrations.Calendar.GoogleCalendarLinkCapTest do
   whole.
   """
 
-  # Swaps the global `:show_branding`, `:ics_branding_url` and
-  # `:subscription_manager` settings.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :integrations
   @moduletag :calendar
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Calendar.EventText
   alias Tymeslot.Integrations.Calendar.GoogleCalendarLink
@@ -42,22 +40,11 @@ defmodule Tymeslot.Integrations.Calendar.GoogleCalendarLinkCapTest do
   setup :verify_on_exit!
 
   setup do
-    previous =
-      for key <- [:ics_branding_url, :show_branding, :subscription_manager],
-          do: {key, Application.get_env(:tymeslot, key)}
-
-    Application.put_env(:tymeslot, :ics_branding_url, @branding_url)
-    Application.put_env(:tymeslot, :show_branding, true)
-
-    Application.put_env(
-      :tymeslot,
-      :subscription_manager,
-      Tymeslot.Payments.SubscriptionManagerMock
+    with_scoped_config(:tymeslot,
+      ics_branding_url: @branding_url,
+      show_branding: true,
+      subscription_manager: Tymeslot.Payments.SubscriptionManagerMock
     )
-
-    on_exit(fn ->
-      Enum.each(previous, fn {key, value} -> Application.put_env(:tymeslot, key, value) end)
-    end)
 
     stub(Tymeslot.Payments.SubscriptionManagerMock, :should_show_branding?, &(&1 == 42))
     :ok

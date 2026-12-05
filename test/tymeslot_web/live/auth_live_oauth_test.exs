@@ -1,19 +1,21 @@
 defmodule TymeslotWeb.AuthLiveOAuthTest do
   @moduledoc """
   The sign-in pages' social buttons and the registration an OAuth sign-in
-  completes. Async false: the tests switch the social sign-in config.
+  completes.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :auth
-  @moduletag sync: :app_env
 
+  import Tymeslot.ConfigTestHelpers
+
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth
 
   describe "social sign-in buttons" do
     test "offer exactly the enabled providers, by display name", %{conn: conn} do
-      social_auth = Application.get_env(:tymeslot, :social_auth, [])
+      social_auth = AppEnv.get_env(:tymeslot, :social_auth, [])
 
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :social_auth,
         Keyword.merge(social_auth,
@@ -23,8 +25,6 @@ defmodule TymeslotWeb.AuthLiveOAuthTest do
         )
       )
 
-      on_exit(fn -> Application.put_env(:tymeslot, :social_auth, social_auth) end)
-
       {:ok, view, _html} = live(conn, ~p"/auth/login")
 
       assert has_element?(view, ~s(a.btn-oauth[href="/auth/github"]), "GitHub")
@@ -33,21 +33,16 @@ defmodule TymeslotWeb.AuthLiveOAuthTest do
     end
 
     test "name the SSO provider when its configuration carries a name", %{conn: conn} do
-      social_auth = Application.get_env(:tymeslot, :social_auth, [])
-      oauth_provider = Application.get_env(:tymeslot, :oauth_provider, [])
+      social_auth = AppEnv.get_env(:tymeslot, :social_auth, [])
+      oauth_provider = AppEnv.get_env(:tymeslot, :oauth_provider, [])
 
-      Application.put_env(:tymeslot, :social_auth, Keyword.put(social_auth, :oauth_enabled, true))
+      with_scoped_config(:tymeslot, :social_auth, Keyword.put(social_auth, :oauth_enabled, true))
 
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :oauth_provider,
         Keyword.put(oauth_provider, :name, "Beaver Cloud")
       )
-
-      on_exit(fn ->
-        Application.put_env(:tymeslot, :social_auth, social_auth)
-        Application.put_env(:tymeslot, :oauth_provider, oauth_provider)
-      end)
 
       {:ok, view, _html} = live(conn, ~p"/auth/login")
 
@@ -83,15 +78,13 @@ defmodule TymeslotWeb.AuthLiveOAuthTest do
     end
 
     test "successful OAuth completion", %{conn: conn} do
-      social_auth = Application.get_env(:tymeslot, :social_auth, [])
+      social_auth = AppEnv.get_env(:tymeslot, :social_auth, [])
 
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :social_auth,
         Keyword.put(social_auth, :github_enabled, true)
       )
-
-      on_exit(fn -> Application.put_env(:tymeslot, :social_auth, social_auth) end)
 
       conn =
         init_test_session(conn, %{

@@ -9,37 +9,25 @@ defmodule TymeslotWeb.AnalyticsRouteSuppressionTest do
   actions of the same LiveViews keep their analytics.
   """
 
-  # async: false — mutates the global :analytics_providers app env.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :components
   @moduletag :analytics
-  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.ConfigTestHelpers
 
   @tracker ~s(data-analytics-src="https://analytics.example.com/script.js")
 
   setup do
-    original = Application.get_env(:tymeslot, :analytics_providers)
-
-    on_exit(fn ->
-      case original do
-        nil -> Application.delete_env(:tymeslot, :analytics_providers)
-        value -> Application.put_env(:tymeslot, :analytics_providers, value)
-      end
-    end)
-
-    Application.put_env(:tymeslot, :analytics_providers, [
+    with_scoped_config(:tymeslot, :analytics_providers, [
       %{
         provider: :umami,
         script_url: "https://analytics.example.com/script.js",
         website_id: "abc-123"
       }
     ])
-
-    :ok
   end
 
   test "loads no analytics script on the meeting-request approval page", %{conn: conn} do

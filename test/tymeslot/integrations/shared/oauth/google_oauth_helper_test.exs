@@ -1,11 +1,11 @@
 defmodule Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelperTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
   alias Tymeslot.Integrations.Shared.OAuth.State
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   setup :verify_on_exit!
 
@@ -14,7 +14,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelperTest do
   @state_secret "test-state-secret"
 
   setup do
-    Application.put_env(:tymeslot, :google_oauth,
+    with_scoped_config(:tymeslot, :google_oauth,
       client_id: @client_id,
       client_secret: @client_secret,
       state_secret: @state_secret

@@ -10,13 +10,13 @@ defmodule Tymeslot.CalendarGrid.EventEditOutlookShowAsTest do
   `Outlook.EventMapper`, so what is pinned is what Graph would receive.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.Integrations.Calendar.Outlook.EventMapper
@@ -29,9 +29,7 @@ defmodule Tymeslot.CalendarGrid.EventEditOutlookShowAsTest do
   setup :verify_on_exit!
 
   setup do
-    previous = Application.get_env(:tymeslot, :calendar_module)
-    Application.put_env(:tymeslot, :calendar_module, Operations)
-    on_exit(fn -> Application.put_env(:tymeslot, :calendar_module, previous) end)
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
 
     user = insert(:user)
 

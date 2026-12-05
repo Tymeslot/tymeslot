@@ -1,15 +1,11 @@
 defmodule Tymeslot.Auth.OAuth.ProvidersTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :auth
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Auth.OAuth.Providers
-
-  setup do
-    original = Application.get_env(:tymeslot, :oauth_provider)
-    on_exit(fn -> Application.put_env(:tymeslot, :oauth_provider, original) end)
-  end
 
   describe "config(:oauth)" do
     test "resolves relative endpoints against the provider's base URL" do
@@ -72,7 +68,7 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
   end
 
   defp put_sso_config(overrides) do
-    Application.put_env(
+    with_scoped_config(
       :tymeslot,
       :oauth_provider,
       Keyword.merge([client_id: "id", client_secret: "secret", scope: "openid"], overrides)

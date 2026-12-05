@@ -6,16 +6,14 @@ defmodule TymeslotWeb.BookingPagePaymentTest do
   address. A booking made on `/<username>` keeps the profile's.
   """
 
-  # async: false — the checkout case mutates the global :feature_access_checker
-  # and :meeting_payments_enabled application env.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :payments
   @moduletag :scheduling
-  @moduletag sync: :app_env
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.BookingPages
@@ -46,23 +44,10 @@ defmodule TymeslotWeb.BookingPagePaymentTest do
 
   describe "the checkout session" do
     setup do
-      previous_checker = Application.get_env(:tymeslot, :feature_access_checker)
-      previous_payments = Application.get_env(:tymeslot, :meeting_payments_enabled)
-
-      Application.put_env(
-        :tymeslot,
-        :feature_access_checker,
-        Tymeslot.Features.DefaultAccessChecker
+      with_scoped_config(:tymeslot,
+        feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+        meeting_payments_enabled: true
       )
-
-      Application.put_env(:tymeslot, :meeting_payments_enabled, true)
-
-      on_exit(fn ->
-        Application.put_env(:tymeslot, :meeting_payments_enabled, previous_payments)
-        Application.put_env(:tymeslot, :feature_access_checker, previous_checker)
-      end)
-
-      :ok
     end
 
     test "returns a page's booking to the page's theme", ctx do

@@ -7,17 +7,17 @@ defmodule Tymeslot.Bookings.AttendeeTextsEmailsTest do
   their own.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :i18n
   @moduletag :integration
-  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -42,11 +42,7 @@ defmodule Tymeslot.Bookings.AttendeeTextsEmailsTest do
       {:ok, []}
     end)
 
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     user = insert(:user, email: "organizer@example.com", name: "Olivia Host")
 
@@ -169,15 +165,6 @@ defmodule Tymeslot.Bookings.AttendeeTextsEmailsTest do
 
   describe "when an admin moves the booking pages' fallback onto a translation language" do
     setup %{profile: profile} do
-      previous = Application.fetch_env(:tymeslot, :booking_default_locale)
-
-      on_exit(fn ->
-        case previous do
-          {:ok, value} -> Application.put_env(:tymeslot, :booking_default_locale, value)
-          :error -> Application.delete_env(:tymeslot, :booking_default_locale)
-        end
-      end)
-
       # The organiser never picked an original: it was the fallback, English.
       profile
       |> Changeset.change(content_locale: nil, translation_locales: [])
@@ -187,7 +174,7 @@ defmodule Tymeslot.Bookings.AttendeeTextsEmailsTest do
     end
 
     defp move_fallback_to(locale),
-      do: Application.put_env(:tymeslot, :booking_default_locale, locale)
+      do: with_scoped_config(:tymeslot, :booking_default_locale, locale)
 
     test "languages saved before the move keep their original, and German bookings their copy",
          %{user: user, profile: profile, meeting_type: meeting_type} do

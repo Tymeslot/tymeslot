@@ -1,32 +1,16 @@
 defmodule TymeslotWeb.Plugs.LocalePlugSurfaceTest do
-  # async: false — sets the global :admin_default_locale / :booking_default_locale
-  # application env, which every other test's locale resolution also reads.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :utils
   @moduletag :plugs
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias TymeslotWeb.Plugs.LocalePlug
 
-  @surface_keys [:admin_default_locale, :booking_default_locale]
-
   setup do
-    originals =
-      Map.new(@surface_keys, fn key -> {key, Application.get_env(:tymeslot, key)} end)
-
-    on_exit(fn ->
-      Enum.each(originals, fn
-        {key, nil} -> Application.delete_env(:tymeslot, key)
-        {key, value} -> Application.put_env(:tymeslot, key, value)
-      end)
-    end)
-
     # Distinct per surface so a plug that ignored `:surface` could not pass by
     # coincidence: the two fallbacks can never be confused for one another.
-    Application.put_env(:tymeslot, :admin_default_locale, "de")
-    Application.put_env(:tymeslot, :booking_default_locale, "fr")
-
-    :ok
+    with_scoped_config(:tymeslot, admin_default_locale: "de", booking_default_locale: "fr")
   end
 
   defp resolve(opts, req_headers \\ []) do
@@ -104,7 +88,7 @@ defmodule TymeslotWeb.Plugs.LocalePlugSurfaceTest do
       conn = resolve(surface: :booking)
       assert conn.assigns.locale == "fr"
 
-      Application.put_env(:tymeslot, :booking_default_locale, "it")
+      with_scoped_config(:tymeslot, :booking_default_locale, "it")
 
       conn =
         build_conn()

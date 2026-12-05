@@ -31,18 +31,18 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitCompositionTest do
   before a meaningful regression test can exist.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
@@ -53,14 +53,12 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitCompositionTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
     # Disable reCAPTCHA so we don't have to wire a token through the
     # form — we're exercising availability/validation branches that run
     # regardless of the security gate.
-    old_cfg = Application.get_env(:tymeslot, :captcha, [])
-    Application.put_env(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_cfg) end)
+    captcha = AppEnv.get_env(:tymeslot, :captcha, [])
+    with_scoped_config(:tymeslot, :captcha, Keyword.put(captcha, :booking_enabled, false))
 
     TestMocks.setup_all_mocks()
 

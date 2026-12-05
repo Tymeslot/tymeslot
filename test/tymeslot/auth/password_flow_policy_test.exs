@@ -12,11 +12,12 @@ defmodule Tymeslot.Auth.PasswordFlowPolicyTest do
   A closed flow answers with the documented message and writes nothing.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :auth
   @moduletag :integration
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Auth
   alias Tymeslot.Auth.UserSchema
@@ -123,16 +124,7 @@ defmodule Tymeslot.Auth.PasswordFlowPolicyTest do
   end
 
   defp with_flags_off(flags, fun) do
-    originals = Map.new(flags, &{&1, Application.get_env(:tymeslot, &1)})
-    Enum.each(flags, &Application.put_env(:tymeslot, &1, false))
-
-    try do
-      fun.()
-    after
-      Enum.each(originals, fn
-        {flag, nil} -> Application.delete_env(:tymeslot, flag)
-        {flag, original} -> Application.put_env(:tymeslot, flag, original)
-      end)
-    end
+    with_scoped_config(:tymeslot, Enum.map(flags, &{&1, false}))
+    fun.()
   end
 end

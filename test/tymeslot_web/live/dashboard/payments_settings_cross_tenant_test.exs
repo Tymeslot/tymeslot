@@ -23,16 +23,16 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsCrossTenantTest do
   legitimately open: the refund must land on the payment the server chose.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   import Ecto.Query, only: [from: 2]
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   @moduletag :payments
   @moduletag :cross_tenant
-  @moduletag sync: :app_env
 
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
@@ -45,28 +45,10 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsCrossTenantTest do
     # regardless of whether the SaaS overlay is configured, then turn payments
     # on: the component does not render at all when the tab is gated away, and
     # a forged event that reaches nothing proves nothing.
-    previous_checker = Application.get_env(:tymeslot, :feature_access_checker)
-    previous_enabled = Application.get_env(:tymeslot, :meeting_payments_enabled)
-
-    Application.put_env(
-      :tymeslot,
-      :feature_access_checker,
-      Tymeslot.Features.DefaultAccessChecker
+    with_scoped_config(:tymeslot,
+      feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+      meeting_payments_enabled: true
     )
-
-    Application.put_env(:tymeslot, :meeting_payments_enabled, true)
-
-    on_exit(fn ->
-      if previous_checker do
-        Application.put_env(:tymeslot, :feature_access_checker, previous_checker)
-      else
-        Application.delete_env(:tymeslot, :feature_access_checker)
-      end
-
-      Application.put_env(:tymeslot, :meeting_payments_enabled, previous_enabled)
-    end)
-
-    :ok
   end
 
   defp onboarded_user do

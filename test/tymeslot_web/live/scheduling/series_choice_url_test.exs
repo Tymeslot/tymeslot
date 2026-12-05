@@ -12,12 +12,11 @@ defmodule TymeslotWeb.Live.Scheduling.SeriesChoiceUrlTest do
   and past the limit nothing is read and the moment says so.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Mox
   import TymeslotWeb.SeriesBookingHelpers

@@ -1,26 +1,24 @@
 defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelperTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Google.OAuthHelper
   alias Tymeslot.Repo
   alias Tymeslot.Test.LogCapture
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Mox
 
   setup :verify_on_exit!
 
   setup do
-    Application.put_env(:tymeslot, :google_oauth,
+    with_scoped_config(:tymeslot, :google_oauth,
       client_id: "test-id",
       client_secret: "test-secret",
       state_secret: "test-state"
     )
-
-    :ok
   end
 
   describe "authorization_url/2 and /3" do
@@ -173,9 +171,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelperTest do
     end
 
     test "logs a 3-tuple push channel registration error instead of crashing the task" do
-      previous = Application.get_env(:tymeslot, :webhook_base_url)
-      Application.put_env(:tymeslot, :webhook_base_url, "https://example.test")
-      on_exit(fn -> Application.put_env(:tymeslot, :webhook_base_url, previous) end)
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://example.test")
 
       LogCapture.attach()
 

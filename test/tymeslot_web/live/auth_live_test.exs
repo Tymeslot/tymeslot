@@ -1,7 +1,6 @@
 defmodule TymeslotWeb.AuthLiveTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :auth
-  @moduletag sync: :app_env
 
   alias Phoenix.Flash
   alias Tymeslot.Auth
@@ -11,6 +10,7 @@ defmodule TymeslotWeb.AuthLiveTest do
   alias Tymeslot.Security.FieldValidators.PasswordValidator
   alias Tymeslot.Security.{Password, RateLimiter, Token}
   import Ecto.Query, only: [from: 2]
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   describe "Login" do
@@ -63,10 +63,7 @@ defmodule TymeslotWeb.AuthLiveTest do
     setup do
       # The signup form only renders the terms checkbox and enforces the
       # "must be accepted" validation when legal agreements are enforced.
-      original = Application.get_env(:tymeslot, :enforce_legal_agreements)
-      Application.put_env(:tymeslot, :enforce_legal_agreements, true)
-      on_exit(fn -> Application.put_env(:tymeslot, :enforce_legal_agreements, original) end)
-      :ok
+      with_scoped_config(:tymeslot, :enforce_legal_agreements, true)
     end
 
     test "renders signup page", %{conn: conn} do

@@ -11,15 +11,16 @@ defmodule Tymeslot.Meetings.VideoRoomsJoinUrlFallbackTest do
   received a link that opened nothing.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :meetings
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.VideoRooms
   alias Tymeslot.Repo
@@ -34,25 +35,12 @@ defmodule Tymeslot.Meetings.VideoRoomsJoinUrlFallbackTest do
   setup do
     TestMocks.setup_all_mocks()
 
-    original_video_module = Application.get_env(:tymeslot, :video_module)
-    Application.put_env(:tymeslot, :video_module, __MODULE__.FailingJoinUrlVideoModule)
-
-    on_exit(fn ->
-      Application.delete_env(:tymeslot, :test_video_room_meeting_url)
-      Application.delete_env(:tymeslot, :test_video_room_id)
-
-      case original_video_module do
-        nil -> Application.delete_env(:tymeslot, :video_module)
-        mod -> Application.put_env(:tymeslot, :video_module, mod)
-      end
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, :video_module, __MODULE__.FailingJoinUrlVideoModule)
   end
 
   describe "add_video_room_to_meeting/1 when the provider cannot mint a join URL" do
     test "falls back to the room's own URL for both participants" do
-      Application.put_env(:tymeslot, :test_video_room_meeting_url, @room_url)
+      with_scoped_config(:tymeslot, :test_video_room_meeting_url, @room_url)
       meeting = build_mirotalk_scenario()
 
       assert {:ok, %MeetingSchema{}} = VideoRooms.add_video_room_to_meeting(meeting.id)
@@ -72,7 +60,7 @@ defmodule Tymeslot.Meetings.VideoRoomsJoinUrlFallbackTest do
     end
 
     test "refuses the room when its URL is a bare room id rather than a link" do
-      Application.put_env(:tymeslot, :test_video_room_meeting_url, "a1b2c3d4e5f67890")
+      with_scoped_config(:tymeslot, :test_video_room_meeting_url, "a1b2c3d4e5f67890")
       meeting = build_mirotalk_scenario()
 
       assert {:error, :join_url_unavailable} = VideoRooms.add_video_room_to_meeting(meeting.id)
@@ -81,7 +69,7 @@ defmodule Tymeslot.Meetings.VideoRoomsJoinUrlFallbackTest do
     end
 
     test "refuses the room when it carries no URL at all" do
-      Application.put_env(:tymeslot, :test_video_room_meeting_url, nil)
+      with_scoped_config(:tymeslot, :test_video_room_meeting_url, nil)
       meeting = build_mirotalk_scenario()
 
       assert {:error, :join_url_unavailable} = VideoRooms.add_video_room_to_meeting(meeting.id)
@@ -93,11 +81,11 @@ defmodule Tymeslot.Meetings.VideoRoomsJoinUrlFallbackTest do
     # database records the refused one, so each attempt has to let go of its
     # own room or leave it on the provider.
     test "releases the refused room on every attempt" do
-      Application.put_env(:tymeslot, :test_video_room_meeting_url, nil)
+      with_scoped_config(:tymeslot, :test_video_room_meeting_url, nil)
       meeting = build_mirotalk_scenario()
 
       for room_id <- ["room-attempt-1", "room-attempt-2"] do
-        Application.put_env(:tymeslot, :test_video_room_id, room_id)
+        with_scoped_config(:tymeslot, :test_video_room_id, room_id)
 
         assert {:error, :join_url_unavailable} = VideoRooms.add_video_room_to_meeting(meeting.id)
 
@@ -117,8 +105,8 @@ defmodule Tymeslot.Meetings.VideoRoomsJoinUrlFallbackTest do
     end
 
     test "leaves a room that is the booking's own calendar event alone" do
-      Application.put_env(:tymeslot, :test_video_room_meeting_url, nil)
-      Application.put_env(:tymeslot, :test_video_room_id, "booking-event-1")
+      with_scoped_config(:tymeslot, :test_video_room_meeting_url, nil)
+      with_scoped_config(:tymeslot, :test_video_room_id, "booking-event-1")
       meeting = build_mirotalk_scenario(provider_event_id: "booking-event-1")
 
       assert {:error, :join_url_unavailable} = VideoRooms.add_video_room_to_meeting(meeting.id)
@@ -172,8 +160,8 @@ defmodule Tymeslot.Meetings.VideoRoomsJoinUrlFallbackTest do
        %MeetingContext{
          provider_type: :mirotalk,
          room_data: %RoomData{
-           room_id: Application.get_env(:tymeslot, :test_video_room_id, "a1b2c3d4e5f67890"),
-           meeting_url: Application.get_env(:tymeslot, :test_video_room_meeting_url),
+           room_id: AppEnv.get_env(:tymeslot, :test_video_room_id, "a1b2c3d4e5f67890"),
+           meeting_url: AppEnv.get_env(:tymeslot, :test_video_room_meeting_url),
            provider_data: %{}
          },
          provider_module: Tymeslot.Integrations.Video.Providers.MiroTalkProvider

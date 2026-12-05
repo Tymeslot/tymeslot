@@ -18,20 +18,21 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
   - Provider mismatches or configuration issues
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
-  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox
   import Swoosh.TestAssertions
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
   alias Ecto.UUID
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Meetings.MeetingSchema
@@ -53,12 +54,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
 
     # IMPORTANT: Use REAL email service (not mocked) for integration testing
     # This allows us to test actual email delivery via Swoosh.Adapters.Test
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-
-    on_exit(fn ->
-      # Restore the mock for other tests
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     # Create test user with profile
     user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
@@ -291,7 +287,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
       assert_received {:email, other}
 
       by_recipient = Map.new([one, other], &{&1.to |> hd() |> elem(1), &1})
-      instance_address = Application.get_env(:tymeslot, :email)[:from_email]
+      instance_address = AppEnv.get_env(:tymeslot, :email)[:from_email]
 
       attendee_copy = Map.fetch!(by_recipient, "attendee@example.com")
       organiser_copy = Map.fetch!(by_recipient, "organizer@example.com")

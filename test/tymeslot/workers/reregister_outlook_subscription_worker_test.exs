@@ -1,12 +1,12 @@
 defmodule Tymeslot.Workers.ReregisterOutlookSubscriptionWorkerTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :calendar
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.WorkerTestHelpers
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -26,8 +26,7 @@ defmodule Tymeslot.Workers.ReregisterOutlookSubscriptionWorkerTest do
     # The stored subscription is gone and Graph refuses the replacement: the
     # job must fail as a retryable error rather than crash on the error shape.
     test "retries when Graph refuses the replacement subscription" do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hook.example.com")
-      on_exit(fn -> Application.delete_env(:tymeslot, :webhook_base_url) end)
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
 
       integration =
         insert(:calendar_integration,
@@ -61,8 +60,7 @@ defmodule Tymeslot.Workers.ReregisterOutlookSubscriptionWorkerTest do
     # renew that replacement, not create a third subscription that would push
     # to us unrecorded until it expired.
     test "a rescued re-registration renews the replacement instead of creating another" do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hook.example.com")
-      on_exit(fn -> Application.delete_env(:tymeslot, :webhook_base_url) end)
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
 
       integration =
         insert(:calendar_integration,

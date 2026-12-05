@@ -16,13 +16,13 @@ defmodule Tymeslot.CalendarGrid.EventEditRemindersWriteTest do
   Google and Outlook read their reminders back on sync and treat a missing
   key as a reset; `EventEditRemindersOAuthWriteTest` covers their writes.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.CalendarGrid.EventEdit
   alias Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue
@@ -67,17 +67,6 @@ defmodule Tymeslot.CalendarGrid.EventEditRemindersWriteTest do
     provider: :caldav
   }
 
-  defp swap_env(key, module) do
-    previous = Application.get_env(:tymeslot, key)
-    Application.put_env(:tymeslot, key, module)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:tymeslot, key, previous),
-        else: Application.delete_env(:tymeslot, key)
-    end)
-  end
-
   defp capture_put do
     test_pid = self()
 
@@ -103,7 +92,7 @@ defmodule Tymeslot.CalendarGrid.EventEditRemindersWriteTest do
     do: Enum.any?(Enum.chunk_every(lines, length(block), 1, :discard), &(&1 == block))
 
   setup do
-    swap_env(:calendar_module, Operations)
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
     %{user: insert(:user)}
   end
 

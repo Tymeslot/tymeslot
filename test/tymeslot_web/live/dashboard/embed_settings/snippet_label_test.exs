@@ -1,23 +1,16 @@
 defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SnippetLabelTest do
-  # Sets the booking pages' fallback language, which is global.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :unit
   @moduletag :i18n
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Profiles.ProfileSchema
   alias TymeslotWeb.Live.Dashboard.EmbedSettings.SnippetLabel
 
   setup do
-    previous = Application.get_env(:tymeslot, :booking_default_locale)
-    Application.put_env(:tymeslot, :booking_default_locale, "nl")
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:tymeslot, :booking_default_locale, previous),
-        else: Application.delete_env(:tymeslot, :booking_default_locale)
-    end)
+    with_scoped_config(:tymeslot, :booking_default_locale, "nl")
   end
 
   describe "an Auto snippet, the booking pages falling back to a booking-only language" do

@@ -22,12 +22,13 @@ defmodule Tymeslot.Auth.RegistrationCompositionTest do
   missing.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
+
+  import Tymeslot.ConfigTestHelpers
 
   @moduletag :auth
   @moduletag :integration
-  @moduletag sync: :app_env
 
   alias Tymeslot.Auth
   alias Tymeslot.Auth.Registration
@@ -50,16 +51,7 @@ defmodule Tymeslot.Auth.RegistrationCompositionTest do
   setup do
     :ok = Auth.subscribe_to_user_registrations()
 
-    original_hook = Application.get_env(:tymeslot, :user_registered_hook)
-    Application.put_env(:tymeslot, :user_registered_hook, NoopHook)
-
-    on_exit(fn ->
-      if original_hook,
-        do: Application.put_env(:tymeslot, :user_registered_hook, original_hook),
-        else: Application.delete_env(:tymeslot, :user_registered_hook)
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, :user_registered_hook, NoopHook)
   end
 
   describe "register_user/2 — full pipeline" do

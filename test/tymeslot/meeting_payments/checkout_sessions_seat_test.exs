@@ -1,11 +1,8 @@
 defmodule Tymeslot.MeetingPayments.CheckoutSessionsSeatTest do
-  # async: false: this suite mutates the global :feature_access_checker,
-  # :meeting_payments_enabled and :payment_application_fee_bp application env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :database
   @moduletag :payments
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -21,7 +18,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsSeatTest do
   alias TymeslotWeb.Endpoint
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 0
@@ -100,7 +97,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsSeatTest do
       meeting: meeting,
       meeting_type: mt
     } do
-      Application.put_env(:tymeslot, :payment_application_fee_bp, 50)
+      with_scoped_config(:tymeslot, :payment_application_fee_bp, 50)
       mt |> Changeset.change(price_cents: 333) |> Repo.update!()
       hold = insert(:seat_hold, meeting: meeting, seats: 3, email: "a@example.com")
 
@@ -225,7 +222,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsSeatTest do
     end
 
     test "a host without payments access cannot open a seat checkout", %{meeting: meeting} do
-      Application.put_env(:tymeslot, :meeting_payments_enabled, false)
+      with_scoped_config(:tymeslot, :meeting_payments_enabled, false)
       hold = insert(:seat_hold, meeting: meeting, email: "a@example.com")
 
       assert {:error, :payments_unavailable} = Checkout.create_seat_checkout_session(hold)

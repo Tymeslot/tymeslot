@@ -7,11 +7,10 @@ defmodule Tymeslot.Integrations.HealthCheck.MonitorHealthStateTest do
   Transition classification lives in `MonitorTransitionTest`; persistence and
   reporting live in `MonitorPersistenceTest`.
   """
-  # async: false: :sync_failure_unhealthy_threshold decides the health verdict for six other
-  # health-check and sync modules that assert on it.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.HealthCheck.Monitor
 
@@ -350,8 +349,7 @@ defmodule Tymeslot.Integrations.HealthCheck.MonitorHealthStateTest do
 
   describe "record_sync_failure/1" do
     setup do
-      Application.put_env(:tymeslot, :sync_failure_unhealthy_threshold, 3)
-      on_exit(fn -> Application.delete_env(:tymeslot, :sync_failure_unhealthy_threshold) end)
+      with_scoped_config(:tymeslot, :sync_failure_unhealthy_threshold, 3)
     end
 
     test "counts failed sync cycles without touching the probe's own counters" do
@@ -392,8 +390,7 @@ defmodule Tymeslot.Integrations.HealthCheck.MonitorHealthStateTest do
 
   describe "update_health/2 while syncs are failing" do
     setup do
-      Application.put_env(:tymeslot, :sync_failure_unhealthy_threshold, 3)
-      on_exit(fn -> Application.delete_env(:tymeslot, :sync_failure_unhealthy_threshold) end)
+      with_scoped_config(:tymeslot, :sync_failure_unhealthy_threshold, 3)
     end
 
     test "a passing probe cannot clear a badge raised by a sync-failure streak" do

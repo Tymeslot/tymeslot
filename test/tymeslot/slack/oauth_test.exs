@@ -1,11 +1,11 @@
 defmodule Tymeslot.Slack.OAuthTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :slack
   @moduletag :unit
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Phoenix.Token
   alias Tymeslot.Slack.OAuth
@@ -14,15 +14,10 @@ defmodule Tymeslot.Slack.OAuthTest do
   setup :verify_on_exit!
 
   setup do
-    Application.put_env(:tymeslot, :slack_client_id, "slack-test-client-id")
-    Application.put_env(:tymeslot, :slack_client_secret, "slack-test-client-secret")
-
-    on_exit(fn ->
-      Application.delete_env(:tymeslot, :slack_client_id)
-      Application.delete_env(:tymeslot, :slack_client_secret)
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot,
+      slack_client_id: "slack-test-client-id",
+      slack_client_secret: "slack-test-client-secret"
+    )
   end
 
   describe "authorize_url/2" do
@@ -42,7 +37,7 @@ defmodule Tymeslot.Slack.OAuthTest do
     end
 
     test "raises when slack_client_id is not configured" do
-      Application.delete_env(:tymeslot, :slack_client_id)
+      without_scoped_config(:tymeslot, :slack_client_id)
 
       assert_raise RuntimeError, ~r/missing slack_client_id/, fn ->
         OAuth.authorize_url(1, "https://example.test/cb")
@@ -127,7 +122,7 @@ defmodule Tymeslot.Slack.OAuthTest do
     end
 
     test "raises when slack_client_secret is not configured" do
-      Application.delete_env(:tymeslot, :slack_client_secret)
+      without_scoped_config(:tymeslot, :slack_client_secret)
 
       assert_raise RuntimeError, ~r/missing slack_client_secret/, fn ->
         OAuth.exchange_code("c", "https://example.test/cb")

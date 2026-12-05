@@ -6,14 +6,13 @@ defmodule TymeslotWeb.Analytics.ProvidersTest do
   policy never allows an origin no script loads from.
   """
 
-  # async: false — mutates the global :analytics_providers app env.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :analytics
   @moduletag :security
-  @moduletag sync: :app_env
 
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.ConfigTestHelpers
 
   alias TymeslotWeb.Analytics.Providers
 
@@ -52,17 +51,7 @@ defmodule TymeslotWeb.Analytics.ProvidersTest do
   ]
 
   setup do
-    original = Application.get_env(:tymeslot, :analytics_providers)
-
-    on_exit(fn ->
-      case original do
-        nil -> Application.delete_env(:tymeslot, :analytics_providers)
-        value -> Application.put_env(:tymeslot, :analytics_providers, value)
-      end
-    end)
-
-    Application.put_env(:tymeslot, :analytics_providers, @configured)
-    :ok
+    with_scoped_config(:tymeslot, :analytics_providers, @configured)
   end
 
   describe "all/0" do
@@ -71,7 +60,7 @@ defmodule TymeslotWeb.Analytics.ProvidersTest do
     end
 
     test "is empty when analytics is unconfigured" do
-      Application.put_env(:tymeslot, :analytics_providers, nil)
+      with_scoped_config(:tymeslot, :analytics_providers, nil)
 
       assert Providers.all() == []
     end

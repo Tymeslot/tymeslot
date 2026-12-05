@@ -5,14 +5,12 @@ defmodule Tymeslot.Integrations.Calendar.IcsGeneratorBrandingTest do
   organiser's subscription calls for it.
   """
 
-  # Swaps the global `:show_branding`, `:ics_branding_url` and
-  # `:subscription_manager` settings.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
   @moduletag :payments
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Emails.Templates.CalendarInvitation
   alias Tymeslot.Integrations.Calendar.IcsGenerator
@@ -25,23 +23,12 @@ defmodule Tymeslot.Integrations.Calendar.IcsGeneratorBrandingTest do
   setup :verify_on_exit!
 
   setup do
-    previous_url = Application.get_env(:tymeslot, :ics_branding_url)
-    previous_flag = Application.get_env(:tymeslot, :show_branding)
-    previous_manager = Application.get_env(:tymeslot, :subscription_manager)
-    Application.put_env(:tymeslot, :ics_branding_url, @url)
-    Application.put_env(:tymeslot, :show_branding, true)
-    # Pinned rather than inherited: other modules swap or delete it.
-    Application.put_env(
-      :tymeslot,
-      :subscription_manager,
-      Tymeslot.Payments.SubscriptionManagerMock
+    # The subscription manager is pinned rather than inherited from the suite's config.
+    with_scoped_config(:tymeslot,
+      ics_branding_url: @url,
+      show_branding: true,
+      subscription_manager: Tymeslot.Payments.SubscriptionManagerMock
     )
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :ics_branding_url, previous_url)
-      Application.put_env(:tymeslot, :show_branding, previous_flag)
-      Application.put_env(:tymeslot, :subscription_manager, previous_manager)
-    end)
 
     # Only user 42 is on the free tier.
     stub(Tymeslot.Payments.SubscriptionManagerMock, :should_show_branding?, &(&1 == 42))
@@ -79,13 +66,13 @@ defmodule Tymeslot.Integrations.Calendar.IcsGeneratorBrandingTest do
   end
 
   test "an instance with branding switched off carries no footer" do
-    Application.put_env(:tymeslot, :show_branding, false)
+    with_scoped_config(:tymeslot, :show_branding, false)
 
     refute ics(%{organizer_user_id: 42}) =~ @footer
   end
 
   test "an instance with no footer link never asks the subscription manager" do
-    Application.put_env(:tymeslot, :ics_branding_url, nil)
+    with_scoped_config(:tymeslot, :ics_branding_url, nil)
 
     expect(Tymeslot.Payments.SubscriptionManagerMock, :should_show_branding?, 0, fn _id ->
       true

@@ -1,8 +1,10 @@
 defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistryTest do
-  use Tymeslot.MockCase, async: false
+  use Tymeslot.MockCase, async: true
   @moduletag :integrations
-  @moduletag sync: :app_env
 
+  import Tymeslot.ConfigTestHelpers
+
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
@@ -82,15 +84,13 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistryTest do
     end
 
     test "returns {:ok, module} for a provider that is disabled in config (toggle-agnostic)" do
-      previous = Application.get_env(:tymeslot, :calendar_providers)
+      providers = AppEnv.get_env(:tymeslot, :calendar_providers)
 
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :calendar_providers,
-        Map.put(previous, :caldav, enabled: false)
+        Map.put(providers, :caldav, enabled: false)
       )
-
-      on_exit(fn -> Application.put_env(:tymeslot, :calendar_providers, previous) end)
 
       assert ProviderRegistry.get_provider(:caldav) ==
                {:ok, Tymeslot.Integrations.Calendar.CalDAV.Provider}

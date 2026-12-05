@@ -10,18 +10,18 @@ defmodule TymeslotWeb.Live.Scheduling.BookingUtmFlowTest do
   the page view event would carry the UTMs but the meeting row would not.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.BookingTestHelpers
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.Slugs
   alias Tymeslot.Repo
@@ -31,14 +31,12 @@ defmodule TymeslotWeb.Live.Scheduling.BookingUtmFlowTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
     # Disable reCAPTCHA so the booking form can be submitted without a
     # token. The branches under test (params threading + persistence)
     # are orthogonal to the security gate.
-    old_cfg = Application.get_env(:tymeslot, :captcha, [])
-    Application.put_env(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_cfg) end)
+    old_cfg = AppEnv.get_env(:tymeslot, :captcha, [])
+    with_scoped_config(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
 
     TestMocks.setup_all_mocks()
 
@@ -169,8 +167,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingUtmFlowTest do
     profile: profile,
     meeting_type: meeting_type
   } do
-    Application.put_env(:tymeslot, :booking_analytics_enabled, false)
-    on_exit(fn -> Application.put_env(:tymeslot, :booking_analytics_enabled, true) end)
+    with_scoped_config(:tymeslot, :booking_analytics_enabled, false)
 
     conn = put_req_header(conn, "user-agent", "Mozilla/5.0 (Macintosh) Chrome/126.0.0.0")
 

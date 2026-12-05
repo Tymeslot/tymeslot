@@ -1,19 +1,17 @@
 defmodule Mix.Tasks.Tymeslot.PromoteAdminTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :auth
-  @moduletag sync: :app_env
 
   import ExUnit.CaptureIO
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Mix.Tasks.Tymeslot.PromoteAdmin
   alias Tymeslot.Repo
 
   setup do
-    Application.put_env(:tymeslot, :enable_admin_ui, true)
-    on_exit(fn -> Application.put_env(:tymeslot, :enable_admin_ui, true) end)
-    :ok
+    with_scoped_config(:tymeslot, :enable_admin_ui, true)
   end
 
   describe "run/1" do

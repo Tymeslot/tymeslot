@@ -1,11 +1,12 @@
 defmodule TymeslotWeb.Plugs.ThemeProtectionPlugTest do
   @moduledoc false
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
+
+  import Tymeslot.ConfigTestHelpers
 
   @moduletag :plugs
   @moduletag :themes
-  @moduletag sync: :app_env
 
   alias TymeslotWeb.Plugs.ThemeProtectionPlug
 
@@ -63,15 +64,9 @@ defmodule TymeslotWeb.Plugs.ThemeProtectionPlugTest do
     def call(conn, opts), do: assign(conn, :received_opts, opts)
   end
 
-  setup do
-    on_exit(fn ->
-      Application.delete_env(:tymeslot, :extra_theme_protection_plugs)
-    end)
-  end
-
   describe "call/2" do
     test "passes conn through when no plugs configured", %{conn: conn} do
-      Application.delete_env(:tymeslot, :extra_theme_protection_plugs)
+      without_scoped_config(:tymeslot, :extra_theme_protection_plugs)
 
       result = ThemeProtectionPlug.call(conn, [])
 
@@ -79,7 +74,7 @@ defmodule TymeslotWeb.Plugs.ThemeProtectionPlugTest do
     end
 
     test "executes a passing plug", %{conn: conn} do
-      Application.put_env(:tymeslot, :extra_theme_protection_plugs, [PassPlug])
+      with_scoped_config(:tymeslot, :extra_theme_protection_plugs, [PassPlug])
 
       result = ThemeProtectionPlug.call(conn, [])
 
@@ -88,7 +83,7 @@ defmodule TymeslotWeb.Plugs.ThemeProtectionPlugTest do
     end
 
     test "halts when a plug halts", %{conn: conn} do
-      Application.put_env(:tymeslot, :extra_theme_protection_plugs, [HaltPlug])
+      with_scoped_config(:tymeslot, :extra_theme_protection_plugs, [HaltPlug])
 
       result = ThemeProtectionPlug.call(conn, [])
 
@@ -97,7 +92,7 @@ defmodule TymeslotWeb.Plugs.ThemeProtectionPlugTest do
     end
 
     test "does not call subsequent plugs after a halt", %{conn: conn} do
-      Application.put_env(:tymeslot, :extra_theme_protection_plugs, [HaltPlug, PassPlug])
+      with_scoped_config(:tymeslot, :extra_theme_protection_plugs, [HaltPlug, PassPlug])
 
       result = ThemeProtectionPlug.call(conn, [])
 
@@ -106,7 +101,7 @@ defmodule TymeslotWeb.Plugs.ThemeProtectionPlugTest do
     end
 
     test "supports {module, opts} tuple format", %{conn: conn} do
-      Application.put_env(:tymeslot, :extra_theme_protection_plugs, [
+      with_scoped_config(:tymeslot, :extra_theme_protection_plugs, [
         {OptsPlug, [custom: :value]}
       ])
 
@@ -117,7 +112,7 @@ defmodule TymeslotWeb.Plugs.ThemeProtectionPlugTest do
     end
 
     test "reraises exceptions from crashing plugs", %{conn: conn} do
-      Application.put_env(:tymeslot, :extra_theme_protection_plugs, [CrashPlug])
+      with_scoped_config(:tymeslot, :extra_theme_protection_plugs, [CrashPlug])
 
       assert_raise RuntimeError, "boom", fn ->
         ThemeProtectionPlug.call(conn, [])

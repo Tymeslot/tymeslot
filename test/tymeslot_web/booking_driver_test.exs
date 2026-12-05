@@ -14,20 +14,19 @@ defmodule TymeslotWeb.BookingDriverTest do
   page that moves on by itself, or defaults its meeting type, is pinned on
   their decision functions, page by page.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :scheduling
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.TestHelpers.Eventually, only: [eventually: 1]
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
   alias Ecto.Changeset
   alias Tymeslot.Availability.AvailabilityScheduleSchema
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
@@ -53,7 +52,6 @@ defmodule TymeslotWeb.BookingDriverTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_email_mocks()
     TestMocks.setup_subscription_mocks()
 
@@ -406,7 +404,11 @@ defmodule TymeslotWeb.BookingDriverTest do
     @tag :capture_log
     test "submit/3 sends captcha params the form does not render",
          %{conn: conn} do
-      CaptchaTestHelpers.use_provider(:altcha)
+      with_scoped_config(:tymeslot, :captcha,
+        provider: "altcha",
+        booking_enabled: true,
+        signup_enabled: false
+      )
 
       %{profile: refused} = seed_booking_account("99", "drive-captcha-refused", @timezone)
       %{profile: allowed} = seed_booking_account("99", "drive-captcha-allowed", @timezone)

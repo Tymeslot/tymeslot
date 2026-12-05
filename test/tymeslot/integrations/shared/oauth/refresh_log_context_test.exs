@@ -1,12 +1,10 @@
 defmodule Tymeslot.Integrations.Shared.OAuth.RefreshLogContextTest do
-  # async: false: LogCapture attaches a global `:logger` handler, and the OAuth
-  # client configuration these helpers read is application-wide.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
   alias Tymeslot.Integrations.Video.Teams.TeamsOAuthHelper
@@ -18,25 +16,23 @@ defmodule Tymeslot.Integrations.Shared.OAuth.RefreshLogContextTest do
   @context [integration_id: 42, user_id: 7]
 
   setup do
-    put_oauth_env(:google_oauth,
-      client_id: "google-id",
-      client_secret: "google-secret",
-      state_secret: "google-state"
+    with_scoped_config(:tymeslot,
+      google_oauth: [
+        client_id: "google-id",
+        client_secret: "google-secret",
+        state_secret: "google-state"
+      ],
+      outlook_oauth: [
+        client_id: "microsoft-id",
+        client_secret: "microsoft-secret",
+        state_secret: "microsoft-state"
+      ],
+      zoom_oauth: [
+        client_id: "zoom-id",
+        client_secret: "zoom-secret",
+        state_secret: "zoom-state"
+      ]
     )
-
-    put_oauth_env(:outlook_oauth,
-      client_id: "microsoft-id",
-      client_secret: "microsoft-secret",
-      state_secret: "microsoft-state"
-    )
-
-    put_oauth_env(:zoom_oauth,
-      client_id: "zoom-id",
-      client_secret: "zoom-secret",
-      state_secret: "zoom-state"
-    )
-
-    :ok
   end
 
   # Each helper is pinned by a behaviour that fixed its arity at two, which is
@@ -105,18 +101,5 @@ defmodule Tymeslot.Integrations.Shared.OAuth.RefreshLogContextTest do
     assert meta[:user_id] == 7
     assert meta[:provider] == provider
     assert meta[:status] == 400
-  end
-
-  defp put_oauth_env(key, value) do
-    prior = Application.get_env(:tymeslot, key)
-    Application.put_env(:tymeslot, key, value)
-
-    on_exit(fn ->
-      if prior do
-        Application.put_env(:tymeslot, key, prior)
-      else
-        Application.delete_env(:tymeslot, key)
-      end
-    end)
   end
 end

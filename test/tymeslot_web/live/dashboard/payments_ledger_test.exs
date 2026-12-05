@@ -7,35 +7,21 @@ defmodule TymeslotWeb.Dashboard.PaymentsLedgerTest do
   controls still account for checkouts in progress, in wording that does not
   point at rows the list no longer shows.
   """
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :database
   @moduletag :payments
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   setup %{conn: conn} do
-    previous_checker = Application.get_env(:tymeslot, :feature_access_checker)
-    previous_enabled = Application.get_env(:tymeslot, :meeting_payments_enabled)
-
-    Application.put_env(
-      :tymeslot,
-      :feature_access_checker,
-      Tymeslot.Features.DefaultAccessChecker
+    with_scoped_config(:tymeslot,
+      feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+      meeting_payments_enabled: true
     )
-
-    Application.put_env(:tymeslot, :meeting_payments_enabled, true)
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :meeting_payments_enabled, previous_enabled)
-
-      if previous_checker,
-        do: Application.put_env(:tymeslot, :feature_access_checker, previous_checker),
-        else: Application.delete_env(:tymeslot, :feature_access_checker)
-    end)
 
     user = insert(:user, onboarding_completed_at: DateTime.utc_now(:second))
     insert(:profile, user: user)

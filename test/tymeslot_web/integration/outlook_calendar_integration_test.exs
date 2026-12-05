@@ -3,9 +3,10 @@ defmodule TymeslotWeb.Integration.OutlookCalendarIntegrationTest do
   Integration tests for Outlook Calendar focusing on business behavior:
   token management, calendar synchronization, and error handling.
   """
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Phoenix.Flash
@@ -20,7 +21,6 @@ defmodule TymeslotWeb.Integration.OutlookCalendarIntegrationTest do
   @moduletag skip: SuiteConfig.unless_included(:calendar_integration)
   @moduletag :calendar
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   @token_url "https://login.microsoftonline.com/common/oauth2/v2.0/token"
 
@@ -31,20 +31,10 @@ defmodule TymeslotWeb.Integration.OutlookCalendarIntegrationTest do
   # depending on whether the developer's shell happens to export them. Pin the
   # config so every run reaches the HTTP call.
   defp pin_microsoft_credentials(_context) do
-    prior = Application.get_env(:tymeslot, :outlook_oauth)
-
-    Application.put_env(:tymeslot, :outlook_oauth,
+    with_scoped_config(:tymeslot, :outlook_oauth,
       client_id: "test-client-id",
       client_secret: "test-client-secret"
     )
-
-    on_exit(fn ->
-      if prior,
-        do: Application.put_env(:tymeslot, :outlook_oauth, prior),
-        else: Application.delete_env(:tymeslot, :outlook_oauth)
-    end)
-
-    :ok
   end
 
   describe "Outlook Token Management" do

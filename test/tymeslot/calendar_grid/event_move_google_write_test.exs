@@ -10,13 +10,13 @@ defmodule Tymeslot.CalendarGrid.EventMoveGoogleWriteTest do
   event: a mark put on it would make somebody else's event read back as
   Tymeslot's on the next sync, and drop off the dashboard agenda.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
@@ -30,20 +30,11 @@ defmodule Tymeslot.CalendarGrid.EventMoveGoogleWriteTest do
 
   @events_url "https://www.googleapis.com/calendar/v3/calendars"
 
-  defp swap_env(key, module) do
-    previous = Application.get_env(:tymeslot, key)
-    Application.put_env(:tymeslot, key, module)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:tymeslot, key, previous),
-        else: Application.delete_env(:tymeslot, key)
-    end)
-  end
-
   setup do
-    swap_env(:calendar_module, Operations)
-    swap_env(:google_calendar_api_module, CalendarAPI)
+    with_scoped_config(:tymeslot,
+      calendar_module: Operations,
+      google_calendar_api_module: CalendarAPI
+    )
 
     user = insert(:user)
 

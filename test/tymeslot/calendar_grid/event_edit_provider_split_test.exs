@@ -12,14 +12,14 @@ defmodule Tymeslot.CalendarGrid.EventEditProviderSplitTest do
   made. Carrying the changed occurrences to the new series is pinned in
   `Tymeslot.CalendarGrid.EventEditProviderSplitExceptionsTest`.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
@@ -36,21 +36,10 @@ defmodule Tymeslot.CalendarGrid.EventEditProviderSplitTest do
 
   setup :verify_on_exit!
 
-  defp swap_env(key, module) do
-    previous = Application.get_env(:tymeslot, key)
-    Application.put_env(:tymeslot, key, module)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:tymeslot, key, previous),
-        else: Application.delete_env(:tymeslot, key)
-    end)
-  end
-
   setup do
-    swap_env(:calendar_module, Operations)
-    swap_env(:google_calendar_api_module, GoogleAPI)
-    swap_env(:outlook_calendar_api_module, OutlookAPI)
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
+    with_scoped_config(:tymeslot, :google_calendar_api_module, GoogleAPI)
+    with_scoped_config(:tymeslot, :outlook_calendar_api_module, OutlookAPI)
 
     %{user: insert(:user)}
   end

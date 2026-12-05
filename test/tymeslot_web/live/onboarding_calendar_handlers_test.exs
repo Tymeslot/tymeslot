@@ -1,12 +1,12 @@
 defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :onboarding
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import TymeslotWeb.OnboardingTestHelpers
 
@@ -115,21 +115,11 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
 
   describe "connect_google_calendar" do
     test "redirects externally to the OAuth start URL", %{conn: conn} do
-      original = Application.get_env(:tymeslot, :google_calendar_oauth_helper)
-
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :google_calendar_oauth_helper,
         TymeslotWeb.OnboardingLive.CalendarHandlersTest.GoogleHelperStub
       )
-
-      on_exit(fn ->
-        if original do
-          Application.put_env(:tymeslot, :google_calendar_oauth_helper, original)
-        else
-          Application.delete_env(:tymeslot, :google_calendar_oauth_helper)
-        end
-      end)
 
       {:ok, view, _html, _user} = setup_onboarding(conn)
       view = navigate_to_calendar_step(view)
@@ -140,21 +130,11 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
     end
 
     test "surfaces an error flash when the OAuth helper raises", %{conn: conn} do
-      original = Application.get_env(:tymeslot, :google_calendar_oauth_helper)
-
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :google_calendar_oauth_helper,
         TymeslotWeb.OnboardingLive.CalendarHandlersTest.GoogleHelperRaisesStub
       )
-
-      on_exit(fn ->
-        if original do
-          Application.put_env(:tymeslot, :google_calendar_oauth_helper, original)
-        else
-          Application.delete_env(:tymeslot, :google_calendar_oauth_helper)
-        end
-      end)
 
       {:ok, view, _html, _user} = setup_onboarding(conn)
       view = navigate_to_calendar_step(view)
@@ -165,21 +145,11 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
     end
 
     test "forwards the Google account as login_hint for Google-signup users", %{conn: conn} do
-      original = Application.get_env(:tymeslot, :google_calendar_oauth_helper)
-
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :google_calendar_oauth_helper,
         TymeslotWeb.OnboardingLive.CalendarHandlersTest.GoogleHelperHintStub
       )
-
-      on_exit(fn ->
-        if original do
-          Application.put_env(:tymeslot, :google_calendar_oauth_helper, original)
-        else
-          Application.delete_env(:tymeslot, :google_calendar_oauth_helper)
-        end
-      end)
 
       {:ok, view, _html, _user} =
         setup_onboarding(conn, %{
@@ -196,21 +166,11 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
     end
 
     test "omits login_hint for non-Google users", %{conn: conn} do
-      original = Application.get_env(:tymeslot, :google_calendar_oauth_helper)
-
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :google_calendar_oauth_helper,
         TymeslotWeb.OnboardingLive.CalendarHandlersTest.GoogleHelperHintStub
       )
-
-      on_exit(fn ->
-        if original do
-          Application.put_env(:tymeslot, :google_calendar_oauth_helper, original)
-        else
-          Application.delete_env(:tymeslot, :google_calendar_oauth_helper)
-        end
-      end)
 
       {:ok, view, _html, _user} = setup_onboarding(conn)
       view = navigate_to_calendar_step(view)
@@ -255,21 +215,11 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
   end
 
   defp stub_google_helper do
-    original = Application.get_env(:tymeslot, :google_calendar_oauth_helper)
-
-    Application.put_env(
+    with_scoped_config(
       :tymeslot,
       :google_calendar_oauth_helper,
       TymeslotWeb.OnboardingLive.CalendarHandlersTest.GoogleHelperHintStub
     )
-
-    on_exit(fn ->
-      if original do
-        Application.put_env(:tymeslot, :google_calendar_oauth_helper, original)
-      else
-        Application.delete_env(:tymeslot, :google_calendar_oauth_helper)
-      end
-    end)
   end
 
   describe "continuing from the calendar step" do
@@ -483,19 +433,11 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
 
     test "a paused Google calendar shows as paused, and Google can be connected again",
          %{conn: conn} do
-      original = Application.get_env(:tymeslot, :google_calendar_oauth_helper)
-
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :google_calendar_oauth_helper,
         TymeslotWeb.OnboardingLive.CalendarHandlersTest.GoogleHelperStub
       )
-
-      on_exit(fn ->
-        if original,
-          do: Application.put_env(:tymeslot, :google_calendar_oauth_helper, original),
-          else: Application.delete_env(:tymeslot, :google_calendar_oauth_helper)
-      end)
 
       {view, calendar} =
         mount_with_paused(conn, %{provider: "google", provider_account_email: "host@gmail.com"})

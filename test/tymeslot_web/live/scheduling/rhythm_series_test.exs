@@ -6,12 +6,11 @@ defmodule TymeslotWeb.Live.Scheduling.RhythmSeriesTest do
   Mocked are the boundaries only: the calendar provider and Stripe.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import TymeslotWeb.SeriesBookingHelpers

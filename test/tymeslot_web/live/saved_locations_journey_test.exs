@@ -22,20 +22,21 @@ defmodule TymeslotWeb.SavedLocationsJourneyTest do
   "+ New saved location" in the meeting-type editor (journey 6) is covered by
   `LocationsEditorTest`.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :meeting_types
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AuthTestHelpers
   import Tymeslot.BookingTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.Templates.AppointmentConfirmation
   alias Tymeslot.Infrastructure.AvailabilityCache
@@ -57,11 +58,9 @@ defmodule TymeslotWeb.SavedLocationsJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
-    old_cfg = Application.get_env(:tymeslot, :captcha, [])
-    Application.put_env(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_cfg) end)
+    old_cfg = AppEnv.get_env(:tymeslot, :captcha, [])
+    with_scoped_config(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
 
     TestMocks.setup_all_mocks()
 
@@ -617,10 +616,8 @@ defmodule TymeslotWeb.SavedLocationsJourneyTest do
       assert kept.address_to_arrange == false
 
       RateLimiter.clear_all()
-      RateLimiter.clear_all()
-      AvailabilityCache.clear_all()
-
       AvailabilityCache.invalidate_for_user(ctx.profile.user_id)
+
       next = navigate_to_booking_form(ctx.conn, ctx.profile, nil)
       assert has_element?(next, "[data-testid='location-stated']", @note)
       refute has_element?(next, "[data-testid='location-stated']", "Berlin office")

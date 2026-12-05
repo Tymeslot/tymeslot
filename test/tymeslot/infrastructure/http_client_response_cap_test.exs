@@ -1,8 +1,9 @@
 defmodule Tymeslot.Infrastructure.HTTPClientResponseCapTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  import Tymeslot.ConfigTestHelpers
 
   @moduletag :infrastructure
-  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
@@ -82,9 +83,7 @@ defmodule Tymeslot.Infrastructure.HTTPClientResponseCapTest do
     setup do
       # Bypass the Req test plug so the request travels over a real socket and
       # the body genuinely arrives in separate chunks.
-      previous = Application.get_env(:tymeslot, :req_test_plug)
-      Application.delete_env(:tymeslot, :req_test_plug)
-      on_exit(fn -> Application.put_env(:tymeslot, :req_test_plug, previous) end)
+      without_scoped_config(:tymeslot, :req_test_plug)
 
       test_pid = self()
 

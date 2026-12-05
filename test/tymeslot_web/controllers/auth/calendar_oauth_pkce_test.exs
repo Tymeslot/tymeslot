@@ -6,15 +6,14 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
   replayed connects nothing.
   """
 
-  # async: false: OAuth client configuration is application-wide.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :integrations
   @moduletag :calendar
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Phoenix.Flash
@@ -27,12 +26,13 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
   setup :verify_on_exit!
 
   setup do
-    put_env(:outlook_calendar_oauth_helper, OAuthHelper)
-
-    put_env(:outlook_oauth,
-      client_id: "outlook-client",
-      client_secret: "outlook-secret",
-      state_secret: "outlook-state-secret"
+    with_scoped_config(:tymeslot,
+      outlook_calendar_oauth_helper: OAuthHelper,
+      outlook_oauth: [
+        client_id: "outlook-client",
+        client_secret: "outlook-secret",
+        state_secret: "outlook-state-secret"
+      ]
     )
 
     user = insert(:user)
@@ -79,17 +79,5 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
     assert %{level: :warning} = LogCapture.await_log("OAuth callback for a spent or expired flow")
 
     assert [_one] = Repo.all(CalendarIntegrationSchema)
-  end
-
-  defp put_env(key, value) do
-    prior = Application.fetch_env(:tymeslot, key)
-    Application.put_env(:tymeslot, key, value)
-
-    on_exit(fn ->
-      case prior do
-        {:ok, prior_value} -> Application.put_env(:tymeslot, key, prior_value)
-        :error -> Application.delete_env(:tymeslot, key)
-      end
-    end)
   end
 end

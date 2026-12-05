@@ -9,13 +9,13 @@ defmodule Tymeslot.CalendarGrid.OccurrenceWriteRuleTest do
   of its own. A new rule for the whole series replaces only the master's
   rule, and keeps the dates the series excludes or adds.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI, as: GoogleAPI
@@ -116,14 +116,7 @@ defmodule Tymeslot.CalendarGrid.OccurrenceWriteRuleTest do
   end
 
   defp put_module(key, module) do
-    previous = Application.get_env(:tymeslot, key)
-    Application.put_env(:tymeslot, key, module)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:tymeslot, key, previous),
-        else: Application.delete_env(:tymeslot, key)
-    end)
+    with_scoped_config(:tymeslot, key, module)
   end
 
   defp integration(user, provider, scope) do

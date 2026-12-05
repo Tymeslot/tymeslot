@@ -1,30 +1,17 @@
 defmodule TymeslotWeb.NotFoundTest do
-  # async: false because the tests change global router and admin-UI config.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :plugs
   @moduletag :auth
-  @moduletag sync: :app_env
 
   import Tymeslot.AuthTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   setup do
     # Under a downstream overlay the endpoint routes through that overlay's
     # router; point it at Core's so the admin scope's own plugs are reached.
-    original_router = Application.get_env(:tymeslot, :router)
-    Application.put_env(:tymeslot, :router, TymeslotWeb.Router)
-    Application.put_env(:tymeslot, :enable_admin_ui, false)
-
-    on_exit(fn ->
-      if original_router,
-        do: Application.put_env(:tymeslot, :router, original_router),
-        else: Application.delete_env(:tymeslot, :router)
-
-      Application.put_env(:tymeslot, :enable_admin_ui, true)
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, router: TymeslotWeb.Router, enable_admin_ui: false)
   end
 
   describe "a plug answering 404" do

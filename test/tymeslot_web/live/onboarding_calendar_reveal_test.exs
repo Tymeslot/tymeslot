@@ -8,16 +8,16 @@ defmodule TymeslotWeb.OnboardingLive.CalendarRevealTest do
   week is the real `Availability.week_preview/2` over the host's own hours.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :onboarding
   @moduletag :live
-  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Mox
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import TymeslotWeb.OnboardingTestHelpers
 
@@ -274,14 +274,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarRevealTest do
     end
 
     test "a slow read shows the slow state, then the week once it arrives", %{conn: conn} do
-      original = Application.get_env(:tymeslot, :onboarding_week_slow_after_ms)
-      Application.put_env(:tymeslot, :onboarding_week_slow_after_ms, 0)
-
-      on_exit(fn ->
-        if original,
-          do: Application.put_env(:tymeslot, :onboarding_week_slow_after_ms, original),
-          else: Application.delete_env(:tymeslot, :onboarding_week_slow_after_ms)
-      end)
+      with_scoped_config(:tymeslot, :onboarding_week_slow_after_ms, 0)
 
       %{user: user} = host()
       test_pid = self()

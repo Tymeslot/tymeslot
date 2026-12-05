@@ -1,12 +1,11 @@
 defmodule Tymeslot.Workers.CalendarEventWorkerTimeoutTest do
-  # async: false because the test lowers the global calendar timeout.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
-  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias ExUnit.CaptureLog
@@ -26,17 +25,13 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTimeoutTest do
         Process.sleep(:infinity)
       end)
 
-      Application.put_env(:tymeslot, :calendar_timeout_ms, 50)
+      with_scoped_config(:tymeslot, :calendar_timeout_ms, 50)
 
-      try do
-        assert {:snooze, 300} =
-                 perform_job(CalendarEventWorker, %{
-                   "action" => "create",
-                   "meeting_id" => meeting.id
-                 })
-      after
-        Application.delete_env(:tymeslot, :calendar_timeout_ms)
-      end
+      assert {:snooze, 300} =
+               perform_job(CalendarEventWorker, %{
+                 "action" => "create",
+                 "meeting_id" => meeting.id
+               })
     end
   end
 
@@ -57,19 +52,15 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTimeoutTest do
       # The stub never returns, so the deadline decides however long it is;
       # it only has to outlast loading the meeting and reaching the stub, on
       # a loaded machine too.
-      Application.put_env(:tymeslot, :calendar_timeout_ms, 1_000)
+      with_scoped_config(:tymeslot, :calendar_timeout_ms, 1_000)
 
-      try do
-        assert CalendarEventWorker.attempt_timeout_ms() == 1_000
+      assert CalendarEventWorker.attempt_timeout_ms() == 1_000
 
-        assert {:snooze, _seconds} =
-                 perform_job(CalendarEventWorker, %{
-                   "action" => "create",
-                   "meeting_id" => meeting.id
-                 })
-      after
-        Application.delete_env(:tymeslot, :calendar_timeout_ms)
-      end
+      assert {:snooze, _seconds} =
+               perform_job(CalendarEventWorker, %{
+                 "action" => "create",
+                 "meeting_id" => meeting.id
+               })
 
       assert_received {:calendar_call, call_pid}
       refute Process.alive?(call_pid)

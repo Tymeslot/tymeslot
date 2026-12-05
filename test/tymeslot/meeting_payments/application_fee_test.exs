@@ -1,12 +1,10 @@
 defmodule Tymeslot.MeetingPayments.ApplicationFeeTest do
-  # configured_bp/0 reads the application environment, which is global.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Tymeslot.ConfigTestHelpers
 
   @moduletag :payments
   @moduletag :unit
-  @moduletag sync: :app_env
 
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.ApplicationFee
@@ -60,14 +58,13 @@ defmodule Tymeslot.MeetingPayments.ApplicationFeeTest do
 
   describe "configured_bp/0" do
     test "is the configured fee" do
-      setup_config(:tymeslot, :payment_application_fee_bp, 125)
+      with_scoped_config(:tymeslot, :payment_application_fee_bp, 125)
 
       assert MeetingPayments.application_fee_bp() == 125
     end
 
     test "is 0 when no fee is configured" do
-      setup_config(:tymeslot, :payment_application_fee_bp, nil)
-      Application.delete_env(:tymeslot, :payment_application_fee_bp)
+      without_scoped_config(:tymeslot, :payment_application_fee_bp)
 
       assert MeetingPayments.application_fee_bp() == 0
     end

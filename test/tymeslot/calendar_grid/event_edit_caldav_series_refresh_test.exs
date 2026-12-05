@@ -10,13 +10,13 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVSeriesRefreshTest do
   `Tymeslot.CalendarGrid.EventEditCalDAVWriteTest`, the `:calendar_module`
   seam points back at the runtime module.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
@@ -47,16 +47,7 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVSeriesRefreshTest do
                ) <> "\r\n"
 
   setup do
-    previous_module = Application.get_env(:tymeslot, :calendar_module)
-    Application.put_env(:tymeslot, :calendar_module, Operations)
-
-    on_exit(fn ->
-      if previous_module do
-        Application.put_env(:tymeslot, :calendar_module, previous_module)
-      else
-        Application.delete_env(:tymeslot, :calendar_module)
-      end
-    end)
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
 
     user = insert(:user)
 

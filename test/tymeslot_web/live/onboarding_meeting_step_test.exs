@@ -13,11 +13,12 @@ defmodule TymeslotWeb.OnboardingLive.MeetingStepTest do
 
   @moduletag :onboarding
   @moduletag :live
-  @moduletag sync: :app_env
+  @moduletag sync: :timing
 
   import Mox
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -33,12 +34,10 @@ defmodule TymeslotWeb.OnboardingLive.MeetingStepTest do
 
   setup do
     test_pid = self()
-    AvailabilityCache.clear_all()
 
     # A refresh waits for further changes before it reads the week; out of
     # the way unless a test watches for it (`watch_refreshes/1`).
-    Application.put_env(:tymeslot, :onboarding_week_refresh_after_ms, 60_000)
-    on_exit(fn -> Application.delete_env(:tymeslot, :onboarding_week_refresh_after_ms) end)
+    with_scoped_config(:tymeslot, :onboarding_week_refresh_after_ms, 60_000)
 
     # Every read of the week reaches the calendar once; the test counts them.
     stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _from, _to ->
@@ -81,7 +80,7 @@ defmodule TymeslotWeb.OnboardingLive.MeetingStepTest do
   # coalescing test widens it so a loaded machine cannot let the timer fire
   # between two clicks.
   defp watch_refreshes(view, window_ms \\ 20) do
-    Application.put_env(:tymeslot, :onboarding_week_refresh_after_ms, window_ms)
+    with_scoped_config(:tymeslot, :onboarding_week_refresh_after_ms, window_ms)
     :erlang.trace(view.pid, true, [:receive])
   end
 
@@ -364,7 +363,7 @@ defmodule TymeslotWeb.OnboardingLive.MeetingStepTest do
     watch_refreshes(view)
 
     # Nothing cached and a calendar that now fails: the rebuild has to read it.
-    AvailabilityCache.clear_all()
+    AvailabilityCache.invalidate_for_user(user.id)
 
     stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _from, _to ->
       {:error, :timeout}
