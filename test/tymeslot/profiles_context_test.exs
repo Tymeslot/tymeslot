@@ -190,8 +190,10 @@ defmodule Tymeslot.ProfilesContextTest do
       # list.
       reserved = ReservedPaths.list()
 
+      # Usernames are lowercase, so a regional code (`pt_PT`) is reserved in its
+      # lowercase form.
       for code <- Locales.supported_codes(:booking) do
-        assert code in reserved
+        assert String.downcase(code) in reserved
       end
     end
   end

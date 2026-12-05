@@ -1,0 +1,386 @@
+#  "msgid"s in this file come from POT (.pot) files.
+# #
+# # Do not add, change, or remove "msgid"s manually here as
+# # they're tied to the ones in the corresponding POT file
+# # (with the same domain).
+# #
+# # Use "mix gettext.extract --merge" or "mix gettext.merge"
+# # to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: pt_PT\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "A verification email has been sent to"
+msgstr "Um e-mail de verificação foi enviado para"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Account Security"
+msgstr "Segurança da conta"
+
+#: lib/tymeslot_web/live/account_live.ex
+#, elixir-autogen, elixir-format
+msgid "Account Settings"
+msgstr "Definições da conta"
+
+#: lib/tymeslot_web/live/account_live/forms.ex
+#, elixir-autogen, elixir-format
+msgid "At least 8 characters"
+msgstr "Pelo menos 8 caracteres"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Authentication is managed through %{provider}"
+msgstr "A autenticação é gerida através de %{provider}"
+
+#: lib/tymeslot_web/live/account_live.ex
+#, elixir-autogen, elixir-format
+msgid "Back to Dashboard"
+msgstr "Voltar ao painel"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel email change"
+msgstr "Cancelar alteração de e-mail"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Change Email"
+msgstr "Alterar e-mail"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Change Password"
+msgstr "Alterar palavra-passe"
+
+#: lib/tymeslot_web/live/account_live/forms.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm New Password"
+msgstr "Confirmar nova palavra-passe"
+
+#: lib/tymeslot_web/live/account_live/forms.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm your new password"
+msgstr "Confirme a sua nova palavra-passe"
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#: lib/tymeslot_web/live/account_live/forms.ex
+#, elixir-autogen, elixir-format
+msgid "Current Password"
+msgstr "Palavra-passe atual"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Current email:"
+msgstr "E-mail atual:"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Email Address"
+msgstr "Endereço de e-mail"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Email Change Pending"
+msgstr "Alteração de e-mail pendente"
+
+#: lib/tymeslot_web/live/account_live/handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Email changes are managed through your %{provider} account"
+msgstr "As alterações de e-mail são feitas na sua conta %{provider}"
+
+#: lib/tymeslot_web/live/account_live/forms.ex
+#, elixir-autogen, elixir-format
+msgid "Enter your current password"
+msgstr "Introduza a sua palavra-passe atual"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Last changed: %{last_changed}"
+msgstr "Última alteração: %{last_changed}"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Managed by %{provider}"
+msgstr "Gerido por %{provider}"
+
+#: lib/tymeslot_web/live/account_live/forms.ex
+#, elixir-autogen, elixir-format
+msgid "New Email Address"
+msgstr "Novo endereço de e-mail"
+
+#: lib/tymeslot_web/live/account_live/forms.ex
+#, elixir-autogen, elixir-format
+msgid "New Password"
+msgstr "Nova palavra-passe"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Password"
+msgstr "Palavra-passe"
+
+#: lib/tymeslot_web/live/account_live/handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Password authentication is not available for %{provider} login"
+msgstr "A autenticação por palavra-passe não está disponível para o início de sessão com %{provider}"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Password authentication is not available for social login accounts"
+msgstr "A autenticação por palavra-passe não está disponível para contas de início de sessão social"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Pending change to:"
+msgstr "Alteração pendente para:"
+
+#: lib/tymeslot_web/live/account_live/forms.ex
+#, elixir-autogen, elixir-format
+msgid "Update Email"
+msgstr "Atualizar e-mail"
+
+#: lib/tymeslot_web/live/account_live/forms.ex
+#, elixir-autogen, elixir-format
+msgid "Update Password"
+msgstr "Atualizar palavra-passe"
+
+#: lib/tymeslot_web/live/account_live/forms.ex
+#, elixir-autogen, elixir-format
+msgid "Updating Email"
+msgstr "A atualizar e-mail"
+
+#: lib/tymeslot_web/live/account_live/forms.ex
+#, elixir-autogen, elixir-format
+msgid "Updating Password"
+msgstr "A atualizar palavra-passe"
+
+#: lib/tymeslot_web/live/account_live/handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Your password has been changed. Please sign in again with your new password."
+msgstr "A sua palavra-passe foi alterada. Inicie sessão novamente com a nova palavra-passe."
+
+#: lib/tymeslot_web/live/account_live/forms.ex
+#, elixir-autogen, elixir-format
+msgid "your.new@email.com"
+msgstr "your.new@email.com"
+
+#: lib/tymeslot_web/live/account_live/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Never"
+msgstr "Nunca"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Choose the language for your dashboard. Automatic follows your browser's preference."
+msgstr "Escolha o idioma do seu painel. “Automático” segue a preferência do navegador."
+
+#: lib/tymeslot_web/live/account_live/handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Could not save language preference."
+msgstr "Não foi possível guardar a preferência de idioma."
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Interface language"
+msgstr "Idioma da interface"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Language"
+msgstr "Idioma"
+
+#: lib/tymeslot_web/live/account_live/handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Language preference saved."
+msgstr "Preferência de idioma guardada."
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Automatic"
+msgstr "Automático"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Follow your browser's language setting instead of a fixed choice."
+msgstr "Segue o idioma definido no navegador, em vez de uma escolha fixa."
+
+#: lib/tymeslot/auth/account_deletion/request.ex
+#, elixir-autogen, elixir-format
+msgid "That is not the email address of this account."
+msgstr "Este não é o endereço de e-mail desta conta."
+
+#: lib/tymeslot/auth/account_deletion/request.ex
+#, elixir-autogen, elixir-format
+msgid "Your account could not be scheduled for deletion. Please try again."
+msgstr "Não foi possível agendar a eliminação da sua conta. Tente novamente."
+
+#: lib/tymeslot_web/live/account_live/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Another reason"
+msgstr "Outro motivo"
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Anything else you would like to tell us? (optional)"
+msgstr "Quer dizer-nos mais alguma coisa? (opcional)"
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Calendar events and video links that already exist stay as they are. If a meeting will not take place, contact your guests yourself."
+msgstr "Os eventos de calendário e as ligações de vídeo que já existem mantêm-se como estão. Se uma reunião não se realizar, contacte os seus convidados diretamente."
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Choose a reason"
+msgstr "Escolha um motivo"
+
+#: lib/tymeslot_web/live/account_live/danger_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Delete account"
+msgstr "Eliminar conta"
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Delete account now"
+msgstr "Eliminar conta agora"
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Delete your account"
+msgstr "Eliminar a sua conta"
+
+#: lib/tymeslot_web/live/account_live/danger_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Delete your account and everything in it immediately. This cannot be undone."
+msgstr "Elimine imediatamente a sua conta e tudo o que ela contém. Esta ação não pode ser anulada."
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Deleting..."
+msgstr "A eliminar…"
+
+#: lib/tymeslot_web/live/account_live/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "I no longer need it"
+msgstr "Já não preciso dele"
+
+#: lib/tymeslot_web/live/account_live/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "I switched to another tool"
+msgstr "Mudei para outra ferramenta"
+
+#: lib/tymeslot_web/live/account_live/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "It costs too much"
+msgstr "É demasiado caro"
+
+#: lib/tymeslot_web/live/account_live/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "It is hard to use"
+msgstr "É difícil de usar"
+
+#: lib/tymeslot_web/live/account_live/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "It is missing something I need"
+msgstr "Falta algo de que preciso"
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Schedule deletion"
+msgstr "Agendar eliminação"
+
+#: lib/tymeslot_web/live/account_live/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Something kept going wrong"
+msgstr "Algo corria mal com frequência"
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Type your email address to confirm"
+msgstr "Escreva o seu endereço de e-mail para confirmar"
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Until then it is frozen and your booking page is offline. Sign in before that date to restore it."
+msgstr "Até lá, fica congelada e a sua página de marcação fica offline. Inicie sessão antes dessa data para a restaurar."
+
+#: lib/tymeslot_web/live/account_live/danger_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Upcoming bookings are deleted from Tymeslot and your guests are not notified."
+msgstr "As próximas marcações são eliminadas do Tymeslot e os seus convidados não são avisados."
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Why are you leaving? (optional)"
+msgstr "Porque está a sair? (opcional)"
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your account and everything in it will be deleted immediately. This cannot be undone."
+msgstr "A sua conta e tudo o que ela contém serão eliminados imediatamente. Esta ação não pode ser anulada."
+
+#: lib/tymeslot_web/live/account_live/handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Your account has been deleted."
+msgstr "A sua conta foi eliminada."
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your account will be deleted on %{on_date}."
+msgstr "A sua conta será eliminada em %{on_date}."
+
+#: lib/tymeslot_web/live/account_live/handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Your account will be deleted on %{on_date}. Sign in before then if you change your mind."
+msgstr "A sua conta será eliminada em %{on_date}. Inicie sessão antes dessa data se mudar de ideias."
+
+#: lib/tymeslot_web/live/account_live/delete_account_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your upcoming bookings will be deleted from Tymeslot. Your guests will not be notified."
+msgstr "As suas próximas marcações serão eliminadas do Tymeslot. Os seus convidados não serão avisados."
+
+#: lib/tymeslot_web/live/account_live/danger_zone.ex
+#, elixir-autogen, elixir-format
+msgid "If you delete your account, it is frozen for %{count} day, then deleted. Sign in during that time to restore it."
+msgid_plural "If you delete your account, it is frozen for %{count} days, then deleted. Sign in during that time to restore it."
+msgstr[0] "Se eliminar a sua conta, fica congelada durante %{count} dia e depois é eliminada. Inicie sessão durante esse período para a restaurar."
+msgstr[1] "Se eliminar a sua conta, fica congelada durante %{count} dias e depois é eliminada. Inicie sessão durante esse período para a restaurar."
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Sent %{count} day ago"
+msgid_plural "Sent %{count} days ago"
+msgstr[0] "Enviado há %{count} dia"
+msgstr[1] "Enviado há %{count} dias"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Sent %{count} hour ago"
+msgid_plural "Sent %{count} hours ago"
+msgstr[0] "Enviado há %{count} hora"
+msgstr[1] "Enviado há %{count} horas"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Sent %{count} minute ago"
+msgid_plural "Sent %{count} minutes ago"
+msgstr[0] "Enviado há %{count} minuto"
+msgstr[1] "Enviado há %{count} minutos"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Sent just now"
+msgstr "Enviado agora mesmo"
+
+#: lib/tymeslot/auth/account_deletion/request.ex
+#, elixir-autogen, elixir-format
+msgid "You are the only admin who can sign in, so this account cannot be deleted yet. Make another account an admin first, or ask the server operator to delete it from the release shell."
+msgstr "É o único administrador que consegue iniciar sessão, por isso esta conta ainda não pode ser eliminada. Torne primeiro outra conta administradora, ou peça ao operador do servidor que a elimine a partir da shell de release."

@@ -36,7 +36,7 @@ defmodule Tymeslot.ContentTranslations.LanguagesTest do
 
     test "a demo persona (a plain map) offers every interface language in the fallback language" do
       # The switcher's order: by name, diacritics ignored ("Čeština" first).
-      assert Languages.offered(%{username: "demo"}) == ~w(cs de en es fr it pl pt uk)
+      assert Languages.offered(%{username: "demo"}) == ~w(cs de en es fr it pl pt pt_PT uk)
 
       assert Languages.original(%{username: "demo"}) == Locales.booking_default_locale()
     end
@@ -123,7 +123,7 @@ defmodule Tymeslot.ContentTranslations.LanguagesTest do
       all =
         profile(content_locale: "en", translation_locales: ["en", "de"], offer_all_locales: true)
 
-      assert Languages.translatable(all) == ~w(cs de es fr it pl pt uk)
+      assert Languages.translatable(all) == ~w(cs de es fr it pl pt pt_PT uk)
 
       own =
         profile(content_locale: "en", translation_locales: ["en", "de"], offer_all_locales: false)
@@ -188,7 +188,7 @@ defmodule Tymeslot.ContentTranslations.LanguagesTest do
         profile(content_locale: "en", translation_locales: ["nl"], offer_all_locales: true)
 
       # Nederlands takes its place by name, between Italiano and Polski.
-      assert Languages.offered(profile) == ~w(cs de en es fr it nl pl pt uk)
+      assert Languages.offered(profile) == ~w(cs de en es fr it nl pl pt pt_PT uk)
       assert "nl" in Languages.translatable(profile)
       assert Languages.offers?(profile, "nl")
       assert Languages.visitor_locale(profile, picked: "nl") == "nl"

@@ -103,6 +103,12 @@ defmodule TymeslotWeb.Helpers.LocaleCompletenessTest do
             assert result =~ ".", "Portuguese should use period as thousand separator"
             assert result =~ ",", "Portuguese should use comma as decimal separator"
 
+          "pt_PT" ->
+            assert result =~ @nbsp,
+                   "European Portuguese should use a non-breaking space as thousand separator"
+
+            assert result =~ ",", "European Portuguese should use comma as decimal separator"
+
           "es" ->
             assert result =~ @nbsp,
                    "Spanish should use a non-breaking space as thousand separator"

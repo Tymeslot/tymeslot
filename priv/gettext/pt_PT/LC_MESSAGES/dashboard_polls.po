@@ -1,0 +1,1033 @@
+#  "msgid"s in this file come from POT (.pot) files.
+# #
+# # Do not add, change, or remove "msgid"s manually here as
+# # they're tied to the ones in the corresponding POT file
+# # (with the same domain).
+# #
+# # Use "mix gettext.extract --merge" or "mix gettext.merge"
+# # to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: pt_PT\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} participant"
+msgid_plural "%{count} participants"
+msgstr[0] "%{count} participante"
+msgstr[1] "%{count} participantes"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} time option"
+msgid_plural "%{count} time options"
+msgstr[0] "%{count} opção de hora"
+msgstr[1] "%{count} opções de hora"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} vote"
+msgid_plural "%{count} votes"
+msgstr[0] "%{count} voto"
+msgstr[1] "%{count} votos"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#, elixir-autogen, elixir-format
+msgid "Add any context for your guests"
+msgstr "Acrescente algum contexto para os convidados"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Add at least one candidate time"
+msgstr "Adicione pelo menos uma hora candidata"
+
+#: lib/tymeslot_web/live/dashboard/polls/candidate_times_field.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Add time"
+msgstr "Adicionar hora"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Calendar conflict"
+msgstr "Conflito de calendário"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_form_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: lib/tymeslot_web/live/dashboard/polls/cancel_poll_modal.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel poll"
+msgstr "Cancelar sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "Cancelled"
+msgstr "Cancelada"
+
+#: lib/tymeslot_web/live/dashboard/polls/candidate_times_field.ex
+#, elixir-autogen, elixir-format
+msgid "Candidate time %{n}"
+msgstr "Hora candidata %{n}"
+
+#: lib/tymeslot_web/live/dashboard/polls/candidate_times_field.ex
+#, elixir-autogen, elixir-format
+msgid "Candidate times"
+msgstr "Horas candidatas"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Checking your calendar for conflicts…"
+msgstr "A verificar conflitos no seu calendário…"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Close results"
+msgstr "Fechar resultados"
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm this time"
+msgstr "Confirmar esta hora"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "Confirmed"
+msgstr "Confirmada"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_share_link.ex
+#, elixir-autogen, elixir-format
+msgid "Copy poll link to clipboard"
+msgstr "Copiar a ligação da sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/polls_component.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't cancel this poll. Please try again."
+msgstr "Não foi possível cancelar esta sondagem. Tente novamente."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't confirm this time. Please try again."
+msgstr "Não foi possível confirmar esta hora. Tente novamente."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "Create a poll to propose a few times and let your guests vote."
+msgstr "Crie uma sondagem para propor algumas horas e deixar os convidados votar."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Create poll"
+msgstr "Criar sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#, elixir-autogen, elixir-format
+msgid "Description (optional)"
+msgstr "Descrição (opcional)"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_duration.ex
+#, elixir-autogen, elixir-format
+msgid "Duration (minutes)"
+msgstr "Duração (minutos)"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_duration.ex
+#, elixir-autogen, elixir-format
+msgid "Duration: %{minutes} min (from meeting type)"
+msgstr "Duração: %{minutes} min (do tipo de reunião)"
+
+#: lib/tymeslot_web/live/dashboard/polls/polls_component.ex
+#, elixir-autogen, elixir-format
+msgid "Find a time that works for everyone. Propose a few slots and let your guests vote."
+msgstr "Encontre uma hora que sirva a todos. Proponha algumas opções e deixe os convidados votar."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "If need be"
+msgstr "Se necessário"
+
+#: lib/tymeslot_web/live/dashboard/polls/polls_component.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting confirmed. Your guests have been notified."
+msgstr "Reunião confirmada. Os convidados foram avisados."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting type (optional)"
+msgstr "Tipo de reunião (opcional)"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "New poll"
+msgstr "Nova sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "No"
+msgstr "Não"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "No answer"
+msgstr "Sem resposta"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#, elixir-autogen, elixir-format
+msgid "No meeting type"
+msgstr "Sem tipo de reunião"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "No polls yet"
+msgstr "Ainda não há sondagens"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "Open"
+msgstr "Aberta"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Paid meeting types can't be used for polls"
+msgstr "Os tipos de reunião pagos não podem ser utilizados em sondagens"
+
+#: lib/tymeslot_web/live/dashboard/polls/polls_component.ex
+#, elixir-autogen, elixir-format
+msgid "Poll cancelled"
+msgstr "Sondagem cancelada"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "Poll created"
+msgstr "Sondagem criada"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_share_link.ex
+#, elixir-autogen, elixir-format
+msgid "Poll link copied to clipboard!"
+msgstr "Ligação da sondagem copiada!"
+
+#: lib/tymeslot_web/live/dashboard/polls/polls_component.ex
+#, elixir-autogen, elixir-format
+msgid "Polls"
+msgstr "Sondagens"
+
+#: lib/tymeslot_web/live/dashboard/polls/candidate_times_field.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Remove time"
+msgstr "Remover hora"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form_errors.ex
+#, elixir-autogen, elixir-format
+msgid "That meeting type is unavailable"
+msgstr "Esse tipo de reunião está indisponível"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "This poll is confirmed. The winning time is highlighted below."
+msgstr "Esta sondagem está confirmada. A hora vencedora está destacada abaixo."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#: lib/tymeslot_web/live/dashboard/polls/polls_component.ex
+#, elixir-autogen, elixir-format
+msgid "This poll is no longer open."
+msgstr "Esta sondagem já não está aberta."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "This poll was cancelled. Voting is closed."
+msgstr "Esta sondagem foi cancelada. A votação está encerrada."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "This time clashes with an event on your calendar"
+msgstr "Esta hora entra em conflito com um evento do seu calendário"
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "This time is no longer free"
+msgstr "Esta hora já não está livre"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Times must be in the future"
+msgstr "As horas têm de ser no futuro"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Times shown in %{timezone}"
+msgstr "Horários mostrados em %{timezone}"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_timezone.ex
+#, elixir-autogen, elixir-format
+msgid "Timezone"
+msgstr "Fuso horário"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#, elixir-autogen, elixir-format
+msgid "Title"
+msgstr "Título"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Up to %{max} times"
+msgstr "Até %{max} horas"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "View meeting"
+msgstr "Ver reunião"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "View results"
+msgstr "Ver resultados"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#, elixir-autogen, elixir-format
+msgid "Voting deadline (optional)"
+msgstr "Prazo de votação (opcional)"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Voting is open. Confirm a time once your guests have voted."
+msgstr "A votação está aberta. Confirme uma hora depois de os convidados votarem."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Winner"
+msgstr "Vencedor"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Yes"
+msgstr "Sim"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#, elixir-autogen, elixir-format
+msgid "e.g., Team sync"
+msgstr "ex.: Ponto de situação da equipa"
+
+#: lib/tymeslot_web/live/dashboard/polls/cancel_poll_modal.ex
+#: lib/tymeslot_web/live/dashboard/polls/delete_poll_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Keep poll"
+msgstr "Manter sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/cancel_poll_modal.ex
+#, elixir-autogen, elixir-format
+msgid "“%{title}” will stop accepting responses and everyone holding the voting link will see it as cancelled. This cannot be undone."
+msgstr "“%{title}” deixa de aceitar respostas e todas as pessoas com a ligação de votação verão a sondagem como cancelada. Esta ação não pode ser anulada."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} guest has voted so far."
+msgid_plural "%{count} guests have voted so far."
+msgstr[0] "%{count} convidado votou até agora."
+msgstr[1] "%{count} convidados votaram até agora."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Most votes"
+msgstr "Mais votos"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "No responses yet."
+msgstr "Ainda não há respostas."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Who voted"
+msgstr "Quem votou"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Hide who voted"
+msgstr "Ocultar quem votou"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't save this poll. Please try again."
+msgstr "Não foi possível guardar esta sondagem. Tente novamente."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Poll updated"
+msgstr "Sondagem atualizada"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Save changes"
+msgstr "Guardar alterações"
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "This time falls within your time off, so it can't be confirmed while that stays in place."
+msgstr "Esta hora cai dentro da sua ausência, por isso não pode ser confirmada enquanto esta se mantiver."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "This time falls within your time off. Change or remove the time off to confirm it."
+msgstr "Esta hora cai dentro da sua ausência. Altere ou remova a ausência para a confirmar."
+
+#: lib/tymeslot_web/live/dashboard/polls/cancel_poll_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel this poll"
+msgstr "Cancelar esta sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} more person asked for a voting link but hasn't voted with it yet."
+msgid_plural "%{count} more people asked for a voting link but haven't voted with it yet."
+msgstr[0] "Mais %{count} pessoa pediu uma ligação de votação, mas ainda não votou com ela."
+msgstr[1] "Mais %{count} pessoas pediram uma ligação de votação, mas ainda não votaram com ela."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#, elixir-autogen, elixir-format
+msgid "At most one email every 15 minutes, naming who voted, with the current standings."
+msgstr "No máximo um e-mail a cada 15 minutos, com quem votou e a classificação atual."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#, elixir-autogen, elixir-format
+msgid "Email me about new votes"
+msgstr "Avisar por e-mail sobre novos votos"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} address was already on the poll."
+msgid_plural "%{count} addresses were already on the poll."
+msgstr[0] "%{count} endereço já constava da sondagem."
+msgstr[1] "%{count} endereços já constavam da sondagem."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "A poll can have up to %{max} participants."
+msgstr "Uma sondagem pode ter até %{max} participantes."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't send the invitations. Please try again."
+msgstr "Não foi possível enviar os convites. Tente novamente."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "Enter at least one email address."
+msgstr "Introduza pelo menos um endereço de e-mail."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "Invitation sent to %{count} person."
+msgid_plural "Invitations sent to %{count} people."
+msgstr[0] "Convite enviado a %{count} pessoa."
+msgstr[1] "Convites enviados a %{count} pessoas."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "Invite by email (optional)"
+msgstr "Convidar por e-mail (opcional)"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "Not valid email addresses: %{entries}"
+msgstr "Endereços de e-mail inválidos: %{entries}"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "One address per line or separated by commas. Each person gets an email with their own voting link."
+msgstr "Um endereço por linha ou separados por vírgulas. Cada pessoa recebe um e-mail com a sua própria ligação de votação."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "Send invitations"
+msgstr "Enviar convites"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for: %{names}"
+msgstr "A aguardar: %{names}"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "ada@example.com, Grace Hopper <grace@example.com>"
+msgstr "ada@example.com, Grace Hopper <grace@example.com>"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Add times"
+msgstr "Adicionar horas"
+
+#: lib/tymeslot_web/live/dashboard/polls/polls_component.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't delete this poll. Please try again."
+msgstr "Não foi possível eliminar esta sondagem. Tente novamente."
+
+#: lib/tymeslot_web/live/dashboard/polls/delete_poll_modal.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Delete poll"
+msgstr "Eliminar sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/delete_poll_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Delete this poll"
+msgstr "Eliminar esta sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Edit poll"
+msgstr "Editar sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/cancel_poll_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Everyone on the poll is told by email that it will not go ahead."
+msgstr "Todas as pessoas na sondagem são informadas por e-mail de que a reunião não se vai realizar."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Existing times stay as they are. Everyone who has voted is emailed about the new ones."
+msgstr "As horas existentes mantêm-se. Quem já votou recebe um e-mail sobre as novas."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Move it, clear it, or set it again after it has passed to reopen voting. Times in %{timezone}."
+msgstr "Altere-o, apague-o ou defina-o novamente depois de ultrapassado para reabrir a votação. Horas em %{timezone}."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "New time"
+msgstr "Nova hora"
+
+#: lib/tymeslot_web/live/dashboard/polls/polls_component.ex
+#, elixir-autogen, elixir-format
+msgid "Poll deleted"
+msgstr "Sondagem eliminada"
+
+#: lib/tymeslot_web/live/dashboard/polls/remove_participant_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Remove %{name} and their responses from this poll? They are not told."
+msgstr "Remover %{name} e as respetivas respostas desta sondagem? A pessoa não é avisada."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#: lib/tymeslot_web/live/dashboard/polls/remove_participant_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Remove from the poll"
+msgstr "Remover da sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form_errors.ex
+#, elixir-autogen, elixir-format
+msgid "The deadline must be in the future"
+msgstr "O prazo tem de ser no futuro"
+
+#: lib/tymeslot_web/live/dashboard/polls/delete_poll_modal.ex
+#, elixir-autogen, elixir-format
+msgid "The meeting it scheduled stays in your calendar."
+msgstr "A reunião marcada por ela continua no seu calendário."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "The poll already has this time"
+msgstr "A sondagem já tem esta hora"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "invited"
+msgstr "convite enviado"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "not voted yet"
+msgstr "ainda não votou"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "voted"
+msgstr "votou"
+
+#: lib/tymeslot_web/live/dashboard/polls/delete_poll_modal.ex
+#, elixir-autogen, elixir-format
+msgid "“%{title}” will be removed with its times and everyone's responses. This cannot be undone."
+msgstr "“%{title}” será eliminada com as respetivas horas e as respostas de todos. Esta ação não pode ser anulada."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person who asked for a voting link but hasn't voted with it yet will be removed."
+msgid_plural "%{count} people who asked for a voting link but haven't voted with it yet will be removed."
+msgstr[0] "%{count} pessoa que pediu uma ligação de votação, mas ainda não votou com ela, será removida."
+msgstr[1] "%{count} pessoas que pediram uma ligação de votação, mas ainda não votaram com ela, serão removidas."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_access.ex
+#, elixir-autogen, elixir-format
+msgid "Anyone with the link"
+msgstr "Qualquer pessoa com a ligação"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_access.ex
+#, elixir-autogen, elixir-format
+msgid "Anyone you share the poll's link with can ask for a personal voting link by email."
+msgstr "Qualquer pessoa com quem partilhe a ligação da sondagem pode pedir por e-mail uma ligação de votação pessoal."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_access.ex
+#, elixir-autogen, elixir-format
+msgid "Nobody can vote until you invite someone. You can also invite people after creating the poll."
+msgstr "Ninguém pode votar até convidar alguém. Também pode convidar pessoas depois de criar a sondagem."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_access.ex
+#, elixir-autogen, elixir-format
+msgid "Only invited people"
+msgstr "Apenas convidados"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_access.ex
+#, elixir-autogen, elixir-format
+msgid "Only people I invite"
+msgstr "Apenas as pessoas que eu convidar"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_access.ex
+#, elixir-autogen, elixir-format
+msgid "Only the people you invite by email can vote. Anyone else who opens the link is told the poll is by invitation."
+msgstr "Só as pessoas que convidar por e-mail podem votar. Quem abrir a ligação será informado de que a sondagem é apenas por convite."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_access.ex
+#, elixir-autogen, elixir-format
+msgid "Who can vote"
+msgstr "Quem pode votar"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} address has had too many emails recently and was not invited."
+msgid_plural "%{count} addresses have had too many emails recently and were not invited."
+msgstr[0] "%{count} endereço recebeu demasiados e-mails recentemente e não foi convidado."
+msgstr[1] "%{count} endereços receberam demasiados e-mails recentemente e não foram convidados."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "Poll created. %{count} address has had too many emails recently and was not invited."
+msgid_plural "Poll created. %{count} addresses have had too many emails recently and were not invited."
+msgstr[0] "Sondagem criada. %{count} endereço recebeu demasiados e-mails recentemente e não foi convidado."
+msgstr[1] "Sondagem criada. %{count} endereços receberam demasiados e-mails recentemente e não foram convidados."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "You can invite up to %{count} more person right now."
+msgid_plural "You can invite up to %{count} more people right now."
+msgstr[0] "Neste momento, ainda pode convidar até %{count} pessoa."
+msgstr[1] "Neste momento, ainda pode convidar até %{count} pessoas."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "You can't invite anyone else right now. Please try again later."
+msgstr "Neste momento, não pode convidar mais ninguém. Tente novamente mais tarde."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} (unavailable for new polls)"
+msgstr "%{name} (indisponível para novas sondagens)"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} is switched off or takes payment, so new polls can't use it. This poll keeps it until you choose another."
+msgstr "%{name} está desativado ou é pago, por isso as novas sondagens não o podem utilizar. Esta sondagem mantém-no até escolher outro."
+
+#: lib/tymeslot_web/live/dashboard/polls/remove_participant_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Keep"
+msgstr "Manter"
+
+#: lib/tymeslot_web/live/dashboard/polls/remove_participant_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Remove"
+msgstr "Remover"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "They are no longer on this poll."
+msgstr "Essa pessoa já não está nesta sondagem."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_reminders.ex
+#, elixir-autogen, elixir-format
+msgid "Reminders go to invited people who haven't voted yet. A poll without a deadline sends none."
+msgstr "Os lembretes são enviados às pessoas convidadas que ainda não votaram. Uma sondagem sem prazo não envia nenhum."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} has had too many emails recently. Please try again later."
+msgstr "%{name} recebeu demasiados e-mails recentemente. Tente novamente mais tarde."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} was sent their link a few minutes ago. Please wait a little before sending it again."
+msgstr "A ligação foi enviada a %{name} há poucos minutos. Aguarde um pouco antes de a enviar novamente."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "Resend invitation"
+msgstr "Reenviar convite"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "Resend voting link"
+msgstr "Reenviar ligação de votação"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "Sent %{name} their link again."
+msgstr "Ligação reenviada a %{name}."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "Voting on this poll has closed. Move the deadline to send links again."
+msgstr "A votação desta sondagem foi encerrada. Altere o prazo para voltar a enviar ligações."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "You have sent too many invitations recently. Please try again later."
+msgstr "Enviou demasiados convites recentemente. Tente novamente mais tarde."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "Remove %{name} from the poll"
+msgstr "Remover %{name} da sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "Resend invitation to %{name}"
+msgstr "Reenviar convite a %{name}"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "Resend voting link to %{name}"
+msgstr "Reenviar ligação de votação a %{name}"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "These names can't be used: %{names}"
+msgstr "Estes nomes não podem ser utilizados: %{names}"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "Voting has closed. Move the deadline in Edit poll to invite people."
+msgstr "A votação foi encerrada. Altere o prazo em Editar sondagem para convidar pessoas."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "Set a username in your profile first: the links in the emails are built from it."
+msgstr "Defina primeiro um nome de utilizador no seu perfil: as ligações dos e-mails são criadas a partir dele."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "Voting closed"
+msgstr "Votação encerrada"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Voting closed %{on_deadline}"
+msgstr "Votação encerrada em %{on_deadline}"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Voting closes %{on_deadline}"
+msgstr "A votação termina em %{on_deadline}"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
+#, elixir-autogen, elixir-format
+msgid "Voting has closed. Confirm a time, or move the deadline in Edit poll to let people keep voting."
+msgstr "A votação foi encerrada. Confirme uma hora ou adie o prazo em Editar sondagem para que as pessoas possam continuar a votar."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm this time?"
+msgstr "Confirmar esta hora?"
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Everyone on the poll will be emailed the meeting."
+msgstr "Todas as pessoas na sondagem receberão a reunião por e-mail."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Not yet"
+msgstr "Ainda não"
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "“%{title}” will be confirmed for %{time} (%{timezone}) and voting will close."
+msgstr "“%{title}” será confirmada para %{time} (%{timezone}) e a votação será encerrada."
+
+#: lib/tymeslot_web/live/dashboard/polls/cancel_poll_modal.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} guest has already voted. Their responses stay visible to you here, but no time will be confirmed."
+msgid_plural "%{count} guests have already voted. Their responses stay visible to you here, but no time will be confirmed."
+msgstr[0] "%{count} convidado já votou. As respostas continuam visíveis para si aqui, mas nenhuma hora será confirmada."
+msgstr[1] "%{count} convidados já votaram. As respostas continuam visíveis para si aqui, mas nenhuma hora será confirmada."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
+#, elixir-autogen, elixir-format
+msgid "Removed %{name} from the poll."
+msgstr "Removido da sondagem: %{name}."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Nobody but you has joined this poll yet, so there is nobody to invite."
+msgstr "Ninguém além de si aderiu a esta sondagem, por isso não há ninguém para convidar."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "This time has already begun."
+msgstr "Esta hora já começou."
+
+#: lib/tymeslot_web/live/dashboard/polls/candidate_times_field.ex
+#, elixir-autogen, elixir-format
+msgid "%{used} of %{count} time"
+msgid_plural "%{used} of %{count} times"
+msgstr[0] "%{used} de %{count} hora"
+msgstr[1] "%{used} de %{count} horas"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "Connect a calendar"
+msgstr "Ligar um calendário"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_invite.ex
+#, elixir-autogen, elixir-format
+msgid "Connect a calendar first: guests vote on a page that opens once you have."
+msgstr "Ligue primeiro um calendário: os convidados votam numa página que só abre depois disso."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "Connect a calendar to start a poll"
+msgstr "Ligue um calendário para criar uma sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "Guests vote on a page that opens once your calendar is connected, so Tymeslot can flag the times you're busy and book the winner without double-booking you."
+msgstr "Os convidados votam numa página que só abre depois de o seu calendário estar ligado. Assim, o Tymeslot pode assinalar as horas em que está ocupado e marcar a hora vencedora sem marcações duplicadas."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "This time clashes with an event on your calendar. Confirming books it anyway."
+msgstr "Esta hora entra em conflito com um evento do seu calendário. Se confirmar, será marcada na mesma."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Voting has closed. Move the deadline to add times."
+msgstr "A votação foi encerrada. Altere o prazo para adicionar horas."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_duration.ex
+#, elixir-autogen, elixir-format
+msgid "Duration"
+msgstr "Duração"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} to invite"
+msgid_plural "%{count} to invite"
+msgstr[0] "%{count} pessoa para convidar"
+msgstr[1] "%{count} pessoas para convidar"
+
+#: lib/tymeslot_web/live/dashboard/polls/delete_poll_modal.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_form_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Delete draft"
+msgstr "Eliminar rascunho"
+
+#: lib/tymeslot_web/live/dashboard/polls/delete_poll_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Delete this draft"
+msgstr "Eliminar este rascunho"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "Draft"
+msgstr "Rascunho"
+
+#: lib/tymeslot_web/live/dashboard/polls/polls_component.ex
+#, elixir-autogen, elixir-format
+msgid "Draft deleted"
+msgstr "Rascunho eliminado"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#, elixir-autogen, elixir-format
+msgid "Draft saved. Nobody can see it or has been invited until you publish it."
+msgstr "Rascunho guardado. Ninguém o pode ver nem foi convidado até o publicar."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_list.ex
+#, elixir-autogen, elixir-format
+msgid "Edit draft"
+msgstr "Editar rascunho"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Publish poll"
+msgstr "Publicar sondagem"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Save draft"
+msgstr "Guardar rascunho"
+
+#: lib/tymeslot_web/live/dashboard/polls/delete_poll_modal.ex
+#, elixir-autogen, elixir-format
+msgid "The draft “%{title}” will be removed. Nobody was invited to it, so nobody is told. This cannot be undone."
+msgstr "O rascunho “%{title}” será eliminado. Ninguém foi convidado, por isso ninguém será avisado. Esta ação não pode ser anulada."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#: lib/tymeslot_web/live/dashboard/polls/selected_poll.ex
+#, elixir-autogen, elixir-format
+msgid "This draft has already been published or deleted."
+msgstr "Este rascunho já foi publicado ou eliminado."
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "This time clashes with an event in your calendar."
+msgstr "Esta hora entra em conflito com um evento do seu calendário."
+
+#: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} at %{time}"
+msgstr "%{day} às %{time}"
+
+#: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
+#, elixir-autogen, elixir-format
+msgid "Busy"
+msgstr "Ocupado"
+
+#: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
+#, elixir-autogen, elixir-format
+msgid "Candidate time"
+msgstr "Hora candidata"
+
+#: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
+#, elixir-autogen, elixir-format
+msgid "Checking your calendar…"
+msgstr "A verificar o seu calendário…"
+
+#: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
+#, elixir-autogen, elixir-format
+msgid "Click a time to add it as a candidate, or click a candidate to remove it."
+msgstr "Clique numa hora para a adicionar como candidata, ou numa candidata para a remover."
+
+#: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
+#, elixir-autogen, elixir-format
+msgid "Free"
+msgstr "Livre"
+
+#: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
+#, elixir-autogen, elixir-format
+msgid "Next week"
+msgstr "Semana seguinte"
+
+#: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
+#, elixir-autogen, elixir-format
+msgid "Outside working hours"
+msgstr "Fora do horário de trabalho"
+
+#: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
+#, elixir-autogen, elixir-format
+msgid "Previous week"
+msgstr "Semana anterior"
+
+#: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
+#, elixir-autogen, elixir-format
+msgid "Voting closes %{when}"
+msgstr "A votação termina %{when}"
+
+#: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
+#, elixir-autogen, elixir-format
+msgid "Your week"
+msgstr "A sua semana"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
+#, elixir-autogen, elixir-format
+msgid "An address, a room or a meeting point"
+msgstr "Um endereço, uma sala ou um ponto de encontro"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
+#, elixir-autogen, elixir-format
+msgid "Custom location"
+msgstr "Local personalizado"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
+#, elixir-autogen, elixir-format
+msgid "Custom location…"
+msgstr "Local personalizado…"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
+#, elixir-autogen, elixir-format
+msgid "From the meeting type: %{place}"
+msgstr "Do tipo de reunião: %{place}"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
+#, elixir-autogen, elixir-format
+msgid "From the meeting type: video call"
+msgstr "Do tipo de reunião: videochamada"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Its calendar is used for the meeting when you confirm a time, and its location while the poll has none of its own. The poll's times and title stay as they are."
+msgstr "O respetivo calendário é utilizado para a reunião quando confirma uma hora, e o respetivo local enquanto a sondagem não tiver um próprio. As horas e o título da sondagem mantêm-se."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
+#, elixir-autogen, elixir-format
+msgid "Location (optional)"
+msgstr "Local (opcional)"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
+#, elixir-autogen, elixir-format
+msgid "No location"
+msgstr "Sem local"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
+#, elixir-autogen, elixir-format
+msgid "Saved locations"
+msgstr "Locais guardados"
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
+#, elixir-autogen, elixir-format
+msgid "Shown on the voting page and in the invitations. A video call gets its room when you confirm a time."
+msgstr "Aparece na página de votação e nos convites. Uma videochamada recebe a sala quando confirma uma hora."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
+#, elixir-autogen, elixir-format
+msgid "This location or video provider is no longer available. Please choose another."
+msgstr "Esse local ou fornecedor de vídeo já não está disponível. Escolha outro."
+
+#: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
+#, elixir-autogen, elixir-format
+msgid "Video call"
+msgstr "Videochamada"
+
+#: lib/tymeslot_web/live/dashboard/polls/leave_poll_editor_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Keep editing"
+msgstr "Continuar a editar"
+
+#: lib/tymeslot_web/live/dashboard/polls/leave_poll_editor_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Leave without saving"
+msgstr "Sair sem guardar"
+
+#: lib/tymeslot_web/live/dashboard/polls/leave_poll_editor_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Leave without saving?"
+msgstr "Sair sem guardar?"
+
+#: lib/tymeslot_web/live/dashboard/polls/leave_poll_editor_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your changes to this poll are not saved yet. Leaving now discards them."
+msgstr "As suas alterações a esta sondagem ainda não foram guardadas. Se sair agora, serão descartadas."

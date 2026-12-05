@@ -48,7 +48,7 @@ defmodule TymeslotWeb.AdminLiveLocaleDefaultsTest do
       assert html =~ "Booking page fallback language"
 
       # Each surface offers its own tier, plus the instance-default option.
-      buttons = Regex.scan(~r/phx-value-locale="[a-z]*"/, html)
+      buttons = Regex.scan(~r/phx-value-locale="[a-zA-Z_]*"/, html)
 
       assert length(buttons) ==
                length(Locales.supported_codes(:admin)) + 1 +

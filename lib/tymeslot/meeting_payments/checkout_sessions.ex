@@ -596,6 +596,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   # The catalogue is registered as "pt" but written in Brazilian Portuguese
   # (see priv/gettext/GLOSSARY.pt.md §8), so the checkout follows the text.
   def stripe_locale("pt"), do: "pt-BR"
+  # Stripe's plain "pt" is Portuguese as written in Portugal.
+  def stripe_locale("pt_PT"), do: "pt"
   # Stripe also offers "es-419", but the catalogue is written as neutral Spanish
   # for Spain and Latin America alike (priv/gettext/GLOSSARY.es.md §7, §8).
   def stripe_locale("es"), do: "es"

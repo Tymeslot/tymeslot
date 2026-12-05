@@ -1,0 +1,499 @@
+#  "msgid"s in this file come from POT (.pot) files.
+# #
+# # Do not add, change, or remove "msgid"s manually here as
+# # they're tied to the ones in the corresponding POT file
+# # (with the same domain).
+# #
+# # Use "mix gettext.extract --merge" or "mix gettext.merge"
+# # to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: pt_PT\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Add Allowed Domain"
+msgstr "Adicionar domínio permitido"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Add Domain"
+msgstr "Adicionar domínio"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Add domains"
+msgstr "Adicionar domínios"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Add your booking page to any website. Choose the option that works best for you."
+msgstr "Coloque a sua página de marcação em qualquer site. Escolha a opção que funciona melhor para si."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Already whitelisted: %{domains}"
+msgstr "Já permitidos: %{domains}"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Book a Meeting →"
+msgstr "Marcar uma reunião →"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Code copied to clipboard!"
+msgstr "Código copiado!"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Container max-width. Modal popup defaults to 1000px."
+msgstr "Largura máxima do contentor. O modal usa 1000px por predefinição."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Control which websites can embed your booking page"
+msgstr "Controle quais os sites que podem incorporar a sua página de marcação"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Copy"
+msgstr "Copiar"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Current Status:"
+msgstr "Estado atual:"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Customise"
+msgstr "Personalizar"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Direct Link"
+msgstr "Ligação direta"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Disable All Embedding"
+msgstr "Desativar toda a incorporação"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Disabled:"
+msgstr "Desativado:"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Domain removed successfully"
+msgstr "Domínio removido"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Easiest"
+msgstr "Mais fácil"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Embed Options"
+msgstr "Opções de incorporação"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Embed directly into your webpage"
+msgstr "Incorpore diretamente na sua página"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Embedding is blocked everywhere (default)"
+msgstr "A incorporação está bloqueada em todo o lado (predefinição)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Embedding is now disabled"
+msgstr "A incorporação foi desativada"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Failed to save: %{errors}"
+msgstr "Não foi possível guardar: %{errors}"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Fixed button in corner of page"
+msgstr "Botão fixo no canto da página"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Floating Button"
+msgstr "Botão flutuante"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Get it on WordPress.org"
+msgstr "Obtenha no WordPress.org"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "How Domain Whitelisting Works"
+msgstr "Como funciona a lista de domínios permitidos"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Initial height (px)"
+msgstr "Altura inicial (px)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Inline Embed"
+msgstr "Incorporação na página"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Layout"
+msgstr "Disposição"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
+#, elixir-autogen, elixir-format
+msgid "Link Deactivated"
+msgstr "Ligação desativada"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Live Preview"
+msgstr "Pré-visualização em direto"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Max width (px)"
+msgstr "Largura máxima (px)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Only your whitelisted domains can embed"
+msgstr "Só os domínios da sua lista de permitidos podem incorporar"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Placeholder shown before the iframe auto-resizes. Inline only."
+msgstr "Espaço reservado mostrado antes de o iframe se ajustar automaticamente. Só na incorporação na página."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Please enter at least one domain."
+msgstr "Introduza pelo menos um domínio."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Popular"
+msgstr "Popular"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Popup Modal"
+msgstr "Modal"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
+#, elixir-autogen, elixir-format
+msgid "Previewing: %{type} Mode"
+msgstr "Pré-visualização: modo %{type}"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Pro"
+msgstr "Pro"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Recommended"
+msgstr "Recomendado"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Restricted:"
+msgstr "Restrito:"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Schedule a meeting with me →"
+msgstr "Marque uma reunião comigo →"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Security"
+msgstr "Segurança"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Security & Domain Control"
+msgstr "Segurança e controlo de domínios"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Security settings saved successfully!"
+msgstr "Definições de segurança guardadas!"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Share this link in emails, social media bios, or messages. No code needed."
+msgstr "Partilhe esta ligação em e-mails, na biografia das redes sociais ou em mensagens. Sem necessidade de código."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Shows the booking calendar right on your page. Copy the code and paste it into your website's HTML."
+msgstr "Mostra o calendário de marcação diretamente na sua página. Copie o código e cole-o no HTML do seu site."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Simple link to your booking page"
+msgstr "Ligação simples para a sua página de marcação"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
+#, elixir-autogen, elixir-format
+msgid "Test It Live"
+msgstr "Testar em direto"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
+#, elixir-autogen, elixir-format
+msgid "This is how your booking widget will appear on external sites"
+msgstr "É assim que o seu widget de marcação aparece em sites externos"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Too many updates. Please wait a moment before trying again."
+msgstr "Demasiadas atualizações. Aguarde um momento antes de tentar novamente."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Trigger a modal overlay with a button"
+msgstr "Abre um modal sobreposto a partir de um botão"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
+#, elixir-autogen, elixir-format
+msgid "Try your booking widget in action"
+msgstr "Veja o seu widget de marcação em funcionamento"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Use Disable Embedding"
+msgstr "Use “Desativar toda a incorporação”"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Using WordPress?"
+msgstr "Utiliza WordPress?"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Visitors click a button on your page and the booking calendar opens in an overlay."
+msgstr "Quem visita clica num botão da sua página e o calendário de marcação abre sobreposto."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking widget here"
+msgstr "O seu widget de marcação aqui"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "embedding guide"
+msgstr "guia de incorporação"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "source"
+msgstr "código-fonte"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "you must restrict embedding"
+msgstr "tem de restringir a incorporação"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Language"
+msgstr "Idioma"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Language for the booking page. Auto follows each visitor's browser preference."
+msgstr "Idioma da página de marcação. “Automático” segue o navegador de cada visitante."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "%{action} to block all embedding (default)"
+msgstr "%{action} para bloquear toda a incorporação (predefinição)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "%{action} to enable and restrict embedding to only those sites"
+msgstr "%{action} para ativar e restringir a incorporação só a esses sites"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Adding %{domain} automatically allows %{www_domain} too (and vice versa)"
+msgstr "Adicionar %{domain} permite automaticamente também %{www_domain} (e vice-versa)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Enter a domain and press enter to add it. Don't include %{scheme} or paths."
+msgstr "Escreva um domínio e prima Enter para o adicionar. Não inclua %{scheme} nem caminhos."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Use %{wildcard} to allow all subdomains"
+msgstr "Use %{wildcard} para permitir todos os subdomínios"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "A floating button stays visible as visitors scroll - like a chat widget, but for booking."
+msgstr "Um botão flutuante permanece visível enquanto a pessoa se desloca na página, como um widget de chat, mas para marcações."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Auto - visitor's browser"
+msgstr "Automático (navegador de quem visita)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Column - wide canvas, fills the container (recommended)"
+msgstr "Coluna: área larga, preenche o contentor (recomendado)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Column adapts to any container width. Default centres the booker - useful when you want a self-contained card inside a wide page."
+msgstr "A coluna adapta-se a qualquer largura de contentor. A predefinição centra o widget de marcação, o que é útil quando quer um cartão independente numa página larga."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Default - centred with a ~640px cap (standalone-style)"
+msgstr "Predefinição: centrado com limite de ~640px (estilo independente)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Install the official Tymeslot plugin to embed your booking page with a block or shortcode - no code."
+msgstr "Instale o plugin oficial do Tymeslot para incorporar a sua página de marcação com um bloco ou shortcode, sem programar."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Updates every snippet below. Defaults work for most embeds - adjust when your site needs them."
+msgstr "Atualiza todos os fragmentos abaixo. As predefinições servem para a maioria das incorporações; ajuste quando o seu site o exigir."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
+#, elixir-autogen, elixir-format
+msgid "Booking Preview"
+msgstr "Pré-visualização da marcação"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
+#, elixir-autogen, elixir-format
+msgid "Booking widget is still loading. Please try again in a second."
+msgstr "O widget de marcação ainda está a carregar. Tente novamente dentro de um instante."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
+#, elixir-autogen, elixir-format
+msgid "Click to test the booking modal"
+msgstr "Clique para testar o modal de marcação"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
+#, elixir-autogen, elixir-format
+msgid "Preview only: this link opens in test mode and stops working after an hour. Copy the link to share from the Embed Options tab."
+msgstr "Apenas pré-visualização: esta ligação abre em modo de teste e deixa de funcionar passada uma hora. Copie a ligação para partilhar no separador “Opções de incorporação”."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
+#, elixir-autogen, elixir-format
+msgid "The preview is disabled because your booking link is currently deactivated."
+msgstr "A pré-visualização está desativada porque a sua ligação de marcação está desativada neste momento."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Embed settings"
+msgstr "Definições de incorporação"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Remove %{domain}"
+msgstr "Remover %{domain}"
+
+#. The separator between two problems with the domains entered, as in: Invalid domain, Invalid domain format
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgctxt "list separator"
+msgid ", "
+msgstr ", "
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "By default, embedding is disabled to prevent unauthorised use of your booking page. To enable embedding, you must specify the domains you trust."
+msgstr "Por predefinição, a incorporação está desativada para impedir a utilização não autorizada da sua página de marcação. Para a ativar, tem de indicar os domínios em que confia."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "For security, %{emphasis} to only specific domains you trust. This prevents your booking page from appearing on unauthorised websites."
+msgstr "Por segurança, %{emphasis} apenas a domínios específicos em que confia. Isto impede que a sua página de marcação apareça em sites não autorizados."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Need help? See the %{guide} for step-by-step instructions, platform tips, and customisation options."
+msgstr "Precisa de ajuda? Consulte o %{guide} para instruções passo a passo, dicas por plataforma e opções de personalização."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Booking page"
+msgstr "Página de marcação"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "All meeting types (overview)"
+msgstr "Todos os tipos de reunião (visão geral)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Hidden from your booking pages, but anyone with this snippet or link can book it."
+msgstr "Oculto nas suas páginas de marcação, mas qualquer pessoa com este fragmento ou ligação pode marcá-lo."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Invitation-only types are shared from their invitations."
+msgstr "Os tipos só por convite são partilhados a partir dos próprios convites."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting type"
+msgstr "Tipo de reunião"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "The booking form would not accept this, so the link leaves it out."
+msgstr "O formulário de marcação não aceitaria este valor, por isso a ligação omite-o."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Visitor's email (optional)"
+msgstr "E-mail de quem visita (opcional)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "Visitor's name (optional)"
+msgstr "Nome de quem visita (opcional)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "The booking form opens with these filled in, and the visitor can still change them. That makes the link personal: send it only to this person. The details sit after the # in the link, which browsers never send to a server, but anyone who has the link can read them."
+msgstr "O formulário de marcação abre com estes dados já preenchidos, e quem visita ainda os pode alterar. Isto torna a ligação pessoal: envie-a apenas a essa pessoa. Os dados ficam depois do # na ligação, parte que os navegadores nunca enviam a um servidor, mas qualquer pessoa que tenha a ligação consegue lê-los."
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} (unlisted)"
+msgstr "%{name} (não listado)"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Unlisted"
+msgstr "Não listado"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "%{title} code"
+msgstr "Código de %{title}"
