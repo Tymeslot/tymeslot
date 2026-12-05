@@ -59,6 +59,12 @@ defmodule Tymeslot.AppEnvTest do
       assert AppEnv.get_env(:tymeslot, @unset_key) == :set
     end
 
+    test "fetch_node_env/2 reads past the override, to the value the node shares" do
+      with_scoped_config(:tymeslot, @key, :scoped)
+
+      assert AppEnv.fetch_node_env(:tymeslot, @key) == {:ok, :node_wide}
+    end
+
     test "can override a key to nil" do
       with_scoped_config(:tymeslot, @key, nil)
       assert AppEnv.fetch_env(:tymeslot, @key) == {:ok, nil}

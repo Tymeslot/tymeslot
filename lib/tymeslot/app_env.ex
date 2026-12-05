@@ -57,5 +57,14 @@ defmodule Tymeslot.AppEnv do
     end
   end
 
+  @doc """
+  As `Application.fetch_env/2`, ignoring any test override: the value the
+  whole node shares. For code that reads a value in order to write it back
+  node-wide, which would otherwise copy a test's own override into every
+  test's env.
+  """
+  @spec fetch_node_env(atom(), atom()) :: {:ok, term()} | :error
+  def fetch_node_env(app, key), do: Application.fetch_env(app, key)
+
   defp override(app, key), do: ProcessScope.find(@overrides_key, &Map.fetch(&1, {app, key}))
 end
