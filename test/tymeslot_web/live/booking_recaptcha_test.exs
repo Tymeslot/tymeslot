@@ -18,7 +18,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
   @moduletag skip: SuiteConfig.unless_included(:backup_tests)
   @moduletag :bookings
   @moduletag :security
-  @moduletag sync: :app_env
+  @moduletag sync: [:app_env, :system_env]
 
   setup :verify_on_exit!
 

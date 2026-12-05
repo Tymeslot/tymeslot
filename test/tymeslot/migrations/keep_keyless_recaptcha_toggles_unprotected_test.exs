@@ -13,7 +13,7 @@ defmodule Tymeslot.Migrations.KeepKeylessRecaptchaTogglesUnprotectedTest do
   @moduletag :database
   @moduletag :security
   @moduletag :migrations
-  @moduletag sync: [:migrations, :app_env]
+  @moduletag sync: [:migrations, :app_env, :system_env]
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

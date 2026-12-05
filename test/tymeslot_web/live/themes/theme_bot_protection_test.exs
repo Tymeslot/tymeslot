@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeBotProtectionTest do
   @moduletag :themes
   @moduletag :bookings
   @moduletag :security
-  @moduletag sync: :app_env
+  @moduletag sync: [:app_env, :system_env]
 
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
