@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.ReadOnlyCalendarPickerTest do
   (`TymeslotWeb.Dashboard.MeetingFormMessages.handle_calendar_list_refreshed/3`).
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live

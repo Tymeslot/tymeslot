@@ -28,6 +28,7 @@ defmodule Tymeslot.ThemeCustomizations.Assets do
   require Logger
 
   alias Ecto.Changeset
+  alias Tymeslot.AppEnv
   alias Tymeslot.BookingPages.Access
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Media.ImageMetadata
@@ -216,5 +217,5 @@ defmodule Tymeslot.ThemeCustomizations.Assets do
 
   # Resolved the same way as the VideoTranscoder worker, so a test stub set via
   # `config :tymeslot, :transcoder` applies to both sides.
-  defp transcoder, do: Application.get_env(:tymeslot, :transcoder, Tymeslot.Media.Transcoder)
+  defp transcoder, do: AppEnv.get_env(:tymeslot, :transcoder, Tymeslot.Media.Transcoder)
 end

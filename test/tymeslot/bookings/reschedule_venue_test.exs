@@ -11,10 +11,7 @@ defmodule Tymeslot.Bookings.RescheduleVenueTest do
   `Tymeslot.Bookings.RescheduleLocationTest`.
   """
 
-  # Not async, like `RescheduleLocationTest`: a reschedule goes through the
-  # application-wide circuit breakers, which DataCase only resets between
-  # non-async modules.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings

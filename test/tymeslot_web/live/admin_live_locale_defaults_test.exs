@@ -3,6 +3,7 @@ defmodule TymeslotWeb.AdminLiveLocaleDefaultsTest do
 
   @moduletag :live
   @moduletag :i18n
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AdminPageHelpers

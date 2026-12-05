@@ -28,6 +28,7 @@ defmodule Tymeslot.Security.SubmitTiming do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Clock
   alias Tymeslot.Security.SecurityLogger
 
@@ -89,7 +90,7 @@ defmodule Tymeslot.Security.SubmitTiming do
   @spec min_ms() :: non_neg_integer()
   def min_ms do
     :tymeslot
-    |> Application.get_env(__MODULE__, [])
+    |> AppEnv.get_env(__MODULE__, [])
     |> Keyword.get(:min_ms, @default_min_ms)
   end
 end

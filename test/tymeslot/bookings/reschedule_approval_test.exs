@@ -8,7 +8,7 @@ defmodule Tymeslot.Bookings.RescheduleApprovalTest do
   than carry the old answer across.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox

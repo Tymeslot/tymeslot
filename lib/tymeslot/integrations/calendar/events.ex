@@ -7,6 +7,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   configured behaviour module (defaults to `Calendar.Runtime.Operations`).
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Availability.Reach
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.Clock
@@ -573,7 +574,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
 
   defp behaviour_module do
     mod =
-      Application.get_env(
+      AppEnv.get_env(
         :tymeslot,
         :calendar_module,
         Tymeslot.Integrations.Calendar.Runtime.Operations

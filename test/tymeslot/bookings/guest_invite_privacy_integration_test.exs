@@ -21,6 +21,7 @@ defmodule Tymeslot.Bookings.GuestInvitePrivacyIntegrationTest do
   @moduletag :bookings
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.Factory

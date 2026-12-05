@@ -30,23 +30,23 @@ defmodule TymeslotWeb.Live.Scheduling.LocationChoiceFlowTest do
   equivalent journey for the guest field.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :live
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.BookingTestHelpers
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.GroupLocationRule
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.Themes.Shared.BookingLocation
   alias TymeslotWeb.ThemeTestMatrix
@@ -55,12 +55,9 @@ defmodule TymeslotWeb.Live.Scheduling.LocationChoiceFlowTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
-    old_cfg = Application.get_env(:tymeslot, :captcha, [])
-    Application.put_env(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_cfg) end)
+    captcha = AppEnv.get_env(:tymeslot, :captcha, [])
+    with_scoped_config(:tymeslot, :captcha, Keyword.put(captcha, :booking_enabled, false))
 
     TestMocks.setup_all_mocks()
 

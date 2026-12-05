@@ -13,9 +13,7 @@ defmodule Tymeslot.Bookings.LinkVideoProviderBookingLifecycleTest do
   start it was minted for, so a reschedule mints both again.
   """
 
-  # Not async: the room job calls the provider from a supervised task, which
-  # needs the global Mox mode.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings

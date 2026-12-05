@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Live.Scheduling.DemoThemeSwitcherTest do
   default `Tymeslot.Demo.NoOp`, as on every self-hosted install, no page
   shows a switcher.
   """
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :themes
   @moduletag :live
@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Live.Scheduling.DemoThemeSwitcherTest do
   import Mox
   import Phoenix.LiveViewTest
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.ConfigTestHelpers
 
   alias TymeslotWeb.Themes.Core.ThemeInfo
   alias TymeslotWeb.Themes.Shared.Components.DemoThemeSwitcher
@@ -96,16 +97,7 @@ defmodule TymeslotWeb.Live.Scheduling.DemoThemeSwitcherTest do
 
   describe "on a demo page" do
     setup do
-      previous = Application.get_env(:tymeslot, :demo_provider)
-      Application.put_env(:tymeslot, :demo_provider, DemoProvider)
-
-      on_exit(fn ->
-        if previous,
-          do: Application.put_env(:tymeslot, :demo_provider, previous),
-          else: Application.delete_env(:tymeslot, :demo_provider)
-      end)
-
-      :ok
+      with_scoped_config(:tymeslot, :demo_provider, DemoProvider)
     end
 
     test "lists every theme the pickers offer, each linking this page in it", %{conn: conn} do

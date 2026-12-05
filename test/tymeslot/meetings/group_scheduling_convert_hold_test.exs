@@ -6,6 +6,7 @@ defmodule Tymeslot.Meetings.GroupSchedulingConvertHoldTest do
 
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers, only: [setup_config: 2]
   import Tymeslot.Factory

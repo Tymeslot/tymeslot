@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.Availability.ExtraAvailabilityCardTest do
   through the form, refusing an overlapping one, and removing one.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :availability
   @moduletag :live
@@ -12,10 +12,8 @@ defmodule TymeslotWeb.Dashboard.Availability.ExtraAvailabilityCardTest do
   import Tymeslot.DashboardTestHelpers
 
   alias Tymeslot.Availability.{ExtraAvailability, Schedules}
-  alias Tymeslot.Infrastructure.AvailabilityCache
 
   setup %{conn: conn} do
-    AvailabilityCache.clear_all()
     {:ok, ctx} = setup_dashboard_user(%{conn: conn})
     {:ok, schedule} = Schedules.create_default(ctx[:profile].id)
     Keyword.put(ctx, :schedule, schedule)

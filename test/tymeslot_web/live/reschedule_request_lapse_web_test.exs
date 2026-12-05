@@ -4,7 +4,7 @@ defmodule TymeslotWeb.RescheduleRequestLapseWebTest do
   emailed links send them to the booking page with an explanation, and the
   host's card no longer offers to cancel it.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings

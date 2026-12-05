@@ -9,6 +9,7 @@ defmodule CredoChecks.TestGlobalConfigRequiresSyncTest do
   alias CredoChecks.TestGlobalConfigRequiresSync
 
   @moduletag :dev_support
+  @moduletag sync: :app_env
 
   setup_all do
     Application.ensure_all_started(:credo)

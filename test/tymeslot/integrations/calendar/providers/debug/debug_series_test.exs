@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider.SeriesTest do
   use ExUnit.Case, async: false
 
   @moduletag :calendar
+  @moduletag sync: :global_state
 
   import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 

@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
   """
 
   alias Phoenix.Component
+  alias Tymeslot.AppEnv
   alias Tymeslot.Availability.{Calculate, Offer, Schedules}
   alias Tymeslot.Demo
   alias Tymeslot.Infrastructure.Tasks
@@ -214,7 +215,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
     {request(socket), start_date, end_date, duration_minutes(socket)}
   end
 
-  defp async_fetch?, do: Application.get_env(:tymeslot, :async_availability_fetch, true)
+  defp async_fetch?, do: AppEnv.get_env(:tymeslot, :async_availability_fetch, true)
 
   @doc """
   The meeting length the flow is operating on, in minutes.

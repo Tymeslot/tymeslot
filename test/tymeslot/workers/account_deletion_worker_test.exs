@@ -4,6 +4,7 @@ defmodule Tymeslot.Workers.AccountDeletionWorkerTest do
 
   @moduletag :workers
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import Ecto.Query
   import Tymeslot.AdminAlertsCaptureHelpers

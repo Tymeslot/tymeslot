@@ -13,10 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthConnectionRateLimitTest do
   `Tymeslot.Integrations.Shared.ConnectionProbe`.
   """
 
-  # Synchronous like the other rate-limiter suites: several async tests call
-  # `RateLimiter.clear_all/0`, which wipes the shared ETS table these counts
-  # depend on.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :security

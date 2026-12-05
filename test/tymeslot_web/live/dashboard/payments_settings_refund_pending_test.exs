@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsRefundPendingTest do
   pending its share cannot be refunded again.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsRefundPendingTest do
   import ExUnit.CaptureLog, only: [with_log: 1]
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
-  import Tymeslot.ConfigTestHelpers, only: [setup_config: 2]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2]
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -30,7 +30,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsRefundPendingTest do
   setup %{conn: conn} do
     # The Core default checker honours the runtime flag whether or not an
     # overlay configures another.
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

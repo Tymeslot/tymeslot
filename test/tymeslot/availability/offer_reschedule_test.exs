@@ -18,6 +18,7 @@ defmodule Tymeslot.Availability.OfferRescheduleTest do
   @moduletag :availability
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :telemetry
 
   import Tymeslot.AvailabilityTestHelpers
 

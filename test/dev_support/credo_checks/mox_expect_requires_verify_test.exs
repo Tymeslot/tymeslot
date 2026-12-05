@@ -9,6 +9,7 @@ defmodule CredoChecks.MoxExpectRequiresVerifyTest do
   alias CredoChecks.MoxExpectRequiresVerify
 
   @moduletag :dev_support
+  @moduletag sync: :meck
 
   setup_all do
     Application.ensure_all_started(:credo)

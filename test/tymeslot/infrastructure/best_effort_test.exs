@@ -2,6 +2,7 @@ defmodule Tymeslot.Infrastructure.BestEffortTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :logger
 
   alias Tymeslot.Infrastructure.BestEffort
   alias Tymeslot.Test.LogCapture

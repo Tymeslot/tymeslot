@@ -1,23 +1,22 @@
 defmodule Tymeslot.Integrations.Video.Teams.TeamsOAuthHelperTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   alias ExUnit.CaptureLog
   alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Integrations.Video.Teams.TeamsOAuthHelper
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   setup :verify_on_exit!
 
   setup do
     # Teams helper reuses Outlook config in the code
-    Application.put_env(:tymeslot, :outlook_oauth,
+    with_scoped_config(:tymeslot, :outlook_oauth,
       client_id: "teams-id",
       client_secret: "teams-secret",
       state_secret: "teams-state"
     )
-
-    :ok
   end
 
   describe "authorization_url/2" do

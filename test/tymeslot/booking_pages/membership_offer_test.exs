@@ -5,8 +5,7 @@ defmodule Tymeslot.BookingPages.MembershipOfferTest do
   fixed-date type with no date open for registration.
   """
 
-  # Not async: the feature checker is application config.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :profiles
   @moduletag :meeting_types
@@ -26,7 +25,7 @@ defmodule Tymeslot.BookingPages.MembershipOfferTest do
   end
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )
@@ -59,7 +58,7 @@ defmodule Tymeslot.BookingPages.MembershipOfferTest do
 
     assert listed_names(ctx.page) == ["Free Call", "Paid Consult"]
 
-    setup_config(:tymeslot, :feature_access_checker, DenyPaymentsChecker)
+    with_scoped_config(:tymeslot, :feature_access_checker, DenyPaymentsChecker)
 
     assert listed_names(ctx.page) == ["Free Call"]
   end

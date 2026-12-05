@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.PollsAccessTest do
   choice, the editor's switch to invited people only, and how the results
   panel names it.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

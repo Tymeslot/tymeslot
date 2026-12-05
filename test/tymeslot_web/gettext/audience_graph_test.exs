@@ -5,6 +5,7 @@ defmodule TymeslotWeb.Gettext.AudienceGraphTest do
 
   @moduletag :i18n
   @moduletag :unit
+  @moduletag sync: [:file_system, :global_state]
 
   alias Tymeslot.GettextAudience.Fixtures.Comp
   alias Tymeslot.GettextAudience.Fixtures.Components

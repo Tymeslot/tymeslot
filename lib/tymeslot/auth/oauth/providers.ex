@@ -39,6 +39,7 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   it does not recognise, so no per-provider switch is needed.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Integrations.Shared.GoogleConfig
@@ -119,7 +120,7 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   """
   @spec name(provider()) :: String.t()
   def name(:oauth) do
-    case String.trim(Application.get_env(:tymeslot, :oauth_provider, [])[:name] || "") do
+    case String.trim(AppEnv.get_env(:tymeslot, :oauth_provider, [])[:name] || "") do
       "" -> fetch!(:oauth).name
       name -> name
     end
@@ -187,7 +188,7 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   end
 
   def config(:oauth) do
-    config = Application.get_env(:tymeslot, :oauth_provider, [])
+    config = AppEnv.get_env(:tymeslot, :oauth_provider, [])
     endpoints = [:authorize_url, :token_url, :userinfo_url]
 
     case Enum.filter([:client_id, :client_secret | endpoints], &is_nil(config[&1])) do

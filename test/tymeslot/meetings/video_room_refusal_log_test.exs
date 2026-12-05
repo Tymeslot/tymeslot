@@ -9,7 +9,7 @@ defmodule Tymeslot.Meetings.VideoRoomRefusalLogTest do
   this module's own.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meetings
   @moduletag :video

@@ -24,6 +24,7 @@ defmodule TymeslotWeb.E2E.DashboardPhoneTest do
 
   @moduletag :e2e
   @moduletag :dashboard
+  @moduletag sync: :browser
 
   @width 320
   @height 844

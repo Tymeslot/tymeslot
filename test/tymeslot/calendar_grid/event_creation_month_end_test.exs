@@ -6,7 +6,7 @@ defmodule Tymeslot.CalendarGrid.EventCreationMonthEndTest do
   is made. `Calendar.Events` points at `Tymeslot.CalendarMock`.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration

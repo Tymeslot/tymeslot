@@ -11,6 +11,7 @@ defmodule Tymeslot.Meetings.SchedulingCompositionTest do
 
   @moduletag :meetings
   @moduletag :integration
+  @moduletag sync: [:app_env, :migrations]
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

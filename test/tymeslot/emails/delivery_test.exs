@@ -2,6 +2,7 @@ defmodule Tymeslot.Emails.DeliveryTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :emails
+  @moduletag sync: [:mailbox, :logger, :app_env]
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

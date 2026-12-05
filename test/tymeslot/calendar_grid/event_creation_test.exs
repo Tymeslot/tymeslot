@@ -16,13 +16,14 @@ defmodule Tymeslot.CalendarGrid.EventCreationTest do
   client points the same seam back at `Calendar.Runtime.Operations` for its own setup.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :integration
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.CalendarGrid.EventCreation
@@ -509,39 +510,10 @@ defmodule Tymeslot.CalendarGrid.EventCreationTest do
       # Force the provider module to load so the gate reflects reality.
       Code.ensure_loaded!(Tymeslot.Integrations.Calendar.Google.Provider)
 
-      previous_calendar = Application.get_env(:tymeslot, :calendar_module)
-
-      Application.put_env(
-        :tymeslot,
-        :calendar_module,
-        Tymeslot.Integrations.Calendar.Runtime.Operations
+      with_scoped_config(:tymeslot,
+        calendar_module: Tymeslot.Integrations.Calendar.Runtime.Operations,
+        google_calendar_api_module: Tymeslot.Integrations.Calendar.Google.CalendarAPI
       )
-
-      on_exit(fn ->
-        if previous_calendar do
-          Application.put_env(:tymeslot, :calendar_module, previous_calendar)
-        else
-          Application.delete_env(:tymeslot, :calendar_module)
-        end
-      end)
-
-      previous = Application.get_env(:tymeslot, :google_calendar_api_module)
-
-      Application.put_env(
-        :tymeslot,
-        :google_calendar_api_module,
-        Tymeslot.Integrations.Calendar.Google.CalendarAPI
-      )
-
-      on_exit(fn ->
-        if previous do
-          Application.put_env(:tymeslot, :google_calendar_api_module, previous)
-        else
-          Application.delete_env(:tymeslot, :google_calendar_api_module)
-        end
-      end)
-
-      :ok
     end
 
     test "POSTs conferenceData to the Google API and extracts the Meet URL from the response" do

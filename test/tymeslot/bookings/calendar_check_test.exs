@@ -14,7 +14,7 @@ defmodule Tymeslot.Bookings.CalendarCheckTest do
   of the calendar stale; a free slot leaves the cache alone.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :calendar

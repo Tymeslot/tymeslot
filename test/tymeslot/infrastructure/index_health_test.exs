@@ -18,6 +18,7 @@ defmodule Tymeslot.Infrastructure.IndexHealthTest do
 
   @moduletag :infrastructure
   @moduletag :database
+  @moduletag sync: [:logger, :migrations]
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Tymeslot.Infrastructure.IndexHealth

@@ -11,11 +11,12 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsOutstandingRefundsTest do
   offering a button that would fail.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   import ExUnit.CaptureLog
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Meetings.Approval
@@ -27,28 +28,10 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsOutstandingRefundsTest do
   @moduletag :live
 
   setup do
-    previous_checker = Application.get_env(:tymeslot, :feature_access_checker)
-    previous_enabled = Application.get_env(:tymeslot, :meeting_payments_enabled)
-
-    Application.put_env(
-      :tymeslot,
-      :feature_access_checker,
-      Tymeslot.Features.DefaultAccessChecker
+    with_scoped_config(:tymeslot,
+      feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+      meeting_payments_enabled: true
     )
-
-    Application.put_env(:tymeslot, :meeting_payments_enabled, true)
-
-    on_exit(fn ->
-      if previous_checker do
-        Application.put_env(:tymeslot, :feature_access_checker, previous_checker)
-      else
-        Application.delete_env(:tymeslot, :feature_access_checker)
-      end
-
-      Application.put_env(:tymeslot, :meeting_payments_enabled, previous_enabled)
-    end)
-
-    :ok
   end
 
   defp connected_host do

@@ -5,6 +5,7 @@ defmodule Tymeslot.Security.RateLimiterFailedLoginTest do
 
   @moduletag :security
   @moduletag :auth
+  @moduletag sync: [:logger, :global_state]
 
   alias Tymeslot.Security.RateLimit
   alias Tymeslot.Security.RateLimiter

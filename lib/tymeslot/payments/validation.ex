@@ -1,9 +1,11 @@
 defmodule Tymeslot.Payments.Validation do
   @moduledoc false
 
+  alias Tymeslot.AppEnv
+
   @spec validate_amount(integer()) :: :ok | {:error, :invalid_amount}
   def validate_amount(amount) when is_integer(amount) do
-    limits = Application.get_env(:tymeslot, :payment_amount_limits, [])
+    limits = AppEnv.get_env(:tymeslot, :payment_amount_limits, [])
     min_cents = Keyword.get(limits, :min_cents, 50)
     max_cents = Keyword.get(limits, :max_cents, 100_000_000)
 

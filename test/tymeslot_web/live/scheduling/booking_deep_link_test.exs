@@ -19,7 +19,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingDeepLinkTest do
   booking flow, for anyone with the link, on a public page.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :live
@@ -29,18 +29,14 @@ defmodule TymeslotWeb.Live.Scheduling.BookingDeepLinkTest do
   import Tymeslot.Factory
 
   alias Ecto.Changeset
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Live.Scheduling.SinglePhoneLocationFlowTest do
   covers the same number field beside other locations.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
@@ -17,14 +17,14 @@ defmodule TymeslotWeb.Live.Scheduling.SinglePhoneLocationFlowTest do
 
   import Mox
   import Tymeslot.BookingTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -32,12 +32,9 @@ defmodule TymeslotWeb.Live.Scheduling.SinglePhoneLocationFlowTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
-    old_cfg = Application.get_env(:tymeslot, :captcha, [])
-    Application.put_env(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_cfg) end)
+    captcha = Keyword.put(AppEnv.get_env(:tymeslot, :captcha, []), :booking_enabled, false)
+    with_scoped_config(:tymeslot, :captcha, captcha)
 
     TestMocks.setup_all_mocks()
 

@@ -10,6 +10,7 @@ defmodule TymeslotWeb.AuthLiveSignupTimingTest do
 
   @moduletag :auth
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.Test.ClockHelpers
 

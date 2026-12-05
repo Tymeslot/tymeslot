@@ -15,7 +15,7 @@ defmodule Tymeslot.Infrastructure.HTTPClientProxyPinningTest do
   usual Req test plug opens no socket and is deliberately never pinned, so it
   is cleared here.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :infrastructure
   @moduletag :security
@@ -61,10 +61,10 @@ defmodule Tymeslot.Infrastructure.HTTPClientProxyPinningTest do
     # The guard resolves only in :prod and only while the private-IP opt-out is
     # off; the stub resolver is what makes a loopback destination approvable,
     # and its address is the one the request must end up pinned to.
-    setup_config(:tymeslot, :environment, :prod)
-    setup_config(:tymeslot, :allow_private_ips_for_calendar, false)
-    setup_config(:tymeslot, :dns_resolver_module, LoopbackResolver)
-    setup_config(:tymeslot, :req_test_plug, nil)
+    with_scoped_config(:tymeslot, :environment, :prod)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+    with_scoped_config(:tymeslot, :dns_resolver_module, LoopbackResolver)
+    with_scoped_config(:tymeslot, :req_test_plug, nil)
 
     {:ok, destination_port: start_destination(), proxy_port: start_proxy_stub()}
   end
@@ -122,7 +122,7 @@ defmodule Tymeslot.Infrastructure.HTTPClientProxyPinningTest do
   end
 
   defp configure_proxy(proxy_port, no_proxy) do
-    with_config(:tymeslot, :http_proxy, %{
+    with_scoped_config(:tymeslot, :http_proxy, %{
       http_proxy: %{host: "127.0.0.1", port: proxy_port, auth: nil, scheme: "http"},
       https_proxy: nil,
       no_proxy: no_proxy

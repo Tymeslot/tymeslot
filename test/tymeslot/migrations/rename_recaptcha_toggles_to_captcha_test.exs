@@ -10,6 +10,7 @@ defmodule Tymeslot.Migrations.RenameRecaptchaTogglesToCaptchaTest do
   @moduletag :database
   @moduletag :infrastructure
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

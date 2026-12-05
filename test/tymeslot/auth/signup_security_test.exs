@@ -9,13 +9,13 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
   @moduletag :auth
   @moduletag :security
   @moduletag :unit
+  @moduletag sync: [:logger, :system_env, :app_env]
 
   import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
   import Tymeslot.Test.ClockHelpers
 
   alias Tymeslot.Auth.SignupSecurity
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SubmitTiming
   alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.Test.LogCapture
@@ -23,7 +23,6 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
   @meta [ip: "203.0.113.5", user_agent: "tymeslot-test/1.0"]
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 

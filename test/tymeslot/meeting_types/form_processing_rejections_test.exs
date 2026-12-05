@@ -4,7 +4,7 @@ defmodule Tymeslot.MeetingTypes.FormProcessingRejectionsTest do
   integration and a malformed reminder config.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :meeting_types
 
   alias Tymeslot.MeetingTypes

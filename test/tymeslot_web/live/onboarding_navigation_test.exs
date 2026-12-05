@@ -5,7 +5,7 @@ defmodule TymeslotWeb.OnboardingNavigationTest do
   indicator.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :onboarding
 
   import Mox

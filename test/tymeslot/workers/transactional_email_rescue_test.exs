@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.TransactionalEmailRescueTest do
 
   @moduletag :emails
   @moduletag :payments
+  @moduletag sync: [:mailbox, :app_env]
 
   import Swoosh.TestAssertions
   import Tymeslot.WorkerTestHelpers

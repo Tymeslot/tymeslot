@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.VideoOAuthControllerTest do
   use TymeslotWeb.ConnCase, async: false
   @moduletag :utils
+  @moduletag sync: [:meck, :app_env]
 
   alias Phoenix.Flash
   alias Tymeslot.Dashboard.DashboardContext
@@ -9,7 +10,6 @@ defmodule TymeslotWeb.VideoOAuthControllerTest do
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
   alias Tymeslot.Integrations.Video.Teams.TeamsOAuthHelper
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
-  alias Tymeslot.Security.RateLimiter
 
   # What Google grants a Meet connection; the callback refuses one without
   # the Meet scope.
@@ -19,8 +19,6 @@ defmodule TymeslotWeb.VideoOAuthControllerTest do
   import Tymeslot.OAuthFlowHelpers
 
   setup do
-    RateLimiter.clear_all()
-
     modules = [GoogleOAuthHelper, TeamsOAuthHelper, VideoIntegrationQueries]
 
     for mod <- modules do

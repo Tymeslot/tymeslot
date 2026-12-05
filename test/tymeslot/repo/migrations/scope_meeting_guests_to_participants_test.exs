@@ -10,6 +10,7 @@ defmodule Tymeslot.Repo.Migrations.ScopeMeetingGuestsToParticipantsTest do
 
   @moduletag :meetings
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   import Tymeslot.Factory
 

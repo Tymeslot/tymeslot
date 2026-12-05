@@ -6,7 +6,7 @@ defmodule Tymeslot.Workers.VideoRoomRecoveryScanChainTest do
   scan's selection alone is covered in `VideoRoomRecoveryScanWorkerTest`.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration

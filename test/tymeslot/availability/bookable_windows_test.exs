@@ -15,7 +15,7 @@ defmodule Tymeslot.Availability.BookableWindowsTest do
   day names exactly one instant.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use ExUnitProperties
 
   @moduletag :availability

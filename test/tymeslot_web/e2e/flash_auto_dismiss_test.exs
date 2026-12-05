@@ -17,6 +17,7 @@ defmodule TymeslotWeb.E2E.FlashAutoDismissTest do
   # together, which is why this lives here rather than in a LiveView test.
 
   @moduletag app_config: [tymeslot: [announcement_catalogs: [AnnouncementsSingleTestCatalog]]]
+  @moduletag sync: :browser
 
   test "the sign-in flash dismisses itself and leaves the announcement modal open",
        %{conn: conn} do

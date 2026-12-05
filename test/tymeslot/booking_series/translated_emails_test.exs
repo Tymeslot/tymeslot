@@ -14,6 +14,7 @@ defmodule Tymeslot.BookingSeries.TranslatedEmailsTest do
   @moduletag :emails
   @moduletag :i18n
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

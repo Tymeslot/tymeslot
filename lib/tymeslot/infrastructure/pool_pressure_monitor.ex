@@ -36,6 +36,7 @@ defmodule Tymeslot.Infrastructure.PoolPressureMonitor do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
@@ -90,7 +91,7 @@ defmodule Tymeslot.Infrastructure.PoolPressureMonitor do
     watched =
       opts
       |> Keyword.get_lazy(:repos, fn ->
-        Application.get_env(:tymeslot, :pool_pressure_repos, [Tymeslot.Repo])
+        AppEnv.get_env(:tymeslot, :pool_pressure_repos, [Tymeslot.Repo])
       end)
       |> Enum.flat_map(&query_event/1)
       |> Enum.with_index(1)

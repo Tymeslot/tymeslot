@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -275,7 +276,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
   defp refresh_recording_crashes(integration) do
     Tokens.refresh_oauth_token(integration,
       buffer_seconds: @refresh_threshold_hours * 3600,
-      lock_timeout: Application.get_env(:tymeslot, :token_refresh_lock_timeout_ms, 60_000)
+      lock_timeout: AppEnv.get_env(:tymeslot, :token_refresh_lock_timeout_ms, 60_000)
     )
   rescue
     exception ->

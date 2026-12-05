@@ -15,6 +15,7 @@ defmodule TymeslotWeb.E2E.CalendarPhoneTest do
 
   @moduletag :e2e
   @moduletag :calendar
+  @moduletag sync: :browser
 
   alias Tymeslot.CalendarMock
   alias Tymeslot.Integrations.Calendar.CalendarPreferencesQueries

@@ -9,13 +9,14 @@ defmodule Tymeslot.CalendarGrid.SeriesTransferGoogleTest do
   only then deleted on the source. The two integrations hold different
   access tokens, so every request shows which integration sent it.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :integration
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.WorkerTestHelpers, only: [running_job: 2]
 
   alias Tymeslot.CalendarGrid.Changes
@@ -77,9 +78,7 @@ defmodule Tymeslot.CalendarGrid.SeriesTransferGoogleTest do
   @copy %{"id" => "copy1", "iCalUID" => "copy1@google.com"}
 
   setup do
-    previous = Application.get_env(:tymeslot, :google_calendar_api_module)
-    Application.put_env(:tymeslot, :google_calendar_api_module, GoogleAPI)
-    on_exit(fn -> Application.put_env(:tymeslot, :google_calendar_api_module, previous) end)
+    with_scoped_config(:tymeslot, :google_calendar_api_module, GoogleAPI)
 
     user = insert(:user)
     source = google_integration(user, "source-token")

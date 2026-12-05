@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SchedulingTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   alias Tymeslot.CalDAVTestHelpers
   alias Tymeslot.Integrations.Calendar.CalDAV.Client

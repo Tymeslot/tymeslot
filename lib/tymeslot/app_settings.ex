@@ -45,6 +45,7 @@ defmodule Tymeslot.AppSettings do
   require Logger
 
   alias Ecto.Changeset
+  alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings.{AppSettingsQueries, AppSettingsSchema, Env}
   alias Tymeslot.AppSettings.LockoutPolicy
   alias Tymeslot.Infrastructure.AdminAlerts
@@ -345,7 +346,7 @@ defmodule Tymeslot.AppSettings do
   @spec warn_unrecognised_env_values() :: :ok
   def warn_unrecognised_env_values do
     :tymeslot
-    |> Application.get_env(:env_unrecognised_settings, [])
+    |> AppEnv.get_env(:env_unrecognised_settings, [])
     |> Enum.each(fn %{var: var, value: value, accepted: accepted} ->
       Logger.warning(
         "#{var}=#{inspect(value)} is not a recognised value, so it does not fix the " <>
@@ -365,7 +366,7 @@ defmodule Tymeslot.AppSettings do
   @spec warn_deprecated_env_vars() :: :ok
   def warn_deprecated_env_vars do
     :tymeslot
-    |> Application.get_env(:env_deprecated_vars, [])
+    |> AppEnv.get_env(:env_deprecated_vars, [])
     |> Enum.each(fn %{var: var, replacement: replacement} ->
       message = "#{var} is deprecated; set #{replacement} instead"
       Logger.warning(message, env_var: var)

@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatUpdatesTest do
   back to the schedule step with the slot-taken flash.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
@@ -17,7 +17,6 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatUpdatesTest do
   import Tymeslot.BookingTestHelpers
 
   alias Ecto.Changeset
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
 
@@ -25,7 +24,6 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatUpdatesTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

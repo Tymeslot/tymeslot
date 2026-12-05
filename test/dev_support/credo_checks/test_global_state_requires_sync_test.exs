@@ -9,6 +9,7 @@ defmodule CredoChecks.TestGlobalStateRequiresSyncTest do
   alias CredoChecks.TestGlobalStateRequiresSync
 
   @moduletag :dev_support
+  @moduletag sync: :browser
 
   setup_all do
     Application.ensure_all_started(:credo)
@@ -184,9 +185,85 @@ defmodule CredoChecks.TestGlobalStateRequiresSyncTest do
       |> run_check(TestGlobalStateRequiresSync)
       |> assert_issue(fn issue -> assert issue.message =~ ":logger.remove_handler" end)
     end
+
+    test "flags a trigger created through Repo.query! while async: true" do
+      """
+      defmodule Tymeslot.Bookings.RefusedJobTest do
+        use Tymeslot.DataCase, async: true
+
+        test "the booking survives a refused job" do
+          Repo.query!("CREATE TRIGGER refuse BEFORE INSERT ON oban_jobs EXECUTE FUNCTION f()")
+        end
+      end
+      """
+      |> to_source_file("test/tymeslot/bookings/refused_job_test.exs")
+      |> run_check(TestGlobalStateRequiresSync)
+      |> assert_issue(fn issue -> assert issue.message =~ "CREATE TRIGGER" end)
+    end
+
+    test "flags a rename through SQL.query!/3 while async: true" do
+      """
+      defmodule Tymeslot.Bookings.HiddenTableTest do
+        use Tymeslot.DataCase, async: true
+
+        test "a missing table does not cost the booking" do
+          SQL.query!(Repo, "ALTER TABLE slack_integrations RENAME TO hidden", [])
+        end
+      end
+      """
+      |> to_source_file("test/tymeslot/bookings/hidden_table_test.exs")
+      |> run_check(TestGlobalStateRequiresSync)
+      |> assert_issue(fn issue -> assert issue.message =~ "ALTER TABLE" end)
+    end
+
+    test "flags DDL in an interpolated query string while async: true" do
+      """
+      defmodule Tymeslot.Infrastructure.ScratchTableTest do
+        use Tymeslot.DataCase, async: true
+
+        test "drops its table" do
+          Repo.query!("DROP TABLE IF EXISTS \#{@table}")
+        end
+      end
+      """
+      |> to_source_file("test/tymeslot/infrastructure/scratch_table_test.exs")
+      |> run_check(TestGlobalStateRequiresSync)
+      |> assert_issue(fn issue -> assert issue.message =~ "DROP TABLE" end)
+    end
   end
 
   describe "accepted cases" do
+    test "accepts DDL through Repo.query! when async: false" do
+      """
+      defmodule Tymeslot.Bookings.RefusedJobTest do
+        use Tymeslot.DataCase, async: false
+
+        test "the booking survives a refused job" do
+          Repo.query!("CREATE TRIGGER refuse BEFORE INSERT ON oban_jobs EXECUTE FUNCTION f()")
+        end
+      end
+      """
+      |> to_source_file("test/tymeslot/bookings/refused_job_test.exs")
+      |> run_check(TestGlobalStateRequiresSync)
+      |> refute_issues()
+    end
+
+    test "accepts DDL text that is data rather than a query, and plain queries, while async: true" do
+      """
+      defmodule Tymeslot.Security.SanitizerInputTest do
+        use Tymeslot.DataCase, async: true
+
+        test "strips an injection attempt" do
+          assert sanitize("'; DROP TABLE users; --") == ""
+          Repo.query!("SELECT 1")
+        end
+      end
+      """
+      |> to_source_file("test/tymeslot/security/sanitizer_input_test.exs")
+      |> run_check(TestGlobalStateRequiresSync)
+      |> refute_issues()
+    end
+
     test "accepts :logger.add_handler/3 and :logger.remove_handler/1 when async: false" do
       """
       defmodule Tymeslot.Audit.OwnHandlerTest do

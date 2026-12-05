@@ -1,10 +1,9 @@
 defmodule Tymeslot.Analytics.ContractTest do
-  # async: false: :analytics_strict decides whether a contract violation raises or is dropped,
-  # and it is consulted wherever an analytics event is validated.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :infrastructure
 
   import ExUnit.CaptureLog
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Analytics.Contract
   alias Tymeslot.Test.LogCapture
@@ -75,13 +74,11 @@ defmodule Tymeslot.Analytics.ContractTest do
 
   describe "non-strict mode (analytics_strict: false)" do
     setup do
-      prior = Application.get_env(:tymeslot, :analytics_strict, true)
-      Application.put_env(:tymeslot, :analytics_strict, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :analytics_strict, prior) end)
+      with_scoped_config(:tymeslot, :analytics_strict, false)
     end
 
     test "returns {:error, _} and logs a warning for an undeclared prop — does not raise" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       assert {:error, _reason} = Contract.validate!("onboarding_step_completed", %{user_id: 99})
 

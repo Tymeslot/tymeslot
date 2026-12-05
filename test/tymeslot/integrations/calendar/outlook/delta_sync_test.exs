@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSyncTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :mox_global
 
   import ExUnit.CaptureLog
   import Mox

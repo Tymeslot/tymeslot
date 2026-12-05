@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceImportLimitTest do
   @moduletag :calendar
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :mox_global
 
   import Mox
   import TymeslotWeb.CalendarImportHelpers

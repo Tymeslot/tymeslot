@@ -13,7 +13,7 @@ defmodule TymeslotWeb.OAuthErrorMessagingTest do
   sends the user running to support.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :controllers
   @moduletag :auth

@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsRateLimitTest do
   shared ETS table that other tests clear in their setup.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :live
   @moduletag :security
 
@@ -14,11 +14,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsRateLimitTest do
   alias Tymeslot.Security.RateLimiter
 
   setup :setup_dashboard_user
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   test "shows rate limit error after too many domain updates", %{conn: conn, user: user} do
     {:ok, view, _html} = live(conn, "/dashboard/embed")

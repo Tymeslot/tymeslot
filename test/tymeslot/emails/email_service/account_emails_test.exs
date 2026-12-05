@@ -9,6 +9,7 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
   """
   use Tymeslot.DataCase, async: false
   @moduletag :emails
+  @moduletag sync: :mailbox
 
   alias Tymeslot.Emails.EmailService.{AccountEmails, AuthEmails}
 

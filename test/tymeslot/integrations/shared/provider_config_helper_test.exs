@@ -1,7 +1,5 @@
 defmodule Tymeslot.Integrations.Shared.ProviderConfigHelperTest do
-  # Not async: effective_providers/4 gates dev-only providers on the global
-  # `:tymeslot, :environment`, so these assertions depend on application env.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :integrations
 
   import Tymeslot.ConfigTestHelpers
@@ -10,7 +8,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderConfigHelperTest do
 
   describe "effective_providers/4" do
     test "filters by enabled status" do
-      setup_config(:tymeslot, :environment, :test)
+      with_scoped_config(:tymeslot, :environment, :test)
 
       providers = [:google, :outlook]
       dev_only = [:local]
@@ -33,7 +31,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderConfigHelperTest do
     end
 
     test "excludes dev-only providers in production even when include_dev is true" do
-      setup_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :environment, :prod)
 
       all_enabled = fn _provider -> true end
 

@@ -1,16 +1,8 @@
 defmodule TymeslotWeb.AltchaChallengeControllerTest do
-  # async: false: the rate-limit table is shared and cleared per test.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :security
   @moduletag :controllers
-
-  alias Tymeslot.Security.RateLimiter
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   test "GET /altcha/challenge returns a signed challenge", %{conn: conn} do
     conn = get(conn, "/altcha/challenge")

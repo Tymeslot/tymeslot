@@ -6,16 +6,15 @@ defmodule Tymeslot.Integrations.Video.Providers.ServerUrlTest do
   the private-address switch to the schema.
   """
 
-  # Not async: the private-address switch is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :integrations
 
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Tymeslot.Integrations.Video.Providers.LinkRoom
 
   setup do
-    with_config(:tymeslot, :allow_private_ips_for_video, false)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_video, false)
     :ok
   end
 
@@ -53,7 +52,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ServerUrlTest do
       assert {:error, "Private or local network addresses are not allowed"} =
                LinkRoom.validate_server_url("http://192.168.1.20")
 
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
       assert :ok = LinkRoom.validate_server_url("http://192.168.1.20")
     end
 
@@ -70,7 +69,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ServerUrlTest do
                  https_error_message: "Use https"
                )
 
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
       assert :ok = LinkRoom.validate_server_url("http://localhost:8443", https: :for_public)
     end
   end

@@ -11,7 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.RegistrationTest do
   neither is observable from `ProviderConfig`'s own tests.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integrations
   @moduletag :calendar

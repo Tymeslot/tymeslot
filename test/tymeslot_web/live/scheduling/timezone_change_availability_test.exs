@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Live.Scheduling.TimezoneChangeAvailabilityTest do
   the slot list followed the new zone.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :live
@@ -23,8 +23,6 @@ defmodule TymeslotWeb.Live.Scheduling.TimezoneChangeAvailabilityTest do
 
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.Clock
-  alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.BookingDriver.Page
@@ -40,8 +38,6 @@ defmodule TymeslotWeb.Live.Scheduling.TimezoneChangeAvailabilityTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
     # The assertions below expect the page to land on the test's Monday and
     # Tuesday, so no earlier window may still be open. From a Wednesday the

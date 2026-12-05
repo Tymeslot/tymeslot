@@ -5,7 +5,7 @@ defmodule TymeslotWeb.OnboardingCompositionTest do
   enables Continue on the calendar step.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :onboarding

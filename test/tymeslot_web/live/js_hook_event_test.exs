@@ -15,7 +15,7 @@ defmodule TymeslotWeb.Live.JsHookEventTest do
   nothing and crash nothing").
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :live
   @moduletag :dashboard

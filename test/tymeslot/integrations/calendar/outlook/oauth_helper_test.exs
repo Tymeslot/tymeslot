@@ -1,5 +1,5 @@
 defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations
@@ -7,19 +7,18 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper
   alias Tymeslot.Workers.RefreshOutlookCalendarWorker
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Mox
 
   setup :verify_on_exit!
 
   setup do
-    Application.put_env(:tymeslot, :outlook_oauth,
+    with_scoped_config(:tymeslot, :outlook_oauth,
       client_id: "outlook-id",
       client_secret: "outlook-secret",
       state_secret: "outlook-state"
     )
-
-    :ok
   end
 
   describe "authorization_url/2 and /3" do

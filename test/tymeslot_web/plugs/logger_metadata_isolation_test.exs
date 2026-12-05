@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Plugs.LoggerMetadataIsolationTest do
   inherit the first's `user_id`.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import TymeslotWeb.Test.SocketHelpers
 

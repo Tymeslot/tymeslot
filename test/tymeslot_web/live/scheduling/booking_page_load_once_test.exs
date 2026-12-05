@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingPageLoadOnceTest do
   @moduletag :scheduling
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: [:telemetry, :app_env]
 
   import Mox
   import Tymeslot.Factory

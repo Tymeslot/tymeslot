@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
   @moduletag :calendar
   @moduletag :bookings
   @moduletag :live
+  @moduletag sync: :logger
 
   import Mox
 
@@ -579,7 +580,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
 
   describe "rate limiting" do
     setup do
-      RateLimiter.clear_all()
       :ok
     end
 

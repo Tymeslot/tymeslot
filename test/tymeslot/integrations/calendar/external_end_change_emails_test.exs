@@ -18,6 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeEmailsTest do
   @moduletag :calendar
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
 

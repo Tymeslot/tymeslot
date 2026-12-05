@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Live.Scheduling.GoogleCalendarBookingJourneyTest do
   Walked on every theme in `TymeslotWeb.ThemeTestMatrix`, since each draws
   its own confirmation step.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :scheduling
@@ -15,10 +15,8 @@ defmodule TymeslotWeb.Live.Scheduling.GoogleCalendarBookingJourneyTest do
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
@@ -30,8 +28,6 @@ defmodule TymeslotWeb.Live.Scheduling.GoogleCalendarBookingJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->

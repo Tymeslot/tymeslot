@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
   Setting a username for the first time breaks nothing and must not be
   interrupted.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :profiles
   @moduletag :live
@@ -25,7 +25,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
   setup :setup_dashboard_user
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 
@@ -144,7 +143,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
 
     test "a username the demo pages serve is refused as reserved",
          %{conn: conn, profile: profile} do
-      with_config(:tymeslot, demo_provider: ReservingDemoProvider)
+      with_scoped_config(:tymeslot, demo_provider: ReservingDemoProvider)
       {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
 
       html = submit_username(view, ReservingDemoProvider.reserved_username())

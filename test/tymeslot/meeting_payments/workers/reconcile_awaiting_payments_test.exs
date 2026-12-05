@@ -4,6 +4,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
 
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :meck
 
   import ExUnit.CaptureLog
   import Ecto.Query

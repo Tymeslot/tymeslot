@@ -9,6 +9,7 @@ defmodule Tymeslot.Bookings.RescheduleSeatIntegrationTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :bookings
+  @moduletag sync: :meck
 
   use Oban.Testing, repo: Tymeslot.Repo
 

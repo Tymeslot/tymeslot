@@ -5,7 +5,7 @@ defmodule Tymeslot.Meetings.GuestSeatsTest do
   answer yes again only while a seat is free.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meetings
 

@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Video.RoomsLifecycleTest do
   # between non-async modules.
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: [:logger, :telemetry]
 
   import Mox
   import Tymeslot.Factory

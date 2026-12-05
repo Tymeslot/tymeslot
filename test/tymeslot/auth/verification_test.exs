@@ -5,6 +5,7 @@ defmodule Tymeslot.Auth.VerificationTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
+  @moduletag sync: :logger
 
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Auth.UserTokenQueries

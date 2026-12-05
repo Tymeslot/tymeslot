@@ -8,6 +8,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventNormaliserTest do
   import Tymeslot.AdminAlertsCaptureHelpers
 
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   setup :capture_admin_alerts
 

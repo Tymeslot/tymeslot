@@ -16,6 +16,7 @@ defmodule Tymeslot.Infrastructure.ObanQueues do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Repo
 
   @default_pool_size 10
@@ -37,8 +38,8 @@ defmodule Tymeslot.Infrastructure.ObanQueues do
   def build(base_config) do
     queues =
       merge(
-        Application.get_env(:tymeslot, :oban_queues, []),
-        Application.get_env(:tymeslot, :oban_additional_queues, []),
+        AppEnv.get_env(:tymeslot, :oban_queues, []),
+        AppEnv.get_env(:tymeslot, :oban_additional_queues, []),
         pool_size: pool_size(),
         testing: Keyword.get(base_config, :testing, :disabled)
       )
@@ -158,7 +159,7 @@ defmodule Tymeslot.Infrastructure.ObanQueues do
   @spec pool_size() :: pos_integer()
   defp pool_size do
     :tymeslot
-    |> Application.get_env(Repo, [])
+    |> AppEnv.get_env(Repo, [])
     |> Keyword.get(:pool_size, @default_pool_size)
   end
 end

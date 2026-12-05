@@ -13,6 +13,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   @moduletag :auth
   @moduletag :controllers
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.RateLimiterTestHelpers, only: [exhaust_limit!: 2]

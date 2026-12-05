@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
   week, which `OfferRangeTest` holds equal to the per-day offer.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :themes
@@ -25,7 +25,6 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
   alias Tymeslot.Availability.Offer
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
@@ -38,7 +37,6 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
   setup tags do
     Mox.set_mox_from_context(tags)
     TestMocks.setup_subscription_mocks()
-    AvailabilityCache.clear_all()
 
     CalendarMock
     |> stub(:get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)

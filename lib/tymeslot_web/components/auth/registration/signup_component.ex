@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Registration.SignupComponent do
   import TymeslotWeb.Shared.PasswordToggleButtonComponent
   use TymeslotWeb.Components.CoreComponents
 
+  alias Tymeslot.AppEnv
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
   alias TymeslotWeb.Themes.Shared.SecurityFields
 
@@ -80,7 +81,7 @@ defmodule TymeslotWeb.Registration.SignupComponent do
               </.input>
               <.password_requirements />
             </div>
-            <%= if Application.get_env(:tymeslot, :enforce_legal_agreements, false) do %>
+            <%= if AppEnv.get_env(:tymeslot, :enforce_legal_agreements, false) do %>
               <.terms_checkbox name="user[terms_accepted]" style={:simple} />
             <% end %>
           </div>

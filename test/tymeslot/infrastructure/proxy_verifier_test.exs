@@ -1,6 +1,7 @@
 defmodule Tymeslot.Infrastructure.ProxyVerifierTest do
   use ExUnit.Case, async: false
   @moduletag :infrastructure
+  @moduletag sync: [:logger, :app_env]
 
   alias Tymeslot.Infrastructure.ProxyVerifier
   alias Tymeslot.Test.LogCapture

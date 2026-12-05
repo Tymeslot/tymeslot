@@ -28,6 +28,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingJourneyTest do
   @moduletag :bookings
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.AvailabilityTestHelpers, only: [offered: 4]
   import Tymeslot.Factory

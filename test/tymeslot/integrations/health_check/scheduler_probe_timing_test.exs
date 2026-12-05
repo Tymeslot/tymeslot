@@ -7,7 +7,7 @@ defmodule Tymeslot.Integrations.HealthCheck.SchedulerProbeTimingTest do
   interval.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations

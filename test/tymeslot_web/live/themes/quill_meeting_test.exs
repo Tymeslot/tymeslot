@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.Live.Themes.QuillMeetingTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :utils
 
   alias TymeslotWeb.ThemeMeetingTestCases

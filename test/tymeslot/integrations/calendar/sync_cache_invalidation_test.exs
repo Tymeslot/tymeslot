@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
   @moduletag :integrations
   @moduletag :calendar
   @moduletag :unit
+  @moduletag sync: :global_state
 
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CalendarEvent

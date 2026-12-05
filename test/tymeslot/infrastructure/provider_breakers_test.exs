@@ -1,7 +1,5 @@
 defmodule Tymeslot.Infrastructure.ProviderBreakersTest do
-  # Provider-level breakers are global named processes, and `reset_all_hosts/0`
-  # touches every host breaker, so this module runs alone.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :infrastructure
 
@@ -21,18 +19,6 @@ defmodule Tymeslot.Infrastructure.ProviderBreakersTest do
     calendar: %{host_provider: :caldav, oauth_provider: :google},
     video: %{host_provider: :mirotalk, oauth_provider: :teams}
   ]
-
-  setup do
-    reset = fn ->
-      for {kind, %{oauth_provider: provider}} <- @kinds,
-          do: ProviderBreakers.reset(kind, provider)
-
-      ProviderBreakers.reset_all_hosts()
-    end
-
-    reset.()
-    on_exit(reset)
-  end
 
   defp unique_host, do: "breakers-#{System.unique_integer([:positive])}.example.com"
 
@@ -189,19 +175,49 @@ defmodule Tymeslot.Infrastructure.ProviderBreakersTest do
     end
   end
 
-  describe "reset_all_hosts/0" do
-    test "clears the persisted snapshot of a tripped host breaker, not just its live state" do
-      host = unique_host()
-      name = ProviderBreakers.name(:calendar, :google, host)
-      trip(:calendar, :google, host)
+  describe "a test's own breakers" do
+    # Runs `fun` in a process outside this test's tree, so in another scope,
+    # as another test's process would be, and returns its result once that
+    # process has exited.
+    defp in_another_scope(fun) do
+      test_pid = self()
+      {pid, ref} = spawn_monitor(fn -> send(test_pid, {:other_scope, fun.()}) end)
+      assert_receive {:other_scope, result}
+      assert_receive {:DOWN, ^ref, :process, ^pid, :normal}
+      result
+    end
 
-      assert [{^name, %{status: :open}}] = :ets.lookup(:circuit_breaker_state_table, name)
+    defp trip(kind, provider) do
+      %{config: %{failure_threshold: threshold}} = ProviderBreakers.status(kind, provider)
 
-      ProviderBreakers.reset_all_hosts()
-      # reset/1 re-persists `:closed` by cast; wait on the same process.
-      CircuitBreaker.status(name)
+      for _attempt <- 1..threshold do
+        CircuitBreaker.call(ProviderBreakers.name(kind, provider), fn -> {:error, :induced} end,
+          classify: fn _result -> :failure end
+        )
+      end
 
-      assert [{^name, %{status: :closed}}] = :ets.lookup(:circuit_breaker_state_table, name)
+      ProviderBreakers.status(kind, provider)
+    end
+
+    test "another test opening a provider's breaker leaves this test's closed" do
+      assert %{status: :open} = in_another_scope(fn -> trip(:video, :zoom) end)
+
+      assert %{status: :closed} = ProviderBreakers.status(:video, :zoom)
+      assert ProviderBreakers.call(:video, :zoom, fn -> {:ok, :reached} end) == {:ok, :reached}
+    end
+
+    test "a test's breaker stops when the test does, dropping its snapshot" do
+      {name, pid} =
+        in_another_scope(fn ->
+          ProviderBreakers.call(:calendar, :google, fn -> {:ok, :reached} end)
+          name = ProviderBreakers.name(:calendar, :google)
+          {name, GenServer.whereis(name)}
+        end)
+
+      # It may already have stopped by the time the monitor is set up.
+      ref = Process.monitor(pid)
+      assert_receive {:DOWN, ^ref, :process, ^pid, reason} when reason in [:normal, :noproc]
+      assert :ets.lookup(:circuit_breaker_state_table, name) == []
     end
   end
 
@@ -226,11 +242,19 @@ defmodule Tymeslot.Infrastructure.ProviderBreakersTest do
     end
 
     test "the supervisor starts each provider breaker with its configuration" do
+      for kind <- [:calendar, :video],
+          {provider, %{id: name}} <-
+            Enum.zip(ProviderBreakers.providers(kind), ProviderBreakers.child_specs(kind)) do
+        expected = ProviderBreakers.config(kind, provider)
+        assert %{config: ^expected} = :sys.get_state(name), "#{kind} #{provider}"
+      end
+    end
+
+    test "a test's own provider breaker starts with the same configuration" do
       for kind <- [:calendar, :video], provider <- ProviderBreakers.providers(kind) do
         expected = ProviderBreakers.config(kind, provider)
 
-        assert %{config: ^expected} =
-                 :sys.get_state(ProviderBreakers.name(kind, provider)),
+        assert %{config: ^expected} = ProviderBreakers.status(kind, provider),
                "#{kind} #{provider}"
       end
     end

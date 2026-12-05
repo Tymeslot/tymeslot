@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
 
   @moduletag :integration
   @moduletag :payments
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
@@ -30,7 +31,6 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
@@ -47,7 +47,6 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     setup_config(:tymeslot,

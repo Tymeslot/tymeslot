@@ -8,8 +8,7 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomExpiryTest do
   job cannot find out keeps it.
   """
 
-  # Not async: the calendar providers' circuit breakers are VM-wide.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

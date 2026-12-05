@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Integration.GoogleOAuthIntegrationTest do
   @moduletag skip: SuiteConfig.unless_included(:oauth_integration)
   @moduletag :auth
   @moduletag :integrations
+  @moduletag sync: [:system_env, :app_env]
 
   # The `:oauth_initiation` rate limit allows this many initiations per IP
   # per 600s window; the next one is refused.

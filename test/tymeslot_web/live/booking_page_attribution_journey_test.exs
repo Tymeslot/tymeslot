@@ -9,6 +9,7 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
   use TymeslotWeb.LiveCase, async: false
   @moduletag :bookings
   @moduletag :meetings
+  @moduletag sync: [:mailbox, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 

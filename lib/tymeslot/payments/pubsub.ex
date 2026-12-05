@@ -10,6 +10,7 @@ defmodule Tymeslot.Payments.PubSub do
   """
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
   @doc """
@@ -37,7 +38,7 @@ defmodule Tymeslot.Payments.PubSub do
   def hand_off_subscription_event(message), do: hand_off(message)
 
   defp hand_off(%{event: event_type} = message) do
-    case Application.get_env(:tymeslot, :payment_event_handler) do
+    case AppEnv.get_env(:tymeslot, :payment_event_handler) do
       nil ->
         :ok
 

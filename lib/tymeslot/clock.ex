@@ -19,25 +19,24 @@ defmodule Tymeslot.Clock do
   process: `Task.Supervisor.async`, which a few workers use as a timeout guard,
   or a job picked up by a live queue. Freeze those flows at the plain module the
   spawned code calls into rather than at the worker (a task follows the test's
-  freeze under `:clock_follows_callers`, below; a live queue's job never does).
+  freeze, below; a live queue's job never does).
 
   A LiveView under `Phoenix.LiveViewTest` is a spawned process too, but one
-  that records the test in its `$callers`. With `:clock_follows_callers` set
-  (`config/test.exs` only), a process that has not frozen its own clock reads
-  the first frozen one along its `$callers`, so a test can freeze the clock a
-  mounted LiveView sees. The flag is read at compile time; without it the
-  lookup is not compiled in and production reads only its own dictionary.
+  that records the test in its `$callers`. In the test suite a process that has
+  not frozen its own clock reads the first frozen one along its `$callers`
+  (`Tymeslot.ProcessScope.find/2`), so a test can freeze the clock a mounted
+  LiveView sees. Production reads only the calling process's dictionary.
 
   Adoption is incremental: a namespace is "clock-managed" once all of its
   `utc_now`/`utc_today` reads go through here, at which point
   `CredoChecks.ClockUsage` guards it against regressions.
   """
 
+  alias Tymeslot.ProcessScope
+
   # Process-dictionary key holding a frozen `%DateTime{}`. Production never sets
   # it, so the lookup falls through to the system clock.
   @process_key :"$tymeslot_clock_frozen_at"
-
-  @follows_callers Application.compile_env(:tymeslot, :clock_follows_callers, false)
 
   @doc "The process-dictionary key tests use to freeze the clock."
   @spec process_key() :: atom()
@@ -72,26 +71,13 @@ defmodule Tymeslot.Clock do
   @spec utc_today() :: Date.t()
   def utc_today, do: DateTime.to_date(utc_now())
 
-  if @follows_callers do
-    defp frozen_at do
-      Process.get(@process_key) || callers_frozen_at(Process.get(:"$callers", []))
+  defp frozen_at do
+    case ProcessScope.find(@process_key, &frozen/1) do
+      {:ok, frozen} -> frozen
+      :error -> nil
     end
-
-    defp callers_frozen_at([]), do: nil
-
-    defp callers_frozen_at([caller | callers]) do
-      case Process.info(caller, :dictionary) do
-        {:dictionary, dictionary} ->
-          case List.keyfind(dictionary, @process_key, 0) do
-            {@process_key, %DateTime{} = frozen} -> frozen
-            _not_frozen -> callers_frozen_at(callers)
-          end
-
-        nil ->
-          callers_frozen_at(callers)
-      end
-    end
-  else
-    defp frozen_at, do: Process.get(@process_key)
   end
+
+  defp frozen(%DateTime{} = frozen), do: {:ok, frozen}
+  defp frozen(_not_frozen), do: :error
 end

@@ -1,8 +1,7 @@
 defmodule Tymeslot.Bookings.CreateGroupPaidTest do
   @moduledoc false
 
-  # async: false: the payment and feature-access config are global env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
@@ -35,7 +34,7 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 0

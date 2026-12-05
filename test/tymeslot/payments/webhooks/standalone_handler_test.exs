@@ -1,6 +1,7 @@
 defmodule Tymeslot.Payments.Webhooks.StandaloneHandlerTest do
   use ExUnit.Case, async: false
   @moduletag :payments
+  @moduletag sync: [:app_env, :sandbox]
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Tymeslot.Payments.SubscriptionManagerMock

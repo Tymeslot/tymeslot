@@ -15,6 +15,7 @@ defmodule TymeslotWeb.E2E.AdminPhoneTest do
 
   @moduletag :e2e
   @moduletag :infrastructure
+  @moduletag sync: :browser
 
   setup :restore_app_settings_env
 

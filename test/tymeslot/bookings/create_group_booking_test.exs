@@ -1,7 +1,7 @@
 defmodule Tymeslot.Bookings.CreateGroupBookingTest do
   @moduledoc false
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
@@ -9,6 +9,7 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers, only: [expect_mirotalk_group_success: 0]
 
@@ -423,15 +424,7 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
     end
 
     defp fail_seat_confirmations do
-      original = Application.get_env(:tymeslot, :email_worker_module)
-      Application.put_env(:tymeslot, :email_worker_module, FailingSeatConfirmations)
-
-      on_exit(fn ->
-        case original do
-          nil -> Application.delete_env(:tymeslot, :email_worker_module)
-          worker -> Application.put_env(:tymeslot, :email_worker_module, worker)
-        end
-      end)
+      with_scoped_config(:tymeslot, :email_worker_module, FailingSeatConfirmations)
     end
 
     test "a first seat enqueues its calendar, confirmation and reminder jobs", ctx do

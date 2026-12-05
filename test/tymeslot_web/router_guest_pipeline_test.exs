@@ -19,6 +19,7 @@ defmodule TymeslotWeb.RouterGuestPipelineTest do
 
   @moduletag :i18n
   @moduletag :bookings
+  @moduletag sync: :app_env
 
   setup :with_booking_only_dutch
 

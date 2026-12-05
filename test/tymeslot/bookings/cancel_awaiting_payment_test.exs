@@ -12,6 +12,7 @@ defmodule Tymeslot.Bookings.CancelAwaitingPaymentTest do
   @moduletag :bookings
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :meck
 
   import Tymeslot.MeetingTestHelpers
 

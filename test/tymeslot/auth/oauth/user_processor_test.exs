@@ -7,6 +7,7 @@ defmodule Tymeslot.Auth.OAuth.UserProcessorTest do
   use ExUnit.Case, async: false
 
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import Tymeslot.Test.OAuthProviderStub
 

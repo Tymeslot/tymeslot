@@ -6,13 +6,12 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
   path, the idempotent already-gone path, and the no-room discard.
   """
 
-  # Not async: several tests here induce real Zoom video-breaker failures
-  # (VideoCircuitBreaker is an application-wide singleton keyed by provider),
-  # so this module needs the DataCase-wide breaker reset that only runs
-  # between non-async modules.
+  # Not async: a test here asserts that a log line is absent, and the capture
+  # sees every process's events.
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :workers
+  @moduletag sync: :logger
 
   import Mox
   import Tymeslot.MeetingTestHelpers

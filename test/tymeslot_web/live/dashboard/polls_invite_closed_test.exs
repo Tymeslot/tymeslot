@@ -2,7 +2,7 @@ defmodule TymeslotWeb.Dashboard.PollsInviteClosedTest do
   @moduledoc """
   The results panel's invite form once an open poll's deadline has passed.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

@@ -55,6 +55,7 @@ defmodule Tymeslot.Workers.IntegrationAutoPauseWorker do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -211,10 +212,14 @@ defmodule Tymeslot.Workers.IntegrationAutoPauseWorker do
   end
 
   defp cutoff_days do
-    Application.get_env(:tymeslot, :auto_pause_cutoff_days, @default_cutoff_days)
+    AppEnv.get_env(:tymeslot, :auto_pause_cutoff_days, @default_cutoff_days)
   end
 
   defp hard_failure_count do
-    Application.get_env(:tymeslot, :auto_pause_hard_failure_count, @default_hard_failure_count)
+    AppEnv.get_env(
+      :tymeslot,
+      :auto_pause_hard_failure_count,
+      @default_hard_failure_count
+    )
   end
 end

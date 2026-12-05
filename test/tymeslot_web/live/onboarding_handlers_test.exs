@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.OnboardingLive.HandlersTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :utils
 

@@ -9,6 +9,7 @@ defmodule Tymeslot.AppSettings.AppSettingsLocaleTiersTest do
 
   @moduletag :database
   @moduletag :i18n
+  @moduletag sync: :app_env
 
   import Tymeslot.LocaleTestHelpers
 

@@ -16,6 +16,7 @@ defmodule TymeslotWeb.StripeWebhookPayloadVersionTest do
   @moduletag :webhooks
   @moduletag :controllers
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.Test.PaymentEventCapture
   import Tymeslot.ConfigTestHelpers

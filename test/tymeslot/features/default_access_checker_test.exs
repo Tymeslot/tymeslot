@@ -13,6 +13,7 @@ defmodule Tymeslot.Features.DefaultAccessCheckerTest do
 
   use ExUnit.Case, async: false
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

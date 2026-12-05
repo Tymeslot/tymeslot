@@ -3,6 +3,7 @@ defmodule Tymeslot.ThemeCustomizations.PageUploadsTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :themes
+  @moduletag sync: [:app_env, :file_system]
 
   import Tymeslot.Factory
 

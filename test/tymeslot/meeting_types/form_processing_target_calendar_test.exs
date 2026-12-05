@@ -10,7 +10,7 @@ defmodule Tymeslot.MeetingTypes.FormProcessingTargetCalendarTest do
   read-only.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :meeting_types
 
   import Tymeslot.ConfigTestHelpers
@@ -18,7 +18,7 @@ defmodule Tymeslot.MeetingTypes.FormProcessingTargetCalendarTest do
   alias Tymeslot.MeetingTypes
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

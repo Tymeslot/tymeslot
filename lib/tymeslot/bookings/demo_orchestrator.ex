@@ -33,6 +33,7 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
   use TymeslotWeb.Gettext.Audience, [:guest, host_functions: [demo_meeting_title: 2]]
 
   alias Ecto.UUID
+  alias Tymeslot.AppEnv
   alias Tymeslot.Bookings.Submitter
   alias Tymeslot.Bookings.Validation
   alias Tymeslot.Clock
@@ -238,7 +239,7 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
   defp generate_demo_meeting_url(rng) do
     # Generate a realistic-looking demo meeting URL
     meeting_id = to_string(rng.(999_999_999))
-    domain = Application.get_env(:tymeslot, :email)[:domain] || "tymeslot.app"
+    domain = AppEnv.get_env(:tymeslot, :email)[:domain] || "tymeslot.app"
     "https://demo.#{domain}/meeting/#{meeting_id}"
   end
 

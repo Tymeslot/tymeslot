@@ -25,6 +25,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
   @moduletag :meetings
   @moduletag :integrations
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.Factory

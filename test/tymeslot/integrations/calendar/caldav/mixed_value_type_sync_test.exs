@@ -14,7 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MixedValueTypeSyncTest do
   that calendar, on every sync, for as long as the event existed.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :integration

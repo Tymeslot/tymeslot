@@ -45,6 +45,7 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorker do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -147,7 +148,7 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorker do
   end
 
   defp push_enabled? do
-    case Application.get_env(:tymeslot, :webhook_base_url) do
+    case AppEnv.get_env(:tymeslot, :webhook_base_url) do
       url when is_binary(url) -> String.trim(url) != ""
       _other -> false
     end

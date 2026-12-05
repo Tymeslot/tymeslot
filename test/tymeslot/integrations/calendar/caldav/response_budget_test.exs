@@ -5,6 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ResponseBudgetTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: [:app_env, :global_state]
 
   import Tymeslot.ConfigTestHelpers
 

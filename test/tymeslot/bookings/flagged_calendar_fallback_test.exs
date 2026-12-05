@@ -25,6 +25,7 @@ defmodule Tymeslot.Bookings.FlaggedCalendarFallbackTest do
   @moduletag :calendar
   @moduletag :workers
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

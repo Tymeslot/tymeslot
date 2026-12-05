@@ -5,7 +5,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   failure, and the sync state it stamps.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox
@@ -41,7 +41,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   """
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     user = insert(:user)
 
@@ -69,9 +69,9 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   # The request-time guard only runs in production; `resolve_public` answers
   # for the feed's host, and nothing may reach the network either way.
   defp enforce_ssrf_guard(resolve_public) do
-    with_config(:tymeslot, :environment, :prod)
-    with_config(:tymeslot, :allow_private_ips_for_calendar, false)
-    with_config(:tymeslot, :dns_resolver_module, Tymeslot.DnsResolverMock)
+    with_scoped_config(:tymeslot, :environment, :prod)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+    with_scoped_config(:tymeslot, :dns_resolver_module, Tymeslot.DnsResolverMock)
     stub(Tymeslot.DnsResolverMock, :resolve_public, resolve_public)
 
     ReqTest.stub(:tymeslot_http, fn _conn ->

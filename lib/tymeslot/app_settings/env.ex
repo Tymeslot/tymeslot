@@ -27,6 +27,7 @@ defmodule Tymeslot.AppSettings.Env do
   here skips it, so its config value stands whatever the DB holds.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings.AppSettingsSchema
   alias Tymeslot.Security.Captcha.ProviderDefault
 
@@ -79,14 +80,14 @@ defmodule Tymeslot.AppSettings.Env do
   def read(key) do
     case config_path(key) do
       [top] ->
-        case Application.fetch_env(:tymeslot, top) do
+        case AppEnv.fetch_env(:tymeslot, top) do
           {:ok, value} -> value
           :error -> default_for(key)
         end
 
       [parent, child] ->
         :tymeslot
-        |> Application.get_env(parent, [])
+        |> AppEnv.get_env(parent, [])
         |> Keyword.get_lazy(child, fn -> default_for(key) end)
     end
   end
@@ -98,7 +99,7 @@ defmodule Tymeslot.AppSettings.Env do
   @spec pinned_var(atom()) :: String.t() | nil
   def pinned_var(key) do
     :tymeslot
-    |> Application.get_env(:env_pinned_settings, %{})
+    |> AppEnv.get_env(:env_pinned_settings, %{})
     |> Map.get(key)
   end
 
@@ -215,7 +216,7 @@ defmodule Tymeslot.AppSettings.Env do
   end
 
   defp flush_nested_parent(parent, keys, settings) do
-    current = Application.get_env(:tymeslot, parent, [])
+    current = node_keyword(parent)
     merged = Enum.reduce(keys, current, &merge_nested_child(&2, &1, settings))
     Application.put_env(:tymeslot, parent, merged)
   end
@@ -252,13 +253,16 @@ defmodule Tymeslot.AppSettings.Env do
   defp config_path(:recaptcha_booking_min_score), do: [:recaptcha, :booking_min_score]
   defp config_path(key), do: [key]
 
+  # The baseline and every write work on the node-wide env, never on a test's
+  # own override of it: a write goes to the whole node, and so does the
+  # baseline it may later restore.
   defp fetch_config(key) do
     case config_path(key) do
       [top] ->
-        Application.fetch_env(:tymeslot, top)
+        AppEnv.fetch_node_env(:tymeslot, top)
 
       [parent, child] ->
-        case Application.fetch_env(:tymeslot, parent) do
+        case AppEnv.fetch_node_env(:tymeslot, parent) do
           {:ok, kw} when is_list(kw) -> Keyword.fetch(kw, child)
           _other -> :error
         end
@@ -271,8 +275,7 @@ defmodule Tymeslot.AppSettings.Env do
         Application.put_env(:tymeslot, top, value)
 
       [parent, child] ->
-        kw = Application.get_env(:tymeslot, parent, [])
-        Application.put_env(:tymeslot, parent, Keyword.put(kw, child, value))
+        Application.put_env(:tymeslot, parent, Keyword.put(node_keyword(parent), child, value))
     end
   end
 
@@ -282,8 +285,14 @@ defmodule Tymeslot.AppSettings.Env do
         Application.delete_env(:tymeslot, top)
 
       [parent, child] ->
-        kw = Application.get_env(:tymeslot, parent, [])
-        Application.put_env(:tymeslot, parent, Keyword.delete(kw, child))
+        Application.put_env(:tymeslot, parent, Keyword.delete(node_keyword(parent), child))
+    end
+  end
+
+  defp node_keyword(parent) do
+    case AppEnv.fetch_node_env(:tymeslot, parent) do
+      {:ok, kw} -> kw
+      :error -> []
     end
   end
 

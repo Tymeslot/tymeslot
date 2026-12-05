@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Live.Themes.BookerHookClassesTest do
   use TymeslotWeb.LiveCase, async: false
 
   @moduletag :themes
+  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest

@@ -6,7 +6,7 @@ defmodule Tymeslot.Polls.CalendarRequiredTest do
   queued.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :polls

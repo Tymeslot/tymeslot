@@ -14,6 +14,7 @@ defmodule Tymeslot.Auth.EmailChangeUnsentTest do
   import Tymeslot.Factory
 
   @moduletag :auth
+  @moduletag sync: :meck
 
   alias Ecto.Changeset
   alias Tymeslot.Auth

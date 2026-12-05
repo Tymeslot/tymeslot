@@ -12,6 +12,7 @@ defmodule Tymeslot.Security.Captcha do
   PBKDF2 derivation per attempt.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Security.Captcha.Altcha
@@ -227,7 +228,7 @@ defmodule Tymeslot.Security.Captcha do
 
   defp toggle(key) do
     :tymeslot
-    |> Application.get_env(:captcha, [])
+    |> AppEnv.get_env(:captcha, [])
     |> Keyword.get(key, false)
   end
 

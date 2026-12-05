@@ -24,6 +24,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.ErrorTracking
@@ -140,7 +141,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   """
   @spec password_rejection_threshold() :: pos_integer()
   def password_rejection_threshold do
-    Application.get_env(
+    AppEnv.get_env(
       :tymeslot,
       :caldav_reauth_after_failed_cycles,
       @default_password_rejection_threshold

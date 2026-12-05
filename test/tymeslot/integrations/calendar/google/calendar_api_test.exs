@@ -1,9 +1,8 @@
 defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPITest do
-  # async: false: :google_oauth is read by the OAuth helpers and by OAuthStateGuard on the
-  # web path, both reachable from other tests.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Mox
 
@@ -458,14 +457,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPITest do
 
   describe "refresh_token/1" do
     setup do
-      prior = Application.get_env(:tymeslot, :google_oauth)
-      Application.put_env(:tymeslot, :google_oauth, client_id: "client", client_secret: "secret")
-
-      on_exit(fn ->
-        if prior,
-          do: Application.put_env(:tymeslot, :google_oauth, prior),
-          else: Application.delete_env(:tymeslot, :google_oauth)
-      end)
+      with_scoped_config(:tymeslot, :google_oauth, client_id: "client", client_secret: "secret")
 
       integration =
         insert(:calendar_integration,
@@ -543,7 +535,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPITest do
         {:ok, %Req.Response{status: 400, body: ~s({"error":"invalid_grant"})}}
       end)
 
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       assert {:error, :unauthorized, _message} = CalendarAPI.refresh_token(integration)
 

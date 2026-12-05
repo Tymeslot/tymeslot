@@ -1,7 +1,5 @@
 defmodule Tymeslot.Workers.EmailWorkerTimeoutTest do
-  # async: false — the timeout and the send deadline are global application
-  # env, which must not race with other email-worker tests running concurrently.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
 
@@ -23,7 +21,7 @@ defmodule Tymeslot.Workers.EmailWorkerTimeoutTest do
 
   describe "perform/1 — delivery timeout" do
     setup do
-      setup_config(:tymeslot, :email_timeout_ms, 50)
+      with_scoped_config(:tymeslot, :email_timeout_ms, 50)
     end
 
     test "discards instead of retrying when a send outlives the timeout" do
@@ -92,7 +90,10 @@ defmodule Tymeslot.Workers.EmailWorkerTimeoutTest do
     @send_deadline_ms 100
 
     setup do
-      setup_config(:tymeslot, email_timeout_ms: nil, email_send_deadline_ms: @send_deadline_ms)
+      with_scoped_config(:tymeslot,
+        email_timeout_ms: nil,
+        email_send_deadline_ms: @send_deadline_ms
+      )
     end
 
     # A fixed 30 seconds let two stalled sends exhaust the job, which was then

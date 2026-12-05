@@ -7,7 +7,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.StuckChangesTest do
   notice.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Tymeslot.ConfigTestHelpers
@@ -34,8 +34,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.StuckChangesTest do
   @cap 10
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    RateLimiter.clear_all()
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     user = insert(:user)
     integration = insert(:calendar_integration, user: user, provider: "caldav")

@@ -5,8 +5,7 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandlerPasswordRejectionTest
   hard failures before flagging it, like the sync worker does. OAuth calendars
   keep flagging on the first refused grant.
   """
-  # async: false — the threshold is application env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :integrations
 
@@ -17,7 +16,7 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandlerPasswordRejectionTest
   alias Tymeslot.Integrations.HealthCheck.ResponseHandler
 
   setup do
-    with_config(:tymeslot, :caldav_reauth_after_failed_cycles, 3)
+    with_scoped_config(:tymeslot, :caldav_reauth_after_failed_cycles, 3)
     :ok
   end
 

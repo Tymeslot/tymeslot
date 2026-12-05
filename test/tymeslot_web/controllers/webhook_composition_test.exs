@@ -73,6 +73,7 @@ defmodule TymeslotWeb.WebhookCompositionTest do
 
   @moduletag :controllers
   @moduletag :calendar
+  @moduletag sync: :meck
 
   import Tymeslot.Factory
 

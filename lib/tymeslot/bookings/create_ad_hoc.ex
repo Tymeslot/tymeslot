@@ -9,6 +9,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
   """
 
   alias Ecto.UUID
+  alias Tymeslot.AppEnv
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.CalendarJobs
@@ -363,10 +364,10 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
   end
 
   defp fallback_name do
-    Application.get_env(:tymeslot, :email)[:from_name] || "Organiser"
+    AppEnv.get_env(:tymeslot, :email)[:from_name] || "Organiser"
   end
 
   defp fallback_email do
-    Application.get_env(:tymeslot, :email)[:from_email] || "noreply@tymeslot.app"
+    AppEnv.get_env(:tymeslot, :email)[:from_email] || "noreply@tymeslot.app"
   end
 end

@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReportTest do
 
   @moduletag :calendar
   @moduletag :unit
+  @moduletag sync: :app_env
 
   setup :capture_admin_alerts
 

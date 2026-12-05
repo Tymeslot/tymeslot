@@ -6,6 +6,7 @@ defmodule Tymeslot.Security.SecurityLoggerTest do
   use ExUnit.Case, async: false
 
   @moduletag :security
+  @moduletag sync: [:mox_global, :logger, :app_env]
 
   @redactor_filter :tymeslot_metadata_redactor
 

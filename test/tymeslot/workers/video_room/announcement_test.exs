@@ -7,7 +7,7 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
   enqueued, so the encoding is exercised as well as the delivery.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers

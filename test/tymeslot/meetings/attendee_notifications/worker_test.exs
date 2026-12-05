@@ -5,6 +5,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.WorkerTest do
   @moduletag :integration
   @moduletag :meetings
   @moduletag :notifications
+  @moduletag sync: :migrations
 
   import Ecto.Query, only: [from: 2]
 

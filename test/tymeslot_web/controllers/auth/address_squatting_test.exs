@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Auth.AddressSquattingTest do
   must be able to take the account back through the mailbox.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth

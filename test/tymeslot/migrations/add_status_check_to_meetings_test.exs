@@ -10,6 +10,7 @@ defmodule Tymeslot.Migrations.AddStatusCheckToMeetingsTest do
   @moduletag :meetings
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.Repo

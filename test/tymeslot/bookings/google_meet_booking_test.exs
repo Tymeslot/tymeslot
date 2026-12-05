@@ -23,6 +23,7 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingTest do
   @moduletag :calendar
   @moduletag :video
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Test.GoogleMeetBooking

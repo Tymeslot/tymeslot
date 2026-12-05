@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Live.Themes.PagedFocusTest do
   takes it.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :bookings
@@ -19,7 +19,6 @@ defmodule TymeslotWeb.Live.Themes.PagedFocusTest do
   import Tymeslot.JourneyFixtureHelpers
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Themes.Core.ThemeInfo
@@ -38,7 +37,6 @@ defmodule TymeslotWeb.Live.Themes.PagedFocusTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock

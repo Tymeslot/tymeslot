@@ -1,15 +1,15 @@
 defmodule TymeslotWeb.BookingHoneypotTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :utils
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   @moduledoc """
@@ -24,14 +24,11 @@ defmodule TymeslotWeb.BookingHoneypotTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
     # Disable reCAPTCHA so these tests focus on honeypot detection only,
     # regardless of RECAPTCHA_BOOKING_ENABLED environment variable.
-    old_cfg = Application.get_env(:tymeslot, :captcha, [])
-    Application.put_env(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_cfg) end)
+    old_cfg = AppEnv.get_env(:tymeslot, :captcha, [])
+    with_scoped_config(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
 
     TestMocks.setup_calendar_mocks()
     TestMocks.setup_email_mocks()

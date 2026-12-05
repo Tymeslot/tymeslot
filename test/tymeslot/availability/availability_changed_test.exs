@@ -7,7 +7,7 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
   the next page view at once, rather than after the cache's lifetime.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :profiles
@@ -17,7 +17,6 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
 
   alias Tymeslot.Availability.Offer
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Profiles
   alias Tymeslot.TestMocks
 
@@ -27,8 +26,6 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
 
   setup do
     TestMocks.setup_all_mocks()
-    AvailabilityCache.clear_all()
-    on_exit(&AvailabilityCache.clear_all/0)
 
     stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)
 

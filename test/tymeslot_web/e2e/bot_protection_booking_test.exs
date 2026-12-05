@@ -34,6 +34,7 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
   @moduletag :e2e
   @moduletag :bookings
   @moduletag :security
+  @moduletag sync: :browser
 
   @timezone "Europe/London"
 

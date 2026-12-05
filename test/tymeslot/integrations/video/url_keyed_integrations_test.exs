@@ -7,9 +7,7 @@ defmodule Tymeslot.Integrations.Video.UrlKeyedIntegrationsTest do
   place counts as the same one.
   """
 
-  # Not async: adding a MiroTalk integration tests its connection through the
-  # global HTTP client stub.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :video

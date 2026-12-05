@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.Calendar.GoogleRecurringInstanceResyncMigrationT
   @moduletag :database
   @moduletag :calendar
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema

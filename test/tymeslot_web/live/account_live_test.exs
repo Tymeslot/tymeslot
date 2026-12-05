@@ -2,6 +2,7 @@ defmodule TymeslotWeb.AccountLiveTest do
   use TymeslotWeb.ConnCase, async: false
 
   @moduletag :auth
+  @moduletag sync: [:logger, :app_env]
 
   import Phoenix.LiveViewTest
   import Tymeslot.TestFixtures
@@ -19,7 +20,6 @@ defmodule TymeslotWeb.AccountLiveTest do
   alias TymeslotWeb.Helpers.ClientIP
 
   setup %{conn: conn} do
-    RateLimiter.clear_all()
     user = create_user_fixture()
     # Ensure user is fully verified and onboarded
     {:ok, user} =

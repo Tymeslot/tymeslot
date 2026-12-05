@@ -32,6 +32,7 @@ defmodule TymeslotWeb.E2E.EmbedPaidCheckoutTest do
   @moduletag :e2e
   @moduletag :payments
   @moduletag :themes
+  @moduletag sync: :browser
 
   # The booking page's LiveView is not one of the test's `$callers`.
   setup {StripeStub, :shared!}

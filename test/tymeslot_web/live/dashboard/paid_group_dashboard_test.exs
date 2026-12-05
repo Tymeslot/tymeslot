@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
   @moduletag :payments
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: [:telemetry, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox

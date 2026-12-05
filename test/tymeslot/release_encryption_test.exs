@@ -3,6 +3,7 @@ defmodule Tymeslot.ReleaseEncryptionTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :security
+  @moduletag sync: [:app_env, :global_state]
 
   import ExUnit.CaptureIO
 

@@ -4,7 +4,7 @@ defmodule Tymeslot.Availability.RecurringCalendarEventOfferTest do
   expanded by the real read path rather than handed over as occurrences.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :calendar

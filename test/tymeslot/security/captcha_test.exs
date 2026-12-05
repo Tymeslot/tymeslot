@@ -12,6 +12,7 @@ defmodule Tymeslot.Security.CaptchaTest do
 
   @moduletag :security
   @moduletag :unit
+  @moduletag sync: [:app_env, :system_env]
 
   setup :set_mox_from_context
   setup :verify_on_exit!

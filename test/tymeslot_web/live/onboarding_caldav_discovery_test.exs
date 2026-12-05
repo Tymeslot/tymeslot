@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :onboarding
   @moduletag :live

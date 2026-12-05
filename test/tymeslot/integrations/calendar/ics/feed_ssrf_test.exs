@@ -15,6 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
 
   @moduletag :integrations
   @moduletag :security
+  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.Ics.Feed
 

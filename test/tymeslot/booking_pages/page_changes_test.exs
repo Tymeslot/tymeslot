@@ -14,7 +14,7 @@ defmodule Tymeslot.BookingPages.PageChangesTest do
 
   setup do
     user = insert(:user)
-    profile = insert(:profile, user: user, username: "joern")
+    profile = insert(:profile, user: user, username: "joern-13")
     page = insert(:booking_page, profile: profile, slug: "audits", name: "Audits")
     %{user: user, profile: profile, page: page}
   end
@@ -89,9 +89,9 @@ defmodule Tymeslot.BookingPages.PageChangesTest do
       paths = BookingPages.meeting_type_paths(profile, [on_main, on_pages, nowhere])
 
       assert paths == %{
-               on_main.id => "/joern/intro",
-               on_pages.id => "/joern/audits/audit",
-               nowhere.id => "/joern/secret"
+               on_main.id => "/joern-13/intro",
+               on_pages.id => "/joern-13/audits/audit",
+               nowhere.id => "/joern-13/secret"
              }
 
       for type <- [on_main, on_pages, nowhere],
@@ -118,10 +118,10 @@ defmodule Tymeslot.BookingPages.PageChangesTest do
           BookingPages.memberships(profile.id)
         )
 
-      assert %{page: nil, path: "/joern/intro"} = homes[on_main.id]
-      assert %{page: %{id: page_id}, path: "/joern/audits/audit"} = homes[on_pages.id]
+      assert %{page: nil, path: "/joern-13/intro"} = homes[on_main.id]
+      assert %{page: %{id: page_id}, path: "/joern-13/audits/audit"} = homes[on_pages.id]
       assert page_id == page.id
-      assert %{page: nil, path: "/joern/secret"} = homes[nowhere.id]
+      assert %{page: nil, path: "/joern-13/secret"} = homes[nowhere.id]
     end
   end
 end

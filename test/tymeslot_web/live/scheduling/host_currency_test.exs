@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Live.Scheduling.HostCurrencyTest do
   (`BookingText.price_label/3`). An organiser who offers no paid type costs
   the page no lookup, and the assign is `nil`.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :payments
@@ -39,7 +39,7 @@ defmodule TymeslotWeb.Live.Scheduling.HostCurrencyTest do
   # take payments (`Tymeslot.MeetingTypes.PaymentAccess`).
   test "is the organiser's pricing currency when they offer a paid type",
        %{conn: conn, user: user, profile: profile} do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )
@@ -60,7 +60,7 @@ defmodule TymeslotWeb.Live.Scheduling.HostCurrencyTest do
   # would read as a different amount from the one taken.
   test "is the account's currency even outside the allowlist new prices are set in",
        %{conn: conn, user: user, profile: profile} do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

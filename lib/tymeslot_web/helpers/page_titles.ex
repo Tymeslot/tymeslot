@@ -3,6 +3,8 @@ defmodule TymeslotWeb.Helpers.PageTitles do
   Helper module for managing page titles across the application.
   """
 
+  alias Tymeslot.AppEnv
+
   use Gettext, backend: TymeslotWeb.Gettext
 
   @doc """
@@ -53,7 +55,7 @@ defmodule TymeslotWeb.Helpers.PageTitles do
 
   def dashboard_title(action) do
     # Check if this action is registered via dynamic extensions
-    extensions = Application.get_env(:tymeslot, :dashboard_sidebar_extensions, [])
+    extensions = AppEnv.get_env(:tymeslot, :dashboard_sidebar_extensions, [])
 
     case Enum.find(extensions, &(&1.action == action)) do
       %{label: label} -> section_title(label)

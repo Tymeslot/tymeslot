@@ -28,6 +28,7 @@ defmodule Tymeslot.Payments.Webhooks.IdempotencyCache do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.CacheStore
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -145,12 +146,12 @@ defmodule Tymeslot.Payments.Webhooks.IdempotencyCache do
   # Configuration helpers
 
   defp processing_ttl do
-    get_in(Application.get_env(:tymeslot, :webhook_idempotency, []), [:processing_ttl_ms]) ||
+    get_in(AppEnv.get_env(:tymeslot, :webhook_idempotency, []), [:processing_ttl_ms]) ||
       :timer.minutes(10)
   end
 
   defp processed_ttl do
-    get_in(Application.get_env(:tymeslot, :webhook_idempotency, []), [:processed_ttl_ms]) ||
+    get_in(AppEnv.get_env(:tymeslot, :webhook_idempotency, []), [:processed_ttl_ms]) ||
       :timer.hours(24)
   end
 

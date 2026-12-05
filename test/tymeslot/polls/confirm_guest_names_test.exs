@@ -10,6 +10,7 @@ defmodule Tymeslot.Polls.ConfirmGuestNamesTest do
 
   @moduletag :polls
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.Factory
   import Tymeslot.Test.DirectEmailSends

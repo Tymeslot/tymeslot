@@ -1,7 +1,9 @@
 defmodule Tymeslot.Emails.Shared.Styles.BrandPaletteTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :emails
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Emails.Branding
   alias Tymeslot.Emails.Shared.Styles.BrandPalette
@@ -13,20 +15,7 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPaletteTest do
   # These tests deliberately move the accent around within one BEAM. The
   # derivation cache is keyed by seed hex (`cached/1` matches on
   # `{^hex, family}`), so a changed seed replaces the cached entry rather than
-  # serving a stale one — no manual reset is needed between tests.
-  setup do
-    original = Application.get_env(:tymeslot, :email_brand_accent)
-
-    on_exit(fn ->
-      case original do
-        nil -> Application.delete_env(:tymeslot, :email_brand_accent)
-        value -> Application.put_env(:tymeslot, :email_brand_accent, value)
-      end
-    end)
-
-    :ok
-  end
-
+  # serving a stale one, so no manual reset is needed between tests.
   describe "derive/1" do
     test "returns nil for anything that is not a hex colour" do
       assert BrandPalette.derive(nil) == nil
@@ -83,7 +72,7 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPaletteTest do
 
   describe "family/0" do
     test "returns the stock family verbatim, bypassing the clamp, when no accent is configured" do
-      Application.delete_env(:tymeslot, :email_brand_accent)
+      without_scoped_config(:tymeslot, :email_brand_accent)
 
       assert BrandPalette.family() == Branding.stock_family()
     end
@@ -136,20 +125,20 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPaletteTest do
 
   describe "Tokens.intent/1 integration" do
     test "falls back to the stock turquoise when no accent is configured" do
-      Application.delete_env(:tymeslot, :email_brand_accent)
+      without_scoped_config(:tymeslot, :email_brand_accent)
 
       assert %{accent: "#14b8a6", accent_deep: "#0d786c", tint: "#e1f7f3"} =
                Tokens.intent(:confirmed)
     end
 
     test "falls back to the stock turquoise when the configured accent is unparseable" do
-      Application.put_env(:tymeslot, :email_brand_accent, "not-a-colour")
+      with_scoped_config(:tymeslot, :email_brand_accent, "not-a-colour")
 
       assert %{accent: "#14b8a6"} = Tokens.intent(:confirmed)
     end
 
     test "resolves the confirmed family against the configured accent" do
-      Application.put_env(:tymeslot, :email_brand_accent, "#7c3aed")
+      with_scoped_config(:tymeslot, :email_brand_accent, "#7c3aed")
 
       tokens = Tokens.intent(:confirmed)
 
@@ -158,7 +147,7 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPaletteTest do
     end
 
     test "leaves the alert and cancelled families untouched by the brand accent" do
-      Application.put_env(:tymeslot, :email_brand_accent, "#7c3aed")
+      with_scoped_config(:tymeslot, :email_brand_accent, "#7c3aed")
 
       assert %{accent: "#f59e0b"} = Tokens.intent(:alert)
       assert %{accent: "#e26d5c"} = Tokens.intent(:cancelled)

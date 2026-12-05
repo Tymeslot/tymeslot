@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CircuitBreakerTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: [:breaker, :app_env]
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest

@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationBackgroundUpload
 
   @moduletag :themes
   @moduletag :live
+  @moduletag sync: [:mox_global, :app_env, :file_system]
 
   import Mox
   import Tymeslot.DashboardTestHelpers

@@ -11,6 +11,7 @@ defmodule TymeslotWeb.E2E.ClampedTextTest do
 
   @moduletag :e2e
   @moduletag :bookings
+  @moduletag sync: :browser
 
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.Slugs

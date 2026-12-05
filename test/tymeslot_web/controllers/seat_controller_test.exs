@@ -1,11 +1,11 @@
 defmodule TymeslotWeb.SeatControllerTest do
-  # Uses the global ETS rate limiter; must not run concurrently.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :controllers
   @moduletag :bookings
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers, only: [open_schedule_for: 1]
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -17,13 +17,11 @@ defmodule TymeslotWeb.SeatControllerTest do
   alias Tymeslot.MeetingTypes.Slugs
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup do
-    RateLimiter.clear_all()
     TestMocks.setup_calendar_mocks()
 
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
@@ -126,14 +124,7 @@ defmodule TymeslotWeb.SeatControllerTest do
     end
 
     test "an unknown token shows the instance defaults only", %{conn: conn} do
-      previous = Application.get_env(:tymeslot, :booking_legal_notice_url)
-      Application.put_env(:tymeslot, :booking_legal_notice_url, "https://instance.example/legal")
-
-      on_exit(fn ->
-        if previous,
-          do: Application.put_env(:tymeslot, :booking_legal_notice_url, previous),
-          else: Application.delete_env(:tymeslot, :booking_legal_notice_url)
-      end)
+      with_scoped_config(:tymeslot, :booking_legal_notice_url, "https://instance.example/legal")
 
       html = conn |> get(~p"/seat/nope-not-a-token/cancel") |> html_response(404)
 

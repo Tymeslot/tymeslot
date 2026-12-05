@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingSubmitTimingTest do
 
   @moduletag :polls
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
   import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]

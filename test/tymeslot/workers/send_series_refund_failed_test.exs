@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.SendSeriesRefundFailedTest do
 
   @moduletag :emails
   @moduletag :payments
+  @moduletag sync: [:mailbox, :app_env]
 
   alias Ecto.UUID
   alias Tymeslot.Workers.SendSeriesRefundFailed

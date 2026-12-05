@@ -9,6 +9,7 @@ defmodule Tymeslot.Repo.Migrations.RelaxMeetingsAttendeeColumnsNullableTest do
 
   @moduletag :meetings
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Test.MigrationRunner
 

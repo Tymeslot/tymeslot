@@ -4,6 +4,7 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
 
   @moduletag :infrastructure
   @moduletag :emails
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.ConfigTestHelpers

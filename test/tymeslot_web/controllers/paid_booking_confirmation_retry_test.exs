@@ -4,6 +4,7 @@ defmodule TymeslotWeb.PaidBookingConfirmationRetryTest do
 
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: [:meck, :mailbox, :app_env]
 
   import Tymeslot.Factory
 

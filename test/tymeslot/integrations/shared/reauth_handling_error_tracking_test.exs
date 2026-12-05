@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingErrorTrackingTest do
 
   @moduletag :integrations
   @moduletag :security
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

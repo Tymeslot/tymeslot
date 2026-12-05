@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGroupEventTest do
   is created.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :calendar
   @moduletag :live
@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGroupEventTest do
   import TymeslotWeb.CalendarSurfaceHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.PlannedSessions
@@ -152,9 +153,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGroupEventTest do
     conn: conn,
     integration: integration
   } do
-    assigns = Application.get_env(:tymeslot, :feature_assigns, [])
+    assigns = AppEnv.get_env(:tymeslot, :feature_assigns, [])
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: DenyGroupBookingsChecker,
       feature_assigns: Keyword.put(assigns, :group_bookings_allowed, false)
     )

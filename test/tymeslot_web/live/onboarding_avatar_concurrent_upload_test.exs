@@ -15,7 +15,7 @@ defmodule TymeslotWeb.OnboardingAvatarConcurrentUploadTest do
   rather than merely that the page survived.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :live
   @moduletag :onboarding
@@ -24,7 +24,6 @@ defmodule TymeslotWeb.OnboardingAvatarConcurrentUploadTest do
   import TymeslotWeb.OnboardingTestHelpers
 
   alias Tymeslot.Profiles
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.MediaFixtures
 
   # Complete and decodable: a stored image is re-encoded, so magic bytes
@@ -35,7 +34,6 @@ defmodule TymeslotWeb.OnboardingAvatarConcurrentUploadTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     {:ok, conn: setup_onboarding_session(tags.conn)}
   end
 

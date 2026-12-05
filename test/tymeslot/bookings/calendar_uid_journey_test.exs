@@ -23,6 +23,7 @@ defmodule Tymeslot.Bookings.CalendarUidJourneyTest do
   @moduletag :bookings
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

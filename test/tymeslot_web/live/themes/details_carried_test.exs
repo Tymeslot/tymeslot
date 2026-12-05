@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Live.Themes.DetailsCarriedTest do
   the details to the calendar, then Next, brings back the same name, email
   and message, with a fresh submission token.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :themes
@@ -14,7 +14,6 @@ defmodule TymeslotWeb.Live.Themes.DetailsCarriedTest do
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.BookingDriver.Page
@@ -26,7 +25,6 @@ defmodule TymeslotWeb.Live.Themes.DetailsCarriedTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->

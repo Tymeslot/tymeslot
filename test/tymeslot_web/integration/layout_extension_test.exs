@@ -1,12 +1,12 @@
 defmodule TymeslotWeb.Integration.LayoutExtensionTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :utils
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.TestFixtures
   import Tymeslot.Factory
   import Mox
-  alias Tymeslot.ConfigTestHelpers
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileQueries
   alias TymeslotWeb.ThemeTestMatrix
@@ -25,15 +25,10 @@ defmodule TymeslotWeb.Integration.LayoutExtensionTest do
   setup do
     verify_on_exit!()
     # Ensure theme_extensions is empty for Core tests
-    old_extensions = Application.get_env(:tymeslot, :theme_extensions)
-    Application.put_env(:tymeslot, :theme_extensions, [])
+    with_scoped_config(:tymeslot, :theme_extensions, [])
 
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user, _start, _end ->
       {:ok, []}
-    end)
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :theme_extensions, old_extensions)
     end)
 
     :ok
@@ -42,8 +37,7 @@ defmodule TymeslotWeb.Integration.LayoutExtensionTest do
   describe "Core Layout Extensions" do
     setup do
       # Ensure show_branding is false for Core tests
-      ConfigTestHelpers.setup_config(:tymeslot, show_branding: false)
-      :ok
+      with_scoped_config(:tymeslot, show_branding: false)
     end
 
     test "scheduling pages render without branding in Core-only mode", %{conn: conn} do
@@ -78,7 +72,7 @@ defmodule TymeslotWeb.Integration.LayoutExtensionTest do
         end
       end
 
-      Application.put_env(:tymeslot, :theme_extensions, [{DummyExtension, :test_overlay}])
+      with_scoped_config(:tymeslot, :theme_extensions, [{DummyExtension, :test_overlay}])
 
       user = create_user_fixture(%{username: "extensionuser"})
       {:ok, profile} = ProfileQueries.get_by_user_id(user.id)
@@ -96,7 +90,7 @@ defmodule TymeslotWeb.Integration.LayoutExtensionTest do
 
     test "extension hook ignores invalid configuration gracefully", %{conn: conn} do
       # Setup: Inject invalid extensions
-      Application.put_env(:tymeslot, :theme_extensions, [
+      with_scoped_config(:tymeslot, :theme_extensions, [
         {NonExistentModule, :missing_func},
         {TymeslotWeb.Layouts, :non_existent_func}
       ])
@@ -135,7 +129,7 @@ defmodule TymeslotWeb.Integration.LayoutExtensionTest do
         end
       end
 
-      Application.put_env(:tymeslot, :theme_extensions, [
+      with_scoped_config(:tymeslot, :theme_extensions, [
         {MultiExt1, :r1},
         {MultiExt2, :r2}
       ])
@@ -161,7 +155,7 @@ defmodule TymeslotWeb.Integration.LayoutExtensionTest do
 
     for theme <- ThemeTestMatrix.all() do
       test "#{theme.slug}: extensions receive the rendering theme's id", %{conn: conn} do
-        Application.put_env(:tymeslot, :theme_extensions, [{ThemeIdExtension, :probe}])
+        with_scoped_config(:tymeslot, :theme_extensions, [{ThemeIdExtension, :probe}])
 
         username = "themeid#{unquote(theme.slug)}"
         user = create_user_fixture(%{username: username})
@@ -180,7 +174,7 @@ defmodule TymeslotWeb.Integration.LayoutExtensionTest do
 
     test "extension hook ignores completely invalid config shapes gracefully", %{conn: conn} do
       # Setup: Inject garbage configuration
-      Application.put_env(:tymeslot, :theme_extensions, [
+      with_scoped_config(:tymeslot, :theme_extensions, [
         :not_a_tuple,
         123,
         {"not", "atoms"},

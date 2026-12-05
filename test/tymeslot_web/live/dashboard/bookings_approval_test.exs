@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Dashboard.BookingsApprovalTest do
   client, and nothing about the markup stops that id being somebody else's.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   import Mox
   import Phoenix.LiveViewTest
@@ -376,7 +376,6 @@ defmodule TymeslotWeb.Dashboard.BookingsApprovalTest do
 
   describe "rate limiting" do
     setup do
-      RateLimiter.clear_all()
       :ok
     end
 

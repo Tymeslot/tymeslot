@@ -4,6 +4,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ReasonScrubberTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

@@ -1,5 +1,5 @@
 defmodule Tymeslot.MeetingPayments.Webhooks.AccountUpdatedTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :payments
   @moduletag :integration

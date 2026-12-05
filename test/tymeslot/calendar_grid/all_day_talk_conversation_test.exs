@@ -13,6 +13,7 @@ defmodule Tymeslot.CalendarGrid.AllDayTalkConversationTest do
   @moduletag :calendar
   @moduletag :video
   @moduletag :integration
+  @moduletag sync: :mox_global
 
   import Mox
 

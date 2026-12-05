@@ -4,6 +4,7 @@ defmodule Tymeslot.Mailer.SMTPConfigTest do
   # alongside it. See `Tymeslot.Test.LogCapture`.
   use ExUnit.Case, async: false
   @moduletag :mailer
+  @moduletag sync: [:logger, :file_system]
 
   alias Tymeslot.Mailer.SMTPConfig
   alias Tymeslot.Test.LogCapture

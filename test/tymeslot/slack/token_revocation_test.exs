@@ -1,5 +1,5 @@
 defmodule Tymeslot.Slack.TokenRevocationTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :slack
   @moduletag :integrations

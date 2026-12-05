@@ -7,9 +7,7 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTeamsTest do
   The general sync behaviour is in `Tymeslot.Workers.VideoSyncWorkerTest`.
   """
 
-  # Not async, like `Tymeslot.Workers.VideoSyncWorkerTest`: a regression here
-  # would call Graph through the application-wide video circuit breaker.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :workers
   @moduletag :video

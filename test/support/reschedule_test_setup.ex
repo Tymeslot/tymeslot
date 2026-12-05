@@ -11,21 +11,17 @@ defmodule Tymeslot.RescheduleTestSetup do
 
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
 
   @doc """
   Builds the fixture and returns it as an ExUnit context.
 
-  Takes the test's tags so that Mox runs in global mode: the booking flow does
-  its calendar work in processes the test does not own, and a private-mode
-  expectation is invisible to them. A `:theme` tag (a theme id) picks the
-  organiser's booking theme; without one it is Quill (`"1"`).
+  Takes the test's tags: a `:theme` tag (a theme id) picks the organiser's
+  booking theme; without one it is Quill (`"1"`). The organiser is new, so
+  nothing is cached for them yet.
   """
   @spec reschedule_journey(map()) :: keyword()
   def reschedule_journey(tags) do
-    Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     timezone = "UTC"
@@ -34,7 +30,7 @@ defmodule Tymeslot.RescheduleTestSetup do
     profile =
       insert(:profile,
         user: user,
-        username: "reschedule-host",
+        username: "reschedule-host-#{user.id}",
         booking_theme: Map.get(tags, :theme, "1"),
         timezone: timezone
       )

@@ -1,7 +1,5 @@
 defmodule TymeslotWeb.Live.Scheduling.CalendarDaysDemoTest do
-  # The demo provider is application config, so these cannot run alongside
-  # tests that read the default one.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :scheduling
 
@@ -22,7 +20,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDaysDemoTest do
   @demo_profile %{id: -1, demo: true}
 
   setup do
-    with_config(:tymeslot, demo_provider: WednesdayDemoProvider)
+    with_scoped_config(:tymeslot, demo_provider: WednesdayDemoProvider)
   end
 
   describe "the month grid of a demo profile" do

@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.PollVoteDigestTest do
 
   @moduletag :workers
   @moduletag :emails
+  @moduletag sync: [:mailbox, :app_env]
 
   import Swoosh.TestAssertions
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]

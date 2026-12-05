@@ -5,6 +5,7 @@ defmodule Tymeslot.Emails.Templates.CalendarsRemovedTest do
 
   @moduletag :emails
   @moduletag :calendar
+  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.Test.DirectEmailSends
 

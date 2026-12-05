@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
 
   @moduletag :integration
   @moduletag :bookings
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
@@ -43,7 +44,6 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
   alias Tymeslot.Meetings.Workers.EmailVerificationExpiryWorker
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.WebhookWorker
   alias TymeslotWeb.BookingDriver
@@ -64,7 +64,6 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
     TestMocks.setup_subscription_mocks()
 

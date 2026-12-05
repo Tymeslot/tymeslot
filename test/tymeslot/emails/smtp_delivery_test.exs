@@ -16,6 +16,7 @@ defmodule Tymeslot.Emails.SMTPDeliveryTest do
   @moduletag :emails
   @moduletag :mailer
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

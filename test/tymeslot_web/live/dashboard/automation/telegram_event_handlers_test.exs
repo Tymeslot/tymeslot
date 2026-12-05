@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :telegram
   @moduletag :live
@@ -20,7 +20,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest do
     user = create_user_fixture()
     {:ok, user} = OnboardingQueries.mark_onboarding_complete(user)
 
-    ConfigTestHelpers.setup_config(:tymeslot,
+    ConfigTestHelpers.with_scoped_config(:tymeslot,
       telegram_notifications_allowed: true,
       telegram_shared_bot: false,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
@@ -244,7 +244,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest do
 
   describe "feature access enforcement" do
     test "shows plan upgrade message when access is denied (shared-bot create)", %{conn: conn} do
-      ConfigTestHelpers.setup_config(:tymeslot,
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
         telegram_shared_bot: true,
         feature_access_checker: __MODULE__.InsufficientPlanChecker
       )
@@ -261,7 +261,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest do
       conn: conn,
       user: user
     } do
-      ConfigTestHelpers.setup_config(:tymeslot,
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
         telegram_shared_bot: true,
         feature_access_checker: __MODULE__.InsufficientPlanChecker
       )
@@ -284,7 +284,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest do
 
   describe "shared-bot mode wizard" do
     setup do
-      ConfigTestHelpers.setup_config(:tymeslot, telegram_shared_bot: true)
+      ConfigTestHelpers.with_scoped_config(:tymeslot, telegram_shared_bot: true)
       :ok
     end
 

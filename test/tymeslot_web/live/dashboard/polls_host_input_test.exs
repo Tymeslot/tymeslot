@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.PollsHostInputTest do
   forms never send: the host's timezone in the picker, translated editor
   errors, and forged events that must be ignored rather than crash the page.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

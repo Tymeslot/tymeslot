@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.BookingVerificationEmailTest do
 
   @moduletag :emails
   @moduletag :bookings
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.WorkerTestHelpers, only: [persisted_job: 2]

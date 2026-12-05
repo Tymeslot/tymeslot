@@ -5,16 +5,18 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandlerTest do
   unnoticed; the per-provider success paths live in the controller tests.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :controllers
   @moduletag :integrations
 
   import Ecto.Query, only: [from: 2]
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
   import Tymeslot.RateLimiterTestHelpers, only: [exhaust_limit!: 2]
 
   alias Phoenix.Flash
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Factory
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -38,28 +40,12 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandlerTest do
   @state_secret "secret"
 
   setup do
-    originals =
+    overrides =
       for key <- [:google_oauth, :outlook_oauth, :zoom_oauth] do
-        original = Application.get_env(:tymeslot, key)
-
-        Application.put_env(
-          :tymeslot,
-          key,
-          Keyword.merge(original || [], state_secret: @state_secret)
-        )
-
-        {key, original}
+        {key, Keyword.merge(AppEnv.get_env(:tymeslot, key) || [], state_secret: @state_secret)}
       end
 
-    on_exit(fn ->
-      for {key, original} <- originals do
-        if is_nil(original),
-          do: Application.delete_env(:tymeslot, key),
-          else: Application.put_env(:tymeslot, key, original)
-      end
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, overrides)
   end
 
   for {path, failure_path, microsoft?} <- @callbacks do

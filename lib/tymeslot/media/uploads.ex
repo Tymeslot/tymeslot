@@ -13,6 +13,7 @@ defmodule Tymeslot.Media.Uploads do
   require Logger
 
   alias Ecto.UUID
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.AdminAlerts
 
   @type kind :: :avatar | :image | :video | :captions
@@ -41,7 +42,7 @@ defmodule Tymeslot.Media.Uploads do
   releases point it somewhere else after compilation.
   """
   @spec root() :: Path.t()
-  def root, do: Application.get_env(:tymeslot, :upload_directory, "uploads")
+  def root, do: AppEnv.get_env(:tymeslot, :upload_directory, "uploads")
 
   @doc "The file extensions (lower case, with the dot) accepted for `kind`."
   @spec allowed_extensions(kind()) :: [String.t()]

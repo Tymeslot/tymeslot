@@ -3,6 +3,7 @@ defmodule Tymeslot.AnalyticsTest do
 
   @moduletag :analytics
   @moduletag :database
+  @moduletag sync: [:telemetry, :app_env, :global_state]
 
   import Tymeslot.ConfigTestHelpers
 
@@ -15,7 +16,6 @@ defmodule Tymeslot.AnalyticsTest do
 
   setup do
     user = Factory.insert(:user)
-    RateLimiter.clear_all()
     %{user: user}
   end
 

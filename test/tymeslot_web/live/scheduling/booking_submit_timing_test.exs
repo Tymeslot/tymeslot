@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitTimingTest do
   @moduletag :bookings
   @moduletag :security
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]

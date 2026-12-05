@@ -32,6 +32,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts do
 
   @callback send_alert(alert_type(), map()) :: :ok | {:error, any()}
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Infrastructure.AdminAlerts.ReasonNormaliser
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -178,7 +179,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts do
 
   # The other jobs the alert recipient's address does, as named in the warning.
   defp shared_roles(recipient) do
-    email_config = Application.get_env(:tymeslot, :email, [])
+    email_config = AppEnv.get_env(:tymeslot, :email, [])
 
     [from_email: "email from address", contact_recipient: "contact recipient"]
     |> Enum.filter(fn {key, _role} -> same_address?(recipient, email_config[key]) end)
@@ -194,16 +195,16 @@ defmodule Tymeslot.Infrastructure.AdminAlerts do
   Whether admin alert emails are switched on (`:admin_alerts_enabled`).
   """
   @spec enabled?() :: boolean()
-  def enabled?, do: Application.get_env(:tymeslot, :admin_alerts_enabled, false) == true
+  def enabled?, do: AppEnv.get_env(:tymeslot, :admin_alerts_enabled, false) == true
 
   @doc """
   The configured admin alert recipient (`:admin_alert_email`), unvalidated.
   """
   @spec recipient() :: term()
-  def recipient, do: Application.get_env(:tymeslot, :admin_alert_email)
+  def recipient, do: AppEnv.get_env(:tymeslot, :admin_alert_email)
 
   defp impl do
-    Application.get_env(
+    AppEnv.get_env(
       :tymeslot,
       :admin_alerts_impl,
       Tymeslot.Infrastructure.AdminAlerts.EmailNotifier

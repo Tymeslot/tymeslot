@@ -7,7 +7,7 @@ defmodule Tymeslot.Integrations.Video.AccessTokenTest do
   skips the lock that stops two callers spending the same refresh token, and
   skips the write-back that makes the result useful to anyone else.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :video
@@ -57,7 +57,7 @@ defmodule Tymeslot.Integrations.Video.AccessTokenTest do
       # The injection point is the one Core's provider uses. A caller that
       # refreshed through `GoogleOAuthHelper` directly would bypass this, and
       # would also bypass the lock and the write-back asserted below.
-      with_config(:tymeslot, :google_calendar_oauth_helper, __MODULE__.StubOAuthHelper)
+      with_scoped_config(:tymeslot, :google_calendar_oauth_helper, __MODULE__.StubOAuthHelper)
 
       integration =
         google_meet_integration(user,

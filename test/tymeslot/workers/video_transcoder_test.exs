@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.VideoTranscoderTest do
 
   @moduletag :workers
   @moduletag :themes
+  @moduletag sync: :file_system
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox

@@ -15,8 +15,7 @@ defmodule Tymeslot.CalendarGrid.EventVideoMeetTest do
   against a real account; these tests pin the request, not Google's answer.
   """
 
-  # Not async: the calendar providers' circuit breakers are VM-wide.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

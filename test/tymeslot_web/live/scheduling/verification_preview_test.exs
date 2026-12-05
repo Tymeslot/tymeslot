@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Live.Scheduling.VerificationPreviewTest do
   previewing the page books a simulation that skips verification.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :themes
@@ -20,7 +20,6 @@ defmodule TymeslotWeb.Live.Scheduling.VerificationPreviewTest do
 
   alias Ecto.Changeset
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
@@ -38,8 +37,6 @@ defmodule TymeslotWeb.Live.Scheduling.VerificationPreviewTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock

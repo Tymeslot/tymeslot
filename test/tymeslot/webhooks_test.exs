@@ -1,5 +1,5 @@
 defmodule Tymeslot.WebhooksTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :security
@@ -17,7 +17,7 @@ defmodule Tymeslot.WebhooksTest do
   @token_format ~r/^ts_[A-Za-z0-9+\/]{32}$/
 
   setup do
-    setup_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
     :ok
   end
 
@@ -413,10 +413,6 @@ defmodule Tymeslot.WebhooksTest do
   end
 
   # ============================================================================
-  # Headers
-  # ============================================================================
-
-  # ============================================================================
   # Feature Access Denial
   # ============================================================================
 
@@ -430,7 +426,10 @@ defmodule Tymeslot.WebhooksTest do
     end
 
     test "sends nothing while the plan doesn't include automations" do
-      setup_config(:tymeslot, feature_access_checker: Tymeslot.WebhooksTest.DenyAccessChecker)
+      with_scoped_config(:tymeslot,
+        feature_access_checker: Tymeslot.WebhooksTest.DenyAccessChecker
+      )
+
       webhook = insert(:webhook)
       expect(Tymeslot.HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts -> :unused end)
 
@@ -440,7 +439,7 @@ defmodule Tymeslot.WebhooksTest do
 
   describe "create_webhook/2 - feature access denied" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: Tymeslot.WebhooksTest.DenyAccessChecker
       )
 
@@ -485,7 +484,7 @@ defmodule Tymeslot.WebhooksTest do
     end
 
     test "returns :insufficient_plan when feature access is denied" do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: Tymeslot.WebhooksTest.DenyAccessChecker
       )
 

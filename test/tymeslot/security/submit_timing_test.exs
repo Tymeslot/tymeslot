@@ -4,6 +4,7 @@ defmodule Tymeslot.Security.SubmitTimingTest do
 
   @moduletag :security
   @moduletag :unit
+  @moduletag sync: :app_env
 
   import Tymeslot.Test.ClockHelpers
 

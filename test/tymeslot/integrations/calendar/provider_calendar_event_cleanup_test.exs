@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventCleanupTest do
 
   @moduletag :database
   @moduletag :calendar
+  @moduletag sync: :migrations
 
   import Tymeslot.Factory
 

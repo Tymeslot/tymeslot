@@ -1,6 +1,5 @@
 defmodule Tymeslot.BookingPages.MembershipPausedTest do
-  # Not async: the feature checker is application config.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :profiles
   @moduletag :meeting_types
@@ -28,7 +27,7 @@ defmodule Tymeslot.BookingPages.MembershipPausedTest do
 
   describe "once the host has lost access to group bookings" do
     setup do
-      setup_config(:tymeslot, :feature_access_checker, DenyGroupBookingsChecker)
+      with_scoped_config(:tymeslot, :feature_access_checker, DenyGroupBookingsChecker)
     end
 
     test "a paused group type ticked onto a page is left out, a one-to-one type stays", ctx do

@@ -2,6 +2,7 @@ defmodule Tymeslot.Security.Captcha.AltchaTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.Test.AltchaHelpers
 

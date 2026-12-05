@@ -1,14 +1,9 @@
 defmodule Tymeslot.Security.RateLimiterCalendarEventEditTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
 
   alias Tymeslot.Security.RateLimiter
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   # ---------------------------------------------------------------------------
   # check(:calendar_event_edit, _) — 30 per 5 minutes

@@ -9,7 +9,7 @@ defmodule Tymeslot.Availability.CalendarBlockingOfferTest do
   read-only or not, takes slots, and one that cannot be read refuses them.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :calendar

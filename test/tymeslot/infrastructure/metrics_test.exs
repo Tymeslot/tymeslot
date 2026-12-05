@@ -2,6 +2,7 @@ defmodule Tymeslot.Infrastructure.MetricsTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: [:logger, :telemetry, :breaker, :app_env]
 
   import Tymeslot.AdminAlertsCaptureHelpers
 

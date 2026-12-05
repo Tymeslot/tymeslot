@@ -19,6 +19,7 @@ defmodule Tymeslot.Auth.SessionCreationAuditTest do
 
   @moduletag :auth
   @moduletag :security
+  @moduletag sync: :logger
 
   alias Tymeslot.Auth.Session
   alias Tymeslot.Security.Token

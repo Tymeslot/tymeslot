@@ -10,6 +10,7 @@ defmodule Tymeslot.Telegram do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Features
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
@@ -207,7 +208,7 @@ defmodule Tymeslot.Telegram do
 
   @spec resolve_bot_token(TelegramIntegrationSchema.t()) :: {:ok, String.t()} | {:error, atom()}
   def resolve_bot_token(%TelegramIntegrationSchema{bot_mode: :shared}) do
-    case Application.get_env(:tymeslot, :telegram_bot_token) do
+    case AppEnv.get_env(:tymeslot, :telegram_bot_token) do
       nil -> {:error, :no_shared_token}
       token -> {:ok, token}
     end
@@ -282,7 +283,7 @@ defmodule Tymeslot.Telegram do
 
   @spec build_deep_link(String.t()) :: String.t()
   def build_deep_link(token) do
-    bot_username = Application.get_env(:tymeslot, :telegram_bot_username, "TymeslotBot")
+    bot_username = AppEnv.get_env(:tymeslot, :telegram_bot_username, "TymeslotBot")
     "https://t.me/#{bot_username}?start=#{token}"
   end
 
@@ -419,7 +420,7 @@ defmodule Tymeslot.Telegram do
 
   @spec shared_bot_mode?() :: boolean()
   def shared_bot_mode? do
-    Application.get_env(:tymeslot, :telegram_shared_bot, false)
+    AppEnv.get_env(:tymeslot, :telegram_shared_bot, false)
   end
 
   @doc """
@@ -436,7 +437,7 @@ defmodule Tymeslot.Telegram do
 
   @spec telegram_enabled?() :: boolean()
   def telegram_enabled? do
-    Application.get_env(:tymeslot, :telegram_notifications_allowed, false)
+    AppEnv.get_env(:tymeslot, :telegram_notifications_allowed, false)
   end
 
   @doc """
@@ -449,7 +450,7 @@ defmodule Tymeslot.Telegram do
   """
   @spec valid_webhook_secret?(String.t() | nil) :: boolean()
   def valid_webhook_secret?(received) do
-    SharedSecret.matches?(received, Application.get_env(:tymeslot, :telegram_webhook_secret))
+    SharedSecret.matches?(received, AppEnv.get_env(:tymeslot, :telegram_webhook_secret))
   end
 
   # ============================================================================

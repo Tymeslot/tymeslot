@@ -8,12 +8,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsDeleteOccurrenceTest do
   slot goes. The rewrite has to land on the copy the server holds, never on a
   stale one, or it would revert whatever changed there in the meantime.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integrations
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Client
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
@@ -235,16 +236,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsDeleteOccurrenceTest do
 
   describe "deleting an occurrence through the calendar context" do
     setup do
-      previous_module = Application.get_env(:tymeslot, :calendar_module)
-      Application.put_env(:tymeslot, :calendar_module, Operations)
-
-      on_exit(fn ->
-        if previous_module do
-          Application.put_env(:tymeslot, :calendar_module, previous_module)
-        else
-          Application.delete_env(:tymeslot, :calendar_module)
-        end
-      end)
+      with_scoped_config(:tymeslot, :calendar_module, Operations)
 
       user = insert(:user)
 

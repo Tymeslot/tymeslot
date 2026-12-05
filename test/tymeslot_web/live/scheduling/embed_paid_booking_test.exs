@@ -20,7 +20,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
   separately in `Tymeslot.Bookings.OrchestratorPaidBookingTest`.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
@@ -35,12 +35,11 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
   alias Phoenix.LiveViewTest
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
@@ -53,14 +52,12 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
     # `:meeting_payments_enabled` defaults to false in Core (self-hosters opt
     # in), and `DefaultAccessChecker` turns that into `:payments_unavailable`
     # for every checkout attempt. Without it the paid branch never reaches the
     # Stripe adapter at all, and the embed assertions below test nothing.
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50
@@ -68,9 +65,8 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
 
     # Disable reCAPTCHA — we exercise the paid-booking branch, not the
     # security gate (covered elsewhere).
-    old_cfg = Application.get_env(:tymeslot, :captcha, [])
-    Application.put_env(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_cfg) end)
+    old_cfg = AppEnv.get_env(:tymeslot, :captcha, [])
+    with_scoped_config(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
 
     TestMocks.setup_all_mocks()
 

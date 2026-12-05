@@ -11,9 +11,7 @@ defmodule Tymeslot.Bookings.NextcloudTalkBookingLifecycleTest do
   exactly what Nextcloud was sent, and then what the booking holds.
   """
 
-  # Not async: the room job calls the provider from a supervised task, which
-  # needs the global Mox mode, and the Talk circuit breakers are VM-wide.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
@@ -51,7 +49,7 @@ defmodule Tymeslot.Bookings.NextcloudTalkBookingLifecycleTest do
   setup do
     TestMocks.setup_calendar_mocks()
     TestMocks.setup_email_mocks()
-    with_config(:tymeslot, :video_room_retention_days, 7)
+    with_scoped_config(:tymeslot, :video_room_retention_days, 7)
 
     # Any request no step expects still reaches the test, so it shows up in the
     # recorded requests instead of vanishing into the default stub.

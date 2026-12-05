@@ -52,6 +52,7 @@ defmodule TymeslotWeb.E2E.OnboardingTest do
   # Copy link writes to the clipboard, which a browser allows only once it is
   # granted.
   @moduletag browser_context_opts: [permissions: ["clipboard-read", "clipboard-write"]]
+  @moduletag sync: :browser
 
   setup do
     stub_free_calendar()

@@ -23,6 +23,7 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
   @moduletag :e2e
   @moduletag :dashboard
   @moduletag browser_context_opts: [permissions: ["clipboard-read", "clipboard-write"]]
+  @moduletag sync: :browser
 
   import Tymeslot.TestHelpers.Eventually
 

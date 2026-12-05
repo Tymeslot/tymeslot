@@ -12,6 +12,7 @@ defmodule TymeslotWeb.E2E.FlashFocusTest do
 
   @moduletag :e2e
   @moduletag :notifications
+  @moduletag sync: :browser
 
   @toast "#app-flash-group-info"
 

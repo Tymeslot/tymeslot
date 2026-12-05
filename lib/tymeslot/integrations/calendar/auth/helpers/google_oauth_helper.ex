@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelper do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -155,7 +156,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelper do
     # worker detects the nil sync token and calls `bootstrap_sync/1`.
     enqueue_initial_sync(integration)
 
-    case Application.get_env(:tymeslot, :webhook_base_url) do
+    case AppEnv.get_env(:tymeslot, :webhook_base_url) do
       nil ->
         Logger.info(
           "Google push channel subscription skipped: WEBHOOK_BASE_URL not configured",

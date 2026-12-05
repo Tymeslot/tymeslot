@@ -22,10 +22,8 @@ defmodule TymeslotWeb.SeriesBookingHelpers do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
 
@@ -56,17 +54,15 @@ defmodule TymeslotWeb.SeriesBookingHelpers do
     ]
 
   @doc """
-  The setup every series suite runs: rate limits and the availability cache
-  cleared, payments on, an empty calendar.
+  The setup every series suite runs: payments on for this test, and an empty
+  calendar.
   Returns `%{day: tomorrow}`.
   """
   @spec setup_series(map()) :: map()
   def setup_series(tags) do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50

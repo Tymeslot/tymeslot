@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventRoleMigrationTest 
   @moduletag :database
   @moduletag :calendar
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

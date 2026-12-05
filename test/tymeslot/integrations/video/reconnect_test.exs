@@ -6,9 +6,7 @@ defmodule Tymeslot.Integrations.Video.ReconnectTest do
   was flagged and its provider keeps the booking's time on the room.
   """
 
-  # Not async: one test asserts on a log line, and a `:logger` handler is
-  # global.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations

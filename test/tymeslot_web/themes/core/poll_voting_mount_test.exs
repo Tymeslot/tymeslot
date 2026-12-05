@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingMountTest do
   use TymeslotWeb.LiveCase, async: false
   @moduletag :utils
   @moduletag :polls
+  @moduletag sync: [:system_env, :app_env]
 
   import Ecto.Query
   import Mox, only: [verify_on_exit!: 1]

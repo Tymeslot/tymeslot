@@ -5,27 +5,16 @@ defmodule Tymeslot.Meetings.VideoRoomsDisabledProviderTest do
   the integration keeps working until its owner disconnects it.
   """
 
-  # async: false: the provider switch is application config.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meetings
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.MeetingTestHelpers
 
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Meetings.VideoRooms
-
-  setup do
-    prior = Application.fetch_env(:tymeslot, :video_providers)
-
-    on_exit(fn ->
-      case prior do
-        {:ok, value} -> Application.put_env(:tymeslot, :video_providers, value)
-        :error -> Application.delete_env(:tymeslot, :video_providers)
-      end
-    end)
-  end
 
   test "a booking on an integration connected before the switch still gets its room" do
     %{user: user} = create_user_with_profile()
@@ -44,7 +33,7 @@ defmodule Tymeslot.Meetings.VideoRoomsDisabledProviderTest do
         video_provider: "custom"
       })
 
-    Application.put_env(:tymeslot, :video_providers, %{custom: %{enabled: false}})
+    with_scoped_config(:tymeslot, :video_providers, %{custom: %{enabled: false}})
     refute :custom in ProviderConfig.all_providers()
 
     assert {:ok, updated} = VideoRooms.add_video_room_to_meeting(meeting.id)

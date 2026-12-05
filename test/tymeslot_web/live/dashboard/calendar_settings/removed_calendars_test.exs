@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.RemovedCalendarsTest do
   dismisses the notice from the card: both go.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :live
   @moduletag :calendar
@@ -18,13 +18,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.RemovedCalendarsTest do
   alias Tymeslot.Integrations.Calendar.RemovedCalendar
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
 
   setup :setup_dashboard_user
 
   setup %{user: user} do
-    RateLimiter.clear_all()
-
     integration =
       insert(:calendar_integration,
         user: user,

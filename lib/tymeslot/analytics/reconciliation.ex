@@ -35,6 +35,7 @@ defmodule Tymeslot.Analytics.Reconciliation do
 
   alias Tymeslot.Analytics
   alias Tymeslot.Analytics.ReconciliationQueries
+  alias Tymeslot.AppEnv
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.AdminAlerts
 
@@ -163,7 +164,7 @@ defmodule Tymeslot.Analytics.Reconciliation do
 
   defp config(key, default) do
     :tymeslot
-    |> Application.get_env(:analytics_reconciliation, %{})
+    |> AppEnv.get_env(:analytics_reconciliation, %{})
     |> Map.get(key, default)
   end
 end

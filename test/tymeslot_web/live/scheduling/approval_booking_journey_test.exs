@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Live.Scheduling.ApprovalBookingJourneyTest do
 
   @moduletag :integration
   @moduletag :bookings
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
@@ -31,7 +32,6 @@ defmodule TymeslotWeb.Live.Scheduling.ApprovalBookingJourneyTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
 
@@ -45,7 +45,6 @@ defmodule TymeslotWeb.Live.Scheduling.ApprovalBookingJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
     TestMocks.setup_subscription_mocks()
 
