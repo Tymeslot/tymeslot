@@ -121,6 +121,32 @@ defmodule Tymeslot.Locales do
   defp acceptable_in?(_code, _codes, _pseudo?), do: false
 
   @doc """
+  Whether `code` is a registered locale on either surface, whatever the
+  surface. Used to decide whether a regional request tag (`pt-PT`) names a
+  locale of its own or only its language (`de-AT` reduces to `de`).
+  """
+  @spec registered?(term()) :: boolean()
+  def registered?(code), do: acceptable_in?(code, codes(:booking), false)
+
+  @doc """
+  The primary language subtag of a locale code: `"pt_PT"` is `"pt"`, `"de"` is
+  `"de"`. Tables that vary by language rather than by region (month names,
+  weekday names, clock) look up by this.
+
+      iex> Tymeslot.Locales.language("pt_PT")
+      "pt"
+
+      iex> Tymeslot.Locales.language("de")
+      "de"
+  """
+  @spec language(term()) :: term()
+  def language(code) when is_binary(code), do: code |> String.split("_", parts: 2) |> hd()
+
+  # Callers pass whatever a caller holds (`nil` for an unset locale); such a
+  # value has no region to strip and is returned as it came.
+  def language(other), do: other
+
+  @doc """
   Returns `code` unchanged when it is acceptable on `surface` (see
   `acceptable?/2`), or `nil` otherwise.
   """

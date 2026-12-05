@@ -88,6 +88,7 @@ defmodule Tymeslot.Emails.Shared.Formatting do
   def format_date_short(%Date{} = date, "fr"), do: "#{date.day}/#{date.month}"
   def format_date_short(%Date{} = date, "it"), do: "#{date.day}/#{date.month}"
   def format_date_short(%Date{} = date, "pt"), do: "#{date.day}/#{date.month}"
+  def format_date_short(%Date{} = date, "pt_PT"), do: "#{date.day}/#{date.month}"
   def format_date_short(%Date{} = date, "es"), do: "#{date.day}/#{date.month}"
   def format_date_short(%Date{} = date, "nl"), do: LocaleFormat.format_short_date(date, "nl")
   def format_date_short(%Date{} = date, _locale), do: "#{date.day}.#{date.month}."

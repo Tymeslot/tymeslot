@@ -31,7 +31,7 @@ defmodule Tymeslot.Utils.DateTimeUtils.TimeFormat do
 
   # The languages Tymeslot ships that write the time as "14:30". Everything
   # else, including an unknown or missing locale, reads as a 12-hour clock.
-  @twenty_four_hour_locales ~w(de fr it uk cs pl pt es nl)
+  @twenty_four_hour_locales ~w(de fr it uk cs pl pt pt_PT es nl)
 
   @doc "The formats a preference may store, in the order they are offered."
   @spec formats() :: [String.t()]

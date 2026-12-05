@@ -45,7 +45,8 @@ defmodule Tymeslot.Profiles.ReservedPaths do
   # codes get no prefix, but are reserved too: a booking-only locale may later
   # become an interface language, and a profile's existing username is never
   # re-checked.
-  defp locale_paths, do: Locales.supported_codes(:booking)
+  # Lowercased: a regional code (`pt_PT`) is written in mixed case, and a username is not.
+  defp locale_paths, do: Enum.map(Locales.supported_codes(:booking), &String.downcase/1)
 
   # A locale launched later could take a regional or script variant as its
   # URL prefix (European Portuguese as `pt-pt`, beside `pt` for Brazil), and

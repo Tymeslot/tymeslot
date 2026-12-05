@@ -368,10 +368,15 @@ config :tymeslot, TymeslotWeb.Gettext, default_locale: "en"
 # application keeps per locale. It is listed under `booking_only:`, never under
 # `supported:` as well, and cannot be the `default:`.
 #
-# The code is a bare language subtag ("pt", never "pt_BR"): `LocalePlug` reduces
-# every request locale to its primary subtag, so a regional code would be listed
-# in the switcher and never selected. Name the variant in `name` instead, and see
-# priv/gettext/TRANSLATING.md for the translator-facing side.
+# The code is a bare language subtag ("pt", never "pt_BR"), with one kind of
+# exception: a language that needs a second catalogue for a region is listed as
+# `<language>_<REGION>` ("pt_PT"). `LocalePlug` keeps a request tag's region only
+# when that exact pair is registered here (`pt-PT` selects "pt_PT"); any other
+# region is dropped (`de-AT` selects "de", `pt-BR` selects "pt"), so a regional
+# code that is not listed would be shown in the switcher and never selected.
+# The region form uses an underscore because Gettext falls back from "pt_PT" to
+# "pt" for any message the regional catalogue lacks. Name the variant in `name`,
+# and see priv/gettext/TRANSLATING.md for the translator-facing side.
 config :tymeslot, :locales,
   supported: [
     # Listed by each language's own name, the order the pickers show them in.
@@ -383,6 +388,7 @@ config :tymeslot, :locales,
     %{code: "it", name: "Italiano", country_code: :ita},
     %{code: "pl", name: "Polski", country_code: :pol},
     %{code: "pt", name: "Português (Brasil)", country_code: :bra},
+    %{code: "pt_PT", name: "Português (Portugal)", country_code: :prt},
     %{code: "uk", name: "Українська", country_code: :ukr}
   ],
   # Booking-only locales; see the comment above this block.

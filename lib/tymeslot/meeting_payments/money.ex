@@ -34,7 +34,7 @@ defmodule Tymeslot.MeetingPayments.Money do
 
   # The locales that write the symbol after the amount ("45,00 €"). Spanish
   # follows the RAE here, though Latin American shops often put "$" first.
-  @symbol_after_locales ~w(de fr it cs pl uk es)
+  @symbol_after_locales ~w(de fr it cs pl uk es pt_PT)
 
   # The locales that lead with the symbol but set it off by a space, as
   # Brazilian Portuguese and Dutch do ("R$ 45,00", "€ 45,00").
@@ -51,7 +51,8 @@ defmodule Tymeslot.MeetingPayments.Money do
     "es" => %{"usd" => "US$"},
     "nl" => %{"usd" => "US$"},
     "pl" => %{"usd" => "USD"},
-    "pt" => %{"usd" => "US$"}
+    "pt" => %{"usd" => "US$"},
+    "pt_PT" => %{"usd" => "US$"}
   }
 
   @type currency :: String.t()

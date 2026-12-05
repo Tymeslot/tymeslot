@@ -182,10 +182,10 @@ defmodule Tymeslot.LocalesTest do
 
       Enum.each(locales, fn locale ->
         # Each entry carries exactly the three keys callers read: an ISO 639-1
-        # language code, the locale's own endonym, and the ISO 3166-1 alpha-3
+        # language code (with a region only for a regional catalogue such as pt_PT), the locale's own endonym, and the ISO 3166-1 alpha-3
         # country code the flag is picked from.
         assert Enum.sort(Map.keys(locale)) == [:code, :country_code, :name]
-        assert locale.code =~ ~r/^[a-z]{2}$/
+        assert locale.code =~ ~r/^[a-z]{2}(_[A-Z]{2})?$/
         assert String.trim(locale.name) != ""
         assert Atom.to_string(locale.country_code) =~ ~r/^[a-z]{3}$/
       end)
@@ -215,6 +215,7 @@ defmodule Tymeslot.LocalesTest do
                "it",
                "pl",
                "pt",
+               "pt_PT",
                "uk"
              ]
     end
@@ -230,7 +231,7 @@ defmodule Tymeslot.LocalesTest do
 
     test "the booking tier adds booking-only locales in name order" do
       assert Locales.supported_codes(:booking) ==
-               ["cs", "de", "en", "es", "fr", "it", "nl", "pl", "pt", "uk"]
+               ["cs", "de", "en", "es", "fr", "it", "nl", "pl", "pt", "pt_PT", "uk"]
 
       assert dutch() in Locales.supported(:booking)
     end
