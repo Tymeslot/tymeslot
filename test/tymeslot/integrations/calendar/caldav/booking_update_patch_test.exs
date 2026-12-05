@@ -12,15 +12,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.BookingUpdatePatchTest do
   their own alarm, has to reach the server again unchanged.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: [:mox_global, :app_env]
 
-  import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
@@ -41,14 +39,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.BookingUpdatePatchTest do
 
   @second_attendee "ATTENDEE;PARTSTAT=ACCEPTED;ROLE=OPT-PARTICIPANT;CN=Bob:mailto:bob@example.com"
 
-  setup :set_req_test_to_shared
-
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
     # The suite points `:calendar_module` at a Mox double; this journey is
     # about what reaches the server, so the production implementation runs.
-    with_config(:tymeslot, :calendar_module, Tymeslot.Integrations.Calendar.Runtime.Operations)
+    with_scoped_config(
+      :tymeslot,
+      :calendar_module,
+      Tymeslot.Integrations.Calendar.Runtime.Operations
+    )
 
     user = insert(:user)
 

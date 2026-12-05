@@ -11,16 +11,14 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerUnreachableTest do
   server that never responds and assert it discards instead, while the failure
   still reaches the integration's health badge.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar
   @moduletag :integrations
-  @moduletag sync: [:mox_global, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 
-  import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.ConfigTestHelpers
 
   alias Req.Test, as: ReqTest
@@ -29,12 +27,10 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerUnreachableTest do
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
-  setup :set_req_test_to_shared
-
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
-    with_config(:tymeslot, :sync_failure_unhealthy_threshold, 3)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+    with_scoped_config(:tymeslot, :sync_failure_unhealthy_threshold, 3)
 
     integration =
       insert(:calendar_integration,

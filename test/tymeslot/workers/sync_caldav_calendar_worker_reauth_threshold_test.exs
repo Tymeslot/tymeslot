@@ -7,16 +7,14 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthThresholdTest do
   synced and so can never clear the flag by itself. Only rejections count:
   a cycle that ends any other way starts the count again.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar
   @moduletag :integrations
-  @moduletag sync: [:mox_global, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 
-  import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
 
@@ -30,12 +28,10 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthThresholdTest do
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
-  setup :set_req_test_to_shared
-
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
-    with_config(:tymeslot, :caldav_reauth_after_failed_cycles, 3)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+    with_scoped_config(:tymeslot, :caldav_reauth_after_failed_cycles, 3)
 
     # Tier 3 is a plain full fetch, so one stubbed REPORT answer is a
     # complete successful cycle.
@@ -183,7 +179,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthThresholdTest do
   end
 
   test "a threshold of 1 flags on the first rejection", %{integration: integration} do
-    with_config(:tymeslot, :caldav_reauth_after_failed_cycles, 1)
+    with_scoped_config(:tymeslot, :caldav_reauth_after_failed_cycles, 1)
     reject_with(401)
 
     assert {:discard, _reason} = sync(integration)
@@ -191,8 +187,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthThresholdTest do
   end
 
   test "defaults to three cycles" do
-    with_config(:tymeslot, :caldav_reauth_after_failed_cycles, nil)
-    Application.delete_env(:tymeslot, :caldav_reauth_after_failed_cycles)
+    without_scoped_config(:tymeslot, :caldav_reauth_after_failed_cycles)
 
     assert ReauthHandling.password_rejection_threshold() == 3
   end

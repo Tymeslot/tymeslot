@@ -6,16 +6,14 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.ErrorsTest do
   data. Requests the server refuses are in `RefusedRequestsTest`.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar
-  @moduletag sync: [:mox_global, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox
-  import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
 
@@ -27,12 +25,11 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.ErrorsTest do
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
-  setup :set_req_test_to_shared
   setup :verify_on_exit!
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
     :ok
   end
 

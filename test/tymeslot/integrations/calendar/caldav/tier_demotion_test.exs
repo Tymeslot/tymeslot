@@ -12,15 +12,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDemotionTest do
   simply failed to answer must not, or a blip of packet loss costs a working
   delta sync.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integrations
-  @moduletag sync: [:mox_global, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 
-  import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
@@ -46,11 +44,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDemotionTest do
                                ~s(<status>HTTP/1.1 404 Not Found</status></propstat>) <>
                                ~s(</response></multistatus>)
 
-  setup :set_req_test_to_shared
-
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
 
     integration =
       insert(:calendar_integration,

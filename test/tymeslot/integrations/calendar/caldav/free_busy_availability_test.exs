@@ -7,13 +7,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusyAvailabilityTest do
   calendar that cannot be read.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :calendar
   @moduletag :integration
 
-  import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers
 
@@ -22,17 +21,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusyAvailabilityTest do
   alias Tymeslot.Availability.Offer
 
   @moduletag :capture_log
-  @moduletag sync: [:mox_global, :app_env]
 
   @own "/calendars/host/personal/"
   @shared "/calendars/colleague/availability/"
 
-  setup :set_req_test_to_shared
-
   setup do
-    with_config(:tymeslot, :calendar_module, nil)
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+    with_scoped_config(:tymeslot, :calendar_module, nil)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
 
     %{user: user, profile: profile} = create_bookable_profile(timezone: "Etc/UTC")
 
