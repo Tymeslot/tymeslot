@@ -23,7 +23,6 @@ defmodule Tymeslot.Availability.OfferCalendarCacheTest do
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -32,7 +31,6 @@ defmodule Tymeslot.Availability.OfferCalendarCacheTest do
 
   setup do
     TestMocks.setup_all_mocks()
-    on_exit(&AvailabilityCache.clear_all/0)
 
     %{user: user, profile: profile} = create_bookable_profile(timezone: @timezone)
 

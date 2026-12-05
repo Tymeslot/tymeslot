@@ -23,7 +23,6 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
 
   alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Availability.Offer
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
@@ -40,7 +39,6 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
   setup do
     TestMocks.setup_all_mocks()
     TestMocks.stub_no_calendar_events()
-    on_exit(&AvailabilityCache.clear_all/0)
     with_scoped_config(:tymeslot, account_deletion_grace_days: 14, account_deletion_hook: nil)
 
     StripeStub.stub(:expire_checkout_session, StripeFixtures.object("checkout_session_expired"))

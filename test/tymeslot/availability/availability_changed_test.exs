@@ -17,7 +17,6 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
 
   alias Tymeslot.Availability.Offer
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Profiles
   alias Tymeslot.TestMocks
 
@@ -27,7 +26,6 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
 
   setup do
     TestMocks.setup_all_mocks()
-    on_exit(&AvailabilityCache.clear_all/0)
 
     stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)
 
