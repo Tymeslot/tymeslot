@@ -32,7 +32,6 @@ defmodule TymeslotWeb.Themes.MarkupContractTest do
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.Lengths
@@ -55,7 +54,6 @@ defmodule TymeslotWeb.Themes.MarkupContractTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_email_mocks()
     TestMocks.setup_subscription_mocks()
 

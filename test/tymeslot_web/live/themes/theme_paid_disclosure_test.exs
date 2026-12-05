@@ -17,7 +17,6 @@ defmodule TymeslotWeb.Live.Themes.ThemePaidDisclosureTest do
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingPayments
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
@@ -28,7 +27,6 @@ defmodule TymeslotWeb.Live.Themes.ThemePaidDisclosureTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
     with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,

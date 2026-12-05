@@ -66,7 +66,6 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
     with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
@@ -354,7 +353,6 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
     assert has_element?(view, "form[data-fact='attendee']")
 
     clash(user, at_nine(day, 2))
-    AvailabilityCache.clear_all()
 
     AvailabilityCache.invalidate_for_user(user.id)
     BookingDriver.submit(view, %{name: "Late", email: "late@example.com"})
@@ -475,7 +473,6 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
       {_iso, _time} = BookingDriver.pick_first_slot(view, on: Date.to_iso8601(day))
 
       Agent.update(calendar, fn _state -> :down end)
-      AvailabilityCache.clear_all()
       AvailabilityCache.invalidate_for_user(profile.user_id)
       BookingDriver.continue(view)
       render_async(view)

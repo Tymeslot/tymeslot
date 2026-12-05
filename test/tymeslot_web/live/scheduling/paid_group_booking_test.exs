@@ -27,7 +27,6 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
   alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
@@ -54,7 +53,6 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
     with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,

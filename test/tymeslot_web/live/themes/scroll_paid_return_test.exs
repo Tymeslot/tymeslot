@@ -20,7 +20,6 @@ defmodule TymeslotWeb.Live.Themes.ScrollPaidReturnTest do
   import Tymeslot.JourneyFixtureHelpers
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.TestMocks
@@ -32,7 +31,6 @@ defmodule TymeslotWeb.Live.Themes.ScrollPaidReturnTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
     with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,

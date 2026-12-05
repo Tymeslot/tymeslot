@@ -18,14 +18,12 @@ defmodule TymeslotWeb.Live.Scheduling.PaidTypeUnsellablePageTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Profiles
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     # Core leaves payments off for self-hosters; on here, so the only thing

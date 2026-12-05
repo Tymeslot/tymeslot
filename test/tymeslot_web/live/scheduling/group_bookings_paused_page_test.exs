@@ -17,7 +17,6 @@ defmodule TymeslotWeb.Live.Scheduling.GroupBookingsPausedPageTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
 
   defmodule DenyGroupBookingsChecker do
@@ -31,7 +30,6 @@ defmodule TymeslotWeb.Live.Scheduling.GroupBookingsPausedPageTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

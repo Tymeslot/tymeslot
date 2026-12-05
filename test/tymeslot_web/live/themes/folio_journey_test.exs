@@ -19,7 +19,6 @@ defmodule TymeslotWeb.Live.Themes.FolioJourneyTest do
 
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.Repo
@@ -41,7 +40,6 @@ defmodule TymeslotWeb.Live.Themes.FolioJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock
