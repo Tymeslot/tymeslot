@@ -49,6 +49,9 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
       "nextcloud_talk" ->
         validate_nextcloud_talk_form(params, metadata)
 
+      "whereby" ->
+        validate_whereby_form(params, metadata)
+
       _unknown_provider ->
         SecurityLogger.log_security_event("video_integration_unknown_provider", %{
           ip_address: metadata[:ip],
@@ -183,6 +186,37 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
 
       {:error, errors} ->
         SecurityLogger.log_security_event("kmeet_integration_validation_failure", %{
+          ip_address: metadata[:ip],
+          user_agent: metadata[:user_agent],
+          user_id: metadata[:user_id],
+          errors: Map.keys(errors)
+        })
+
+        {:error, errors}
+    end
+  end
+
+  # Whereby is addressed by one account API key, so the name and the key are
+  # the only things the organiser supplies. The key is a credential and is
+  # checked, never rewritten (`validate_api_key/2` documents why).
+  defp validate_whereby_form(params, metadata) do
+    with {:ok, sanitized_name} <-
+           InputValidators.validate_integration_name(params["name"], metadata),
+         {:ok, sanitized_api_key} <- validate_api_key(params["api_key"], metadata) do
+      SecurityLogger.log_security_event("whereby_integration_validation_success", %{
+        ip_address: metadata[:ip],
+        user_agent: metadata[:user_agent],
+        user_id: metadata[:user_id]
+      })
+
+      {:ok,
+       %{
+         "name" => sanitized_name,
+         "api_key" => sanitized_api_key
+       }}
+    else
+      {:error, errors} when is_map(errors) ->
+        SecurityLogger.log_security_event("whereby_integration_validation_failure", %{
           ip_address: metadata[:ip],
           user_agent: metadata[:user_agent],
           user_id: metadata[:user_id],

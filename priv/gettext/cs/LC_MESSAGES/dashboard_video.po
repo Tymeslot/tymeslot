@@ -565,3 +565,43 @@ msgstr "Smazat"
 #, elixir-autogen, elixir-format
 msgid "Delete %{name}"
 msgstr "Smazat %{name}"
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Create the key in your Whereby Embedded dashboard, under Configure"
+msgstr "Klíč vytvořte ve Whereby Embedded nástěnce v sekci Configure."
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Every booking gets its own room, created automatically on your account."
+msgstr "Každá rezervace dostane vlastní místnost, automaticky vytvořenou ve vašem účtu."
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Hosted video meetings on your Whereby Embedded account"
+msgstr "Videoschůzky hostované ve vašem účtu Whereby Embedded"
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/edit_video_integration_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Leave blank to keep the stored API key"
+msgstr "Ponechte prázdné, pokud chcete zachovat uložený API klíč."
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "My Whereby"
+msgstr "Moje Whereby"
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Whereby"
+msgstr "Whereby"
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Whereby is a hosted service and always uses this API address, which cannot be changed."
+msgstr "Whereby je cloudová služba a vždy používá tuto adresu API, kterou nelze změnit."
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "your-whereby-api-key"
+msgstr "your-whereby-api-key"

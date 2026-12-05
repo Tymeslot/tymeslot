@@ -338,6 +338,7 @@ config :tymeslot, :video_providers, %{
   kmeet: [enabled: true],
   jitsi: [enabled: true],
   nextcloud_talk: [enabled: true],
+  whereby: [enabled: true],
   custom: [enabled: true]
 }
 

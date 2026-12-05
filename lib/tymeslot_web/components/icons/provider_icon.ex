@@ -26,7 +26,7 @@ defmodule TymeslotWeb.Components.Icons.ProviderIcon do
   # A list of logo files rather than of the CalDAV provider family, so the
   # CalDAV-list check does not apply.
   # credo:disable-for-next-line CredoChecks.NoInlineCaldavList
-  @vector_logos ~w(caldav radicale baikal outlook teams kmeet)
+  @vector_logos ~w(caldav radicale baikal outlook teams kmeet whereby)
 
   @doc """
   Renders a provider icon for calendar, video, and OAuth providers.
