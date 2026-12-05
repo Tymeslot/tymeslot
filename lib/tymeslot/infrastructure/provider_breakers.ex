@@ -189,7 +189,7 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
         {:error, {:invalid_provider, provider}}
 
       name ->
-        ensure_started(name, config(kind, provider))
+        ensure_started(name, kind, provider)
         run(name, kind, [provider: provider], fun)
     end
   end
@@ -199,7 +199,7 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
   def call_with_host(kind, provider, host, fun)
       when is_atom(provider) and is_host(host) and is_function(fun, 0) do
     name = name(kind, provider, host)
-    ensure_started(name, config(kind, provider))
+    ensure_started(name, kind, provider)
     run(name, kind, [provider: provider, host: host], fun)
   end
 
@@ -237,22 +237,25 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
 
       name ->
         # A provider-level breaker always exists, a test's own included.
-        unless is_host(host), do: ensure_started(name, config(kind, provider))
+        unless is_host(host), do: ensure_started(name, kind, provider)
         if breaker_exists?(name), do: {:ok, name}, else: {:error, :breaker_not_found}
     end
   end
 
   # The statically named provider breakers are started by
   # `CircuitBreakerSupervisor`; every registered one is started here.
-  defp ensure_started(name, _config) when is_atom(name), do: :ok
+  defp ensure_started(name, _kind, _provider) when is_atom(name), do: :ok
 
-  defp ensure_started(name, config) do
+  defp ensure_started(name, kind, provider) do
     unless breaker_exists?(name) do
       DynamicSupervisor.start_child(
         @dynamic_supervisor,
         {CircuitBreaker,
-         [name: name, config: config, idle_timeout: CircuitBreaker.default_idle_timeout()] ++
-           owner()}
+         [
+           name: name,
+           config: config(kind, provider),
+           idle_timeout: CircuitBreaker.default_idle_timeout()
+         ] ++ owner()}
       )
     end
   end
