@@ -13,7 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityIntegrationTest do
   subtle difference in the events returned.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
@@ -22,7 +22,6 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityIntegrationTest do
   @moduletag :integration
   @moduletag :integrations
   @moduletag :calendar
-  @moduletag sync: :app_env
 
   alias Ecto.Changeset
   alias Tymeslot.Availability.Offer
@@ -36,7 +35,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityIntegrationTest do
     # The test environment routes every calendar fetch to `CalendarMock`; the
     # booking page has to reach the real provider read for any of this to mean
     # anything.
-    with_config(:tymeslot, :calendar_module, nil)
+    with_scoped_config(:tymeslot, :calendar_module, nil)
 
     test_pid = self()
 

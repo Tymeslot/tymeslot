@@ -7,15 +7,13 @@ defmodule Tymeslot.Integrations.Video.InternalNameHttpsTest do
   https, as does every name while the opt-in is off.
   """
 
-  # Not async: the opt-in is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integrations
   @moduletag :video
   @moduletag :security
-  @moduletag sync: :app_env
 
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Tymeslot.Integrations.Video.Providers.JitsiProvider
   alias Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider
@@ -29,14 +27,14 @@ defmodule Tymeslot.Integrations.Video.InternalNameHttpsTest do
   ]
 
   setup do
-    with_config(:tymeslot, :allow_private_ips_for_calendar, false)
-    with_config(:tymeslot, :allow_private_ips_for_video, nil)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_video, nil)
     :ok
   end
 
   describe "Nextcloud Talk" do
     test "accepts plain http to an internal name once private video addresses are allowed" do
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
 
       for server <- @internal_servers do
         assert {server, :ok} == {server, NextcloudTalkProvider.validate_config(talk(server))}
@@ -44,7 +42,7 @@ defmodule Tymeslot.Integrations.Video.InternalNameHttpsTest do
     end
 
     test "still asks for https on a public name" do
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
 
       assert {:error, message} =
                NextcloudTalkProvider.validate_config(talk("http://cloud.example.com"))
@@ -62,7 +60,7 @@ defmodule Tymeslot.Integrations.Video.InternalNameHttpsTest do
 
   describe "Jitsi with token credentials" do
     test "accepts plain http to an internal name once private video addresses are allowed" do
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
 
       for server <- @internal_servers do
         assert {server, :ok} == {server, JitsiProvider.validate_config(jitsi(server))}
@@ -70,7 +68,7 @@ defmodule Tymeslot.Integrations.Video.InternalNameHttpsTest do
     end
 
     test "still asks for https on a public name" do
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
 
       assert {:error, message} = JitsiProvider.validate_config(jitsi("http://meet.example.com"))
       assert message =~ "https://"

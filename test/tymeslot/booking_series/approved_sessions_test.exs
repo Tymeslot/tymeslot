@@ -7,13 +7,12 @@ defmodule Tymeslot.BookingSeries.ApprovedSessionsTest do
   session alone.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :emails
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.BookingSeriesTestHelpers
@@ -84,7 +83,10 @@ defmodule Tymeslot.BookingSeries.ApprovedSessionsTest do
 
   describe "cancelling one confirmed session of a series" do
     setup do
-      setup_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
+      with_scoped_config(:tymeslot,
+        feature_access_checker: Tymeslot.Features.DefaultAccessChecker
+      )
+
       host = host()
 
       type = series_type(host)

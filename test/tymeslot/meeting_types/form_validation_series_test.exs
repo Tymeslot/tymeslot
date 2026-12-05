@@ -1,8 +1,7 @@
 defmodule Tymeslot.MeetingTypes.FormValidationSeriesTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meeting_types
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -23,7 +22,7 @@ defmodule Tymeslot.MeetingTypes.FormValidationSeriesTest do
   end
 
   setup do
-    setup_config(:tymeslot, feature_access_checker: DenyChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: DenyChecker)
     %{user: insert(:user)}
   end
 
@@ -48,7 +47,7 @@ defmodule Tymeslot.MeetingTypes.FormValidationSeriesTest do
   end
 
   test "a checker failure passes through", %{user: user} do
-    setup_config(:tymeslot, feature_access_checker: FailingChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: FailingChecker)
 
     assert {:error, :feature_access_checker_failed} =
              FormValidation.check(user.id, %{series_mode: :flexible})

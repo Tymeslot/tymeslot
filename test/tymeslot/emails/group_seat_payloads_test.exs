@@ -5,16 +5,16 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
   slot, and the organiser's seat email rendered from them.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :emails
   @moduletag :bookings
-  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.Templates.AppointmentCancellation
   alias Tymeslot.Emails.Templates.AppointmentReminder
@@ -230,7 +230,7 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
 
       assert email.reply_to == {"Ada", "ada@example.com"}
       assert {_name, address} = email.from
-      assert address == Application.get_env(:tymeslot, :email)[:from_email]
+      assert address == AppEnv.get_env(:tymeslot, :email)[:from_email]
     end
   end
 
@@ -266,7 +266,7 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
     test "is the booking pages' default when the participant has none", %{
       participant: participant
     } do
-      with_config(:tymeslot, :booking_default_locale, "it")
+      with_scoped_config(:tymeslot, :booking_default_locale, "it")
 
       assert Recipient.from_participant(%{participant | locale: nil}).locale == "it"
       assert Recipient.from_participant(%{participant | locale: "zz"}).locale == "it"

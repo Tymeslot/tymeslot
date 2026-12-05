@@ -1,20 +1,17 @@
 defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
-  # async: false — the cleartext-retry tests move the global private-address
-  # switches, which every concurrently running test would otherwise see.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integrations
   @moduletag :unit
-  @moduletag sync: :app_env
 
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpers
 
   setup do
-    with_config(:tymeslot, :allow_private_ips_for_calendar, false)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
     # `nil` is the unset switch, as `config/runtime.exs` leaves it.
-    with_config(:tymeslot, :allow_private_ips_for_video, nil)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_video, nil)
     :ok
   end
 
@@ -56,7 +53,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
     end
 
     test "retries on the base URL's scheme when private addresses are allowed for video" do
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
       resp = %Req.Response{status: 200, body: "ok", headers: %{}}
 
       fun = fn url ->
@@ -69,7 +66,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
     end
 
     test "returns the retry's error when both schemes fail and the retry was allowed" do
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
       https_err = %Mint.TransportError{reason: :econnrefused}
       http_err = %Mint.TransportError{reason: :timeout}
 
@@ -116,7 +113,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
     end
 
     test "the calendar switch alone still permits the retry, as it shipped covering video" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
       resp = %Req.Response{status: 200, body: "ok", headers: %{}}
 
       fun = fn url ->

@@ -11,12 +11,11 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerHealthTest do
   could not build a streak either. These tests drive the real worker against a
   refusing API and assert the streak reaches the badge.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 
@@ -30,7 +29,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerHealthTest do
   setup :verify_on_exit!
 
   setup do
-    with_config(:tymeslot, :sync_failure_unhealthy_threshold, 3)
+    with_scoped_config(:tymeslot, :sync_failure_unhealthy_threshold, 3)
 
     integration =
       insert(:calendar_integration,

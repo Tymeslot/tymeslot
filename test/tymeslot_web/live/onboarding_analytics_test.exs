@@ -9,9 +9,8 @@ defmodule TymeslotWeb.OnboardingAnalyticsTest do
   for the first person they send their link to.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :onboarding
-  @moduletag sync: :app_env
 
   import Ecto.Query
   import Mox
@@ -150,7 +149,7 @@ defmodule TymeslotWeb.OnboardingAnalyticsTest do
     end
 
     test "a read outlasting the timer reports slow, and nothing when it lands", %{conn: conn} do
-      ConfigTestHelpers.setup_config(:tymeslot, :onboarding_week_slow_after_ms, 0)
+      ConfigTestHelpers.with_scoped_config(:tymeslot, :onboarding_week_slow_after_ms, 0)
 
       test_pid = self()
 

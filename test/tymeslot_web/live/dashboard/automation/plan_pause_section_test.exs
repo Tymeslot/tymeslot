@@ -5,12 +5,11 @@ defmodule TymeslotWeb.Dashboard.Automation.PlanPauseSectionTest do
   # integrations sees only the configured placeholder (here Core's fallback),
   # and an owner with integrations sees the placeholder as a banner above the
   # tabs, every card paused.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :automation
   @moduletag :integration
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
@@ -28,7 +27,7 @@ defmodule TymeslotWeb.Dashboard.Automation.PlanPauseSectionTest do
     user = create_user_fixture()
     {:ok, user} = OnboardingQueries.mark_onboarding_complete(user)
 
-    ConfigTestHelpers.setup_config(:tymeslot,
+    ConfigTestHelpers.with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       dashboard_additional_hooks: [],
       feature_placeholder_components: %{}
@@ -38,7 +37,7 @@ defmodule TymeslotWeb.Dashboard.Automation.PlanPauseSectionTest do
   end
 
   defp lapse_plan do
-    ConfigTestHelpers.setup_config(:tymeslot,
+    ConfigTestHelpers.with_scoped_config(:tymeslot,
       feature_assigns: [
         automations_allowed: false,
         custom_questions_allowed: true,

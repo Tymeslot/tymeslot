@@ -10,11 +10,10 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.ClientSsrfTest do
   not followed.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integrations
   @moduletag :security
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -30,11 +29,11 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.ClientSsrfTest do
   }
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :environment, :prod)
-    with_config(:tymeslot, :allow_private_ips_for_calendar, false)
-    with_config(:tymeslot, :allow_private_ips_for_video, nil)
-    with_config(:tymeslot, :dns_resolver_module, NextcloudTalkSsrfPrivateResolver)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :environment, :prod)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_video, nil)
+    with_scoped_config(:tymeslot, :dns_resolver_module, NextcloudTalkSsrfPrivateResolver)
 
     ReqTest.stub(:tymeslot_http, fn _conn ->
       flunk("a Nextcloud Talk request reached the network past the SSRF guard")
@@ -55,7 +54,7 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.ClientSsrfTest do
   end
 
   test "a redirect is reported and never followed, even with private hosts allowed" do
-    with_config(:tymeslot, :allow_private_ips_for_video, true)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
 
     calls = :counters.new(1, [:atomics])
     ReqTest.stub(:tymeslot_http, redirect_once(calls))

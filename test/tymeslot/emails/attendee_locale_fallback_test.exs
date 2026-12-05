@@ -4,12 +4,10 @@ defmodule Tymeslot.Emails.AttendeeLocaleFallbackTest do
   booking pages' locale, which an operator can set, rather than to English.
   """
 
-  # async: false: the booking pages' fallback locale is global configuration.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :emails
   @moduletag :i18n
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.EmailTestHelpers
@@ -18,7 +16,7 @@ defmodule Tymeslot.Emails.AttendeeLocaleFallbackTest do
   alias Tymeslot.Emails.Templates.AppointmentCancellation
 
   setup do
-    with_config(:tymeslot, :booking_default_locale, "de")
+    with_scoped_config(:tymeslot, :booking_default_locale, "de")
     :ok
   end
 

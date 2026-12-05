@@ -1,9 +1,8 @@
 defmodule TymeslotWeb.TelegramWebhookControllerTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :telegram
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -13,7 +12,7 @@ defmodule TymeslotWeb.TelegramWebhookControllerTest do
   @webhook_secret "test_webhook_secret_123"
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       telegram_notifications_allowed: true,
       telegram_shared_bot: true,
@@ -84,7 +83,7 @@ defmodule TymeslotWeb.TelegramWebhookControllerTest do
     } do
       # An empty TELEGRAM_WEBHOOK_SECRET must not turn the check into "an
       # empty header is trusted".
-      with_config(:tymeslot, telegram_webhook_secret: "")
+      with_scoped_config(:tymeslot, telegram_webhook_secret: "")
 
       conn =
         conn
@@ -95,7 +94,7 @@ defmodule TymeslotWeb.TelegramWebhookControllerTest do
     end
 
     test "returns 403 when no secret is configured", %{conn: conn} do
-      with_config(:tymeslot, telegram_webhook_secret: nil)
+      with_scoped_config(:tymeslot, telegram_webhook_secret: nil)
 
       conn =
         conn
@@ -106,7 +105,7 @@ defmodule TymeslotWeb.TelegramWebhookControllerTest do
     end
 
     test "returns 404 when telegram is disabled", %{conn: conn} do
-      with_config(:tymeslot, telegram_notifications_allowed: false)
+      with_scoped_config(:tymeslot, telegram_notifications_allowed: false)
 
       conn =
         conn
@@ -117,7 +116,7 @@ defmodule TymeslotWeb.TelegramWebhookControllerTest do
     end
 
     test "returns 404 when shared bot mode is off", %{conn: conn} do
-      with_config(:tymeslot, telegram_shared_bot: false)
+      with_scoped_config(:tymeslot, telegram_shared_bot: false)
 
       conn =
         conn

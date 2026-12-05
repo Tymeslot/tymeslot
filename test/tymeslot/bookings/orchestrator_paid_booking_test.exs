@@ -14,13 +14,12 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
   No emails or calendar jobs should be enqueued before payment.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
@@ -41,7 +40,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50
@@ -166,7 +165,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
     # refusing later would leave a half-made booking behind.
     test "refuses a paid booking outright when the host's plan no longer grants payments, creating no meeting",
          %{user: user, meeting_type: meeting_type} do
-      setup_config(:tymeslot, meeting_payments_enabled: false)
+      with_scoped_config(:tymeslot, meeting_payments_enabled: false)
 
       params = %{
         form_data: %{

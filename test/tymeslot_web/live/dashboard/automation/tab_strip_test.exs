@@ -5,11 +5,10 @@ defmodule TymeslotWeb.Dashboard.Automation.TabStripTest do
   this server appear.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :automation
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
@@ -20,7 +19,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TabStripTest do
   alias Tymeslot.Onboarding.OnboardingQueries
 
   defp open_page(conn, config) do
-    ConfigTestHelpers.setup_config(
+    ConfigTestHelpers.with_scoped_config(
       :tymeslot,
       [
         feature_access_checker: Tymeslot.Features.DefaultAccessChecker,

@@ -6,12 +6,10 @@ defmodule TymeslotWeb.Dashboard.BookingPagesReadOnlyTest do
   meeting type editor's page switches are disabled likewise, and a refused
   flip says why.
   """
-  # The checker is configured globally.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :dashboard
   @moduletag :themes
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
@@ -25,7 +23,7 @@ defmodule TymeslotWeb.Dashboard.BookingPagesReadOnlyTest do
   setup :setup_dashboard_user_with_theme
 
   setup %{profile: profile} do
-    setup_config(:tymeslot, :feature_access_checker, BookingPagesDeniedChecker)
+    with_scoped_config(:tymeslot, :feature_access_checker, BookingPagesDeniedChecker)
     profile = profile |> Changeset.change(username: "joern") |> Repo.update!()
     page = insert(:booking_page, profile: profile, name: "Audits", slug: "audits")
     %{profile: profile, page: page}

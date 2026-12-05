@@ -4,13 +4,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueBoundsTest do
   it replays, and which rows it no longer replays.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Tymeslot.ConfigTestHelpers
 
   @moduletag :integrations
   @moduletag :calendar
-  @moduletag sync: :app_env
 
   alias Ecto.Adapters.SQL
   alias Plug.Conn
@@ -46,7 +45,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueBoundsTest do
   end
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     integration =
       insert(:calendar_integration,

@@ -5,12 +5,11 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.StuckChangesTest do
   from there: the notice goes, and the next sync sends the change.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :live
   @moduletag :calendar
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
@@ -26,7 +25,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.StuckChangesTest do
   setup :setup_dashboard_user
 
   setup %{user: user} do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     integration =
       insert(:calendar_integration, user: user, provider: "caldav", calendar_paths: ["/cal/"])

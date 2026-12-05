@@ -1,9 +1,8 @@
 defmodule Tymeslot.Auth.AccountDeletion.RestoreTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -30,7 +29,7 @@ defmodule Tymeslot.Auth.AccountDeletion.RestoreTest do
   end
 
   setup do
-    with_config(:tymeslot, :account_deletion_hook, RecordingHook)
+    with_scoped_config(:tymeslot, :account_deletion_hook, RecordingHook)
     :ok
   end
 

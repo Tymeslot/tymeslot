@@ -8,13 +8,12 @@ defmodule Tymeslot.BookingSeries.CancelRefundTest do
   full.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox
@@ -140,7 +139,7 @@ defmodule Tymeslot.BookingSeries.CancelRefundTest do
 
   describe "a paid series" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
         meeting_payments_enabled: true
       )
@@ -471,7 +470,7 @@ defmodule Tymeslot.BookingSeries.CancelRefundTest do
 
   describe "an open paid request" do
     test "the host cancelling an open paid request refunds it in full, whatever the option" do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
         meeting_payments_enabled: true
       )

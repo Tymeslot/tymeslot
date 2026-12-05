@@ -8,13 +8,12 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
   `"series": null`.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :automation
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox
@@ -68,7 +67,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       slack_notifications_allowed: true
     )
@@ -216,7 +215,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
   end
 
   test "a paid series fires series_created only when paid" do
-    setup_config(:tymeslot, meeting_payments_enabled: true)
+    with_scoped_config(:tymeslot, meeting_payments_enabled: true)
     host = Paid.paid_host()
     subscribe(host)
     Paid.expect_checkout()
@@ -519,7 +518,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
   end
 
   test "Telegram gets one message for a series" do
-    setup_config(:tymeslot, telegram_notifications_allowed: true)
+    with_scoped_config(:tymeslot, telegram_notifications_allowed: true)
     host = host()
 
     insert(:telegram_integration,
@@ -549,7 +548,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
   end
 
   test "a late payment for a lapsed series fires series_created once and no booking created" do
-    setup_config(:tymeslot, meeting_payments_enabled: true)
+    with_scoped_config(:tymeslot, meeting_payments_enabled: true)
     host = Paid.paid_host()
     subscribe(host)
     Paid.expect_checkout()
@@ -590,7 +589,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
   end
 
   test "a host without automations gets no series events" do
-    setup_config(:tymeslot, feature_access_checker: NoAutomations)
+    with_scoped_config(:tymeslot, feature_access_checker: NoAutomations)
     host = host()
     subscribe(host)
     assert {:ok, %{series: series}} = book(host, series_type(host), 2)

@@ -3,11 +3,10 @@ defmodule Tymeslot.MeetingTypes.InvitationOnlyTest do
   Invitation-only meeting types: one-to-one only, and hidden from every
   public listing.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meeting_types
   @moduletag :database
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -18,7 +17,7 @@ defmodule Tymeslot.MeetingTypes.InvitationOnlyTest do
   alias Tymeslot.MeetingTypes.PublicListing
 
   setup do
-    setup_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
     :ok
   end
 

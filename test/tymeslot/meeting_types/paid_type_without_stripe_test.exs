@@ -9,11 +9,10 @@ defmodule Tymeslot.MeetingTypes.PaidTypeWithoutStripeTest do
   payment inputs as "make it free", and if the changeset stops failing every
   unrelated save over the stored flag.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meeting_types
   @moduletag :payments
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -21,7 +20,7 @@ defmodule Tymeslot.MeetingTypes.PaidTypeWithoutStripeTest do
   alias Tymeslot.Repo
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

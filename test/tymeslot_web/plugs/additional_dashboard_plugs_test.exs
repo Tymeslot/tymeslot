@@ -1,10 +1,9 @@
 defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugsTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :security
   @moduletag :dashboard
   @moduletag :unit
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -49,7 +48,7 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugsTest do
 
   describe "with no configuration" do
     test "is inert, which is what a standalone Core deployment runs", %{conn: conn} do
-      setup_config(:tymeslot, dashboard_additional_plugs: [])
+      with_scoped_config(:tymeslot, dashboard_additional_plugs: [])
 
       result = AdditionalDashboardPlugs.call(conn, [])
 
@@ -60,13 +59,13 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugsTest do
 
   describe "running configured plugs" do
     test "runs a configured plug", %{conn: conn} do
-      setup_config(:tymeslot, dashboard_additional_plugs: [PassthroughPlug])
+      with_scoped_config(:tymeslot, dashboard_additional_plugs: [PassthroughPlug])
 
       assert AdditionalDashboardPlugs.call(conn, []).assigns[:passed_through]
     end
 
     test "halts the request when a configured plug halts", %{conn: conn} do
-      setup_config(:tymeslot, dashboard_additional_plugs: [HaltingPlug])
+      with_scoped_config(:tymeslot, dashboard_additional_plugs: [HaltingPlug])
 
       result = AdditionalDashboardPlugs.call(conn, [])
 
@@ -75,7 +74,7 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugsTest do
     end
 
     test "stops at the first halt rather than running later plugs", %{conn: conn} do
-      setup_config(:tymeslot, dashboard_additional_plugs: [HaltingPlug, PassthroughPlug])
+      with_scoped_config(:tymeslot, dashboard_additional_plugs: [HaltingPlug, PassthroughPlug])
 
       result = AdditionalDashboardPlugs.call(conn, [])
 
@@ -84,7 +83,7 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugsTest do
     end
 
     test "runs plugs in order when none halt", %{conn: conn} do
-      setup_config(:tymeslot, dashboard_additional_plugs: [PassthroughPlug, OptsPlug])
+      with_scoped_config(:tymeslot, dashboard_additional_plugs: [PassthroughPlug, OptsPlug])
 
       result = AdditionalDashboardPlugs.call(conn, [])
 
@@ -94,7 +93,7 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugsTest do
     end
 
     test "passes a {module, opts} entry through the module's own init/1", %{conn: conn} do
-      setup_config(:tymeslot, dashboard_additional_plugs: [{OptsPlug, [from_config: :yes]}])
+      with_scoped_config(:tymeslot, dashboard_additional_plugs: [{OptsPlug, [from_config: :yes]}])
 
       opts = AdditionalDashboardPlugs.call(conn, []).assigns[:received_opts]
 
@@ -105,7 +104,7 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugsTest do
 
   describe "malformed configuration" do
     test "wraps a single plug given outside a list", %{conn: conn} do
-      setup_config(:tymeslot, dashboard_additional_plugs: PassthroughPlug)
+      with_scoped_config(:tymeslot, dashboard_additional_plugs: PassthroughPlug)
 
       assert AdditionalDashboardPlugs.call(conn, []).assigns[:passed_through]
     end
@@ -113,7 +112,7 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugsTest do
     # These plugs are deployment gates. A configuration they cannot be run
     # from used to be skipped, which let every request through the gate.
     test "raises on a value that is neither a list nor a plug", %{conn: conn} do
-      setup_config(:tymeslot, dashboard_additional_plugs: %{not: "a plug"})
+      with_scoped_config(:tymeslot, dashboard_additional_plugs: %{not: "a plug"})
 
       assert_raise ArgumentError, ~r/:dashboard_additional_plugs/, fn ->
         AdditionalDashboardPlugs.call(conn, [])
@@ -121,7 +120,9 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugsTest do
     end
 
     test "raises on an entry that is neither a module nor a {module, opts} tuple", %{conn: conn} do
-      setup_config(:tymeslot, dashboard_additional_plugs: [PassthroughPlug, "MyApp.Plugs.Typo"])
+      with_scoped_config(:tymeslot,
+        dashboard_additional_plugs: [PassthroughPlug, "MyApp.Plugs.Typo"]
+      )
 
       assert_raise ArgumentError, ~r/unrecognised :dashboard_additional_plugs entry/, fn ->
         AdditionalDashboardPlugs.call(conn, [])
@@ -129,7 +130,7 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugsTest do
     end
 
     test "raises before running any plug, so a gate is never half-applied", %{conn: conn} do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         dashboard_additional_plugs: [PassthroughPlug, {HaltingPlug, [], :extra}]
       )
 
@@ -139,13 +140,15 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugsTest do
 
   describe "validate_config!/0 (run at boot)" do
     test "accepts module plugs, bare or with options" do
-      setup_config(:tymeslot, dashboard_additional_plugs: [PassthroughPlug, {OptsPlug, [a: 1]}])
+      with_scoped_config(:tymeslot,
+        dashboard_additional_plugs: [PassthroughPlug, {OptsPlug, [a: 1]}]
+      )
 
       assert :ok = AdditionalDashboardPlugs.validate_config!()
     end
 
     test "rejects a well-formed entry naming a module that does not exist" do
-      setup_config(:tymeslot, dashboard_additional_plugs: [MyApp.Plugs.Mispelt])
+      with_scoped_config(:tymeslot, dashboard_additional_plugs: [MyApp.Plugs.Mispelt])
 
       assert_raise ArgumentError, ~r/MyApp.Plugs.Mispelt, which is not a module plug/, fn ->
         AdditionalDashboardPlugs.validate_config!()

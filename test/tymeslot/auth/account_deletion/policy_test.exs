@@ -1,9 +1,8 @@
 defmodule Tymeslot.Auth.AccountDeletion.PolicyTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :auth
   @moduletag :unit
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -57,7 +56,7 @@ defmodule Tymeslot.Auth.AccountDeletion.PolicyTest do
 
   describe "grace_days/0 and scheduled_at/1" do
     test "defaults to zero days, so the deletion is due straight away" do
-      with_config(:tymeslot, :account_deletion_grace_days, 0)
+      with_scoped_config(:tymeslot, :account_deletion_grace_days, 0)
       now = ~U[2026-10-02 10:00:00Z]
 
       assert Policy.grace_days() == 0
@@ -66,26 +65,26 @@ defmodule Tymeslot.Auth.AccountDeletion.PolicyTest do
     end
 
     test "adds the configured grace period" do
-      with_config(:tymeslot, :account_deletion_grace_days, 14)
+      with_scoped_config(:tymeslot, :account_deletion_grace_days, 14)
 
       refute Policy.immediate?()
       assert Policy.scheduled_at(~U[2026-10-02 10:00:00Z]) == ~U[2026-10-16 10:00:00Z]
     end
 
     test "treats a nonsensical value as zero" do
-      with_config(:tymeslot, :account_deletion_grace_days, -3)
+      with_scoped_config(:tymeslot, :account_deletion_grace_days, -3)
       assert Policy.grace_days() == 0
     end
   end
 
   describe "normalise_feedback/1" do
     test "returns nothing while feedback collection is off" do
-      with_config(:tymeslot, :collect_deletion_feedback, false)
+      with_scoped_config(:tymeslot, :collect_deletion_feedback, false)
       assert Policy.normalise_feedback(%{"reason" => "too_expensive"}) == nil
     end
 
     test "keeps a known reason and a trimmed, capped comment" do
-      with_config(:tymeslot, :collect_deletion_feedback, true)
+      with_scoped_config(:tymeslot, :collect_deletion_feedback, true)
       long = String.duplicate("a", 600)
 
       assert Policy.normalise_feedback(%{"reason" => "too_expensive", "comment" => "  " <> long}) ==
@@ -93,7 +92,7 @@ defmodule Tymeslot.Auth.AccountDeletion.PolicyTest do
     end
 
     test "drops an unknown reason, and a blank comment becomes nil" do
-      with_config(:tymeslot, :collect_deletion_feedback, true)
+      with_scoped_config(:tymeslot, :collect_deletion_feedback, true)
 
       assert Policy.normalise_feedback(%{"reason" => "made_up", "comment" => "x"}) == nil
 

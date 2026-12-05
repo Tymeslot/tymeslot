@@ -7,12 +7,11 @@ defmodule TymeslotWeb.Live.Scheduling.PaidTypeUnsellablePageTest do
   types are unaffected, and a host who can take payments offers both.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :payments
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AvailabilityTestHelpers, only: [open_schedule_for: 1]
@@ -31,7 +30,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidTypeUnsellablePageTest do
 
     # Core leaves payments off for self-hosters; on here, so the only thing
     # deciding whether the host can take payments is their Stripe account.
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

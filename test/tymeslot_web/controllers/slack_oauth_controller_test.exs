@@ -1,9 +1,8 @@
 defmodule TymeslotWeb.SlackOAuthControllerTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :slack
   @moduletag :auth
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
@@ -21,7 +20,7 @@ defmodule TymeslotWeb.SlackOAuthControllerTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       slack_notifications_allowed: true,
       slack_oauth_available: true,
@@ -59,8 +58,8 @@ defmodule TymeslotWeb.SlackOAuthControllerTest do
     test "flashes a friendly message instead of 500ing when OAuth is unavailable",
          %{conn: conn} do
       # No Slack client id / oauth flag — previously raised a 500 in authorize_url/2.
-      with_config(:tymeslot, :slack_oauth_available, false)
-      with_config(:tymeslot, :slack_client_id, nil)
+      with_scoped_config(:tymeslot, :slack_oauth_available, false)
+      with_scoped_config(:tymeslot, :slack_client_id, nil)
 
       user = insert(:user)
       conn = conn |> log_in_user(user) |> get(~p"/api/slack/oauth/start")
@@ -70,7 +69,7 @@ defmodule TymeslotWeb.SlackOAuthControllerTest do
     end
 
     test "rejects before redirecting to Slack when the plan lacks access", %{conn: conn} do
-      with_config(
+      with_scoped_config(
         :tymeslot,
         :feature_access_checker,
         TymeslotWeb.SlackOAuthControllerTest.DenyAccessChecker
@@ -84,7 +83,7 @@ defmodule TymeslotWeb.SlackOAuthControllerTest do
     end
 
     test "shows the plan message in the visitor's language", %{conn: conn} do
-      with_config(
+      with_scoped_config(
         :tymeslot,
         :feature_access_checker,
         TymeslotWeb.SlackOAuthControllerTest.DenyAccessChecker
@@ -149,7 +148,7 @@ defmodule TymeslotWeb.SlackOAuthControllerTest do
 
       # The operator removed the Slack app credentials after the user left
       # for Slack's authorize page.
-      with_config(:tymeslot, :slack_client_id, nil)
+      with_scoped_config(:tymeslot, :slack_client_id, nil)
       expect(Tymeslot.HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts -> :unused end)
 
       conn =

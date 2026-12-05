@@ -6,12 +6,11 @@ defmodule TymeslotWeb.Live.Scheduling.GroupBookingsPausedPageTest do
   one-to-one types are unaffected, and Core's default checker offers both.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :bookings
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AvailabilityTestHelpers, only: [open_schedule_for: 1]
@@ -76,7 +75,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupBookingsPausedPageTest do
 
   describe "once the host has lost access to group bookings" do
     setup do
-      setup_config(:tymeslot, :feature_access_checker, DenyGroupBookingsChecker)
+      with_scoped_config(:tymeslot, :feature_access_checker, DenyGroupBookingsChecker)
     end
 
     @tag :capture_log

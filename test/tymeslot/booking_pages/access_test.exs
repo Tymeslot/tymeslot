@@ -4,11 +4,9 @@ defmodule Tymeslot.BookingPages.AccessTest do
   stay published and may be deleted, every other page write is refused, and
   the profile's own page is never gated.
   """
-  # The checker is configured globally.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :profiles
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -36,7 +34,7 @@ defmodule Tymeslot.BookingPages.AccessTest do
 
   describe "without the feature" do
     setup do
-      setup_config(:tymeslot, :feature_access_checker, BookingPagesDeniedChecker)
+      with_scoped_config(:tymeslot, :feature_access_checker, BookingPagesDeniedChecker)
     end
 
     test "no page is created", %{user: user, profile: profile} do

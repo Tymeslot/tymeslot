@@ -9,9 +9,8 @@ defmodule Tymeslot.MeetingTypes.FormSlotIntervalTest do
   settings would offer different grids.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :meeting_types
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -21,7 +20,7 @@ defmodule Tymeslot.MeetingTypes.FormSlotIntervalTest do
     # Mirrors FormProcessingTest: pin the access checker to Core's default so
     # that SaaS config compiled alongside Core cannot gate these behind a
     # subscription check.
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

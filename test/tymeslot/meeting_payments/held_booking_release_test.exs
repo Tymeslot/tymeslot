@@ -10,13 +10,12 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
   day on the month view, which the page caches per host.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :availability
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox, only: [verify_on_exit!: 1]
   import Tymeslot.AvailabilityTestHelpers
@@ -43,7 +42,7 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
     TestMocks.stub_no_calendar_events()
     AvailabilityCache.clear_all()
     on_exit(&AvailabilityCache.clear_all/0)
-    with_config(:tymeslot, account_deletion_grace_days: 14, account_deletion_hook: nil)
+    with_scoped_config(:tymeslot, account_deletion_grace_days: 14, account_deletion_hook: nil)
 
     StripeStub.stub(:expire_checkout_session, StripeFixtures.object("checkout_session_expired"))
 

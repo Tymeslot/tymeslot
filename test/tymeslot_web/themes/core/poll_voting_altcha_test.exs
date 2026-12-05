@@ -4,15 +4,14 @@ defmodule TymeslotWeb.Themes.Core.PollVotingAltchaTest do
   posts flat (`altcha`), a solved payload registers the voter, and a refused
   request resets the widget, since the payload it spent is accepted only once.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :security
-  @moduletag sync: :app_env
 
   import Ecto.Query
   import Phoenix.LiveViewTest
-  import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
@@ -22,7 +21,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingAltchaTest do
   alias Tymeslot.Test.AltchaHelpers
 
   setup %{conn: conn} do
-    setup_config(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
 
     %{user: user, profile: profile} = seed_booking_account("1", "altcha-host", "Etc/UTC")
     poll = insert(:poll, user: user, title: "Altcha poll")

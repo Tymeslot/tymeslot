@@ -7,17 +7,17 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.SeriesSectionTest do
   a type that already has a series.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.MeetingTypes
 
   setup :setup_dashboard_user
@@ -312,9 +312,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.SeriesSectionTest do
     end
 
     setup do
-      assigns = Application.get_env(:tymeslot, :feature_assigns, [])
+      assigns = AppEnv.get_env(:tymeslot, :feature_assigns, [])
 
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: DenyRecurringChecker,
         feature_assigns: Keyword.put(assigns, :recurring_bookings_allowed, false),
         feature_placeholder_components: nil

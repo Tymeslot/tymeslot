@@ -4,11 +4,10 @@ defmodule Tymeslot.MeetingTypes.SeriesContextTest do
   context functions, against the database.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meeting_types
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -57,7 +56,7 @@ defmodule Tymeslot.MeetingTypes.SeriesContextTest do
 
   describe "without access to recurring bookings" do
     setup do
-      setup_config(:tymeslot, feature_access_checker: DenyChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: DenyChecker)
     end
 
     test "editing an existing series type succeeds", %{user: user} do

@@ -4,12 +4,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.CustomQuestionsSectionTest do
   form. Covers the host-facing CRUD actions: add, edit, delete, reorder, and
   editor cancel.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :custom_fields
   @moduletag :live
   @moduletag :meeting_types
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
@@ -24,7 +23,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.CustomQuestionsSectionTest do
     # When SaaS is compiled alongside Core, its FeatureAccessChecker gates
     # custom questions behind a Pro subscription. These tests exercise the
     # Core happy path, so pin the checker back to the unrestricted default.
-    setup_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
     :ok
   end
 

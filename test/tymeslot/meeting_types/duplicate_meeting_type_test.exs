@@ -1,8 +1,7 @@
 defmodule Tymeslot.MeetingTypes.DuplicateMeetingTypeTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meeting_types
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -15,7 +14,7 @@ defmodule Tymeslot.MeetingTypes.DuplicateMeetingTypeTest do
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
 
   setup do
-    setup_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
     :ok
   end
 
@@ -235,7 +234,7 @@ defmodule Tymeslot.MeetingTypes.DuplicateMeetingTypeTest do
     end
 
     test "refuses a copy of a feature the owner's plan no longer includes" do
-      setup_config(:tymeslot, feature_access_checker: __MODULE__.DenyAccessChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: __MODULE__.DenyAccessChecker)
       user = insert(:user)
 
       source =

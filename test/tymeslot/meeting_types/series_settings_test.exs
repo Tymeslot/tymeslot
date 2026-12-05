@@ -1,8 +1,7 @@
 defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meeting_types
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -440,7 +439,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
     end
 
     test "offered? is false when the checker denies access" do
-      setup_config(:tymeslot, feature_access_checker: DenyChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: DenyChecker)
       type = stored_series(%{series_required: true})
 
       assert SeriesSettings.series?(type)
@@ -450,7 +449,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
     end
 
     test "offered? is false when the checker fails" do
-      setup_config(:tymeslot, feature_access_checker: FailingChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: FailingChecker)
       refute SeriesSettings.offered?(stored_series())
     end
   end

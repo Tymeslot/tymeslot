@@ -5,11 +5,10 @@ defmodule Tymeslot.Bookings.CreateInvitationTest do
   booking, and freed (or not) by cancelling, as `release_on_cancel` says.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers, only: [create_always_bookable_profile: 0]
@@ -262,7 +261,7 @@ defmodule Tymeslot.Bookings.CreateInvitationTest do
   # invitation; the expiry that releases the slot releases the invitation too.
   describe "on a paid invitation-only type" do
     setup ctx do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
         meeting_payments_enabled: true
       )

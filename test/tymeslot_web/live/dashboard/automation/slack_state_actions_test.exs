@@ -7,12 +7,11 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
   integrations.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :slack
   @moduletag :live
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest
@@ -33,7 +32,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
     user = create_user_fixture()
     {:ok, user} = OnboardingQueries.mark_onboarding_complete(user)
 
-    ConfigTestHelpers.setup_config(:tymeslot,
+    ConfigTestHelpers.with_scoped_config(:tymeslot,
       slack_notifications_allowed: true,
       slack_oauth_available: true,
       slack_client_id: "test-client-id",
@@ -231,7 +230,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
          %{conn: conn, user: user} do
       # Without OAuth available, restarting the install flow would 500, so the
       # button must not be offered.
-      ConfigTestHelpers.setup_config(:tymeslot,
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
         slack_oauth_available: false,
         slack_client_id: nil
       )

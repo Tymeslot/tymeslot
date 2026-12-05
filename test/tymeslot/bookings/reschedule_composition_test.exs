@@ -9,14 +9,13 @@ defmodule Tymeslot.Bookings.RescheduleCompositionTest do
   the meeting in the new slot.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   setup :verify_on_exit!
 
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers
@@ -36,7 +35,7 @@ defmodule Tymeslot.Bookings.RescheduleCompositionTest do
   alias Tymeslot.Workers.WebhookWorker
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       telegram_notifications_allowed: true,
       telegram_shared_bot: false

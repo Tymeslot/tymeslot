@@ -25,13 +25,12 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCrudJourneyTest do
       `Notifications.ChannelFanout` own that, and both are covered.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :slack
   @moduletag :automation
   @moduletag :live
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
@@ -58,7 +57,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCrudJourneyTest do
     user = create_user_fixture()
     {:ok, user} = OnboardingQueries.mark_onboarding_complete(user)
 
-    ConfigTestHelpers.setup_config(:tymeslot,
+    ConfigTestHelpers.with_scoped_config(:tymeslot,
       slack_notifications_allowed: true,
       slack_oauth_available: true,
       slack_client_id: "test-client-id",

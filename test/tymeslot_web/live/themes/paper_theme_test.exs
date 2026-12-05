@@ -8,11 +8,10 @@ defmodule TymeslotWeb.Live.Themes.PaperThemeTest do
   to the meeting types, the address following the facts, and the meeting
   pages in Paper's card; its look and voice are in `PaperThemeLookTest`.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers
@@ -113,7 +112,7 @@ defmodule TymeslotWeb.Live.Themes.PaperThemeTest do
        %{conn: conn, user: user, profile: profile} do
     # A paid type is offered, and so priced, only while the organiser can
     # take payments (`Tymeslot.MeetingTypes.PaymentAccess`).
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

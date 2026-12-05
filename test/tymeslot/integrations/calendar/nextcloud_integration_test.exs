@@ -25,7 +25,7 @@ defmodule Tymeslot.Integrations.Calendar.NextcloudIntegrationTest do
   Run with:
       mix test test/tymeslot/integrations/calendar/nextcloud_integration_test.exs --include calendar_integration
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Tymeslot.ConfigTestHelpers
 
@@ -38,7 +38,6 @@ defmodule Tymeslot.Integrations.Calendar.NextcloudIntegrationTest do
   @moduletag skip: SuiteConfig.unless_included(:calendar_integration)
   @moduletag :calendar
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   @username "alice"
   @password "alicepassword123"
@@ -49,8 +48,8 @@ defmodule Tymeslot.Integrations.Calendar.NextcloudIntegrationTest do
   setup do
     # Test mode defaults `:http_client_module` to a Mox mock and routes Req
     # through a test plug; a live server needs the real client on both counts.
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, nil)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, nil)
   end
 
   # Nextcloud runs on loopback here, which the discovery SSRF guard blocks by

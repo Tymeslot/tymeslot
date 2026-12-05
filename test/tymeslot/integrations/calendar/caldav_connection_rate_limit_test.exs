@@ -9,14 +9,10 @@ defmodule Tymeslot.Integrations.Calendar.CaldavConnectionRateLimitTest do
   connection" button alike — drew from a single bucket of 20 per 10 minutes.
   """
 
-  # Synchronous like the other rate-limiter suites: several async tests call
-  # `RateLimiter.clear_all/0`, which wipes the shared ETS table these counts
-  # depend on.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :security
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -34,7 +30,7 @@ defmodule Tymeslot.Integrations.Calendar.CaldavConnectionRateLimitTest do
     # These fixtures point at localhost — allow the SSRF guard to pass so
     # `validate_config/1` (which now always runs ahead of the probe) doesn't
     # reject them before the rate-limiter logic under test even runs.
-    with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
     :ok
   end
 

@@ -1,10 +1,9 @@
 defmodule TymeslotWeb.AdminLiveDeleteUserTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :live
   @moduletag :auth
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
@@ -16,7 +15,7 @@ defmodule TymeslotWeb.AdminLiveDeleteUserTest do
   alias Tymeslot.Workers.AccountDeletionWorker
 
   setup %{conn: conn} do
-    with_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       router: TymeslotWeb.Router,
       enable_admin_ui: true,
       account_deletion_hook: nil

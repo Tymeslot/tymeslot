@@ -7,14 +7,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.StuckChangesTest do
   notice.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Tymeslot.ConfigTestHelpers
 
   @moduletag :integrations
   @moduletag :calendar
-  @moduletag sync: :app_env
 
   alias Ecto.Changeset
   alias Plug.Conn
@@ -35,7 +34,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.StuckChangesTest do
   @cap 10
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     user = insert(:user)
     integration = insert(:calendar_integration, user: user, provider: "caldav")

@@ -7,13 +7,12 @@ defmodule Tymeslot.BookingSeries.PaidSeriesEdgesTest do
   go ahead.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox
@@ -44,7 +43,7 @@ defmodule Tymeslot.BookingSeries.PaidSeriesEdgesTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

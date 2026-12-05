@@ -6,12 +6,11 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
   already-created integrations.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :telegram
   @moduletag :live
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest
@@ -30,7 +29,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
     user = create_user_fixture()
     {:ok, user} = OnboardingQueries.mark_onboarding_complete(user)
 
-    ConfigTestHelpers.setup_config(:tymeslot,
+    ConfigTestHelpers.with_scoped_config(:tymeslot,
       telegram_notifications_allowed: true,
       telegram_shared_bot: false,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
@@ -125,7 +124,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
       conn: conn,
       user: user
     } do
-      ConfigTestHelpers.setup_config(:tymeslot, telegram_shared_bot: true)
+      ConfigTestHelpers.with_scoped_config(:tymeslot, telegram_shared_bot: true)
 
       integration = shared_bot_integration(user)
 
@@ -149,7 +148,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
       conn: conn,
       user: user
     } do
-      ConfigTestHelpers.setup_config(:tymeslot, telegram_shared_bot: true)
+      ConfigTestHelpers.with_scoped_config(:tymeslot, telegram_shared_bot: true)
 
       integration = shared_bot_integration(user, %{inserted_at: an_hour_ago()})
       insert(:telegram_delivery, integration: integration, response_status: 200)
@@ -208,7 +207,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
 
   describe "Reconnect (shared-bot)" do
     test "opens the wizard at step 1 with a fresh deep link", %{conn: conn, user: user} do
-      ConfigTestHelpers.setup_config(:tymeslot, telegram_shared_bot: true)
+      ConfigTestHelpers.with_scoped_config(:tymeslot, telegram_shared_bot: true)
 
       _integration =
         shared_bot_integration(user, %{
@@ -230,7 +229,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
       conn: conn,
       user: user
     } do
-      ConfigTestHelpers.setup_config(:tymeslot, telegram_shared_bot: true)
+      ConfigTestHelpers.with_scoped_config(:tymeslot, telegram_shared_bot: true)
 
       integration =
         shared_bot_integration(user, %{
@@ -254,7 +253,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
       conn: conn,
       user: user
     } do
-      ConfigTestHelpers.setup_config(:tymeslot, telegram_shared_bot: true)
+      ConfigTestHelpers.with_scoped_config(:tymeslot, telegram_shared_bot: true)
 
       integration = shared_bot_integration(user, %{inserted_at: an_hour_ago()})
 

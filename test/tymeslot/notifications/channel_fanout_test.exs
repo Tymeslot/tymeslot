@@ -1,9 +1,8 @@
 defmodule Tymeslot.Notifications.ChannelFanoutTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :notifications
   @moduletag :integration
-  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Tymeslot.ConfigTestHelpers
@@ -25,7 +24,7 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
   ]
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       slack_notifications_allowed: true,
       telegram_notifications_allowed: true
@@ -146,7 +145,7 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
 
     test "schedules nothing on any channel when automations are not on the plan",
          %{user: user, meeting: meeting} do
-      with_config(:tymeslot, :feature_access_checker, ProcessAccessChecker)
+      with_scoped_config(:tymeslot, :feature_access_checker, ProcessAccessChecker)
       ProcessAccessChecker.answer({:error, :insufficient_plan})
 
       assert {:error, :insufficient_plan} = ChannelFanout.dispatch(:meeting_created, meeting)
@@ -156,7 +155,7 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
 
     test "schedules nothing when the access check itself fails",
          %{user: user, meeting: meeting} do
-      with_config(:tymeslot, :feature_access_checker, ProcessAccessChecker)
+      with_scoped_config(:tymeslot, :feature_access_checker, ProcessAccessChecker)
       ProcessAccessChecker.answer({:error, :checker_unavailable})
 
       assert {:error, :feature_access_checker_failed} =
@@ -166,7 +165,7 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
     end
 
     test "checks automations access once per event, not once per channel", %{meeting: meeting} do
-      with_config(:tymeslot, :feature_access_checker, __MODULE__.CountsChecks)
+      with_scoped_config(:tymeslot, :feature_access_checker, __MODULE__.CountsChecks)
       Process.put(:access_checks, 0)
 
       assert :ok = ChannelFanout.dispatch(:meeting_created, meeting)
@@ -176,7 +175,7 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
 
     test "a channel switched off for the instance does not stop the others",
          %{meeting: meeting} do
-      with_config(:tymeslot, :telegram_notifications_allowed, false)
+      with_scoped_config(:tymeslot, :telegram_notifications_allowed, false)
 
       assert :ok = ChannelFanout.dispatch(:meeting_created, meeting)
 

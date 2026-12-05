@@ -6,11 +6,10 @@ defmodule Tymeslot.Security.ConnectionPinningTest do
   the connect target, and that the original hostname still travels for TLS and
   routing.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
   @moduletag :unit
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -19,7 +18,7 @@ defmodule Tymeslot.Security.ConnectionPinningTest do
   setup do
     # The suite normally routes Req through a test plug, which opens no socket
     # and so is never pinned. These tests are about the socket path.
-    with_config(:tymeslot, :req_test_plug, nil)
+    with_scoped_config(:tymeslot, :req_test_plug, nil)
     :ok
   end
 
@@ -65,7 +64,7 @@ defmodule Tymeslot.Security.ConnectionPinningTest do
     end
 
     test "does not pin when a Req test plug is handling the request" do
-      with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+      with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
 
       assert ConnectionPinning.pin("https://hooks.example.com/notify", [{93, 184, 216, 34}]) ==
                :unpinned
@@ -74,7 +73,7 @@ defmodule Tymeslot.Security.ConnectionPinningTest do
     test "does not pin when a proxy will open the socket instead" do
       # The proxy resolves the destination itself, so rewriting the host would
       # only change which destination we ask the proxy for.
-      with_config(:tymeslot, :http_proxy, %{
+      with_scoped_config(:tymeslot, :http_proxy, %{
         http_proxy: %{host: "proxy.internal", port: 3128, auth: nil, scheme: "http"},
         https_proxy: nil,
         no_proxy: []
@@ -90,7 +89,7 @@ defmodule Tymeslot.Security.ConnectionPinningTest do
       # measures the unproxied origin that way. Nothing resolves the
       # destination on our behalf then, so the SSRF verdict can and must be
       # made binding.
-      with_config(:tymeslot, :http_proxy, %{
+      with_scoped_config(:tymeslot, :http_proxy, %{
         http_proxy: %{host: "proxy.internal", port: 3128, auth: nil, scheme: "http"},
         https_proxy: nil,
         no_proxy: []

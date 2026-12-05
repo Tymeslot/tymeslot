@@ -12,12 +12,11 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
   booking form again when the hold lapses.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :payments
   @moduletag :scheduling
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Mox
@@ -57,7 +56,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
     Mox.set_mox_from_context(tags)
     AvailabilityCache.clear_all()
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50

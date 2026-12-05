@@ -1,10 +1,7 @@
 defmodule Tymeslot.DemoTest do
-  # The demo provider is application config, so the test that swaps it cannot
-  # run alongside tests that read the default one.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :utils
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -24,7 +21,7 @@ defmodule Tymeslot.DemoTest do
     end
 
     test "passes a provider's own submitter through and resolves its :default" do
-      with_config(:tymeslot, demo_provider: SimulatingProvider)
+      with_scoped_config(:tymeslot, demo_provider: SimulatingProvider)
 
       assert Demo.get_orchestrator(%{simulate: true}) == DemoOrchestrator
       assert Demo.get_orchestrator(%{}) == Orchestrator

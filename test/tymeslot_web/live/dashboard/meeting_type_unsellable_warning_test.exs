@@ -7,12 +7,11 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeUnsellableWarningTest do
   payments, carry no warning.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :payments
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
@@ -21,7 +20,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeUnsellableWarningTest do
   setup :setup_dashboard_user
 
   setup %{user: user} do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

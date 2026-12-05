@@ -4,12 +4,10 @@ defmodule Tymeslot.Profiles.DemoReservedUsernameTest do
   profile that held it before it was reserved keeps it.
   """
 
-  # Swaps the node-wide demo provider, so it must not run beside other tests.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :profiles
   @moduletag :schema
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -26,7 +24,7 @@ defmodule Tymeslot.Profiles.DemoReservedUsernameTest do
 
   describe "with a demo provider that reserves the username" do
     setup do
-      with_config(:tymeslot, demo_provider: ReservingDemoProvider)
+      with_scoped_config(:tymeslot, demo_provider: ReservingDemoProvider)
       :ok
     end
 
@@ -91,7 +89,7 @@ defmodule Tymeslot.Profiles.DemoReservedUsernameTest do
 
   describe "with the no-op demo provider" do
     test "the same username can be chosen" do
-      with_config(:tymeslot, demo_provider: NoOp)
+      with_scoped_config(:tymeslot, demo_provider: NoOp)
       profile = insert(:profile, username: "sarah")
 
       assert username_changeset(profile, @demo_username).valid?

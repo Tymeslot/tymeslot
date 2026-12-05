@@ -7,10 +7,9 @@ defmodule TymeslotWeb.OnboardingValidationTest do
   - Real-time validation feedback
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :utils
   @moduletag :onboarding
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers
@@ -270,7 +269,7 @@ defmodule TymeslotWeb.OnboardingValidationTest do
     end
 
     test "a username the demo pages serve is refused as reserved", %{conn: conn} do
-      with_config(:tymeslot, demo_provider: ReservingDemoProvider)
+      with_scoped_config(:tymeslot, demo_provider: ReservingDemoProvider)
       demo_username = ReservingDemoProvider.reserved_username()
       {:ok, view, _html, user} = setup_onboarding(conn)
 

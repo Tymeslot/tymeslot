@@ -8,13 +8,12 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCompositionTest do
   section when automations are not allowed.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :slack
   @moduletag :automation
   @moduletag :live
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
@@ -29,7 +28,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCompositionTest do
     user = create_user_fixture()
     {:ok, user} = OnboardingQueries.mark_onboarding_complete(user)
 
-    ConfigTestHelpers.setup_config(:tymeslot,
+    ConfigTestHelpers.with_scoped_config(:tymeslot,
       slack_notifications_allowed: true,
       slack_oauth_available: true,
       slack_client_id: "test-client-id",
@@ -75,7 +74,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCompositionTest do
 
     test "hides the Slack tab entirely when the feature flag is off",
          %{conn: conn} do
-      ConfigTestHelpers.setup_config(:tymeslot, slack_notifications_allowed: false)
+      ConfigTestHelpers.with_scoped_config(:tymeslot, slack_notifications_allowed: false)
 
       {:ok, view, _html} = live(conn, "/dashboard/automation")
 
@@ -121,7 +120,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCompositionTest do
   describe "paywall enforcement" do
     test "hides Add to Slack and exposes only the webhook-URL fallback when OAuth is unavailable",
          %{conn: conn} do
-      ConfigTestHelpers.setup_config(:tymeslot,
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
         slack_oauth_available: false,
         slack_client_id: nil
       )

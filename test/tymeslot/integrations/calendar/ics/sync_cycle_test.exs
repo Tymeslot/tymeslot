@@ -5,14 +5,13 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
   the integration.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   @moduletag :calendar
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
@@ -25,7 +24,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
   @feed_url "https://feeds.example.com/cycle/basic.ics"
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     inserted =
       insert(:calendar_integration,

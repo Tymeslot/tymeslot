@@ -7,10 +7,9 @@ defmodule Tymeslot.WebhooksSsrfTest do
   private or restricted address, and must re-check every redirect hop rather
   than following them blind.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :security
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers
@@ -18,7 +17,7 @@ defmodule Tymeslot.WebhooksSsrfTest do
   alias Tymeslot.Webhooks
 
   setup do
-    setup_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
     :ok
   end
 
@@ -28,7 +27,7 @@ defmodule Tymeslot.WebhooksSsrfTest do
 
   describe "test_webhook_connection/2 - SSRF protection" do
     setup do
-      setup_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :environment, :prod)
       :ok
     end
 
@@ -59,7 +58,7 @@ defmodule Tymeslot.WebhooksSsrfTest do
     setup :verify_on_exit!
 
     setup do
-      setup_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :environment, :prod)
       # Literal private-IP redirect targets (127.0.0.1, 169.254.169.254) are
       # rejected by `UrlValidation`'s syntax-level check alone, before the
       # DNS resolver is ever consulted — a test built on one would keep
@@ -69,7 +68,7 @@ defmodule Tymeslot.WebhooksSsrfTest do
       # resolver and redirecting to a hostname that only "resolves" private
       # according to the stub closes that gap: the redirect can only be
       # blocked if the hop is actually re-validated.
-      setup_config(:tymeslot, :dns_resolver_module, Tymeslot.DnsResolverMock)
+      with_scoped_config(:tymeslot, :dns_resolver_module, Tymeslot.DnsResolverMock)
       :ok
     end
 

@@ -12,12 +12,11 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
   flow. Mocked are the boundaries only: the calendar provider and Stripe.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox
@@ -69,7 +68,7 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
     Mox.set_mox_from_context(tags)
     AvailabilityCache.clear_all()
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50
@@ -412,7 +411,7 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
 
   @tag :capture_log
   test "a host without access shows the single-session flow", %{conn: conn, day: day} do
-    setup_config(:tymeslot, feature_access_checker: DenyChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: DenyChecker)
     %{user: user, profile: profile} = organiser("series-denied", @weekly)
 
     {:ok, view, _html} = live(conn, "/#{profile.username}?timezone=Etc/UTC")

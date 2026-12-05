@@ -1,15 +1,13 @@
 defmodule Tymeslot.Integrations.StripeTest do
-  # Not async: every test changes the key in app env.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Stripe
 
   @moduletag :payments
-  @moduletag sync: :app_env
 
-  defp set_key(key), do: with_config(:tymeslot, :stripe_secret_key, key)
+  defp set_key(key), do: with_scoped_config(:tymeslot, :stripe_secret_key, key)
 
   describe "secret_key/0" do
     test "reads :tymeslot, :stripe_secret_key" do

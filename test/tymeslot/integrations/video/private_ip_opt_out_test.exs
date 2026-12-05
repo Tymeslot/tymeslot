@@ -16,13 +16,12 @@ defmodule Tymeslot.Integrations.Video.PrivateIpOptOutTest do
   switch are pinned here: unset defers to calendar, set decides on its own.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :database
   @moduletag :security
-  @moduletag sync: :app_env
 
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
@@ -32,10 +31,10 @@ defmodule Tymeslot.Integrations.Video.PrivateIpOptOutTest do
   @public_url "https://meet.example.com/room-42"
 
   setup do
-    with_config(:tymeslot, :allow_private_ips_for_calendar, false)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
     # `nil` is the unset switch: `config/runtime.exs` leaves the key absent
     # unless the operator set the environment variable.
-    with_config(:tymeslot, :allow_private_ips_for_video, nil)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_video, nil)
     :ok
   end
 
@@ -45,39 +44,39 @@ defmodule Tymeslot.Integrations.Video.PrivateIpOptOutTest do
     end
 
     test "reflects the operator opt-in" do
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
 
       assert SsrfGuard.allow_private_for_video?()
     end
 
     test "unset, is still satisfied by the calendar switch, which shipped covering video" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 
       assert SsrfGuard.allow_private_for_video?()
     end
 
     test "set to false, overrules the calendar switch rather than being ignored" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
-      with_config(:tymeslot, :allow_private_ips_for_video, false)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, false)
 
       refute SsrfGuard.allow_private_for_video?()
     end
 
     test "set to false with calendar off, stays off" do
-      with_config(:tymeslot, :allow_private_ips_for_video, false)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, false)
 
       refute SsrfGuard.allow_private_for_video?()
     end
 
     test "set to true, holds however the calendar switch is set" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
 
       assert SsrfGuard.allow_private_for_video?()
     end
 
     test "does not work in reverse: relaxing video leaves calendar blocked" do
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
 
       refute SsrfGuard.allow_private_for_calendar?()
     end
@@ -96,7 +95,7 @@ defmodule Tymeslot.Integrations.Video.PrivateIpOptOutTest do
     end
 
     test "accepts a private address once the operator opts in" do
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
 
       assert custom_changeset(@private_url).valid?
     end
@@ -115,14 +114,14 @@ defmodule Tymeslot.Integrations.Video.PrivateIpOptOutTest do
     end
 
     test "accepts a private address once the operator opts in" do
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
 
       assert mirotalk_changeset("http://192.168.1.10:3000").valid?
     end
   end
 
   test "an opted-in operator can persist a meeting server on an internal network" do
-    with_config(:tymeslot, :allow_private_ips_for_video, true)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
 
     assert {:ok, integration} = Repo.insert(custom_changeset(@private_url))
     assert integration.custom_meeting_url == @private_url

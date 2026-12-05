@@ -6,13 +6,12 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
   whole, and the link resolved however it was addressed.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :scheduling
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox
@@ -365,7 +364,7 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
 
   describe "a paid series" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
         meeting_payments_enabled: true
       )

@@ -7,15 +7,13 @@ defmodule Tymeslot.Integrations.Calendar.InternalNameHttpsTest do
   https, as does every name while the opt-in is off.
   """
 
-  # Not async: the opt-in is application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integrations
   @moduletag :calendar
   @moduletag :security
-  @moduletag sync: :app_env
 
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Provider, as: CaldavProvider
   alias Tymeslot.Integrations.Calendar.CredentialFields
@@ -30,13 +28,13 @@ defmodule Tymeslot.Integrations.Calendar.InternalNameHttpsTest do
   ]
 
   setup do
-    with_config(:tymeslot, :allow_private_ips_for_calendar, false)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
     :ok
   end
 
   describe "the Nextcloud and CalDAV connect form" do
     test "accepts plain http to an internal name once private calendar addresses are allowed" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 
       for server <- @internal_servers do
         assert {server, :ok} == {server, CredentialFields.validate_calendar_url(server)}
@@ -44,7 +42,7 @@ defmodule Tymeslot.Integrations.Calendar.InternalNameHttpsTest do
     end
 
     test "still asks for https on a public name" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 
       assert {:error, message} =
                CredentialFields.validate_calendar_url("http://cloud.example.com/remote.php/dav")
@@ -65,7 +63,7 @@ defmodule Tymeslot.Integrations.Calendar.InternalNameHttpsTest do
   # dot before the rule could run. These go through the forms themselves.
   describe "the calendar connect forms" do
     test "accept a Docker service name over plain http once private calendar addresses are allowed" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 
       for server <- @internal_servers do
         assert {:ok, %{"url" => ^server}} =
@@ -109,7 +107,7 @@ defmodule Tymeslot.Integrations.Calendar.InternalNameHttpsTest do
     end
 
     test "still ask for https on a public name" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 
       assert {:error, %{url: message}} =
                InputValidation.validate_calendar_integration_form(
@@ -122,7 +120,7 @@ defmodule Tymeslot.Integrations.Calendar.InternalNameHttpsTest do
 
   describe "the CalDAV provider's configuration check" do
     test "accepts plain http to an internal name once private calendar addresses are allowed" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 
       for server <- @internal_servers do
         assert {server, :ok} == {server, CaldavProvider.validate_config(caldav(server))}
@@ -130,7 +128,7 @@ defmodule Tymeslot.Integrations.Calendar.InternalNameHttpsTest do
     end
 
     test "still asks for https on a public name" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 
       assert {:error, message} =
                CaldavProvider.validate_config(caldav("http://cloud.example.com/remote.php/dav"))

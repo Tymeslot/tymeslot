@@ -10,14 +10,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueSeriesTest do
   refused such writes must stay queued, visibly, and never reach the server.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Tymeslot.ConfigTestHelpers
 
   @moduletag :integrations
   @moduletag :calendar
   @moduletag :unit
-  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
@@ -64,7 +63,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueSeriesTest do
   end
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     integration =
       insert(:calendar_integration,

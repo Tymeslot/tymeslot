@@ -6,11 +6,10 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
   at the HTTP boundary. No database access or Oban worker state is involved.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
   @moduletag :unit
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers
@@ -33,7 +32,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
   }
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       http_client_module: Tymeslot.HTTPClientMock,
       dns_resolver_module: Tymeslot.DnsResolverMock,
       environment: :test
@@ -78,7 +77,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
 
   describe "post/3 - initial URL SSRF check" do
     test "blocks delivery to a private IPv4 address in production" do
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
 
       # HTTP client must never be called when the initial URL is blocked.
       expect(Tymeslot.HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts ->
@@ -90,7 +89,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
     end
 
     test "blocks delivery to loopback in production" do
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
 
       expect(Tymeslot.HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts ->
         {:ok, %Req.Response{status: 200, body: "unreachable"}}
@@ -101,7 +100,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
     end
 
     test "blocks delivery to link-local range in production" do
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
 
       expect(Tymeslot.HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts ->
         {:ok, %Req.Response{status: 200, body: "unreachable"}}
@@ -112,7 +111,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
     end
 
     test "blocks delivery to IPv6 ULA address in production" do
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
 
       expect(Tymeslot.HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts ->
         {:ok, %Req.Response{status: 200, body: "unreachable"}}
@@ -123,7 +122,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
     end
 
     test "allows private-range URLs in non-production environments" do
-      with_config(:tymeslot, environment: :test)
+      with_scoped_config(:tymeslot, environment: :test)
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
         {:ok, %Req.Response{status: 200, body: "OK"}}
@@ -372,7 +371,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
 
   describe "post/3 - protocol-relative Location header" do
     test "blocks a protocol-relative redirect to a private IP" do
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
 
       # Only one HTTP call — the redirect target fails SSRF re-check.
       expect(Tymeslot.HTTPClientMock, :post, 1, fn _url, _body, _headers, _opts ->
@@ -451,7 +450,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
 
   describe "post/3 - SSRF re-check on redirect hops" do
     test "blocks a redirect to loopback even when the initial URL is public" do
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
 
       # Exactly one HTTP call — the redirect target fails SSRF re-check.
       expect(Tymeslot.HTTPClientMock, :post, 1, fn _url, _body, _headers, _opts ->
@@ -468,7 +467,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
     end
 
     test "blocks a redirect to link-local range" do
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
 
       expect(Tymeslot.HTTPClientMock, :post, 1, fn _url, _body, _headers, _opts ->
         {:ok,
@@ -484,7 +483,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
     end
 
     test "refuses a hop that downgrades to plain http in production" do
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
 
       expect(Tymeslot.HTTPClientMock, :post, 1, fn _url, _body, _headers, _opts ->
         {:ok,
@@ -503,7 +502,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
       # The mirror of the test above, and the reason it can only be passing for
       # the scheme: 203.0.113.10 is TEST-NET-3, so nothing about the address
       # itself is what refuses the http hop.
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
 
       Tymeslot.HTTPClientMock
       |> expect(:post, 1, fn _url, _body, _headers, _opts ->

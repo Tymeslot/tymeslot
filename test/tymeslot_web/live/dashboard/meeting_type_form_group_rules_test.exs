@@ -9,11 +9,10 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGroupRulesTest do
   must not get past the server-side guard either.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.ConfigTestHelpers
@@ -21,6 +20,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGroupRulesTest do
   import Tymeslot.Factory
 
   alias Ecto.UUID
+  alias Tymeslot.AppEnv
   alias Tymeslot.MeetingTypes
 
   setup :setup_dashboard_user
@@ -288,9 +288,9 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGroupRulesTest do
     end
 
     setup do
-      assigns = Application.get_env(:tymeslot, :feature_assigns, [])
+      assigns = AppEnv.get_env(:tymeslot, :feature_assigns, [])
 
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: DenyGroupBookingsChecker,
         feature_assigns: Keyword.put(assigns, :group_bookings_allowed, false)
       )
@@ -358,11 +358,11 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGroupRulesTest do
     end
 
     test "Core's own default leaves the section unlocked", %{conn: conn, user: user} do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
         feature_assigns:
           Keyword.put(
-            Application.get_env(:tymeslot, :feature_assigns),
+            AppEnv.get_env(:tymeslot, :feature_assigns),
             :group_bookings_allowed,
             true
           )

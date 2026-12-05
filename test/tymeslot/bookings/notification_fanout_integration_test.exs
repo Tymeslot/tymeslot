@@ -32,12 +32,11 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
   module missed the event being dropped for every video booking.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :notifications
   @moduletag :integration
-  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 
@@ -74,7 +73,7 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
 
     stub(Tymeslot.EmailServiceMock, :send_appointment_confirmations, fn _details -> {:ok, %{}} end)
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       slack_notifications_allowed: true,
       telegram_notifications_allowed: true
