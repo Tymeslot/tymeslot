@@ -9,7 +9,7 @@ Code.require_file(
 )
 
 defmodule CredoChecks.NoNativeTitleTest do
-  use Credo.Test.Case, async: false
+  use Credo.Test.Case, async: true
 
   alias Credo.SourceFile
   alias CredoChecks.NoNativeTitle

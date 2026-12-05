@@ -9,7 +9,7 @@ Code.require_file(
 )
 
 defmodule CredoChecks.UseCoreModalTest do
-  use Credo.Test.Case, async: false
+  use Credo.Test.Case, async: true
 
   alias CredoChecks.UseCoreModal
 
