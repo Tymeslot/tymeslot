@@ -7,6 +7,7 @@ defmodule Tymeslot.Auth.AuthenticationTest do
   alias Tymeslot.Auth.{Authentication, UserSchema}
   alias Tymeslot.Repo
   alias Tymeslot.Security.{Password, RateLimiter}
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.EmailWorker
 
   import Tymeslot.Factory
@@ -26,7 +27,7 @@ defmodule Tymeslot.Auth.AuthenticationTest do
       password = "ValidPass123!"
       user = insert(:user, password_hash: Password.hash_password(password))
 
-      ref = :telemetry_test.attach_event_handlers(self(), [[:tymeslot, :auth, :login_completed]])
+      ref = TelemetryCapture.attach([[:tymeslot, :auth, :login_completed]])
 
       assert {:ok, _user, _msg} = Authentication.authenticate_user(user.email, password)
 

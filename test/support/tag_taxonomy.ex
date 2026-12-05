@@ -177,9 +177,10 @@ defmodule Tymeslot.Test.TagTaxonomy do
     :mox_global,
     # Collects every process's mail (Swoosh's `:shared_test_process`)
     :mailbox,
-    # Changes the Logger level or handlers, or asserts a log is absent
+    # Changes the Logger level or handlers, or asserts on logs captured from
+    # every process rather than with `LogCapture`'s `scope: :test`
     :logger,
-    # Attaches a node-wide `:telemetry` handler
+    # Attaches a node-wide `:telemetry` handler other than `TelemetryCapture`'s
     :telemetry,
     # Uses a named process, ETS table, cache or `:persistent_term` entry that
     # other tests use too, or code loaded node-wide
