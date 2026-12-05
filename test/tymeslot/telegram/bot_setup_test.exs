@@ -20,6 +20,7 @@ defmodule Tymeslot.Telegram.BotSetupTest do
   @moduletag :telegram
   @moduletag :integrations
   @moduletag :unit
+  @moduletag sync: :app_env
 
   import Mox
 

@@ -8,6 +8,7 @@ defmodule Tymeslot.Profiles.PublicLegalLinksTest do
   """
   @moduletag :profiles
   @moduletag :unit
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
 

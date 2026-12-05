@@ -1,6 +1,7 @@
 defmodule Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelperTest do
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
   alias Tymeslot.Integrations.Shared.OAuth.State

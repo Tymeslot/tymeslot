@@ -14,6 +14,7 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
   use ExUnit.Case, async: false
 
   @moduletag :security
+  @moduletag sync: :logger
 
   import ExUnit.CaptureLog
 

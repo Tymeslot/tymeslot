@@ -9,6 +9,7 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
 
   @moduletag :emails
   @moduletag :bookings
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]

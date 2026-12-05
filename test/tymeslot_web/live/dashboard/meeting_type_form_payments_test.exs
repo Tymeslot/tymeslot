@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormPaymentsTest do
   @moduletag :meeting_types
   @moduletag :payments
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.DashboardTestHelpers

@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ReadPageSizeTest do
   use ExUnit.Case, async: false
 
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.Shared.ReadPageSize
 

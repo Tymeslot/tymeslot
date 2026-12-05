@@ -5,6 +5,7 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFieldsTest do
 
   @moduletag :security
   @moduletag :components
+  @moduletag sync: :app_env
 
   import Phoenix.Component
   import Phoenix.LiveViewTest

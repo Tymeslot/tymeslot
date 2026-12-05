@@ -23,6 +23,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
 
   use TymeslotWeb.LiveCase, async: false
   @moduletag :utils
+  @moduletag sync: [:system_env, :app_env]
 
   import Mox
   import Tymeslot.Factory

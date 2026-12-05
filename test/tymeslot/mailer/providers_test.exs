@@ -3,6 +3,7 @@ defmodule Tymeslot.Mailer.ProvidersTest do
   # variables, which cannot be manipulated safely from concurrent tests.
   use ExUnit.Case, async: false
   @moduletag :mailer
+  @moduletag sync: :system_env
 
   alias Tymeslot.Mailer.Providers
 

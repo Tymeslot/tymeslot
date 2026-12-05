@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.ThemeShellTest do
 
   @moduletag :themes
   @moduletag :components
+  @moduletag sync: :app_env
 
   import Phoenix.Component, only: [sigil_H: 2]
   import Phoenix.LiveViewTest, only: [render_component: 2]

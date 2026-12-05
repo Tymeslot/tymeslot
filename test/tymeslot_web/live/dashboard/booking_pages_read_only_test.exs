@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.BookingPagesReadOnlyTest do
 
   @moduletag :dashboard
   @moduletag :themes
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers

@@ -3,6 +3,7 @@ defmodule Tymeslot.Infrastructure.AdminAlertsTest do
 
   @moduletag :infrastructure
   @moduletag :unit
+  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.ConfigTestHelpers

@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SnippetLabelTest do
 
   @moduletag :unit
   @moduletag :i18n
+  @moduletag sync: :app_env
 
   alias Tymeslot.Profiles.ProfileSchema
   alias TymeslotWeb.Live.Dashboard.EmbedSettings.SnippetLabel

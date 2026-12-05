@@ -2,6 +2,7 @@ defmodule Tymeslot.Telegram.TestMessagePlanTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :telegram
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

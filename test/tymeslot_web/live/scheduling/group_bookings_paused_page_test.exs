@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupBookingsPausedPageTest do
   @moduletag :scheduling
   @moduletag :bookings
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AvailabilityTestHelpers, only: [open_schedule_for: 1]

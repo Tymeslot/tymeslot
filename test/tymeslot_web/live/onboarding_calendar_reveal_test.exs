@@ -12,6 +12,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarRevealTest do
 
   @moduletag :onboarding
   @moduletag :live
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Mox

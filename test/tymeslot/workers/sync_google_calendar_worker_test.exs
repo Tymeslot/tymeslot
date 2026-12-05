@@ -3,6 +3,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerTest do
 
   @moduletag :workers
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox

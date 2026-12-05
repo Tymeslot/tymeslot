@@ -43,6 +43,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramCompositionTest do
   @moduletag :automation
   @moduletag :telegram
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest

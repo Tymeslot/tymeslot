@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.VideoOAuthControllerZoomTest do
   use TymeslotWeb.ConnCase, async: false
   @moduletag :integrations
+  @moduletag sync: [:meck, :app_env]
 
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
   import Tymeslot.OAuthFlowHelpers

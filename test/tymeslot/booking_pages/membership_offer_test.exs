@@ -10,6 +10,7 @@ defmodule Tymeslot.BookingPages.MembershipOfferTest do
 
   @moduletag :profiles
   @moduletag :meeting_types
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory

@@ -13,6 +13,7 @@ defmodule Tymeslot.BookingSeries.ApprovedSessionsTest do
   @moduletag :bookings
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.BookingSeriesTestHelpers

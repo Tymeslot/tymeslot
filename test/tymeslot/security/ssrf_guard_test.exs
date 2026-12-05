@@ -10,6 +10,7 @@ defmodule Tymeslot.Security.SsrfGuardTest do
 
   @moduletag :security
   @moduletag :unit
+  @moduletag sync: :app_env
 
   alias Tymeslot.Security.SsrfGuard
 

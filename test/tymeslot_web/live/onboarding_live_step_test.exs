@@ -10,6 +10,7 @@ defmodule TymeslotWeb.OnboardingLiveStepTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :onboarding
+  @moduletag sync: :sandbox
 
   import Mox
   import Tymeslot.AuthTestHelpers

@@ -8,6 +8,7 @@ defmodule Tymeslot.MeetingTypes.SeriesContextTest do
 
   @moduletag :meeting_types
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

@@ -16,6 +16,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerHealthTest do
   @moduletag :workers
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 

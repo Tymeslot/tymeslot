@@ -17,6 +17,7 @@ defmodule TymeslotWeb.VideoOAuthCallbackPersistenceTest do
   @moduletag :integration
   @moduletag :integrations
   @moduletag :video
+  @moduletag sync: [:meck, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox

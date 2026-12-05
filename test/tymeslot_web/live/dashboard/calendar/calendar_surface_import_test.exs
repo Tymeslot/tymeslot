@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceImportTest do
   @moduletag :calendar
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :mox_global
 
   import Mox
   import Phoenix.LiveView, only: [send_update: 3]

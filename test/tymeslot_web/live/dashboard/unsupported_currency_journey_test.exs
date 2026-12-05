@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.UnsupportedCurrencyJourneyTest do
   @moduletag :payments
   @moduletag :meeting_types
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.ConfigTestHelpers

@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatConfirmationTest do
   @moduletag :integration
   @moduletag :bookings
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Factory

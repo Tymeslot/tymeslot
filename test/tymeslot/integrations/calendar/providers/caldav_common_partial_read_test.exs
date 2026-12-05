@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommonPartialReadTest d
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :mox_global
 
   alias Tymeslot.Infrastructure.ResponseTooLargeError
   alias Tymeslot.Integrations.Calendar.Providers.CaldavCommon

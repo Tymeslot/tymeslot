@@ -20,6 +20,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
   @moduletag :bookings
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingsTest do
   @moduletag :calendar
   @moduletag :bookings
   @moduletag :live
+  @moduletag sync: :logger
 
   import Mox
 

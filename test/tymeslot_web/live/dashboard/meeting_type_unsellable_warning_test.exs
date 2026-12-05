@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeUnsellableWarningTest do
   @moduletag :meeting_types
   @moduletag :payments
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers

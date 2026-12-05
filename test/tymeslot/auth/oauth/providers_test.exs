@@ -2,6 +2,7 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
   use ExUnit.Case, async: false
 
   @moduletag :auth
+  @moduletag sync: :app_env
 
   alias Tymeslot.Auth.OAuth.Providers
 

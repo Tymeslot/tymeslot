@@ -2,6 +2,7 @@ defmodule Tymeslot.PaymentsTest do
   use Tymeslot.DataCase, async: false
   @moduletag :utils
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox, only: [verify_on_exit!: 1]

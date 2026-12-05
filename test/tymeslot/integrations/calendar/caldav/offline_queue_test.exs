@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
 
   @moduletag :integrations
   @moduletag :unit
+  @moduletag sync: :app_env
 
   alias Ecto.Adapters.SQL
   alias Plug.Conn

@@ -8,6 +8,7 @@ defmodule Tymeslot.Workers.WebhookWorkerRetryTest do
 
   @moduletag :workers
   @moduletag :webhooks
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox

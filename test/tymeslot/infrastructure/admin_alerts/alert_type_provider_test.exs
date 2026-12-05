@@ -5,6 +5,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypeProviderTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

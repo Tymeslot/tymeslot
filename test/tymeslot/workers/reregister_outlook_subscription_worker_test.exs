@@ -4,6 +4,7 @@ defmodule Tymeslot.Workers.ReregisterOutlookSubscriptionWorkerTest do
 
   @moduletag :workers
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.WorkerTestHelpers

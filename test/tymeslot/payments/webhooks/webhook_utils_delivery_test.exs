@@ -13,6 +13,7 @@ defmodule Tymeslot.Payments.Webhooks.WebhookUtilsDeliveryTest do
   import Tymeslot.ConfigTestHelpers
 
   @moduletag :payments
+  @moduletag sync: [:mailbox, :app_env]
 
   alias Swoosh.Email
   alias Tymeslot.Payments.Webhooks.WebhookUtils

@@ -14,6 +14,7 @@ defmodule Tymeslot.CalendarGrid.SeriesTransferOutlookTest do
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
 

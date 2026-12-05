@@ -210,6 +210,7 @@
           {CredoChecks.PreloadOrderThroughAssociation, [priority: :normal]},
           {CredoChecks.ObanQueueDeclared, [priority: :high]},
           {CredoChecks.TestGlobalStateRequiresSync, [priority: :high]},
+          {CredoChecks.TestSyncReasonRequired, [priority: :high]},
           {CredoChecks.MoxExpectRequiresVerify, [priority: :low]},
 
           #

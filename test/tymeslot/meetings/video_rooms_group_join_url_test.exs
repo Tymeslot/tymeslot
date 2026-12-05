@@ -12,6 +12,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGroupJoinUrlTest do
 
   @moduletag :meetings
   @moduletag :video
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Mox

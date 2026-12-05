@@ -1,6 +1,7 @@
 defmodule Tymeslot.Emails.EmailServiceAdminAlertTest do
   use Tymeslot.DataCase, async: false
   @moduletag :emails
+  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.Test.DirectEmailSends
 

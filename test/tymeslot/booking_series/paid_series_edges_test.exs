@@ -13,6 +13,7 @@ defmodule Tymeslot.BookingSeries.PaidSeriesEdgesTest do
   @moduletag :payments
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox

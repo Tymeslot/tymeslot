@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.Hooks.DashboardHooksTest do
   use ExUnit.Case, async: false
   @moduletag :utils
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
 

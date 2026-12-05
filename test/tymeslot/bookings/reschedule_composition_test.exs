@@ -16,6 +16,7 @@ defmodule Tymeslot.Bookings.RescheduleCompositionTest do
 
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

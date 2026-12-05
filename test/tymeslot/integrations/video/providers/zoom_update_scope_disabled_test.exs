@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomUpdateScopeDisabledTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Mox

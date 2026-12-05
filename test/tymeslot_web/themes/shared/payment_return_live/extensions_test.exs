@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ExtensionsTest do
 
   @moduletag :payments
   @moduletag :themes
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory

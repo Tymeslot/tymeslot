@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
 
   @moduletag :integration
   @moduletag :auth
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.Factory

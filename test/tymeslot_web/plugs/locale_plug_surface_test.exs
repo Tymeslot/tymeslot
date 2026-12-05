@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Plugs.LocalePlugSurfaceTest do
   use TymeslotWeb.ConnCase, async: false
   @moduletag :utils
   @moduletag :plugs
+  @moduletag sync: :app_env
 
   alias TymeslotWeb.Plugs.LocalePlug
 

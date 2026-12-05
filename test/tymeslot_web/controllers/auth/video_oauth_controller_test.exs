@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.VideoOAuthControllerTest do
   use TymeslotWeb.ConnCase, async: false
   @moduletag :utils
+  @moduletag sync: [:meck, :app_env]
 
   alias Phoenix.Flash
   alias Tymeslot.Dashboard.DashboardContext

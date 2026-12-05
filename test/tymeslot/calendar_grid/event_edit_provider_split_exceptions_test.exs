@@ -16,6 +16,7 @@ defmodule Tymeslot.CalendarGrid.EventEditProviderSplitExceptionsTest do
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Mox

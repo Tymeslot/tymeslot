@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidTypeUnsellablePageTest do
   @moduletag :scheduling
   @moduletag :payments
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AvailabilityTestHelpers, only: [open_schedule_for: 1]

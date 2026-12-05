@@ -3,6 +3,7 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerTest do
 
   @moduletag :workers
   @moduletag :calendar
+  @moduletag sync: [:logger, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
   import ExUnit.CaptureLog

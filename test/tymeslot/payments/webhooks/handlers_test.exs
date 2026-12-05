@@ -3,6 +3,7 @@ defmodule Tymeslot.Payments.Webhooks.HandlersTest do
   # not only by the webhook handlers under test here.
   use Tymeslot.DataCase, async: false
   @moduletag :payments
+  @moduletag sync: :app_env
 
   alias Tymeslot.Payments.Webhooks.{
     CheckoutSessionExpiredHandler,

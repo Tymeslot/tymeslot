@@ -11,6 +11,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :emails
+  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.ConfigTestHelpers

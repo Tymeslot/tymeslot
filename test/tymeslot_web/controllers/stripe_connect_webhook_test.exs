@@ -3,6 +3,7 @@ defmodule TymeslotWeb.StripeConnectWebhookTest do
 
   @moduletag :payments
   @moduletag :controllers
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
 

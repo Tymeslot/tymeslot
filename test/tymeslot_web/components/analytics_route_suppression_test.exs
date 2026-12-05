@@ -14,6 +14,7 @@ defmodule TymeslotWeb.AnalyticsRouteSuppressionTest do
 
   @moduletag :components
   @moduletag :analytics
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]

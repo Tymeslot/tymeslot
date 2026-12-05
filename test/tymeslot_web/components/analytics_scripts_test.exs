@@ -8,6 +8,7 @@ defmodule TymeslotWeb.AnalyticsScriptsTest do
 
   @moduletag :components
   @moduletag :analytics
+  @moduletag sync: :app_env
 
   setup do
     original = Application.get_env(:tymeslot, :analytics_providers)

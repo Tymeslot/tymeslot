@@ -2,6 +2,7 @@ defmodule TymeslotWeb.Integration.LayoutExtensionTest do
   use TymeslotWeb.ConnCase, async: false
 
   @moduletag :utils
+  @moduletag sync: :app_env
 
   import Tymeslot.TestFixtures
   import Tymeslot.Factory

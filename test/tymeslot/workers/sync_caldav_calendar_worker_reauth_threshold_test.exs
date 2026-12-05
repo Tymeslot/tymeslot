@@ -12,6 +12,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthThresholdTest do
   @moduletag :workers
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: [:mox_global, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 

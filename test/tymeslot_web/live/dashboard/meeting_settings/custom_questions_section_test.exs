@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.CustomQuestionsSectionTest do
   @moduletag :custom_fields
   @moduletag :live
   @moduletag :meeting_types
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers

@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsDeleteOccurrenceTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Mox
 

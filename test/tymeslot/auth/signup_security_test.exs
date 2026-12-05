@@ -9,6 +9,7 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
   @moduletag :auth
   @moduletag :security
   @moduletag :unit
+  @moduletag sync: [:logger, :system_env, :app_env]
 
   alias Tymeslot.Auth.SignupSecurity
   alias Tymeslot.HTTPClientMock

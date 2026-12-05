@@ -12,6 +12,7 @@ defmodule Tymeslot.Bookings.AttendeeTextsEmailsTest do
   @moduletag :bookings
   @moduletag :i18n
   @moduletag :integration
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 

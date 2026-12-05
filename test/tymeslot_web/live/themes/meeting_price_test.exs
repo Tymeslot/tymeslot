@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Live.Themes.MeetingPriceTest do
   @moduletag :payments
   @moduletag :themes
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

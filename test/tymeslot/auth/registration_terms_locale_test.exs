@@ -3,6 +3,7 @@ defmodule Tymeslot.Auth.RegistrationTermsLocaleTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :auth
+  @moduletag sync: :app_env
 
   alias Tymeslot.Auth.Registration
   alias TymeslotWeb.Helpers.ClientIP

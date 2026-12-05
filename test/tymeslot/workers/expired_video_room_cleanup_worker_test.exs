@@ -11,6 +11,7 @@ defmodule Tymeslot.Workers.ExpiredVideoRoomCleanupWorkerTest do
 
   @moduletag :workers
   @moduletag :video
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Video.PrivateIpOptOutTest do
 
   @moduletag :database
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
   import Tymeslot.Factory

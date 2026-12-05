@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceRaceTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: [:mox_global, :telemetry, :sandbox]
 
   import Ecto.Query, only: [from: 2]
   import Mox

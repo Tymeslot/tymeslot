@@ -17,6 +17,7 @@ defmodule Tymeslot.Bookings.RescheduleRemindersTest do
 
   @moduletag :bookings
   @moduletag :meetings
+  @moduletag sync: :app_env
 
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Emails.EmailScheduler

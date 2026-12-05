@@ -6,6 +6,7 @@ defmodule TymeslotWeb.HealthcheckControllerTest do
 
   @moduletag :infrastructure
   @moduletag :controllers
+  @moduletag sync: :meck
 
   import ExUnit.CaptureLog
 

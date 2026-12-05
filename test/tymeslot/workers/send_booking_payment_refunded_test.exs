@@ -4,6 +4,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefundedTest do
 
   @moduletag :emails
   @moduletag :payments
+  @moduletag sync: [:mailbox, :app_env]
 
   import Swoosh.TestAssertions
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]

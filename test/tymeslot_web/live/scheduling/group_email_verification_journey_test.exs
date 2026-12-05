@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
 
   @moduletag :integration
   @moduletag :bookings
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]

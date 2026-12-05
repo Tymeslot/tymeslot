@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Stripe.ClientTest do
   alias Tymeslot.Test.LogCapture
 
   @moduletag :payments
+  @moduletag sync: [:logger, :telemetry, :app_env]
 
   @refund_body ~s({"id":"re_1","charge":{"amount_refunded":500}})
 

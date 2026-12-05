@@ -4,6 +4,7 @@ defmodule TymeslotWeb.AdminLiveDeleteUserTest do
 
   @moduletag :live
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers

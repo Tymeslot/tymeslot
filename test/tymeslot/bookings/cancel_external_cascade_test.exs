@@ -15,6 +15,7 @@ defmodule Tymeslot.Bookings.CancelExternalCascadeTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory

@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Live.Scheduling.StripeConnectOnboardingJourneyTest do
 
   @moduletag :integration
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [where: 2]
   import Mox

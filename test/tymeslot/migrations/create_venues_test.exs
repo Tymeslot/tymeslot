@@ -17,6 +17,7 @@ defmodule Tymeslot.Migrations.CreateVenuesTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :meeting_types
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.Repo

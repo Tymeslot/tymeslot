@@ -5,6 +5,7 @@ defmodule TymeslotWeb.Plugs.ThemeProtectionPlugTest do
 
   @moduletag :plugs
   @moduletag :themes
+  @moduletag sync: :app_env
 
   alias TymeslotWeb.Plugs.ThemeProtectionPlug
 

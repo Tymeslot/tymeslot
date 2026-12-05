@@ -21,6 +21,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :bookings
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 

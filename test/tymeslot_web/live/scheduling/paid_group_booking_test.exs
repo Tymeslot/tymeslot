@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
   @moduletag :payments
   @moduletag :scheduling
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Mox

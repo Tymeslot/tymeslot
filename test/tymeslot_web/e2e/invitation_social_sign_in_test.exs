@@ -14,6 +14,7 @@ defmodule TymeslotWeb.E2E.InvitationSocialSignInTest do
 
   @moduletag :e2e
   @moduletag :auth
+  @moduletag sync: :browser
 
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
   import Tymeslot.Test.OAuthProviderStub, only: [setup_providers: 1]

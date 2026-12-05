@@ -7,6 +7,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarPubSubTest do
 
   @moduletag :scheduling
   @moduletag :live
+  @moduletag sync: :global_state
 
   import Mox
   import Tymeslot.Factory

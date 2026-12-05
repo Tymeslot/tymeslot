@@ -4,6 +4,7 @@ defmodule TymeslotWeb.NotFoundTest do
 
   @moduletag :plugs
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import Tymeslot.AuthTestHelpers
   import Tymeslot.Factory

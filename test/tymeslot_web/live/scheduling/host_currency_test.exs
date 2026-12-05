@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Live.Scheduling.HostCurrencyTest do
 
   @moduletag :scheduling
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Factory

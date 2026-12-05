@@ -1,14 +1,14 @@
 defmodule Tymeslot.AppEnvTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.AppEnv
 
-  # A key no other test reads; its node-wide value is set once here and never
-  # changed, so reading it from concurrent tests is safe.
+  # A key no other test reads, set node-wide for this module.
   @key :app_env_test_value
   @unset_key :app_env_test_never_set
 

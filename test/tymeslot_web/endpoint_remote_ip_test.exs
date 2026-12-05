@@ -6,6 +6,7 @@ defmodule TymeslotWeb.EndpointRemoteIpTest do
 
   @moduletag :security
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

@@ -31,6 +31,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCrudJourneyTest do
   @moduletag :automation
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers

@@ -13,6 +13,7 @@ defmodule Tymeslot.Auth.SignupRateLimitTest do
   @moduletag :auth
   @moduletag :security
   @moduletag :unit
+  @moduletag sync: :logger
 
   alias Tymeslot.Auth.{Registration, SignupSecurity, UserSchema}
   alias Tymeslot.Repo

@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
   @moduletag :telegram
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest

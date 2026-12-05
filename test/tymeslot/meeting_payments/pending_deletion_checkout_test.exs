@@ -11,6 +11,7 @@ defmodule Tymeslot.MeetingPayments.PendingDeletionCheckoutTest do
   @moduletag :payments
   @moduletag :auth
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.ConfigTestHelpers

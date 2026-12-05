@@ -2,6 +2,7 @@ defmodule Tymeslot.Notifications.EventsTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :notifications
+  @moduletag sync: [:telemetry, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 

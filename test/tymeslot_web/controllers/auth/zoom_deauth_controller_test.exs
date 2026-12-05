@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.ZoomDeauthControllerTest do
   use TymeslotWeb.ConnCase, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
 

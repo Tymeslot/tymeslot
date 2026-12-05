@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Plugs.StripeWebhookPlugTest do
 
   @moduletag :plugs
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

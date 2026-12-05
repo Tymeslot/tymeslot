@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsLedgerTest do
 
   @moduletag :database
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers

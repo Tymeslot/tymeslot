@@ -11,6 +11,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthTest do
   @moduletag :calendar
   @moduletag :security
   @moduletag :integrations
+  @moduletag sync: [:mox_global, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 

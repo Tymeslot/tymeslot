@@ -13,6 +13,7 @@ defmodule Tymeslot.ReleaseSettleStuckRefundTest do
   @moduletag :payments
   @moduletag :integration
   @moduletag :capture_log
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureIO
   import Tymeslot.AdminAlertsCaptureHelpers

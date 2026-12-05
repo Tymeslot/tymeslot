@@ -3,6 +3,7 @@ defmodule TymeslotWeb.SlackOAuthControllerTest do
 
   @moduletag :slack
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]

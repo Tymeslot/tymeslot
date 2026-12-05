@@ -9,6 +9,7 @@ defmodule TymeslotWeb.AuthLiveSignupAltchaTest do
 
   @moduletag :auth
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
 

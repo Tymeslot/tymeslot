@@ -35,6 +35,7 @@ defmodule TymeslotWeb.Live.Scheduling.LocationChoiceFlowTest do
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.BookingTestHelpers

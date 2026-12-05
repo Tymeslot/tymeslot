@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.StuckChangesTest do
 
   @moduletag :live
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers

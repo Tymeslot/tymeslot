@@ -9,6 +9,7 @@ defmodule Tymeslot.Emails.AttendeeLocaleFallbackTest do
 
   @moduletag :emails
   @moduletag :i18n
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.EmailTestHelpers

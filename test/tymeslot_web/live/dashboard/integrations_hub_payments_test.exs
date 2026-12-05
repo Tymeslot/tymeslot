@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
   use TymeslotWeb.LiveCase, async: false
 
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory

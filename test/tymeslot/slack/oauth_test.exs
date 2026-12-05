@@ -3,6 +3,7 @@ defmodule Tymeslot.Slack.OAuthTest do
 
   @moduletag :slack
   @moduletag :unit
+  @moduletag sync: :app_env
 
   import Mox
 

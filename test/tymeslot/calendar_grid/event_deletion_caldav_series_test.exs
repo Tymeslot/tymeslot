@@ -14,6 +14,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletionCalDAVSeriesTest do
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [select: 3, where: 3]
   import Mox

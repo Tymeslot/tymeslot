@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.InternalNameServerConnectTest do
   @moduletag :calendar
   @moduletag :video
   @moduletag :live
+  @moduletag sync: [:mox_global, :app_env]
 
   import Mox
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]

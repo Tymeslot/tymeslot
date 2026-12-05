@@ -7,6 +7,7 @@ defmodule Tymeslot.Integrations.StripeTest do
   alias Tymeslot.Integrations.Stripe
 
   @moduletag :payments
+  @moduletag sync: :app_env
 
   defp set_key(key), do: with_config(:tymeslot, :stripe_secret_key, key)
 

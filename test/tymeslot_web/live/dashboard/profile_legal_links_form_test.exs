@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.ProfileLegalLinksFormTest do
 
   @moduletag :profiles
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]

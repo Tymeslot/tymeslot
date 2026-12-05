@@ -3,6 +3,7 @@ defmodule Tymeslot.AnalyticsTest do
 
   @moduletag :analytics
   @moduletag :database
+  @moduletag sync: [:telemetry, :app_env, :global_state]
 
   import Tymeslot.ConfigTestHelpers
 

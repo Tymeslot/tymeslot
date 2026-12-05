@@ -17,6 +17,7 @@ defmodule Tymeslot.Bookings.SeatReleaseTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
+  @moduletag sync: [:meck, :app_env]
 
   import Mox
   import Tymeslot.AdminAlertsCaptureHelpers

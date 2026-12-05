@@ -6,6 +6,7 @@ defmodule Tymeslot.MeetingPayments.ApplicationFeeTest do
 
   @moduletag :payments
   @moduletag :unit
+  @moduletag sync: :app_env
 
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.ApplicationFee

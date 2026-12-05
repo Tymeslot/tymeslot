@@ -16,6 +16,7 @@ defmodule Tymeslot.Auth.PasswordFlowPolicyTest do
 
   @moduletag :auth
   @moduletag :integration
+  @moduletag sync: :app_env
 
   alias Tymeslot.Auth
   alias Tymeslot.Auth.UserSchema

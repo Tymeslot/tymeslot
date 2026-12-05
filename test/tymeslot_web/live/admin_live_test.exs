@@ -3,6 +3,7 @@ defmodule TymeslotWeb.AdminLiveTest do
 
   @moduletag :live
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory

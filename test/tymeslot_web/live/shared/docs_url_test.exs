@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.Live.Shared.DocsUrlTest do
   use ExUnit.Case, async: false
   @moduletag :docs
+  @moduletag sync: :app_env
 
   alias TymeslotWeb.Live.Shared.DocsUrl
 

@@ -7,6 +7,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.TokenRefreshTest do
   # global `:logger` handler.
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import Mox

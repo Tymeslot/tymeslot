@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FamilyUrlValidationTest do
   @moduletag :calendar
   @moduletag :integrations
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
 

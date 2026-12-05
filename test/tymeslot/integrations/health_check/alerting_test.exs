@@ -6,6 +6,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
   @moduletag :integrations
   @moduletag :calendar
   @moduletag :workers
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AdminAlertsCaptureHelpers

@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest do
   @moduletag :telegram
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers

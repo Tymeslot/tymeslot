@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
   @moduletag :scheduling
   @moduletag :payments
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [where: 2]
   import Mox

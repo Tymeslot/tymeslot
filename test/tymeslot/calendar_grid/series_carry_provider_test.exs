@@ -17,6 +17,7 @@ defmodule Tymeslot.CalendarGrid.SeriesCarryProviderTest do
   @moduletag :calendar
   @moduletag :video
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
 

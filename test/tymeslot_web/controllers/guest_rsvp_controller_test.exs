@@ -3,6 +3,7 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
   use TymeslotWeb.ConnCase, async: false
   @moduletag :meetings
   @moduletag :controllers
+  @moduletag sync: :app_env
 
   alias Tymeslot.Factory
   alias Tymeslot.Meetings.GuestQueries

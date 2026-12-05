@@ -14,6 +14,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
   @moduletag :automation
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox

@@ -21,6 +21,7 @@ defmodule Tymeslot.Bookings.BestEffortFanOutTest do
   @moduletag :bookings
   @moduletag :notifications
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers

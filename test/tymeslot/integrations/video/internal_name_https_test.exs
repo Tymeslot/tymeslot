@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Video.InternalNameHttpsTest do
   @moduletag :integrations
   @moduletag :video
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
 

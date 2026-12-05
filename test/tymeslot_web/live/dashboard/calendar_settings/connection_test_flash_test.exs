@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionTestFlashTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :calendar
+  @moduletag sync: :mox_global
 
   import Mox
   import Tymeslot.Factory

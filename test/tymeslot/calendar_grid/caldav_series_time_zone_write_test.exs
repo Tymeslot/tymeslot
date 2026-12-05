@@ -15,6 +15,7 @@ defmodule Tymeslot.CalendarGrid.CalDAVSeriesTimeZoneWriteTest do
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
 

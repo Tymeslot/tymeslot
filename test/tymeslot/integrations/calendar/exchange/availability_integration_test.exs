@@ -22,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityIntegrationTest do
   @moduletag :integration
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   alias Ecto.Changeset
   alias Tymeslot.Availability.Offer

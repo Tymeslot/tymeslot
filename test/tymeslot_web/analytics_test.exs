@@ -8,6 +8,7 @@ defmodule TymeslotWeb.AnalyticsTest do
   """
   use ExUnit.Case, async: false
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Analytics

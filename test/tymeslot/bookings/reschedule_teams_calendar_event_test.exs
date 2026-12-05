@@ -22,6 +22,7 @@ defmodule Tymeslot.Bookings.RescheduleTeamsCalendarEventTest do
   @moduletag :calendar
   @moduletag :video
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

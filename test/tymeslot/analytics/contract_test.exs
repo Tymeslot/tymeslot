@@ -3,6 +3,7 @@ defmodule Tymeslot.Analytics.ContractTest do
   # and it is consulted wherever an analytics event is validated.
   use ExUnit.Case, async: false
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
 

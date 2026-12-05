@@ -10,6 +10,7 @@ defmodule Tymeslot.Payments.Webhooks.PaymentEventHandOffTest do
 
   @moduletag :payments
   @moduletag :webhooks
+  @moduletag sync: :app_env
 
   alias Tymeslot.Payments.PubSub
 

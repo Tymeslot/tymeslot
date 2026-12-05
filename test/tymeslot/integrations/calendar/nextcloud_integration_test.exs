@@ -38,6 +38,7 @@ defmodule Tymeslot.Integrations.Calendar.NextcloudIntegrationTest do
   @moduletag skip: SuiteConfig.unless_included(:calendar_integration)
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   @username "alice"
   @password "alicepassword123"

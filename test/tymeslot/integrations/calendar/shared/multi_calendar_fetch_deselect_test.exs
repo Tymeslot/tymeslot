@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetchDeselectTest d
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: :logger
 
   import Mox
   import Tymeslot.Factory

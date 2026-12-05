@@ -14,6 +14,7 @@ defmodule Tymeslot.CalendarGrid.WriteGuardianTest do
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: [:logger, :global_state]
 
   alias Tymeslot.CalendarGrid.WriteGuardian
   alias Tymeslot.CalendarGrid.WriteQueue

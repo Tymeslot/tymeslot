@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper

@@ -13,6 +13,7 @@ defmodule TymeslotWeb.OnboardingLive.MeetingStepTest do
 
   @moduletag :onboarding
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest

@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProviderSsrfTest do
 
   @moduletag :integrations
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
 

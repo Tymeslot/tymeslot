@@ -22,6 +22,7 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBookingTest do
 
   @moduletag :bookings
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Factory

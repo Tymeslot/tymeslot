@@ -32,6 +32,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsCrossTenantTest do
 
   @moduletag :payments
   @moduletag :cross_tenant
+  @moduletag sync: :app_env
 
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema

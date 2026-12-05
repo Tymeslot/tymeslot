@@ -17,6 +17,7 @@ defmodule Tymeslot.Workers.IntegrationAutoPauseWorkerIntegrationTest do
   @moduletag :integrations
   @moduletag :workers
   @moduletag :integration
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 

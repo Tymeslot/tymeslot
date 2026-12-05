@@ -11,6 +11,7 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]

@@ -5,6 +5,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
 
   @moduletag :integrations
   @moduletag :unit
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
 

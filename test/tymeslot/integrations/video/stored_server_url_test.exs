@@ -8,6 +8,7 @@ defmodule Tymeslot.Integrations.Video.StoredServerUrlTest do
   # Not async: the private-address switch is application config.
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]

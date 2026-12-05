@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.AuthLiveTest do
   use TymeslotWeb.LiveCase, async: false
   @moduletag :auth
+  @moduletag sync: :app_env
 
   alias Phoenix.Flash
   alias Tymeslot.Auth

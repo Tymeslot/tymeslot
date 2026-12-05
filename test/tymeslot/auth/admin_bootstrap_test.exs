@@ -3,6 +3,7 @@ defmodule Tymeslot.Auth.AdminBootstrapTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :auth
+  @moduletag sync: [:app_env, :global_state]
 
   import Tymeslot.AppSettingsEnvHelpers, only: [pin_setting: 2, restore_app_settings_env: 1]
   import Tymeslot.Test.AdminBootstrapHelpers, only: [reopen_admin_bootstrap: 1]

@@ -6,6 +6,7 @@ defmodule Tymeslot.Bookings.CreateUtmTest do
 
   use Tymeslot.DataCase, async: false
   @moduletag :bookings
+  @moduletag sync: :app_env
 
   alias __MODULE__.MockCalendar
   alias Tymeslot.Bookings.Create

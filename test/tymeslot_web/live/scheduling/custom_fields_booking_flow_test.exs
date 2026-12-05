@@ -34,6 +34,7 @@ defmodule TymeslotWeb.Live.Scheduling.CustomFieldsBookingFlowTest do
   @moduletag :scheduling
   @moduletag :live
   @moduletag :custom_fields
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Factory

@@ -18,6 +18,7 @@ defmodule Tymeslot.Migrations.ConvertLocationVideoIntegrationToListTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :meeting_types
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

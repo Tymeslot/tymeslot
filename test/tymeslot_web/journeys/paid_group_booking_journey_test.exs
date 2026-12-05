@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Journeys.PaidGroupBookingJourneyTest do
   @moduletag :payments
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query, only: [from: 2, where: 3]
   import Mox

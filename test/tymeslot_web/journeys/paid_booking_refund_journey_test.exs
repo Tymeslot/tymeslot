@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
 
   @moduletag :integration
   @moduletag :payments
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]

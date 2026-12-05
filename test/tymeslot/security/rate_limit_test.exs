@@ -8,6 +8,7 @@ defmodule Tymeslot.Security.RateLimitTest do
   alias Tymeslot.Security.RateLimit
 
   @moduletag :security
+  @moduletag sync: :global_state
 
   @second 1_000_000
 

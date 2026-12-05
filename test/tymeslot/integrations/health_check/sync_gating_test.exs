@@ -2,6 +2,7 @@ defmodule Tymeslot.Integrations.HealthCheck.SyncGatingTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
 

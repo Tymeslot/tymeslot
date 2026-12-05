@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
   @moduletag :database
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers

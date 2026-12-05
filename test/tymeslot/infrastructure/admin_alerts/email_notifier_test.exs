@@ -4,6 +4,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
 
   @moduletag :infrastructure
   @moduletag :unit
+  @moduletag sync: [:system_env, :app_env]
 
   import Tymeslot.ConfigTestHelpers
 

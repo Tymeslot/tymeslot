@@ -24,6 +24,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
 
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers

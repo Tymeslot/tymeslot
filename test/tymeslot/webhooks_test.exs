@@ -3,6 +3,7 @@ defmodule Tymeslot.WebhooksTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

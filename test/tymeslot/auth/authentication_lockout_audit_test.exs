@@ -8,6 +8,7 @@ defmodule Tymeslot.Auth.AuthenticationLockoutAuditTest do
 
   @moduletag :auth
   @moduletag :security
+  @moduletag sync: :logger
 
   alias Tymeslot.Auth.Authentication
   alias Tymeslot.Security.{Password, RateLimiter}

@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCompositionTest do
   @moduletag :automation
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers

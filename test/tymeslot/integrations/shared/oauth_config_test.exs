@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Shared.OAuthConfigTest do
   use ExUnit.Case, async: false
 
   @moduletag :integrations
+  @moduletag sync: [:system_env, :app_env]
 
   alias Tymeslot.Integrations.Shared.OAuthConfig
 

@@ -10,6 +10,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.ErrorsTest do
 
   @moduletag :workers
   @moduletag :calendar
+  @moduletag sync: [:mox_global, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 

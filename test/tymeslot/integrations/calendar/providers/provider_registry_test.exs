@@ -1,6 +1,7 @@
 defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistryTest do
   use Tymeslot.MockCase, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter

@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Live.Themes.PaperThemeTest do
 
   @moduletag :themes
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

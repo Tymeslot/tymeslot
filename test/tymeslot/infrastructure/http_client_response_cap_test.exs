@@ -2,6 +2,7 @@ defmodule Tymeslot.Infrastructure.HTTPClientResponseCapTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest

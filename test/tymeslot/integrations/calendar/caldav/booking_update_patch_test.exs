@@ -18,6 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.BookingUpdatePatchTest do
   @moduletag :calendar
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: [:mox_global, :app_env]
 
   import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.ConfigTestHelpers

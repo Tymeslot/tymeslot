@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Live.Themes.DefaultPagesJourneyTest do
   @moduletag :themes
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Phoenix.LiveViewTest

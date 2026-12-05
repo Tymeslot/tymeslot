@@ -3,6 +3,7 @@ defmodule Tymeslot.TelegramTest do
 
   @moduletag :telegram
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

@@ -11,6 +11,7 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :workers
+  @moduletag sync: :logger
 
   import Mox
   import Tymeslot.MeetingTestHelpers

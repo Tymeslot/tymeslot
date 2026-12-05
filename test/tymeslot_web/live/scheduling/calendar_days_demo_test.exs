@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDaysDemoTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :scheduling
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

@@ -20,6 +20,7 @@ defmodule TymeslotWeb.Integration.OutlookCalendarIntegrationTest do
   @moduletag skip: SuiteConfig.unless_included(:calendar_integration)
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   @token_url "https://login.microsoftonline.com/common/oauth2/v2.0/token"
 

@@ -15,6 +15,7 @@ defmodule Tymeslot.Migrations.RepairUnknownMeetingTypeLocationKindsTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :meeting_types
+  @moduletag sync: :migrations
 
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo

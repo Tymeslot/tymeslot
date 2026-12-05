@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPITest do
   # web path, both reachable from other tests.
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import Mox

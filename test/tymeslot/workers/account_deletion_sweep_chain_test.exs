@@ -12,6 +12,7 @@ defmodule Tymeslot.Workers.AccountDeletionSweepChainTest do
 
   @moduletag :integration
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory

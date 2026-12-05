@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsRefundPendingTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog, only: [with_log: 1]
   import Phoenix.LiveViewTest

@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.PushChannelTest do
 
   @moduletag :integrations
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import Mox

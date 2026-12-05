@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.CaldavConnectionRateLimitTest do
 
   @moduletag :integrations
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory

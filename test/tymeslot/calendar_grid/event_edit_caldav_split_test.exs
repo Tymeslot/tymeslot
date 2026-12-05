@@ -16,6 +16,7 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVSplitTest do
   @moduletag :calendar
   @moduletag :video
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.WorkerTestHelpers, only: [running_job: 2]

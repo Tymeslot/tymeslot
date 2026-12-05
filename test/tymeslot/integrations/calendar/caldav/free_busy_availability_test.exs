@@ -22,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusyAvailabilityTest do
   alias Tymeslot.Availability.Offer
 
   @moduletag :capture_log
+  @moduletag sync: [:mox_global, :app_env]
 
   @own "/calendars/host/personal/"
   @shared "/calendars/colleague/availability/"

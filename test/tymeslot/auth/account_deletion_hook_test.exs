@@ -9,6 +9,7 @@ defmodule Tymeslot.Auth.AccountDeletionHookTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
 

@@ -5,6 +5,7 @@ defmodule Tymeslot.Workers.AnalyticsReconciliationWorkerTest do
 
   @moduletag :analytics
   @moduletag :database
+  @moduletag sync: :app_env
 
   alias Oban.Cron.Expression
   alias Tymeslot.Infrastructure.ObanCron

@@ -11,6 +11,7 @@ defmodule Tymeslot.MeetingTypes.FormSlotIntervalTest do
 
   use Tymeslot.DataCase, async: false
   @moduletag :meeting_types
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

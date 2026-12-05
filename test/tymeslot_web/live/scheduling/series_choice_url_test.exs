@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Live.Scheduling.SeriesChoiceUrlTest do
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Mox
   import TymeslotWeb.SeriesBookingHelpers

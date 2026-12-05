@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Live.Themes.LegalLinksDefaultsTest do
 
   @moduletag :themes
   @moduletag :profiles
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]

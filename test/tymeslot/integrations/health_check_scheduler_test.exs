@@ -1,6 +1,7 @@
 defmodule Tymeslot.Integrations.HealthCheckSchedulerTest do
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: [:mox_global, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Tymeslot.Factory

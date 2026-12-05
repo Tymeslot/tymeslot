@@ -11,6 +11,7 @@ defmodule TymeslotWeb.OnboardingAnalyticsTest do
 
   use TymeslotWeb.LiveCase, async: false
   @moduletag :onboarding
+  @moduletag sync: :app_env
 
   import Ecto.Query
   import Mox

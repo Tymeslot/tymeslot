@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TabStripTest do
 
   @moduletag :automation
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers

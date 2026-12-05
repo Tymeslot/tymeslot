@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.BookingsSeriesRefundTotalsTest do
   @moduletag :payments
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox

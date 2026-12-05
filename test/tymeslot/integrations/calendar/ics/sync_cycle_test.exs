@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest

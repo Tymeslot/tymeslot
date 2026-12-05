@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.HealthCheck.MonitorHealthStateTest do
   # health-check and sync modules that assert on it.
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.HealthCheck.Monitor
 

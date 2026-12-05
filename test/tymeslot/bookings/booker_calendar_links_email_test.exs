@@ -12,6 +12,7 @@ defmodule Tymeslot.Bookings.BookerCalendarLinksEmailTest do
   @moduletag :bookings
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 

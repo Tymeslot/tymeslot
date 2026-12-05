@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCompositionTest do
   @moduletag :automation
   @moduletag :webhooks
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers

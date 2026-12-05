@@ -3,6 +3,7 @@ defmodule Tymeslot.Workers.SlackWorkerTest do
 
   @moduletag :workers
   @moduletag :slack
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Ecto.Query, only: [where: 2]

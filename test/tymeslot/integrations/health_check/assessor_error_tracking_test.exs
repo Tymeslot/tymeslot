@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AssessorErrorTrackingTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Mox

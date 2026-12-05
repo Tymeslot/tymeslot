@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobSnoozeBoundTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

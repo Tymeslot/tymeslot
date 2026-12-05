@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
   @moduletag :integration
   @moduletag :i18n
   @moduletag :scheduling
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AdminPageHelpers, only: [admin_conn: 1]

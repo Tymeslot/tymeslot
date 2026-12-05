@@ -5,6 +5,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsSeatTest do
 
   @moduletag :database
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

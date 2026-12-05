@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.ChatWorkerAccessTest do
 
   @moduletag :workers
   @moduletag :notifications
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox

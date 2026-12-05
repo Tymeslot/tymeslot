@@ -24,6 +24,7 @@ defmodule Tymeslot.Auth.RegistrationVerificationRateLimitTest do
 
   @moduletag :auth
   @moduletag :security
+  @moduletag sync: :logger
 
   alias Tymeslot.Auth
   alias Tymeslot.Auth.{Registration, UserQueries}

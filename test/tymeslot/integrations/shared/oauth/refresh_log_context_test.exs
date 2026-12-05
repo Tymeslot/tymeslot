@@ -4,6 +4,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.RefreshLogContextTest do
   use ExUnit.Case, async: false
 
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Mox
 

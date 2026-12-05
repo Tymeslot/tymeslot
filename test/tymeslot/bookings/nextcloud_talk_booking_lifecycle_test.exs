@@ -19,6 +19,7 @@ defmodule Tymeslot.Bookings.NextcloudTalkBookingLifecycleTest do
   @moduletag :bookings
   @moduletag :video
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

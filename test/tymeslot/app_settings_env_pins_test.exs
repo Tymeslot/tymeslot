@@ -8,6 +8,7 @@ defmodule Tymeslot.AppSettingsEnvPinsTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.AppSettingsEnvHelpers

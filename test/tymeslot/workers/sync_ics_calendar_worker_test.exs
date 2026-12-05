@@ -14,6 +14,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
 
   @moduletag :workers
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest

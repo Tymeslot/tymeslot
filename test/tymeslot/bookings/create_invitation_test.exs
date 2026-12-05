@@ -9,6 +9,7 @@ defmodule Tymeslot.Bookings.CreateInvitationTest do
 
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers, only: [create_always_bookable_profile: 0]

@@ -9,6 +9,7 @@ defmodule Tymeslot.MeetingTypesTest do
 
   use Tymeslot.DataCase, async: false
   @moduletag :meeting_types
+  @moduletag sync: [:telemetry, :app_env]
 
   import Tymeslot.ConfigTestHelpers
 

@@ -3,6 +3,7 @@ defmodule Tymeslot.Infrastructure.ConfigTest do
   # concurrently running test that reads `Config.*` would otherwise see.
   use ExUnit.Case, async: false
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   alias Tymeslot.Infrastructure.Config
 

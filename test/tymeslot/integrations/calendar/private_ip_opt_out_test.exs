@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.PrivateIpOptOutTest do
 
   @moduletag :database
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]

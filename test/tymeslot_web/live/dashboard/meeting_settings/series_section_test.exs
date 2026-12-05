@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.SeriesSectionTest do
 
   @moduletag :meeting_types
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.ConfigTestHelpers

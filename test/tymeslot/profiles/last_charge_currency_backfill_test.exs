@@ -12,6 +12,7 @@ defmodule Tymeslot.Profiles.LastChargeCurrencyBackfillTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :payments
+  @moduletag sync: :migrations
 
   alias Tymeslot.Profiles
   alias Tymeslot.Test.MigrationRunner

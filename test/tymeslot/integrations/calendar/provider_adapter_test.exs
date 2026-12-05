@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderAdapterTest do
   # every concurrently running test's events.
   use ExUnit.Case, async: false
   @moduletag :integrations
+  @moduletag sync: :logger
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter

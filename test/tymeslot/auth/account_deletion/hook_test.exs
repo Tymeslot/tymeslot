@@ -3,6 +3,7 @@ defmodule Tymeslot.Auth.AccountDeletion.HookTest do
 
   @moduletag :auth
   @moduletag :unit
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

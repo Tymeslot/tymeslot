@@ -1,6 +1,7 @@
 defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
   use ExUnit.Case, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]

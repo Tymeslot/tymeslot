@@ -2,6 +2,7 @@ defmodule TymeslotWeb.Hooks.AnnouncementsHookTest do
   use TymeslotWeb.ConnCase, async: false
 
   @moduletag :utils
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
 

@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Live.Scheduling.RhythmSeriesTest do
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import TymeslotWeb.SeriesBookingHelpers

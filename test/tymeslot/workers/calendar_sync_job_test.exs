@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.CalendarSyncJobTest do
 
   @moduletag :workers
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory

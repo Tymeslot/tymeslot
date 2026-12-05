@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
 
   @moduletag :bookings
   @moduletag :security
+  @moduletag sync: [:system_env, :app_env]
 
   import Phoenix.Component, only: [sigil_H: 2, to_form: 2]
   import Phoenix.LiveViewTest

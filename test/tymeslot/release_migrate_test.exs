@@ -2,6 +2,7 @@ defmodule Tymeslot.ReleaseMigrateTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :migrations
 
   alias Ecto.Adapters.SQL
   alias Ecto.Migrator

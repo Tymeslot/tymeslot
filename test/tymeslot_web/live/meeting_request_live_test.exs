@@ -17,6 +17,7 @@ defmodule TymeslotWeb.MeetingRequestLiveTest do
 
   @moduletag :live
   @moduletag :bookings
+  @moduletag sync: :meck
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Reschedule

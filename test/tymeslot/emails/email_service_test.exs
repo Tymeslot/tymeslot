@@ -6,6 +6,7 @@ defmodule Tymeslot.Emails.EmailServiceTest do
   # observable, and that setting is global, so no other test may run alongside.
   use Tymeslot.DataCase, async: false
   @moduletag :emails
+  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.EmailTestHelpers
   import Tymeslot.Factory

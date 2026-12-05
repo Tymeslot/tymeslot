@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugTest do
 
   @moduletag :plugs
   @moduletag :security
+  @moduletag sync: :app_env
 
   alias TymeslotWeb.Plugs.SecurityHeadersPlug
   import Tymeslot.Factory

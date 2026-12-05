@@ -6,6 +6,7 @@ defmodule Tymeslot.Infrastructure.TasksTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: [:telemetry, :app_env]
 
   import Tymeslot.ConfigTestHelpers
 

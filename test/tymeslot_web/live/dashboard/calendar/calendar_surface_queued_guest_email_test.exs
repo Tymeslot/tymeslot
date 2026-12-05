@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceQueuedGuestEmailTest do
   @moduletag :notifications
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.TestHelpers.Eventually

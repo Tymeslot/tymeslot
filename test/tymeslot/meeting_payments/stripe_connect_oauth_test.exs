@@ -2,6 +2,7 @@ defmodule Tymeslot.MeetingPayments.StripeConnectOAuthTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

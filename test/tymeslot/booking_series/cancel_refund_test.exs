@@ -14,6 +14,7 @@ defmodule Tymeslot.BookingSeries.CancelRefundTest do
   @moduletag :bookings
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox

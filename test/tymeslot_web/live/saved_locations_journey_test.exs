@@ -29,6 +29,7 @@ defmodule TymeslotWeb.SavedLocationsJourneyTest do
   @moduletag :scheduling
   @moduletag :meeting_types
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AuthTestHelpers

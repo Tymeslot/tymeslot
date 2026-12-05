@@ -18,6 +18,7 @@ defmodule TymeslotWeb.ZeroLengthFeedEventJourneyTest do
   @moduletag :bookings
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: [:mox_global, :app_env]
 
   import Mox
   import Tymeslot.AuthTestHelpers

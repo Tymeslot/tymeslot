@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox

@@ -10,6 +10,7 @@ defmodule TymeslotWeb.AdminLive.BotProtectionSettingsTest do
   @moduletag :live
   @moduletag :auth
   @moduletag :security
+  @moduletag sync: [:app_env, :global_state]
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory

@@ -2,6 +2,7 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPaletteTest do
   use ExUnit.Case, async: false
 
   @moduletag :emails
+  @moduletag sync: :app_env
 
   alias Tymeslot.Emails.Branding
   alias Tymeslot.Emails.Shared.Styles.BrandPalette

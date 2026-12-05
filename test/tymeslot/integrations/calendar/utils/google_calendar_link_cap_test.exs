@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.GoogleCalendarLinkCapTest do
   use ExUnit.Case, async: false
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   import Mox
 

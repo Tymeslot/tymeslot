@@ -1,6 +1,7 @@
 defmodule Tymeslot.Integrations.MeetingProvisioningTest do
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Factory

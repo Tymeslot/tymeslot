@@ -10,6 +10,7 @@ defmodule TymeslotWeb.InvitationBookingTest do
   @moduletag :scheduling
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Factory

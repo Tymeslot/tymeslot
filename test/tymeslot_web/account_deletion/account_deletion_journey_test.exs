@@ -4,6 +4,7 @@ defmodule TymeslotWeb.AccountDeletion.AccountDeletionJourneyTest do
 
   @moduletag :auth
   @moduletag :integration
+  @moduletag sync: [:mox_global, :app_env]
 
   import Ecto.Query
   import Mox

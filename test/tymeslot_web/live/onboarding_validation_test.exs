@@ -10,6 +10,7 @@ defmodule TymeslotWeb.OnboardingValidationTest do
   use TymeslotWeb.LiveCase, async: false
   @moduletag :utils
   @moduletag :onboarding
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

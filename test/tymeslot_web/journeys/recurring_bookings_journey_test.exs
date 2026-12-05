@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
   @moduletag :scheduling
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox

@@ -10,6 +10,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedRefusedTest do
 
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.Factory

@@ -4,6 +4,7 @@ defmodule Tymeslot.Auth.AccountDeletion.RequestTest do
 
   @moduletag :auth
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory

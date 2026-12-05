@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.GettextPseudoTest do
   use ExUnit.Case, async: false
   @moduletag :utils
+  @moduletag sync: :app_env
 
   alias TymeslotWeb.Gettext, as: Backend
 

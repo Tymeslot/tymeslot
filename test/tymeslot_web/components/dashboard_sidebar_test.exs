@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Components.DashboardSidebarTest do
   use TymeslotWeb.ConnCase, async: false
 
   @moduletag :utils
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   alias Floki

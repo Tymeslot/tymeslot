@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.HealthCheck.SchedulerCircuitBreakerTest do
 
   @moduletag :integrations
   @moduletag :capture_log
+  @moduletag sync: :logger
 
   describe "schedule_all/1 with a self-hosted calendar whose server is down" do
     test "skips the integrations on that server and checks the rest" do

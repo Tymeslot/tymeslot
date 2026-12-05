@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBrandingTest do
   use TymeslotWeb.LiveCase, async: false
 
   @moduletag :scheduling
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.BookingTestHelpers

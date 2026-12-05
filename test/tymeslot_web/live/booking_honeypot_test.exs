@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.BookingHoneypotTest do
   use TymeslotWeb.LiveCase, async: false
   @moduletag :utils
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Factory

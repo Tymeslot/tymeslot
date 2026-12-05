@@ -15,6 +15,7 @@ defmodule Tymeslot.Security.RateLimiterMultiBucketRefusalTest do
 
   @moduletag :security
   @moduletag :i18n
+  @moduletag sync: :logger
 
   alias Tymeslot.Security.RateLimit
   alias Tymeslot.Security.RateLimiter

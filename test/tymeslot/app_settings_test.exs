@@ -3,6 +3,7 @@ defmodule Tymeslot.AppSettingsTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :infrastructure
+  @moduletag sync: [:system_env, :app_env, :global_state]
 
   import Tymeslot.Factory
   import Tymeslot.AppSettingsEnvHelpers

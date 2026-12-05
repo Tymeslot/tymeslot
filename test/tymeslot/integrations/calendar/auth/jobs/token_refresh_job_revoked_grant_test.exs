@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobRevokedGrantTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 

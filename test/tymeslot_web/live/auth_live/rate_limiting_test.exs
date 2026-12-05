@@ -2,6 +2,7 @@ defmodule TymeslotWeb.AuthLive.RateLimitingTest do
   use TymeslotWeb.LiveCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :auth
+  @moduletag sync: :logger
 
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.LogCapture

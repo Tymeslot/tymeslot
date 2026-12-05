@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugsTest do
   @moduletag :security
   @moduletag :dashboard
   @moduletag :unit
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

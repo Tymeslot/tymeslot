@@ -21,6 +21,7 @@ defmodule Tymeslot.Bookings.CancelRaceTest do
   @moduletag :bookings
   @moduletag :meetings
   @moduletag :integration
+  @moduletag sync: :app_env
 
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.Reschedule

@@ -15,6 +15,7 @@ defmodule Tymeslot.Meetings.VideoRoomsJoinUrlFallbackTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :meetings
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Factory

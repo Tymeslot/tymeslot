@@ -2,6 +2,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigLookupTest do
   # async: false: one case switches a provider off in application config.
   use ExUnit.Case, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Mox
 

@@ -5,6 +5,7 @@ defmodule Tymeslot.Workers.ErrorTrackerMaintenanceWorkerTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :infrastructure
+  @moduletag sync: [:telemetry, :app_env]
 
   import Ecto.Query
   import Tymeslot.ConfigTestHelpers

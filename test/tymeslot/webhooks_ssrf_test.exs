@@ -10,6 +10,7 @@ defmodule Tymeslot.WebhooksSsrfTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

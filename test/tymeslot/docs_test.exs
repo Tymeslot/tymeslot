@@ -1,6 +1,7 @@
 defmodule Tymeslot.DocsTest do
   use ExUnit.Case, async: false
   @moduletag :docs
+  @moduletag sync: :app_env
 
   alias Tymeslot.Docs
 

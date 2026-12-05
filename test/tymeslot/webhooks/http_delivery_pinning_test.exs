@@ -17,6 +17,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryPinningTest do
 
   @moduletag :security
   @moduletag :webhooks
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

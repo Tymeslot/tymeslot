@@ -14,6 +14,7 @@ defmodule Tymeslot.Migrations.StripClickIdentifiersFromTrackingParamsTest do
   @moduletag :database
   @moduletag :analytics
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   import Tymeslot.Factory
 

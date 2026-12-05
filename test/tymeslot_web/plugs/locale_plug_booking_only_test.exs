@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Plugs.LocalePlugBookingOnlyTest do
 
   @moduletag :i18n
   @moduletag :plugs
+  @moduletag sync: :app_env
 
   import Tymeslot.LocaleTestHelpers
 

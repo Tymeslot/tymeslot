@@ -34,6 +34,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
   @moduletag :bookings
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 

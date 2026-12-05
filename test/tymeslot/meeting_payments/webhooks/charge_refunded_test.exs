@@ -5,6 +5,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.ChargeRefundedTest do
   @moduletag :payments
   @moduletag :webhooks
   @moduletag :integration
+  @moduletag sync: :app_env
 
   # Every booking_payment is charged on this connected account, and every
   # event arrives from it, as Stripe delivers them for a genuine booking.

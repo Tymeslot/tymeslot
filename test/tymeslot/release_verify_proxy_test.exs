@@ -8,6 +8,7 @@ defmodule Tymeslot.ReleaseVerifyProxyTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureIO
 

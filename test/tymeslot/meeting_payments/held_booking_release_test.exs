@@ -16,6 +16,7 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
   @moduletag :payments
   @moduletag :availability
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox, only: [verify_on_exit!: 1]
   import Tymeslot.AvailabilityTestHelpers

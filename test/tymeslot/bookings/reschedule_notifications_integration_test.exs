@@ -21,6 +21,7 @@ defmodule Tymeslot.Bookings.RescheduleNotificationsIntegrationTest do
 
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.ConfigTestHelpers

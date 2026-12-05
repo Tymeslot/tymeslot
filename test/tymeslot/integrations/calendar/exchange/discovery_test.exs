@@ -26,6 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DiscoveryTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: :global_state
 
   setup :verify_on_exit!
 

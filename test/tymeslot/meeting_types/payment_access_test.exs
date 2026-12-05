@@ -10,6 +10,7 @@ defmodule Tymeslot.MeetingTypes.PaymentAccessTest do
 
   @moduletag :meeting_types
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

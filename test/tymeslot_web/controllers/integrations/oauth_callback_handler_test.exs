@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandlerTest do
 
   @moduletag :controllers
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]

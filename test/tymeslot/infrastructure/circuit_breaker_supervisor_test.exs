@@ -2,6 +2,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerSupervisorTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: [:breaker, :app_env, :global_state]
 
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.CircuitBreakerRegistry

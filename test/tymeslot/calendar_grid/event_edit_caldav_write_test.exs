@@ -18,6 +18,7 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVWriteTest do
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.WorkerTestHelpers, only: [running_job: 2]

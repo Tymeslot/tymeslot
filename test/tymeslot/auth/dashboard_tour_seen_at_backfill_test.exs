@@ -11,6 +11,7 @@ defmodule Tymeslot.Auth.DashboardTourSeenAtBackfillTest do
 
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

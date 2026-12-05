@@ -16,6 +16,7 @@ defmodule Tymeslot.Polls.InvitationJourneyIntegrationTest do
 
   @moduletag :integration
   @moduletag :polls
+  @moduletag sync: :mailbox
 
   import Mox
   import Swoosh.TestAssertions

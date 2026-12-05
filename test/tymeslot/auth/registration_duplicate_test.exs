@@ -12,6 +12,7 @@ defmodule Tymeslot.Auth.RegistrationDuplicateTest do
 
   @moduletag :auth
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
 

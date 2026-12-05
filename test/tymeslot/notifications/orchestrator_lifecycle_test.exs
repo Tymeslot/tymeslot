@@ -3,6 +3,7 @@ defmodule Tymeslot.Notifications.OrchestratorLifecycleTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :notifications
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
 

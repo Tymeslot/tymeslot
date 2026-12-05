@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueSeriesTest do
   @moduletag :integrations
   @moduletag :calendar
   @moduletag :unit
+  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest

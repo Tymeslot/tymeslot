@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGroupEventTest do
 
   @moduletag :calendar
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory, only: [insert: 2]

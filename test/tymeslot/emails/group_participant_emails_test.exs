@@ -11,6 +11,7 @@ defmodule Tymeslot.Emails.GroupParticipantEmailsTest do
 
   @moduletag :emails
   @moduletag :bookings
+  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.Factory
   import Tymeslot.Test.DirectEmailSends

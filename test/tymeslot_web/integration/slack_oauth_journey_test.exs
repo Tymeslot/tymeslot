@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Integration.SlackOAuthJourneyTest do
 
   @moduletag :slack
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest

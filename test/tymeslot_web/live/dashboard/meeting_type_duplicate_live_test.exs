@@ -3,6 +3,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeDuplicateLiveTest do
 
   @moduletag :meeting_types
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers

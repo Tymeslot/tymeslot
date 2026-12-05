@@ -4,6 +4,7 @@ defmodule Mix.Tasks.Tymeslot.StripUploadMetadataTest do
 
   @moduletag :security
   @moduletag :tmp_dir
+  @moduletag sync: [:app_env, :file_system]
 
   import ExUnit.CaptureIO
 

@@ -19,6 +19,7 @@ defmodule TymeslotWeb.BookingDriverTest do
   @moduletag :bookings
   @moduletag :scheduling
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.TestHelpers.Eventually, only: [eventually: 1]

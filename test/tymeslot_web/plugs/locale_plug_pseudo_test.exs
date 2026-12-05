@@ -2,6 +2,7 @@ defmodule TymeslotWeb.Plugs.LocalePlugPseudoTest do
   # async: false — toggles the global :pseudo_locale_enabled application env.
   use TymeslotWeb.ConnCase, async: false
   @moduletag :utils
+  @moduletag sync: :app_env
 
   alias TymeslotWeb.Plugs.LocalePlug
 

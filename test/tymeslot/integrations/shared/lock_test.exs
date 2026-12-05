@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Shared.LockTest do
   # async: false because we are deleting a global ETS table
   use ExUnit.Case, async: false
   @moduletag :integrations
+  @moduletag sync: :global_state
 
   import Tymeslot.TestHelpers.Eventually
   alias Tymeslot.Integrations.Shared.Lock

@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.InternalNameHttpsTest do
   @moduletag :integrations
   @moduletag :calendar
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
 

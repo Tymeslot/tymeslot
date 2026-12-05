@@ -18,6 +18,7 @@ defmodule Tymeslot.CalendarGrid.SeriesCreateSyncTest do
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: [:app_env, :global_state]
 
   alias Tymeslot.CalendarGrid
   alias Tymeslot.CalendarGrid.Changes

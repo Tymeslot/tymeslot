@@ -8,6 +8,7 @@ defmodule Tymeslot.BookingPages.AccessTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :profiles
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory

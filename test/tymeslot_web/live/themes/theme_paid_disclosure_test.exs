@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Live.Themes.ThemePaidDisclosureTest do
   @moduletag :payments
   @moduletag :themes
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

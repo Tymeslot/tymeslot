@@ -3,6 +3,7 @@ defmodule Tymeslot.Auth.AccountDeletion.PolicyTest do
 
   @moduletag :auth
   @moduletag :unit
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

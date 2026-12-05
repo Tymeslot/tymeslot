@@ -3,6 +3,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
 
   @moduletag :database
   @moduletag :payments
+  @moduletag sync: [:logger, :app_env]
 
   import Tymeslot.AuthTestHelpers
   import Tymeslot.ConfigTestHelpers

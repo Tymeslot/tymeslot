@@ -3,6 +3,7 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
 
   @moduletag :notifications
   @moduletag :integration
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Tymeslot.ConfigTestHelpers

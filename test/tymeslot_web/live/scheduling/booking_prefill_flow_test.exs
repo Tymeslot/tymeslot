@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingPrefillFlowTest do
   @moduletag :bookings
   @moduletag :scheduling
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Factory

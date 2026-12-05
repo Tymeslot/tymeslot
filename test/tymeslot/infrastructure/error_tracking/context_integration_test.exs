@@ -12,6 +12,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ContextIntegrationTest do
 
   @moduletag :infrastructure
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query
   import Mox

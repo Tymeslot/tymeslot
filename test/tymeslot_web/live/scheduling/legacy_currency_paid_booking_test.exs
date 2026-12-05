@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Live.Scheduling.LegacyCurrencyPaidBookingTest do
   @moduletag :scheduling
   @moduletag :payments
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.BookingTestHelpers

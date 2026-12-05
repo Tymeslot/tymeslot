@@ -9,6 +9,7 @@ defmodule Tymeslot.Meetings.VideoRoomsDisabledProviderTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :meetings
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import Tymeslot.MeetingTestHelpers

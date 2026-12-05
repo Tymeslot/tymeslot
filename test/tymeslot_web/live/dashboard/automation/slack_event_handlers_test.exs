@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
   @moduletag :slack
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest

@@ -3,6 +3,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTimeoutTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :workers
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox

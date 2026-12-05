@@ -4,6 +4,7 @@ defmodule Tymeslot.Integrations.Video.Providers.SsrfOptionsTest do
 
   @moduletag :integrations
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

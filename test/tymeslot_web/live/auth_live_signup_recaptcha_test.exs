@@ -13,6 +13,7 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
   @moduletag skip: SuiteConfig.unless_included(:backup_tests)
   @moduletag :auth
   @moduletag :security
+  @moduletag sync: [:system_env, :app_env]
 
   setup do
     # Save original config and env vars

@@ -12,6 +12,7 @@ defmodule TymeslotWeb.AuthLiveFeatureFlagsTest do
   """
   use TymeslotWeb.LiveCase, async: false
   @moduletag :auth
+  @moduletag sync: :app_env
 
   alias Tymeslot.Auth
 

@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandlerPasswordRejectionTest
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

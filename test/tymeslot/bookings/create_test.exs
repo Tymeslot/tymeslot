@@ -3,6 +3,7 @@ defmodule Tymeslot.Bookings.CreateTest do
 
   use Tymeslot.DataCase, async: false
   @moduletag :bookings
+  @moduletag sync: [:telemetry, :app_env]
 
   alias __MODULE__.MockCalendar
   alias Tymeslot.Availability.Schedules

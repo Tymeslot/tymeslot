@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderSsrfTest do
 
   @moduletag :integrations
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

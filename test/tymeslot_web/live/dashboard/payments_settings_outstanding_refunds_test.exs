@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsOutstandingRefundsTest do
 
   @moduletag :payments
   @moduletag :live
+  @moduletag sync: :app_env
 
   setup do
     previous_checker = Application.get_env(:tymeslot, :feature_access_checker)

@@ -11,6 +11,7 @@ defmodule Tymeslot.AppSettingsPaymentsSecretTest do
 
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.AppSettingsEnvHelpers

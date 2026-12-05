@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
 
   @moduletag :plugs
   @moduletag :security
+  @moduletag sync: [:system_env, :app_env]
 
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.Plugs.SecurityHeadersPlug

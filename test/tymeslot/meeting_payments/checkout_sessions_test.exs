@@ -5,6 +5,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
 
   @moduletag :database
   @moduletag :payments
+  @moduletag sync: :app_env
 
   alias Ecto.Changeset
   alias Ecto.UUID

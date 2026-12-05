@@ -16,6 +16,7 @@ defmodule Tymeslot.Migrations.DropRetiredThemeCustomizationColumnsTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :themes
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

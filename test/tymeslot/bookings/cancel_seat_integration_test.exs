@@ -16,6 +16,7 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :bookings
+  @moduletag sync: [:meck, :telemetry]
 
   use Oban.Testing, repo: Tymeslot.Repo
 

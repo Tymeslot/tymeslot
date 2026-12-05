@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderConfigHelperTest do
   # `:tymeslot, :environment`, so these assertions depend on application env.
   use ExUnit.Case, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

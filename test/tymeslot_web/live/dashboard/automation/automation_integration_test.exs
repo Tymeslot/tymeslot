@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Dashboard.Automation.AutomationIntegrationTest do
 
   @moduletag :integration
   @moduletag :automation
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers

@@ -2,6 +2,7 @@ defmodule TymeslotWeb.StripeWebhookControllerTest do
   use TymeslotWeb.ConnCase, async: false
   @moduletag :payments
   @moduletag :controllers
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox

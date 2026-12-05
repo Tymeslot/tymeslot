@@ -8,6 +8,7 @@ defmodule TymeslotWeb.HostManagedMeetingWebTest do
 
   @moduletag :meetings
   @moduletag :live
+  @moduletag sync: :mox_global
 
   import Mox
   import Tymeslot.AuthTestHelpers

@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.SessionControllerTest do
   use TymeslotWeb.ConnCase, async: false
   @moduletag :auth
+  @moduletag sync: :app_env
 
   alias Phoenix.Flash
   alias Tymeslot.Auth.UserSessionQueries

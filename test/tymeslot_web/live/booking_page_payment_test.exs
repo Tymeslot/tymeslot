@@ -12,6 +12,7 @@ defmodule TymeslotWeb.BookingPagePaymentTest do
 
   @moduletag :payments
   @moduletag :scheduling
+  @moduletag sync: :app_env
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest

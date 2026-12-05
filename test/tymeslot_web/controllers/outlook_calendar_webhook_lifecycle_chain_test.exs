@@ -16,6 +16,7 @@ defmodule TymeslotWeb.OutlookCalendarWebhookLifecycleChainTest do
 
   @moduletag :integration
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

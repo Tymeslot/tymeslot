@@ -22,6 +22,7 @@ defmodule Tymeslot.Bookings.OutlookCreateTimeoutTest do
   @moduletag :bookings
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

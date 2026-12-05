@@ -2,6 +2,7 @@ defmodule TymeslotWeb.BookingPageBookingTest do
   use TymeslotWeb.LiveCase, async: false
   @moduletag :bookings
   @moduletag :scheduling
+  @moduletag sync: [:mailbox, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 

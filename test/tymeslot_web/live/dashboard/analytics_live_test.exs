@@ -3,6 +3,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLiveTest do
 
   @moduletag :analytics
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers

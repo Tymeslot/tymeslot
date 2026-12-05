@@ -12,6 +12,7 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
   @moduletag :bookings
   @moduletag :scheduling
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox

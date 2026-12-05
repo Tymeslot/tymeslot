@@ -27,6 +27,7 @@ defmodule Tymeslot.Auth.RegistrationCompositionTest do
 
   @moduletag :auth
   @moduletag :integration
+  @moduletag sync: :app_env
 
   alias Tymeslot.Auth
   alias Tymeslot.Auth.Registration

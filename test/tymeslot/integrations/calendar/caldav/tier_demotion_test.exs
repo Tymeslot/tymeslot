@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDemotionTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: [:mox_global, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 

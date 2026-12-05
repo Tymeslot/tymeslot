@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.BaikalIntegrationTest do
   @moduletag skip: SuiteConfig.unless_included(:calendar_integration)
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   @baikal_base_url "http://localhost:8800/dav.php"
   @baikal_username "testuser"

@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Live.Themes.MultipleLengthsPaidBookingTest do
   @moduletag :payments
   @moduletag :scheduling
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

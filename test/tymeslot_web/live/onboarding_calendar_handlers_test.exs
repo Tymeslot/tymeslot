@@ -3,6 +3,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
 
   @moduletag :onboarding
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers

@@ -19,6 +19,7 @@ defmodule Tymeslot.Infrastructure.HTTPClientProxyPinningTest do
 
   @moduletag :infrastructure
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

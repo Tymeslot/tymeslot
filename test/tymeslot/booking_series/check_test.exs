@@ -10,6 +10,7 @@ defmodule Tymeslot.BookingSeries.CheckTest do
 
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :telemetry
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeBookingStepParityTest do
   @moduletag :bookings
   @moduletag :themes
   @moduletag :live
+  @moduletag sync: [:system_env, :app_env]
 
   import Mox
   import Phoenix.LiveViewTest

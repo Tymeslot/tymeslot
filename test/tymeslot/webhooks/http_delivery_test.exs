@@ -10,6 +10,7 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
 
   @moduletag :security
   @moduletag :unit
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

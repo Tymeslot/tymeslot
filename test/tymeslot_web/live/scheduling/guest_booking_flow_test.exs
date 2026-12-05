@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Live.Scheduling.GuestBookingFlowTest do
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Factory

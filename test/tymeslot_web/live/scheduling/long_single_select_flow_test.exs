@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Live.Scheduling.LongSingleSelectFlowTest do
   @moduletag :live
   @moduletag :custom_fields
   @moduletag :themes
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.BookingTestHelpers

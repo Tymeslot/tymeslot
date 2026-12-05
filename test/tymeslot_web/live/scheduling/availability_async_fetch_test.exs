@@ -29,6 +29,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityAsyncFetchTest do
 
   @moduletag :scheduling
   @moduletag :live
+  @moduletag sync: [:logger, :app_env]
 
   import Mox
   import Tymeslot.Factory

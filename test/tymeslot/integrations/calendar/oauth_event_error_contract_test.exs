@@ -15,6 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
 
   @moduletag :integrations
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Factory

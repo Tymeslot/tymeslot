@@ -14,6 +14,7 @@ defmodule Tymeslot.CalendarGrid.EventEditRemindersOAuthWriteTest do
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
 

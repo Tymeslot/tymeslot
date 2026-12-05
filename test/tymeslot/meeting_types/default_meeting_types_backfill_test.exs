@@ -9,6 +9,7 @@ defmodule Tymeslot.MeetingTypes.DefaultMeetingTypesBackfillTest do
   @moduletag :meeting_types
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Ecto.Changeset
   alias Ecto.UUID

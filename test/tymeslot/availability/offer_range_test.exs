@@ -21,6 +21,7 @@ defmodule Tymeslot.Availability.OfferRangeTest do
 
   @moduletag :availability
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

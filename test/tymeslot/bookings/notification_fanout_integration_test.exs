@@ -37,6 +37,7 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
   @moduletag :bookings
   @moduletag :notifications
   @moduletag :integration
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 

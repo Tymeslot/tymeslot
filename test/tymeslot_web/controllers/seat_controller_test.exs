@@ -3,6 +3,7 @@ defmodule TymeslotWeb.SeatControllerTest do
   use TymeslotWeb.ConnCase, async: false
   @moduletag :controllers
   @moduletag :bookings
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers, only: [open_schedule_for: 1]

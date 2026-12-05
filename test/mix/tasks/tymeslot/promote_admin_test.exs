@@ -2,6 +2,7 @@ defmodule Mix.Tasks.Tymeslot.PromoteAdminTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureIO
   import Tymeslot.Factory

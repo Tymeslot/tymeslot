@@ -1,6 +1,7 @@
 defmodule Tymeslot.Integrations.Video.Teams.TeamsOAuthHelperTest do
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   alias ExUnit.CaptureLog
   alias Tymeslot.Integrations.Shared.OAuth.State

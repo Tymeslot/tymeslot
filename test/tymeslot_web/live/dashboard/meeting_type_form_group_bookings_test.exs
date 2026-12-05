@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGroupBookingsTest do
 
   @moduletag :meeting_types
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.DashboardTestHelpers

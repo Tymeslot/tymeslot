@@ -3,6 +3,7 @@ defmodule Tymeslot.ReleaseDeleteAccountTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory

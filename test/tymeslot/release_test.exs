@@ -2,6 +2,7 @@ defmodule Tymeslot.ReleaseTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import Tymeslot.AppSettingsEnvHelpers, only: [pin_setting: 2, restore_app_settings_env: 1]
 

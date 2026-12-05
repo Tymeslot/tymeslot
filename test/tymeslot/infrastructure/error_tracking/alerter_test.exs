@@ -8,6 +8,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.AlerterTest do
 
   @moduletag :infrastructure
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AdminAlertsCaptureHelpers

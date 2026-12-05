@@ -8,6 +8,7 @@ defmodule Tymeslot.Test.LogCaptureTest do
   require Logger
 
   @moduletag :dev_support
+  @moduletag sync: :logger
 
   describe "attach/1" do
     test "adds no :logger handler, so attaching cannot race ExUnit's capture handler" do

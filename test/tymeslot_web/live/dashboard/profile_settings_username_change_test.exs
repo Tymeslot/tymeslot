@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
 
   @moduletag :profiles
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers

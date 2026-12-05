@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.AuthLiveSignupHoneypotTest do
   use TymeslotWeb.LiveCase, async: false
   @moduletag :utils
+  @moduletag sync: [:logger, :app_env]
 
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Repo

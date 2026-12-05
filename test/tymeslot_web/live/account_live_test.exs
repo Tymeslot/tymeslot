@@ -2,6 +2,7 @@ defmodule TymeslotWeb.AccountLiveTest do
   use TymeslotWeb.ConnCase, async: false
 
   @moduletag :auth
+  @moduletag sync: [:logger, :app_env]
 
   import Phoenix.LiveViewTest
   import Tymeslot.TestFixtures

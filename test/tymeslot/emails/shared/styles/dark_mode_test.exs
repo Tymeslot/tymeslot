@@ -2,6 +2,7 @@ defmodule Tymeslot.Emails.Shared.Styles.DarkModeTest do
   use ExUnit.Case, async: false
 
   @moduletag :emails
+  @moduletag sync: :app_env
 
   alias Tymeslot.Emails.Shared.{Layouts, MjmlEmail, Styles}
   alias Tymeslot.Emails.Shared.Styles.{DarkMode, Tokens}

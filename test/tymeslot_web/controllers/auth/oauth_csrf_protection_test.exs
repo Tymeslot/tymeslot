@@ -18,6 +18,7 @@ defmodule TymeslotWeb.OAuthCSRFProtectionTest do
   use TymeslotWeb.ConnCase, async: false
 
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
 

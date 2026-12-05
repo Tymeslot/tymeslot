@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Stripe.LiveTest do
   @moduletag :payments
   @moduletag :stripe_live
   @moduletag skip: Tymeslot.Test.SuiteConfig.unless_included(:stripe_live)
+  @moduletag sync: :app_env
 
   import Tymeslot.StripeLiveFlow
 

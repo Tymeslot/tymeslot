@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.OAuthControllerTest do
   use TymeslotWeb.ConnCase, async: false
   @moduletag :auth
+  @moduletag sync: [:meck, :logger, :app_env]
 
   import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.RateLimiterTestHelpers, only: [exhaust_limit!: 2]

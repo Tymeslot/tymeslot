@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Themes.MarkupContractTest do
   @moduletag :themes
   @moduletag :scheduling
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox

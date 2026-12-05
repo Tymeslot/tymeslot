@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Live.Themes.FolioJourneyTest do
   @moduletag :themes
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

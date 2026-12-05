@@ -15,6 +15,7 @@ defmodule Tymeslot.Polls.PollFlowIntegrationTest do
 
   @moduletag :integration
   @moduletag :polls
+  @moduletag sync: :mailbox
 
   use Oban.Testing, repo: Tymeslot.Repo
 

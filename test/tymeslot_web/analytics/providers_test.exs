@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Analytics.ProvidersTest do
 
   @moduletag :analytics
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 

@@ -3,6 +3,7 @@ defmodule Tymeslot.SlackTest do
 
   @moduletag :slack
   @moduletag :integration
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 

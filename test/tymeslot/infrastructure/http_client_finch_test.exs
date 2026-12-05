@@ -6,6 +6,7 @@ defmodule Tymeslot.Infrastructure.HTTPClientFinchTest do
   import ExUnit.CaptureIO
 
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   alias Tymeslot.Infrastructure.HTTPClient
 

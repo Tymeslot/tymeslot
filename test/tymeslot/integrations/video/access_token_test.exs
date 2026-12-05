@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Video.AccessTokenTest do
 
   @moduletag :integrations
   @moduletag :video
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

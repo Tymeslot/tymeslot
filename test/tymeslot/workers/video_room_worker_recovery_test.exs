@@ -5,6 +5,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :workers
+  @moduletag sync: [:meck, :logger]
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox

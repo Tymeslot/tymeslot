@@ -15,6 +15,7 @@ defmodule Tymeslot.Bookings.GroupSeatIntegrationsTest do
   @moduletag :bookings
   @moduletag :webhooks
   @moduletag :integration
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 

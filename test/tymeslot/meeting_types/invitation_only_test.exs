@@ -7,6 +7,7 @@ defmodule Tymeslot.MeetingTypes.InvitationOnlyTest do
 
   @moduletag :meeting_types
   @moduletag :database
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

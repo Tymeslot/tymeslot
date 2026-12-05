@@ -3,6 +3,7 @@ defmodule TymeslotWeb.Dashboard.AnnouncementModalTest do
 
   @moduletag :live
   @moduletag :notifications
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory

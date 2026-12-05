@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Live.Scheduling.DemoThemeSwitcherTest do
 
   @moduletag :themes
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest

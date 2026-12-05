@@ -11,6 +11,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
 
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Mox, only: [stub: 3]

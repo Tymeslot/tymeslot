@@ -8,6 +8,7 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
   @moduletag :bookings
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.Automation.PlanPauseSectionTest do
   @moduletag :automation
   @moduletag :integration
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers

@@ -2,6 +2,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderTest do
   use Tymeslot.ExchangeCase, async: false
 
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Mox
   import SweetXml, only: [sigil_x: 2]

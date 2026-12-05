@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.Live.MultilingualBookingTest do
   use TymeslotWeb.ConnCase, async: false
   @moduletag :utils
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory

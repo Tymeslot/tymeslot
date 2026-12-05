@@ -16,6 +16,7 @@ defmodule Tymeslot.Workers.EmailWorkerOutcomeTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :emails
+  @moduletag sync: [:meck, :app_env]
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory

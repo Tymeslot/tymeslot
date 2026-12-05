@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramCrudJourneyTest do
   @moduletag :automation
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest

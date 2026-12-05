@@ -12,6 +12,7 @@ defmodule Tymeslot.Bookings.GroupBookingsPausedTest do
   @moduletag :bookings
   @moduletag :meeting_types
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers, only: [open_schedule_for: 1]

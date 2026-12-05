@@ -10,6 +10,7 @@ defmodule Tymeslot.Security.ConnectionPinningTest do
 
   @moduletag :security
   @moduletag :unit
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

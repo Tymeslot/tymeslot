@@ -12,6 +12,7 @@ defmodule Tymeslot.Repo.Migrations.AddEndsNextDayToAvailabilityWindowsTest do
   @moduletag :database
   @moduletag :availability
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

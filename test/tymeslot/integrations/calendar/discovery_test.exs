@@ -4,6 +4,7 @@ defmodule Tymeslot.Integrations.Calendar.DiscoveryTest do
   # the stub is bypassed, causing the success branch to never fire.
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.Creation

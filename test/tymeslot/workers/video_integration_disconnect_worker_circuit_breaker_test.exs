@@ -11,6 +11,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerCircuitBreakerTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.MeetingTestHelpers

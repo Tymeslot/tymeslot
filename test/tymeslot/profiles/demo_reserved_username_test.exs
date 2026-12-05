@@ -9,6 +9,7 @@ defmodule Tymeslot.Profiles.DemoReservedUsernameTest do
 
   @moduletag :profiles
   @moduletag :schema
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

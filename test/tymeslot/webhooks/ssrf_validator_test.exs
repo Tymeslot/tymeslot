@@ -9,6 +9,7 @@ defmodule Tymeslot.Webhooks.SsrfValidatorTest do
 
   @moduletag :security
   @moduletag :unit
+  @moduletag sync: :app_env
 
   alias Tymeslot.Webhooks.SsrfValidator
 

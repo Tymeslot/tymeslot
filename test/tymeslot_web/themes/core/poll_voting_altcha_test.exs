@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingAltchaTest do
 
   @moduletag :polls
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Ecto.Query
   import Phoenix.LiveViewTest

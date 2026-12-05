@@ -14,6 +14,7 @@ defmodule Tymeslot.AuthRegistrationDisabledTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :auth
+  @moduletag sync: :app_env
 
   alias Tymeslot.Auth
   alias TymeslotWeb.Helpers.ClientIP
