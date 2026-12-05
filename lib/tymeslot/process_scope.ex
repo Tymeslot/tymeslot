@@ -68,7 +68,7 @@ defmodule Tymeslot.ProcessScope do
     end
   else
     @doc "The scope the calling process belongs to."
-    @spec current() :: scope()
+    @spec current() :: :node
     def current, do: :node
 
     @doc """
