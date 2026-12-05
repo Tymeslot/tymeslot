@@ -78,7 +78,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.TokenRefreshTest do
         {:ok, %Req.Response{status: 400, body: ~s({"error":"invalid_grant"})}}
       end)
 
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       CalendarAPI.refresh_token(integration)
 

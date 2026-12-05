@@ -228,7 +228,7 @@ defmodule Tymeslot.Security.RateLimiterAuthTest do
         assert :ok = RateLimiter.check_auth_rate_limit(email, nil)
       end
 
-      LogCapture.with_capture([], fn ->
+      LogCapture.with_capture([scope: :test], fn ->
         assert {:error, :rate_limited, _msg} = RateLimiter.check_auth_rate_limit(email, nil)
       end)
 
@@ -245,7 +245,7 @@ defmodule Tymeslot.Security.RateLimiterAuthTest do
         assert :ok = RateLimiter.check_auth_rate_limit("ip-bucket-#{run}-#{i}@example.com", ip)
       end
 
-      LogCapture.with_capture([], fn ->
+      LogCapture.with_capture([scope: :test], fn ->
         assert {:error, :rate_limited, _msg} =
                  RateLimiter.check_auth_rate_limit("ip-bucket-#{run}-last@example.com", ip)
       end)

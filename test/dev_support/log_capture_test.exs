@@ -52,6 +52,28 @@ defmodule Tymeslot.Test.LogCaptureTest do
       assert :at_level in probes
       refute :below_level in probes
     end
+
+    test "with scope: :test, forwards what the test's own processes log and nothing else" do
+      LogCapture.attach(scope: :test)
+
+      Logger.warning("log capture scope", capture_probe: :test_process)
+
+      Task.await(
+        Task.async(fn -> Logger.warning("log capture scope", capture_probe: :own_task) end)
+      )
+
+      # A bare spawn records no `$callers`, so the process belongs to no test.
+      {foreign, ref} =
+        spawn_monitor(fn -> Logger.warning("log capture scope", capture_probe: :foreign) end)
+
+      assert_receive {:DOWN, ^ref, :process, ^foreign, :normal}
+
+      probes = for event <- LogCapture.drain(), do: event.meta[:capture_probe]
+
+      assert :test_process in probes
+      assert :own_task in probes
+      refute :foreign in probes
+    end
   end
 
   describe "with_capture/2" do

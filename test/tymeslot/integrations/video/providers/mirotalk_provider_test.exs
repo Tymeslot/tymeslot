@@ -145,7 +145,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
          }}
       end)
 
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       MiroTalkProvider.perform_connection_test(config)
 

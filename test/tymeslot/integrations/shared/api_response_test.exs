@@ -136,7 +136,7 @@ defmodule Tymeslot.Integrations.Shared.ApiResponseTest do
     end
 
     test "the unmodelled body is logged, redacted" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       ApiResponse.handle_tagged(status(500, ~s({"error":"token=ya29.leaked"})), label: "Video")
 

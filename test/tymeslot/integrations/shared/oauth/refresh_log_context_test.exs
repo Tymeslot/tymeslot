@@ -42,7 +42,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.RefreshLogContextTest do
   describe "refresh failures name the integration" do
     test "Teams" do
       expect_refresh_rejection()
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       TeamsOAuthHelper.refresh_access_token("rt", nil, log_context: @context)
 
@@ -51,7 +51,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.RefreshLogContextTest do
 
     test "Zoom" do
       expect_refresh_rejection()
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       ZoomOAuthHelper.refresh_access_token("rt", nil, log_context: @context)
 
@@ -63,7 +63,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.RefreshLogContextTest do
     # one of their failures from the other.
     test "Google (the shared helper behind Google Meet)" do
       expect_refresh_rejection()
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       GoogleOAuthHelper.refresh_access_token("rt", nil, log_context: @context)
 
@@ -76,7 +76,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.RefreshLogContextTest do
     # as something else.
     test "a helper's own provider wins over a caller-supplied one" do
       expect_refresh_rejection()
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       ZoomOAuthHelper.refresh_access_token("rt", nil,
         log_context: [integration_id: 42, provider: :not_zoom]

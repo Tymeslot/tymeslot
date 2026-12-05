@@ -78,7 +78,7 @@ defmodule Tymeslot.Analytics.ContractTest do
     end
 
     test "returns {:error, _} and logs a warning for an undeclared prop — does not raise" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       assert {:error, _reason} = Contract.validate!("onboarding_step_completed", %{user_id: 99})
 

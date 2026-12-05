@@ -535,7 +535,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPITest do
         {:ok, %Req.Response{status: 400, body: ~s({"error":"invalid_grant"})}}
       end)
 
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       assert {:error, :unauthorized, _message} = CalendarAPI.refresh_token(integration)
 
