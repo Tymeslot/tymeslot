@@ -17,7 +17,6 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ErrorTrackingQueries do
   alias ErrorTracker.Error
   alias ErrorTracker.Occurrence
   alias ErrorTracker.Plugins.Pruner
-  alias Tymeslot.AppEnv
   alias Tymeslot.Repo
 
   @prune_batch_size 200
@@ -30,7 +29,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ErrorTrackingQueries do
   :repo`.
   """
   @spec in_transaction?() :: boolean()
-  def in_transaction?, do: AppEnv.fetch_env!(:error_tracker, :repo).in_transaction?()
+  def in_transaction?, do: Application.fetch_env!(:error_tracker, :repo).in_transaction?()
 
   @doc """
   Replaces an error's stored reason with `scrubbed`, but only while it still

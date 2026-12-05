@@ -14,7 +14,9 @@ defmodule CredoChecks.AppEnvAccessor do
   it.
 
   `Application.compile_env/3` is untouched: it is fixed at compile time and no
-  test can override it either way.
+  test can override it either way. So is a read of another application's env
+  (`Application.fetch_env!(:phoenix, :gzippable_exts)`): a scoped override
+  covers only `:tymeslot`, so the accessor would gain it nothing.
 
   ## Scoping decision
 
@@ -76,12 +78,33 @@ defmodule CredoChecks.AppEnvAccessor do
       String.ends_with?(filename, "_test.exs")
   end
 
+  # A piped read takes its application from the left-hand side. The call is
+  # judged here and left out of the returned node, so the walk does not visit
+  # it a second time as a direct read.
   defp traverse(
-         {{:., _, [{:__aliases__, _, [:Application]}, fun]}, meta, _args} = ast,
+         {:|>, pipe_meta, [app, {{:., _, [{:__aliases__, _, [:Application]}, fun]}, meta, _}]},
          issues,
          issue_meta
        )
        when fun in @reads do
+    {{:|>, pipe_meta, [app]}, add_issue(issues, app, fun, meta, issue_meta)}
+  end
+
+  defp traverse(
+         {{:., _, [{:__aliases__, _, [:Application]}, fun]}, meta, [app | _]} = ast,
+         issues,
+         issue_meta
+       )
+       when fun in @reads do
+    {ast, add_issue(issues, app, fun, meta, issue_meta)}
+  end
+
+  defp traverse(ast, issues, _issue_meta), do: {ast, issues}
+
+  defp add_issue(issues, app, _fun, _meta, _issue_meta) when is_atom(app) and app != :tymeslot,
+    do: issues
+
+  defp add_issue(issues, _app, fun, meta, issue_meta) do
     issue =
       format_issue(issue_meta,
         message:
@@ -91,8 +114,6 @@ defmodule CredoChecks.AppEnvAccessor do
         trigger: "Application.#{fun}"
       )
 
-    {ast, [issue | issues]}
+    [issue | issues]
   end
-
-  defp traverse(ast, issues, _issue_meta), do: {ast, issues}
 end

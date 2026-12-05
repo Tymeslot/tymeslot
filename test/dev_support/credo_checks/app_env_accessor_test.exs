@@ -43,9 +43,32 @@ defmodule CredoChecks.AppEnvAccessorTest do
       |> run_check(AppEnvAccessor)
       |> assert_issue(fn issue -> assert issue.trigger == "Application.get_env" end)
     end
+
+    test "flags a read whose application is not a literal" do
+      """
+      defmodule Tymeslot.Thing do
+        def value(app), do: Application.get_env(app, :key)
+      end
+      """
+      |> to_source_file("lib/tymeslot/thing.ex")
+      |> run_check(AppEnvAccessor)
+      |> assert_issue()
+    end
   end
 
   describe "accepted cases" do
+    test "accepts reads of another application's env, direct or piped" do
+      """
+      defmodule Tymeslot.Thing do
+        def exts, do: Application.fetch_env!(:phoenix, :gzippable_exts)
+        def enabled, do: :error_tracker |> Application.get_env(:enabled, true)
+      end
+      """
+      |> to_source_file("lib/tymeslot/thing.ex")
+      |> run_check(AppEnvAccessor)
+      |> refute_issues()
+    end
+
     test "accepts reads through Tymeslot.AppEnv and compile-time reads" do
       """
       defmodule Tymeslot.Thing do
