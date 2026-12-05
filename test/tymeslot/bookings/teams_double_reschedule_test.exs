@@ -24,20 +24,17 @@ defmodule Tymeslot.Bookings.TeamsDoubleRescheduleTest do
   the Teams link on the booking and in its emails being that event's.
   """
 
-  # Not async: the calendar module is swapped application-wide for the real
-  # runtime one, room creation runs through the application-wide Teams circuit
-  # breaker, and the email mock is shared.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :calendar
   @moduletag :video
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.MeetingTestHelpers
 
   alias Tymeslot.Bookings.Reschedule
@@ -575,14 +572,9 @@ defmodule Tymeslot.Bookings.TeamsDoubleRescheduleTest do
   defp reply(status, body), do: {:ok, %Req.Response{status: status, body: Jason.encode!(body)}}
 
   defp use_runtime_calendar do
-    calendar_module = Application.get_env(:tymeslot, :calendar_module)
-    outlook_api = Application.get_env(:tymeslot, :outlook_calendar_api_module)
-    Application.put_env(:tymeslot, :calendar_module, Operations)
-    Application.put_env(:tymeslot, :outlook_calendar_api_module, CalendarAPI)
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :calendar_module, calendar_module)
-      Application.put_env(:tymeslot, :outlook_calendar_api_module, outlook_api)
-    end)
+    with_scoped_config(:tymeslot,
+      calendar_module: Operations,
+      outlook_calendar_api_module: CalendarAPI
+    )
   end
 end

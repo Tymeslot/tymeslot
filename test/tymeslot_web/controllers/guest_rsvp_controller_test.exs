@@ -1,9 +1,9 @@
 defmodule TymeslotWeb.GuestRsvpControllerTest do
-  # Uses the global ETS rate limiter; must not run concurrently.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :meetings
   @moduletag :controllers
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Factory
   alias Tymeslot.Meetings.GuestQueries
@@ -278,19 +278,11 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
     end
 
     test "an unknown token shows the instance defaults only", %{conn: conn} do
-      previous = Application.get_env(:tymeslot, :booking_privacy_policy_url)
-
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :booking_privacy_policy_url,
         "https://instance.example/privacy"
       )
-
-      on_exit(fn ->
-        if previous,
-          do: Application.put_env(:tymeslot, :booking_privacy_policy_url, previous),
-          else: Application.delete_env(:tymeslot, :booking_privacy_policy_url)
-      end)
 
       html = conn |> get(~p"/guest/nope-not-a-token/accept") |> html_response(404)
 

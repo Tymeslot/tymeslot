@@ -1,10 +1,6 @@
 defmodule Tymeslot.Integrations.Calendar.DiscoveryTest do
-  # async: false — CalDAV discovery runs HTTP calls inside a circuit-breaker
-  # GenServer; in async (private) mode that process has no Mox allowance and
-  # the stub is bypassed, causing the success branch to never fire.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.Creation
@@ -12,6 +8,7 @@ defmodule Tymeslot.Integrations.Calendar.DiscoveryTest do
   alias Tymeslot.Integrations.Calendar.Reconnection
   alias Tymeslot.Integrations.Calendar.Shared.ErrorHandler
   alias Tymeslot.Security.Encryption
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Mox
 
@@ -221,19 +218,10 @@ defmodule Tymeslot.Integrations.Calendar.DiscoveryTest do
 
   describe "error classification under a non-English locale" do
     setup do
-      original = Application.get_env(:tymeslot, :pseudo_locale_enabled)
-      Application.put_env(:tymeslot, :pseudo_locale_enabled, true)
+      with_scoped_config(:tymeslot, :pseudo_locale_enabled, true)
       Gettext.put_locale(TymeslotWeb.Gettext, "pseudo")
 
-      on_exit(fn ->
-        Gettext.put_locale(TymeslotWeb.Gettext, "en")
-
-        if is_nil(original) do
-          Application.delete_env(:tymeslot, :pseudo_locale_enabled)
-        else
-          Application.put_env(:tymeslot, :pseudo_locale_enabled, original)
-        end
-      end)
+      on_exit(fn -> Gettext.put_locale(TymeslotWeb.Gettext, "en") end)
 
       :ok
     end

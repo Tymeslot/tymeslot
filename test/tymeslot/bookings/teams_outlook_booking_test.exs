@@ -17,20 +17,17 @@ defmodule Tymeslot.Bookings.TeamsOutlookBookingTest do
   updates (#191).
   """
 
-  # Not async: the calendar module is swapped application-wide for the real
-  # runtime one, and room creation runs through the application-wide Teams
-  # circuit breaker.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :calendar
   @moduletag :video
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
@@ -228,14 +225,9 @@ defmodule Tymeslot.Bookings.TeamsOutlookBookingTest do
   end
 
   defp use_runtime_calendar do
-    calendar_module = Application.get_env(:tymeslot, :calendar_module)
-    outlook_api = Application.get_env(:tymeslot, :outlook_calendar_api_module)
-    Application.put_env(:tymeslot, :calendar_module, Operations)
-    Application.put_env(:tymeslot, :outlook_calendar_api_module, CalendarAPI)
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :calendar_module, calendar_module)
-      Application.put_env(:tymeslot, :outlook_calendar_api_module, outlook_api)
-    end)
+    with_scoped_config(:tymeslot,
+      calendar_module: Operations,
+      outlook_calendar_api_module: CalendarAPI
+    )
   end
 end

@@ -1,17 +1,16 @@
 defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar
-  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
 
   alias Ecto.Changeset
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI
   alias Tymeslot.Repo
@@ -392,18 +391,7 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
     setup :verify_on_exit!
 
     setup do
-      CalendarCircuitBreaker.reset(:google)
-      on_exit(fn -> CalendarCircuitBreaker.reset(:google) end)
-
-      previous = Application.get_env(:tymeslot, :webhook_base_url)
-      Application.put_env(:tymeslot, :webhook_base_url, "https://tymeslot.example")
-
-      on_exit(fn ->
-        case previous do
-          nil -> Application.delete_env(:tymeslot, :webhook_base_url)
-          value -> Application.put_env(:tymeslot, :webhook_base_url, value)
-        end
-      end)
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://tymeslot.example")
 
       stub(GoogleCalendarAPIMock, :register_push_channel, &CalendarAPI.register_push_channel/1)
 
@@ -478,16 +466,7 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
 
   describe "perform/1 - push registration backfill (WEBHOOK_BASE_URL set)" do
     setup do
-      previous = Application.get_env(:tymeslot, :webhook_base_url)
-      Application.put_env(:tymeslot, :webhook_base_url, "https://tymeslot.example")
-
-      on_exit(fn ->
-        case previous do
-          nil -> Application.delete_env(:tymeslot, :webhook_base_url)
-          value -> Application.put_env(:tymeslot, :webhook_base_url, value)
-        end
-      end)
-
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://tymeslot.example")
       :ok
     end
 
@@ -549,13 +528,7 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
 
   describe "perform/1 - push registration backfill (WEBHOOK_BASE_URL unset)" do
     setup do
-      previous = Application.get_env(:tymeslot, :webhook_base_url)
-      Application.delete_env(:tymeslot, :webhook_base_url)
-
-      on_exit(fn ->
-        if previous, do: Application.put_env(:tymeslot, :webhook_base_url, previous)
-      end)
-
+      without_scoped_config(:tymeslot, :webhook_base_url)
       :ok
     end
 

@@ -14,20 +14,19 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
   back to the meeting type. The setup is `embed_paid_booking_test.exs`'s.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :payments
   @moduletag :themes
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
@@ -52,7 +51,6 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
     # Landing on the cancelled page ends the checkout at Stripe.
     StripeStub.stub(
@@ -62,21 +60,14 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
 
     # Core ships with meeting payments off; without this the paid branch
     # never reaches the Stripe adapter.
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50
     )
 
-    old_captcha = Application.get_env(:tymeslot, :captcha, [])
-
-    Application.put_env(
-      :tymeslot,
-      :captcha,
-      Keyword.put(old_captcha, :booking_enabled, false)
-    )
-
-    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_captcha) end)
+    captcha = Keyword.put(AppEnv.get_env(:tymeslot, :captcha, []), :booking_enabled, false)
+    with_scoped_config(:tymeslot, :captcha, captcha)
 
     TestMocks.setup_all_mocks()
 
