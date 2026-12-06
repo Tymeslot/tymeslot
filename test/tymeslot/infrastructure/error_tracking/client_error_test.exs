@@ -4,9 +4,8 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ClientErrorTest do
   @moduletag :infrastructure
   @moduletag :unit
 
-  import ExUnit.CaptureLog
-
   alias Tymeslot.Infrastructure.ErrorTracking.ClientError
+  alias Tymeslot.Test.LogCapture
 
   defmodule MisconfiguredError do
     defexception message: "bad status", plug_status: :not_a_status
@@ -39,7 +38,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ClientErrorTest do
 
     test "is true, without a warning, for LiveView's reload after a 4xx in connected mount" do
       log =
-        capture_log(fn ->
+        logged(fn ->
           assert ClientError.client_error_kind?(
                    "Elixir.Phoenix.LiveView.ReloadError",
                    @request
@@ -56,7 +55,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ClientErrorTest do
 
     test "is false, with a warning, when the status cannot be resolved" do
       log =
-        capture_log(fn ->
+        logged(fn ->
           refute ClientError.client_error_kind?(Atom.to_string(MisconfiguredError), @request)
         end)
 
@@ -80,7 +79,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ClientErrorTest do
 
     test "is false, with a warning, for a name that is not an existing atom" do
       log =
-        capture_log(fn ->
+        logged(fn ->
           refute ClientError.client_error_kind?(
                    "Elixir.Tymeslot.NoSuchModuleEverDefined",
                    @request
@@ -99,5 +98,12 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ClientErrorTest do
       refute ClientError.request_origin?(%{"user_id" => 7})
       refute ClientError.request_origin?(%{})
     end
+  end
+
+  # Only this test's own processes: a node-wide capture also records what
+  # concurrent tests log.
+  defp logged(fun) do
+    LogCapture.with_capture([scope: :test], fun)
+    Enum.map_join(LogCapture.drain(), "\n", &LogCapture.dump/1)
   end
 end
