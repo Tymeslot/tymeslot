@@ -144,11 +144,11 @@ A host has one **main page** at `/<username>` and may add extra **booking pages*
 
 ### Bot protection, security checks and the site owner
 
-An admin chooses which **bot check** protects the public forms: ALTCHA (a proof-of-work check that runs on the instance itself) or Google reCAPTCHA. The admin dashboard names it plainly; what visitors see in error messages is deliberately neutral and never mentions bots. Marketing copy speaks of **spam**. Keep the three registers apart.
+An admin chooses which **bot check** protects the public forms: ALTCHA (a proof-of-work check the instance issues and verifies itself) or Google reCAPTCHA. The admin dashboard names it plainly; what visitors see in error messages is deliberately neutral and never mentions bots. Marketing copy speaks of **spam**. Keep the three registers apart.
 
 | English | Ukrainian |
 |---|---|
-| **bot check** (the check itself, as an admin chooses it: *Bot check*, *the bot check chosen above*, *choose another bot check*, *the optional bot check runs on your own server*) | **перевірка на ботів** **[DECIDED]**; a bare *check* that refers back to it is **перевірка** (`Яка перевірка захищає форми…`). Never `капча` as a common noun, never `антибот` |
+| **bot check** (the check itself, as an admin chooses it: *Bot check*, *the bot check chosen above*, *choose another bot check*, *the optional bot check is issued and verified by your own server*) | **перевірка на ботів** **[DECIDED]**; a bare *check* that refers back to it is **перевірка** (`Яка перевірка захищає форми…`). Never `капча` as a common noun, never `антибот` |
 | **bot protection** (the feature and its toggles: *Bot protection*, *Bot protection on signup*, *Bot protection on booking forms turned on/off*) | **захист від ботів** **[DECIDED]**: `Захист від ботів у формах бронювання увімкнено`. *on signup* → **під час реєстрації**, never `при реєстрації` |
 | **security verification** / **security check** (the neutral wording visitors see in error messages) | **перевірка безпеки** **[DECIDED]**, one term for both English words: `перевірка` covers *verification* and *check* alike, and `верифікація` would be a needless loan. *Security verification failed* → **Не вдалося пройти перевірку безпеки**. Keep these messages as neutral as the English: no bots, no spam |
 | **spam** / **protected against spam** / **spam check** (marketing copy) | **спам** / **захищає від спаму** / **антиспамова перевірка**, only where the English says *spam*; never a stand-in for *bot check*. The mail folder is **папка «Спам»** |

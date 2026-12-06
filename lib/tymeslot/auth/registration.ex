@@ -46,8 +46,9 @@ defmodule Tymeslot.Auth.Registration do
       after than a person could is refused (`Tymeslot.Auth.SignupSecurity`).
       Left out, the submit is not timed
     - `:via` - `:signup_form` (the default) or `:provisioning`, for trusted
-      server-side callers with no browser. Provisioning skips the honeypot
-      and reCAPTCHA, which only a browser form can satisfy, and its
+      server-side callers with no browser. Provisioning skips the honeypot,
+      the time to submit and the bot check, which only a browser form can
+      satisfy, and its
       broadcast carries no terms acceptance or client, so the caller alone
       decides whether legal terms were accepted. The rate limit applies
       either way.

@@ -11,11 +11,13 @@ defmodule Tymeslot.Auth.SignupSecurity do
      faster after it appeared than a person or an agent reading it could is
      refused with an error the visitor can retry. Checked before the rate
      limit, so the retry is not charged for it.
-  3. **Rate limit** — fast per-IP gate that runs before reCAPTCHA so
-     distributed bots cannot burn Google API quota. The per-address limit is
+  3. **Rate limit** — fast per-IP gate that runs before the bot check, so
+     bots cannot spend unlimited attempts on it (Google API quota under
+     reCAPTCHA, a PBKDF2 verification per attempt under ALTCHA). The per-address limit is
      not part of the gate: `Tymeslot.Auth.Registration` charges it once the
      input is valid, and answers it without refusing.
-  4. **reCAPTCHA v3** — score-based human verification.
+  4. **Bot check** (`Tymeslot.Security.Captcha`): the instance's provider,
+     ALTCHA proof-of-work or reCAPTCHA v3, when the signup check is on.
 
   This module owns the gate decision only. `Tymeslot.Auth.Registration`
   runs it at the start of every sign-up, so the signup rate limit is charged
@@ -51,7 +53,7 @@ defmodule Tymeslot.Auth.SignupSecurity do
   `opts` carries the request context (`:ip`, `:user_agent`), the form's
   `Tymeslot.Security.SubmitTiming.start/0` reading as `:form_shown_at` (left
   out, the submit is not timed), and `:bot_checks` (default `true`): `false`
-  skips the honeypot, the time to submit and reCAPTCHA, which only a browser
+  skips the honeypot, the time to submit and the bot check, which only a browser
   form can satisfy, for trusted server-side callers. The rate limit always
   applies.
 
@@ -59,7 +61,7 @@ defmodule Tymeslot.Auth.SignupSecurity do
   - `:honeypot` — bot-filled honeypot, caller should fake success
   - `:ok` — human submission within rate limits, caller may register
   - `{:error, kind, message}` — rejected by the time to submit, the rate
-    limiter or reCAPTCHA
+    limiter or the bot check
   """
   @spec gate(map(), keyword()) :: gate_result()
   def gate(user_params, opts) do

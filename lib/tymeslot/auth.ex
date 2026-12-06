@@ -187,8 +187,8 @@ defmodule Tymeslot.Auth do
   open (see `check_password_flow/1`: both password authentication and
   registration must be enabled).
 
-  Runs the anti-abuse gate (honeypot, time to submit, rate limit,
-  reCAPTCHA), validates the input, creates the account and its profile,
+  Runs the anti-abuse gate (honeypot, time to submit, rate limit, bot
+  check), validates the input, creates the account and its profile,
   broadcasts the registration and sends the verification email. `opts`
   carries the client (`:ip`, `:user_agent`), when the form appeared
   (`:form_shown_at`) and `:via`; see
