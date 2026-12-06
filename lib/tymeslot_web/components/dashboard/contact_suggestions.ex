@@ -37,7 +37,7 @@ defmodule TymeslotWeb.Components.Dashboard.ContactSuggestions do
   def contact_suggestions(assigns) do
     ~H"""
     <div
-      id={"#{@for}-contact-suggest"}
+      id={"contact-suggest-#{@for}"}
       phx-hook="ContactSuggest"
       phx-update="ignore"
       data-input={@for}

@@ -60,7 +60,7 @@ export const ContactSuggest = {
   mounted() {
     this.inputId = this.el.dataset.input;
     this.mode = this.el.dataset.mode || "replace";
-    this.listId = `${this.inputId}-contact-suggestions`;
+    this.listId = `contact-suggestions-${this.inputId}`;
     this.contacts = [];
     this.active = -1;
     this.timer = null;

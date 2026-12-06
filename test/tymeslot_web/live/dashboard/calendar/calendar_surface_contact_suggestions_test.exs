@@ -80,8 +80,19 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceContactSuggestionsTest d
 
       assert has_element?(
                lv,
-               ~s(##{input_id}-contact-suggest[phx-hook="ContactSuggest"][data-input="#{input_id}"][data-submit][data-submitter="calendar-panel-guest-add"][data-named])
+               ~s(#contact-suggest-#{input_id}[phx-hook="ContactSuggest"][data-input="#{input_id}"][data-submit][data-submitter="calendar-panel-guest-add"][data-named])
              )
+    end
+
+    test "leaves the guest field the only element whose id starts with the field's", %{lv: lv} do
+      # Browser tests reach the field by its id prefix; an element named after
+      # the field must not match that prefix too.
+      ids =
+        Regex.scan(~r/id="(calendar-panel-guest-email-[^"]*)"/, render(lv),
+          capture: :all_but_first
+        )
+
+      assert [[_input_id]] = ids
     end
 
     test "a guest typed with a name shows it on the chip, at the address alone", %{lv: lv} do
@@ -194,10 +205,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceContactSuggestionsTest d
 
       assert has_element?(
                lv,
-               ~s(##{input_id}-contact-suggest[data-input="#{input_id}"][data-submit][data-named])
+               ~s(#contact-suggest-#{input_id}[data-input="#{input_id}"][data-submit][data-named])
              )
 
-      refute has_element?(lv, ~s(##{input_id}-contact-suggest[data-submitter]))
+      refute has_element?(lv, ~s(#contact-suggest-#{input_id}[data-submitter]))
     end
 
     test "a guest invited with a name is written to the calendar with it", %{lv: lv} do

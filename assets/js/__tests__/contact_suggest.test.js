@@ -92,7 +92,7 @@ describe("ContactSuggest hook", () => {
 
     await type("ad");
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-    expect(input.getAttribute("aria-activedescendant")).toBe("guest-contact-suggestions-0");
+    expect(input.getAttribute("aria-activedescendant")).toBe("contact-suggestions-guest-0");
 
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
 

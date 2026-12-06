@@ -25,6 +25,6 @@ defmodule TymeslotWeb.Dashboard.ContactSuggestionsAnchorTest do
 
     [id] = Regex.run(~r/id="(poll-invitees-[^"]+)"/, render(lv), capture: :all_but_first)
 
-    assert has_element?(lv, ~s(##{id}-contact-suggest[data-mode="append"][data-input="#{id}"]))
+    assert has_element?(lv, ~s(#contact-suggest-#{id}[data-mode="append"][data-input="#{id}"]))
   end
 end
