@@ -1,5 +1,5 @@
 defmodule Tymeslot.ReleaseDeleteAccountTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
@@ -26,7 +26,7 @@ defmodule Tymeslot.ReleaseDeleteAccountTest do
   end
 
   setup do
-    with_config(:tymeslot, :account_deletion_hook, nil)
+    with_scoped_config(:tymeslot, :account_deletion_hook, nil)
     :ok
   end
 
@@ -38,7 +38,7 @@ defmodule Tymeslot.ReleaseDeleteAccountTest do
   end
 
   test "returns the error when the deletion hook refuses, leaving the account pending" do
-    with_config(:tymeslot, :account_deletion_hook, RefusingHook)
+    with_scoped_config(:tymeslot, :account_deletion_hook, RefusingHook)
     user = insert(:user, email: "leaver@example.com")
 
     assert Release.delete_account("leaver@example.com") == {:error, :subscription_active}
@@ -47,7 +47,7 @@ defmodule Tymeslot.ReleaseDeleteAccountTest do
   end
 
   test "queues the retry job in the future so it cannot race the synchronous deletion" do
-    with_config(:tymeslot, :account_deletion_hook, RefusingHook)
+    with_scoped_config(:tymeslot, :account_deletion_hook, RefusingHook)
     user = insert(:user, email: "leaver@example.com")
     user_id = user.id
 

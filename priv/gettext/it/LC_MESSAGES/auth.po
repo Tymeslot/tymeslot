@@ -200,7 +200,7 @@ msgstr "La password è obbligatoria"
 msgid "Please enter your email and password."
 msgstr "Inserisci la tua email e la password."
 
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Privacy Policy"
 msgstr "Informativa sulla privacy"
@@ -290,7 +290,7 @@ msgstr "Inizia a pianificare le tue riunioni con facilità. Zero attriti, contro
 msgid "Success!"
 msgstr "Fatto!"
 
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Terms of Service"
 msgstr "Termini di servizio"
@@ -498,7 +498,7 @@ msgstr "La tua sessione è scaduta. Accedi di nuovo."
 msgid "I accept the %{terms} and %{privacy_policy}"
 msgstr "Accetto i %{terms} e l'%{privacy_policy}"
 
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
+#: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "This site is protected by reCAPTCHA and the Google %{privacy_policy} and %{terms} apply."
 msgstr "Questo sito è protetto da reCAPTCHA e si applicano l'%{privacy_policy} e i %{terms} di Google."
@@ -778,11 +778,6 @@ msgstr "Il tuo account è in fase di eliminazione"
 msgid "Your account is being deleted and can no longer be restored."
 msgstr "Il tuo account è in fase di eliminazione e non può più essere ripristinato."
 
-#: lib/tymeslot_web/controllers/auth/account_restore_html.ex
-#, elixir-autogen, elixir-format
-msgid "Your account is in the process of being deleted (scheduled for %{for_date}). If you want to keep it, restore it here."
-msgstr "Il tuo account è in fase di eliminazione (programmata per %{for_date}). Se vuoi conservarlo, ripristinalo qui."
-
 #: lib/tymeslot/auth/email_change.ex
 #, elixir-autogen, elixir-format
 msgid "The verification email could not be sent. Please try again."
@@ -800,6 +795,46 @@ msgid "Welcome back. Your account has been restored, but %{names} needs reconnec
 msgid_plural "Welcome back. Your account has been restored, but %{names} need reconnecting. Until you reconnect them, your booking page may not offer times or take bookings."
 msgstr[0] "Ti diamo il bentornato. Il tuo account è stato ripristinato, ma l'integrazione %{names} va ricollegata. Finché non la ricolleghi, la tua pagina di prenotazione potrebbe non offrire fasce orarie né ricevere prenotazioni."
 msgstr[1] "Ti diamo il bentornato. Il tuo account è stato ripristinato, ma le integrazioni %{names} vanno ricollegate. Finché non le ricolleghi, la tua pagina di prenotazione potrebbe non offrire fasce orarie né ricevere prenotazioni."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "I'm not a robot"
+msgstr "Non sono un robot"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification expired. Try again."
+msgstr "Verifica scaduta. Riprova."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification failed. Try again later."
+msgstr "Verifica non riuscita. Riprova più tardi."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verification required!"
+msgstr "Verifica richiesta!"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verified"
+msgstr "Verificato"
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verifying..."
+msgstr "Verifica in corso..."
+
+#: lib/tymeslot_web/themes/shared/security_fields.ex
+#, elixir-autogen, elixir-format
+msgid "Verifying... please wait."
+msgstr "Verifica in corso... attendi."
+
+#: lib/tymeslot_web/controllers/auth/account_restore_html.ex
+#, elixir-autogen, elixir-format
+msgid "Your account is in the process of being deleted (scheduled for %{for_date}). If you want to keep it, restore it here."
+msgstr "Il tuo account è in fase di eliminazione (programmata per %{for_date}). Se vuoi conservarlo, ripristinalo qui."
 
 #: lib/tymeslot_web/components/core_components/forms.ex
 #, elixir-autogen, elixir-format
@@ -830,3 +865,8 @@ msgstr "Una lettera maiuscola"
 #, elixir-autogen, elixir-format
 msgid "Password must contain:"
 msgstr "La password deve contenere:"
+
+#: lib/tymeslot/auth/signup_security.ex
+#, elixir-autogen, elixir-format
+msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+msgstr "La verifica di sicurezza richiede una connessione sicura (HTTPS), ma questa pagina non è stata caricata in HTTPS, quindi non è possibile inviare il modulo. Avvisa il gestore del sito."

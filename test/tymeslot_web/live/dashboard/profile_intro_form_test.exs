@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.ProfileIntroFormTest do
   paragraphs and line breaks, escaped, cleaned of null bytes, refused over
   the caps, and gone again when cleared.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :profiles
   @moduletag :integration

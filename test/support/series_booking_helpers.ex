@@ -13,7 +13,6 @@ defmodule TymeslotWeb.SeriesBookingHelpers do
   """
 
   import ExUnit.Assertions
-  import ExUnit.Callbacks, only: [on_exit: 1]
   import Mox
   import Phoenix.ConnTest, only: [get: 2]
   import Phoenix.LiveViewTest
@@ -23,10 +22,8 @@ defmodule TymeslotWeb.SeriesBookingHelpers do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
 
@@ -57,25 +54,19 @@ defmodule TymeslotWeb.SeriesBookingHelpers do
     ]
 
   @doc """
-  The setup every series suite runs: rate limits and the availability cache
-  cleared, payments on, the booking reCAPTCHA off, an empty calendar.
+  The setup every series suite runs: payments on for this test, and an empty
+  calendar.
   Returns `%{day: tomorrow}`.
   """
   @spec setup_series(map()) :: map()
   def setup_series(tags) do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50
     )
-
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, recaptcha) end)
 
     TestMocks.setup_all_mocks()
 

@@ -85,11 +85,6 @@ msgstr ""
 
 #: lib/tymeslot/onboarding/dashboard_tour.ex
 #, elixir-autogen, elixir-format
-msgid "Go create your first event type - and let people book you."
-msgstr ""
-
-#: lib/tymeslot/onboarding/dashboard_tour.ex
-#, elixir-autogen, elixir-format
 msgid "Everything lives here"
 msgstr ""
 
@@ -206,4 +201,9 @@ msgstr ""
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
 msgid "Charge for your group sessions"
+msgstr ""
+
+#: lib/tymeslot/onboarding/dashboard_tour.ex
+#, elixir-autogen, elixir-format
+msgid "Go create your first meeting type - and let people book you."
 msgstr ""

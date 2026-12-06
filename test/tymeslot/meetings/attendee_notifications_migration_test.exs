@@ -19,6 +19,7 @@ defmodule Tymeslot.Meetings.AttendeeNotificationsMigrationTest do
 
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.Repo

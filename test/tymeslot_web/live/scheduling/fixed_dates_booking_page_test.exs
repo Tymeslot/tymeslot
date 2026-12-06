@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
   cannot be booked.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
@@ -37,7 +37,6 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     %{user: insert(:user)}
@@ -89,7 +88,7 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
       set: [{field, value}]
     )
 
-    AvailabilityCache.clear_all()
+    AvailabilityCache.invalidate_for_user(session.organizer_user_id)
   end
 
   for %{id: theme, name: name} <- ThemeTestMatrix.all() do
@@ -144,7 +143,7 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
         assert [%{id: id}] = PlannedSessions.list(meeting_type)
         assert id == session.id
 
-        AvailabilityCache.clear_all()
+        AvailabilityCache.invalidate_for_user(meeting_type.user_id)
         {:ok, view, _html} = open(profile)
         wait_until(fn -> has_element?(view, @entry) end)
         assert has_element?(view, @entry, "2 spots left")

@@ -10,6 +10,7 @@ defmodule TymeslotWeb.InvitationJourneyTest do
 
   @moduletag :auth
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest

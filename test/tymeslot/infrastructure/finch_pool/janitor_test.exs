@@ -14,6 +14,7 @@ defmodule Tymeslot.Infrastructure.FinchPool.JanitorTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :global_state
 
   alias Finch.Pool
   alias Tymeslot.Infrastructure.FinchPool.Janitor
@@ -269,8 +270,10 @@ defmodule Tymeslot.Infrastructure.FinchPool.JanitorTest do
 
     {elapsed_us, 0} = :timer.tc(fn -> Janitor.sweep(janitor) end)
 
-    # At most two are stopped again, each waiting up to a second.
-    assert div(elapsed_us, 1_000) < 2_500
+    # At most two are stopped again, each waiting up to a second: two seconds
+    # and change, where waiting on all five would take five. The bound sits
+    # between the two, clear of a loaded machine's overhead.
+    assert div(elapsed_us, 1_000) < 4_000
     assert %{draining: draining} = :sys.get_state(janitor)
     assert MapSet.equal?(draining, MapSet.new(pools))
   end

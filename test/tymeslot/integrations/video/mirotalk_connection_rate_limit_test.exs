@@ -9,10 +9,7 @@ defmodule Tymeslot.Integrations.Video.MiroTalkConnectionRateLimitTest do
   button, integration setup — drew from a single bucket of 20 per 10 minutes.
   """
 
-  # Synchronous like the other rate-limiter suites: several async tests call
-  # `RateLimiter.clear_all/0`, which wipes the shared ETS table these counts
-  # depend on.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :security

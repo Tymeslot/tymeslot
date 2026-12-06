@@ -10,7 +10,7 @@ defmodule TymeslotWeb.Live.Scheduling.VenueChoiceFlowTest do
   the location row itself.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
@@ -18,12 +18,12 @@ defmodule TymeslotWeb.Live.Scheduling.VenueChoiceFlowTest do
 
   import Mox
   import Tymeslot.BookingTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias Tymeslot.Venues
   alias TymeslotWeb.ThemeTestMatrix
@@ -35,12 +35,9 @@ defmodule TymeslotWeb.Live.Scheduling.VenueChoiceFlowTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_cfg) end)
+    old_cfg = AppEnv.get_env(:tymeslot, :captcha, [])
+    with_scoped_config(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
 
     TestMocks.setup_all_mocks()
 

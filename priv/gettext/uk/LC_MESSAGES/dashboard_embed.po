@@ -492,3 +492,13 @@ msgstr "%{name} (прихований)"
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
 msgstr "Прихований"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "%{title} code"
+msgstr "Код для «%{title}»"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Embed only on websites that use HTTPS: on a page served over plain http://, the booking form's bot check cannot run, so bookings cannot be sent from it"
+msgstr "Вбудовуйте віджет лише на сайти, які використовують HTTPS: на сторінці, відкритій через звичайний http://, перевірка на ботів у формі бронювання не може запуститися, тому надіслати з неї бронювання неможливо"

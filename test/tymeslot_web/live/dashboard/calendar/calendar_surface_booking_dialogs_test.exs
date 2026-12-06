@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
 
   # Answers run in a task off the LiveView, and the Stripe mock is reached
   # from the LiveView's process, as in `CalendarSurfaceBookingsTest`.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
@@ -36,8 +36,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.Workers.CalendarEventDeleteWorker
   alias Tymeslot.Workers.EmailWorker
-
-  @async_timeout 1_000
 
   setup %{conn: conn}, do: owner(conn)
 
@@ -143,7 +141,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
       lv |> element("#calendar-preview-decline") |> render_click()
 
       lv |> form("#decline-request-form", %{"reason" => "Away"}) |> render_submit()
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert reload(meeting).status == :cancelled
 
@@ -201,7 +199,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
       {:ok, _approved} = Approval.approve(meeting)
 
       lv |> form("#decline-request-form", %{"reason" => "Away"}) |> render_submit()
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert render(lv) =~ "That request had already been answered."
       assert reload(meeting).status == :confirmed

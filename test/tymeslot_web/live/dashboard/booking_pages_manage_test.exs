@@ -17,7 +17,7 @@ defmodule TymeslotWeb.Dashboard.BookingPagesManageTest do
   setup :setup_dashboard_user_with_theme
 
   setup %{profile: profile} do
-    %{profile: profile |> Changeset.change(username: "joern") |> Repo.update!()}
+    %{profile: profile |> Changeset.change(username: "joern-8") |> Repo.update!()}
   end
 
   test "creates a page from the dialog and opens its tab", %{conn: conn, profile: profile} do
@@ -93,7 +93,7 @@ defmodule TymeslotWeb.Dashboard.BookingPagesManageTest do
       view |> element("#new-booking-page-address-preview") |> render()
 
     host = URI.parse(Endpoint.url()).host
-    assert preview =~ ~r"#{host}(:\d+)?/joern/<span[^>]*>einfachiso</span>"
+    assert preview =~ ~r"#{host}(:\d+)?/joern-8/<span[^>]*>einfachiso</span>"
     refute preview =~ "://#{host}"
   end
 
@@ -210,7 +210,7 @@ defmodule TymeslotWeb.Dashboard.BookingPagesManageTest do
     assert has_element?(
              view,
              "#booking-page-select option[value='profile']",
-             "Main page · /joern"
+             "Main page · /joern-8"
            )
 
     view |> element("#booking-page-tabs-tab-#{page.id}") |> render_click()
@@ -309,12 +309,12 @@ defmodule TymeslotWeb.Dashboard.BookingPagesManageTest do
     [page] = BookingPages.list(ctx.profile.id)
 
     # A draft until it lists a type: its address names nothing yet.
-    assert {:error, {:redirect, %{to: "/joern"}}} = live(ctx.conn, ~p"/joern/einfachiso")
+    assert {:error, {:redirect, %{to: "/joern-8"}}} = live(ctx.conn, ~p"/joern-8/einfachiso")
 
     {:ok, view, _html} = live(ctx.conn, ~p"/dashboard/pages?#{[page: page.id]}")
     view |> element("#page-settings-#{page.id}-type-#{type.id}") |> render_click()
 
-    {:ok, _view, after_html} = live(ctx.conn, ~p"/joern/einfachiso")
+    {:ok, _view, after_html} = live(ctx.conn, ~p"/joern-8/einfachiso")
     assert after_html =~ "ISO audit"
   end
 
@@ -411,7 +411,7 @@ defmodule TymeslotWeb.Dashboard.BookingPagesManageTest do
 
     assert %{name: "einfachISO", slug: "iso"} = Repo.reload!(page)
     assert has_element?(view, "#booking-page-tabs-tab-#{page.id}", "einfachISO")
-    assert has_element?(view, "#booking-page-select option", "einfachISO · /joern/iso")
+    assert has_element?(view, "#booking-page-select option", "einfachISO · /joern-8/iso")
     assert {:moved, "iso"} = BookingPages.locate(profile, "einfachiso")
     assert has_element?(view, "#page-settings-#{page.id}-details input[value='einfachISO']")
   end

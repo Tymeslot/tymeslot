@@ -6,14 +6,13 @@ defmodule TymeslotWeb.HealthcheckControllerTest do
 
   @moduletag :infrastructure
   @moduletag :controllers
+  @moduletag sync: :meck
 
   import ExUnit.CaptureLog
 
   alias Tymeslot.Infrastructure.HealthQueries
-  alias Tymeslot.Security.RateLimiter
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 

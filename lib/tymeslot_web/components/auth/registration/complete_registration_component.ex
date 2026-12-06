@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Registration.CompleteRegistrationComponent do
   import TymeslotWeb.Shared.Auth.ButtonComponents
   use TymeslotWeb.Components.CoreComponents
 
+  alias Tymeslot.AppEnv
   alias TymeslotWeb.Components.CoreComponents.Forms
 
   @doc """
@@ -38,7 +39,7 @@ defmodule TymeslotWeb.Registration.CompleteRegistrationComponent do
             errors={@completion_errors.email}
             value={@completion_draft["email"]}
           />
-          <%= if Application.get_env(:tymeslot, :enforce_legal_agreements, false) do %>
+          <%= if AppEnv.get_env(:tymeslot, :enforce_legal_agreements, false) do %>
             <.terms_checkbox
               name="auth[terms_accepted]"
               style={:complex}

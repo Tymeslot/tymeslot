@@ -105,6 +105,7 @@ defmodule Tymeslot.Dashboard.ExtensionSchema do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias TymeslotWeb.Components.CoreComponents.Heroicons
 
@@ -331,7 +332,7 @@ defmodule Tymeslot.Dashboard.ExtensionSchema do
   """
   @spec validate_and_log!(atom()) :: :ok
   def validate_and_log!(config_key) do
-    extensions = Application.get_env(:tymeslot, config_key, [])
+    extensions = AppEnv.get_env(:tymeslot, config_key, [])
 
     case validate_all(extensions) do
       :ok ->

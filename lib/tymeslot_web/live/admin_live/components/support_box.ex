@@ -60,6 +60,7 @@ defmodule TymeslotWeb.AdminLive.Components.SupportBox do
             rel="noopener noreferrer"
             variant={:secondary}
             size={:sm}
+            class="max-w-full whitespace-normal text-left"
           >
             {dgettext("dashboard_admin", "Star on GitHub")}
           </.action_link>
@@ -82,6 +83,7 @@ defmodule TymeslotWeb.AdminLive.Components.SupportBox do
             rel="noopener noreferrer"
             variant={:secondary}
             size={:sm}
+            class="max-w-full whitespace-normal text-left"
           >
             {dgettext("dashboard_admin", "Become a sponsor")}
           </.action_link>
@@ -99,7 +101,12 @@ defmodule TymeslotWeb.AdminLive.Components.SupportBox do
             )
           }
         >
-          <.action_link navigate={~p"/admin/email"} variant={:secondary} size={:sm}>
+          <.action_link
+            navigate={~p"/admin/email"}
+            variant={:secondary}
+            size={:sm}
+            class="max-w-full whitespace-normal text-left"
+          >
             {dgettext("dashboard_admin", "Set up alerts")}
           </.action_link>
         </.ask>
@@ -122,6 +129,7 @@ defmodule TymeslotWeb.AdminLive.Components.SupportBox do
             rel="noopener noreferrer"
             variant={:secondary}
             size={:sm}
+            class="max-w-full whitespace-normal text-left"
           >
             {dgettext("dashboard_admin", "Open an issue")}
           </.action_link>

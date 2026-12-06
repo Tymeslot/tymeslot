@@ -1,33 +1,108 @@
 // Utility hooks for LiveView
 // Handles general utility functions like flash messages, scrolling, and focus
 
+// How long a toast stays in view before it dismisses itself.
+const FLASH_DISMISS_MS = 6000;
+
 // Flash message hook for auto-dismiss functionality
 export const Flash = {
   mounted() {
-    // Auto-dismiss after 6 seconds by running the flash's own dismiss command
-    // (its `phx-click`), not by clicking it. A synthetic click bubbles to the
-    // window like a real one, so every open dialog's `phx-click-away` reads it
-    // as a click outside and closes — the dashboard's announcement modal among
-    // them, which then marks its whole stack seen. A flash rendered without a
-    // close command has no `phx-click` and stays.
-    this.timer = setTimeout(() => {
-      const dismiss = this.el.getAttribute("phx-click");
+    this.timer = null;
 
-      if (this.el.dataset.close !== "false" && dismiss) {
-        this.liveSocket.execJS(this.el, dismiss);
-      }
-    }, 6000);
-    
+    // A toast is fixed over the page, so on a phone or tablet it can sit on
+    // the very field the user moves to after a save. While the focused field
+    // lies under it, the toast steps aside (`.flash-yield`), and it comes back
+    // once the focus leaves that field. Only closable toasts carry this hook;
+    // the "Connection Lost" toast has its own and always stays.
+    this.focused = document.activeElement;
+    this.onFocusIn = (event) => {
+      this.focused = event.target;
+      this.yieldToFocus();
+    };
+    this.onFocusOut = (event) => {
+      this.focused = event.relatedTarget;
+      this.yieldToFocus();
+    };
+    // A phone's keyboard opening resizes the viewport and moves a
+    // bottom-anchored toast up, possibly over the field just focused.
+    this.onResize = () => this.yieldToFocus();
+    document.addEventListener("focusin", this.onFocusIn);
+    document.addEventListener("focusout", this.onFocusOut);
+    window.addEventListener("resize", this.onResize);
+    // Scrolling moves the focused field under a fixed toast, or out from it.
+    document.addEventListener("scroll", this.onResize, { capture: true, passive: true });
+    this.yieldToFocus();
+
     // Trigger mounted event for additional handling if needed
     window.dispatchEvent(new CustomEvent("flash:mounted", { 
       detail: { id: this.el.id } 
     }));
   },
-  
-  destroyed() {
+
+  // A patch rewrites the class attribute from the server's markup.
+  updated() {
+    this.yieldToFocus();
+  },
+
+  // The dismissal counts only time the toast can be read: it waits while the
+  // toast steps aside, and the toast gets its full time again once back, so a
+  // result (an error above all) is never dismissed unseen.
+  yieldToFocus() {
+    const yielding = covers(this.el, this.focused);
+    this.el.classList.toggle("flash-yield", yielding);
+
+    if (yielding) {
+      this.stopDismissal();
+    } else if (!this.timer) {
+      this.startDismissal();
+    }
+  },
+
+  // Dismisses by running the flash's own dismiss command (its `phx-click`),
+  // not by clicking it. A synthetic click bubbles to the window like a real
+  // one, so every open dialog's `phx-click-away` reads it as a click outside
+  // and closes: the dashboard's announcement modal among them, which then
+  // marks its whole stack seen. A flash rendered without a close command has
+  // no `phx-click` and stays.
+  startDismissal() {
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      const dismiss = this.el.getAttribute("phx-click");
+
+      if (this.el.dataset.close !== "false" && dismiss) {
+        this.liveSocket.execJS(this.el, dismiss);
+      }
+    }, FLASH_DISMISS_MS);
+  },
+
+  stopDismissal() {
     clearTimeout(this.timer);
+    this.timer = null;
+  },
+
+  destroyed() {
+    this.stopDismissal();
+    document.removeEventListener("focusin", this.onFocusIn);
+    document.removeEventListener("focusout", this.onFocusOut);
+    window.removeEventListener("resize", this.onResize);
+    document.removeEventListener("scroll", this.onResize, { capture: true });
   }
 };
+
+// Whether `toast` lies over `field`, a form control the user is typing into.
+// The toast keeps its box while it yields (only its opacity changes), so the
+// answer does not flip as it fades.
+const FIELD =
+  "input, select, textarea, [contenteditable], [role='combobox'], [role='textbox'], [aria-haspopup='listbox']";
+
+function covers(toast, field) {
+  if (!field || !field.matches?.(FIELD) || toast.contains(field)) return false;
+  if (toast.style.display === "none") return false;
+
+  const a = toast.getBoundingClientRect();
+  const b = field.getBoundingClientRect();
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
 
 // Connection status hook for LiveView disconnects.
 // Shows the "Attempting to reconnect" toast on LiveView disconnects.

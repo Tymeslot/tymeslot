@@ -4,6 +4,8 @@ defmodule Tymeslot.Payments.Config do
   Provides consistent interface for retrieving configured providers and repos.
   """
 
+  alias Tymeslot.AppEnv
+
   @doc """
   Get subscription manager (if configured).
 
@@ -12,6 +14,6 @@ defmodule Tymeslot.Payments.Config do
   """
   @spec subscription_manager() :: module() | nil
   def subscription_manager do
-    Application.get_env(:tymeslot, :subscription_manager)
+    AppEnv.get_env(:tymeslot, :subscription_manager)
   end
 end

@@ -9,6 +9,7 @@ defmodule Tymeslot.Repo.Migrations.ClearUnflaggedCalendarSyncErrorsTest do
   @moduletag :calendar
   @moduletag :integrations
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   import Tymeslot.Factory
 

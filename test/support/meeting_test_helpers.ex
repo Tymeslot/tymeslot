@@ -31,13 +31,14 @@ defmodule Tymeslot.MeetingTestHelpers do
   def insert_meeting_for_user(user, attrs \\ %{}) do
     start_offset = Map.get(attrs, :start_offset, 86_400)
     duration = Map.get(attrs, :duration, 3_600)
+    start_time = DateTime.add(DateTime.utc_now(), start_offset, :second)
 
     base_attrs = %{
       organizer_user_id: user.id,
       organizer_email: Map.get(attrs, :organizer_email, user.email),
       status: Map.get(attrs, :status, :confirmed),
-      start_time: DateTime.add(DateTime.utc_now(), start_offset, :second),
-      end_time: DateTime.add(DateTime.utc_now(), start_offset + duration, :second)
+      start_time: start_time,
+      end_time: DateTime.add(start_time, duration, :second)
     }
 
     merged_attrs =

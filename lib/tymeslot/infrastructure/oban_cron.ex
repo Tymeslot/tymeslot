@@ -23,6 +23,7 @@ defmodule Tymeslot.Infrastructure.ObanCron do
   the `:oban_additional_crontab` entries a wrapper application schedules.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
   require Logger
@@ -50,7 +51,7 @@ defmodule Tymeslot.Infrastructure.ObanCron do
   """
   @spec extend(keyword()) :: keyword()
   def extend(oban_config) do
-    additional = Application.get_env(:tymeslot, :oban_additional_crontab, [])
+    additional = AppEnv.get_env(:tymeslot, :oban_additional_crontab, [])
 
     extend(
       oban_config,
@@ -62,7 +63,7 @@ defmodule Tymeslot.Infrastructure.ObanCron do
   Core's own crontab, the `:oban_crontab` entries in `config/config.exs`.
   """
   @spec base_crontab() :: list()
-  def base_crontab, do: Application.get_env(:tymeslot, :oban_crontab, [])
+  def base_crontab, do: AppEnv.get_env(:tymeslot, :oban_crontab, [])
 
   @doc false
   @spec extend(keyword(), term()) :: keyword()

@@ -5,6 +5,7 @@ defmodule TymeslotWeb.E2E.DashboardTourTest do
 
   @moduletag :e2e
   @moduletag :onboarding
+  @moduletag sync: :browser
 
   # The tour overlay only mounts when the viewport is at least 1024px wide
   # (matched by the DashboardTour JS hook). On narrower viewports the hook

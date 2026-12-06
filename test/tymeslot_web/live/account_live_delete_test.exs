@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.AccountLiveDeleteTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
@@ -11,11 +11,11 @@ defmodule TymeslotWeb.AccountLiveDeleteTest do
   import Tymeslot.Factory
 
   alias Ecto.Changeset
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.AccountDeletion.Policy
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.AccountDeletionWorker
   alias TymeslotWeb.Helpers.LocaleFormat
 
@@ -26,7 +26,7 @@ defmodule TymeslotWeb.AccountLiveDeleteTest do
     @impl Tymeslot.Auth.Behaviours.AccountDeletionHook
     def on_deletion_requested(user_id, feedback) do
       send(
-        Application.fetch_env!(:tymeslot, :deletion_hook_test_pid),
+        AppEnv.fetch_env!(:tymeslot, :deletion_hook_test_pid),
         {:requested, user_id, feedback}
       )
 
@@ -41,8 +41,11 @@ defmodule TymeslotWeb.AccountLiveDeleteTest do
   end
 
   setup %{conn: conn} do
-    RateLimiter.clear_all()
-    with_config(:tymeslot, account_deletion_grace_days: 14, collect_deletion_feedback: false)
+    with_scoped_config(:tymeslot,
+      account_deletion_grace_days: 14,
+      collect_deletion_feedback: false
+    )
+
     user = insert(:user, onboarding_completed_at: DateTime.utc_now(:second))
     insert(:profile, user: user)
     %{conn: log_in_user(conn, user), user: user}
@@ -70,7 +73,7 @@ defmodule TymeslotWeb.AccountLiveDeleteTest do
   end
 
   test "a refused submit keeps the feedback but never the password", %{conn: conn} do
-    with_config(:tymeslot, collect_deletion_feedback: true)
+    with_scoped_config(:tymeslot, collect_deletion_feedback: true)
     view = open_modal(conn)
 
     submit(view, %{current_password: "wrong-password", comment: "Too expensive"})
@@ -144,7 +147,7 @@ defmodule TymeslotWeb.AccountLiveDeleteTest do
   end
 
   test "with no grace period the copy and the outcome say deleted now", %{conn: conn} do
-    with_config(:tymeslot, :account_deletion_grace_days, 0)
+    with_scoped_config(:tymeslot, :account_deletion_grace_days, 0)
     view = open_modal(conn)
     html = render(view)
     assert html =~ "deleted immediately"
@@ -223,7 +226,7 @@ defmodule TymeslotWeb.AccountLiveDeleteTest do
   end
 
   test "the chosen reason and comment reach the deletion hook" do
-    with_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       collect_deletion_feedback: true,
       account_deletion_hook: ForwardingHook,
       deletion_hook_test_pid: self()
@@ -258,7 +261,7 @@ defmodule TymeslotWeb.AccountLiveDeleteTest do
   end
 
   test "the reason picker is offered when feedback is collected", %{conn: conn} do
-    with_config(:tymeslot, :collect_deletion_feedback, true)
+    with_scoped_config(:tymeslot, :collect_deletion_feedback, true)
     view = open_modal(conn)
 
     assert has_element?(view, "#delete-account-reason option[value=too_expensive]")

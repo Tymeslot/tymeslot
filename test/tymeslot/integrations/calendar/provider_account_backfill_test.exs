@@ -18,6 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderAccountBackfillTest do
 
   @moduletag :integrations
   @moduletag :database
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

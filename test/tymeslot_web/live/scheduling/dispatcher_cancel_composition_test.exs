@@ -24,7 +24,7 @@ defmodule TymeslotWeb.Live.Scheduling.DispatcherCancelCompositionTest do
   `booking_submit_composition_test.exs`.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :live
@@ -48,7 +48,6 @@ defmodule TymeslotWeb.Live.Scheduling.DispatcherCancelCompositionTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

@@ -921,3 +921,8 @@ msgstr "Stripe-Kontoprüfungen"
 #, elixir-autogen, elixir-format
 msgid "Paid group meeting types cannot be booked as a series."
 msgstr "Kostenpflichtige Gruppen-Termintypen können nicht als Serie gebucht werden."
+
+#: lib/tymeslot/security/submit_timing.ex
+#, elixir-autogen, elixir-format
+msgid "The form was sent a moment too soon after it opened. Please check your details and send it again."
+msgstr "Das Formular wurde unmittelbar nach dem Öffnen abgesendet. Bitte prüfen Sie Ihre Angaben und senden Sie es erneut ab."

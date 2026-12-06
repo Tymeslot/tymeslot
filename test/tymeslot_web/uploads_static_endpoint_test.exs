@@ -12,6 +12,7 @@ defmodule TymeslotWeb.UploadsStaticEndpointTest do
   use TymeslotWeb.ConnCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :file_system
 
   @upload_dir Application.compile_env(:tymeslot, :upload_directory)
 

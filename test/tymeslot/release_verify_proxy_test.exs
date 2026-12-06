@@ -5,26 +5,17 @@ defmodule Tymeslot.ReleaseVerifyProxyTest do
   decide before a request is sent.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :infrastructure
 
   import ExUnit.CaptureIO
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Release
 
-  setup do
-    original = Application.get_env(:tymeslot, :http_proxy)
-
-    on_exit(fn ->
-      if original,
-        do: Application.put_env(:tymeslot, :http_proxy, original),
-        else: Application.delete_env(:tymeslot, :http_proxy)
-    end)
-  end
-
   test "reports a missing proxy configuration and fails" do
-    Application.delete_env(:tymeslot, :http_proxy)
+    without_scoped_config(:tymeslot, :http_proxy)
 
     output =
       capture_io(fn -> assert {:error, :proxy_not_verified} = Release.verify_proxy() end)
@@ -35,7 +26,7 @@ defmodule Tymeslot.ReleaseVerifyProxyTest do
   end
 
   test "the quick check reports a missing proxy configuration and fails" do
-    Application.delete_env(:tymeslot, :http_proxy)
+    without_scoped_config(:tymeslot, :http_proxy)
 
     output =
       capture_io(fn -> assert {:error, _reason} = Release.verify_proxy(quick: true) end)
@@ -46,7 +37,7 @@ defmodule Tymeslot.ReleaseVerifyProxyTest do
   # The report goes to an operator's terminal and their support tickets: the
   # proxy password must not be in it.
   test "reports the configuration without the proxy's credentials" do
-    Application.put_env(:tymeslot, :http_proxy, %{
+    with_scoped_config(:tymeslot, :http_proxy, %{
       http_proxy: nil,
       https_proxy: %{
         host: "proxy.corp.example",

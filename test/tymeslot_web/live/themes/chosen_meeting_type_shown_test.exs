@@ -10,7 +10,7 @@ defmodule TymeslotWeb.Live.Themes.ChosenMeetingTypeShownTest do
   link to one of them, the way a shared link or a click from the overview
   lands, so no other type's card is on the page to supply the name.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :themes
@@ -20,7 +20,6 @@ defmodule TymeslotWeb.Live.Themes.ChosenMeetingTypeShownTest do
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
@@ -34,7 +33,6 @@ defmodule TymeslotWeb.Live.Themes.ChosenMeetingTypeShownTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->

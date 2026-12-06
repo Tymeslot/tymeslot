@@ -37,7 +37,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.AmbientTest do
     socket = socket(%{timezone_dropdown_open: true})
 
     assert {:noreply, ^socket} = Ambient.handle(socket, :close_timezone_dropdown, nil)
-    assert_receive :close_dropdown, 1_000
+    assert_receive :close_dropdown
   end
 
   test "picking a timezone moves a calendar the booker has not touched to that zone's today" do

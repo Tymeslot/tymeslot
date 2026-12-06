@@ -16,6 +16,7 @@ import { PageReload, VideoHoverPreview, ModalFocusTrap, SidebarEscape } from "..
 import { Flash, ConnectionStatus, AutoFocus, ScrollReset, CopyOnClick, scrollPageToTop, shouldScrollToTopOnNavigate } from "../utility_hooks"
 import { ClipboardCopy } from "../clipboard_hook"
 import { RecaptchaV3Hook } from "../hooks/recaptcha_v3_hook"
+import { AltchaHook } from "../hooks/altcha_hook"
 import { EmailLogoUpload } from "../hooks/email_logo_upload"
 import { CustomColourPicker } from "../hooks/custom_colour_picker"
 import { ScrollStrip } from "../hooks/scroll_strip"
@@ -71,6 +72,8 @@ const CoreHooks = {
   // (auth signup, public booking, contact forms), so registering it globally is
   // free on pages without such a form.
   RecaptchaV3: RecaptchaV3Hook,
+  // ALTCHA: on the wrapper around the widget, loading it on first use
+  Altcha: AltchaHook,
 
   // Analytics (view-on-mount beacon; click tracking is delegated, not a hook)
   AnalyticsView,
@@ -187,6 +190,15 @@ window.addEventListener("phx:ts:setting-saved", (e) => {
   el.__tymeslot_savedPulseTimer = setTimeout(() => {
     el.classList.remove(...pulseClasses);
   }, 1200);
+});
+
+// "Use default" on an admin choice row removes itself once the override is
+// cleared. Keyboard focus moves to the option now chosen instead of being
+// dropped on the page.
+window.addEventListener("phx:ts:focus-chosen", (e) => {
+  const group = document.getElementById(e.detail.id);
+  const chosen = group && group.querySelector('[aria-pressed="true"]');
+  if (chosen) chosen.focus();
 });
 
 window.addEventListener("tymeslot:clip-copy", (e) => {

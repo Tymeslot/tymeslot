@@ -16,7 +16,10 @@ defmodule TymeslotWeb.Themes.Shared.Components.SlotList do
   `:error` (receives the message) and `:empty` slots. The heading and the
   prompt before a day is chosen are voice lines (`:slot_heading`,
   `:slot_prompt`), worded by the theme `theme_key` names; `prompt={false}`
-  leaves the prompt out, shown and announced.
+  leaves the prompt out, shown and announced. `nothing_free={:month}` (or
+  `:week`) says instead that no day on show is free (`:month_empty`,
+  `:week_empty`), so the booker is not asked for a day there is none of;
+  `CalendarDays.nothing_free?/2` decides it.
 
   Clicks go to `target`: `select_time` with `phx-value-time`, and
   `toggle_hour` with `phx-value-hour`. The `AutoScrollToSlots` hook in
@@ -71,6 +74,13 @@ defmodule TymeslotWeb.Themes.Shared.Components.SlotList do
       "whether to ask for a day before one is chosen; false for a page that already says " <>
         "no day can be chosen, so its notice stands alone"
 
+  attr :nothing_free, :atom,
+    default: nil,
+    values: [nil, :month, :week],
+    doc:
+      "the period on show when none of its days is free: its notice takes the prompt's " <>
+        "place until a day is chosen"
+
   attr :heading_tag, :string, default: "h2", values: ~w(h2 h3)
   attr :period_tag, :string, default: "div", values: ~w(div h3 h4)
 
@@ -97,7 +107,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SlotList do
         open_hour: SlotGrouping.effective_expanded_hour(assigns.expanded_hour, grouping),
         selected_hour: SlotGrouping.selected_hour(grouping, assigns.selected_time),
         heading: heading(assigns.theme_key),
-        prompt_text: if(assigns.prompt, do: prompt(assigns.theme_key))
+        prompt_text: prompt_text(assigns)
       )
 
     ~H"""
@@ -118,7 +128,11 @@ defmodule TymeslotWeb.Themes.Shared.Components.SlotList do
       <div class="slot-list__body booker-scroll">
         <%= cond do %>
           <% is_nil(@selected_date) -> %>
-            <div :if={@prompt_text} class="slot-list__prompt">
+            <div
+              :if={@prompt_text}
+              class={["slot-list__prompt", @nothing_free && "slot-list__prompt--nothing-free"]}
+              data-testid={@nothing_free && "slot-list-nothing-free"}
+            >
               <p>{@prompt_text}</p>
             </div>
           <% @loading_slots -> %>
@@ -282,6 +296,31 @@ defmodule TymeslotWeb.Themes.Shared.Components.SlotList do
   def heading(theme_key) do
     Voice.line(Voice.of(theme_key), :slot_heading, %{}, fn ->
       dgettext("booking", "Available Times")
+    end)
+  end
+
+  # What stands in the panel before a day is chosen: the notice that none is
+  # free, the prompt to choose one, or nothing.
+  defp prompt_text(%{nothing_free: period, theme_key: theme_key}) when period in [:month, :week],
+    do: nothing_free(theme_key, period)
+
+  defp prompt_text(%{prompt: true, theme_key: theme_key}), do: prompt(theme_key)
+  defp prompt_text(_assigns), do: nil
+
+  @doc """
+  The notice that no day of the month (`:month`) or week (`:week`) on show is
+  free, in the voice of the theme with key `theme_key` where it has one.
+  """
+  @spec nothing_free(Catalog.theme_key() | nil, :month | :week) :: String.t()
+  def nothing_free(theme_key, :month) do
+    Voice.line(Voice.of(theme_key), :month_empty, %{}, fn ->
+      dgettext("booking", "No times available this month")
+    end)
+  end
+
+  def nothing_free(theme_key, :week) do
+    Voice.line(Voice.of(theme_key), :week_empty, %{}, fn ->
+      dgettext("booking", "No times available this week")
     end)
   end
 

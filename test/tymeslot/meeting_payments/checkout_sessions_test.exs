@@ -1,7 +1,7 @@
 defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
-  # async: false — this suite mutates the global :feature_access_checker and
-  # :meeting_payments_enabled application env, which must not race other tests.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
+
+  import Tymeslot.ConfigTestHelpers
 
   @moduletag :database
   @moduletag :payments
@@ -27,21 +27,10 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
     # subscription checker, which returns :pro_required for a bare user) and
     # enable the Core opt-in flag so the host is permitted to take payments in
     # these tests.
-    previous_checker = Application.get_env(:tymeslot, :feature_access_checker)
-
-    Application.put_env(
-      :tymeslot,
-      :feature_access_checker,
-      Tymeslot.Features.DefaultAccessChecker
+    with_scoped_config(:tymeslot,
+      feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+      meeting_payments_enabled: true
     )
-
-    previous_payments = Application.get_env(:tymeslot, :meeting_payments_enabled)
-    Application.put_env(:tymeslot, :meeting_payments_enabled, true)
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :meeting_payments_enabled, previous_payments)
-      Application.put_env(:tymeslot, :feature_access_checker, previous_checker)
-    end)
 
     user = insert(:user)
     {:ok, profile} = Profiles.get_or_create_profile(user.id)
@@ -68,8 +57,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
   describe "create_session_for_booking/1" do
     test "creates session with correct application_fee, currency, theme slug, and snapshot",
          %{user: user, meeting_type: mt} do
-      Application.put_env(:tymeslot, :payment_application_fee_bp, 50)
-      on_exit(fn -> Application.put_env(:tymeslot, :payment_application_fee_bp, 0) end)
+      with_scoped_config(:tymeslot, :payment_application_fee_bp, 50)
 
       meeting =
         insert(:meeting,
@@ -223,8 +211,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
 
     test "omits application_fee_amount from payment_intent_data when fee is zero",
          %{user: user, meeting_type: mt} do
-      Application.put_env(:tymeslot, :payment_application_fee_bp, 0)
-      on_exit(fn -> Application.put_env(:tymeslot, :payment_application_fee_bp, 0) end)
+      with_scoped_config(:tymeslot, :payment_application_fee_bp, 0)
 
       meeting =
         insert(:meeting,
@@ -284,7 +271,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
          %{user: user, meeting_type: mt} do
       # Forged/raced booking: the host's plan lapsed (feature disabled) even
       # though Stripe still reports charges_enabled. No Stripe call must be made.
-      Application.put_env(:tymeslot, :meeting_payments_enabled, false)
+      with_scoped_config(:tymeslot, :meeting_payments_enabled, false)
 
       meeting =
         insert(:meeting,

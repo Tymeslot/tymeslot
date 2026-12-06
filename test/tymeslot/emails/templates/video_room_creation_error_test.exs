@@ -5,6 +5,7 @@ defmodule Tymeslot.Emails.Templates.VideoRoomCreationErrorTest do
 
   @moduletag :emails
   @moduletag :video
+  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.Test.DirectEmailSends
 

@@ -20,7 +20,7 @@ defmodule TymeslotWeb.Themes.MarkupContractTest do
   type offering a weekly series, so a journey that asks the series is held
   to marking its session count.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :scheduling
@@ -28,11 +28,10 @@ defmodule TymeslotWeb.Themes.MarkupContractTest do
 
   import Ecto.Query, only: [from: 2]
   import Mox
-  import Tymeslot.ConfigTestHelpers, only: [setup_config: 2]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2]
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.Lengths
@@ -55,7 +54,6 @@ defmodule TymeslotWeb.Themes.MarkupContractTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_email_mocks()
     TestMocks.setup_subscription_mocks()
 
@@ -109,7 +107,9 @@ defmodule TymeslotWeb.Themes.MarkupContractTest do
     # fixture's) books the one session picked.
     @tag :capture_log
     test "#{theme.name}: a type offering a series marks the series", %{conn: conn} do
-      setup_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
+      with_scoped_config(:tymeslot,
+        feature_access_checker: Tymeslot.Features.DefaultAccessChecker
+      )
 
       {seen, view, user} =
         walk_booking(conn, unquote(theme.id), "contract-series-#{unquote(theme.slug)}", [],

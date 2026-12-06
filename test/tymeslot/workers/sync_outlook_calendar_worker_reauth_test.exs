@@ -10,6 +10,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorkerReauthTest do
   @moduletag :workers
   @moduletag :calendar
   @moduletag :security
+  @moduletag sync: :mox_global
 
   use Oban.Testing, repo: Tymeslot.Repo
 

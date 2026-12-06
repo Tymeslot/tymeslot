@@ -1,8 +1,9 @@
 defmodule Tymeslot.Payments.CustomerLookupTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :payments
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Payments.CustomerLookup
   alias Tymeslot.Payments.SubscriptionManagerMock
@@ -21,10 +22,7 @@ defmodule Tymeslot.Payments.CustomerLookupTest do
   # metadata goes to `payment_transactions`. The describe blocks that consult
   # a manager configure the mock themselves.
   setup do
-    original = Application.get_env(:tymeslot, :subscription_manager)
-    Application.put_env(:tymeslot, :subscription_manager, nil)
-    on_exit(fn -> Application.put_env(:tymeslot, :subscription_manager, original) end)
-    :ok
+    with_scoped_config(:tymeslot, :subscription_manager, nil)
   end
 
   describe "parse_user_id/1" do
@@ -61,14 +59,14 @@ defmodule Tymeslot.Payments.CustomerLookupTest do
     end
 
     test "answer nil from a manager that does not implement them" do
-      Application.put_env(:tymeslot, :subscription_manager, ManagerWithoutLookups)
+      with_scoped_config(:tymeslot, :subscription_manager, ManagerWithoutLookups)
 
       assert CustomerLookup.get_subscription_by_customer_id("cus_test") == nil
       assert CustomerLookup.get_subscription_by_subscription_id("sub_test") == nil
     end
 
     test "ask the configured subscription manager" do
-      Application.put_env(:tymeslot, :subscription_manager, SubscriptionManagerMock)
+      with_scoped_config(:tymeslot, :subscription_manager, SubscriptionManagerMock)
 
       expect(SubscriptionManagerMock, :get_subscription_by_customer_id, fn "cus_known" ->
         %{user_id: 7}
@@ -233,7 +231,7 @@ defmodule Tymeslot.Payments.CustomerLookupTest do
         stripe_id: "sess_managed"
       })
 
-      Application.put_env(:tymeslot, :subscription_manager, SubscriptionManagerMock)
+      with_scoped_config(:tymeslot, :subscription_manager, SubscriptionManagerMock)
 
       stub(SubscriptionManagerMock, :get_subscription_by_subscription_id, fn "sub_managed" ->
         %{user_id: manager_owner.id}

@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
   OAuth helper functions for calendar providers (Google, Outlook).
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Google.OAuthHelper, as: GoogleOAuthHelper
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
@@ -123,6 +124,6 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
 
   defp url_helper(provider) do
     %{helper: helper, url_helper: key} = Map.fetch!(@providers, provider)
-    Application.get_env(:tymeslot, key, helper)
+    AppEnv.get_env(:tymeslot, key, helper)
   end
 end

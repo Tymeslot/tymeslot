@@ -90,7 +90,7 @@ defmodule TymeslotWeb.Dashboard.Availability.DayCardComponent do
               value={@start_value}
               aria-label={dgettext("dashboard_availability", "Start Time")}
             />
-            <span class="text-tymeslot-400">–</span>
+            <span class="text-tymeslot-500">–</span>
             <.select
               id={"day-hours-end-#{@day}"}
               name="end"

@@ -20,7 +20,7 @@
   }
 
   .btn-link {
-    @apply text-turquoise-600 font-bold hover:text-turquoise-700 transition-colors underline underline-offset-4 decoration-2 decoration-turquoise-200 hover:decoration-turquoise-400;
+    @apply text-turquoise-700 font-bold hover:text-turquoise-800 transition-colors underline underline-offset-4 decoration-2 decoration-turquoise-200 hover:decoration-turquoise-400;
   }
 
   /* Without the .action-button base class the legacy classes need their own

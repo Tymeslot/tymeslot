@@ -26,6 +26,7 @@ defmodule Tymeslot.Infrastructure.FinchPool do
   to one pool each for the life of the node.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.FinchPool.Janitor
 
   @finch Tymeslot.Finch
@@ -49,7 +50,7 @@ defmodule Tymeslot.Infrastructure.FinchPool do
   @spec default_options() :: keyword()
   def default_options do
     [size: 50, count: 1, conn_max_idle_time: 30_000]
-    |> Keyword.merge(Application.get_env(:tymeslot, :finch_default_pool, []))
+    |> Keyword.merge(AppEnv.get_env(:tymeslot, :finch_default_pool, []))
     |> Keyword.put(:conn_opts, transport_opts: [timeout: 10_000])
   end
 

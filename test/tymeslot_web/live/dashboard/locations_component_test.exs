@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.Locations.LocationsComponentTest do
   edited, reordered and deleted from the dashboard. Driven through the real
   dashboard LiveView and read back through `Tymeslot.Venues`.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live

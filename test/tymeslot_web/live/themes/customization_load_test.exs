@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Live.Themes.CustomizationLoadTest do
 
   @moduletag :themes
   @moduletag :live
+  @moduletag sync: :telemetry
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory

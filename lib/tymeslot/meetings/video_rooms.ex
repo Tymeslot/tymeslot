@@ -25,6 +25,7 @@ defmodule Tymeslot.Meetings.VideoRooms do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.Redactor
@@ -51,7 +52,7 @@ defmodule Tymeslot.Meetings.VideoRooms do
   # Get Video module dynamically to avoid compile-time warnings with mocks
   @spec video_module() :: module()
   defp video_module do
-    Application.get_env(:tymeslot, :video_module, Video)
+    AppEnv.get_env(:tymeslot, :video_module, Video)
   end
 
   @doc """

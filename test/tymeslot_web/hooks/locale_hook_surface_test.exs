@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Hooks.LocaleHookSurfaceTest do
   use ExUnit.Case, async: false
   @moduletag :i18n
   @moduletag :hooks
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
   import Tymeslot.LocaleTestHelpers

@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Live.FlashGroupPlacementTest do
   @moduletag :ui
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :global_state
 
   import Tymeslot.AuthTestHelpers
   import Tymeslot.Factory

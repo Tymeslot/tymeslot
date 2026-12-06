@@ -1,15 +1,10 @@
 defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationRateLimitLiveTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :utils
 
   import Tymeslot.DashboardTestHelpers
 
   alias Tymeslot.Security.RateLimiter
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   setup :setup_dashboard_user_with_theme
 

@@ -18,6 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.PrimaryElectionRaceTest do
   @moduletag :calendar
   @moduletag :integrations
   @moduletag :integration
+  @moduletag sync: :sandbox
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.Factory

@@ -16,6 +16,7 @@ defmodule Tymeslot.Analytics do
   alias Tymeslot.Analytics.SaltQueries
   alias Tymeslot.Analytics.Telemetry
   alias Tymeslot.Analytics.UtmExtractor
+  alias Tymeslot.AppEnv
   alias Tymeslot.Clock
   alias Tymeslot.Features
   alias Tymeslot.Meetings
@@ -51,7 +52,7 @@ defmodule Tymeslot.Analytics do
   presence.
   """
   @spec enabled?() :: boolean()
-  def enabled?, do: Application.get_env(:tymeslot, :booking_analytics_enabled, false)
+  def enabled?, do: AppEnv.get_env(:tymeslot, :booking_analytics_enabled, false)
 
   @spec log_page_view(input()) :: log_result()
   def log_page_view(%{user_agent: ua} = input) do
@@ -104,7 +105,7 @@ defmodule Tymeslot.Analytics do
   Defaults to `nil` in Core (no note); the managed SaaS sets the go-live date.
   """
   @spec launch_date() :: Date.t() | nil
-  def launch_date, do: Application.get_env(:tymeslot, :booking_analytics_launch_date)
+  def launch_date, do: AppEnv.get_env(:tymeslot, :booking_analytics_launch_date)
 
   # Secondary per-IP gate, regardless of fingerprint: guards against clients
   # that cycle user-agents to defeat fingerprinting.

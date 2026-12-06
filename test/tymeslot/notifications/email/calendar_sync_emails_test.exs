@@ -11,6 +11,7 @@ defmodule Tymeslot.Notifications.Email.CalendarSyncEmailsTest do
   @moduletag :calendar
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Mox

@@ -10,21 +10,21 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatConfirmationTest do
   page with a message they can act on.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :bookings
   @moduletag :live
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -32,12 +32,9 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatConfirmationTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_cfg) end)
+    captcha = Keyword.put(AppEnv.get_env(:tymeslot, :captcha, []), :booking_enabled, false)
+    with_scoped_config(:tymeslot, :captcha, captcha)
 
     TestMocks.setup_all_mocks()
     :ok

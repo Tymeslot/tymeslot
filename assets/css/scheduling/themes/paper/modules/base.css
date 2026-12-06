@@ -79,6 +79,21 @@ body.paper-theme {
   }
 }
 
+/* The smallest phones: the card runs edge to edge and keeps only a slim
+   inline padding, so the calendar's seven columns still reach a 40px touch
+   target (each day is a real box sized by its column). */
+@media (max-width: 22rem) {
+  .paper-page .content-area {
+    padding-inline: 0;
+  }
+
+  .paper-card {
+    padding-inline: var(--space-xs);
+    border-inline: 0;
+    border-radius: 0;
+  }
+}
+
 /* --- Type --- */
 
 .paper-title {

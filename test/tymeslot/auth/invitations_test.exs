@@ -4,6 +4,7 @@ defmodule Tymeslot.Auth.InvitationsTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
+  @moduletag sync: :app_env
 
   alias Tymeslot.Auth
   alias Tymeslot.Auth.AccountDeletion

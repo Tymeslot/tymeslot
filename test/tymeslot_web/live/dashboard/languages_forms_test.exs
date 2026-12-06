@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesFormsTest do
   original changed in the editor shows as outdated, the link leads to the
   review page, and the chip is gone once the translation is updated.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :i18n
   @moduletag :live
@@ -28,14 +28,11 @@ defmodule TymeslotWeb.Dashboard.LanguagesFormsTest do
   alias Tymeslot.CustomFields.FieldDefinition
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Venues.VenueSchema
 
   setup :setup_dashboard_user
 
   setup %{profile: profile} do
-    RateLimiter.clear_all()
-
     profile =
       profile
       |> Changeset.change(

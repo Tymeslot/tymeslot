@@ -3,7 +3,7 @@ defmodule Tymeslot.Polls.UpdateDetailsTest do
   Covers `Polls.update_details/3`: the host correcting a poll's wording after
   guests already hold the voting link.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]

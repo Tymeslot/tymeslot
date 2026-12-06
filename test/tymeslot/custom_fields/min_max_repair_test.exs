@@ -21,6 +21,7 @@ defmodule Tymeslot.CustomFields.MinMaxRepairTest do
 
   @moduletag :custom_fields
   @moduletag :database
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.MeetingTypes.MeetingTypeSchema

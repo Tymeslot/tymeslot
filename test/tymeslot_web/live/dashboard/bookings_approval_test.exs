@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Dashboard.BookingsApprovalTest do
   client, and nothing about the markup stops that id being somebody else's.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   import Mox
   import Phoenix.LiveViewTest
@@ -244,17 +244,13 @@ defmodule TymeslotWeb.Dashboard.BookingsApprovalTest do
   describe "answering" do
     # `answer/4` runs the transition off the socket's process
     # (`start_async/3`), so every outcome here is only visible after
-    # `render_async/2` observes the task finish. The default
-    # `assert_receive_timeout` (1 s, see test_helper.exs) is too tight for a cold DB
-    # connection plus the calendar/video/notification fan-out the first
-    # time this process touches them, so every call here is given an
-    # explicit, more generous budget rather than relying on the default.
+    # `render_async/1` observes the task finish.
     test "approving confirms the booking", %{conn: conn, user: user} do
       meeting = held_meeting(user)
       view = open_requests(conn)
 
       view |> element("[data-testid='approve-request']") |> render_click()
-      render_async(view, 1000)
+      render_async(view)
 
       assert reload(meeting).status == :confirmed
     end
@@ -274,7 +270,7 @@ defmodule TymeslotWeb.Dashboard.BookingsApprovalTest do
       assert html =~ ~s(id="approve-request-#{meeting.id}")
       assert html =~ "disabled"
 
-      render_async(view, 1000)
+      render_async(view)
     end
 
     test "declining releases the slot and keeps the note", %{conn: conn, user: user} do
@@ -287,7 +283,7 @@ defmodule TymeslotWeb.Dashboard.BookingsApprovalTest do
       |> form("#decline-request-form", %{"reason" => "Away that week"})
       |> render_submit()
 
-      render_async(view, 1000)
+      render_async(view)
 
       stored = reload(meeting)
       assert stored.status == :cancelled
@@ -304,7 +300,7 @@ defmodule TymeslotWeb.Dashboard.BookingsApprovalTest do
       # A crafted `reason[x]=y` field arrives as a map, not a string — no
       # ordinary textarea submission can produce this, only a forged frame.
       push_to_component(view, "confirm_decline_request", %{"reason" => %{"x" => "y"}})
-      render_async(view, 1000)
+      render_async(view)
 
       assert Process.alive?(view.pid)
       stored = reload(meeting)
@@ -323,7 +319,7 @@ defmodule TymeslotWeb.Dashboard.BookingsApprovalTest do
       |> form("#decline-request-form", %{"reason" => "Away\x00 that week"})
       |> render_submit()
 
-      render_async(view, 1000)
+      render_async(view)
 
       assert Process.alive?(view.pid)
       stored = reload(meeting)
@@ -338,7 +334,7 @@ defmodule TymeslotWeb.Dashboard.BookingsApprovalTest do
       {:ok, _declined} = Approval.decline(meeting, "Already handled")
 
       view |> element("[data-testid='approve-request']") |> render_click()
-      render_async(view, 1000)
+      render_async(view)
 
       # The decline stands; approving after it must not overwrite the answer.
       assert reload(meeting).status == :cancelled
@@ -354,7 +350,7 @@ defmodule TymeslotWeb.Dashboard.BookingsApprovalTest do
       {:ok, _expired} = Approval.expire(meeting)
 
       push_to_component(view, "approve_request", %{"id" => meeting.id})
-      render_async(view, 1000)
+      render_async(view)
 
       # The flash is delivered to the parent LiveView via `send/2`, a
       # separate round trip from the click's own render.
@@ -380,7 +376,6 @@ defmodule TymeslotWeb.Dashboard.BookingsApprovalTest do
 
   describe "rate limiting" do
     setup do
-      RateLimiter.clear_all()
       :ok
     end
 

@@ -492,3 +492,13 @@ msgstr "%{name} (non in elenco)"
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
 msgstr "Non in elenco"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "%{title} code"
+msgstr "Codice: %{title}"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Embed only on websites that use HTTPS: on a page served over plain http://, the booking form's bot check cannot run, so bookings cannot be sent from it"
+msgstr "Incorpora solo su siti web che usano HTTPS: su una pagina caricata in semplice http://, il controllo anti-bot del modulo di prenotazione non può essere eseguito, quindi da lì non è possibile inviare prenotazioni"

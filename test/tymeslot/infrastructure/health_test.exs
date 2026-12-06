@@ -4,6 +4,7 @@ defmodule Tymeslot.Infrastructure.HealthTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :meck
 
   import ExUnit.CaptureLog
 

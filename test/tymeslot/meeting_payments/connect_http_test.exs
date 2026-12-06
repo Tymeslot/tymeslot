@@ -11,6 +11,7 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
   @moduletag :database
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query
   import Tymeslot.StripeConnectTestHelpers

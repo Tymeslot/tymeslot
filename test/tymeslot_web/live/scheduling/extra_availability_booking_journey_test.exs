@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Live.Scheduling.ExtraAvailabilityBookingJourneyTest do
   is the witness.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :availability
   @moduletag :bookings
@@ -16,7 +16,6 @@ defmodule TymeslotWeb.Live.Scheduling.ExtraAvailabilityBookingJourneyTest do
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
   alias Tymeslot.Availability.{AvailabilityScheduleSchema, ExtraAvailability, WeeklySchedule}
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
@@ -28,7 +27,6 @@ defmodule TymeslotWeb.Live.Scheduling.ExtraAvailabilityBookingJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_email_mocks()
     TestMocks.setup_subscription_mocks()
 

@@ -12,6 +12,7 @@ defmodule Tymeslot.Announcements do
 
   alias Tymeslot.Announcements.Announcement
   alias Tymeslot.Announcements.AnnouncementQueries
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Docs
 
@@ -96,7 +97,7 @@ defmodule Tymeslot.Announcements do
     do: DateTime.after?(published_at, user_inserted_at)
 
   defp catalogs do
-    Application.get_env(:tymeslot, :announcement_catalogs, [])
+    AppEnv.get_env(:tymeslot, :announcement_catalogs, [])
   end
 
   defp safe_list(catalog) do

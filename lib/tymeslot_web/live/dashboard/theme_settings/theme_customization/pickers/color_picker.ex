@@ -39,7 +39,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Pickers.ColorPi
     ~H"""
     <div class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="text-token-sm font-black text-tymeslot-400 uppercase tracking-widest">
+        <p class="text-token-sm font-black text-tymeslot-500 uppercase tracking-widest">
           {dgettext("dashboard_appearance", "Select a solid colour")}
         </p>
         <div class="flex flex-wrap items-center gap-3">

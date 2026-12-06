@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.HttpSsrfTest do
 
   @moduletag :integrations
   @moduletag :security
+  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Http
 

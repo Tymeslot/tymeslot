@@ -4,6 +4,7 @@ defmodule Tymeslot.Auth.AccountDeletion.RunnerTest do
 
   @moduletag :auth
   @moduletag :integration
+  @moduletag sync: [:meck, :app_env]
 
   import Ecto.Query
   import Tymeslot.AdminAlertsCaptureHelpers

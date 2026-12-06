@@ -15,6 +15,7 @@ defmodule Tymeslot.Availability.OfferBookingRaceTest do
   @moduletag :availability
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :telemetry
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

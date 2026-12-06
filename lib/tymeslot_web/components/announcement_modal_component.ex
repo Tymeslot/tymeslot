@@ -57,7 +57,7 @@ defmodule TymeslotWeb.Components.AnnouncementModalComponent do
       >
         <:header>
           <span class="flex flex-col gap-2">
-            <span class="inline-flex items-center gap-1.5 self-start rounded-full bg-turquoise-600 px-3 py-1 text-token-sm font-bold uppercase tracking-wide text-white shadow-sm">
+            <span class="inline-flex items-center gap-1.5 self-start rounded-full bg-turquoise-700 px-3 py-1 text-token-sm font-bold uppercase tracking-wide text-white shadow-sm">
               <.icon name="hero-sparkles-mini" class="h-4 w-4" />
               {dgettext("onboarding", "New feature")}
             </span>
@@ -97,7 +97,7 @@ defmodule TymeslotWeb.Components.AnnouncementModalComponent do
 
             <span
               :if={@total > 1}
-              class="text-token-xs text-tymeslot-400"
+              class="text-token-xs text-tymeslot-500"
               data-test="step-indicator"
             >
               {dgettext("onboarding", "%{current} / %{total}",

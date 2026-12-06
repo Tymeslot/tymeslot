@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingPrefillFlowTest do
   The fragment reading itself is covered by `attendee_prefill.test.js`.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :bookings
@@ -17,13 +17,13 @@ defmodule TymeslotWeb.Live.Scheduling.BookingPrefillFlowTest do
   @moduletag :live
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.BookingTestHelpers
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   @name_input "#booking-form input[name='booking[name]']"
@@ -33,13 +33,10 @@ defmodule TymeslotWeb.Live.Scheduling.BookingPrefillFlowTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
     # Submitting without a reCAPTCHA token; the gate is orthogonal to prefill.
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_cfg) end)
+    captcha = Keyword.put(AppEnv.get_env(:tymeslot, :captcha, []), :booking_enabled, false)
+    with_scoped_config(:tymeslot, :captcha, captcha)
 
     TestMocks.setup_all_mocks()
 

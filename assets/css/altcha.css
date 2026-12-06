@@ -1,0 +1,52 @@
+/* ==========================================================================
+   ALTCHA widget (Shared.SecurityFields.captcha_field/1) on the app's own
+   pages: signup today. The booking themes do not load app.css; they take the
+   widget's colours from each theme's tokens in
+   scheduling/shared/components/booking-fields.css.
+
+   The widget's own stylesheet (vendor/altcha/altcha.css, built to
+   /assets/altcha.css) is loaded with the widget by the Altcha hook. It
+   defines the --altcha-* custom properties on :root; set again here on the
+   wrapper, they make the widget inherit the design tokens instead.
+   ========================================================================== */
+
+.altcha-field {
+  display: block;
+  margin-top: var(--spacing-4);
+  /* The widget's height, held before it renders (on the form's first focus)
+     so the button below does not move: its padding and border twice, around
+     a row as tall as the checkbox or one line of its label (line height
+     1.25), whichever is taller. The fallbacks are the widget's defaults,
+     which its stylesheet sets only once it loads. */
+  min-height: calc(
+    2 * var(--altcha-padding, 0.75rem) + 2 * var(--altcha-border-width, 1px) +
+      max(var(--altcha-checkbox-size, 22px), 1.25em)
+  );
+
+  --altcha-max-width: 100%;
+  --altcha-border-radius: var(--radius-lg);
+  --altcha-color-base: var(--color-neutral-50);
+  --altcha-color-base-content: var(--color-neutral-700);
+  --altcha-border-color: var(--color-neutral-300);
+  --altcha-color-neutral: var(--color-neutral-300);
+  --altcha-color-neutral-content: var(--color-neutral-500);
+  --altcha-checkbox-border-color: var(--color-neutral-300);
+  --altcha-checkbox-outline-color: var(--color-primary-500);
+  --altcha-color-primary: var(--color-primary-500);
+  --altcha-color-success: var(--color-success);
+  --altcha-color-error: var(--color-error);
+  --altcha-spinner-color: var(--color-primary-500);
+}
+
+/* Under a finger the widget's label, tied to its 22px checkbox through
+   for/id, takes a full 44px touch target's height (as the compact buttons'
+   hit areas do), its text centred on the checkbox row. The negative margins
+   give back all but one line, which the checkbox already exceeds, so the
+   hit area reaches into the widget's padding and the box keeps its size. */
+@media (pointer: coarse) {
+  .altcha-field .altcha-checkbox-wrap > label {
+    align-items: center;
+    min-height: 44px;
+    margin-block: calc((1lh - 44px) / 2);
+  }
+}

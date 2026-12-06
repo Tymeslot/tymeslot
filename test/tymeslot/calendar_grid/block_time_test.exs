@@ -6,7 +6,7 @@ defmodule Tymeslot.CalendarGrid.BlockTimeTest do
   honours. `Changes.unblock_time/2` takes either back.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :availability

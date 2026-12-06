@@ -69,7 +69,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceCreateTest do
 
   # The reload a settled create ends with drops the hook's cache first.
   defp reloaded(lv) do
-    assert_push_event(lv, "calendar:events", %{reset: true, events: events}, 1_000)
+    assert_push_event(lv, "calendar:events", %{reset: true, events: events})
     events
   end
 
@@ -115,7 +115,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceCreateTest do
     assert %{kind: "draft", pending: true, title: "Lunch", start: "2026-10-15T13:00"} =
              Enum.find(pushed(lv), &(&1.id == "draft-d1"))
 
-    assert_receive {:create_started, task, event_data}, 1_000
+    assert_receive {:create_started, task, event_data}
     assert event_data.summary == "Lunch"
     assert event_data.location == "Café Rose"
     assert event_data.transparency == "transparent"
@@ -251,7 +251,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceCreateTest do
     create(lv, lunch(work))
     assert_reply(lv, %{accepted: true})
 
-    assert_push_event(lv, "calendar:draft-cleared", %{draft: "d1"}, 1_000)
+    assert_push_event(lv, "calendar:draft-cleared", %{draft: "d1"})
     assert has_element?(lv, "#calendar-toast", "Couldn't add “Lunch”. Please try again.")
     refute has_element?(lv, "#calendar-undo")
     assert Repo.all(ProviderCalendarEventSchema) == []
@@ -305,7 +305,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceCreateTest do
     test "drops the saving draft, and the same draft can be saved again", %{lv: lv, work: work} do
       create(lv, lunch(work))
       assert_reply(lv, %{accepted: true})
-      assert_receive {:create_started, _task, _event_data}, 1_000
+      assert_receive {:create_started, _task, _event_data}
 
       revive(lv)
 
@@ -314,7 +314,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceCreateTest do
 
       create(lv, lunch(work))
       assert_reply(lv, %{accepted: true})
-      assert_receive {:create_started, _task, _event_data}, 1_000
+      assert_receive {:create_started, _task, _event_data}
     end
   end
 
@@ -338,7 +338,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceCreateTest do
       |> form("#calendar-panel-calendar-form")
       |> render_change(%{"calendar" => "#{integration.id}:family"})
 
-      assert_receive {:move_started, mover}, 1_000
+      assert_receive {:move_started, mover}
       on_exit(fn -> send(mover, :release) end)
       :ok
     end
@@ -394,7 +394,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceCreateTest do
 
     create_move = %{"id" => id, "start" => "2026-10-15T15:00", "end" => "2026-10-15T16:00"}
     lv |> element("#calendar-canvas") |> render_hook("calendar:move", create_move)
-    assert_receive {:write_started, task}, 1_000
+    assert_receive {:write_started, task}
 
     # The first Undo takes the move back (queued behind the running write); the
     # second reaches the create while the event is still saving.
@@ -404,7 +404,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceCreateTest do
     assert all_enqueued(worker: CalendarEventDeleteWorker) == []
 
     send(task, {:answer, :ok})
-    assert_receive {:write_started, task}, 1_000
+    assert_receive {:write_started, task}
     settled(lv, task)
 
     # The create's entry stayed on the stack.
@@ -486,7 +486,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceCreateTest do
     create(lv, lunch(work))
     assert_reply(lv, %{accepted: true})
 
-    assert_receive {:create_started, task, event_data}, 1_000
+    assert_receive {:create_started, task, event_data}
     refute_receive {:create_started, _task, _event_data}, 100
     send(task, {:answer, {:ok, CreatedEvent.new(event_data.uid)}})
     reloaded(lv)
@@ -522,12 +522,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceCreateTest do
     calendar_refuses()
     create(lv, lunch(work))
     assert_reply(lv, %{accepted: true})
-    assert_push_event(lv, "calendar:draft-cleared", %{draft: "d1"}, 1_000)
+    assert_push_event(lv, "calendar:draft-cleared", %{draft: "d1"})
 
     calendar_writes()
     create(lv, lunch(work))
     assert_reply(lv, %{accepted: true})
-    assert_receive {:created, _event_data}, 1_000
+    assert_receive {:created, _event_data}
   end
 
   test "a draft id the hook would not have made is refused, and nothing is written",

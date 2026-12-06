@@ -42,6 +42,9 @@ defmodule Tymeslot.Release do
     :ok = Application.ensure_loaded(app)
     run_opts = Keyword.put(run_opts, :all, true)
 
+    # `app` is any release's application (SaaS passes its own), whose env a
+    # test override never covers, so it is read through `Application`.
+    # credo:disable-for-next-line CredoChecks.AppEnvAccessor
     for repo <- Application.fetch_env!(app, :ecto_repos) do
       {:ok, _migrated, _apps} =
         Migrator.with_repo(repo, &Migrator.run(&1, :up, run_opts))

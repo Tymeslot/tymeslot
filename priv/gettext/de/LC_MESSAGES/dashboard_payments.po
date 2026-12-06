@@ -93,11 +93,6 @@ msgstr "Währung nicht unterstützt."
 msgid "Currency updated."
 msgstr "Währung aktualisiert."
 
-#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
-#, elixir-autogen, elixir-format
-msgid "Currency updated. Paid event-type prices have been reset."
-msgstr "Währung aktualisiert. Preise kostenpflichtiger Termintypen wurden zurückgesetzt."
-
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #: lib/tymeslot_web/live/dashboard/payments_settings/payments_table.ex
 #, elixir-autogen, elixir-format
@@ -355,11 +350,6 @@ msgstr "Ihr Stripe-Konto ist getrennt. Verbinden Sie es erneut, um wieder Zahlun
 msgid "Refund %{attendee} for %{meeting_type}."
 msgstr "%{attendee} für %{meeting_type} erstatten."
 
-#: lib/tymeslot_web/live/dashboard/payments_settings/currency_selector.ex
-#, elixir-autogen, elixir-format
-msgid "Changing the currency will reset every paid event type to free - existing prices are recorded in the previous currency and would otherwise be charged at the new one."
-msgstr "Beim Wechsel der Währung wird jeder kostenpflichtige Termintyp auf kostenlos zurückgesetzt - bestehende Preise sind in der bisherigen Währung erfasst und würden andernfalls in der neuen berechnet."
-
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "Outstanding"
@@ -615,3 +605,13 @@ msgstr "Abgemeldet am %{on_date}"
 #, elixir-autogen, elixir-format
 msgid "Not booked, paid %{on_date}"
 msgstr "Nicht gebucht, bezahlt am %{on_date}"
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/currency_selector.ex
+#, elixir-autogen, elixir-format
+msgid "Changing the currency will reset every paid meeting type to free - existing prices are recorded in the previous currency and would otherwise be charged at the new one."
+msgstr "Beim Wechsel der Währung wird jeder kostenpflichtige Termintyp auf kostenlos zurückgesetzt - bestehende Preise sind in der bisherigen Währung erfasst und würden andernfalls in der neuen berechnet."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Currency updated. Paid meeting-type prices have been reset."
+msgstr "Währung aktualisiert. Preise kostenpflichtiger Termintypen wurden zurückgesetzt."

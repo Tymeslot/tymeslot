@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Dashboard.EmbedBookingPagesTest do
   setup :setup_dashboard_user_with_theme
 
   setup %{profile: profile} do
-    %{profile: profile |> Changeset.change(username: "joern") |> Repo.update!()}
+    %{profile: profile |> Changeset.change(username: "joern-7") |> Repo.update!()}
   end
 
   test "without booking pages there is no picker", %{conn: conn} do
@@ -29,12 +29,12 @@ defmodule TymeslotWeb.Dashboard.EmbedBookingPagesTest do
     page = insert(:booking_page, profile: profile, slug: "einfachiso", name: "Einfach ISO")
     {:ok, view, _html} = live(conn, ~p"/dashboard/embed")
 
-    assert has_element?(view, "#embed-page-picker option[value='profile']", "/joern")
+    assert has_element?(view, "#embed-page-picker option[value='profile']", "/joern-7")
 
     assert has_element?(
              view,
              "#embed-page-picker option[value='#{page.id}']",
-             "Einfach ISO · /joern/einfachiso"
+             "Einfach ISO · /joern-7/einfachiso"
            )
   end
 
@@ -42,14 +42,14 @@ defmodule TymeslotWeb.Dashboard.EmbedBookingPagesTest do
     page = insert(:booking_page, profile: profile, slug: "einfachiso")
     {:ok, view, html} = live(conn, ~p"/dashboard/embed")
 
-    assert html =~ ~r/data-username=(&quot;|")joern/
+    assert html =~ ~r/data-username=(&quot;|")joern-7/
 
     html =
       view
       |> form("#embed-page-picker")
       |> render_change(%{"page" => to_string(page.id)})
 
-    assert html =~ ~r/data-username=(&quot;|")joern\/einfachiso/
+    assert html =~ ~r/data-username=(&quot;|")joern-7\/einfachiso/
   end
 
   test "choosing the profile again returns to the username", %{conn: conn, profile: profile} do
@@ -59,7 +59,7 @@ defmodule TymeslotWeb.Dashboard.EmbedBookingPagesTest do
     view |> form("#embed-page-picker") |> render_change(%{"page" => to_string(page.id)})
     html = view |> form("#embed-page-picker") |> render_change(%{"page" => "profile"})
 
-    assert html =~ ~r/data-username=(&quot;|")joern/
+    assert html =~ ~r/data-username=(&quot;|")joern-7/
   end
 
   test "an unknown page value changes nothing", %{conn: conn, profile: profile} do
@@ -71,12 +71,12 @@ defmodule TymeslotWeb.Dashboard.EmbedBookingPagesTest do
       |> element("#embed-page-picker")
       |> render_change(%{"page" => "999999999"})
 
-    assert html =~ ~r/data-username=(&quot;|")joern/
+    assert html =~ ~r/data-username=(&quot;|")joern-7/
   end
 
   describe "embed auth under a page address" do
     # The embed token names the first segment of the URL, which under a
-    # page's address (`/joern/einfachiso`) is the owner's username, so the
+    # page's address (`/joern-7/einfachiso`) is the owner's username, so the
     # owner's allowed domains decide.
     test "lets the page address through from an allowed domain", %{profile: profile} do
       profile
@@ -92,8 +92,8 @@ defmodule TymeslotWeb.Dashboard.EmbedBookingPagesTest do
         private: %{connect_info: %{}}
       }
 
-      username = PathUtils.extract_username_from_path("/joern/einfachiso")
-      assert username == "joern"
+      username = PathUtils.extract_username_from_path("/joern-7/einfachiso")
+      assert username == "joern-7"
       token = Token.sign(username, "https://example.com")
 
       assert {:cont, updated} =

@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
 
   @moduletag :workers
   @moduletag :emails
+  @moduletag sync: :mailbox
 
   import Swoosh.TestAssertions
   import Tymeslot.Factory
@@ -47,7 +48,7 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
 
       assert :ok = perform_job(EmailWorker, reminder_args(ctx.poll, ctx.deadline))
 
-      assert_receive {:email, %{to: [{_name, "ada@example.com"}]}}, 1000
+      assert_receive {:email, %{to: [{_name, "ada@example.com"}]}}
     end
 
     test "a reminder queued before jobs carried their deadline still goes out", ctx do
@@ -62,7 +63,7 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
                  "reminder_unit" => "days"
                })
 
-      assert_receive {:email, %{to: [{_name, "ada@example.com"}]}}, 1000
+      assert_receive {:email, %{to: [{_name, "ada@example.com"}]}}
     end
 
     test "are dropped once the host moved the deadline", ctx do
@@ -104,7 +105,7 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
                  "slot_ids" => [added.id]
                })
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert email.to == [{voted.name, voted.email}]
       assert email.subject =~ "Team sync"
       assert email.text_body =~ "/hostname/poll/#{ctx.poll.token}?p=#{voted.token}"
@@ -124,8 +125,8 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
       assert :ok =
                perform_job(EmailWorker, cancellation_args(ctx.poll))
 
-      assert_receive {:email, first}, 1000
-      assert_receive {:email, second}, 1000
+      assert_receive {:email, first}
+      assert_receive {:email, second}
       assert first.subject =~ "Team sync"
 
       assert Enum.sort(Enum.flat_map([first, second], &Enum.map(&1.to, fn {_n, a} -> a end))) ==
@@ -139,8 +140,8 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
       assert {:ok, _cancelled} = Polls.cancel_poll(ctx.poll.id, ctx.user.id)
       assert :ok = perform_job(EmailWorker, cancellation_args(ctx.poll))
 
-      assert_receive {:email, first}, 1000
-      assert_receive {:email, second}, 1000
+      assert_receive {:email, first}
+      assert_receive {:email, second}
       by_address = Map.new([first, second], fn email -> {email.to |> hd() |> elem(1), email} end)
 
       voter = by_address["voter@example.com"]
@@ -166,8 +167,8 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
                  "poll_id" => ctx.poll.id
                })
 
-      assert_receive {:email, first}, 1000
-      assert_receive {:email, second}, 1000
+      assert_receive {:email, first}
+      assert_receive {:email, second}
 
       assert Enum.sort(Enum.flat_map([first, second], &Enum.map(&1.to, fn {_n, a} -> a end))) ==
                ["ada@example.com", "grace@example.com"]
@@ -180,7 +181,7 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
       assert :ok =
                perform_job(EmailWorker, cancellation_args(ctx.poll))
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert {_name, host_email} = email.reply_to
       assert host_email == ctx.user.email
       assert email.text_body =~ "your reply goes straight to"
@@ -195,7 +196,7 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
       assert :ok =
                perform_job(EmailWorker, cancellation_args(other))
 
-      assert_receive {:email, quiet}, 1000
+      assert_receive {:email, quiet}
       assert quiet.reply_to == nil
       refute quiet.text_body =~ "reply"
     end
@@ -211,8 +212,8 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
       assert args == cancellation_args(ctx.poll)
       assert :ok = perform_job(EmailWorker, args)
 
-      assert_receive {:email, first}, 1000
-      assert_receive {:email, second}, 1000
+      assert_receive {:email, first}
+      assert_receive {:email, second}
       assert first.subject =~ "Team sync"
       assert first.from |> elem(1) |> is_binary()
 

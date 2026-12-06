@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.DiscoveryCacheKeyTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :global_state
 
   import Mox
 

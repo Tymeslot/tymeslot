@@ -21,6 +21,7 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
   import Swoosh.Email
 
   alias Swoosh.Attachment
+  alias Tymeslot.AppEnv
   alias Tymeslot.Emails.Branding
   alias Tymeslot.Emails.Shared.{AvatarHelper, Frame, Sanitise, Stage, Styles, Urls}
   alias Tymeslot.Emails.Shared.Styles.{CSS, Tokens}
@@ -186,7 +187,7 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
   def fetch_from_name, do: get_config_email_setting(:from_name)
 
   defp get_config_email_setting(key) do
-    case Application.get_env(:tymeslot, :email) do
+    case AppEnv.get_env(:tymeslot, :email) do
       config when is_list(config) -> config[key]
       _other -> nil
     end

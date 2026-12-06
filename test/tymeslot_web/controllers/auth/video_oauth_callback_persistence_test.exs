@@ -17,6 +17,7 @@ defmodule TymeslotWeb.VideoOAuthCallbackPersistenceTest do
   @moduletag :integration
   @moduletag :integrations
   @moduletag :video
+  @moduletag sync: [:meck, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox
@@ -37,7 +38,6 @@ defmodule TymeslotWeb.VideoOAuthCallbackPersistenceTest do
   alias Tymeslot.Integrations.Video.Zoom.ZoomOAuthHelper
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.IntegrationHealthWorker
   alias Tymeslot.Workers.VideoRoomWorker
@@ -81,8 +81,6 @@ defmodule TymeslotWeb.VideoOAuthCallbackPersistenceTest do
   }
 
   setup %{conn: conn} do
-    RateLimiter.clear_all()
-
     helpers = [GoogleOAuthHelper, TeamsOAuthHelper, ZoomOAuthHelper]
 
     for mod <- helpers do

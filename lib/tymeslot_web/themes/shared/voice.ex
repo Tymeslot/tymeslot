@@ -47,6 +47,8 @@ defmodule TymeslotWeb.Themes.Shared.Voice do
   | `:slot_taken` | none | "This time slot is no longer available. Please select a different time." (the notice when the time was booked meanwhile) |
   | `:slot_heading` | none | "Available Times" (`SlotList`'s heading, and the screen-reader status of both `SlotList` and `WeekGrid` once times are shown) |
   | `:slot_prompt` | none | "Please select a date to see available times" (`SlotList` before a day is chosen, shown and announced) |
+  | `:month_empty` | none | "No times available this month" (in place of the prompt when no day of the month on show is free) |
+  | `:week_empty` | none | "No times available this week" (in place of the prompt when no day of the week on show is free) |
   | `:select_prompt` | none | "Select…" (a single-select question's empty choice) |
   | `:answer_yes` | none | "Yes" (a yes/no question) |
   | `:answer_no` | none | "No" (a yes/no question) |
@@ -92,6 +94,8 @@ defmodule TymeslotWeb.Themes.Shared.Voice do
     slot_taken: [],
     slot_heading: [],
     slot_prompt: [],
+    month_empty: [],
+    week_empty: [],
     select_prompt: [],
     answer_yes: [],
     answer_no: [],

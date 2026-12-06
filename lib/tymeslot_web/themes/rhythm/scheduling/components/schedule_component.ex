@@ -31,6 +31,21 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ScheduleComponent do
 
   @impl Phoenix.LiveComponent
   def render(assigns) do
+    week_days =
+      CalendarDays.get_week_days(
+        assigns.current_week_start,
+        assigns.organizer_profile,
+        assigns.month_availability_map,
+        assigns.user_timezone,
+        ChosenLength.meeting_type(assigns)
+      )
+
+    assigns =
+      assign(assigns,
+        week_days: week_days,
+        week_empty: CalendarDays.nothing_free?(week_days, assigns.availability_status)
+      )
+
     ~H"""
     <div
       class="scheduling-box booker-card"
@@ -141,7 +156,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ScheduleComponent do
                 </div>
 
                 <div class="calendar-grid">
-                  <%= for day <- CalendarDays.get_week_days(@current_week_start, @organizer_profile, @month_availability_map, @user_timezone, ChosenLength.meeting_type(assigns)) do %>
+                  <%= for day <- @week_days do %>
                     <button
                       class={[
                         "calendar-day",
@@ -183,6 +198,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ScheduleComponent do
                 expanded_hour={@expanded_hour}
                 meeting_type={@meeting_type}
                 target={@myself}
+                nothing_free={if(@week_empty, do: :week)}
                 heading_tag="h3"
                 period_tag="h4"
               />

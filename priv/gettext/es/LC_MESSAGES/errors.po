@@ -928,3 +928,8 @@ msgstr "comprobaciones de la cuenta de Stripe"
 #, elixir-autogen, elixir-format
 msgid "Paid group meeting types cannot be booked as a series."
 msgstr "Los tipos de reunión de grupo de pago no se pueden reservar como serie."
+
+#: lib/tymeslot/security/submit_timing.ex
+#, elixir-autogen, elixir-format
+msgid "The form was sent a moment too soon after it opened. Please check your details and send it again."
+msgstr "El formulario se envió apenas un instante después de abrirse. Revisa tus datos y vuelve a enviarlo."

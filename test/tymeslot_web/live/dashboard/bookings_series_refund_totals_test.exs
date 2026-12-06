@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.BookingsSeriesRefundTotalsTest do
   made, with any amount a lost dispute took back shown apart from them.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :payments
@@ -32,7 +32,7 @@ defmodule TymeslotWeb.Dashboard.BookingsSeriesRefundTotalsTest do
 
     stub(CalendarMock, :get_booking_integration_info, fn _context -> {:error, :no_integration} end)
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

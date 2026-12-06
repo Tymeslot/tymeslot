@@ -5,7 +5,7 @@ defmodule Tymeslot.MeetingTypes.FormProcessingMaxParticipantsTest do
   stay under the project line-count limit.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meeting_types
 
@@ -14,7 +14,7 @@ defmodule Tymeslot.MeetingTypes.FormProcessingMaxParticipantsTest do
   alias Tymeslot.MeetingTypes
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )
@@ -137,7 +137,7 @@ defmodule Tymeslot.MeetingTypes.FormProcessingMaxParticipantsTest do
     end
 
     setup do
-      setup_config(:tymeslot, feature_access_checker: DenyGroupBookingsChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: DenyGroupBookingsChecker)
     end
 
     defp group_type(user, limit) do
@@ -162,7 +162,10 @@ defmodule Tymeslot.MeetingTypes.FormProcessingMaxParticipantsTest do
     end
 
     test "Core's default checker allows group bookings" do
-      setup_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
+      with_scoped_config(:tymeslot,
+        feature_access_checker: Tymeslot.Features.DefaultAccessChecker
+      )
+
       user = insert(:user)
 
       assert {:ok, %{max_participants: 5}} =
@@ -260,7 +263,7 @@ defmodule Tymeslot.MeetingTypes.FormProcessingMaxParticipantsTest do
     end
 
     test "a failing checker refuses enabling with its own reason" do
-      setup_config(:tymeslot, feature_access_checker: FailingChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: FailingChecker)
       user = insert(:user)
 
       assert {:error, :feature_access_checker_failed} =

@@ -27,6 +27,8 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
   alias Tymeslot.Auth
   alias TymeslotWeb.AuthLive.{SecurityHelper, StateHelper}
   alias TymeslotWeb.Helpers.ClientIP
+  alias TymeslotWeb.Live.Shared.SubmitClock
+  alias TymeslotWeb.Themes.Shared.SecurityFields
 
   @typedoc "A LiveView `handle_event/3` return value."
   @type reply :: {:noreply, Phoenix.LiveView.Socket.t()}
@@ -54,7 +56,8 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
 
   @doc """
   Submits the signup form once CSRF passes. The anti-abuse gate (honeypot,
-  rate limit, reCAPTCHA) runs in the domain, as part of registering.
+  time to submit, rate limit, bot check) runs in the domain, as part of
+  registering.
   """
   @spec submit(map(), Phoenix.LiveView.Socket.t()) :: reply()
   def submit(%{"user" => user_params} = params, socket) do
@@ -68,7 +71,9 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
   end
 
   defp register(socket, user_params) do
-    case Auth.register_user(user_params, ClientIP.request_opts(socket)) do
+    opts = [form_shown_at: SubmitClock.shown_at(socket)] ++ ClientIP.request_opts(socket)
+
+    case Auth.register_user(user_params, opts) do
       {:ok, user, message} ->
         {:noreply, answer_signup(socket, message, user_params, %{id: user.id, email: user.email})}
 
@@ -79,12 +84,29 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
         pretend_registered(socket, message, user_params)
 
       {:error, :input, errors} when is_map(errors) ->
-        {:noreply, SecurityHelper.set_errors(socket, errors)}
+        {:noreply, refuse(socket, errors, {:after_check, user_params})}
+
+      {:error, reason, message} when reason in [:too_fast, :rate_limited] ->
+        {:noreply, refuse(socket, %{general: message}, :before_check)}
 
       {:error, _reason, message} ->
-        {:noreply, SecurityHelper.set_errors(socket, %{general: message})}
+        {:noreply, refuse(socket, %{general: message}, {:after_check, user_params})}
     end
   end
+
+  # The form stays up with the errors. Sign-up runs the bot check before it
+  # validates the fields (`Auth.register_user/2`), so every refusal but the
+  # time to submit and the source's rate limit, which come first, has spent
+  # the ALTCHA payload the submit carried: it is accepted once, so the widget
+  # starts again. A submit refused before the check kept its payload, and the
+  # widget keeps it for the next try.
+  defp refuse(socket, errors, {:after_check, user_params}) do
+    socket
+    |> SecurityHelper.set_errors(errors)
+    |> SecurityFields.push_captcha_reset(:signup, user_params)
+  end
+
+  defp refuse(socket, errors, :before_check), do: SecurityHelper.set_errors(socket, errors)
 
   # A new account and a taken address are answered identically; only the
   # binding differs, and it never leaves this process.

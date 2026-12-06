@@ -18,7 +18,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
   - Provider mismatches or configuration issues
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
 
@@ -27,10 +27,12 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
   import Mox
   import Swoosh.TestAssertions
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
   alias Ecto.UUID
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Meetings.MeetingSchema
@@ -52,15 +54,15 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
 
     # IMPORTANT: Use REAL email service (not mocked) for integration testing
     # This allows us to test actual email delivery via Swoosh.Adapters.Test
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-
-    on_exit(fn ->
-      # Restore the mock for other tests
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     # Create test user with profile
-    user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
+    user =
+      insert(:user,
+        email: "organizer-confirmation-emails-integration@example.com",
+        name: "Test Organizer"
+      )
+
     profile = insert(:profile, user: user, timezone: "America/New_York")
     # Emails are the subject here, so the host offers every hour of every day
     # and the schedule never refuses the bookings these tests make.
@@ -112,7 +114,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
 
       # Verify meeting was created
       assert %MeetingSchema{} = meeting
-      assert meeting.organizer_email == "organizer@example.com"
+      assert meeting.organizer_email == "organizer-confirmation-emails-integration@example.com"
       assert meeting.attendee_email == "attendee@example.com"
       assert meeting.attendee_name == "Test Attendee"
       assert meeting.status == :confirmed
@@ -239,7 +241,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
           {email.to |> hd() |> elem(1), email.subject}
         end)
 
-      assert subjects["organizer@example.com"] =~ "Neuer Termin"
+      assert subjects["organizer-confirmation-emails-integration@example.com"] =~ "Neuer Termin"
       assert subjects["attendee@example.com"] =~ "Appointment Confirmed"
     end
 
@@ -290,12 +292,16 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
       assert_received {:email, other}
 
       by_recipient = Map.new([one, other], &{&1.to |> hd() |> elem(1), &1})
-      instance_address = Application.get_env(:tymeslot, :email)[:from_email]
+      instance_address = AppEnv.get_env(:tymeslot, :email)[:from_email]
 
       attendee_copy = Map.fetch!(by_recipient, "attendee@example.com")
-      organiser_copy = Map.fetch!(by_recipient, "organizer@example.com")
 
-      assert attendee_copy.reply_to == {meeting.organizer_name, "organizer@example.com"}
+      organiser_copy =
+        Map.fetch!(by_recipient, "organizer-confirmation-emails-integration@example.com")
+
+      assert attendee_copy.reply_to ==
+               {meeting.organizer_name, "organizer-confirmation-emails-integration@example.com"}
+
       assert organiser_copy.reply_to == {"Test Attendee", "attendee@example.com"}
 
       for email <- [attendee_copy, organiser_copy] do
@@ -437,7 +443,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
       assert {:ok, meeting} = Create.execute(meeting_params, form_data)
 
       # Verify the booking was created successfully
-      assert meeting.organizer_email == "organizer@example.com"
+      assert meeting.organizer_email == "organizer-confirmation-emails-integration@example.com"
       assert meeting.attendee_email == "attendee@example.com"
       assert meeting.status == :confirmed
 

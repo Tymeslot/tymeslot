@@ -1,5 +1,5 @@
 defmodule Tymeslot.SlackTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :slack
   @moduletag :integration
@@ -19,7 +19,7 @@ defmodule Tymeslot.SlackTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       slack_notifications_allowed: true,
       http_client_module: Tymeslot.HTTPClientMock,
@@ -63,7 +63,7 @@ defmodule Tymeslot.SlackTest do
 
     test "create_integration/2 returns :feature_disabled when Slack is off" do
       user = insert(:user)
-      setup_config(:tymeslot, slack_notifications_allowed: false)
+      with_scoped_config(:tymeslot, slack_notifications_allowed: false)
 
       assert {:error, :feature_disabled} =
                Slack.create_integration(user.id, %{name: "x"})
@@ -99,7 +99,7 @@ defmodule Tymeslot.SlackTest do
     end
 
     test "returns {:error, :insufficient_plan} when Features.check_access denies access" do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: Tymeslot.SlackTest.DenyAccessChecker
       )
 
@@ -184,7 +184,7 @@ defmodule Tymeslot.SlackTest do
 
     test "returns :feature_disabled when Slack is off" do
       user = insert(:user)
-      setup_config(:tymeslot, slack_notifications_allowed: false)
+      with_scoped_config(:tymeslot, slack_notifications_allowed: false)
 
       assert {:error, :feature_disabled} =
                Slack.complete_oauth(user.id, %{bot_token: "t", team_id: "T", team_name: "x"})
@@ -321,7 +321,7 @@ defmodule Tymeslot.SlackTest do
     end
 
     test "sends nothing while the plan doesn't include automations" do
-      setup_config(:tymeslot, feature_access_checker: Tymeslot.SlackTest.DenyAccessChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: Tymeslot.SlackTest.DenyAccessChecker)
       integration = insert(:slack_integration, app_mode: :oauth, channel_id: "C9")
       expect(Tymeslot.HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts -> :unused end)
 
@@ -333,7 +333,7 @@ defmodule Tymeslot.SlackTest do
     # A paused integration can still be disconnected: the owner keeps control
     # of the install whatever their plan.
     test "disconnects while the plan doesn't include automations" do
-      setup_config(:tymeslot, feature_access_checker: Tymeslot.SlackTest.DenyAccessChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: Tymeslot.SlackTest.DenyAccessChecker)
       integration = insert(:slack_integration, app_mode: :oauth, channel_id: "C9")
 
       assert {:ok, disconnected} = Slack.disconnect(integration)
@@ -348,15 +348,15 @@ defmodule Tymeslot.SlackTest do
 
   describe "slack_enabled?/0 and oauth_mode_available?/0" do
     test "slack_enabled?/0 reflects config" do
-      setup_config(:tymeslot, slack_notifications_allowed: true)
+      with_scoped_config(:tymeslot, slack_notifications_allowed: true)
       assert Slack.slack_enabled?()
 
-      setup_config(:tymeslot, slack_notifications_allowed: false)
+      with_scoped_config(:tymeslot, slack_notifications_allowed: false)
       refute Slack.slack_enabled?()
     end
 
     test "oauth_mode_available?/0 is false when neither slack_oauth_available nor client_id is set" do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         slack_notifications_allowed: true,
         slack_oauth_available: false,
         slack_client_id: nil
@@ -366,7 +366,7 @@ defmodule Tymeslot.SlackTest do
     end
 
     test "oauth_mode_available?/0 is false when only slack_client_id is set" do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         slack_notifications_allowed: true,
         slack_oauth_available: false,
         slack_client_id: "xyz"
@@ -376,7 +376,7 @@ defmodule Tymeslot.SlackTest do
     end
 
     test "oauth_mode_available?/0 is false when only slack_oauth_available is set" do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         slack_notifications_allowed: true,
         slack_oauth_available: true,
         slack_client_id: nil
@@ -386,7 +386,7 @@ defmodule Tymeslot.SlackTest do
     end
 
     test "oauth_mode_available?/0 is true when both slack_oauth_available and client_id are set" do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         slack_notifications_allowed: true,
         slack_oauth_available: true,
         slack_client_id: "xyz"

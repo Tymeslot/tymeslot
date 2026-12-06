@@ -10,25 +10,25 @@ defmodule TymeslotWeb.Live.Scheduling.InvitationJourneyTest do
   signed in. Emails and Oban jobs stay in the test's normal mode.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :bookings
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers, only: [with_frozen_clock: 2]
 
   alias Ecto.Changeset
   alias Phoenix.Flash
+  alias Tymeslot.AppEnv
   alias Tymeslot.BookingTestHelpers
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Invitations.InvitationSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Live.Scheduling.InvitationMessages
@@ -40,13 +40,10 @@ defmodule TymeslotWeb.Live.Scheduling.InvitationJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, recaptcha) end)
+    recaptcha = AppEnv.get_env(:tymeslot, :captcha, [])
+    with_scoped_config(:tymeslot, :captcha, Keyword.put(recaptcha, :booking_enabled, false))
 
     %{user: user, profile: profile} =
       BookingTestHelpers.seed_booking_account("1", @username, @timezone)

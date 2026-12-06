@@ -27,6 +27,7 @@ defmodule Tymeslot.Integrations.Calendar.DebugStore do
 
   use Agent
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Calendar.DebugSchedule
 
   @typedoc """
@@ -53,7 +54,7 @@ defmodule Tymeslot.Integrations.Calendar.DebugStore do
   """
   @spec start_link(keyword()) :: Agent.on_start()
   def start_link(_opts) do
-    pattern = Application.get_env(:tymeslot, :dev_calendar_default_pattern, :default)
+    pattern = AppEnv.get_env(:tymeslot, :dev_calendar_default_pattern, :default)
     Agent.start_link(fn -> %{@empty_state | pattern: pattern} end, name: __MODULE__)
   end
 

@@ -105,3 +105,10 @@
     padding: var(--space-xs) var(--space-sm);
   }
 }
+
+/* A toast over the field the booker has focused steps aside until the focus
+   leaves it (the `Flash` hook adds the class), as on the dashboard. */
+.scheduling-app #app-flash-group > .flash-yield {
+  opacity: 0;
+  pointer-events: none;
+}

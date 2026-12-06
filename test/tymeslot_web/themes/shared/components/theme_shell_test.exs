@@ -6,8 +6,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.ThemeShellTest do
   extensions. Where the chrome and the extensions sit is the theme's choice;
   the page below lays them out as the shipped themes do, in a grid of its own.
   """
-  # Mutates the node-wide :theme_extensions setting.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :themes
   @moduletag :components
@@ -39,7 +38,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.ThemeShellTest do
   end
 
   setup do
-    ConfigTestHelpers.setup_config(:tymeslot, :theme_extensions, [{ExtensionProbe, :probe}])
+    ConfigTestHelpers.with_scoped_config(:tymeslot, :theme_extensions, [{ExtensionProbe, :probe}])
   end
 
   defp render_page(overrides) do

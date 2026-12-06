@@ -7,7 +7,7 @@ defmodule Tymeslot.Bookings.BookerCalendarLinksEmailTest do
   links the booker to the same entries, to add the new time.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :emails
@@ -17,6 +17,7 @@ defmodule Tymeslot.Bookings.BookerCalendarLinksEmailTest do
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Bookings.Create
@@ -34,13 +35,9 @@ defmodule Tymeslot.Bookings.BookerCalendarLinksEmailTest do
       {:ok, []}
     end)
 
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-    end)
-
-    user = insert(:user, email: "host@example.com", name: "Host")
+    user = insert(:user, email: "host-booker-calendar-links-email@example.com", name: "Host")
     profile = insert(:profile, user: user, username: "linkhost", timezone: "America/New_York")
     _schedule = open_schedule_for(profile)
 
@@ -74,7 +71,7 @@ defmodule Tymeslot.Bookings.BookerCalendarLinksEmailTest do
     {[booker], [host]} =
       Enum.split_with([one, other], &(&1.to == [{"Bea Booker", "bea@example.com"}]))
 
-    assert [{_name, "host@example.com"}] = host.to
+    assert [{_name, "host-booker-calendar-links-email@example.com"}] = host.to
     {booker, host}
   end
 

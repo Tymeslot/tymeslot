@@ -14,9 +14,7 @@ defmodule Tymeslot.Bookings.OutlookCreateTimeoutTest do
   answers with the `Req.TransportError` a receive timeout produces.
   """
 
-  # Not async: the calendar module is swapped application-wide for the real
-  # runtime one.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
@@ -25,6 +23,7 @@ defmodule Tymeslot.Bookings.OutlookCreateTimeoutTest do
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Orchestrator
@@ -268,14 +267,9 @@ defmodule Tymeslot.Bookings.OutlookCreateTimeoutTest do
   defp event(graph, id), do: Agent.get(graph, & &1.events[id])
 
   defp use_runtime_calendar do
-    calendar_module = Application.get_env(:tymeslot, :calendar_module)
-    outlook_api = Application.get_env(:tymeslot, :outlook_calendar_api_module)
-    Application.put_env(:tymeslot, :calendar_module, Operations)
-    Application.put_env(:tymeslot, :outlook_calendar_api_module, CalendarAPI)
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :calendar_module, calendar_module)
-      Application.put_env(:tymeslot, :outlook_calendar_api_module, outlook_api)
-    end)
+    with_scoped_config(:tymeslot,
+      calendar_module: Operations,
+      outlook_calendar_api_module: CalendarAPI
+    )
   end
 end

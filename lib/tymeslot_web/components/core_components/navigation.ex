@@ -377,7 +377,8 @@ defmodule TymeslotWeb.Components.CoreComponents.Navigation do
   attr :size, :atom,
     default: :md,
     values: [:sm, :md, :lg],
-    doc: "`:lg` gives each option a 44px touch target"
+    doc:
+      "`:lg` gives each option a 44px target everywhere; `:sm` and `:md` reach 44px on touch screens"
 
   attr :disabled, :boolean, default: false
 
@@ -456,8 +457,11 @@ defmodule TymeslotWeb.Components.CoreComponents.Navigation do
     |> Map.put("phx-value-#{param}", to_string(value))
   end
 
-  defp segment_size_class(:sm), do: "px-2.5 py-1 text-token-xs"
-  defp segment_size_class(:md), do: "px-3 py-1.5 text-token-sm"
+  # On touch screens every size reaches a 44px tap target with a real height,
+  # not a stretched hit area: segments abut, so an enlarged hit area would
+  # overlap the neighbouring option and steal its taps.
+  defp segment_size_class(:sm), do: "px-2.5 py-1 pointer-coarse:min-h-11 text-token-xs"
+  defp segment_size_class(:md), do: "px-3 py-1.5 pointer-coarse:min-h-11 text-token-sm"
   defp segment_size_class(:lg), do: "min-h-11 px-4 py-2 text-token-sm"
 
   attr :count, :integer, required: true

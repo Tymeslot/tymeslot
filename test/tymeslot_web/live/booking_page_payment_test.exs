@@ -6,15 +6,14 @@ defmodule TymeslotWeb.BookingPagePaymentTest do
   address. A booking made on `/<username>` keeps the profile's.
   """
 
-  # async: false — the checkout case mutates the global :feature_access_checker
-  # and :meeting_payments_enabled application env.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :payments
   @moduletag :scheduling
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.BookingPages
@@ -24,7 +23,7 @@ defmodule TymeslotWeb.BookingPagePaymentTest do
 
   setup do
     user = insert(:user)
-    profile = insert(:profile, user: user, username: "joern", booking_theme: "1")
+    profile = insert(:profile, user: user, username: "joern-1", booking_theme: "1")
     page = insert(:booking_page, profile: profile, slug: "einfachiso", booking_theme: "2")
 
     meeting_type =
@@ -45,23 +44,10 @@ defmodule TymeslotWeb.BookingPagePaymentTest do
 
   describe "the checkout session" do
     setup do
-      previous_checker = Application.get_env(:tymeslot, :feature_access_checker)
-      previous_payments = Application.get_env(:tymeslot, :meeting_payments_enabled)
-
-      Application.put_env(
-        :tymeslot,
-        :feature_access_checker,
-        Tymeslot.Features.DefaultAccessChecker
+      with_scoped_config(:tymeslot,
+        feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+        meeting_payments_enabled: true
       )
-
-      Application.put_env(:tymeslot, :meeting_payments_enabled, true)
-
-      on_exit(fn ->
-        Application.put_env(:tymeslot, :meeting_payments_enabled, previous_payments)
-        Application.put_env(:tymeslot, :feature_access_checker, previous_checker)
-      end)
-
-      :ok
     end
 
     test "returns a page's booking to the page's theme", ctx do
@@ -110,7 +96,7 @@ defmodule TymeslotWeb.BookingPagePaymentTest do
       {:ok, _view, html} =
         live(ctx.conn, ~p"/themes/rhythm/payment-processing/#{meeting.id}?session_id=cs_TEST")
 
-      assert html =~ ~s(href="/joern/einfachiso/paid-consultation")
+      assert html =~ ~s(href="/joern-1/einfachiso/paid-consultation")
 
       assert {:error, {:redirect, %{to: "/"}}} =
                live(
@@ -124,7 +110,7 @@ defmodule TymeslotWeb.BookingPagePaymentTest do
 
       {:ok, _view, html} = live(ctx.conn, ~p"/themes/rhythm/payment-cancelled/#{meeting.id}")
 
-      assert html =~ ~s(href="/joern/einfachiso/paid-consultation")
+      assert html =~ ~s(href="/joern-1/einfachiso/paid-consultation")
 
       assert {:error, {:redirect, %{to: "/"}}} =
                live(ctx.conn, ~p"/themes/quill/payment-cancelled/#{meeting.id}")
@@ -135,7 +121,7 @@ defmodule TymeslotWeb.BookingPagePaymentTest do
 
       {:ok, _view, html} = live(ctx.conn, ~p"/themes/quill/payment-cancelled/#{meeting.id}")
 
-      assert html =~ ~s(href="/joern/paid-consultation")
+      assert html =~ ~s(href="/joern-1/paid-consultation")
     end
 
     test "once the page is gone, the profile's theme and address return", ctx do
@@ -144,7 +130,7 @@ defmodule TymeslotWeb.BookingPagePaymentTest do
 
       {:ok, _view, html} = live(ctx.conn, ~p"/themes/quill/payment-cancelled/#{meeting.id}")
 
-      assert html =~ ~s(href="/joern/paid-consultation")
+      assert html =~ ~s(href="/joern-1/paid-consultation")
     end
   end
 

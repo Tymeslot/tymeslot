@@ -14,22 +14,24 @@ defmodule TymeslotWeb.BookingDriverTest do
   page that moves on by itself, or defaults its meeting type, is pinned on
   their decision functions, page by page.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :scheduling
   @moduletag :integration
 
   import Mox
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
+  import Tymeslot.TestHelpers.Eventually, only: [eventually: 1]
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
   alias Ecto.Changeset
   alias Tymeslot.Availability.AvailabilityScheduleSchema
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.CaptchaTestHelpers
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
@@ -50,7 +52,6 @@ defmodule TymeslotWeb.BookingDriverTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_email_mocks()
     TestMocks.setup_subscription_mocks()
 
@@ -396,6 +397,36 @@ defmodule TymeslotWeb.BookingDriverTest do
 
       assert {:stuck, _reason} = BookingDriver.choice_move(html, "long-talk", "quick-chat")
       assert {:stuck, _reason} = BookingDriver.choice_move(html, nil, "quick-chat")
+    end
+  end
+
+  describe "captcha params" do
+    @tag :capture_log
+    test "submit/3 sends captcha params the form does not render",
+         %{conn: conn} do
+      with_scoped_config(:tymeslot, :captcha,
+        provider: "altcha",
+        booking_enabled: true,
+        signup_enabled: false
+      )
+
+      %{profile: refused} = seed_booking_account("99", "drive-captcha-refused", @timezone)
+      %{profile: allowed} = seed_booking_account("99", "drive-captcha-allowed", @timezone)
+
+      view = open(conn, refused)
+      BookingDriver.book(view, until: :submitted)
+
+      eventually(fn ->
+        assert render(view) =~ "Security verification is currently unavailable"
+      end)
+
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+
+      conn
+      |> open(allowed)
+      |> BookingDriver.book(captcha: CaptchaTestHelpers.booking_captcha_params(:altcha))
+
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 1
     end
   end
 

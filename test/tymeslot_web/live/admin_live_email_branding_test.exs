@@ -3,6 +3,7 @@ defmodule TymeslotWeb.AdminLiveEmailBrandingTest do
 
   @moduletag :live
   @moduletag :emails
+  @moduletag sync: [:app_env, :file_system]
 
   import Phoenix.LiveViewTest
   import Tymeslot.AppSettingsEnvHelpers

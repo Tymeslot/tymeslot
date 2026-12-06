@@ -7,6 +7,8 @@ defmodule Tymeslot.Auth.Registration do
 
   require Logger
 
+  alias Tymeslot.AppEnv
+
   alias Tymeslot.Auth.{
     AdminBootstrap,
     ErrorFormatter,
@@ -39,9 +41,14 @@ defmodule Tymeslot.Auth.Registration do
   ## Options
     - `:ip` (required), `:user_agent` - the requesting client, for the rate
       limit, the audit trail and the registration broadcast
+    - `:form_shown_at` - when the sign-up form appeared, as
+      `Tymeslot.Security.SubmitTiming.start/0` read it; a form sent sooner
+      after than a person could is refused (`Tymeslot.Auth.SignupSecurity`).
+      Left out, the submit is not timed
     - `:via` - `:signup_form` (the default) or `:provisioning`, for trusted
-      server-side callers with no browser. Provisioning skips the honeypot
-      and reCAPTCHA, which only a browser form can satisfy, and its
+      server-side callers with no browser. Provisioning skips the honeypot,
+      the time to submit and the bot check, which only a browser form can
+      satisfy, and its
       broadcast carries no terms acceptance or client, so the caller alone
       decides whether legal terms were accepted. The rate limit applies
       either way.
@@ -192,7 +199,7 @@ defmodule Tymeslot.Auth.Registration do
   end
 
   defp validate_terms(params, validated_params) do
-    if Application.get_env(:tymeslot, :enforce_legal_agreements, false) do
+    if AppEnv.get_env(:tymeslot, :enforce_legal_agreements, false) do
       if Validation.terms_accepted?(params["terms_accepted"]) do
         {:ok, validated_params}
       else

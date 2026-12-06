@@ -8,7 +8,7 @@ defmodule Tymeslot.Meetings.VideoProviderBackfillTest do
   the data shapes an existing installation can hold.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meetings
   @moduletag :database

@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
   use ExUnit.Case, async: false
 
   @moduletag :integrations
+  @moduletag sync: :logger
 
   import Mox
 

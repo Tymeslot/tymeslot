@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeApprovalDisclosureTest do
   the screen that used to lie.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox

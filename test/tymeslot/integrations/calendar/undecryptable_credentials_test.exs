@@ -6,7 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.UndecryptableCredentialsTest do
   their dashboard, or the background sweeps that serve every other user.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integrations

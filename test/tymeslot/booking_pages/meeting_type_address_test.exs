@@ -19,7 +19,7 @@ defmodule Tymeslot.BookingPages.MeetingTypeAddressTest do
 
   setup do
     user = insert(:user)
-    profile = insert(:profile, user: user, username: "joern")
+    profile = insert(:profile, user: user, username: "joern-17")
     page = insert(:booking_page, profile: profile, slug: "coaching")
     %{user: user, profile: profile, page: page}
   end

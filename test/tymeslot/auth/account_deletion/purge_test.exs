@@ -4,6 +4,7 @@ defmodule Tymeslot.Auth.AccountDeletion.PurgeTest do
 
   @moduletag :auth
   @moduletag :integration
+  @moduletag sync: [:logger, :app_env]
 
   import Mox
   import Tymeslot.ConfigTestHelpers

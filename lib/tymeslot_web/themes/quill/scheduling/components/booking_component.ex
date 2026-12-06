@@ -181,6 +181,8 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.BookingComponent do
                     class="booking-submit-price"
                   />
 
+                  <BookingForm.bot_check />
+
                   <div class="booking-actions">
                     <.action_button
                       type="button"

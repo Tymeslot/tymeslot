@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingAccessibilityTest do
   of the booking flow and saying which contract applies there.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :live

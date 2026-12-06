@@ -492,3 +492,13 @@ msgstr "%{name} (non répertorié)"
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
 msgstr "Non répertorié"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "%{title} code"
+msgstr "Code « %{title} »"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Embed only on websites that use HTTPS: on a page served over plain http://, the booking form's bot check cannot run, so bookings cannot be sent from it"
+msgstr "N’intégrez le formulaire que sur des sites web en HTTPS : sur une page servie en simple http://, la vérification anti-bots du formulaire de réservation ne peut pas s’exécuter, et aucune réservation ne peut donc être envoyée depuis cette page"

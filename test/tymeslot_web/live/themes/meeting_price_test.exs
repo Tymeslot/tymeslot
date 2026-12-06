@@ -13,7 +13,7 @@ defmodule TymeslotWeb.Live.Themes.MeetingPriceTest do
   fallback currency instead of the one checkout charges fails every test.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :payments
   @moduletag :themes
@@ -24,10 +24,9 @@ defmodule TymeslotWeb.Live.Themes.MeetingPriceTest do
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.TestMocks
@@ -40,26 +39,17 @@ defmodule TymeslotWeb.Live.Themes.MeetingPriceTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
     # A paid type is offered, and so priced, only while the organiser can
     # take payments (`Tymeslot.MeetingTypes.PaymentAccess`).
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50
     )
 
-    old_recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-
-    Application.put_env(
-      :tymeslot,
-      :recaptcha,
-      Keyword.put(old_recaptcha, :booking_enabled, false)
-    )
-
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_recaptcha) end)
+    captcha = AppEnv.get_env(:tymeslot, :captcha, [])
+    with_scoped_config(:tymeslot, :captcha, Keyword.put(captcha, :booking_enabled, false))
 
     TestMocks.setup_all_mocks()
 

@@ -11,6 +11,7 @@ defmodule Tymeslot.Workers.RegistrationClosedEmailTest do
 
   @moduletag :workers
   @moduletag :emails
+  @moduletag sync: :mailbox
 
   import Mox
   import Swoosh.TestAssertions

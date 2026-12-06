@@ -2,6 +2,7 @@ defmodule Tymeslot.Infrastructure.Logging.MetadataRedactorTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :logger
 
   alias Tymeslot.Infrastructure.Logging.MetadataRedactor
 

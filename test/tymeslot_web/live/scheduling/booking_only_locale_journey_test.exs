@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
   @moduletag :integration
   @moduletag :i18n
   @moduletag :scheduling
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AdminPageHelpers, only: [admin_conn: 1]
@@ -47,7 +48,6 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.BookingDriver.Page
@@ -62,12 +62,8 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
     TestMocks.setup_subscription_mocks()
-
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
 
     # The real email service, so the emails the jobs send are the ones a
     # person would receive; Swoosh's test adapter hands them to this process.
@@ -76,7 +72,6 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
     Application.put_env(:swoosh, :shared_test_process, self())
 
     on_exit(fn ->
-      Application.put_env(:tymeslot, :recaptcha, recaptcha)
       Application.put_env(:tymeslot, :email_service_module, email_service)
       Application.delete_env(:swoosh, :shared_test_process)
     end)

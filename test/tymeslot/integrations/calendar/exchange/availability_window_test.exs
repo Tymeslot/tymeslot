@@ -22,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityWindowTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Integrations.Calendar.Exchange.Provider

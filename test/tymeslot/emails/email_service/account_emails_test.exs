@@ -9,6 +9,7 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
   """
   use Tymeslot.DataCase, async: false
   @moduletag :emails
+  @moduletag sync: :mailbox
 
   alias Tymeslot.Emails.EmailService.{AccountEmails, AuthEmails}
 
@@ -35,7 +36,7 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
 
       AccountEmails.send_email_change_notification(user, "anja.neu@example.com")
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert email.subject == "⚠️ Anfrage zur E-Mail-Änderung – Sicherheitswarnung"
       assert email.text_body =~ "ANFRAGEDETAILS:"
     end
@@ -45,7 +46,7 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
 
       AccountEmails.send_email_change_notification(user, "anja.neu@example.com")
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       # "Requested at" is a `DateTime.utc_now/0`, so assert on shape not value:
       # a 24-hour clock and no English meridiem is what distinguishes de from en.
       refute email.text_body =~ ~r/\d{2}:\d{2} (AM|PM)/
@@ -58,7 +59,7 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
 
       AccountEmails.send_email_change_notification(user, "anja.neu@example.com")
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert email.subject == "⚠️ Email Change Request - Security Alert"
     end
   end
@@ -73,8 +74,8 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
         "anja.neu@example.com"
       )
 
-      assert_receive {:email, old_mail}, 1000
-      assert_receive {:email, new_mail}, 1000
+      assert_receive {:email, old_mail}
+      assert_receive {:email, new_mail}
 
       assert old_mail.to == [{"Anja Bauer", "anja.alt@example.com"}]
       assert old_mail.subject == "E-Mail-Adresse geändert – Tymeslot-Konto"
@@ -95,7 +96,7 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
     test "is the clock's for the request notice", %{user: user} do
       AccountEmails.send_email_change_notification(user, "anja.neu@example.com")
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert email.text_body =~ "2019"
     end
 
@@ -106,8 +107,8 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
         "anja.neu@example.com"
       )
 
-      assert_receive {:email, old_mail}, 1000
-      assert_receive {:email, new_mail}, 1000
+      assert_receive {:email, old_mail}
+      assert_receive {:email, new_mail}
       assert old_mail.text_body =~ "2019"
       assert new_mail.text_body =~ "2019"
     end
@@ -119,7 +120,7 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
 
       AccountEmails.send_email_change_verification(user, "anja.neu@example.com", "https://x/y")
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert email.subject == "Bestätigen Sie Ihre neue E-Mail-Adresse"
     end
   end
@@ -130,7 +131,7 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
 
       AuthEmails.send_password_reset(user, "https://x/reset")
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert email.subject == "Passwort zurücksetzen"
     end
 
@@ -139,7 +140,7 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
 
       AuthEmails.send_email_verification(user, "https://x/verify")
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert email.subject == "Bestätigen Sie Ihre E-Mail-Adresse"
     end
 
@@ -148,7 +149,7 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
 
       AuthEmails.send_email_verification(user, "https://x/verify")
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert email.subject == "Verify your email address"
     end
   end

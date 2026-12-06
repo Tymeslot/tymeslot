@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.AccountCleanupTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: :logger
 
   import Mox
   import Tymeslot.Factory

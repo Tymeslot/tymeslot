@@ -96,4 +96,76 @@ defmodule Tymeslot.AppSettings.EnvPinsTest do
   test "unrelated variables are ignored" do
     assert EnvPins.from_env(%{"PATH" => "/usr/bin"}) == {%{}, []}
   end
+
+  describe "CAPTCHA_*_ENABLED" do
+    test "CAPTCHA_BOOKING_ENABLED pins the booking toggle" do
+      assert pins(%{"CAPTCHA_BOOKING_ENABLED" => "true"}) ==
+               %{captcha_booking_enabled: "CAPTCHA_BOOKING_ENABLED"}
+    end
+
+    test "the legacy RECAPTCHA_BOOKING_ENABLED still pins it" do
+      assert pins(%{"RECAPTCHA_BOOKING_ENABLED" => "true"}) ==
+               %{captcha_booking_enabled: "RECAPTCHA_BOOKING_ENABLED"}
+
+      assert EnvPins.deprecated(%{"RECAPTCHA_BOOKING_ENABLED" => "true"}) ==
+               [%{var: "RECAPTCHA_BOOKING_ENABLED", replacement: "CAPTCHA_BOOKING_ENABLED"}]
+    end
+
+    test "the legacy signup variable still pins the signup toggle" do
+      assert pins(%{"RECAPTCHA_SIGNUP_ENABLED" => "false"}) ==
+               %{captcha_signup_enabled: "RECAPTCHA_SIGNUP_ENABLED"}
+    end
+
+    test "the new name wins over the legacy one" do
+      env = %{"CAPTCHA_BOOKING_ENABLED" => "false", "RECAPTCHA_BOOKING_ENABLED" => "true"}
+
+      assert pins(env) == %{captcha_booking_enabled: "CAPTCHA_BOOKING_ENABLED"}
+      assert EnvPins.deprecated(env) == []
+
+      assert EnvPins.first_set(env, ["CAPTCHA_BOOKING_ENABLED", "RECAPTCHA_BOOKING_ENABLED"]) ==
+               {"CAPTCHA_BOOKING_ENABLED", "false"}
+    end
+
+    test "a blank new name falls back to the legacy one" do
+      env = %{"CAPTCHA_SIGNUP_ENABLED" => " ", "RECAPTCHA_SIGNUP_ENABLED" => "true"}
+
+      assert pins(env) == %{captcha_signup_enabled: "RECAPTCHA_SIGNUP_ENABLED"}
+    end
+
+    test "an unrecognised value is reported under the variable that carried it" do
+      assert [%{var: "RECAPTCHA_BOOKING_ENABLED", value: "1"}] =
+               unrecognised(%{"RECAPTCHA_BOOKING_ENABLED" => "1"})
+    end
+  end
+
+  describe "CAPTCHA_PROVIDER and ALTCHA_DIFFICULTY" do
+    test "CAPTCHA_PROVIDER=altcha pins the provider" do
+      assert pins(%{"CAPTCHA_PROVIDER" => "altcha"}) == %{captcha_provider: "CAPTCHA_PROVIDER"}
+
+      for value <- ~w(none recaptcha),
+          do: assert(Map.has_key?(pins(%{"CAPTCHA_PROVIDER" => value}), :captcha_provider))
+    end
+
+    test "CAPTCHA_PROVIDER=both is ignored and reported" do
+      assert EnvPins.from_env(%{"CAPTCHA_PROVIDER" => "both"}) ==
+               {%{},
+                [%{var: "CAPTCHA_PROVIDER", value: "both", accepted: "none, recaptcha, altcha"}]}
+    end
+
+    test "values are case-sensitive but surrounding whitespace is trimmed" do
+      assert [%{value: "ALTCHA"}] = unrecognised(%{"CAPTCHA_PROVIDER" => "ALTCHA"})
+      assert pins(%{"CAPTCHA_PROVIDER" => " altcha "}) == %{captcha_provider: "CAPTCHA_PROVIDER"}
+    end
+
+    test "ALTCHA_DIFFICULTY pins the difficulty" do
+      for value <- ~w(low standard high) do
+        assert pins(%{"ALTCHA_DIFFICULTY" => value}) == %{altcha_difficulty: "ALTCHA_DIFFICULTY"}
+      end
+    end
+
+    test "an unknown ALTCHA_DIFFICULTY is reported and does not pin" do
+      assert {%{}, [%{var: "ALTCHA_DIFFICULTY", value: "extreme"}]} =
+               EnvPins.from_env(%{"ALTCHA_DIFFICULTY" => "extreme"})
+    end
+  end
 end

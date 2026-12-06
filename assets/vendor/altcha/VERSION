@@ -1,0 +1,10 @@
+altcha 3.5.0 (npm), the CSP-friendly "external" build
+Source: https://www.npmjs.com/package/altcha/v/3.5.0
+Repository: https://github.com/altcha-org/altcha
+Tarball integrity: sha512-wBXNK1bBeWs/XTOZiyE3JQvRNECgFKYEJqcPxFW7tFd7ErG62yQmMlRasygZrza3zyNTTuon3BfMF/PcBcepcw==
+
+Files, copied unmodified from the package:
+  altcha.js         dist/external/altcha.js (no bundled workers, no inline CSS)
+  altcha.css        dist/external/altcha.css
+  pbkdf2-worker.js  dist/workers/pbkdf2.js (the server issues PBKDF2/SHA-256)
+  LICENSE           LICENSE.txt (MIT)

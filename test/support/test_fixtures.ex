@@ -89,7 +89,7 @@ defmodule Tymeslot.TestFixtures do
   @spec create_timezone_test_fixtures() :: {term(), term()}
   def create_timezone_test_fixtures do
     tomorrow = Date.add(Date.utc_today(), 1)
-    day_after = Date.add(Date.utc_today(), 2)
+    day_after = Date.add(tomorrow, 1)
 
     # Meeting at 11:59 PM UTC
     late_meeting =

@@ -10,6 +10,7 @@ defmodule Tymeslot.Migrations.AddStatusCheckToConnectAccountsTest do
   @moduletag :payments
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.Repo

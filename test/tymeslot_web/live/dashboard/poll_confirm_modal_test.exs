@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.PollConfirmModalTest do
   "Confirm this time" asks first: the confirmation names the time, and
   backing out leaves the poll open.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

@@ -208,6 +208,12 @@ Settled while translating; reuse rather than re-coining.
 | Missing (a text not translated yet) | **Mancante** (pl. **mancanti**) |
 | Translated (status) | **Tradotto** |
 | Review (the link to a language's review page) | **Controlla** |
+| **bot check** (the check itself, as an admin chooses it: ALTCHA, reCAPTCHA or none) | **controllo anti-bot**: `Controllo anti-bot`, `il controllo anti-bot scelto sopra`, `scegli un altro controllo anti-bot`, `il controllo anti-bot facoltativo viene generato e verificato dal tuo server`. Where the English says only *check*, bare `controllo` (`Quale controllo protegge i moduli…`, `nessun controllo`). Hyphenated, never `antibot` or `anti bot` |
+| **bot protection** (the feature an admin turns on or off) | **protezione anti-bot**: `Protezione anti-bot`, `Protezione anti-bot per la registrazione`, `Protezione anti-bot per i moduli di prenotazione attivata/disattivata` |
+| **security verification** / **security check** (the neutral wording visitors see in error messages) | **verifica di sicurezza** for both English words: `Verifica di sicurezza non riuscita. Riprova.`, `Non è stato possibile completare la verifica di sicurezza`. Feminine, so pronouns agree (`la stia bloccando`). Never `controllo di sicurezza` here: `controllo` belongs to the admin-facing bot check, and visitors are never told about bots |
+| **spam** (only where the English says spam) | **spam**: `protetti contro lo spam`, `controllo antispam` (one word, as Italian writes it). Never a synonym for the bot check: *bot check* stays `controllo anti-bot` |
+| **proof-of-work** (how ALTCHA works) | **prova di lavoro**: `un controllo basato su prova di lavoro (ALTCHA)`, `ALTCHA esegue una breve prova di lavoro nel browser del visitatore` |
+| **site owner** (whoever runs the Tymeslot instance or the website the page is on, as visitors are told) | **gestore del sito**: `Avvisa il gestore del sito.` Never `organizzatore`, which is the host of a meeting, and not `proprietario del sito` |
 
 **Weekday abbreviations:** Lun · Mar · Mer · Gio · Ven · Sab · Dom
 
@@ -222,7 +228,7 @@ Settled while translating; reuse rather than re-coining.
 
 ## 3. DO NOT TRANSLATE: keep verbatim
 
-**Tymeslot** and **Tymeslot Core** (and the bare product name **Core**), Stripe, Stripe Checkout, Stripe Connect, reCAPTCHA, Google, Google Calendar, Google Meet, GitHub, Outlook, Microsoft Teams, Zoom, CalDAV, Nextcloud, iCloud, Fastmail, Zimbra, Radicale, mailbox.org, MiroTalk, Keycloak, Authentik, Lemonldap, JavaScript, OAuth, OIDC, SSO, Oban, UTM, Cloudron. Plan names (Cloud Free, Cloud Pro, Self-Hosted) and theme names (Quill, Rhythm) likewise.
+**Tymeslot** and **Tymeslot Core** (and the bare product name **Core**), Stripe, Stripe Checkout, Stripe Connect, ALTCHA, reCAPTCHA, Google, Google Calendar, Google Meet, GitHub, Outlook, Microsoft Teams, Zoom, CalDAV, Nextcloud, iCloud, Fastmail, Zimbra, Radicale, mailbox.org, MiroTalk, Keycloak, Authentik, Lemonldap, JavaScript, OAuth, OIDC, SSO, Oban, UTM, Cloudron. Plan names (Cloud Free, Cloud Pro, Self-Hosted) and theme names (Quill, Rhythm) likewise.
 
 Loanwords kept as-is: Dashboard, password, account, webhook, workflow, slug, preset, popup, inline, self-hosting, open source, cloud, lock-in, embed **only inside attribute names**.
 

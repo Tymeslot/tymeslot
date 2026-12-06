@@ -4,7 +4,7 @@ Code.require_file(
 )
 
 defmodule CredoChecks.NoDualKeyAccessTest do
-  use Credo.Test.Case, async: false
+  use Credo.Test.Case, async: true
 
   alias CredoChecks.NoDualKeyAccess
 

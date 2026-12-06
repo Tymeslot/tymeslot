@@ -8,7 +8,7 @@ defmodule Tymeslot.Bookings.CreateApprovalTest do
   when nobody has agreed to it yet.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox

@@ -28,6 +28,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
 
   @moduletag :integration
   @moduletag :bookings
+  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox
@@ -46,7 +47,6 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
   alias Tymeslot.Meetings.Workers.EmailVerificationExpiryWorker
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.WebhookWorker
   alias TymeslotWeb.BookingDriver
@@ -66,12 +66,8 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
     TestMocks.setup_subscription_mocks()
-
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
 
     # The real email service, so the emails the jobs send are the ones a
     # person would receive; Swoosh's test adapter hands them to this process.
@@ -80,7 +76,6 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
     Application.put_env(:swoosh, :shared_test_process, self())
 
     on_exit(fn ->
-      Application.put_env(:tymeslot, :recaptcha, recaptcha)
       Application.put_env(:tymeslot, :email_service_module, email_service)
       Application.delete_env(:swoosh, :shared_test_process)
     end)

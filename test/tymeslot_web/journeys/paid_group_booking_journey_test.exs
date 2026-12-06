@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Journeys.PaidGroupBookingJourneyTest do
   @moduletag :payments
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query, only: [from: 2, where: 3]
   import Mox
@@ -40,7 +41,6 @@ defmodule TymeslotWeb.Journeys.PaidGroupBookingJourneyTest do
   alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.PaymentTestHelpers
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
@@ -60,7 +60,6 @@ defmodule TymeslotWeb.Journeys.PaidGroupBookingJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     setup_config(:tymeslot,
@@ -69,9 +68,6 @@ defmodule TymeslotWeb.Journeys.PaidGroupBookingJourneyTest do
       payment_application_fee_bp: 50,
       stripe_connect_webhook_secret: @secret
     )
-
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
 
     TestMocks.setup_all_mocks()
 
@@ -101,7 +97,6 @@ defmodule TymeslotWeb.Journeys.PaidGroupBookingJourneyTest do
     Application.put_env(:swoosh, :shared_test_process, self())
 
     on_exit(fn ->
-      Application.put_env(:tymeslot, :recaptcha, recaptcha)
       Application.put_env(:tymeslot, :email_service_module, email_service)
       Application.delete_env(:swoosh, :shared_test_process)
     end)

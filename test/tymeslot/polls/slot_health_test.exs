@@ -237,7 +237,9 @@ defmodule Tymeslot.Polls.SlotHealthTest do
         end
       end)
 
-      assert SlotHealth.check_within(poll, 50) == %{slot.id => :ok}
+      # The fetch never answers, so the timeout decides however long it is;
+      # it only has to outlast the check reaching the fetch on a loaded machine.
+      assert SlotHealth.check_within(poll, 1_000) == %{slot.id => :ok}
       assert_received :fetch_started
     end
   end

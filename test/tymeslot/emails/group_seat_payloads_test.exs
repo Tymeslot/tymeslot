@@ -5,21 +5,22 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
   slot, and the organiser's seat email rendered from them.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :emails
   @moduletag :bookings
 
-  import ExUnit.CaptureLog
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.Templates.AppointmentCancellation
   alias Tymeslot.Emails.Templates.AppointmentReminder
   alias Tymeslot.Emails.Templates.SeatUpdateForOrganizer
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Notifications.ContentBuilder
+  alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Endpoint
 
   setup do
@@ -129,13 +130,13 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
     test "logs no missing-timezone warning: a group slot has no attendee of its own", %{
       meeting: meeting
     } do
-      log =
-        capture_log(fn ->
-          AppointmentBuilder.for_organizer_of_group(meeting, 2)
-          ContentBuilder.build_appointment_details(meeting)
-        end)
+      LogCapture.attach(scope: :test)
 
-      refute log =~ "Missing attendee_timezone"
+      AppointmentBuilder.for_organizer_of_group(meeting, 2)
+      ContentBuilder.build_appointment_details(meeting)
+
+      logged = Enum.map(LogCapture.drain(), &LogCapture.message_text(&1.msg))
+      assert Enum.filter(logged, &(&1 =~ "Missing attendee_timezone")) == []
     end
   end
 
@@ -229,7 +230,7 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
 
       assert email.reply_to == {"Ada", "ada@example.com"}
       assert {_name, address} = email.from
-      assert address == Application.get_env(:tymeslot, :email)[:from_email]
+      assert address == AppEnv.get_env(:tymeslot, :email)[:from_email]
     end
   end
 
@@ -265,7 +266,7 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
     test "is the booking pages' default when the participant has none", %{
       participant: participant
     } do
-      with_config(:tymeslot, :booking_default_locale, "it")
+      with_scoped_config(:tymeslot, :booking_default_locale, "it")
 
       assert Recipient.from_participant(%{participant | locale: nil}).locale == "it"
       assert Recipient.from_participant(%{participant | locale: "zz"}).locale == "it"

@@ -19,7 +19,7 @@ defmodule TymeslotWeb.Live.Scheduling.TimezoneChangeSelectionTest do
   day, when today would have no time left to book.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :themes
@@ -29,9 +29,7 @@ defmodule TymeslotWeb.Live.Scheduling.TimezoneChangeSelectionTest do
   import Mox
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Profiles
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Themes.Shared.Journey.Progress
@@ -47,8 +45,6 @@ defmodule TymeslotWeb.Live.Scheduling.TimezoneChangeSelectionTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user, name: "Timezone Host")

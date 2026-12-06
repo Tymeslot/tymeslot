@@ -1,6 +1,7 @@
 defmodule Tymeslot.ThemeCustomizationsStorageTest do
   use Tymeslot.DataCase, async: false
   @moduletag :utils
+  @moduletag sync: [:app_env, :file_system]
 
   alias Tymeslot.Media.Uploads
   alias Tymeslot.Test.MediaFixtures

@@ -5,6 +5,7 @@ defmodule Tymeslot.Availability.TimezoneFuzzingTest do
   use ExUnit.Case, async: false
 
   @moduletag :availability
+  @moduletag sync: :sandbox
 
   use ExUnitProperties
 

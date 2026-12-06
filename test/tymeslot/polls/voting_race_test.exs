@@ -9,6 +9,11 @@ defmodule Tymeslot.Polls.VotingRaceTest do
 
   @moduletag :polls
   @moduletag :integration
+  @moduletag sync: :sandbox
+
+  # Contenders commit real transactions against each other, which a loaded
+  # machine can slow far past `Task.await/1`'s five seconds.
+  @await_ms 30_000
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.Factory
@@ -105,7 +110,7 @@ defmodule Tymeslot.Polls.VotingRaceTest do
 
     send(voter_pid, :release)
 
-    assert {:error, :unknown_participant} = Task.await(voter)
+    assert {:error, :unknown_participant} = Task.await(voter, @await_ms)
   end
 
   test "a host removing a voter waits for the votes being saved, then takes them with the voter",
@@ -151,8 +156,8 @@ defmodule Tymeslot.Polls.VotingRaceTest do
 
     send(voter_pid, :release)
 
-    assert {:ok, %PollParticipantSchema{}} = Task.await(voter)
-    assert :ok = Task.await(removal)
+    assert {:ok, %PollParticipantSchema{}} = Task.await(voter, @await_ms)
+    assert :ok = Task.await(removal, @await_ms)
 
     {participants, votes} =
       unboxed(fn ->
@@ -186,7 +191,7 @@ defmodule Tymeslot.Polls.VotingRaceTest do
 
     send(voter_pid, :release)
 
-    assert {:error, :voting_closed} = Task.await(voter)
+    assert {:error, :voting_closed} = Task.await(voter, @await_ms)
     assert unboxed(fn -> votes_of(participant) end) == []
   end
 
@@ -212,8 +217,8 @@ defmodule Tymeslot.Polls.VotingRaceTest do
 
     send(voter_pid, :release)
 
-    assert {:ok, %PollParticipantSchema{}} = Task.await(voter)
-    assert {:ok, %{status: :cancelled}} = Task.await(cancel)
+    assert {:ok, %PollParticipantSchema{}} = Task.await(voter, @await_ms)
+    assert {:ok, %{status: :cancelled}} = Task.await(cancel, @await_ms)
     assert [%PollVoteSchema{response: :yes}] = unboxed(fn -> votes_of(participant) end)
   end
 
@@ -250,7 +255,7 @@ defmodule Tymeslot.Polls.VotingRaceTest do
     unboxed(fn -> Repo.delete!(Repo.get!(PollParticipantSchema, pending.id)) end)
     send(request_pid, :release)
 
-    assert {:ok, :sent} = Task.await(request)
+    assert {:ok, :sent} = Task.await(request, @await_ms)
 
     {participants, link_jobs} = unboxed(fn -> participants_and_link_jobs(poll) end)
 
@@ -284,7 +289,7 @@ defmodule Tymeslot.Polls.VotingRaceTest do
 
     send(request_pid, :release)
 
-    assert {:error, :invite_only} = Task.await(request)
+    assert {:error, :invite_only} = Task.await(request, @await_ms)
     assert {[], []} = unboxed(fn -> participants_and_link_jobs(poll) end)
   end
 
@@ -320,8 +325,8 @@ defmodule Tymeslot.Polls.VotingRaceTest do
 
     send(voter_pid, :release)
 
-    assert {:ok, %PollParticipantSchema{}} = Task.await(voter)
-    assert {:ok, _deleted} = Task.await(deletion)
+    assert {:ok, %PollParticipantSchema{}} = Task.await(voter, @await_ms)
+    assert {:ok, _deleted} = Task.await(deletion, @await_ms)
 
     assert {[], _no_jobs} = unboxed(fn -> participants_and_link_jobs(poll) end)
     assert unboxed(fn -> votes_of(participant) end) == []
@@ -357,8 +362,8 @@ defmodule Tymeslot.Polls.VotingRaceTest do
 
     send(deletion_pid, :release)
 
-    assert {:ok, :ok} = Task.await(deletion)
-    assert {:error, :voting_closed} = Task.await(voter)
+    assert {:ok, :ok} = Task.await(deletion, @await_ms)
+    assert {:error, :voting_closed} = Task.await(voter, @await_ms)
     assert unboxed(fn -> votes_of(participant) end) == []
   end
 

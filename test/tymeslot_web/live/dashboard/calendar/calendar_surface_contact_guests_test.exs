@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceContactGuestsTest do
   @moduletag :calendar
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: [:mox_global, :mailbox, :app_env]
 
   import Mox
   import Tymeslot.CalDAVSyncTestFixtures, only: [caldav_report_xml: 2]

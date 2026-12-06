@@ -2,6 +2,7 @@ defmodule Tymeslot.Payments.Webhooks.DisputeOutcomesTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.Test.PaymentEventCapture

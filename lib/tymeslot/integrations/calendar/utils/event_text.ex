@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.EventText do
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.CustomFields.AnswerRenderer
   alias Tymeslot.Emails.Shared.BookingRequestLocation
   alias Tymeslot.Payments
@@ -144,7 +145,7 @@ defmodule Tymeslot.Integrations.Calendar.EventText do
   # URL first so an instance without one never consults the subscription
   # manager.
   defp build_branding_section(meeting_details) do
-    with url when is_binary(url) <- Application.get_env(:tymeslot, :ics_branding_url),
+    with url when is_binary(url) <- AppEnv.get_env(:tymeslot, :ics_branding_url),
          true <- Payments.show_branding?(Map.get(meeting_details, :organizer_user_id)) do
       dgettext("emails", "Scheduled with %{brand}: %{url}", brand: "Tymeslot", url: url)
     else

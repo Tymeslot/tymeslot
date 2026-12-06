@@ -10,7 +10,7 @@ defmodule TymeslotWeb.Live.Scheduling.SchedulingLiveMailboxTest do
   their booking.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :live

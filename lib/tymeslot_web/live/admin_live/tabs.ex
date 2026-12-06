@@ -18,7 +18,7 @@ defmodule TymeslotWeb.AdminLive.Tabs do
   # Order matters twice over: tabs render left to right, and each tab's
   # sections render top to bottom.
   @settings_tabs [
-    authentication: [:authentication, :recaptcha],
+    authentication: [:authentication, :bot_protection],
     email: [:admin_alerts, :email_branding],
     general: [:payments, :analytics, :localisation]
   ]

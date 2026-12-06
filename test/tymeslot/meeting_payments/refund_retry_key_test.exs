@@ -13,6 +13,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
   @moduletag :payments
   @moduletag :integration
   @moduletag :capture_log
+  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.Factory

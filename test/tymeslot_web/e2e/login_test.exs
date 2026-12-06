@@ -3,6 +3,7 @@ defmodule TymeslotWeb.E2E.LoginTest do
 
   @moduletag :e2e
   @moduletag :auth
+  @moduletag sync: :browser
 
   test "user can log in with valid credentials", %{conn: conn} do
     user = create_onboarded_user()

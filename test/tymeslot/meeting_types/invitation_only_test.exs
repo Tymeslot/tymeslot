@@ -3,7 +3,7 @@ defmodule Tymeslot.MeetingTypes.InvitationOnlyTest do
   Invitation-only meeting types: one-to-one only, and hidden from every
   public listing.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meeting_types
   @moduletag :database
@@ -17,7 +17,7 @@ defmodule Tymeslot.MeetingTypes.InvitationOnlyTest do
   alias Tymeslot.MeetingTypes.PublicListing
 
   setup do
-    setup_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
     :ok
   end
 
@@ -116,7 +116,7 @@ defmodule Tymeslot.MeetingTypes.InvitationOnlyTest do
   describe "the address of an invitation-only type listed on a page" do
     setup do
       user = insert(:user)
-      profile = insert(:profile, user: user, username: "joern")
+      profile = insert(:profile, user: user, username: "joern-21")
       page = insert(:booking_page, profile: profile, slug: "coaching")
 
       type =
@@ -128,7 +128,7 @@ defmodule Tymeslot.MeetingTypes.InvitationOnlyTest do
 
     test "is /<username>/<slug>, not the page's, and returns to the page's when switched off",
          %{profile: profile, page: page, type: type} do
-      assert BookingPages.meeting_type_path(profile, type) == "/joern/coaching/intro"
+      assert BookingPages.meeting_type_path(profile, type) == "/joern-21/coaching/intro"
       assert BookingPages.serves?(page, type)
       assert BookingPages.published?(page)
 
@@ -136,9 +136,9 @@ defmodule Tymeslot.MeetingTypes.InvitationOnlyTest do
 
       refute BookingPages.published?(page)
       assert BookingPages.home_page(type) == nil
-      assert BookingPages.meeting_type_path(profile, type) == "/joern/intro"
+      assert BookingPages.meeting_type_path(profile, type) == "/joern-21/intro"
 
-      assert BookingPages.meeting_type_paths(profile, [type]) == %{type.id => "/joern/intro"}
+      assert BookingPages.meeting_type_paths(profile, [type]) == %{type.id => "/joern-21/intro"}
 
       refute BookingPages.serves?(page, type)
 
@@ -146,7 +146,7 @@ defmodule Tymeslot.MeetingTypes.InvitationOnlyTest do
 
       assert %{id: page_id} = BookingPages.home_page(type)
       assert page_id == page.id
-      assert BookingPages.meeting_type_path(profile, type) == "/joern/coaching/intro"
+      assert BookingPages.meeting_type_path(profile, type) == "/joern-21/coaching/intro"
       assert BookingPages.serves?(page, type)
     end
   end

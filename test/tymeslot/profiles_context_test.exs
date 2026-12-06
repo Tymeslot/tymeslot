@@ -55,12 +55,12 @@ defmodule Tymeslot.ProfilesContextTest do
 
     test "get_profile_by_username returns profile when username exists" do
       user = insert(:user)
-      profile = insert(:profile, user: user, username: "testuser")
+      profile = insert(:profile, user: user, username: "ctx-lookup-user")
 
-      result = Profiles.get_profile_by_username("testuser")
+      result = Profiles.get_profile_by_username("ctx-lookup-user")
 
       assert result.id == profile.id
-      assert result.username == "testuser"
+      assert result.username == "ctx-lookup-user"
     end
   end
 
@@ -139,7 +139,7 @@ defmodule Tymeslot.ProfilesContextTest do
 
     test "update_username does not use up a change on a username it rejects" do
       user = insert(:user)
-      profile = insert(:profile, user: user, username: "sarah")
+      profile = insert(:profile, user: user, username: "ctx-sarah")
 
       # Six refusals, the whole two-hour allowance, must leave it untouched.
       for _attempt <- 1..6 do
@@ -147,7 +147,7 @@ defmodule Tymeslot.ProfilesContextTest do
         assert reason =~ "reserved"
       end
 
-      assert {:ok, %{username: "sarah-r"}} = Profiles.change_username(profile, "sarah-r")
+      assert {:ok, %{username: "ctx-sarah-r"}} = Profiles.change_username(profile, "ctx-sarah-r")
     end
 
     test "username validation rejects invalid formats" do

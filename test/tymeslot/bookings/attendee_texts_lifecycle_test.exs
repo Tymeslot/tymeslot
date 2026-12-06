@@ -13,6 +13,7 @@ defmodule Tymeslot.Bookings.AttendeeTextsLifecycleTest do
   @moduletag :bookings
   @moduletag :i18n
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 

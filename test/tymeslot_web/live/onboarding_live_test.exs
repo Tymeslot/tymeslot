@@ -7,7 +7,7 @@ defmodule TymeslotWeb.OnboardingLiveTest do
   - Redirect behavior for already-onboarded users
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :utils
   @moduletag :onboarding
 

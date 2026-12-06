@@ -14,6 +14,7 @@ defmodule Tymeslot.Migrations.MoveBookingPagesOffSeriesSlugTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :profiles
+  @moduletag sync: :migrations
 
   alias Tymeslot.BookingPages
   alias Tymeslot.BookingPages.BookingPageRedirectQueries

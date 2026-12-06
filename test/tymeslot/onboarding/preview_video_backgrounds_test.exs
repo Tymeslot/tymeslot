@@ -9,6 +9,7 @@ defmodule Tymeslot.Onboarding.PreviewVideoBackgroundsTest do
 
   @moduletag :onboarding
   @moduletag :themes
+  @moduletag sync: [:app_env, :file_system]
 
   alias Tymeslot.Onboarding
   alias Tymeslot.Test.UploadRoot

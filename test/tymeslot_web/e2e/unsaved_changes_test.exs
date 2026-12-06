@@ -26,6 +26,7 @@ defmodule TymeslotWeb.E2E.UnsavedChangesTest do
   @moduletag :e2e
   @moduletag :profiles
   @moduletag :polls
+  @moduletag sync: :browser
 
   import Tymeslot.TestHelpers.Eventually
 

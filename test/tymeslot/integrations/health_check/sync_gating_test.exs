@@ -1,8 +1,9 @@
 defmodule Tymeslot.Integrations.HealthCheck.SyncGatingTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
@@ -77,15 +78,7 @@ defmodule Tymeslot.Integrations.HealthCheck.SyncGatingTest do
 
     test "honours a lowered threshold configured via application env",
          %{user: user, integration: integration} do
-      original = Application.get_env(:tymeslot, :sync_pause_hard_failure_threshold)
-      Application.put_env(:tymeslot, :sync_pause_hard_failure_threshold, 3)
-
-      on_exit(fn ->
-        case original do
-          nil -> Application.delete_env(:tymeslot, :sync_pause_hard_failure_threshold)
-          value -> Application.put_env(:tymeslot, :sync_pause_hard_failure_threshold, value)
-        end
-      end)
+      with_scoped_config(:tymeslot, :sync_pause_hard_failure_threshold, 3)
 
       seed_health(user.id, integration.id,
         failures: 3,

@@ -3,7 +3,9 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   Helper functions for reCAPTCHA v3 integration.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Security.Recaptcha
+  alias Tymeslot.Security.Captcha.ProviderDefault
   require Logger
 
   # Sent by `assets/js/hooks/recaptcha_v3_hook.js` in place of a token when the
@@ -18,65 +20,22 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
     System.get_env("RECAPTCHA_SITE_KEY")
   end
 
-  @spec secret_key() :: String.t() | nil
-  defp secret_key do
-    System.get_env("RECAPTCHA_SECRET_KEY")
-  end
-
-  @doc """
-  Whether signup reCAPTCHA checks are enabled.
-
-  Fixed by `RECAPTCHA_SIGNUP_ENABLED` when that variable is set; otherwise
-  changeable at runtime from the admin settings UI (`Tymeslot.AppSettings`),
-  which is useful for emergency disables during outages without a redeploy.
-
-  This is a *feature flag*; if enabled but keys are missing, signup verification is
-  automatically disabled (and logged) so legitimate signups aren't blocked by misconfiguration.
-  """
-  @spec signup_enabled?() :: boolean()
-  def signup_enabled? do
-    :tymeslot
-    |> Application.get_env(:recaptcha, [])
-    |> Keyword.get(:signup_enabled, false)
-  end
-
   @spec signup_min_score() :: float()
   def signup_min_score do
-    recaptcha_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    recaptcha_cfg = AppEnv.get_env(:tymeslot, :recaptcha, [])
     Keyword.get(recaptcha_cfg, :signup_min_score, 0.3)
   end
 
   @spec signup_action() :: String.t()
   defp signup_action do
-    recaptcha_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    recaptcha_cfg = AppEnv.get_env(:tymeslot, :recaptcha, [])
     Keyword.get(recaptcha_cfg, :signup_action, "signup_form")
   end
 
   @spec expected_hostnames() :: [String.t()]
   def expected_hostnames do
-    recaptcha_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    recaptcha_cfg = AppEnv.get_env(:tymeslot, :recaptcha, [])
     Keyword.get(recaptcha_cfg, :expected_hostnames, [])
-  end
-
-  @spec signup_active?() :: boolean()
-  def signup_active? do
-    signup_enabled?() and key_present?(site_key()) and key_present?(secret_key())
-  end
-
-  @doc """
-  Whether booking reCAPTCHA checks are enabled.
-
-  Set the same way as `signup_enabled?/0`, from `RECAPTCHA_BOOKING_ENABLED`
-  or the admin settings UI.
-
-  This is a *feature flag*; if enabled but keys are missing, booking verification is
-  automatically disabled (and logged) so legitimate bookings aren't blocked by misconfiguration.
-  """
-  @spec booking_enabled?() :: boolean()
-  def booking_enabled? do
-    :tymeslot
-    |> Application.get_env(:recaptcha, [])
-    |> Keyword.get(:booking_enabled, false)
   end
 
   # Default minimum score for booking reCAPTCHA verification.
@@ -93,48 +52,33 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   """
   @spec booking_min_score() :: float()
   def booking_min_score do
-    recaptcha_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    recaptcha_cfg = AppEnv.get_env(:tymeslot, :recaptcha, [])
     Keyword.get(recaptcha_cfg, :booking_min_score, @default_booking_min_score)
   end
 
   @spec booking_action() :: String.t()
   def booking_action do
-    recaptcha_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    recaptcha_cfg = AppEnv.get_env(:tymeslot, :recaptcha, [])
     Keyword.get(recaptcha_cfg, :booking_action, "booking_form")
   end
 
-  @spec booking_active?() :: boolean()
-  def booking_active? do
-    booking_enabled?() and key_present?(site_key()) and key_present?(secret_key())
-  end
-
-  @doc """
-  Whether any reCAPTCHA check is active on this instance.
-
-  The single answer to "does this instance use reCAPTCHA at all": the
-  Content-Security-Policy allows Google's origins only while it is true, so a
-  form that loads the reCAPTCHA script or demands a token must ask this same
-  question, or the policy blocks the script the form is waiting on.
-  """
-  @spec any_active?() :: boolean()
-  def any_active?, do: booking_active?() or signup_active?()
-
   @doc """
   Verifies the reCAPTCHA token a public form (`:booking` or `:signup`)
-  submitted, if that form's protection is switched on.
+  submitted. Whether the form's protection is switched on is the caller's
+  question (`Tymeslot.Security.Captcha`), asked before this is called.
 
-  Each form has its own switch, score threshold and expected action. A form
-  whose protection is switched on without keys is let through, with a warning
+  Each form has its own score threshold and expected action. A form whose
+  protection is switched on without keys is let through, with a warning
   logged at most once a minute.
 
   Accepts a nil or empty token, which fails verification when protection is
   active. `metadata` may carry `:ip` and `:user_agent` for the log lines.
 
   Returns:
-  - `:ok` when the form's checks are off, when verification passes, or when
+  - `:ok` when the keys are missing, when verification passes, or when
     Google could not be reached (`verify_failing_open/4` reports that as
     `{:ok, :service_unavailable}`, which this function collapses to `:ok`)
-  - `{:error, :recaptcha_failed}` when the checks are on and verification fails
+  - `{:error, :recaptcha_failed}` when verification fails
   - `{:error, :recaptcha_script_blocked}` when the client reported the reCAPTCHA
     script could not load (JS disabled, CSP blocked, extension blocked) and
     Google, asked anyway, rejected the marker
@@ -142,16 +86,10 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   @spec verify(:booking | :signup, String.t() | nil, map()) ::
           :ok | {:error, :recaptcha_failed} | {:error, :recaptcha_script_blocked}
   def verify(form, token, metadata) when form in [:booking, :signup] do
-    cond do
-      not form_enabled?(form) ->
-        :ok
-
-      not form_active?(form) ->
-        log_disabled_due_to_missing_keys(form, metadata)
-        :ok
-
-      true ->
-        verify_form_token(form, token, metadata)
+    if keys_present?() do
+      verify_form_token(form, token, metadata)
+    else
+      log_disabled_due_to_missing_keys(form, metadata)
     end
   end
 
@@ -283,20 +221,13 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
     end
   end
 
-  defp form_enabled?(:booking), do: booking_enabled?()
-  defp form_enabled?(:signup), do: signup_enabled?()
-
-  defp form_active?(:booking), do: booking_active?()
-  defp form_active?(:signup), do: signup_active?()
-
   defp form_min_score(:booking), do: booking_min_score()
   defp form_min_score(:signup), do: signup_min_score()
 
   defp form_action(:booking), do: booking_action()
   defp form_action(:signup), do: signup_action()
 
-  defp key_present?(value) when is_binary(value), do: String.trim(value) != ""
-  defp key_present?(_value), do: false
+  defp keys_present?, do: ProviderDefault.keys_present?(ProviderDefault.env())
 
   # Avoid log spam by emitting at most once per minute per node and form. The
   # timestamp is swapped atomically, so concurrent submissions log it once.

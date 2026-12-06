@@ -31,6 +31,7 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorker do
 
   require Logger
 
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.SyncSchedule
@@ -52,7 +53,7 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    now = DateTime.utc_now()
+    now = Clock.utc_now()
     paused_ids = SyncGating.paused_integration_ids(:calendar)
     counts = sweep_pages(0, 0, %{}, now, paused_ids)
 

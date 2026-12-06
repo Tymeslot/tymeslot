@@ -4,7 +4,7 @@ defmodule Tymeslot.MixProject do
   def project do
     [
       app: :tymeslot,
-      version: "1.53.0",
+      version: "1.54.0",
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
@@ -120,6 +120,7 @@ defmodule Tymeslot.MixProject do
       {:telemetry_poller, "~> 1.3"},
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
+      {:altcha, "~> 2.3"},
       {:joken, "~> 2.6"},
       {:bandit, "~> 1.8"},
       {:tz, "~> 0.28"},
@@ -194,7 +195,10 @@ defmodule Tymeslot.MixProject do
       # the same queue; under CPU contention a LiveView's first render can wait
       # there long enough to time out. One batch up front costs no measurable
       # time and matches a release, which boots with every module loaded.
-      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test --preload-modules"],
+      #
+      # `test.prepare_db` creates and migrates the test database, rebuilding it
+      # first when a migration it already ran has changed since.
+      test: ["test.prepare_db -r Tymeslot.Repo", "test --preload-modules"],
       # Every `:e2e` test module lives in this repo, and the endpoint's server
       # and the Playwright driver start only when E2E is set, so the tag is
       # unrunnable without this alias. It is slow and needs a browser, which
@@ -207,8 +211,7 @@ defmodule Tymeslot.MixProject do
         &set_e2e_env/1,
         &ensure_playwright/1,
         "assets.build",
-        "ecto.create --quiet",
-        "ecto.migrate --quiet",
+        "test.prepare_db -r Tymeslot.Repo",
         &run_e2e_tests/1
       ],
       # The Vitest suite under assets/, which `mix test` does not reach. A
@@ -223,7 +226,13 @@ defmodule Tymeslot.MixProject do
       "assets.build":
         ["tailwind tymeslot"] ++
           Enum.map(theme_stylesheets(), &"tailwind #{&1}") ++
-          ["esbuild tymeslot", "esbuild bundles", "esbuild embed", "esbuild iframe_embed"],
+          [
+            "esbuild tymeslot",
+            "esbuild bundles",
+            "esbuild embed",
+            "esbuild iframe_embed",
+            "esbuild altcha"
+          ],
       # The minified build on its own, without digesting. Split out of
       # `assets.deploy` so that a project consuming this one as a path
       # dependency can build these assets and then digest them from its own
@@ -238,7 +247,8 @@ defmodule Tymeslot.MixProject do
             "esbuild tymeslot --minify",
             "esbuild bundles --minify",
             "esbuild embed --minify",
-            "esbuild iframe_embed --minify"
+            "esbuild iframe_embed --minify",
+            "esbuild altcha --minify"
           ],
       "assets.deploy": ["assets.minify", "phx.digest"]
     ]

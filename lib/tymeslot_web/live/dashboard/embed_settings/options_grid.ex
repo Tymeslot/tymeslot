@@ -513,9 +513,16 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
         {render_slot(@settings)}
 
         <%!-- Code Snippet: lines keep their shape and scroll sideways inside
-              the block rather than breaking mid-token. --%>
+              the block rather than breaking mid-token. The block takes focus
+              so a keyboard user can scroll it to the end of a line. --%>
         <div class="relative">
-          <pre class="bg-tymeslot-900 text-tymeslot-100 rounded-token-lg p-4 pr-20 text-token-xs whitespace-pre overflow-x-auto"><code class="block"><%= @code |> render_slot() |> Phoenix.HTML.Safe.to_iodata() |> IO.iodata_to_binary() |> String.split("\n") |> Enum.map_join("\n", &String.trim/1) |> String.trim() |> Phoenix.HTML.raw() %></code></pre>
+          <pre
+            data-testid={"embed-snippet-#{@type}"}
+            tabindex="0"
+            role="region"
+            aria-label={dgettext("dashboard_embed", "%{title} code", title: @title)}
+            class="bg-tymeslot-900 text-tymeslot-100 rounded-token-lg p-4 pr-20 text-token-xs whitespace-pre overflow-x-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-turquoise-400 focus-visible:ring-offset-2"
+          ><code class="block"><%= @code |> render_slot() |> Phoenix.HTML.Safe.to_iodata() |> IO.iodata_to_binary() |> String.split("\n") |> Enum.map_join("\n", &String.trim/1) |> String.trim() |> Phoenix.HTML.raw() %></code></pre>
           <.action_button
             size={:sm}
             class="absolute top-2 right-2"

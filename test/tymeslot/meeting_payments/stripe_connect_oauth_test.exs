@@ -1,5 +1,5 @@
 defmodule Tymeslot.MeetingPayments.StripeConnectOAuthTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :payments
 
@@ -69,22 +69,22 @@ defmodule Tymeslot.MeetingPayments.StripeConnectOAuthTest do
 
   describe "configured?/0" do
     test "is false without a client ID" do
-      with_config(:tymeslot, :stripe_connect_client_id, nil)
+      with_scoped_config(:tymeslot, :stripe_connect_client_id, nil)
       refute StripeConnectOAuth.configured?()
     end
 
     test "is false for an empty client ID" do
-      with_config(:tymeslot, :stripe_connect_client_id, "")
+      with_scoped_config(:tymeslot, :stripe_connect_client_id, "")
       refute StripeConnectOAuth.configured?()
     end
 
     test "is false for a whitespace-only client ID" do
-      with_config(:tymeslot, :stripe_connect_client_id, "  ")
+      with_scoped_config(:tymeslot, :stripe_connect_client_id, "  ")
       refute StripeConnectOAuth.configured?()
     end
 
     test "is true with a client ID" do
-      with_config(:tymeslot, :stripe_connect_client_id, "ca_real")
+      with_scoped_config(:tymeslot, :stripe_connect_client_id, "ca_real")
       assert StripeConnectOAuth.configured?()
     end
   end

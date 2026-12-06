@@ -25,6 +25,7 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider do
 
   @behaviour Tymeslot.Integrations.Calendar.Provider
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CreatedEvent
@@ -147,7 +148,7 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider do
     if dev_or_test?(), do: %{user_id: integration.user_id}, else: nil
   end
 
-  defp dev_or_test?, do: Application.get_env(:tymeslot, :environment) in [:dev, :test]
+  defp dev_or_test?, do: AppEnv.get_env(:tymeslot, :environment) in [:dev, :test]
 
   @impl Tymeslot.Integrations.Calendar.Provider
   def list_events(_client, opts) do

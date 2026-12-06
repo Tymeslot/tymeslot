@@ -5,7 +5,7 @@
  * "Lunch" Thu 12:00 to 13:00. The night is not folded, so the day starts at
  * y = 0 and an hour is 52px.
  */
-import { vi } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import { CalendarCanvas } from "../../hooks/calendar_canvas.js";
 
 export const strings = {
@@ -214,6 +214,19 @@ export function mockViewport(phone) {
       for (const listener of [...listeners]) listener({ matches: next, media: media.media });
     },
   };
+}
+
+/**
+ * Replaces scrollTop on every element with `get` and `set` for the current
+ * test, for tests that model a layout jsdom does not have. One property
+ * defined and deleted as a whole: spying on the getter and the setter
+ * separately leaves the getter's mock in place after vi.restoreAllMocks.
+ */
+export function stubScrollTop(get, set) {
+  Object.defineProperty(HTMLElement.prototype, "scrollTop", { get, set, configurable: true });
+  onTestFinished(() => {
+    delete HTMLElement.prototype.scrollTop;
+  });
 }
 
 export function unmountAll() {

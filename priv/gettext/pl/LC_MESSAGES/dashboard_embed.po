@@ -489,3 +489,13 @@ msgstr "%{name} (ukryty)"
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
 msgstr "Ukryty"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "%{title} code"
+msgstr "Kod: %{title}"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Embed only on websites that use HTTPS: on a page served over plain http://, the booking form's bot check cannot run, so bookings cannot be sent from it"
+msgstr "Osadzaj tylko w witrynach, które korzystają z HTTPS: na stronie wczytanej przez zwykłe http:// weryfikacja antybotowa formularza rezerwacji nie może zadziałać, więc nie da się z niej wysłać rezerwacji"

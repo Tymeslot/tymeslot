@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormEmailVerificationTest do
   it.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :bookings

@@ -9,9 +9,12 @@ defmodule Tymeslot.Bookings.CalendarCheckTest do
   On top of that the range is padded by one day each side, so an all-day event
   on the host's local day is returned whichever UTC day that falls in; the
   expected ranges below include that padding.
+
+  A clash also drops the host's cached events, since it proves the page's view
+  of the calendar stale; a free slot leaves the cache alone.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :calendar
@@ -20,6 +23,8 @@ defmodule Tymeslot.Bookings.CalendarCheckTest do
 
   alias Tymeslot.Bookings.CalendarCheck
   alias Tymeslot.CalendarMock
+  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
@@ -62,6 +67,36 @@ defmodule Tymeslot.Bookings.CalendarCheckTest do
              })
 
     assert_received {:fetched, ~D[2026-11-09], ~D[2026-11-12]}
+  end
+
+  describe "the cached booking-window events" do
+    test "are dropped when the fresh read finds a clash", %{user: user} do
+      start_datetime = ~U[2026-11-10 14:00:00Z]
+      prime_cache(user)
+
+      stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
+        {:ok,
+         [
+           TestMocks.mock_calendar_event(
+             start_time: start_datetime,
+             end_time: DateTime.add(start_datetime, 30, :minute)
+           )
+         ]}
+      end)
+
+      assert {:error, :slot_unavailable} =
+               CalendarCheck.probe(slot(user, start_datetime), %{})
+
+      assert cached_events(user) == {:ok, [:recomputed]}
+    end
+
+    test "are kept when the slot is free", %{user: user} do
+      prime_cache(user)
+
+      assert :ok = CalendarCheck.probe(slot(user, ~U[2026-11-10 14:00:00Z]), %{})
+
+      assert cached_events(user) == {:ok, [:cached]}
+    end
   end
 
   describe "probe_many/3" do
@@ -134,6 +169,17 @@ defmodule Tymeslot.Bookings.CalendarCheckTest do
       assert MapSet.size(busy) == 0
       refute_received {:fetched, _start_date, _end_date}
     end
+  end
+
+  defp prime_cache(user) do
+    key = AvailabilityCache.booking_window_events_key(user.id)
+    {:ok, [:cached]} = AvailabilityCache.get_or_compute_events(key, fn -> {:ok, [:cached]} end)
+  end
+
+  defp cached_events(user) do
+    user.id
+    |> AvailabilityCache.booking_window_events_key()
+    |> AvailabilityCache.get_or_compute_events(fn -> {:ok, [:recomputed]} end)
   end
 
   defp slot(user, start_datetime) do

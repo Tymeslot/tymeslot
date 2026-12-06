@@ -29,6 +29,7 @@ defmodule Tymeslot.Workers.VideoTranscoder do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Media.Transcoder
   alias Tymeslot.Media.Uploads
@@ -212,6 +213,6 @@ defmodule Tymeslot.Workers.VideoTranscoder do
   end
 
   defp transcoder_impl do
-    Application.get_env(:tymeslot, :transcoder, Tymeslot.Media.Transcoder)
+    AppEnv.get_env(:tymeslot, :transcoder, Tymeslot.Media.Transcoder)
   end
 end

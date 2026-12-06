@@ -24,6 +24,7 @@ defmodule Tymeslot.Webhooks.SsrfValidator do
   apply and the request still travels by hostname.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Security.{DnsResolution, DnsResolutionBehaviour, UrlValidation}
 
   @spec check(String.t()) ::
@@ -85,7 +86,7 @@ defmodule Tymeslot.Webhooks.SsrfValidator do
   """
   @spec allow_private?() :: boolean()
   def allow_private? do
-    Application.get_env(:tymeslot, :allow_private_ips_for_webhooks, false)
+    AppEnv.get_env(:tymeslot, :allow_private_ips_for_webhooks, false)
   end
 
   # Full DNS-resolving SSRF enforcement applies only in production and only
@@ -96,10 +97,10 @@ defmodule Tymeslot.Webhooks.SsrfValidator do
 
   @spec dns_resolver() :: module()
   defp dns_resolver do
-    Application.get_env(:tymeslot, :dns_resolver_module, DnsResolution)
+    AppEnv.get_env(:tymeslot, :dns_resolver_module, DnsResolution)
   end
 
   defp production? do
-    Application.get_env(:tymeslot, :environment) == :prod
+    AppEnv.get_env(:tymeslot, :environment) == :prod
   end
 end

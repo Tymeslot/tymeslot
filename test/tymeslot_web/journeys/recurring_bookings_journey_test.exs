@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
   @moduletag :scheduling
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox
@@ -38,7 +39,6 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.PaidSeriesTestHelpers, as: Paid
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
@@ -65,16 +65,12 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     setup_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )
-
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
 
     TestMocks.setup_all_mocks()
 
@@ -88,7 +84,6 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
     Application.put_env(:swoosh, :shared_test_process, self())
 
     on_exit(fn ->
-      Application.put_env(:tymeslot, :recaptcha, recaptcha)
       Application.put_env(:tymeslot, :email_service_module, email_service)
       Application.delete_env(:swoosh, :shared_test_process)
     end)
@@ -344,6 +339,7 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
     insert(:participant, meeting: week_three, email: "grace@example.com")
     AvailabilityCache.clear_all()
 
+    AvailabilityCache.invalidate_for_user(user.id)
     view = to_series(conn, profile, day)
     assert length(occurrences(view, "available")) == 6
 

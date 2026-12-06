@@ -38,16 +38,19 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
   import Phoenix.LiveView, only: [connected?: 1, get_connect_params: 1, put_flash: 3]
 
   alias Tymeslot.Clock
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Polls
   alias Tymeslot.Polls.Voting
+  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.Honeypot
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
+  alias Tymeslot.Security.SubmitTiming
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Live.Shared.PollDeadlineTimer
   alias TymeslotWeb.Live.Shared.RateLimit
+  alias TymeslotWeb.Live.Shared.SubmitClock
   alias TymeslotWeb.Themes.Shared.PollVotingComponents
+  alias TymeslotWeb.Themes.Shared.SecurityFields
 
   @type socket :: Phoenix.LiveView.Socket.t()
 
@@ -60,7 +63,8 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
   when that participant belongs to this poll; a token from another poll is
   ignored and the participant is left `nil`, so identity can never leak across
   polls; `invalid_link` then tells the page to say the link did not work.
-  Subscribes to poll updates once the socket is connected.
+  Subscribes to poll updates once the socket is connected, and starts the
+  link request form's clock (`TymeslotWeb.Live.Shared.SubmitClock`).
 
   Also keeps the timezone the visitor's browser reported when the socket
   connected (`voter_timezone`), which a link request stores on the
@@ -85,6 +89,7 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
       voter_timezone: browser_timezone(socket)
     )
     |> assign_voting_open(poll)
+    |> SubmitClock.start()
   end
 
   # One instant decides both what the page shows and when it next wakes.
@@ -169,70 +174,99 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
     end
   end
 
+  # The request is timed (`SubmitClock`) before the rate limit, and checked
+  # before the bot check, so a submit sent too soon spends neither the limit
+  # nor the visitor's ALTCHA payload, and a typo spends no payload. A request
+  # refused after the bot check may have spent it, and it is accepted once, so
+  # the widget starts again.
   defp register_participant(socket, params) do
-    with_poll_limit(socket, :poll_register, fn socket ->
-      case verify_recaptcha(socket, params) do
-        :ok -> do_register(socket, params)
-        {:error, message} -> {:noreply, put_flash(socket, :error, message)}
+    case SubmitClock.check(socket, :poll_register) do
+      :ok ->
+        with_poll_limit(socket, :poll_register, &check_and_register(&1, params))
+
+      {:error, :too_fast} ->
+        {:noreply, put_flash(socket, :error, SubmitTiming.message())}
+    end
+  end
+
+  defp check_and_register(socket, params) do
+    attrs = registration_attrs(socket, params)
+
+    case Voting.validate_link_request(socket.assigns.poll, attrs) do
+      :ok -> {:noreply, captcha_and_register(socket, params, attrs)}
+      {:error, reason} -> {:noreply, registration_refused(socket, reason)}
+    end
+  end
+
+  defp captcha_and_register(socket, params, attrs) do
+    result =
+      case verify_captcha(socket, params) do
+        :ok -> do_register(socket, attrs)
+        {:error, message} -> {:error, put_flash(socket, :error, message)}
       end
-    end)
+
+    case result do
+      {:ok, socket} -> socket
+      {:error, socket} -> SecurityFields.push_captcha_reset(socket, :booking, params)
+    end
   end
 
   # Registration is unauthenticated and writes a row plus an addressable email,
-  # so it clears the same reCAPTCHA gate as a booking. A no-op when reCAPTCHA is
-  # not configured.
-  defp verify_recaptcha(socket, params) do
+  # so it clears the same bot check as a booking. A no-op when none is active.
+  defp verify_captcha(socket, params) do
     metadata = %{
       ip: client_ip(socket),
       user_agent: ClientIP.get_user_agent(socket)
     }
 
-    token = Map.get(params, "g-recaptcha-response", "")
-
-    case RecaptchaHelpers.verify(:booking, token, metadata) do
+    case Captcha.verify(:booking, params, metadata) do
       :ok -> :ok
-      {:error, reason} -> {:error, recaptcha_error_message(reason)}
+      {:error, reason} -> {:error, captcha_error_message(reason)}
     end
   end
 
-  defp recaptcha_error_message(:recaptcha_script_blocked) do
+  defp captcha_error_message(:captcha_unavailable) do
     dgettext(
       "booking_polls",
       "Security verification is currently unavailable. This may be caused by JavaScript being disabled, browser privacy extensions (Privacy Badger, uBlock Origin, etc.), or network security policies. Please adjust your settings or contact support if the problem persists."
     )
   end
 
-  defp recaptcha_error_message(_reason),
+  defp captcha_error_message(:captcha_insecure_context) do
+    dgettext(
+      "booking_polls",
+      "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+    )
+  end
+
+  defp captcha_error_message(_reason),
     do: dgettext("booking_polls", "Security verification failed. Please try again.")
 
   # The page's locale is the one the voter reads, so their emails use it too.
   # The timezone is the one their browser reported; an unknown one is dropped
   # by `Voting`.
-  defp do_register(socket, params) do
-    attrs =
-      params
-      |> Map.take(["name", "email"])
-      |> Map.merge(%{
-        "locale" => socket.assigns[:locale],
-        "timezone" => socket.assigns[:voter_timezone]
-      })
+  defp registration_attrs(socket, params) do
+    params
+    |> Map.take(["name", "email"])
+    |> Map.merge(%{
+      "locale" => socket.assigns[:locale],
+      "timezone" => socket.assigns[:voter_timezone]
+    })
+  end
 
+  defp do_register(socket, attrs) do
     case Voting.request_link(socket.assigns.poll, attrs) do
-      {:ok, outcome} ->
-        {:noreply, assign(socket, link_request: outcome)}
-
-      {:error, %Ecto.Changeset{} = changeset} ->
-        {:noreply,
-         show_field_errors(
-           socket,
-           changeset,
-           dgettext("booking_polls", "Please enter your name.")
-         )}
-
-      {:error, reason} ->
-        {:noreply, flash_after_reload(socket, reason, &register_error_message/1)}
+      {:ok, outcome} -> {:ok, assign(socket, link_request: outcome)}
+      {:error, reason} -> {:error, registration_refused(socket, reason)}
     end
   end
+
+  defp registration_refused(socket, %Ecto.Changeset{} = changeset) do
+    show_field_errors(socket, changeset, dgettext("booking_polls", "Please enter your name."))
+  end
+
+  defp registration_refused(socket, reason),
+    do: flash_after_reload(socket, reason, &register_error_message/1)
 
   @doc """
   Reloads the poll and tallies when a `{:poll_updated, poll_id}` broadcast, or

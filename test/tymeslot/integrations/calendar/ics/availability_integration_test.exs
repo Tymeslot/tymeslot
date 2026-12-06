@@ -14,7 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.AvailabilityIntegrationTest do
   conflicts, no blocked slots — without either of the read failing.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integration
   @moduletag :integrations

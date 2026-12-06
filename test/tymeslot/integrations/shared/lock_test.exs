@@ -2,23 +2,16 @@ defmodule Tymeslot.Integrations.Shared.LockTest do
   @moduledoc """
   Tests for integration lock mechanism to prevent concurrent operations.
 
-  ## Note on Process.sleep Usage
-
-  This test file intentionally uses `Process.sleep/1` to test concurrency behavior.
-  Unlike most tests where sleep should be replaced with `eventually/2`, these sleeps
-  are necessary to:
-
-  1. Hold locks for a duration to simulate long-running operations
-  2. Create race conditions to verify lock serialization works correctly
-  3. Hold a lock while its holder is alive, however long that is
-
-  These are integration tests for the locking mechanism itself, so the sleeps are
-  part of the test design, not brittle timing dependencies.
+  A holder keeps its lock by blocking inside `with_lock/2` until the test
+  releases it with a message, so a contender always meets a held lock however
+  slowly the machine schedules either process. A holder that must stay alive
+  for the whole test sleeps forever instead.
   """
 
   # async: false because we are deleting a global ETS table
   use ExUnit.Case, async: false
   @moduletag :integrations
+  @moduletag sync: :global_state
 
   import Tymeslot.TestHelpers.Eventually
   alias Tymeslot.Integrations.Shared.Lock
@@ -41,20 +34,21 @@ defmodule Tymeslot.Integrations.Shared.LockTest do
       test_pid = self()
 
       # Start a process that holds the lock
-      spawn_link(fn ->
-        Lock.with_lock("lock_456", fn ->
-          send(test_pid, :locked)
-          # Intentional sleep: Hold lock to simulate long-running operation
-          # and verify that concurrent access is properly serialized
-          Process.sleep(100)
+      holder =
+        spawn_link(fn ->
+          Lock.with_lock("lock_456", fn ->
+            send(test_pid, :locked)
+            receive do: (:release -> :ok)
+          end)
         end)
-      end)
 
       assert_receive :locked
 
       # Try to get the same lock
       assert {:error, :refresh_in_progress} =
                Lock.with_lock("lock_456", fn -> :ok end)
+
+      send(holder, :release)
     end
 
     test "recovers from GenServer crash" do
@@ -94,7 +88,7 @@ defmodule Tymeslot.Integrations.Shared.LockTest do
           end)
         end)
 
-      assert_receive :locked, 1000
+      assert_receive :locked
 
       # Backdate the entry far past any lease: a slow holder still has the
       # lock, because handing it on would let two callers overlap.
@@ -126,15 +120,17 @@ defmodule Tymeslot.Integrations.Shared.LockTest do
       # Should also block the tuple key
       test_pid = self()
 
-      spawn_link(fn ->
-        Lock.with_lock({:google, 999}, fn ->
-          send(test_pid, :locked)
-          Process.sleep(100)
+      holder =
+        spawn_link(fn ->
+          Lock.with_lock({:google, 999}, fn ->
+            send(test_pid, :locked)
+            receive do: (:release -> :ok)
+          end)
         end)
-      end)
 
       assert_receive :locked
       assert {:error, :refresh_in_progress} = Lock.with_lock(:google, 999, fn -> :ok end)
+      send(holder, :release)
     end
   end
 end

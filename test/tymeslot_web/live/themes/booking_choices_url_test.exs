@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Live.Themes.BookingChoicesUrlTest do
   classic themes, whose paged journey carries the moment on screen as
   `step`, and on Fixture Scroll (`"96"`), a page that moves on by itself.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :themes
@@ -19,10 +19,8 @@ defmodule TymeslotWeb.Live.Themes.BookingChoicesUrlTest do
   alias Ecto.Changeset
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestHelpers.Eventually
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
@@ -33,8 +31,6 @@ defmodule TymeslotWeb.Live.Themes.BookingChoicesUrlTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock

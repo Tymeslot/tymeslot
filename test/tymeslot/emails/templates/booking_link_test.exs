@@ -5,6 +5,7 @@ defmodule Tymeslot.Emails.Templates.BookingLinkTest do
 
   @moduletag :emails
   @moduletag :onboarding
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Oban.Testing, only: [perform_job: 3]

@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.PollEditorLeaveTest do
   first, since saving can email everyone on the poll: the host either leaves
   without saving, and the held link goes, or keeps editing what was typed.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

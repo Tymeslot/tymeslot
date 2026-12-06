@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
   @moduletag :bookings
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :telemetry
 
   use Oban.Testing, repo: Tymeslot.Repo
 

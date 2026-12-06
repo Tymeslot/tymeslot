@@ -21,6 +21,7 @@ defmodule TymeslotWeb.E2E.ThemeCustomisationPanelTest do
 
   @moduletag :e2e
   @moduletag :themes
+  @moduletag sync: :browser
 
   test "picking a palette scheme and a background preset persists both", %{conn: conn} do
     {conn, user} = log_in_via_browser(conn)

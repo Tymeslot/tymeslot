@@ -11,6 +11,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
 
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import Tymeslot.SeatCheckoutTestHelpers

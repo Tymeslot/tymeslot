@@ -60,7 +60,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.VisitsChart do
     ~H"""
     <.card>
       <div class="flex items-center justify-between gap-2">
-        <div class="text-token-xs font-black uppercase tracking-widest text-tymeslot-400">
+        <div class="text-token-xs font-black uppercase tracking-widest text-tymeslot-500">
           {dgettext("dashboard_analytics", "Visits over time")}
         </div>
         <div class="flex items-center gap-1.5 text-token-xs text-tymeslot-500">
@@ -88,7 +88,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.VisitsChart do
       <div :if={!@loading? and not @empty?} class="mt-3 flex gap-2">
         <%!-- y-axis: visits range from 0 at the baseline up to the busiest day --%>
         <div
-          class="flex h-48 flex-col justify-between py-px text-right text-token-xs tabular-nums text-tymeslot-400"
+          class="flex h-48 flex-col justify-between py-px text-right text-token-xs tabular-nums text-tymeslot-500"
           aria-hidden="true"
         >
           <span>{@max}</span>
@@ -155,7 +155,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.VisitsChart do
 
           <%!-- x-axis: first / middle / last day of the window --%>
           <div
-            class="mt-2 flex justify-between text-token-xs tabular-nums text-tymeslot-400"
+            class="mt-2 flex justify-between text-token-xs tabular-nums text-tymeslot-500"
             aria-hidden="true"
           >
             <span>{@first_label}</span>

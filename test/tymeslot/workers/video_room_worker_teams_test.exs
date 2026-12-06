@@ -19,6 +19,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTeamsTest do
   @moduletag :workers
   @moduletag :video
   @moduletag :integration
+  @moduletag sync: :logger
 
   import ExUnit.CaptureLog
   import Mox

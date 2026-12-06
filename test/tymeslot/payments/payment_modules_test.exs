@@ -2,6 +2,7 @@ defmodule Tymeslot.Payments.PaymentModulesTest do
   # PubSub tests need sequential execution
   use Tymeslot.DataCase, async: false
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Tymeslot.Test.PaymentEventCapture
   alias Tymeslot.Payments.{ErrorHandler, PubSub}

@@ -10,8 +10,9 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlug do
 
   require Logger
 
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
+  alias Tymeslot.AppEnv
   alias Tymeslot.Profiles
+  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.Token
   alias TymeslotWeb.Analytics.Providers, as: AnalyticsProviders
   alias TymeslotWeb.Endpoint
@@ -32,7 +33,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlug do
   @spec call(Plug.Conn.t(), any()) :: Plug.Conn.t()
   def call(conn, opts) do
     allow_embedding = Keyword.get(opts, :allow_embedding, false)
-    env = Application.get_env(:tymeslot, :environment)
+    env = AppEnv.get_env(:tymeslot, :environment)
 
     # Per-request CSP nonce. Generated here so the same plug that builds the
     # CSP header also owns the value the templates render — a page either gets
@@ -190,7 +191,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlug do
   end
 
   # Origins the reCAPTCHA v3 script loads from, frames and calls. Added to the
-  # policy only while `RecaptchaHelpers.any_active?/0` holds, so an instance
+  # policy only while `Captcha.loads_google?/0` holds, so an instance
   # that has it switched off allows no Google origin at all. Every form that
   # loads the script asks the same predicate, so the two cannot disagree.
   @recaptcha_script_origins ["https://www.google.com", "https://www.gstatic.com"]
@@ -228,7 +229,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlug do
     # The same origins the layout renders loader scripts for, so the two
     # cannot disagree about which providers are valid.
     analytics_origins = AnalyticsProviders.origins()
-    recaptcha? = RecaptchaHelpers.any_active?()
+    recaptcha? = Captcha.loads_google?()
 
     script_src =
       ["'self'", "'nonce-#{nonce}'"] ++

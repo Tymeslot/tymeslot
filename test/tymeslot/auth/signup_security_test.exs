@@ -9,16 +9,20 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
   @moduletag :auth
   @moduletag :security
   @moduletag :unit
+  @moduletag sync: [:logger, :system_env, :app_env]
+
+  import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
+  import Tymeslot.Test.ClockHelpers
 
   alias Tymeslot.Auth.SignupSecurity
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Security.SubmitTiming
+  alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.Test.LogCapture
 
   @meta [ip: "203.0.113.5", user_agent: "tymeslot-test/1.0"]
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 
@@ -59,6 +63,35 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
 
       assert :ok = SignupSecurity.gate(params_a, @meta)
       assert :ok = SignupSecurity.gate(params_b, @meta)
+    end
+  end
+
+  describe "gate/2 — time to submit" do
+    setup do
+      setup_config(:tymeslot, SubmitTiming, min_ms: 1_000)
+      freeze_clock(~U[2026-06-10 12:00:00Z])
+      %{shown_at: SubmitTiming.start()}
+    end
+
+    test "refuses a sign-up sent as the form appears, without charging the rate limit",
+         %{shown_at: shown_at} do
+      params = %{"email" => "quick@example.com"}
+      too_soon = [form_shown_at: shown_at] ++ @meta
+
+      for _attempt <- 1..6 do
+        assert {:error, :too_fast, message} = SignupSecurity.gate(params, too_soon)
+        assert message == SubmitTiming.message()
+      end
+
+      freeze_clock(~U[2026-06-10 12:00:01Z])
+      assert :ok = SignupSecurity.gate(params, too_soon)
+    end
+
+    test "bot_checks: false does not time the submit", %{shown_at: shown_at} do
+      params = %{"email" => "provisioned@example.com"}
+      opts = [form_shown_at: shown_at, bot_checks: false] ++ @meta
+
+      assert :ok = SignupSecurity.gate(params, opts)
     end
   end
 
@@ -110,20 +143,20 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
     end
   end
 
-  describe "gate/2 — {:error, :recaptcha_failed, _}" do
+  describe "gate/2 — {:error, :captcha_unavailable, _} without a token" do
     setup :enable_recaptcha
 
-    test "returns recaptcha_failed when reCAPTCHA is enabled and token is empty" do
-      # An empty token is rejected by RecaptchaHelpers.verify/3
+    test "returns captcha_unavailable when reCAPTCHA is enabled and token is empty" do
+      # The browser never produced a token, so the check could not run.
       params = %{"email" => "recaptcha-fail@example.com", "g-recaptcha-response" => ""}
-      assert {:error, :recaptcha_failed, message} = SignupSecurity.gate(params, @meta)
-      assert message == "Security verification failed. Please try again."
+      assert {:error, :captcha_unavailable, message} = SignupSecurity.gate(params, @meta)
+      assert message =~ "Security verification unavailable"
     end
 
-    test "returns recaptcha_failed when reCAPTCHA is enabled and token is missing" do
+    test "returns captcha_unavailable when reCAPTCHA is enabled and token is missing" do
       params = %{"email" => "no-token@example.com"}
-      assert {:error, :recaptcha_failed, message} = SignupSecurity.gate(params, @meta)
-      assert message == "Security verification failed. Please try again."
+      assert {:error, :captcha_unavailable, message} = SignupSecurity.gate(params, @meta)
+      assert message =~ "Security verification unavailable"
     end
 
     test "bot_checks: false skips reCAPTCHA and the honeypot but not the rate limit" do
@@ -136,26 +169,26 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
     end
   end
 
-  describe "gate/2 — {:error, :recaptcha_script_blocked, _}" do
+  describe "gate/2 — {:error, :captcha_unavailable, _}" do
     setup [:enable_recaptcha, :google_rejects_tokens]
 
-    test "returns recaptcha_script_blocked when the client sends the BLOCKED marker" do
+    test "returns captcha_unavailable when the client sends the BLOCKED marker" do
       params = %{
         "email" => "blocked@example.com",
         "g-recaptcha-response" => "RECAPTCHA_SCRIPT_BLOCKED"
       }
 
-      assert {:error, :recaptcha_script_blocked, message} = SignupSecurity.gate(params, @meta)
+      assert {:error, :captcha_unavailable, message} = SignupSecurity.gate(params, @meta)
       assert message =~ "Security verification unavailable."
     end
 
-    test "recaptcha_script_blocked message mentions JavaScript" do
+    test "captcha_unavailable message mentions JavaScript" do
       params = %{
         "email" => "blocked-msg@example.com",
         "g-recaptcha-response" => "RECAPTCHA_SCRIPT_BLOCKED"
       }
 
-      assert {:error, :recaptcha_script_blocked, message} = SignupSecurity.gate(params, @meta)
+      assert {:error, :captcha_unavailable, message} = SignupSecurity.gate(params, @meta)
       assert message =~ "JavaScript"
     end
   end
@@ -209,7 +242,7 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
     test "still rejects a token Google refuses" do
       params = %{"email" => "rejected@example.com", "g-recaptcha-response" => "forged-token"}
 
-      assert {:error, :recaptcha_failed, _message} = SignupSecurity.gate(params, @meta)
+      assert {:error, :captcha_failed, _message} = SignupSecurity.gate(params, @meta)
     end
   end
 
@@ -273,6 +306,26 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
     Mox.stub(HTTPClientMock, :post, fn _url, _body, _headers, _opts -> response.() end)
   end
 
+  describe "gate/2 with the altcha provider" do
+    setup do
+      old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
+      Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "altcha")
+      on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_captcha_cfg) end)
+    end
+
+    test "altcha signup gate refuses a replayed payload" do
+      params = %{"email" => "altcha@example.com", "altcha" => AltchaHelpers.solved_payload()}
+
+      assert :ok = SignupSecurity.gate(params, @meta)
+      assert {:error, :captcha_failed, _message} = SignupSecurity.gate(params, @meta)
+    end
+
+    test "altcha signup gate reports a missing payload as unavailable" do
+      assert {:error, :captcha_unavailable, _message} =
+               SignupSecurity.gate(%{"email" => "altcha-none@example.com"}, @meta)
+    end
+  end
+
   defp google_rejects_tokens(_context) do
     body = Jason.encode!(%{"success" => false, "error-codes" => ["invalid-input-response"]})
     stub_siteverify(fn -> {:ok, %Req.Response{status: 200, body: body}} end)
@@ -281,11 +334,13 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
 
   defp enable_recaptcha(_context) do
     old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
     old_site_key = System.get_env("RECAPTCHA_SITE_KEY")
     old_secret_key = System.get_env("RECAPTCHA_SECRET_KEY")
 
+    Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
+
     Application.put_env(:tymeslot, :recaptcha,
-      signup_enabled: true,
       signup_min_score: 0.3,
       signup_action: "signup_form",
       expected_hostnames: []
@@ -296,6 +351,7 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
 
     on_exit(fn ->
       Application.put_env(:tymeslot, :recaptcha, old_cfg)
+      Application.put_env(:tymeslot, :captcha, old_captcha_cfg)
 
       if old_site_key,
         do: System.put_env("RECAPTCHA_SITE_KEY", old_site_key),

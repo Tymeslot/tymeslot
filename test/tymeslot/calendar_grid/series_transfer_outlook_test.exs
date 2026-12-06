@@ -9,13 +9,14 @@ defmodule Tymeslot.CalendarGrid.SeriesTransferOutlookTest do
   different access tokens, so every request shows which integration sent
   it.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :integration
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
@@ -103,9 +104,7 @@ defmodule Tymeslot.CalendarGrid.SeriesTransferOutlookTest do
   @copy %{"id" => "copy-1", "iCalUId" => "040000008200E00074C5B7101A82E009"}
 
   setup do
-    previous = Application.get_env(:tymeslot, :outlook_calendar_api_module)
-    Application.put_env(:tymeslot, :outlook_calendar_api_module, OutlookAPI)
-    on_exit(fn -> Application.put_env(:tymeslot, :outlook_calendar_api_module, previous) end)
+    with_scoped_config(:tymeslot, :outlook_calendar_api_module, OutlookAPI)
 
     user = insert(:user)
     source = outlook_integration(user, "source-token")

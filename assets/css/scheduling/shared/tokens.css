@@ -48,7 +48,8 @@
       dropdown's layer and height, the flag height, the readiness card's
       width, the touch target), relations between
       tokens (--line-1/2, --surface-1, --notice-warning, the solid pairs,
-      the poll's "yes" ink --poll-yes-ink, the reCAPTCHA notice's inks
+      the poll's "yes" ink --poll-yes-ink, the inks on the status colours
+      --on-success and --on-danger, the reCAPTCHA notice's inks
       --recaptcha-notice-ink and --recaptcha-notice-link-ink), the chrome
       over a background photo or video, and the print rule colour. A theme may set any of them in variables.css; its :root rule
       outranks the zero-specificity :where(:root) whatever the order.
@@ -134,6 +135,12 @@
   --theme-accent-solid: var(--theme-accent);
 
   --poll-yes-ink: var(--theme-accent);
+
+  /* Inks that read on the status colours: the ALTCHA widget's tick on
+     --theme-success and its error text on --theme-danger
+     (shared/components/booking-fields.css). */
+  --on-success: var(--chrome-ink);
+  --on-danger: var(--chrome-ink);
 
   /* The reCAPTCHA notice under the booking form
      (shared/components/booking-fields.css). */

@@ -13,6 +13,7 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias Tymeslot.AppSettings.Choices
   alias Tymeslot.Locales
   alias Tymeslot.Utils.Colour
 
@@ -23,10 +24,12 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
           google_auth_enabled: boolean() | nil,
           github_auth_enabled: boolean() | nil,
           oauth_auth_enabled: boolean() | nil,
-          recaptcha_signup_enabled: boolean() | nil,
-          recaptcha_booking_enabled: boolean() | nil,
+          captcha_signup_enabled: boolean() | nil,
+          captcha_booking_enabled: boolean() | nil,
           recaptcha_signup_min_score: float() | nil,
           recaptcha_booking_min_score: float() | nil,
+          captcha_provider: String.t() | nil,
+          altcha_difficulty: String.t() | nil,
           admin_alerts_enabled: boolean() | nil,
           admin_alert_email: String.t() | nil,
           meeting_payments_enabled: boolean() | nil,
@@ -41,14 +44,17 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
           updated_at: DateTime.t() | nil
         }
 
+  # The admin settings page lists each section's rows in this order.
   @editable_fields [
     :registration_enabled,
     :password_auth_enabled,
     :google_auth_enabled,
     :github_auth_enabled,
     :oauth_auth_enabled,
-    :recaptcha_signup_enabled,
-    :recaptcha_booking_enabled,
+    :captcha_provider,
+    :captcha_signup_enabled,
+    :captcha_booking_enabled,
+    :altcha_difficulty,
     :recaptcha_signup_min_score,
     :recaptcha_booking_min_score,
     :admin_alerts_enabled,
@@ -63,6 +69,11 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
   ]
 
   @locale_fields [:admin_default_locale, :booking_default_locale]
+
+  # Values are strings, not Ecto.Enum atoms: the same strings are what the
+  # CAPTCHA_PROVIDER / ALTCHA_DIFFICULTY environment variables carry.
+  @captcha_providers Choices.captcha_providers()
+  @altcha_difficulties Choices.altcha_difficulties()
 
   @score_fields [:recaptcha_signup_min_score, :recaptcha_booking_min_score]
 
@@ -101,10 +112,12 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
     field(:google_auth_enabled, :boolean)
     field(:github_auth_enabled, :boolean)
     field(:oauth_auth_enabled, :boolean)
-    field(:recaptcha_signup_enabled, :boolean)
-    field(:recaptcha_booking_enabled, :boolean)
+    field(:captcha_signup_enabled, :boolean)
+    field(:captcha_booking_enabled, :boolean)
     field(:recaptcha_signup_min_score, :float)
     field(:recaptcha_booking_min_score, :float)
+    field(:captcha_provider, :string)
+    field(:altcha_difficulty, :string)
     field(:admin_alerts_enabled, :boolean)
     field(:admin_alert_email, :string)
     field(:meeting_payments_enabled, :boolean)
@@ -138,6 +151,8 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
     settings
     |> cast(normalise(attrs), @editable_fields)
     |> validate_scores()
+    |> validate_inclusion(:captcha_provider, @captcha_providers)
+    |> validate_inclusion(:altcha_difficulty, @altcha_difficulties)
     |> validate_admin_alert_email()
     |> validate_brand_accent()
     |> validate_brand_name()

@@ -15,6 +15,7 @@ defmodule Tymeslot.Auth.OAuth.UserProcessor do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.OAuth.{Client, Providers}
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
@@ -138,6 +139,6 @@ defmodule Tymeslot.Auth.OAuth.UserProcessor do
     do: oauth_provider_setting(:email_verified_claim, :trust_absent)
 
   defp oauth_provider_setting(key, default) do
-    :tymeslot |> Application.get_env(:oauth_provider, []) |> Keyword.get(key, default)
+    :tymeslot |> AppEnv.get_env(:oauth_provider, []) |> Keyword.get(key, default)
   end
 end

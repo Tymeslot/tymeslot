@@ -6,7 +6,7 @@ defmodule Tymeslot.BookingTestHelpersTest do
   picker (a month of days, a week of days, the shared week grid), since it
   walks through `TymeslotWeb.BookingDriver`.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :integration
@@ -17,7 +17,6 @@ defmodule Tymeslot.BookingTestHelpersTest do
     only: [seed_booking_account: 3, walk_to_booking_form: 2]
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -25,7 +24,6 @@ defmodule Tymeslot.BookingTestHelpersTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock

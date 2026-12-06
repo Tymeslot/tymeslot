@@ -8,6 +8,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -509,7 +510,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   defp graph_headers(token), do: [HttpAuth.bearer(token), {"Content-Type", "application/json"}]
 
   defp teams_oauth_helper do
-    Application.get_env(:tymeslot, :teams_oauth_helper, TeamsOAuthHelper)
+    AppEnv.get_env(:tymeslot, :teams_oauth_helper, TeamsOAuthHelper)
   end
 
   @reauth_hint ". This usually means the integration needs to be re-authenticated with " <>

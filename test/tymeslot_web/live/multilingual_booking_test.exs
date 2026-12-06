@@ -1,8 +1,9 @@
 defmodule TymeslotWeb.Live.MultilingualBookingTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :utils
 
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Mox
 
@@ -17,7 +18,7 @@ defmodule TymeslotWeb.Live.MultilingualBookingTest do
     profile =
       insert(:profile,
         user: user,
-        username: "testuser",
+        username: "multilingual-user",
         translation_locales: Locales.supported_codes(:booking) -- Locales.supported_codes(:admin)
       )
 
@@ -224,20 +225,10 @@ defmodule TymeslotWeb.Live.MultilingualBookingTest do
   end
 
   describe "pseudo locale on booking themes" do
-    # async: false at module level already toggles this global application env.
     setup do
-      original = Application.get_env(:tymeslot, :pseudo_locale_enabled)
-      Application.put_env(:tymeslot, :pseudo_locale_enabled, true)
+      with_scoped_config(:tymeslot, :pseudo_locale_enabled, true)
 
-      on_exit(fn ->
-        if is_nil(original) do
-          Application.delete_env(:tymeslot, :pseudo_locale_enabled)
-        else
-          Application.put_env(:tymeslot, :pseudo_locale_enabled, original)
-        end
-
-        Gettext.put_locale(TymeslotWeb.Gettext, "en")
-      end)
+      on_exit(fn -> Gettext.put_locale(TymeslotWeb.Gettext, "en") end)
 
       :ok
     end

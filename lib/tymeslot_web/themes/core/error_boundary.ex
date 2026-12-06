@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Themes.Core.ErrorBoundary do
   require Logger
 
   alias Phoenix.Component
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.ErrorTracking
 
   @type error_context :: %{
@@ -107,7 +108,7 @@ defmodule TymeslotWeb.Themes.Core.ErrorBoundary do
       function: context.function
     })
 
-    if Application.get_env(:tymeslot, :debug_theme_errors, false) do
+    if AppEnv.get_env(:tymeslot, :debug_theme_errors, false) do
       Logger.error("Theme error stacktrace",
         stacktrace: Exception.format_stacktrace(context.stacktrace)
       )

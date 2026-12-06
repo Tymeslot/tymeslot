@@ -1,47 +1,32 @@
 defmodule Tymeslot.DataCaseAsyncStatefulResetTest do
-  # The guard under test, from the async side. Both modules here prime a
-  # rate-limit bucket in `setup_all` and then assert, from a test body, whether
-  # the per-test setup that ran in between wiped it.
+  # The guard under test, from the async side. Both modules here prime an
+  # availability-cache entry in `setup_all` and then assert, from a test body,
+  # whether the per-test setup that ran in between wiped it.
   use Tymeslot.DataCase, async: true
 
   @moduletag :dev_support
 
-  alias Tymeslot.Security.RateLimit
-  alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Infrastructure.AvailabilityCache
 
   setup_all do
-    {:ok, bucket_key: prime_bucket("async")}
+    {:ok, cache_key: prime_cache("async")}
   end
 
-  test "an async module's setup leaves the shared rate-limiter table alone", %{
-    bucket_key: bucket_key
+  test "an async module's setup leaves the shared availability cache alone", %{
+    cache_key: cache_key
   } do
-    assert RateLimit.entries(bucket_key) != [],
-           "the per-test setup cleared a bucket primed before it, which is a " <>
+    assert cached(cache_key) == :primed,
+           "the per-test setup cleared a cache entry primed before it, which is a " <>
              "table-wide delete racing every other async test in the VM"
   end
 
-  test "an async test can still scope a reset to its own bucket" do
-    bucket_key = prime_bucket("async-scoped")
-    assert RateLimit.entries(bucket_key) != []
-
-    RateLimiter.clear_bucket(bucket_key)
-
-    assert RateLimit.entries(bucket_key) == []
+  defp prime_cache(label) do
+    cache_key = {:data_case_reset_test, label, System.unique_integer([:positive])}
+    AvailabilityCache.get_or_compute(cache_key, fn -> :primed end)
+    cache_key
   end
 
-  defp prime_bucket(label) do
-    bucket_key = "#{label}-reset-#{System.unique_integer([:positive])}"
-
-    :ok =
-      RateLimiter.check_bucket(bucket_key,
-        limit: 10,
-        window_ms: :timer.minutes(5),
-        operation: "test"
-      )
-
-    bucket_key
-  end
+  defp cached(cache_key), do: AvailabilityCache.get_or_compute(cache_key, fn -> :recomputed end)
 end
 
 defmodule Tymeslot.DataCaseSyncStatefulResetTest do
@@ -51,26 +36,19 @@ defmodule Tymeslot.DataCaseSyncStatefulResetTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :dev_support
+  @moduletag sync: :global_state
 
-  alias Tymeslot.Security.RateLimit
-  alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Infrastructure.AvailabilityCache
 
   setup_all do
-    bucket_key = "sync-reset-#{System.unique_integer([:positive])}"
-
-    :ok =
-      RateLimiter.check_bucket(bucket_key,
-        limit: 10,
-        window_ms: :timer.minutes(5),
-        operation: "test"
-      )
-
-    {:ok, bucket_key: bucket_key}
+    cache_key = {:data_case_reset_test, "sync", System.unique_integer([:positive])}
+    AvailabilityCache.get_or_compute(cache_key, fn -> :primed end)
+    {:ok, cache_key: cache_key}
   end
 
-  test "a sync module's setup still clears the shared rate-limiter table", %{
-    bucket_key: bucket_key
+  test "a sync module's setup still clears the shared availability cache", %{
+    cache_key: cache_key
   } do
-    assert RateLimit.entries(bucket_key) == []
+    assert AvailabilityCache.get_or_compute(cache_key, fn -> :recomputed end) == :recomputed
   end
 end

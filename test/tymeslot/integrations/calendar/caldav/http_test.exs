@@ -1,6 +1,7 @@
 defmodule Tymeslot.Integrations.Calendar.CalDAV.HttpTest do
   use Tymeslot.HttpTransportCase, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
 

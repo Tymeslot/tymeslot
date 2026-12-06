@@ -15,6 +15,7 @@ defmodule Tymeslot.Notifications.ReminderReplacementTest do
   import Tymeslot.Factory
 
   @moduletag :notifications
+  @moduletag sync: :meck
 
   alias Ecto.Changeset
   alias Oban.Job

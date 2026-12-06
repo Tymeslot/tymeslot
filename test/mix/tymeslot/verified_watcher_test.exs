@@ -4,6 +4,7 @@ defmodule Mix.Tymeslot.VerifiedWatcherTest do
 
   @moduletag :security
   @moduletag :tmp_dir
+  @moduletag sync: [:file_system, :global_state]
 
   alias Mix.Tasks.Tymeslot.Tailwind.Verify
   alias Mix.Tymeslot.VerifiedWatcher

@@ -26,6 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -119,7 +120,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
           | {:error, term()}
           | CalendarAPI.api_error()
   def register(%CalendarIntegrationSchema{} = integration) do
-    case Application.get_env(:tymeslot, :webhook_base_url) do
+    case AppEnv.get_env(:tymeslot, :webhook_base_url) do
       nil ->
         {:error, :webhook_base_url_not_configured}
 

@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :slack
   @moduletag :live
@@ -23,7 +23,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
     user = create_user_fixture()
     {:ok, user} = OnboardingQueries.mark_onboarding_complete(user)
 
-    ConfigTestHelpers.setup_config(:tymeslot,
+    ConfigTestHelpers.with_scoped_config(:tymeslot,
       slack_notifications_allowed: true,
       slack_oauth_available: false,
       slack_client_id: nil,
@@ -67,7 +67,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
     end
 
     test "exposes the Add to Slack link when OAuth is configured", %{conn: conn} do
-      ConfigTestHelpers.setup_config(:tymeslot,
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
         slack_oauth_available: true,
         slack_client_id: "test-client-id"
       )
@@ -299,7 +299,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
       conn: conn,
       user: user
     } do
-      ConfigTestHelpers.setup_config(:tymeslot,
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
         slack_oauth_available: true,
         slack_client_id: "test-client-id"
       )
@@ -326,7 +326,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
 
   describe "channel-picker refresh button" do
     setup %{user: user} do
-      ConfigTestHelpers.setup_config(:tymeslot,
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
         slack_oauth_available: true,
         slack_client_id: "test-client-id"
       )
@@ -392,7 +392,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
 
   describe "channel loading in start_async" do
     test "runs with the LiveView's correlation id", %{conn: conn, user: user} do
-      ConfigTestHelpers.setup_config(:tymeslot,
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
         slack_oauth_available: true,
         slack_client_id: "test-client-id"
       )
@@ -432,7 +432,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
   describe "feature access enforcement" do
     test "blocks integration creation and surfaces a plan upgrade flash",
          %{conn: conn, user: user} do
-      ConfigTestHelpers.setup_config(:tymeslot,
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
         feature_access_checker:
           TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest.InsufficientPlanChecker
       )

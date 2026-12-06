@@ -12,6 +12,10 @@ defmodule TymeslotWeb.Router do
     pipe_through :api
 
     get "/healthcheck", HealthcheckController, :index
+
+    # Proof-of-work challenges for the booking widget; the booking embed is
+    # same-origin, so no CORS and no session.
+    get "/altcha/challenge", AltchaChallengeController, :show
   end
 
   # Public free/busy feed — token-gated, declared early so it wins over the
@@ -84,10 +88,23 @@ defmodule TymeslotWeb.Router do
   # =============================================================================
 
   if Application.compile_env(:tymeslot, :dev_routes, false) do
+    pipeline :dev_local_api do
+      plug :accepts, ["json"]
+      plug TymeslotWeb.Plugs.EnsureLocalAccessPlug, error_view: TymeslotWeb.ErrorJSON
+    end
+
     scope "/dev", TymeslotWeb.Dev do
       pipe_through :browser
 
       get "/embed-test", EmbedTestController, :index
+    end
+
+    # Switches the bot-protection provider for the e2e browser matrix. A
+    # write on GET, so loopback only.
+    scope "/dev", TymeslotWeb.Dev do
+      pipe_through :dev_local_api
+
+      get "/captcha", CaptchaController, :update
     end
 
     scope "/dev", TymeslotWeb do

@@ -6,7 +6,7 @@ defmodule Tymeslot.Availability.ExtraAvailabilityOfferTest do
   date from that list rather than from a query per date.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :integration
@@ -15,7 +15,6 @@ defmodule Tymeslot.Availability.ExtraAvailabilityOfferTest do
   import Tymeslot.AvailabilityTestHelpers
 
   alias Tymeslot.Availability.{ExtraAvailability, Offer}
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -23,8 +22,6 @@ defmodule Tymeslot.Availability.ExtraAvailabilityOfferTest do
   setup do
     TestMocks.setup_all_mocks()
     TestMocks.stub_no_calendar_events()
-    AvailabilityCache.clear_all()
-    on_exit(&AvailabilityCache.clear_all/0)
 
     # Open 11:00 to 17:00 UTC, Monday to Friday.
     host = create_bookable_profile(timezone: "Etc/UTC")

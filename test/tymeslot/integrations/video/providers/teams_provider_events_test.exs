@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProviderEventsTest do
   the later moves and deletions of a room's event.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   import Mox

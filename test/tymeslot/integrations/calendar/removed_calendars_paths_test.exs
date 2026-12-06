@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.RemovedCalendarsPathsTest do
   alias Tymeslot.Workers.EmailWorker
 
   @moduletag :capture_log
+  @moduletag sync: :migrations
 
   setup :verify_on_exit!
 

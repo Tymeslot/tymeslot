@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.LocationDefaultLabelsTest do
   language: the editor shows it in the organiser's language, and saving it
   stores the English default rather than the organiser's wording of it.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :meeting_types

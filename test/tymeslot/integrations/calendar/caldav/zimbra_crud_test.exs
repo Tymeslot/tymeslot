@@ -1,6 +1,7 @@
 defmodule Tymeslot.Integrations.Calendar.CalDAV.ZimbraCrudTest do
   use Tymeslot.HttpTransportCase, async: false
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalDAV.{Discovery, Events}
 

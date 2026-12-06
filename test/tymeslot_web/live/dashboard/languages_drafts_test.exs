@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesDraftsTest do
   translation can be kept as still correct, and the remove-language dialog
   says what removing means for the languages offered.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :i18n
   @moduletag :live
@@ -19,13 +19,10 @@ defmodule TymeslotWeb.Dashboard.LanguagesDraftsTest do
   alias Tymeslot.ContentTranslations.Catalogue
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
 
   setup :setup_dashboard_user
 
   setup %{profile: profile} do
-    RateLimiter.clear_all()
-
     profile =
       profile
       |> Changeset.change(

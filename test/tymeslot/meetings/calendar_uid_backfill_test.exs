@@ -16,6 +16,7 @@ defmodule Tymeslot.Meetings.CalendarUidBackfillTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :meetings
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.Repo

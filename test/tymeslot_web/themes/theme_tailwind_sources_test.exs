@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Themes.ThemeTailwindSourcesTest do
 
   @moduletag :themes
   @moduletag :unit
+  @moduletag sync: :timing
 
   @entry_css "assets/css/scheduling/shared/entry.css"
 

@@ -13,6 +13,8 @@ defmodule Tymeslot.Locales do
   own interface, `:booking` for a guest.
   """
 
+  alias Tymeslot.AppEnv
+
   # The development-only pseudo-localisation locale. It is deliberately absent
   # from both locale lists so it never appears in a language picker; it is
   # only ever *accepted* by the locale resolver when `pseudo_enabled?/0` is true
@@ -33,7 +35,7 @@ defmodule Tymeslot.Locales do
   """
   @spec default_locale() :: String.t()
   def default_locale do
-    Application.get_env(:tymeslot, :locales, [])[:default] || "en"
+    AppEnv.get_env(:tymeslot, :locales, [])[:default] || "en"
   end
 
   @doc """
@@ -68,7 +70,7 @@ defmodule Tymeslot.Locales do
   # booking-only code stored as the admin default) degrades to the instance
   # default instead of rendering untranslated msgids.
   defp surface_default(key) do
-    case Application.get_env(:tymeslot, key) do
+    case AppEnv.get_env(:tymeslot, key) do
       code when is_binary(code) ->
         if acceptable?(code, surface_for_setting(key)), do: code, else: default_locale()
 
@@ -101,7 +103,8 @@ defmodule Tymeslot.Locales do
   can never render in production regardless of request input.
   """
   @spec pseudo_enabled?() :: boolean()
-  def pseudo_enabled?, do: Application.get_env(:tymeslot, :pseudo_locale_enabled, false) == true
+  def pseudo_enabled?,
+    do: AppEnv.get_env(:tymeslot, :pseudo_locale_enabled, false) == true
 
   @doc """
   Whether `code` may be applied as the request locale on `surface`.
@@ -246,7 +249,7 @@ defmodule Tymeslot.Locales do
   # Read at runtime, like the rest of the locale config, so tests can override
   # it; `validate_config!/0` has checked the `booking_only:` entries' shape.
   # Each public function reads it once: the read copies the whole list.
-  defp config, do: Application.get_env(:tymeslot, :locales, [])
+  defp config, do: AppEnv.get_env(:tymeslot, :locales, [])
 
   defp admin_entries(config), do: Keyword.get(config, :supported, [])
   defp booking_only_entries(config), do: Keyword.get(config, :booking_only, [])

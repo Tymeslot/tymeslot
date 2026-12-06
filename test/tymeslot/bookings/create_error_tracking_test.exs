@@ -12,6 +12,7 @@ defmodule Tymeslot.Bookings.CreateErrorTrackingTest do
 
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: [:telemetry, :app_env, :migrations]
 
   import ExUnit.CaptureLog
   import Mox

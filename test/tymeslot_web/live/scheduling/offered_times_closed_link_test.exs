@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Live.Scheduling.OfferedTimesClosedLinkTest do
   to pick. A reschedule of a booking on the type still opens.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :bookings

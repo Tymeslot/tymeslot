@@ -2,6 +2,7 @@ defmodule TymeslotWeb.RootRedirectControllerTest do
   # async false because we are changing env vars
   use TymeslotWeb.ConnCase, async: false
   @moduletag :utils
+  @moduletag sync: [:system_env, :app_env]
 
   alias Tymeslot.AuthTestHelpers
   alias Tymeslot.Factory

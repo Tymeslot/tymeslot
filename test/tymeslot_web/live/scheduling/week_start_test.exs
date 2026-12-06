@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekStartTest do
   settings. Covered here in Quill's month grid and Rhythm's week strip.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :i18n
@@ -15,17 +15,13 @@ defmodule TymeslotWeb.Live.Scheduling.WeekStartTest do
   import Mox
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.Management
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
     :ok
   end

@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCustomAnswersTest do
   the reschedule look like a fresh booking.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :live
@@ -23,9 +23,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCustomAnswersTest do
   import Tymeslot.Factory
 
   alias Tymeslot.CustomFields
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -47,8 +45,6 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCustomAnswersTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

@@ -1,5 +1,5 @@
 defmodule Tymeslot.Integrations.VideoTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   use Oban.Testing, repo: Tymeslot.Repo

@@ -31,9 +31,12 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
 
       # Structure validation passes, so the connection probe runs and fails in CI
       # (no real SMTP server). The failure's reason is the probe's, which a
-      # structure error never reaches. capture_log keeps the expected error out
-      # of concurrent async tests that assert log == "".
-      LogCapture.attach()
+      # structure error never reaches. The probe runs in this process, so the
+      # `scope: :test` capture sees only this test's own events. capture_log
+      # merely keeps the expected error off the console: it collects every
+      # process's logs and shields no other test, whose own assertions rely on
+      # their `scope: :test` captures instead.
+      LogCapture.attach(scope: :test)
 
       capture_log(fn ->
         assert :ok = HealthCheck.validate_startup_config(config)

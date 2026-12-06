@@ -105,7 +105,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMoveTest do
 
     # The undo waits behind the move's write if that has not answered yet.
     uid = review.uid
-    assert_receive {:written, ^uid, payload}, 1_000
+    assert_receive {:written, ^uid, payload}
     assert same?(payload.start_time, ~U[2026-10-14 09:00:00Z])
     assert has_element?(lv, "#calendar-toast", "Moved back to Wed 14 Oct, 10:00")
   end
@@ -118,7 +118,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMoveTest do
     lv |> element("#calendar-undo") |> render_click()
 
     uid = review.uid
-    assert_receive {:written, ^uid, payload}, 1_000
+    assert_receive {:written, ^uid, payload}
     assert same?(payload.end_time, ~U[2026-10-14 10:00:00Z])
     assert has_element?(lv, "#calendar-toast", "Now ends at 11:00")
     refute has_element?(lv, "#calendar-toast", "Moved back")
@@ -136,7 +136,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMoveTest do
     lv |> element("#calendar-undo") |> render_click()
 
     uid = review.uid
-    assert_receive {:written, ^uid, payload}, 1_000
+    assert_receive {:written, ^uid, payload}
     assert same?(payload.start_time, ~U[2026-10-14 09:00:00Z])
     assert has_element?(lv, "#calendar-toast", "Now starts at 10:00")
     refute has_element?(lv, "#calendar-toast", "Moved back")
@@ -248,7 +248,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMoveTest do
 
       send(writer, {:answer, :ok})
       uid = review.uid
-      assert_receive {:write_started, second, ^uid, payload}, 1_000
+      assert_receive {:write_started, second, ^uid, payload}
       assert same?(payload.start_time, ~U[2026-10-16 10:00:00Z])
       send(second, {:answer, :ok})
       refute_receive {:write_started, _third, _uid, _payload}, 150
@@ -307,7 +307,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMoveTest do
       lv |> element("#calendar-canvas") |> render_hook("calendar:undo", %{})
 
       uid = review.uid
-      assert_receive {:written, ^uid, payload}, 1_000
+      assert_receive {:written, ^uid, payload}
       assert same?(payload.start_time, ~U[2026-10-14 09:00:00Z])
     end
   end
@@ -343,12 +343,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMoveTest do
       end)
 
       lv |> element("#calendar-canvas") |> render_hook("calendar:undo", %{})
-      assert_receive {:written, ^uid, retried}, 1_000
+      assert_receive {:written, ^uid, retried}
       assert same?(retried.start_time, ~U[2026-10-15 10:00:00Z])
       render(lv)
 
       lv |> element("#calendar-canvas") |> render_hook("calendar:undo", %{})
-      assert_receive {:written, ^uid, older}, 1_000
+      assert_receive {:written, ^uid, older}
       assert same?(older.start_time, ~U[2026-10-14 09:00:00Z])
     end
   end
@@ -563,7 +563,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMoveTest do
 
       flush_pushes(lv)
       send_update(lv.pid, CalendarSurface, id: "calendar", action: :events_updated)
-      assert_push_event(lv, "calendar:events", %{reset: true, events: events}, 1_000)
+      assert_push_event(lv, "calendar:events", %{reset: true, events: events})
       assert %{start: "2026-10-16T14:00"} = Enum.find(events, &(&1.id == id))
 
       lv |> element("#calendar-undo") |> render_click()
@@ -591,7 +591,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMoveTest do
       lv |> element("#calendar-undo") |> render_click()
 
       uid = review.uid
-      assert_receive {:written, ^uid, payload}, 1_000
+      assert_receive {:written, ^uid, payload}
       assert same?(payload.start_time, ~U[2026-10-14 09:00:00Z])
     end
   end
@@ -624,7 +624,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMoveTest do
 
   # Waits for the push that draws `id` back at 10:00, where it began.
   defp await_original(lv, id, start \\ "2026-10-14T10:00") do
-    assert_push_event(lv, "calendar:events", %{events: events}, 1_000)
+    assert_push_event(lv, "calendar:events", %{events: events})
 
     unless match?(%{start: ^start}, Enum.find(events, &(&1.id == id))),
       do: await_original(lv, id, start)

@@ -10,7 +10,7 @@ defmodule Tymeslot.Meetings.ApprovalExpiryTest do
   tests that each one works when the other does not.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Tymeslot.Factory

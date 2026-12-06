@@ -23,8 +23,8 @@ defmodule Tymeslot.Precommit.Runner do
     * **The suite** starts in the background straight away. It is the long pole
       and the only step under `MIX_ENV=test`, so it takes a different build lock
       from everything else and never waits on it. Given a `:suite_plan`, it is
-      also split into `mix test --partitions` runs of its own (see
-      *Partitioning the suite*).
+      also split into `mix test` runs of its own (see *Partitioning the
+      suite*).
     * **Steps that write the dev build** (`gettext.check`, which recompiles when
       its inputs moved) run next, one at a time in the foreground, so nothing
       reads the build while it is being rewritten.
@@ -92,24 +92,25 @@ defmodule Tymeslot.Precommit.Runner do
   processes, so they run those modules side by side. The `:suite_plan` option
   is called when the suite starts and returns how many partitions to run and how
   many schedulers each may use (see `Tymeslot.Precommit.CpuBudget`), or `nil` to
-  run it whole.
-
-  Each partition gets its own database and upload directory through
-  `MIX_TEST_PARTITION`, which `mix test --partitions` requires to be the bare
-  partition number. A worktree already uses that variable as its database
-  suffix, so the incoming value is passed on as `MIX_TEST_PARTITION_BASE` and
-  the test config joins the two: partition 3 in a worktree suffixed `_next`
-  uses `tymeslot_test_next3`. The databases are created and migrated by the
-  `test` alias on first use.
-
-  A partitioned run therefore never touches the unnumbered test database, which
-  is what lets another repository's suite use that one at the same time.
+  run it whole. `Tymeslot.Precommit.Suite` runs it either way, choosing which
+  files each partition runs by recorded file durations where there are any
+  (see `Tymeslot.Precommit.TestDurations`), and its notes (a CPU-throttled
+  run, failed tests rerun alone) follow the summary without changing the
+  result. `:rerun_switch` is the value of `PRECOMMIT_RERUN_FAILED`, which `mix
+  precommit` reads; left out, the failed tests are rerun. `:failures_manifest`
+  and `:cpu_sample` replace the manifest `mix test --failed` reads and the
+  CPU-quota sampler, and `:durations_dir` the directory the file durations are
+  kept under, for tests.
   """
 
   alias Mix.Project
   alias Mix.SCM.Path, as: PathSCM
   alias Tymeslot.Infrastructure.Tasks
+  alias Tymeslot.Precommit.CpuBudget
+  alias Tymeslot.Precommit.FailedTests
+  alias Tymeslot.Precommit.Suite
   alias Tymeslot.Precommit.Tee
+  alias Tymeslot.Precommit.Throttle
 
   @barrier_prefix "compile"
   @result_prefix "precommit: "
@@ -117,7 +118,8 @@ defmodule Tymeslot.Precommit.Runner do
   # The checks are not compiled into the build, so the literal is repeated here.
   @warning_marker "Soft limit:"
   @dialyzer_schedulers 8
-  # Schedulers for a static check running beside the suite; see `beside_suite_env/1`.
+  # Schedulers for a static check running beside the suite, dialyzer included;
+  # see `beside_suite_env/1`.
   @beside_suite_schedulers 2
 
   @type step :: {name :: String.t(), args :: [String.t()], env :: atom()}
@@ -125,7 +127,7 @@ defmodule Tymeslot.Precommit.Runner do
   @type cmd_fun :: ([String.t()], atom() -> non_neg_integer())
   @type capture_fun ::
           ([String.t()], atom(), [{String.t(), String.t()}] -> {String.t(), non_neg_integer()})
-  @type suite_plan_fun :: (-> Tymeslot.Precommit.CpuBudget.plan() | nil)
+  @type suite_plan_fun :: (-> CpuBudget.plan() | nil)
 
   # `test.elixir` is the suite in the repository that consumes Core as a path
   # dependency, whose `test` alias also runs the JavaScript suites; its gate
@@ -145,12 +147,23 @@ defmodule Tymeslot.Precommit.Runner do
   @spec run([step()], boolean(), keyword()) :: :ok
   def run(steps, fail_fast?, opts \\ []) do
     cmd_fun = Keyword.get(opts, :cmd, &cmd/2)
-    capture_fun = Keyword.get(opts, :capture, &capture/3)
-    suite_plan_fun = Keyword.get(opts, :suite_plan, fn -> nil end)
-    {results, warnings} = run_all(steps, fail_fast?, cmd_fun, {capture_fun, suite_plan_fun})
+
+    suite = %{
+      capture: Keyword.get(opts, :capture, &capture/3),
+      plan: Keyword.get(opts, :suite_plan, fn -> nil end),
+      failures_manifest:
+        Keyword.get_lazy(opts, :failures_manifest, &FailedTests.default_manifest/0),
+      cpu_sample: Keyword.get(opts, :cpu_sample, &Throttle.sample/0),
+      rerun_switch: Keyword.get(opts, :rerun_switch),
+      # Where the suite's file durations are kept; see TestDurations.
+      durations_dir: Keyword.get_lazy(opts, :durations_dir, &File.cwd!/0)
+    }
+
+    {results, warnings, notes} = run_all(steps, fail_fast?, cmd_fun, suite)
 
     Keyword.get(opts, :on_results, fn _results -> :ok end).(results)
     report(results, Keyword.get(opts, :skipped, []), warnings)
+    report_notes(notes)
 
     if Enum.any?(results, &match?({_name, :failed, _code}, &1)) do
       exit({:shutdown, 1})
@@ -161,25 +174,41 @@ defmodule Tymeslot.Precommit.Runner do
 
   # `--fail-fast` keeps the plain sequential path: a run that stops at the first
   # failure cannot also be waiting on a step that only reports at the end.
-  defp run_all(steps, true, cmd_fun, _background), do: {run_steps(steps, true, cmd_fun, []), []}
+  defp run_all(steps, true, cmd_fun, _suite), do: {run_steps(steps, true, cmd_fun, []), [], []}
 
-  defp run_all(steps, false, cmd_fun, {capture_fun, suite_plan_fun}) do
+  defp run_all(steps, false, cmd_fun, suite) do
     {head, tail} = split_after_last_barrier(steps)
     head_results = run_steps(head, false, cmd_fun, [])
 
     if broken?(head_results) do
-      {head_results, []}
+      {head_results, [], []}
     else
       {backgrounded, tail} = Enum.split_with(tail, &background?/1)
 
       # Started here rather than at the top of the run because the suite needs
       # the beams the compile steps produce, and a build that does not compile
       # is the case those barriers exist to stop.
-      tasks = Enum.map(backgrounded, &start_background(&1, capture_fun, suite_plan_fun))
+      tasks = Enum.map(backgrounded, &start_background(&1, suite))
       beside_suite? = backgrounded != []
-      {tail_results, warnings} = run_tail(head, tail, cmd_fun, {capture_fun, beside_suite?})
+      {tail_results, warnings} = run_tail(head, tail, cmd_fun, {suite.capture, beside_suite?})
+      {suite_results, outcomes} = tasks |> Enum.map(&join/1) |> Enum.unzip()
 
-      {order_like(steps, head_results ++ tail_results ++ Enum.map(tasks, &join/1)), warnings}
+      # Only now, with every other step finished, so that a rerun of the failed
+      # tests has the gate's cores to itself.
+      notes = Enum.flat_map(outcomes, &diagnose(&1, suite))
+
+      {order_like(steps, head_results ++ tail_results ++ suite_results), warnings, notes}
+    end
+  end
+
+  defp diagnose(outcome, suite) do
+    case Suite.diagnose(outcome, Map.to_list(suite)) do
+      {notes, ""} ->
+        notes
+
+      {notes, output} ->
+        print_block(block_header("rerun alone", "  mix #{outcome.command} --failed"), output)
+        notes
     end
   end
 
@@ -270,67 +299,35 @@ defmodule Tymeslot.Precommit.Runner do
     end)
   end
 
-  defp start_background({name, args, env}, capture_fun, suite_plan_fun) do
-    plan = suite_plan_fun.()
+  defp start_background({name, args, env}, suite) do
+    plan = suite.plan.()
 
     Mix.shell().info([
       :bright,
       "\n==> #{name}",
       :reset,
       :faint,
-      "  mix #{Enum.join(args, " ")}  (#{describe_plan(plan)}in the background; output follows when it finishes)"
+      "  mix #{Enum.join(args, " ")}  (#{CpuBudget.describe(plan)}in the background; output follows when it finishes)"
     ])
 
     task =
       Tasks.async(fn ->
-        {output, code} = capture_suite(args, env, capture_fun, plan)
-        announce(status(name, code))
-        print_block(block_header(name, "  (background output)"), output)
-        code
+        outcome = Suite.run(args, env, plan, Map.to_list(suite))
+        announce(status(name, outcome.code))
+        print_block(block_header(name, "  (background output)"), outcome.output)
+        outcome
       end)
 
     {name, task}
   end
 
-  defp describe_plan(nil), do: ""
-
-  defp describe_plan(%{partitions: 1, schedulers: schedulers}),
-    do: "1 partition of #{schedulers} schedulers, "
-
-  defp describe_plan(%{partitions: partitions, schedulers: schedulers}),
-    do: "#{partitions} partitions of #{schedulers} schedulers each, "
-
-  defp capture_suite(args, env, capture_fun, nil), do: capture_fun.(args, env, [])
-
-  defp capture_suite(args, env, capture_fun, %{partitions: count, schedulers: schedulers}) do
-    base = System.get_env("MIX_TEST_PARTITION", "")
-    erl_flags = erl_flags(schedulers)
-    partition_args = args ++ ["--partitions", Integer.to_string(count)]
-
-    1..count
-    |> Tasks.async_stream(
-      fn index ->
-        capture_fun.(partition_args, env, [
-          {"MIX_TEST_PARTITION", Integer.to_string(index)},
-          {"MIX_TEST_PARTITION_BASE", base},
-          {"ERL_FLAGS", erl_flags}
-        ])
-      end,
-      max_concurrency: count,
-      timeout: :infinity
-    )
-    |> Enum.with_index(1)
-    |> Enum.reduce({[], 0}, fn {{:ok, {output, code}}, index}, {outputs, worst} ->
-      header = "\n--- partition #{index} of #{count} ---\n"
-      {[outputs, header, output], if(worst == 0, do: code, else: worst)}
-    end)
-    |> then(fn {outputs, code} -> {IO.iodata_to_binary(outputs), code} end)
-  end
-
   # No timeout: the step takes as long as it takes, and a run that has already
   # spent minutes on the static checks should not throw away a nearly finished
   # suite over a deadline nobody could set correctly.
-  defp join({name, task}), do: status(name, Task.await(task, :infinity))
+  defp join({name, task}) do
+    outcome = Task.await(task, :infinity)
+    {status(name, outcome.code), outcome}
+  end
 
   defp block_header(name, detail), do: [:bright, "\n==> #{name}", :reset, :faint, detail]
 
@@ -452,13 +449,21 @@ defmodule Tymeslot.Precommit.Runner do
     {command, argv} = launcher(args)
 
     run = fn ->
-      System.cmd(command, argv,
-        stderr_to_stdout: true,
-        env: [{"MIX_ENV", to_string(env)} | step_env(args)] ++ extra_env
-      )
+      System.cmd(command, argv, stderr_to_stdout: true, env: command_env(args, env, extra_env))
     end
 
     if registry_step?(args), do: retry_registry(run, @registry_attempts), else: run.()
+  end
+
+  # A variable in `extra_env` replaces the step's own rather than being set
+  # twice, so a cap beside the suite overrides dialyzer's usual one.
+  @doc false
+  @spec command_env([String.t()], atom(), [{String.t(), String.t()}]) ::
+          [{String.t(), String.t()}]
+  def command_env(args, env, extra_env) do
+    Enum.reduce(extra_env, [{"MIX_ENV", to_string(env)} | step_env(args)], fn var, acc ->
+      List.keystore(acc, elem(var, 0), 0, var)
+    end)
   end
 
   # `hex.audit` asks the live Hex registry, and under the load of a full gate
@@ -545,23 +550,37 @@ defmodule Tymeslot.Precommit.Runner do
   # several times over: some forty schedulers on a ten-core quota, thrashing
   # and throttled. Beside the suite they get two each instead; they are mostly
   # Mix boot plus one tool, and their wall clock hides behind the suite's.
-  # Dialyzer keeps its own measured cap from `step_env/1`, which `capture/3`
-  # already applies, so it is left out here rather than given two ERL_FLAGS.
-  # Without a suite in the run (an `--affected` diff that reaches none), the
-  # checks have the machine to themselves and run uncapped.
+  #
+  # Dialyzer gets two as well, in place of its usual cap from `step_env/1`
+  # (`capture/3` lets this environment replace that one). Its usual run is
+  # incremental and re-analyses only what changed: about 5s in Core and 12s in
+  # the repository that consumes it (`Mix.Tasks.Dialyzer.Incremental`), far
+  # inside a suite that takes minutes on a quota, so the schedulers it gives up
+  # go to the partitions at no cost to the gate's wall clock. A run that could
+  # outlast the suite re-analyses hundreds of modules at once (173s for 312 at
+  # the usual cap); that is rare, and a change that wide usually selects most
+  # of the suite as well. `MIX_DIALYZER_SCHEDULERS`, when set, still
+  # decides on its own. Without a suite in the run (an `--affected` diff that
+  # reaches none), the checks have the machine to themselves and keep their
+  # usual caps.
   @doc false
   @spec beside_suite_env([String.t()]) :: [{String.t(), String.t()}]
-  def beside_suite_env([command | _rest]) when command in ~w[dialyzer dialyzer.incremental],
-    do: []
+  def beside_suite_env([command | _rest]) when command in ~w[dialyzer dialyzer.incremental] do
+    if System.get_env("MIX_DIALYZER_SCHEDULERS"), do: [], else: beside_suite_cap()
+  end
 
-  def beside_suite_env(_args),
+  def beside_suite_env(_args), do: beside_suite_cap()
+
+  defp beside_suite_cap,
     do: [{"ERL_FLAGS", erl_flags(min(@beside_suite_schedulers, System.schedulers_online()))}]
 
   # A scheduler count is appended to the inherited ERL_FLAGS rather than set in
   # their place, so the flags the workspace `mix.sh` starts every BEAM with
   # (busy-waiting off) reach the partitions and the capped steps too. The BEAM
   # takes the last `+S` it is given, so an inherited count is overridden.
-  defp erl_flags(schedulers) do
+  @doc false
+  @spec erl_flags(pos_integer() | String.t()) :: String.t()
+  def erl_flags(schedulers) do
     String.trim("#{System.get_env("ERL_FLAGS")} +S #{schedulers}:#{schedulers}")
   end
 
@@ -619,5 +638,12 @@ defmodule Tymeslot.Precommit.Runner do
     Enum.each(warnings, fn {name, warning} ->
       Mix.shell().info(["  ", :yellow, "warn    ", :reset, name, ": ", warning])
     end)
+  end
+
+  defp report_notes([]), do: :ok
+
+  defp report_notes(notes) do
+    Mix.shell().info([:bright, "\nSuite", :reset, :faint, "  (notes; the result stands)", :reset])
+    Enum.each(notes, &Mix.shell().info(["  ", &1]))
   end
 end

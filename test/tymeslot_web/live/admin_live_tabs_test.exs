@@ -3,6 +3,7 @@ defmodule TymeslotWeb.AdminLiveTabsTest do
 
   @moduletag :live
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AdminPageHelpers
@@ -17,7 +18,7 @@ defmodule TymeslotWeb.AdminLiveTabsTest do
 
       # Named headings still group the sections within a tab.
       assert auth =~ "Authentication"
-      assert auth =~ "reCAPTCHA"
+      assert auth =~ ~r/<h3[^>]*>\s*Bot protection\s*</
       assert email =~ "Admin alerts"
       assert email =~ "Email branding"
       assert general =~ "Payments"

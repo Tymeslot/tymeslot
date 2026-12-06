@@ -5,7 +5,7 @@ defmodule Tymeslot.MeetingTypes.FormValidationTest do
   (`:meeting_payments`).
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meeting_types
 
@@ -30,14 +30,14 @@ defmodule Tymeslot.MeetingTypes.FormValidationTest do
   @paid_group %{max_participants: 8, payment_required: true, price_cents: 2500}
 
   test "a paid group type needs the group gate" do
-    setup_config(:tymeslot, feature_access_checker: NoGroupChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: NoGroupChecker)
 
     assert {:error, :group_bookings_not_allowed} =
              FormValidation.check(insert(:user).id, @paid_group)
   end
 
   test "a paid group type needs the payments gate" do
-    setup_config(:tymeslot, feature_access_checker: NoPaymentsChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: NoPaymentsChecker)
 
     assert {:error, :insufficient_plan} = FormValidation.check(insert(:user).id, @paid_group)
   end

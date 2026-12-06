@@ -20,6 +20,10 @@ config :tymeslot,
   # as `%{var:, value:, accepted:}` maps. Filled by config/runtime.exs and
   # logged as warnings at boot.
   env_unrecognised_settings: [],
+  # Deprecated environment variables that are in effect, as
+  # `%{var:, replacement:}` maps. Filled by config/runtime.exs and logged as
+  # warnings at boot.
+  env_deprecated_vars: [],
   # Controls whether the self-host admin UI is mounted. SaaS overrides this
   # to false so the /admin scope 404s in the cloud deployment.
   enable_admin_ui: true,
@@ -187,7 +191,10 @@ config :tymeslot,
     {"0 7 * * *", Tymeslot.Workers.AdminAlertDigestWorker},
     # Run daily at 04:20 UTC to queue any account deletion that is overdue
     # because its own job was lost or gave up
-    {"20 4 * * *", Tymeslot.Workers.AccountDeletionSweepWorker}
+    {"20 4 * * *", Tymeslot.Workers.AccountDeletionSweepWorker},
+    # Hourly: delete expired spent ALTCHA challenges (a missed run only
+    # lets a small table grow)
+    {"17 * * * *", Tymeslot.Workers.AltchaSpentChallengePurgeWorker}
   ],
 
   # Additional Oban crontab entries - none by default. An external layer adds
@@ -436,6 +443,16 @@ config :esbuild,
   iframe_embed: [
     args:
       ~w(js/iframe_embed.js --bundle --target=es2017 --outfile=../priv/static/assets/iframe_embed.js),
+    cd: Path.expand("../assets", __DIR__),
+    env: %{"NODE_PATH" => esbuild_node_path}
+  ],
+  # The vendored ALTCHA widget, its stylesheet and its proof-of-work worker,
+  # loaded on demand by the Altcha hook (never part of a page bundle). The
+  # worker is a file of its own on this origin, which `script-src 'self'`
+  # already allows.
+  altcha: [
+    args:
+      ~w(altcha=js/altcha.js altcha=vendor/altcha/altcha.css altcha-pbkdf2-worker=vendor/altcha/pbkdf2-worker.js --bundle --target=es2017 --outdir=../priv/static/assets),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => esbuild_node_path}
   ]

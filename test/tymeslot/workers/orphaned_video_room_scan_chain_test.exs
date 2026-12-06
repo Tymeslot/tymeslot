@@ -7,8 +7,7 @@ defmodule Tymeslot.Workers.OrphanedVideoRoomScanChainTest do
   `OrphanedVideoRoomScanWorkerTest`.
   """
 
-  # Not async: the Zoom video breaker is an application-wide singleton.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration

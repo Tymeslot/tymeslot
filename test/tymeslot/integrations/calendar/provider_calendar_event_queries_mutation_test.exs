@@ -30,6 +30,23 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueriesMutationTes
     )
   end
 
+  # One `insert_all` for `count` rows, so a test about chunking does not pay for
+  # a factory insert per row. A row carries 15 columns, so the sizes these tests
+  # use stay well below PostgreSQL's 65,535 bind-parameter limit.
+  defp insert_bulk_events(integration, count, overrides_fun) do
+    now = DateTime.utc_now(:microsecond)
+
+    rows =
+      Enum.map(1..count, fn n ->
+        integration
+        |> build_event_attrs(overrides_fun.(n))
+        |> Map.merge(%{inserted_at: now, updated_at: now})
+      end)
+
+    {^count, nil} = Repo.insert_all(ProviderCalendarEventSchema, rows)
+    rows
+  end
+
   describe "upsert_batch/1" do
     test "returns {:ok, 0} for empty list" do
       assert {:ok, 0} = ProviderCalendarEventQueries.upsert_batch([])
@@ -343,12 +360,9 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueriesMutationTes
       integration = insert(:calendar_integration, user: user)
 
       uids =
-        Enum.map(1..1200, fn n ->
-          event =
-            insert(:provider_calendar_event, calendar_integration: integration, uid: "bulk-#{n}")
-
-          event.uid
-        end)
+        integration
+        |> insert_bulk_events(1200, &%{uid: "bulk-#{&1}"})
+        |> Enum.map(& &1.uid)
 
       assert 1200 = ProviderCalendarEventQueries.delete_by_uids(integration.id, uids)
 
@@ -449,15 +463,9 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueriesMutationTes
       integration = insert(:calendar_integration, user: user)
 
       provider_event_ids =
-        Enum.map(1..1200, fn n ->
-          event =
-            insert(:provider_calendar_event,
-              calendar_integration: integration,
-              provider_event_id: "provider-bulk-#{n}"
-            )
-
-          event.provider_event_id
-        end)
+        integration
+        |> insert_bulk_events(1200, &%{provider_event_id: "provider-bulk-#{&1}"})
+        |> Enum.map(& &1.provider_event_id)
 
       assert 1200 =
                ProviderCalendarEventQueries.delete_by_provider_event_ids(

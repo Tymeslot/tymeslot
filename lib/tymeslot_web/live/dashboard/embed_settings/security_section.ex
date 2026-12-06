@@ -9,12 +9,17 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SecuritySection do
   Renders the security settings section.
   """
   attr :allowed_domains, :list, required: true
+
+  attr :requires_https, :boolean,
+    default: false,
+    doc: "whether the booking form's bot check can only run on a page served over HTTPS"
+
   attr :myself, :any, required: true
 
   @spec security_section(map()) :: Phoenix.LiveView.Rendered.t()
   def security_section(assigns) do
     ~H"""
-    <div class="bg-white rounded-token-2xl border-2 border-tymeslot-200 p-8">
+    <div class="bg-white rounded-token-2xl border-2 border-tymeslot-200 p-5 sm:p-8">
       <div class="flex items-start justify-between mb-6">
         <div class="flex-1">
           <div class="flex items-center space-x-3 mb-2">
@@ -86,6 +91,12 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SecuritySection do
                       www_domain:
                         ~s(<code class="bg-blue-100 px-2 py-0.5 rounded">www.example.com</code>)
                     )
+                  )}
+                </li>
+                <li :if={@requires_https} data-testid="embed-https-required">
+                  {dgettext(
+                    "dashboard_embed",
+                    "Embed only on websites that use HTTPS: on a page served over plain http://, the booking form's bot check cannot run, so bookings cannot be sent from it"
                   )}
                 </li>
                 <li>
@@ -173,8 +184,9 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SecuritySection do
           </div>
 
           <%!-- Action Buttons --%>
-          <div class="flex space-x-3">
-            <.action_button type="submit">
+          <%!-- Wraps, and lets a label break, so a long one fits a phone. --%>
+          <div class="flex flex-wrap gap-3">
+            <.action_button type="submit" class="max-w-full whitespace-normal">
               {dgettext("dashboard_embed", "Add Domain")}
             </.action_button>
             <%= if @allowed_domains != ["none"] and @allowed_domains != [] do %>
@@ -182,6 +194,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SecuritySection do
                 variant={:secondary}
                 phx-click="clear_embed_domains"
                 phx-target={@myself}
+                class="max-w-full whitespace-normal"
               >
                 {dgettext("dashboard_embed", "Disable All Embedding")}
               </.action_button>

@@ -11,7 +11,7 @@ defmodule Tymeslot.Emails.AppointmentBuilderBookingPageTest do
 
   setup do
     user = insert(:user)
-    profile = insert(:profile, user: user, username: "joern")
+    profile = insert(:profile, user: user, username: "joern-20")
     page = insert(:booking_page, profile: profile, slug: "einfachiso")
     listed = insert(:meeting_type, user: user, name: "ISO audit")
     :ok = BookingPages.set_meeting_type(page, listed.id, true)
@@ -38,7 +38,7 @@ defmodule Tymeslot.Emails.AppointmentBuilderBookingPageTest do
   } do
     result = AppointmentBuilder.from_meeting(meeting(user, booking_page_id: page.id))
 
-    assert URI.parse(result.booking_url).path == "/joern/einfachiso"
+    assert URI.parse(result.booking_url).path == "/joern-20/einfachiso"
   end
 
   # A draft page is not there for the attendee to go back to.
@@ -51,7 +51,7 @@ defmodule Tymeslot.Emails.AppointmentBuilderBookingPageTest do
 
     result = AppointmentBuilder.from_meeting(meeting(user, booking_page_id: page.id))
 
-    assert URI.parse(result.booking_url).path == "/joern"
+    assert URI.parse(result.booking_url).path == "/joern-20"
   end
 
   test "it leads to the username once the page is gone", %{user: user, page: page} do
@@ -59,10 +59,10 @@ defmodule Tymeslot.Emails.AppointmentBuilderBookingPageTest do
     {:ok, _deleted} = BookingPages.delete(page)
 
     assert Repo.reload!(booked).booking_page_id == nil
-    assert BookingPages.address_for_meeting(booked, "joern") == "joern"
+    assert BookingPages.address_for_meeting(booked, "joern-20") == "joern-20"
 
     result = AppointmentBuilder.from_meeting(Repo.reload!(booked))
 
-    assert URI.parse(result.booking_url).path == "/joern"
+    assert URI.parse(result.booking_url).path == "/joern-20"
   end
 end

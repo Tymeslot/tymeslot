@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.Scheduling.LinkAccessPolicy
+  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Themes.Catalog
   alias Tymeslot.Utils.UrlBuilder
@@ -64,6 +65,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
       |> assign(:is_ready, is_ready)
       |> assign(:error_reason, error_reason)
       |> assign(:allowed_domains, allowed_domains)
+      |> assign(:requires_https, Captcha.requires_secure_page?(:booking))
       |> assign_new(:selected_embed_type, fn -> "inline" end)
       |> assign_new(:embed_script_url, fn -> ~p"/embed.js" end)
       |> assign_new(:active_tab, fn -> "options" end)
@@ -206,6 +208,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
           <.embed_panel id="security" active_tab={@active_tab}>
             <SecuritySection.security_section
               allowed_domains={@allowed_domains}
+              requires_https={@requires_https}
               myself={@myself}
             />
           </.embed_panel>

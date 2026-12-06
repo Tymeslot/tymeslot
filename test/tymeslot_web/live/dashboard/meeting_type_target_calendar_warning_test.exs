@@ -10,7 +10,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeTargetCalendarWarningTest do
   `Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver` covers.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :calendar

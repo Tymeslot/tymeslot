@@ -50,6 +50,7 @@
 
 /* Import reCAPTCHA styles */
 @import "./recaptcha.css";
+@import "./altcha.css";
 
 /* ===========================================================================
    Tailwind v4 CSS-first configuration

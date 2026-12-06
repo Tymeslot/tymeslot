@@ -3,6 +3,7 @@ defmodule TymeslotWeb.Plugs.ExtraStaticTest do
 
   @moduletag :plugs
   @moduletag :security
+  @moduletag sync: [:app_env, :global_state]
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

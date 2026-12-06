@@ -7,6 +7,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FreeBusyTest do
 
   alias Tymeslot.Integrations.Calendar.Exchange.FreeBusy
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
+  alias Tymeslot.Test.LogCapture
 
   describe "parse_intervals/1" do
     test "returns every busy interval the server listed, in order" do
@@ -320,7 +321,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FreeBusyTest do
           )
         )
 
-      log = capture_log(fn -> assert {:ok, [_only]} = FreeBusy.parse_intervals(doc) end)
+      log = logged(fn -> assert {:ok, [_only]} = FreeBusy.parse_intervals(doc) end)
 
       assert log =~ "Skipping Exchange busy intervals carrying no readable boundary"
       refute log =~ "13:37"
@@ -335,7 +336,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FreeBusyTest do
           )
         )
 
-      log = capture_log(fn -> assert {:ok, [_only]} = FreeBusy.parse_intervals(doc) end)
+      log = logged(fn -> assert {:ok, [_only]} = FreeBusy.parse_intervals(doc) end)
 
       refute log =~ "Skipping Exchange busy intervals"
     end
@@ -458,5 +459,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FreeBusyTest do
       """)
 
     doc
+  end
+
+  # Only this test's own processes: a node-wide capture also records what
+  # concurrent tests log.
+  defp logged(fun) do
+    LogCapture.with_capture([scope: :test], fun)
+    Enum.map_join(LogCapture.drain(), "\n", &LogCapture.dump/1)
   end
 end

@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.LogoPanelTest d
 
   @moduletag :themes
   @moduletag :integration
+  @moduletag sync: [:mox_global, :app_env, :file_system]
 
   import Mox
   import Phoenix.LiveViewTest

@@ -10,6 +10,10 @@ defmodule TymeslotWeb.Themes.Core.Dispatcher do
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
 
+  # Times the booking form and the poll's link request
+  # (`TymeslotWeb.Live.Shared.SubmitClock`).
+  on_mount TymeslotWeb.Live.Shared.SubmitClock
+
   alias Tymeslot.Infrastructure.ErrorTracking
   alias TymeslotWeb.Live.Scheduling.OrganizerHelpers
   alias TymeslotWeb.Live.Scheduling.PageAddress

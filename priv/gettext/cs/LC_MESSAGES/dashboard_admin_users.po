@@ -19,7 +19,7 @@ msgstr "(vy)"
 #: lib/tymeslot_web/live/admin_live/user_actions.ex
 #, elixir-autogen, elixir-format
 msgid "A new invitation is on its way to %{email}."
-msgstr "Nové pozvání bylo odesláno na adresu %{email}."
+msgstr "Nová pozvánka byla odeslána na adresu %{email}."
 
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
@@ -66,17 +66,17 @@ msgstr "Zrušit"
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel invitation"
-msgstr "Zrušit pozvání"
+msgstr "Zrušit pozvánku"
 
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel the invitation to %{email}"
-msgstr "Zrušit pozvání odeslané na adresu %{email}"
+msgstr "Zrušit pozvánku odeslanou na adresu %{email}"
 
 #: lib/tymeslot_web/live/admin_live/components/confirm_cancel_invitation_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel the invitation to %{email}?"
-msgstr "Zrušit pozvání odeslané na adresu %{email}?"
+msgstr "Zrušit pozvánku odeslanou na adresu %{email}?"
 
 #: lib/tymeslot_web/live/admin_live/components/confirm_cancel_invitation_modal.ex
 #, elixir-autogen, elixir-format
@@ -96,7 +96,7 @@ msgstr "Tomuto správci nelze oprávnění odebrat: žádný jiný správce se n
 #: lib/tymeslot_web/live/admin_live/user_actions.ex
 #, elixir-autogen, elixir-format
 msgid "Could not cancel the invitation. Please try again."
-msgstr "Pozvání se nepodařilo zrušit. Zkuste to prosím znovu."
+msgstr "Pozvánku se nepodařilo zrušit. Zkuste to prosím znovu."
 
 #: lib/tymeslot_web/live/admin_live/user_actions.ex
 #, elixir-autogen, elixir-format
@@ -116,7 +116,7 @@ msgstr "Uživateli se nepodařilo udělit oprávnění."
 #: lib/tymeslot_web/live/admin_live/user_actions.ex
 #, elixir-autogen, elixir-format
 msgid "Could not send the invitation. Please try again."
-msgstr "Pozvání se nepodařilo odeslat. Zkuste to prosím znovu."
+msgstr "Pozvánku se nepodařilo odeslat. Zkuste to prosím znovu."
 
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
@@ -227,12 +227,12 @@ msgstr "Neplatné ID uživatele."
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
 msgid "Invitation expired"
-msgstr "Pozvání vypršelo"
+msgstr "Platnost pozvánky vypršela"
 
 #: lib/tymeslot_web/live/admin_live/user_actions.ex
 #, elixir-autogen, elixir-format
 msgid "Invitation sent to %{email}."
-msgstr "Pozvání bylo odesláno na adresu %{email}."
+msgstr "Pozvánka byla odeslána na adresu %{email}."
 
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
@@ -252,12 +252,12 @@ msgstr "Pozvat uživatele"
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
 msgid "Invited"
-msgstr "Pozvání odesláno"
+msgstr "Pozvánka odeslána"
 
 #: lib/tymeslot_web/live/admin_live/components/confirm_cancel_invitation_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Keep invitation"
-msgstr "Ponechat pozvání"
+msgstr "Ponechat pozvánku"
 
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
@@ -293,12 +293,12 @@ msgstr "Udělování oprávnění…"
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
 msgid "Resend invitation"
-msgstr "Odeslat pozvání znovu"
+msgstr "Odeslat pozvánku znovu"
 
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
 msgid "Resend the invitation to %{email}"
-msgstr "Znovu odeslat pozvání na adresu %{email}"
+msgstr "Znovu odeslat pozvánku na adresu %{email}"
 
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
@@ -308,7 +308,7 @@ msgstr "Role"
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
 msgid "Send invitation"
-msgstr "Odeslat pozvání"
+msgstr "Odeslat pozvánku"
 
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
@@ -318,17 +318,17 @@ msgstr "Odesílání…"
 #: lib/tymeslot_web/live/admin_live/user_actions.ex
 #, elixir-autogen, elixir-format
 msgid "The account was created, but the invitation email could not be sent. Use Resend invitation to try again."
-msgstr "Účet byl vytvořen, ale e-mail s pozváním se nepodařilo odeslat. Zkuste to znovu pomocí tlačítka Odeslat pozvání znovu."
+msgstr "Účet byl vytvořen, ale e-mail s pozvánkou se nepodařilo odeslat. Zkuste to znovu pomocí tlačítka Odeslat pozvánku znovu."
 
 #: lib/tymeslot_web/live/admin_live/components/confirm_cancel_invitation_modal.ex
 #, elixir-autogen, elixir-format
 msgid "The invitation link stops working and the invited account is removed. You can invite this address again later."
-msgstr "Odkaz v pozvání přestane fungovat a pozvaný účet bude odstraněn. Tuto adresu můžete později pozvat znovu."
+msgstr "Odkaz v pozvánce přestane fungovat a pozvaný účet bude odstraněn. Tuto adresu můžete později pozvat znovu."
 
 #: lib/tymeslot_web/live/admin_live/user_actions.ex
 #, elixir-autogen, elixir-format
 msgid "The invitation to %{email} is cancelled."
-msgstr "Pozvání odeslané na adresu %{email} bylo zrušeno."
+msgstr "Pozvánka odeslaná na adresu %{email} byla zrušena."
 
 #: lib/tymeslot_web/live/admin_live/components/confirm_role_change_modal.ex
 #, elixir-autogen, elixir-format
@@ -348,7 +348,7 @@ msgstr "Tuto akci nelze vrátit zpět. Rezervace se smažou a hosté nebudou inf
 #: lib/tymeslot_web/live/admin_live/user_actions.ex
 #, elixir-autogen, elixir-format
 msgid "This user has no pending invitation."
-msgstr "Tento uživatel nemá žádné čekající pozvání."
+msgstr "Tento uživatel nemá žádnou čekající pozvánku."
 
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format

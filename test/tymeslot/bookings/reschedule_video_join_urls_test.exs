@@ -19,6 +19,7 @@ defmodule Tymeslot.Bookings.RescheduleVideoJoinUrlsTest do
   @moduletag :bookings
   @moduletag :integrations
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

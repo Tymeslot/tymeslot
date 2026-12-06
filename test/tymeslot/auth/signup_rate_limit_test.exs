@@ -13,6 +13,7 @@ defmodule Tymeslot.Auth.SignupRateLimitTest do
   @moduletag :auth
   @moduletag :security
   @moduletag :unit
+  @moduletag sync: :logger
 
   alias Tymeslot.Auth.{Registration, SignupSecurity, UserSchema}
   alias Tymeslot.Repo
@@ -24,7 +25,6 @@ defmodule Tymeslot.Auth.SignupRateLimitTest do
   @opts [ip: "203.0.113.9", user_agent: "signup-rate-limit-test/1.0"]
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 

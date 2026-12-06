@@ -6,7 +6,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
   reconciliation sweep) delivers them.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
@@ -32,7 +32,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
   alias Tymeslot.Workers.SeriesAnnouncementWorker
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

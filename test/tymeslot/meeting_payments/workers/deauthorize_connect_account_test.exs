@@ -3,6 +3,7 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccountTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.StripeConnectTestHelpers, only: [expect_deauthorize: 2]

@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePowerJourneyTest do
   @moduletag :calendar
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :mox_global
 
   import Mox
   import Tymeslot.Factory

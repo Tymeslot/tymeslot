@@ -27,6 +27,7 @@ defmodule TymeslotWeb.ParameterFilteringTest do
   import ExUnit.CaptureLog
 
   @moduletag :security
+  @moduletag sync: :logger
 
   @secret "s3cr3t-value-that-must-not-be-logged"
 

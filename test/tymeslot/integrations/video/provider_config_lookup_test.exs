@@ -1,9 +1,9 @@
 defmodule Tymeslot.Integrations.Video.ProviderConfigLookupTest do
-  # async: false: one case switches a provider off in application config.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :integrations
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.Providers.GoogleMeetProvider
@@ -48,15 +48,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigLookupTest do
   # connected to it keep their rooms working until they are disconnected.
   describe "a provider switched off in config" do
     setup do
-      prior = Application.fetch_env(:tymeslot, :video_providers)
-      Application.put_env(:tymeslot, :video_providers, %{zoom: %{enabled: false}})
-
-      on_exit(fn ->
-        case prior do
-          {:ok, value} -> Application.put_env(:tymeslot, :video_providers, value)
-          :error -> Application.delete_env(:tymeslot, :video_providers)
-        end
-      end)
+      with_scoped_config(:tymeslot, :video_providers, %{zoom: %{enabled: false}})
     end
 
     test "is refused where something new starts" do

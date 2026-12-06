@@ -16,6 +16,7 @@ defmodule Tymeslot.ThemeCustomizations.ConcurrentSavesRaceTest do
 
   @moduletag :themes
   @moduletag :integration
+  @moduletag sync: [:telemetry, :app_env, :file_system, :sandbox]
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.Test.RaceConductor, only: [race: 1, unboxed: 1]

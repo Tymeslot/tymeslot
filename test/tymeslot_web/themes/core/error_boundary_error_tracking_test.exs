@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Themes.Core.ErrorBoundaryErrorTrackingTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :themes
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

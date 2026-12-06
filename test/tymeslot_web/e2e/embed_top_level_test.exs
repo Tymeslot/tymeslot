@@ -17,6 +17,7 @@ defmodule TymeslotWeb.E2E.EmbedTopLevelTest do
 
   @moduletag :e2e
   @moduletag :themes
+  @moduletag sync: :browser
 
   test "the embed URL opened in its own tab connects its LiveView", %{conn: conn} do
     user = create_onboarded_user()

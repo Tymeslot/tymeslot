@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.BookingPageVisibilityTest do
   setup :setup_dashboard_user_with_theme
 
   setup %{profile: profile} do
-    profile = profile |> Changeset.change(username: "joern") |> Repo.update!()
+    profile = profile |> Changeset.change(username: "joern-16") |> Repo.update!()
     page = insert(:booking_page, profile: profile, slug: "einfachiso")
     %{profile: profile, page: page}
   end
@@ -25,12 +25,12 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.BookingPageVisibilityTest do
     test "rows put the username first and tick what lists the type", %{page: page} do
       type = %{id: 1, is_private: true}
 
-      assert PageVisibility.rows("joern", [page], %{1 => MapSet.new([page.id])}, type) == [
-               %{id: "profile", address: "joern", checked: false},
-               %{id: to_string(page.id), address: "joern/einfachiso", checked: true}
+      assert PageVisibility.rows("joern-16", [page], %{1 => MapSet.new([page.id])}, type) == [
+               %{id: "profile", address: "joern-16", checked: false},
+               %{id: to_string(page.id), address: "joern-16/einfachiso", checked: true}
              ]
 
-      assert PageVisibility.rows("joern", [page], %{}, nil) == []
+      assert PageVisibility.rows("joern-16", [page], %{}, nil) == []
     end
 
     test "rows are none without a username, since every address is under it", %{page: page} do
@@ -60,7 +60,12 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.BookingPageVisibilityTest do
 
     view |> element("button", "Done") |> render_click()
     # The card's badge is the type's one address, under the page listing it.
-    assert has_element?(view, "[data-testid='meeting-type-link']", "/joern/einfachiso/iso-audit")
+    assert has_element?(
+             view,
+             "[data-testid='meeting-type-link']",
+             "/joern-16/einfachiso/iso-audit"
+           )
+
     # Its tooltip only names the visible path, so it is no tab stop of its own.
     refute has_element?(view, "[data-testid='meeting-type-link'][tabindex]")
     refute render(view) =~ "Unlisted"
@@ -75,7 +80,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.BookingPageVisibilityTest do
 
     assert has_element?(
              view,
-             "#copy-booking-link-#{type.id}[data-copy-text$='/joern/einfachiso/iso-audit']"
+             "#copy-booking-link-#{type.id}[data-copy-text$='/joern-16/einfachiso/iso-audit']"
            )
   end
 

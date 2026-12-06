@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.RateLimitTest do
   because rate-limit state lives in a shared ETS table.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :live
   @moduletag :security
@@ -19,11 +19,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.RateLimitTest do
   alias TymeslotWeb.Dashboard.CalendarSettingsComponent
 
   setup :setup_dashboard_user
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   describe "discover_calendars rate limit" do
     test "shows error when calendar discovery rate limit is exceeded", %{conn: conn, user: user} do

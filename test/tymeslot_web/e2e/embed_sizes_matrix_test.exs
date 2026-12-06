@@ -32,6 +32,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
 
   @moduletag :e2e
   @moduletag :scheduling
+  @moduletag sync: :browser
 
   @widths [320, 480, 640, 860, 1280]
   @height 800
@@ -294,20 +295,15 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
     end
   end
 
+  # Inject a stand-in for the SaaS branding banner via the theme-extensions
+  # bridge (Core can't load the SaaS branding CSS). The banner sits in the
+  # theme grid's footer row; without the `:has(.branding-footer)` rule the
+  # content area's 10vh centering padding pushes it past 100vh.
+  @tag app_config: [
+         tymeslot: [theme_extensions: [{TymeslotWeb.Test.BrandingFooterStub, :banner}]]
+       ]
   test "branding banner stays within the viewport when the page content fits",
        %{conn: conn} do
-    # Inject a stand-in for the SaaS branding banner via the theme-extensions
-    # bridge (Core can't load the SaaS branding CSS). The banner sits in the
-    # theme grid's footer row; without the `:has(.branding-footer)` rule the
-    # content area's 10vh centering padding pushes it past 100vh.
-    previous = Application.get_env(:tymeslot, :theme_extensions, [])
-
-    Application.put_env(:tymeslot, :theme_extensions, [
-      {TymeslotWeb.Test.BrandingFooterStub, :banner}
-    ])
-
-    on_exit(fn -> Application.put_env(:tymeslot, :theme_extensions, previous) end)
-
     {profile, slug} = create_user_with_meeting_type()
 
     # A viewport tall enough that the schedule comfortably fits, so the banner

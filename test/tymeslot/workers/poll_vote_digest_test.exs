@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.PollVoteDigestTest do
 
   @moduletag :workers
   @moduletag :emails
+  @moduletag sync: [:mailbox, :app_env]
 
   import Swoosh.TestAssertions
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
@@ -49,11 +50,15 @@ defmodule Tymeslot.Workers.PollVoteDigestTest do
       ada = insert(:poll_participant, poll: ctx.poll)
       grace = insert(:poll_participant, poll: ctx.poll)
 
+      before = DateTime.utc_now()
       {:ok, _ada_vote} = Voting.cast_votes(ctx.poll, ada.token, %{ctx.slot.id => :yes})
       {:ok, _grace_vote} = Voting.cast_votes(ctx.poll, grace.token, %{ctx.slot.id => :no})
+      after_votes = DateTime.utc_now()
 
+      # A quarter hour after the votes, however long casting them took.
       assert [job] = digest_jobs(ctx.poll.id)
-      assert_in_delta DateTime.diff(job.scheduled_at, DateTime.utc_now()), 15 * 60, 5
+      assert DateTime.diff(job.scheduled_at, before, :millisecond) >= 15 * 60 * 1000
+      assert DateTime.diff(job.scheduled_at, after_votes, :millisecond) <= 15 * 60 * 1000
     end
 
     test "a host whose account is about to be deleted is sent no update", ctx do
@@ -96,7 +101,7 @@ defmodule Tymeslot.Workers.PollVoteDigestTest do
                  "poll_id" => ctx.poll.id
                })
 
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert ctx.user.email in recipients(email)
       assert email.text_body =~ "Responses from: Since"
       refute email.text_body =~ "Before"
@@ -136,7 +141,7 @@ defmodule Tymeslot.Workers.PollVoteDigestTest do
                  "variant" => "all_voted"
                })
 
-      assert_receive {:email, _nudge}, 1000
+      assert_receive {:email, _nudge}
 
       assert :ok =
                perform_job(EmailWorker, %{
@@ -158,7 +163,7 @@ defmodule Tymeslot.Workers.PollVoteDigestTest do
 
       freeze_clock(DateTime.add(now, 500, :millisecond))
       assert :ok = perform_digest(ctx.poll)
-      assert_receive {:email, first}, 1000
+      assert_receive {:email, first}
       assert first.text_body =~ "Responses from: Early"
 
       # Stamped before that update read the poll and committed after it. The
@@ -170,7 +175,7 @@ defmodule Tymeslot.Workers.PollVoteDigestTest do
 
       freeze_clock(DateTime.add(now, 16 * 60, :second))
       assert :ok = perform_digest(ctx.poll)
-      assert_receive {:email, second}, 1000
+      assert_receive {:email, second}
       assert second.text_body =~ "At Cutoff"
       assert second.text_body =~ "In Flight"
       assert second.text_body =~ "Same Second"
@@ -189,14 +194,14 @@ defmodule Tymeslot.Workers.PollVoteDigestTest do
 
       freeze_clock(now)
       assert :ok = perform_digest(ctx.poll)
-      assert_receive {:email, first}, 1000
+      assert_receive {:email, first}
       assert first.text_body =~ "Responses from: Early"
       refute first.text_body =~ "Late"
       assert [_next] = digest_jobs(ctx.poll.id)
 
       freeze_clock(DateTime.add(now, 16 * 60, :second))
       assert :ok = perform_digest(ctx.poll)
-      assert_receive {:email, second}, 1000
+      assert_receive {:email, second}
       assert second.text_body =~ "Responses from: Late"
     end
 
@@ -215,7 +220,7 @@ defmodule Tymeslot.Workers.PollVoteDigestTest do
 
       freeze_clock(now)
       assert :ok = EmailWorker.perform(job)
-      assert_receive {:email, _first}, 1000
+      assert_receive {:email, _first}
 
       # The node stopped after the send and before the update was marked, and
       # someone voted before the job was rescued.
@@ -233,7 +238,7 @@ defmodule Tymeslot.Workers.PollVoteDigestTest do
 
       freeze_clock(DateTime.add(now, 26 * 60, :second))
       assert :ok = perform_digest(ctx.poll)
-      assert_receive {:email, next}, 1000
+      assert_receive {:email, next}
       assert next.text_body =~ "Responses from: Meanwhile"
     end
 
@@ -251,7 +256,7 @@ defmodule Tymeslot.Workers.PollVoteDigestTest do
                  nil
                )
 
-      assert_receive {:email, _nudge}, 1000
+      assert_receive {:email, _nudge}
       assert DateTime.compare(Repo.reload(ctx.poll).vote_digest_sent_at, later) == :eq
     end
 
@@ -288,7 +293,7 @@ defmodule Tymeslot.Workers.PollVoteDigestTest do
 
       freeze_clock(DateTime.add(now, 16 * 60, :second))
       assert :ok = perform_digest(ctx.poll)
-      assert_receive {:email, email}, 1000
+      assert_receive {:email, email}
       assert email.text_body =~ "Responses from: After"
       refute email.text_body =~ "Before"
     end

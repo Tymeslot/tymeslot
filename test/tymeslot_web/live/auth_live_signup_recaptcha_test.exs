@@ -6,7 +6,6 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
   alias Tymeslot.Infrastructure.Security.Recaptcha
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.SuiteConfig
 
   @moduletag :recaptcha_signup_test
@@ -14,12 +13,12 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
   @moduletag skip: SuiteConfig.unless_included(:backup_tests)
   @moduletag :auth
   @moduletag :security
+  @moduletag sync: [:system_env, :app_env]
 
   setup do
-    RateLimiter.clear_all()
-
     # Save original config and env vars
     old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
+    old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
     old_site_key = System.get_env("RECAPTCHA_SITE_KEY")
     old_secret_key = System.get_env("RECAPTCHA_SECRET_KEY")
 
@@ -30,6 +29,7 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
 
     on_exit(fn ->
       Application.put_env(:tymeslot, :recaptcha, old_cfg)
+      Application.put_env(:tymeslot, :captcha, old_captcha_cfg)
       Application.put_env(:tymeslot, :enforce_legal_agreements, old_legal)
 
       if old_site_key,
@@ -46,8 +46,9 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
 
   # Helper to enable reCAPTCHA for tests
   defp enable_recaptcha do
+    Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
+
     Application.put_env(:tymeslot, :recaptcha,
-      signup_enabled: true,
       signup_min_score: 0.3,
       signup_action: "signup_form",
       expected_hostnames: []
@@ -73,14 +74,14 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
     |> render_submit()
 
     # Should stay on signup (not proceed)
-    assert render(view) =~ "Security verification failed"
+    assert render(view) =~ "Security verification unavailable"
     # Should not create user
     assert Repo.aggregate(UserSchema, :count, :id) == 0
   end
 
   test "signup proceeds when reCAPTCHA is disabled", %{conn: conn} do
     # Disable reCAPTCHA for this test
-    Application.put_env(:tymeslot, :recaptcha, signup_enabled: false)
+    Application.put_env(:tymeslot, :captcha, signup_enabled: false)
 
     {:ok, view, _html} = live(conn, ~p"/auth/signup")
 
@@ -101,8 +102,9 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
 
   test "signup proceeds when reCAPTCHA is enabled but keys are missing", %{conn: conn} do
     # Enable reCAPTCHA but don't set keys (should fail-open)
+    Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
+
     Application.put_env(:tymeslot, :recaptcha,
-      signup_enabled: true,
       signup_min_score: 0.3,
       signup_action: "signup_form",
       expected_hostnames: []
@@ -262,8 +264,9 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
   describe "Edge cases - Token and data handling" do
     test "token at exactly 5KB boundary passes size check" do
       # Enable reCAPTCHA
+      Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
+
       Application.put_env(:tymeslot, :recaptcha,
-        signup_enabled: true,
         signup_min_score: 0.3,
         signup_action: "signup_form",
         expected_hostnames: []
@@ -285,8 +288,9 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
     end
 
     test "empty token is properly rejected with clear error" do
+      Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
+
       Application.put_env(:tymeslot, :recaptcha,
-        signup_enabled: true,
         signup_min_score: 0.3,
         signup_action: "signup_form",
         expected_hostnames: []
@@ -302,8 +306,9 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
     end
 
     test "signup with nil token is rejected safely" do
+      Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
+
       Application.put_env(:tymeslot, :recaptcha,
-        signup_enabled: true,
         signup_min_score: 0.3,
         signup_action: "signup_form",
         expected_hostnames: []

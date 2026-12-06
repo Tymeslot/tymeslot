@@ -3,6 +3,7 @@ defmodule TymeslotWeb.E2E.CreateEventTypeTest do
 
   @moduletag :e2e
   @moduletag :meeting_types
+  @moduletag sync: :browser
 
   test "user can create a meeting type from the dashboard", %{conn: conn} do
     {conn, _user} = log_in_via_browser(conn)

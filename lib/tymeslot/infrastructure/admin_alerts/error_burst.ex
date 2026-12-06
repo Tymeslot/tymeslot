@@ -38,6 +38,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurst do
   admin alert schedule: a mail outage loses nothing.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.AdminAlerts.Digest
   alias Tymeslot.Infrastructure.AdminAlerts.DigestEntryQueries
@@ -146,7 +147,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurst do
 
   defp setting(key, default) do
     :tymeslot
-    |> Application.get_env(:error_alert_burst, [])
+    |> AppEnv.get_env(:error_alert_burst, [])
     |> Keyword.get(key, default)
   end
 end

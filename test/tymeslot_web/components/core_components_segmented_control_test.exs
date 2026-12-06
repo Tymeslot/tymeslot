@@ -138,4 +138,12 @@ defmodule TymeslotWeb.Components.CoreComponentsSegmentedControlTest do
     assert class =~ "flex-nowrap"
     assert attr_of(doc, "#range", "phx-hook") == ["ScrollStrip"]
   end
+
+  test "every option of the default size is a 44px target on a touch screen" do
+    doc = render_control("30d")
+
+    classes = attr_of(doc, "#range button", "class")
+    assert length(classes) == 3
+    assert Enum.all?(classes, &(&1 =~ "pointer-coarse:min-h-11"))
+  end
 end

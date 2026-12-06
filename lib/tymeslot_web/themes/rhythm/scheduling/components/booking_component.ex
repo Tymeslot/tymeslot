@@ -171,6 +171,8 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.BookingComponent do
               class="booking-submit-price"
             />
 
+            <BookingForm.bot_check />
+
             <div class="slide-actions horizontal">
               <button
                 type="button"

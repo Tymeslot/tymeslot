@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.Dashboard.PollsTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :polls

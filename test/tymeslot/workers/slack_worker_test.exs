@@ -1,5 +1,5 @@
 defmodule Tymeslot.Workers.SlackWorkerTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :slack
@@ -19,7 +19,7 @@ defmodule Tymeslot.Workers.SlackWorkerTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       slack_notifications_allowed: true,
       http_client_module: Tymeslot.HTTPClientMock,
