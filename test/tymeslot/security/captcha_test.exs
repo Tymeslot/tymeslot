@@ -12,7 +12,7 @@ defmodule Tymeslot.Security.CaptchaTest do
 
   @moduletag :security
   @moduletag :unit
-  @moduletag sync: [:app_env, :system_env]
+  @moduletag sync: [:app_env, :system_env, :logger]
 
   setup :set_mox_from_context
   setup :verify_on_exit!
@@ -69,17 +69,33 @@ defmodule Tymeslot.Security.CaptchaTest do
       assert {:error, :captcha_failed} = Captcha.verify(:booking, params, %{})
     end
 
-    test "the widget's insecure-context marker is :captcha_insecure_context, logged as a warning" do
-      LogCapture.attach()
+    # An instance on a secure address meets the marker only where the page
+    # around the form is not secure, typically an embed in a plain-HTTP
+    # website: nothing for the operator to fix, so it is not a warning.
+    test "the widget's insecure-context marker is :captcha_insecure_context, logged as info" do
+      # The suite logs from :warning up; this test reads an :info event.
+      LogCapture.attach(logger_level: :info)
       params = %{"altcha" => "ALTCHA_INSECURE_CONTEXT"}
 
       assert {:error, :captcha_insecure_context} =
                Captcha.verify(:booking, params, %{ip_address: "203.0.113.9"})
 
       event = LogCapture.await_log("Security event")
-      assert event.level == :warning
+      assert event.level == :info
       assert event.meta[:event_type] == "captcha_insecure_context"
       assert event.meta[:reason] == :insecure_context
+    end
+
+    test "the marker on an instance served over plain HTTP is a warning: it is misconfigured" do
+      serve_from("http://bookings.example.test")
+      LogCapture.attach()
+
+      assert {:error, :captcha_insecure_context} =
+               Captcha.verify(:booking, %{"altcha" => "ALTCHA_INSECURE_CONTEXT"}, %{})
+
+      event = LogCapture.await_log("Security event")
+      assert event.level == :warning
+      assert event.meta[:event_type] == "captcha_insecure_context"
     end
 
     test "a tampered payload is :captcha_failed" do
@@ -308,5 +324,15 @@ defmodule Tymeslot.Security.CaptchaTest do
       assert Captcha.active?(:booking)
       assert capture_log(fn -> Captcha.warn_if_legacy_toggle_keeps_protection_off() end) == ""
     end
+  end
+
+  # `Endpoint.url/0` reads the URL the endpoint warmed up into
+  # `:persistent_term`: swapping it changes the public address every caller
+  # sees until the test exits.
+  defp serve_from(url) do
+    key = {Phoenix.Endpoint, TymeslotWeb.Endpoint}
+    original = :persistent_term.get(key)
+    :persistent_term.put(key, %{original | url: url, struct_url: URI.parse(url)})
+    on_exit(fn -> :persistent_term.put(key, original) end)
   end
 end

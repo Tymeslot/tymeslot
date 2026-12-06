@@ -29,6 +29,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
@@ -453,6 +454,32 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       assert html =~ "Security verification needs a secure (HTTPS) connection"
       refute html =~ "Please try again"
       refute_push_event(view, "captcha:reset", %{})
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+    end
+
+    # Inside a website served over plain HTTP the frame is not a secure
+    # context, however the booking page is served: the booker is pointed at
+    # the booking page itself, where the check can run.
+    test "an embed on a plain-HTTP website points the booker at the booking page", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type
+    } do
+      profile
+      |> Changeset.change(allowed_embed_domains: ["embedder.test"])
+      |> Repo.update!()
+
+      view =
+        conn
+        |> put_req_header("referer", "http://embedder.test/book")
+        |> navigate_to_booking_form(profile, event_type, embed: "1")
+
+      assert :sys.get_state(view.pid).socket.assigns[:embedded] == true
+
+      html = submit_booking(view, "altcha-embed@example.com", "ALTCHA_INSECURE_CONTEXT")
+
+      assert html =~ "the website it is part of does not use a secure (HTTPS) connection"
+      assert html =~ "/#{profile.username}"
       assert Repo.aggregate(MeetingSchema, :count, :id) == 0
     end
 

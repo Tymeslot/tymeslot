@@ -9,6 +9,11 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SecuritySection do
   Renders the security settings section.
   """
   attr :allowed_domains, :list, required: true
+
+  attr :requires_https, :boolean,
+    default: false,
+    doc: "whether the booking form's bot check can only run on a page served over HTTPS"
+
   attr :myself, :any, required: true
 
   @spec security_section(map()) :: Phoenix.LiveView.Rendered.t()
@@ -86,6 +91,12 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SecuritySection do
                       www_domain:
                         ~s(<code class="bg-blue-100 px-2 py-0.5 rounded">www.example.com</code>)
                     )
+                  )}
+                </li>
+                <li :if={@requires_https} data-testid="embed-https-required">
+                  {dgettext(
+                    "dashboard_embed",
+                    "Embed only on websites that use HTTPS: on a page served over plain http://, the booking form's bot check cannot run, so bookings cannot be sent from it"
                   )}
                 </li>
                 <li>

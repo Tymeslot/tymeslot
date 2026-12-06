@@ -62,6 +62,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
   alias Tymeslot.Security.SubmitTiming
+  alias Tymeslot.Utils.UrlBuilder
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Live.Scheduling.PreviewMode
   alias TymeslotWeb.Live.Shared.Flash
@@ -77,8 +78,9 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   Runs every gate that applies once the form itself has validated.
 
   `sanitized_params` supplies the validated attendee address for the
-  per-recipient limit; `raw_params` carries the reCAPTCHA token, which is not
-  part of the booking form spec and so does not survive sanitisation.
+  per-recipient limit; `raw_params` carries the bot check's token or payload,
+  which is not part of the booking form spec and so does not survive
+  sanitisation.
   """
   @spec run(socket(), map(), map()) :: result()
   def run(socket, sanitized_params, raw_params) do
@@ -325,6 +327,28 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
     |> Flash.put_flash(
       :error,
       dgettext("booking", "Security verification failed. Please try again.")
+    )
+  end
+
+  # Embedded in a website served over plain HTTP, the frame is not a secure
+  # context however the booking page itself is served, so the booker is sent
+  # to the booking page, where the check can run.
+  defp captcha_error(%{assigns: %{embedded: true}} = socket, :captcha_insecure_context) do
+    username =
+      case socket.assigns[:organizer_profile] do
+        %{username: username} -> username
+        _none -> nil
+      end
+
+    socket
+    |> release_submission()
+    |> Flash.put_flash(
+      :error,
+      dgettext(
+        "booking",
+        "This booking form cannot run its security check here, because the website it is part of does not use a secure (HTTPS) connection. You can book on the booking page itself: %{url}",
+        url: UrlBuilder.booking_url(username)
+      )
     )
   end
 

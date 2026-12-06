@@ -989,3 +989,8 @@ msgstr "Tento měsíc nejsou volné termíny"
 #, elixir-autogen, elixir-format
 msgid "No times available this week"
 msgstr "Tento týden nejsou volné termíny"
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
+#, elixir-autogen, elixir-format
+msgid "This booking form cannot run its security check here, because the website it is part of does not use a secure (HTTPS) connection. You can book on the booking page itself: %{url}"
+msgstr "Tento rezervační formulář zde nemůže provést bezpečnostní ověření, protože web, jehož je součástí, nepoužívá zabezpečené připojení (HTTPS). Rezervovat si můžete přímo na rezervační stránce: %{url}"
