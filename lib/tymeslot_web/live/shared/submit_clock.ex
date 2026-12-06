@@ -3,7 +3,9 @@ defmodule TymeslotWeb.Live.Shared.SubmitClock do
   Times a LiveView's public form for `Tymeslot.Security.SubmitTiming`: `start/1`
   where the form appears, `check/2` (or `shown_at/1`, for a check the domain
   runs) in its submit handler. The reading stays in the socket's assigns and
-  never reaches the browser.
+  never reaches the browser. Whether a mount is a rejoin does come from the
+  browser (below), so a client speaking the LiveView protocol can claim one
+  and go untimed: the check stops scripts that submit at once, nothing more.
 
   A LiveView that rejoins after a dropped connection mounts afresh, and so
   does any form it shows: a visitor who sends the form they filled in before
@@ -35,13 +37,17 @@ defmodule TymeslotWeb.Live.Shared.SubmitClock do
   defp rejoin?(_connect_params), do: false
 
   @doc """
-  Starts the clock: the form has just appeared. Showing the form again starts
-  it again. Takes no reading on the static render, whose process ends with the
-  response, nor in a rejoined LiveView.
+  Starts the clock: the form has just appeared. Takes no reading on the static
+  render, whose process ends with the response, nor in a rejoined LiveView.
+
+  Showing the form again keeps the first reading. A form shown again usually
+  comes back filled in (after a slot lost to a clash, Back on a paged journey,
+  another day picked), and a visitor who only has to press the button again
+  would otherwise be refused for pressing it quickly.
   """
   @spec start(socket()) :: socket()
   def start(socket) do
-    if connected?(socket) and socket.assigns[@rejoined] != true,
+    if connected?(socket) and socket.assigns[@rejoined] != true and is_nil(shown_at(socket)),
       do: assign(socket, @reading, SubmitTiming.start()),
       else: socket
   end

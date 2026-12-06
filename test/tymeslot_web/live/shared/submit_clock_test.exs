@@ -7,7 +7,10 @@ defmodule TymeslotWeb.Live.Shared.SubmitClockTest do
   @moduletag :security
   @moduletag :unit
 
+  import Tymeslot.Test.ClockHelpers
+
   alias Phoenix.LiveView.Socket
+  alias Tymeslot.Clock
   alias TymeslotWeb.Live.Shared.SubmitClock
 
   defp mounted(connect_params, transport_pid \\ self()) do
@@ -34,5 +37,19 @@ defmodule TymeslotWeb.Live.Shared.SubmitClockTest do
   test "the static render takes no reading" do
     socket = %{} |> mounted(nil) |> SubmitClock.start()
     assert SubmitClock.shown_at(socket) == nil
+  end
+
+  # A form shown again usually comes back filled in, so a quick press of the
+  # button must not count as an instant submit.
+  test "showing the form again keeps the first reading" do
+    freeze_clock(~U[2026-12-06 10:00:00Z])
+    socket = %{"_mounts" => 0} |> mounted() |> SubmitClock.start()
+    first = SubmitClock.shown_at(socket)
+
+    freeze_clock(DateTime.add(Clock.utc_now(), 30, :second))
+    socket = SubmitClock.start(socket)
+
+    assert SubmitClock.shown_at(socket) == first
+    assert SubmitClock.check(socket, :booking) == :ok
   end
 end
