@@ -180,4 +180,31 @@ describe('Flash over a focused field', () => {
     expect(hook.el.classList.contains('flash-yield')).toBe(false);
     hook = null;
   });
+
+  it('is not dismissed while it steps aside, and gets its full time once back', () => {
+    hook = mountOverField();
+    under.focus();
+
+    vi.advanceTimersByTime(10000);
+    expect(hook.liveSocket.execJS).not.toHaveBeenCalled();
+
+    elsewhere.focus();
+    vi.advanceTimersByTime(5999);
+    expect(hook.liveSocket.execJS).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    expect(hook.liveSocket.execJS).toHaveBeenCalledTimes(1);
+  });
+
+  it('steps aside when a scroll brings the focused field under it', () => {
+    hook = mountOverField();
+    place(under, { top: 100, height: 40 });
+    under.focus();
+    expect(hook.el.classList.contains('flash-yield')).toBe(false);
+
+    place(under, { top: 700, height: 40 });
+    document.dispatchEvent(new Event('scroll'));
+
+    expect(hook.el.classList.contains('flash-yield')).toBe(true);
+  });
 });
