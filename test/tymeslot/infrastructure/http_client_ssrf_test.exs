@@ -1,3 +1,54 @@
+# The resolvers come first: an async test module can start running before
+# the rest of its file is compiled, so a module defined below it may not
+# exist yet when a test reaches for it.
+defmodule HttpClientOkResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts), do: :ok
+end
+
+defmodule HttpClientPrivateResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts),
+    do: {:error, "URL resolves to a private or local network address"}
+end
+
+defmodule HttpClientUnresolvedResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts), do: {:error, {:unresolved, :nxdomain}}
+end
+
+defmodule HttpClientInternalResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts), do: :ok
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def resolve_internal(_url, _opts), do: {:ok, [{172, 18, 0, 5}]}
+end
+
+defmodule HttpClientPublicInternalResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts), do: :ok
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def resolve_internal(_url, _opts),
+    do: {:error, "Plain http to an internal name must resolve to a private network address"}
+end
+
 defmodule Tymeslot.Infrastructure.HTTPClientSsrfTest do
   @moduledoc """
   Tests the request-time SSRF guard wired into `HTTPClient` via the
@@ -160,52 +211,4 @@ defmodule Tymeslot.Infrastructure.HTTPClientSsrfTest do
     # Confirm that exactly one outbound request was made (no redirect followed).
     assert :counters.get(request_count, 1) == 1
   end
-end
-
-defmodule HttpClientOkResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts), do: :ok
-end
-
-defmodule HttpClientPrivateResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts),
-    do: {:error, "URL resolves to a private or local network address"}
-end
-
-defmodule HttpClientUnresolvedResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts), do: {:error, {:unresolved, :nxdomain}}
-end
-
-defmodule HttpClientInternalResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts), do: :ok
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def resolve_internal(_url, _opts), do: {:ok, [{172, 18, 0, 5}]}
-end
-
-defmodule HttpClientPublicInternalResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts), do: :ok
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def resolve_internal(_url, _opts),
-    do: {:error, "Plain http to an internal name must resolve to a private network address"}
 end
