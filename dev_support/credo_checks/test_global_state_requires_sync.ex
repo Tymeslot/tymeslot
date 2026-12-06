@@ -408,11 +408,15 @@ defmodule CredoChecks.TestGlobalStateRequiresSync do
 
   @ddl ~r/\b(?:(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:TABLE|TRIGGER|INDEX|FUNCTION|CONSTRAINT)|RENAME\s+TO)\b/i
 
+  # The SQL reaches `query`/`query!` as a literal, a sigil, or through a
+  # variable or module attribute bound to one elsewhere in the module.
   defp schema_change_call(body) do
+    bound = sql_bindings(body)
+
     {_ast, found} =
       Macro.prewalk(body, nil, fn
         {{:., _dot, [_module, fun]}, _meta, args} = node, nil when fun in [:query, :query!] ->
-          {node, Enum.find_value(args, &ddl_statement/1)}
+          {node, Enum.find_value(args, &ddl_statement(resolve(&1, bound)))}
 
         node, acc ->
           {node, acc}
@@ -420,6 +424,35 @@ defmodule CredoChecks.TestGlobalStateRequiresSync do
 
     found
   end
+
+  # Variables (`sql = "..."`) and module attributes (`@sql "..."`) bound to a
+  # literal, by name. Names are not scoped per test: a name bound to DDL in
+  # one test flags a query passing that name in any test of the module.
+  defp sql_bindings(body) do
+    {_ast, bound} =
+      Macro.prewalk(body, %{}, fn
+        {:=, _meta, [{name, _var_meta, context}, value]} = node, acc
+        when is_atom(name) and is_atom(context) ->
+          {node, Map.put(acc, {:var, name}, value)}
+
+        {:@, _meta, [{name, _attr_meta, [value]}]} = node, acc when is_atom(name) ->
+          {node, Map.put(acc, {:attr, name}, value)}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    bound
+  end
+
+  defp resolve({:@, _meta, [{name, _attr_meta, context}]}, bound)
+       when is_atom(name) and is_atom(context),
+       do: Map.get(bound, {:attr, name})
+
+  defp resolve({name, _meta, context}, bound) when is_atom(name) and is_atom(context),
+    do: Map.get(bound, {:var, name})
+
+  defp resolve(arg, _bound), do: arg
 
   defp ddl_statement(sql) when is_binary(sql) do
     case Regex.run(@ddl, sql) do
@@ -430,6 +463,9 @@ defmodule CredoChecks.TestGlobalStateRequiresSync do
 
   defp ddl_statement({:<<>>, _meta, parts}),
     do: parts |> Enum.filter(&is_binary/1) |> Enum.join() |> ddl_statement()
+
+  defp ddl_statement({sigil, _meta, [string, _modifiers]}) when sigil in [:sigil_s, :sigil_S],
+    do: ddl_statement(string)
 
   defp ddl_statement(_arg), do: nil
 

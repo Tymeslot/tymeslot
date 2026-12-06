@@ -230,9 +230,75 @@ defmodule CredoChecks.TestGlobalStateRequiresSyncTest do
       |> run_check(TestGlobalStateRequiresSync)
       |> assert_issue(fn issue -> assert issue.message =~ "DROP TABLE" end)
     end
+
+    test "flags DDL in a sigil while async: true" do
+      ~S"""
+      defmodule Tymeslot.Bookings.SigilTriggerTest do
+        use Tymeslot.DataCase, async: true
+
+        test "refuses the insert" do
+          Repo.query!(~s[CREATE TRIGGER refuse BEFORE INSERT ON meetings EXECUTE FUNCTION f()])
+        end
+      end
+      """
+      |> to_source_file("test/tymeslot/bookings/sigil_trigger_test.exs")
+      |> run_check(TestGlobalStateRequiresSync)
+      |> assert_issue(fn issue -> assert issue.message =~ "CREATE TRIGGER" end)
+    end
+
+    test "flags DDL bound to a variable before the query while async: true" do
+      """
+      defmodule Tymeslot.Bookings.BoundTriggerTest do
+        use Tymeslot.DataCase, async: true
+
+        test "refuses the insert" do
+          sql = "CREATE TRIGGER refuse BEFORE INSERT ON meetings EXECUTE FUNCTION f()"
+          Repo.query!(sql)
+        end
+      end
+      """
+      |> to_source_file("test/tymeslot/bookings/bound_trigger_test.exs")
+      |> run_check(TestGlobalStateRequiresSync)
+      |> assert_issue(fn issue -> assert issue.message =~ "CREATE TRIGGER" end)
+    end
+
+    test "flags DDL held in a module attribute while async: true" do
+      """
+      defmodule Tymeslot.Bookings.AttributeTriggerTest do
+        use Tymeslot.DataCase, async: true
+
+        @trigger "CREATE TRIGGER refuse BEFORE INSERT ON meetings EXECUTE FUNCTION f()"
+
+        test "refuses the insert" do
+          Repo.query!(@trigger)
+        end
+      end
+      """
+      |> to_source_file("test/tymeslot/bookings/attribute_trigger_test.exs")
+      |> run_check(TestGlobalStateRequiresSync)
+      |> assert_issue(fn issue -> assert issue.message =~ "CREATE TRIGGER" end)
+    end
   end
 
   describe "accepted cases" do
+    test "accepts DDL text bound to a variable no query uses, while async: true" do
+      """
+      defmodule Tymeslot.Security.BoundInjectionTest do
+        use Tymeslot.DataCase, async: true
+
+        test "strips an injection attempt" do
+          attack = "'; DROP TABLE users; --"
+          assert sanitize(attack) == ""
+          sql = "SELECT 1"
+          Repo.query!(sql)
+        end
+      end
+      """
+      |> to_source_file("test/tymeslot/security/bound_injection_test.exs")
+      |> run_check(TestGlobalStateRequiresSync)
+      |> refute_issues()
+    end
+
     test "accepts DDL through Repo.query! when async: false" do
       """
       defmodule Tymeslot.Bookings.RefusedJobTest do
