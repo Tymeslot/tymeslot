@@ -1,7 +1,8 @@
 defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
   # Mox expectations live in the shared HTTP mock; keep the same shape the
-  # other provider tests use.
-  use ExUnit.Case, async: false
+  # other provider tests use. verify_on_exit! keeps this module's own
+  # expectations its own, so it runs concurrently.
+  use ExUnit.Case, async: true
   @moduletag :integrations
 
   import Mox
