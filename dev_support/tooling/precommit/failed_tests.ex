@@ -104,7 +104,9 @@ defmodule Tymeslot.Precommit.FailedTests do
   @doc """
   Reruns `failures` alone and returns the summary's lines about them along with
   the rerun's output (empty when it did not run). `capture` runs a mix command
-  as `Tymeslot.Precommit.Runner.capture/3` does; `switch` is the value of
+  as `Tymeslot.Precommit.Runner.capture/3` does; `command` and `tag_filters`
+  (`--include migrations` and the like) are the step's own, so the rerun
+  selects the suites the step did; `switch` is the value of
   `#{@rerun_switch}`, read by the caller; `timeout` replaces the
   #{@rerun_timeout_minutes}-minute bound, in milliseconds.
   """
@@ -138,7 +140,7 @@ defmodule Tymeslot.Precommit.FailedTests do
 
     capture = fn ->
       Keyword.fetch!(opts, :capture).(
-        [Keyword.fetch!(opts, :command), "--failed"],
+        [Keyword.fetch!(opts, :command) | Keyword.get(opts, :tag_filters, [])] ++ ["--failed"],
         Keyword.fetch!(opts, :env),
         [
           {@manifest_env, manifest},

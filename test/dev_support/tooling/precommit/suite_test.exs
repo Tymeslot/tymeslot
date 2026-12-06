@@ -223,11 +223,31 @@ defmodule Tymeslot.Precommit.SuiteTest do
     end
   end
 
+  describe "run/4" do
+    # `mix test --failed` alone would skip a failed test in a suite the step
+    # had to include, such as `migrations`.
+    test "keeps the step's tag selection for the rerun" do
+      outcome =
+        Suite.run(
+          ["test", "--include", "migrations", "--exclude", "e2e", "--warnings-as-errors"],
+          :test,
+          nil,
+          capture: fn _args, _env, _extra_env -> {"", 0} end,
+          cpu_sample: fn -> %{} end,
+          failures_manifest: "unused",
+          durations_dir: "unused"
+        )
+
+      assert outcome.tag_filters == ["--include", "migrations", "--exclude", "e2e"]
+    end
+  end
+
   describe "diagnose/2" do
     @tag :tmp_dir
     test "turns an error raised by the rerun into a line of the summary", %{tmp_dir: tmp} do
       outcome = %{
         command: "test",
+        tag_filters: [],
         env: :test,
         output: "",
         code: 2,
