@@ -9,6 +9,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
 
   @moduletag :calendar
   @moduletag :meetings
+  @moduletag sync: :telemetry
 
   import Mox
 

@@ -5,6 +5,7 @@ defmodule Tymeslot.Media.UploadsTest do
   @moduletag :security
   @moduletag :unit
   @moduletag :tmp_dir
+  @moduletag sync: [:app_env, :file_system]
 
   import ExUnit.CaptureLog
   import Tymeslot.AdminAlertsCaptureHelpers

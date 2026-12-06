@@ -3,6 +3,7 @@ defmodule Tymeslot.MailerTest do
   # the duration of these tests.
   use ExUnit.Case, async: false
   @moduletag :mailer
+  @moduletag sync: :app_env
 
   import Swoosh.Email
 

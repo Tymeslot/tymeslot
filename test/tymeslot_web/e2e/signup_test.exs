@@ -9,6 +9,7 @@ defmodule TymeslotWeb.E2E.SignupTest do
 
   @moduletag :e2e
   @moduletag :auth
+  @moduletag sync: :browser
 
   test "user can sign up, verify email, and reach dashboard", %{conn: conn} do
     email = "e2e-signup-#{System.unique_integer([:positive])}@example.com"

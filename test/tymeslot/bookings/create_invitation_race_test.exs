@@ -18,6 +18,7 @@ defmodule Tymeslot.Bookings.CreateInvitationRaceTest do
 
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :sandbox
 
   import Ecto.Query, only: [from: 2]
   import Mox

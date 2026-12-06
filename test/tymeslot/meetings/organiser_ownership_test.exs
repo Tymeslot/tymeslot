@@ -15,7 +15,7 @@ defmodule Tymeslot.Meetings.OrganiserOwnershipTest do
   not that meeting's organiser either.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :meetings

@@ -11,6 +11,7 @@ defmodule Tymeslot.Migrations.AddEmailVerificationToMeetingsTest do
   @moduletag :bookings
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.Meetings.GuestQueries

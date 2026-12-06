@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionBreakerResetTest do
   @moduletag :integrations
   @moduletag :calendar
   @moduletag :capture_log
+  @moduletag sync: :mox_global
 
   import Mox
   import Tymeslot.Factory

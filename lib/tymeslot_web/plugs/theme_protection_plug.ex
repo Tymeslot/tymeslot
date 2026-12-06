@@ -7,6 +7,7 @@ defmodule TymeslotWeb.Plugs.ThemeProtectionPlug do
   """
   @behaviour Plug
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
   require Logger
@@ -16,7 +17,7 @@ defmodule TymeslotWeb.Plugs.ThemeProtectionPlug do
 
   @impl Plug
   def call(conn, _opts) do
-    plugs = Application.get_env(:tymeslot, :extra_theme_protection_plugs, [])
+    plugs = AppEnv.get_env(:tymeslot, :extra_theme_protection_plugs, [])
 
     Enum.reduce_while(plugs, conn, fn plug_info, acc_conn ->
       {plug_mod, plug_opts} = normalize_plug(plug_info)

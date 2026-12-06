@@ -18,6 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryCompositionTest do
 
   @moduletag :integrations
   @moduletag :integration
+  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Discovery
 

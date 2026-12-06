@@ -21,7 +21,7 @@ defmodule TymeslotWeb.Plugs.StripeWebhookPlugTest do
   what matters here is the response when the limiter reports `:rate_limited`.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :plugs
   @moduletag :payments
@@ -70,7 +70,7 @@ defmodule TymeslotWeb.Plugs.StripeWebhookPlugTest do
     test "the Connect endpoint answers 429 and halts before verifying anything", %{conn: conn} do
       # The secret is configured and the payload's signature is invalid, so
       # reaching signature verification would answer 400 rather than 429.
-      with_config(:tymeslot, stripe_connect_webhook_secret: "whsec_test_connect")
+      with_scoped_config(:tymeslot, stripe_connect_webhook_secret: "whsec_test_connect")
 
       payload = ~s({"type":"account.updated","id":"evt_connect_rate_limited"})
 
@@ -110,7 +110,7 @@ defmodule TymeslotWeb.Plugs.StripeWebhookPlugTest do
          %{conn: conn} do
       secret = "whsec_e2e_valid"
 
-      with_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         stripe_webhook_secret: secret
       )
 
@@ -132,7 +132,7 @@ defmodule TymeslotWeb.Plugs.StripeWebhookPlugTest do
          %{conn: conn} do
       secret = "whsec_e2e_invalid"
 
-      with_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         stripe_webhook_secret: secret
       )
 

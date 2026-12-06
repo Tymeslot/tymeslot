@@ -7,8 +7,10 @@ config :tymeslot, environment: :test, video_room_backoff_base_ms: 0
 # message; a real one-second tick firing alongside makes counts flaky.
 config :tymeslot, :verification_resend_tick_ms, :timer.hours(1)
 
-# Lets a test freeze the clock a mounted LiveView reads (see Tymeslot.Clock).
-config :tymeslot, :clock_follows_callers, true
+# Scopes app env overrides, rate-limit buckets and the frozen clock to the
+# test that owns a process, so tests touching them can run concurrently (see
+# Tymeslot.ProcessScope).
+config :tymeslot, :process_scoped_test_state, true
 
 # A booking page refreshes on the first seat update in a quiet period and
 # coalesces the rest of the window into one trailing refresh. The window is
@@ -360,6 +362,10 @@ config :tymeslot, :calendar_providers, %{
 # Bot protection is off in tests unless a test turns it on
 # Tests that exercise a provider set it themselves.
 config :tymeslot, :captcha, signup_enabled: false, booking_enabled: false, provider: "none"
+
+# The time-to-submit check is off in tests, which submit forms the moment they
+# render; tests of the check turn it on themselves.
+config :tymeslot, Tymeslot.Security.SubmitTiming, min_ms: 0
 
 # Payment system configuration for tests
 config :tymeslot, :subscription_manager, Tymeslot.Payments.SubscriptionManagerMock

@@ -5,8 +5,7 @@ defmodule Tymeslot.Workers.ExpiredVideoRoomCleanupWorkerTest do
   on the organiser's server.
   """
 
-  # Not async: the tests change application config the worker reads.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
@@ -41,7 +40,7 @@ defmodule Tymeslot.Workers.ExpiredVideoRoomCleanupWorkerTest do
   end
 
   setup do
-    with_config(:tymeslot, :video_room_retention_days, 7)
+    with_scoped_config(:tymeslot, :video_room_retention_days, 7)
     %{user: create_user_with_profile().user}
   end
 
@@ -67,7 +66,7 @@ defmodule Tymeslot.Workers.ExpiredVideoRoomCleanupWorkerTest do
   end
 
   test "honours a configured retention period", %{user: user} do
-    with_config(:tymeslot, :video_room_retention_days, 3)
+    with_scoped_config(:tymeslot, :video_room_retention_days, 3)
     due = insert_ended(user, 4, "nextcloud_talk", "due00002")
 
     assert :ok = perform_job(ExpiredVideoRoomCleanupWorker, %{})

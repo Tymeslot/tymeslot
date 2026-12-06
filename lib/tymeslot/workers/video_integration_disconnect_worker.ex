@@ -33,6 +33,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
     max_attempts: 5,
     priority: 2
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.CalendarGrid
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -214,7 +215,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
 
   defp drain_page_limit,
     do:
-      Application.get_env(
+      AppEnv.get_env(
         :tymeslot,
         :video_disconnect_drain_page_limit,
         @default_drain_page_limit

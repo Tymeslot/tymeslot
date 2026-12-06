@@ -18,6 +18,7 @@ defmodule TymeslotWeb.ReadOnlyCalDAVCalendarJourneyTest do
   @moduletag :bookings
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: [:mox_global, :app_env]
 
   import Mox
   import Tymeslot.BookingTestHelpers
@@ -25,11 +26,9 @@ defmodule TymeslotWeb.ReadOnlyCalDAVCalendarJourneyTest do
   import Tymeslot.TestHelpers.Eventually
 
   alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Infrastructure.ProviderBreakers
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :set_mox_global
@@ -46,9 +45,7 @@ defmodule TymeslotWeb.ReadOnlyCalDAVCalendarJourneyTest do
     on_exit(fn -> Application.put_env(:tymeslot, :calendar_module, previous) end)
 
     TestMocks.setup_email_mocks()
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
-    ProviderBreakers.reset_all_hosts()
 
     recaptcha = Application.get_env(:tymeslot, :captcha, [])
     Application.put_env(:tymeslot, :captcha, Keyword.put(recaptcha, :booking_enabled, false))

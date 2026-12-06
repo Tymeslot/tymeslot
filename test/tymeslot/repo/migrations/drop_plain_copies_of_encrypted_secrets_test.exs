@@ -16,6 +16,7 @@ defmodule Tymeslot.Repo.Migrations.DropPlainCopiesOfEncryptedSecretsTest do
   @moduletag :database
   @moduletag :security
   @moduletag :migrations
+  @moduletag sync: [:migrations, :logger]
 
   alias Ecto.UUID
   alias Tymeslot.FreeBusy

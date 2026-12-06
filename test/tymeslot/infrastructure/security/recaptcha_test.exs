@@ -2,6 +2,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: [:logger, :system_env, :app_env, :global_state]
 
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Infrastructure.Security.Recaptcha

@@ -14,6 +14,8 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugs do
   and the plug is inert.
   """
 
+  alias Tymeslot.AppEnv
+
   require Logger
 
   @spec init(Keyword.t()) :: Keyword.t()
@@ -61,7 +63,7 @@ defmodule TymeslotWeb.Plugs.AdditionalDashboardPlugs do
   @spec configured_plugs() :: list()
   defp configured_plugs do
     :tymeslot
-    |> Application.get_env(:dashboard_additional_plugs, [])
+    |> AppEnv.get_env(:dashboard_additional_plugs, [])
     |> normalise()
     |> Enum.map(&validate!/1)
   end

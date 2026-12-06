@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Live.Scheduling.NextMonthLandingTest do
   crosses into next month on any date and at any time of day.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :availability
@@ -22,7 +22,6 @@ defmodule TymeslotWeb.Live.Scheduling.NextMonthLandingTest do
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
   alias Tymeslot.Availability.AvailabilityScheduleSchema
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
@@ -33,7 +32,6 @@ defmodule TymeslotWeb.Live.Scheduling.NextMonthLandingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     Tymeslot.CalendarMock

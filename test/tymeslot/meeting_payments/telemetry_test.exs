@@ -3,6 +3,7 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
 
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :telemetry
 
   alias Tymeslot.MeetingPayments.Telemetry, as: PaymentsTelemetry
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted

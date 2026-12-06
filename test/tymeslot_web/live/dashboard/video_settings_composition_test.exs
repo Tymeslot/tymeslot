@@ -29,7 +29,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsCompositionTest do
       "the code does what it obviously does". Credo-flavour test.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :integrations
@@ -49,11 +49,6 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsCompositionTest do
   alias Tymeslot.Security.RateLimiter
 
   setup :verify_on_exit!
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   setup :setup_dashboard_user
 

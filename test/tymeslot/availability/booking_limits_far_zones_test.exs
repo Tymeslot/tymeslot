@@ -14,7 +14,7 @@ defmodule Tymeslot.Availability.BookingLimitsFarZonesTest do
   the booking window.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :bookings
@@ -31,7 +31,6 @@ defmodule Tymeslot.Availability.BookingLimitsFarZonesTest do
   setup do
     TestMocks.setup_all_mocks()
     TestMocks.stub_no_calendar_events()
-    AvailabilityCache.clear_all()
     freeze_clock(~U[2027-01-20 12:00:00Z])
     :ok
   end
@@ -106,7 +105,7 @@ defmodule Tymeslot.Availability.BookingLimitsFarZonesTest do
       status: :confirmed
     )
 
-    AvailabilityCache.clear_all()
+    AvailabilityCache.invalidate_for_user(host.user.id)
   end
 
   defp available_day?(host, date, booker) do

@@ -28,7 +28,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
   `Tymeslot.RescheduleTestSetup`.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :bookings
@@ -40,6 +40,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
   import Ecto.Query, only: [where: 2]
   import Mox
   import Tymeslot.BookingTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -109,12 +110,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
       meeting: meeting,
       original_start: original_start
     } do
-      original_service = Application.get_env(:tymeslot, :email_service_module)
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-
-      on_exit(fn ->
-        Application.put_env(:tymeslot, :email_service_module, original_service)
-      end)
+      with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
       view =
         navigate_to_booking_form(conn, profile, meeting_type, reschedule_meeting_uid: meeting.uid)

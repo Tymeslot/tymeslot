@@ -15,6 +15,8 @@ defmodule Tymeslot.Integrations.Shared.OAuthConfig do
   refresh against it.
   """
 
+  alias Tymeslot.AppEnv
+
   @callback fetch_client_id() :: {:ok, String.t()} | {:error, String.t()}
   @callback fetch_client_secret() :: {:ok, String.t()} | {:error, String.t()}
   @callback token_url() :: String.t()
@@ -48,7 +50,7 @@ defmodule Tymeslot.Integrations.Shared.OAuthConfig do
   """
   @spec get(provider(), key()) :: String.t() | nil
   def get(provider, key) when is_map_key(@providers, provider) and is_map_key(@keys, key) do
-    configured = Application.get_env(:tymeslot, @providers[provider].config)[key]
+    configured = AppEnv.get_env(:tymeslot, @providers[provider].config)[key]
 
     Enum.find([configured, System.get_env(env_var(provider, key))], &present?/1)
   end

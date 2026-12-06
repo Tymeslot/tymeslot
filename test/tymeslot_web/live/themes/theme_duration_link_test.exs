@@ -12,7 +12,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeDurationLinkTest do
   the moments a visitor would take.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   import Mox
   import Phoenix.LiveViewTest
@@ -23,10 +23,8 @@ defmodule TymeslotWeb.Live.Themes.ThemeDurationLinkTest do
   @moduletag :bookings
   @moduletag :integration
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
@@ -35,8 +33,6 @@ defmodule TymeslotWeb.Live.Themes.ThemeDurationLinkTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_email_mocks()
     TestMocks.setup_subscription_mocks()
 

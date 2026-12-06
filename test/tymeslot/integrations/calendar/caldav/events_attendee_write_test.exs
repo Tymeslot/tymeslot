@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsAttendeeWriteTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest

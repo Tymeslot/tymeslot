@@ -23,6 +23,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
   @moduletag :workers
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   alias Ecto.Changeset
   alias Plug.Conn

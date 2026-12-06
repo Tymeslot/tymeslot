@@ -121,11 +121,18 @@
     @apply cursor-pointer pr-10 bg-none transition-all;
   }
 
-  /* A field never asks its grid or flex track for more than the track
-     offers: on a touch screen it holds the native select, which WebKit
-     otherwise sizes to its longest option (see `.select-native` below). */
-  .select-field {
+  /* Where it holds the native select (a touch screen, or forced native), a
+     field never asks its grid or flex track for more than the track offers:
+     WebKit otherwise sizes the select to its longest option (see
+     `.select-native` below). The custom trigger keeps its content width. */
+  .select-field[data-select-force-native] {
     min-width: 0;
+  }
+
+  @media (pointer: coarse) {
+    .select-field {
+      min-width: 0;
+    }
   }
 
   .select-trigger {

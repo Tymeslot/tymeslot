@@ -5,7 +5,7 @@ defmodule Tymeslot.Availability.SetWeeklyHoursTest do
   once or not at all.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
 
@@ -145,7 +145,6 @@ defmodule Tymeslot.Availability.SetWeeklyHoursTest do
   test "keeps the cached calendar events and clears the cached ranges", %{
     profile: profile
   } do
-    AvailabilityCache.clear_all()
     events_key = AvailabilityCache.booking_window_events_key(profile.user_id)
 
     range_key =

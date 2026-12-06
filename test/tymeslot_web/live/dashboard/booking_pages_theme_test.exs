@@ -15,7 +15,7 @@ defmodule TymeslotWeb.Dashboard.BookingPagesThemeTest do
   setup :setup_dashboard_user_with_theme
 
   setup %{profile: profile} do
-    profile = profile |> Changeset.change(username: "joern") |> Repo.update!()
+    profile = profile |> Changeset.change(username: "joern-10") |> Repo.update!()
     page = insert(:booking_page, profile: profile, slug: "einfachiso", booking_theme: "1")
     %{profile: profile, page: page}
   end
@@ -102,7 +102,7 @@ defmodule TymeslotWeb.Dashboard.BookingPagesThemeTest do
   test "the colour editor on a page's tab edits the page's colours", ctx do
     {:ok, view, _html} = live(ctx.conn, ~p"/dashboard/pages/customize/1?#{[page: ctx.page.id]}")
 
-    assert render(view) =~ "/joern/einfachiso"
+    assert render(view) =~ "/joern-10/einfachiso"
 
     view
     |> element(

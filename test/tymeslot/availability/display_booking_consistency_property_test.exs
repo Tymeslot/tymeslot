@@ -33,7 +33,7 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyPropertyTest do
   defensively in `build_event/4` but is not the focus of this property.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use ExUnitProperties
 
   @moduletag :availability

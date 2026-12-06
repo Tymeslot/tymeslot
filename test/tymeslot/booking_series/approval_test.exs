@@ -15,6 +15,7 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
   @moduletag :bookings
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox

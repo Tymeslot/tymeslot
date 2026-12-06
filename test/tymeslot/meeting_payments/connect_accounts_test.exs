@@ -7,6 +7,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsTest do
   @moduletag :database
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.StripeConnectTestHelpers

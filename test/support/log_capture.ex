@@ -53,16 +53,25 @@ defmodule Tymeslot.Test.LogCapture do
   that attaches also receives whatever concurrently running async tests log.
   Two consequences, both of which are the caller's responsibility:
 
-  - A module that lowers the primary Logger level (`:logger_level`) or asserts
-    on the *absence* of a log (`refute_receive {:captured_log, _}`) must be
-    `async: false`; neither is safe to run alongside other tests.
+  - A module that lowers the primary Logger level (`:logger_level`) must be
+    `async: false`, and so must one asserting on the *absence* of a log
+    (`refute_receive {:captured_log, _}`) unless it captures with
+    `scope: :test`, below.
   - A module that only asserts on the presence of its own event may stay async,
     but must match tightly enough not to trip over a foreign event. Match on a
     distinctive metadata key, or pull events until the expected one arrives.
+
+  `scope: :test` narrows the forwarding to events logged by processes working
+  for the attaching test (`Tymeslot.ProcessScope`): the test process, the
+  LiveViews it mounts and the tasks they start. An async module can then
+  assert on the absence of a log, or take the first matching event as its
+  own. An event logged by a process outside the test's caller chain (a named
+  GenServer, a live Oban queue) is not forwarded under it.
   """
 
   alias ExUnit.Assertions
   alias ExUnit.Callbacks
+  alias Tymeslot.ProcessScope
 
   # Set by :logger itself on every event, never by the code under test.
   @logger_injected_keys [
@@ -86,6 +95,7 @@ defmodule Tymeslot.Test.LogCapture do
   @type opt ::
           {:level, :logger.level() | :all | :none}
           | {:logger_level, Logger.level()}
+          | {:scope, :node | :test}
 
   @doc """
   Adds the suite-wide capture handler and creates the table `attach/1` registers
@@ -108,6 +118,8 @@ defmodule Tymeslot.Test.LogCapture do
   - `:logger_level` - lower the *primary* Logger level for the duration, and
     restore it afterwards. Needed for events emitted below the level
     `config/test.exs` pins. Global: only for `async: false` modules.
+  - `:scope` - `:node` (the default) forwards events from every process;
+    `:test` only those logged by processes working for the calling test.
   """
   @spec attach([opt()]) :: :ok
   def attach(opts \\ []) do
@@ -195,7 +207,11 @@ defmodule Tymeslot.Test.LogCapture do
   @doc false
   @spec log(:logger.log_event(), :logger.handler_config()) :: :ok
   def log(%{level: level} = event, _config) do
-    for {_ref, pid, min_level} <- :ets.tab2list(__MODULE__), forwards?(level, min_level) do
+    # Runs in the logging process, so `ProcessScope.current/0` names the test
+    # that process works for.
+    for {_ref, pid, min_level, scope} <- :ets.tab2list(__MODULE__),
+        forwards?(level, min_level),
+        scope == :node or scope == ProcessScope.current() do
       send(pid, {:captured_log, event})
     end
 
@@ -223,7 +239,13 @@ defmodule Tymeslot.Test.LogCapture do
 
     if logger_level, do: Logger.configure(level: logger_level)
 
-    true = :ets.insert_new(__MODULE__, {ref, self(), Keyword.get(opts, :level, :all)})
+    scope =
+      case Keyword.get(opts, :scope, :node) do
+        :node -> :node
+        :test -> ProcessScope.current()
+      end
+
+    true = :ets.insert_new(__MODULE__, {ref, self(), Keyword.get(opts, :level, :all), scope})
 
     fn ->
       :ets.delete(__MODULE__, ref)

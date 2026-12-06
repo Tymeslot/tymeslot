@@ -55,7 +55,11 @@ defmodule TymeslotWeb.Hooks.EmbedAuthHookTest do
       user = insert(:user)
 
       profile =
-        insert(:profile, user: user, username: "sarah", allowed_embed_domains: ["example.com"])
+        insert(:profile,
+          user: user,
+          username: "hook-sarah",
+          allowed_embed_domains: ["example.com"]
+        )
 
       socket = build_socket(%{}, connected: true)
       token = Token.sign(profile.username, "https://example.com")
@@ -74,7 +78,11 @@ defmodule TymeslotWeb.Hooks.EmbedAuthHookTest do
       user = insert(:user)
 
       profile =
-        insert(:profile, user: user, username: "sarah", allowed_embed_domains: ["example.com"])
+        insert(:profile,
+          user: user,
+          username: "hook-sarah",
+          allowed_embed_domains: ["example.com"]
+        )
 
       socket = build_socket(%{}, connected: true)
       token = Token.sign(profile.username, "https://evil.com")

@@ -37,6 +37,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupBookingsSec
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupRules
@@ -261,7 +262,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupBookingsSec
   # Bracket access works for both a keyword list and a map. Core leaves the
   # config unset; the managed overlay registers one.
   defp placeholder_component do
-    case Application.get_env(:tymeslot, :feature_placeholder_components) do
+    case AppEnv.get_env(:tymeslot, :feature_placeholder_components) do
       nil -> nil
       placeholders -> placeholders[:group_bookings]
     end

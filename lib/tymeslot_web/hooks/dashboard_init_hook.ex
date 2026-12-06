@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Hooks.DashboardInitHook do
 
   import Phoenix.LiveView
   import Phoenix.Component
+  alias Tymeslot.AppEnv
   alias Tymeslot.CalendarGrid
   alias Tymeslot.Dashboard.DashboardContext
   alias Tymeslot.Dashboard.ExtensionSchema
@@ -69,24 +70,24 @@ defmodule TymeslotWeb.Hooks.DashboardInitHook do
       |> assign(
         :sidebar_extensions,
         :tymeslot
-        |> Application.get_env(:dashboard_sidebar_extensions, [])
+        |> AppEnv.get_env(:dashboard_sidebar_extensions, [])
         |> ExtensionSchema.filter_valid()
       )
       |> assign(
         :feature_placeholder_components,
-        Application.get_env(:tymeslot, :feature_placeholder_components, %{})
+        AppEnv.get_env(:tymeslot, :feature_placeholder_components, %{})
       )
       |> assign(
         :dashboard_action_components,
-        Application.get_env(:tymeslot, :dashboard_action_components, %{})
+        AppEnv.get_env(:tymeslot, :dashboard_action_components, %{})
       )
       |> assign(
         :dashboard_notice_components,
-        Application.get_env(:tymeslot, :dashboard_notice_components, [])
+        AppEnv.get_env(:tymeslot, :dashboard_notice_components, [])
       )
       |> assign(
         :dashboard_feature_gates,
-        Application.get_env(:tymeslot, :dashboard_feature_gates, %{})
+        AppEnv.get_env(:tymeslot, :dashboard_feature_gates, %{})
       )
 
     {:cont, socket}

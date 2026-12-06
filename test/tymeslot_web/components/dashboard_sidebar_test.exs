@@ -1,11 +1,10 @@
 defmodule TymeslotWeb.Components.DashboardSidebarTest do
-  # async: false: :dashboard_extension_gettext is read wherever the sidebar renders, which is
-  # every dashboard LiveView test.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :utils
 
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers
   alias Floki
   alias TymeslotWeb.Components.DashboardSidebar
 
@@ -452,8 +451,6 @@ defmodule TymeslotWeb.Components.DashboardSidebarTest do
   # its own catalogue, so these tests pin the Core default to stay deterministic
   # in both the standalone and umbrella test runs.
   defp pin_extension_gettext(backend_and_domain) do
-    original = Application.fetch_env!(:tymeslot, :dashboard_extension_gettext)
-    Application.put_env(:tymeslot, :dashboard_extension_gettext, backend_and_domain)
-    on_exit(fn -> Application.put_env(:tymeslot, :dashboard_extension_gettext, original) end)
+    with_scoped_config(:tymeslot, :dashboard_extension_gettext, backend_and_domain)
   end
 end

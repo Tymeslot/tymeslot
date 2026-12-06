@@ -1,10 +1,11 @@
 defmodule Tymeslot.PaymentsTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :utils
   @moduletag :payments
 
   import Ecto.Query, only: [from: 2]
   import Mox, only: [verify_on_exit!: 1]
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Factory
   alias Tymeslot.Payments
@@ -267,17 +268,6 @@ defmodule Tymeslot.PaymentsTest do
   end
 
   defp set_subscription_manager(manager) do
-    original = Application.get_env(:tymeslot, :subscription_manager)
-    Application.put_env(:tymeslot, :subscription_manager, manager)
-
-    on_exit(fn ->
-      if is_nil(original) do
-        Application.delete_env(:tymeslot, :subscription_manager)
-      else
-        Application.put_env(:tymeslot, :subscription_manager, original)
-      end
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, :subscription_manager, manager)
   end
 end

@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderEventTimeParseTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: :logger
 
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider

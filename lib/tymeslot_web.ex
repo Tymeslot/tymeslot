@@ -17,6 +17,9 @@ defmodule TymeslotWeb do
   those modules here.
   """
 
+  # Browser tests only: see `TymeslotWeb.Hooks.TestScopeHook`.
+  @test_scope_hook Application.compile_env(:tymeslot, :process_scoped_test_state, false)
+
   # favicon.ico sits at the root rather than being linked from <head>. Chrome
   # downloads a linked .ico on every page load even alongside an SVG icon it
   # prefers, and even when the link carries `type`; served from the well-known
@@ -184,10 +187,15 @@ defmodule TymeslotWeb do
       use Phoenix.LiveView,
         layout: {TymeslotWeb.Layouts, :app}
 
+      unquote(test_scope_hook())
       on_mount TymeslotWeb.Hooks.LoggerMetadataHook
 
       unquote(html_helpers())
     end
+  end
+
+  defp test_scope_hook do
+    if @test_scope_hook, do: quote(do: on_mount(TymeslotWeb.Hooks.TestScopeHook))
   end
 
   @spec live_component() :: Macro.t()

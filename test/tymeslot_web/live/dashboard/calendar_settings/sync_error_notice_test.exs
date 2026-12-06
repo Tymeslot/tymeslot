@@ -10,14 +10,13 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
   """
 
   # The failure threshold and the HTTP client are application config.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :live
   @moduletag :calendar
   @moduletag :integrations
 
-  import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
@@ -35,14 +34,13 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
 
   @exchange_url "https://mail.example.com/EWS/Exchange.asmx"
 
-  setup :set_req_test_to_shared
   setup :setup_dashboard_user
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
     # One failed cycle is enough to make the connection unhealthy here.
-    with_config(:tymeslot, :sync_failure_unhealthy_threshold, 1)
+    with_scoped_config(:tymeslot, :sync_failure_unhealthy_threshold, 1)
     :ok
   end
 

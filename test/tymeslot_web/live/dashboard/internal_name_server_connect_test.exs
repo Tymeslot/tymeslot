@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.InternalNameServerConnectTest do
   @moduletag :calendar
   @moduletag :video
   @moduletag :live
+  @moduletag sync: [:mox_global, :app_env]
 
   import Mox
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
@@ -24,7 +25,6 @@ defmodule TymeslotWeb.Dashboard.InternalNameServerConnectTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
 
   @calendar_server "http://nextcloud/remote.php/dav"
   @talk_server "http://nextcloud"
@@ -54,7 +54,6 @@ defmodule TymeslotWeb.Dashboard.InternalNameServerConnectTest do
   setup do
     with_config(:tymeslot, :allow_private_ips_for_calendar, false)
     with_config(:tymeslot, :allow_private_ips_for_video, nil)
-    RateLimiter.clear_all()
     :ok
   end
 

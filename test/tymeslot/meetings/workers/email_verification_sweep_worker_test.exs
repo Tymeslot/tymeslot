@@ -14,6 +14,7 @@ defmodule Tymeslot.Meetings.Workers.EmailVerificationSweepWorkerTest do
 
   @moduletag :bookings
   @moduletag :meetings
+  @moduletag sync: :meck
 
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.MeetingSchema

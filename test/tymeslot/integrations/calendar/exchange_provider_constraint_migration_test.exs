@@ -22,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.ExchangeProviderConstraintMigrationTest
   @moduletag :database
   @moduletag :calendar
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

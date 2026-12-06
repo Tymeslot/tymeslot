@@ -25,6 +25,7 @@ defmodule Tymeslot.Auth.AdminRoles do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings.LockoutPolicy
   alias Tymeslot.Auth.{AdminUserQueries, UserQueries, UserSchema}
   alias Tymeslot.Repo
@@ -195,7 +196,7 @@ defmodule Tymeslot.Auth.AdminRoles do
   """
   @spec admin_ui_enabled?() :: boolean()
   def admin_ui_enabled? do
-    Application.get_env(:tymeslot, :enable_admin_ui, true)
+    AppEnv.get_env(:tymeslot, :enable_admin_ui, true)
   end
 
   defp ensure_admin_ui_enabled do

@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeLocaleSwitchBookingTest do
   slot, filled the form, submitted, and nothing happened at all.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :bookings
   @moduletag :i18n

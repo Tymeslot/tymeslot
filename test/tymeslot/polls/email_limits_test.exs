@@ -4,9 +4,7 @@ defmodule Tymeslot.Polls.EmailLimitsTest do
   is sent, and the voting-link requests one poll takes.
   """
 
-  # async: false: these tests fill shared rate-limit buckets, which another
-  # module's setup would otherwise clear mid-test.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :polls
@@ -348,7 +346,6 @@ defmodule Tymeslot.Polls.EmailLimitsTest do
                {:error, :recipient_rate_limited}
 
       RateLimiter.clear_all()
-
       assert Voting.request_link(poll, %{name: "Ada", email: ada}) == {:ok, :resent}
       assert length(link_jobs()) == 1
     end

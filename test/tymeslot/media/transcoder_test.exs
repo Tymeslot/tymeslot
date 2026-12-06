@@ -4,6 +4,7 @@ defmodule Tymeslot.Media.TranscoderTest do
   use ExUnit.Case, async: false
 
   @moduletag :workers
+  @moduletag sync: [:system_env, :file_system]
 
   alias Tymeslot.Media.Transcoder
 

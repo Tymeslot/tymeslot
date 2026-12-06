@@ -1,15 +1,9 @@
 defmodule Tymeslot.Webhooks.InputValidationTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :security
 
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Webhooks.InputValidation
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   describe "validate_webhook_form/2" do
     test "accepts valid webhook params" do

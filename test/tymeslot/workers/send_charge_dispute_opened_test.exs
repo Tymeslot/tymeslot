@@ -4,6 +4,7 @@ defmodule Tymeslot.Workers.SendChargeDisputeOpenedTest do
 
   @moduletag :emails
   @moduletag :payments
+  @moduletag sync: [:mailbox, :app_env]
 
   alias Ecto.UUID
   alias Tymeslot.Workers.SendChargeDisputeOpened

@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
 
   alias Phoenix.LiveView.JS
   alias Tymeslot.Analytics
+  alias Tymeslot.AppEnv
   alias Tymeslot.Scheduling.LinkAccessPolicy
 
   # Calendars, video and payments now share a single "Integrations" nav item.
@@ -353,7 +354,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
   # English text unchanged.
   defp extension_label(label) do
     {backend, domain} =
-      Application.get_env(
+      AppEnv.get_env(
         :tymeslot,
         :dashboard_extension_gettext,
         {TymeslotWeb.Gettext, "dashboard_common"}

@@ -43,6 +43,7 @@ defmodule Tymeslot.Precommit.Suite do
 
   @type outcome :: %{
           command: String.t(),
+          tag_filters: [String.t()],
           env: atom(),
           output: String.t(),
           code: non_neg_integer(),
@@ -70,6 +71,7 @@ defmodule Tymeslot.Precommit.Suite do
 
     %{
       command: command,
+      tag_filters: tag_filters(args),
       env: env,
       output: output,
       code: code,
@@ -93,6 +95,7 @@ defmodule Tymeslot.Precommit.Suite do
         FailedTests.rerun(failures,
           capture: Keyword.fetch!(opts, :capture),
           command: outcome.command,
+          tag_filters: outcome.tag_filters,
           env: outcome.env,
           manifest: Keyword.fetch!(opts, :failures_manifest),
           partition_base: System.get_env("MIX_TEST_PARTITION", ""),
@@ -110,6 +113,17 @@ defmodule Tymeslot.Precommit.Suite do
   end
 
   def diagnose(outcome, _opts), do: {outcome.notes, ""}
+
+  # The step's tag selection (`--include migrations` and the like), which the
+  # rerun needs too: `--failed` alone leaves a failed test in an excluded
+  # suite unrun.
+  @tag_flags ~w(--include --exclude --only)
+
+  defp tag_filters([flag, value | rest]) when flag in @tag_flags,
+    do: [flag, value | tag_filters(rest)]
+
+  defp tag_filters([_arg | rest]), do: tag_filters(rest)
+  defp tag_filters([]), do: []
 
   defp capture(args, env, nil, opts) do
     {output, code} = Keyword.fetch!(opts, :capture).(args, env, [])

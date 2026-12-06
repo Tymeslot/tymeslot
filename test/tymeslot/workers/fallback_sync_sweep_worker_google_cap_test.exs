@@ -1,5 +1,5 @@
 defmodule Tymeslot.Workers.FallbackSyncSweepWorkerGoogleCapTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar
@@ -30,7 +30,7 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerGoogleCapTest do
     # fixture, and only backdates `became_unhealthy_at` to stand in for the
     # elapsed days a real outage would take.
     test "an integration auto-paused after a too_many_pages streak is not re-enqueued" do
-      with_config(:tymeslot, :sync_failure_unhealthy_threshold, 2)
+      with_scoped_config(:tymeslot, :sync_failure_unhealthy_threshold, 2)
 
       integration = insert(:calendar_integration, provider: "google", is_active: true)
 

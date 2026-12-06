@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Shared.Auth.FormComponents do
   import TymeslotWeb.Components.CoreComponents.TranslatedLink, only: [link_html: 2]
 
   alias Phoenix.Controller
+  alias Tymeslot.AppEnv
 
   @spec auth_form(map()) :: Phoenix.LiveView.Rendered.t()
   def auth_form(assigns) do
@@ -53,8 +54,8 @@ defmodule TymeslotWeb.Shared.Auth.FormComponents do
       |> assign_new(:style, fn -> :simple end)
       |> assign_new(:checked, fn -> false end)
       |> assign_new(:class, fn -> "" end)
-      |> assign(:terms_url, Application.get_env(:tymeslot, :legal_terms_url))
-      |> assign(:privacy_url, Application.get_env(:tymeslot, :legal_privacy_url))
+      |> assign(:terms_url, AppEnv.get_env(:tymeslot, :legal_terms_url))
+      |> assign(:privacy_url, AppEnv.get_env(:tymeslot, :legal_privacy_url))
 
     ~H"""
     <div class={["flex items-start gap-3", @class]}>

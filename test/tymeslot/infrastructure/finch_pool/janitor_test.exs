@@ -14,6 +14,7 @@ defmodule Tymeslot.Infrastructure.FinchPool.JanitorTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :global_state
 
   alias Finch.Pool
   alias Tymeslot.Infrastructure.FinchPool.Janitor

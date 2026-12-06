@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingInvalidLinkTest do
   mistyped link, or one whose holder was taken off the poll) shows the bare
   link's view with a notice that the link did not work.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :polls
 
   import Phoenix.LiveViewTest

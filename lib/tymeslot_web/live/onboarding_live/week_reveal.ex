@@ -36,6 +36,7 @@ defmodule TymeslotWeb.OnboardingLive.WeekReveal do
 
   alias Phoenix.Component
   alias Phoenix.LiveView
+  alias Tymeslot.AppEnv
   alias Tymeslot.Availability
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
@@ -215,9 +216,9 @@ defmodule TymeslotWeb.OnboardingLive.WeekReveal do
   # How long a refresh waits for the next change before it reads; a test
   # sets it to nothing.
   defp refresh_after_ms,
-    do: Application.get_env(:tymeslot, :onboarding_week_refresh_after_ms, @refresh_after_ms)
+    do: AppEnv.get_env(:tymeslot, :onboarding_week_refresh_after_ms, @refresh_after_ms)
 
   # Configurable so a test can watch the slow state without waiting for it.
   defp slow_after_ms,
-    do: Application.get_env(:tymeslot, :onboarding_week_slow_after_ms, @slow_after_ms)
+    do: AppEnv.get_env(:tymeslot, :onboarding_week_slow_after_ms, @slow_after_ms)
 end

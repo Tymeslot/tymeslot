@@ -11,6 +11,7 @@ defmodule Tymeslot.Polls.ResendInvitationJourneyTest do
 
   @moduletag :integration
   @moduletag :polls
+  @moduletag sync: :mailbox
 
   import Swoosh.TestAssertions
   import Tymeslot.AuthTestHelpers

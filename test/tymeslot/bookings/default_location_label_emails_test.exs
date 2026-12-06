@@ -12,6 +12,7 @@ defmodule Tymeslot.Bookings.DefaultLocationLabelEmailsTest do
   @moduletag :bookings
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

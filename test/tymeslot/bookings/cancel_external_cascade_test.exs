@@ -11,7 +11,7 @@ defmodule Tymeslot.Bookings.CancelExternalCascadeTest do
   cancellations.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
@@ -28,7 +28,7 @@ defmodule Tymeslot.Bookings.CancelExternalCascadeTest do
   alias Tymeslot.Workers.WebhookWorker
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       telegram_notifications_allowed: true,
       telegram_shared_bot: false

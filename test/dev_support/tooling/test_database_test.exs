@@ -12,6 +12,7 @@ defmodule Tymeslot.TestDatabaseTest do
 
   @moduletag :dev_support
   @moduletag :tmp_dir
+  @moduletag sync: [:migrations, :app_env, :file_system, :global_state]
 
   defmodule Repo do
     use Ecto.Repo, otp_app: :tymeslot, adapter: Ecto.Adapters.Postgres

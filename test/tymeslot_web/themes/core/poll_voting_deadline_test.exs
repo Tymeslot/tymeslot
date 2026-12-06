@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingDeadlineTest do
   voting end there and then, without a reload, unless the host has moved the
   deadline later in the meantime.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :polls
 
   import Phoenix.LiveViewTest

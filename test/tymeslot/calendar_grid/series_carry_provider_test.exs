@@ -11,7 +11,7 @@ defmodule Tymeslot.CalendarGrid.SeriesCarryProviderTest do
   inserting the rows it caches, and `Tymeslot.Workers.SeriesVideoWorker` is
   then run as Oban would run it.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
@@ -19,6 +19,7 @@ defmodule Tymeslot.CalendarGrid.SeriesCarryProviderTest do
   @moduletag :integration
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EventVideoRoomQueries
@@ -39,14 +40,7 @@ defmodule Tymeslot.CalendarGrid.SeriesCarryProviderTest do
   @link "https://video.example.com/join/weekly-sync"
 
   defp swap_env(key, module) do
-    previous = Application.get_env(:tymeslot, key)
-    Application.put_env(:tymeslot, key, module)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:tymeslot, key, previous),
-        else: Application.delete_env(:tymeslot, key)
-    end)
+    with_scoped_config(:tymeslot, key, module)
   end
 
   setup do

@@ -10,7 +10,7 @@ defmodule Tymeslot.CalendarGrid.SeriesCarryCalDAVTest do
   there, by inserting the rows it caches; `Tymeslot.Workers.SeriesVideoWorker`
   is then run as Oban would run it.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
@@ -18,6 +18,7 @@ defmodule Tymeslot.CalendarGrid.SeriesCarryCalDAVTest do
   @moduletag :integration
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
@@ -51,14 +52,7 @@ defmodule Tymeslot.CalendarGrid.SeriesCarryCalDAVTest do
                ) <> "\r\n"
 
   setup do
-    previous_module = Application.get_env(:tymeslot, :calendar_module)
-    Application.put_env(:tymeslot, :calendar_module, Operations)
-
-    on_exit(fn ->
-      if previous_module,
-        do: Application.put_env(:tymeslot, :calendar_module, previous_module),
-        else: Application.delete_env(:tymeslot, :calendar_module)
-    end)
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
 
     user = insert(:user)
 

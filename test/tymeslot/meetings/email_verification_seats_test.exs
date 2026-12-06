@@ -6,9 +6,7 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
   start nothing, and void a held slot only once no held seat is left on it.
   """
 
-  # async: false: the room worker's MiroTalk stub and the seat broadcast
-  # subscription are process-global.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Ecto.Query, only: [where: 2]

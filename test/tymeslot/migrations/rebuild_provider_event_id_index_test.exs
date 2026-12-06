@@ -27,6 +27,7 @@ defmodule Tymeslot.Migrations.RebuildProviderEventIdIndexTest do
 
   @moduletag :migrations
   @moduletag :database
+  @moduletag sync: :migrations
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Tymeslot.Repo

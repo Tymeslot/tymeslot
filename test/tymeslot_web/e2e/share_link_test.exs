@@ -17,6 +17,7 @@ defmodule TymeslotWeb.E2E.ShareLinkTest do
 
   @moduletag :e2e
   @moduletag :onboarding
+  @moduletag sync: :browser
 
   import Tymeslot.TestHelpers.Eventually
   import TymeslotWeb.OnboardingTestHelpers, only: [stub_free_calendar: 0]

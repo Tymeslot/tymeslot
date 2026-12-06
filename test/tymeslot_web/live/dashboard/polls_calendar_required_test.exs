@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.PollsCalendarRequiredTest do
   one, the form validates what the host types and the confirmation says when
   a time clashes with the calendar.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

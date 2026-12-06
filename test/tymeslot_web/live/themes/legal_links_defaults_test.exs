@@ -5,18 +5,16 @@ defmodule TymeslotWeb.Live.Themes.LegalLinksDefaultsTest do
   footer at all on its dead render (it does not know the organiser yet, so a
   default could stand in for a link they replaced), then the organiser's own
   once connected.
-
-  Not async: the instance defaults are application-wide configuration.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :profiles
 
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
-  import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
 
   alias Tymeslot.Profiles
@@ -35,7 +33,7 @@ defmodule TymeslotWeb.Live.Themes.LegalLinksDefaultsTest do
     |> stub(:get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)
     |> stub(:get_booking_integration_info, fn _user_id -> {:error, :no_integration} end)
 
-    setup_config(:tymeslot, :booking_privacy_policy_url, @default_privacy)
+    with_scoped_config(:tymeslot, :booking_privacy_policy_url, @default_privacy)
   end
 
   test "falls back to the instance default", %{conn: conn} do

@@ -1,6 +1,7 @@
 defmodule Tymeslot.LocalesTest do
   use Tymeslot.DataCase, async: false
   @moduletag :utils
+  @moduletag sync: :app_env
 
   import Tymeslot.LocaleTestHelpers
 

@@ -1,5 +1,5 @@
 defmodule Tymeslot.Auth.AccountDeletion.OperatorTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
@@ -16,7 +16,7 @@ defmodule Tymeslot.Auth.AccountDeletion.OperatorTest do
   alias Tymeslot.Workers.AccountDeletionWorker
 
   setup do
-    with_config(:tymeslot, enable_admin_ui: true, account_deletion_hook: nil)
+    with_scoped_config(:tymeslot, enable_admin_ui: true, account_deletion_hook: nil)
     :ok
   end
 
@@ -87,7 +87,7 @@ defmodule Tymeslot.Auth.AccountDeletion.OperatorTest do
   end
 
   test "the admin UI switch gates admin actors but not the release shell" do
-    with_config(:tymeslot, :enable_admin_ui, false)
+    with_scoped_config(:tymeslot, :enable_admin_ui, false)
     admin = insert(:user, is_admin: true)
     target = insert(:user)
 

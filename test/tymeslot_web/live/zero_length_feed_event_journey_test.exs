@@ -18,6 +18,7 @@ defmodule TymeslotWeb.ZeroLengthFeedEventJourneyTest do
   @moduletag :bookings
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: [:mox_global, :app_env]
 
   import Mox
   import Tymeslot.AuthTestHelpers
@@ -36,7 +37,6 @@ defmodule TymeslotWeb.ZeroLengthFeedEventJourneyTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.SyncIcsCalendarWorker
 
@@ -52,7 +52,6 @@ defmodule TymeslotWeb.ZeroLengthFeedEventJourneyTest do
     with_config(:tymeslot, :calendar_module, Operations)
 
     TestMocks.setup_email_mocks()
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     recaptcha = Application.get_env(:tymeslot, :captcha, [])

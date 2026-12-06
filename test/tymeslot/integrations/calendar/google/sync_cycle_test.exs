@@ -6,7 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycleTest do
   here.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integrations

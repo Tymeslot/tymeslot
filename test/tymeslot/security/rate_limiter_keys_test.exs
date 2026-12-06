@@ -8,7 +8,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
   checks.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
 
@@ -60,6 +60,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     booking_series_check: {@ip, ["booking_series_check:203.0.113.9"]},
     booking_recipient:
       {@email, ["booking_recipient:ada@example.com:1h", "booking_recipient:ada@example.com:1d"]},
+    booking_host_page: {42, ["booking_host_page:42:1h", "booking_host_page:42:1d"]},
     meeting_cancel: {@ip, ["meeting_cancel:203.0.113.9"]},
     meeting_keep: {@ip, ["meeting_keep:203.0.113.9"]},
     meeting_approval: {@ip, ["meeting_approval:203.0.113.9"]},
@@ -130,8 +131,6 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
   }
 
   setup do
-    RateLimiter.clear_all()
-    on_exit(&RateLimiter.clear_all/0)
     :ok
   end
 

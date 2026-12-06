@@ -3,6 +3,7 @@ defmodule Tymeslot.Analytics.ReconciliationTest do
 
   @moduletag :analytics
   @moduletag :database
+  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import Tymeslot.AdminAlertsCaptureHelpers

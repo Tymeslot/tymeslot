@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Dashboard.FixedDatesRegistrationCloseTest do
   pages' own controls.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :meeting_types

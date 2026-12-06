@@ -16,7 +16,7 @@ defmodule Tymeslot.Availability.OfferRangeTest do
   cut-off in one and not the other.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use ExUnitProperties
 
   @moduletag :availability
@@ -24,6 +24,7 @@ defmodule Tymeslot.Availability.OfferRangeTest do
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.Availability.Offer
@@ -222,16 +223,7 @@ defmodule Tymeslot.Availability.OfferRangeTest do
     end
 
     setup do
-      previous = Application.get_env(:tymeslot, :demo_provider)
-      Application.put_env(:tymeslot, :demo_provider, DemoProvider)
-
-      on_exit(fn ->
-        if previous,
-          do: Application.put_env(:tymeslot, :demo_provider, previous),
-          else: Application.delete_env(:tymeslot, :demo_provider)
-      end)
-
-      :ok
+      with_scoped_config(:tymeslot, :demo_provider, DemoProvider)
     end
 
     test "answers every day from the demo provider, as slots_for_date/3 does" do

@@ -54,6 +54,7 @@ defmodule Tymeslot.Workers.ErrorTrackerMaintenanceWorker do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.ErrorTracking.ErrorTrackingQueries
   alias Tymeslot.Infrastructure.ErrorTracking.ReasonScrubber
 
@@ -91,7 +92,9 @@ defmodule Tymeslot.Workers.ErrorTrackerMaintenanceWorker do
   def perform(_job) do
     # Read at run time rather than compiled in, so `config/runtime.exs` can
     # tune them without a rebuild.
-    resolve_after_days = Application.get_env(:tymeslot, :error_tracking_resolve_after_days, 30)
+    resolve_after_days =
+      AppEnv.get_env(:tymeslot, :error_tracking_resolve_after_days, 30)
+
     cutoff = DateTime.add(DateTime.utc_now(), -resolve_after_days, :day)
 
     resolved = ErrorTrackingQueries.resolve_last_seen_before(cutoff)
@@ -100,8 +103,8 @@ defmodule Tymeslot.Workers.ErrorTrackerMaintenanceWorker do
     trimmed =
       ErrorTrackingQueries.trim_unresolved_occurrences(
         cutoff,
-        Application.get_env(:tymeslot, :error_tracking_occurrences_kept, 50),
-        Application.get_env(:tymeslot, :error_tracking_occurrences_max, 1_000)
+        AppEnv.get_env(:tymeslot, :error_tracking_occurrences_kept, 50),
+        AppEnv.get_env(:tymeslot, :error_tracking_occurrences_max, 1_000)
       )
 
     remasked =

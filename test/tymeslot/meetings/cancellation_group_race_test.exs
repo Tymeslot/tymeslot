@@ -12,6 +12,7 @@ defmodule Tymeslot.Meetings.CancellationGroupRaceTest do
   @moduletag :payments
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :sandbox
 
   import Ecto.Query, only: [from: 2]
   import Mox

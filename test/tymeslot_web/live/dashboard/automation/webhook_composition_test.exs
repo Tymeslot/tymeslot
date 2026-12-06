@@ -24,7 +24,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCompositionTest do
       phx-blur state adds nothing.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :automation
@@ -47,7 +47,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCompositionTest do
     user = create_user_fixture()
     {:ok, user} = OnboardingQueries.mark_onboarding_complete(user)
 
-    ConfigTestHelpers.setup_config(:tymeslot,
+    ConfigTestHelpers.with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       dashboard_additional_hooks: [],
       feature_placeholder_components: %{}

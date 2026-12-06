@@ -14,7 +14,7 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyAllDayTest do
   the event too.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :integration

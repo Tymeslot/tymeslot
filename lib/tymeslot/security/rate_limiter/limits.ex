@@ -31,9 +31,11 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
   - `:log`: `false` where a refusal writes no log line here: the flood caps
     on machine-to-machine endpoints, whose refusals would otherwise write one
     warning per request under a flood; limits whose refusal has never been
-    logged (form keystrokes, public poll voting, settings edits); and the
+    logged (form keystrokes, public poll voting, settings edits); the
     auth limits, whose refusals the auth flows log once as a
-    `rate_limit_violation` security event (`Tymeslot.Auth.RateLimit`).
+    `rate_limit_violation` security event (`Tymeslot.Auth.RateLimit`); and
+    the per-host booking cap, whose refusal the booking guard logs as a
+    `booking_host_cap_reached` security event.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -254,6 +256,23 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               tiers: [{"1h", 5, @hour}, {"1d", 20, @day}],
               operation: "booking",
               action: dgettext_noop("errors", "bookings")
+            ],
+            # The two limits above are keyed on what the submitter controls, so a
+            # script rotating addresses and inventing attendees stays under both
+            # while it fills one host's calendar. This one is keyed on the host,
+            # across all their meeting types, so spreading a flood over several
+            # types gains nothing. It is a backstop against abuse, never a quota:
+            # the hourly tier lets a group session with the most seats a meeting
+            # type allows (999) fill within the hour. The guard only checks that
+            # there is room, and a booking is charged once the page accepts it
+            # (`BookingGuards.charge_host_cap/1`), so submissions refused later
+            # (a taken slot, an error) cannot close a host's page.
+            booking_host_page: [
+              prefix: "booking_host_page",
+              scope: :user,
+              tiers: [{"1h", 1_000, @hour}, {"1d", 5_000, @day}],
+              operation: "booking to one host",
+              log: false
             ],
             # A series' sessions are checked against the host's calendars afresh, up
             # to a year of them, on every change to the choice (its count, a

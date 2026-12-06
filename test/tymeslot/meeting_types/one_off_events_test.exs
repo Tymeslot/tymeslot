@@ -4,7 +4,7 @@ defmodule Tymeslot.MeetingTypes.OneOffEventsTest do
   planned session, stored together or not at all.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :meeting_types

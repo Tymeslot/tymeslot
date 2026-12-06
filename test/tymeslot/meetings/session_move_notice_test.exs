@@ -5,7 +5,7 @@ defmodule Tymeslot.Meetings.SessionMoveNoticeTest do
   before the last notice went out, naming the time the participant last knew.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
@@ -14,7 +14,6 @@ defmodule Tymeslot.Meetings.SessionMoveNoticeTest do
   import Mox
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.PlannedSessions
@@ -29,13 +28,12 @@ defmodule Tymeslot.Meetings.SessionMoveNoticeTest do
 
   setup do
     TestMocks.setup_calendar_mocks()
-    AvailabilityCache.clear_all()
 
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
       {:ok, []}
     end)
 
-    user = insert(:user, email: "host@example.com", name: "Host")
+    user = insert(:user, email: "host-session-move-notice@example.com", name: "Host")
     insert(:profile, user: user, timezone: "Etc/UTC")
     venue = insert(:venue, user: user, name: "Main Hall")
 

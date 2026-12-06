@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Live.Themes.PaperWeekJourneyTest do
   days out, so the times clicked exist whatever the hour the suite runs at.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :bookings
@@ -26,7 +26,6 @@ defmodule TymeslotWeb.Live.Themes.PaperWeekJourneyTest do
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
@@ -41,7 +40,6 @@ defmodule TymeslotWeb.Live.Themes.PaperWeekJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock

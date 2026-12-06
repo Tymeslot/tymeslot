@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarMeetingJourneyTest do
   @moduletag :emails
   @moduletag :integration
   @moduletag :live
+  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.TestHelpers.Eventually
   import TymeslotWeb.CalendarSurfaceHelpers

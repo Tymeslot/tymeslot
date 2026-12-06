@@ -78,6 +78,7 @@ defmodule Tymeslot.Security.SsrfGuard do
   and address literals are unaffected.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Security.{DnsResolution, DnsResolutionBehaviour, UrlValidation}
 
   @doc """
@@ -185,7 +186,7 @@ defmodule Tymeslot.Security.SsrfGuard do
   """
   @spec allow_private_for_calendar?() :: boolean()
   def allow_private_for_calendar? do
-    Application.get_env(:tymeslot, :allow_private_ips_for_calendar, false)
+    AppEnv.get_env(:tymeslot, :allow_private_ips_for_calendar, false)
   end
 
   @doc """
@@ -207,7 +208,7 @@ defmodule Tymeslot.Security.SsrfGuard do
   """
   @spec allow_private_for_video?() :: boolean()
   def allow_private_for_video? do
-    video_opt_out(Application.get_env(:tymeslot, :allow_private_ips_for_video))
+    video_opt_out(AppEnv.get_env(:tymeslot, :allow_private_ips_for_video))
   end
 
   # Only an absent key defers to calendar; any configured value is the answer.
@@ -215,10 +216,10 @@ defmodule Tymeslot.Security.SsrfGuard do
   defp video_opt_out(allowed), do: allowed == true
 
   defp production? do
-    Application.get_env(:tymeslot, :environment) == :prod
+    AppEnv.get_env(:tymeslot, :environment) == :prod
   end
 
   defp dns_resolver do
-    Application.get_env(:tymeslot, :dns_resolver_module, DnsResolution)
+    AppEnv.get_env(:tymeslot, :dns_resolver_module, DnsResolution)
   end
 end

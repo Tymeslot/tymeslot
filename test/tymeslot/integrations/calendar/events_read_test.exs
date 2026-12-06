@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.EventsReadTest do
   # every concurrently running test's events.
   use ExUnit.Case, async: false
   @moduletag :integrations
+  @moduletag sync: :logger
 
   alias Tymeslot.Integrations.Calendar.Runtime.EventsRead
   alias Tymeslot.Integrations.Calendar.Shared.FetchAggregate.Outcome

@@ -9,6 +9,7 @@ defmodule TymeslotWeb.E2E.PublicBookingTest do
 
   @moduletag :e2e
   @moduletag :bookings
+  @moduletag sync: :browser
 
   @time "[data-fact='time']:not([disabled])"
 

@@ -3,6 +3,7 @@ defmodule Tymeslot.Auth.PasswordResetTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
+  @moduletag sync: [:logger, :sandbox]
 
   alias Tymeslot.Auth
 

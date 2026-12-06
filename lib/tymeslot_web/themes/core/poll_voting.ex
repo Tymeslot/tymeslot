@@ -44,9 +44,11 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
   alias Tymeslot.Security.Honeypot
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
+  alias Tymeslot.Security.SubmitTiming
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Live.Shared.PollDeadlineTimer
   alias TymeslotWeb.Live.Shared.RateLimit
+  alias TymeslotWeb.Live.Shared.SubmitClock
   alias TymeslotWeb.Themes.Shared.PollVotingComponents
   alias TymeslotWeb.Themes.Shared.SecurityFields
 
@@ -61,7 +63,8 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
   when that participant belongs to this poll; a token from another poll is
   ignored and the participant is left `nil`, so identity can never leak across
   polls; `invalid_link` then tells the page to say the link did not work.
-  Subscribes to poll updates once the socket is connected.
+  Subscribes to poll updates once the socket is connected, and starts the
+  link request form's clock (`TymeslotWeb.Live.Shared.SubmitClock`).
 
   Also keeps the timezone the visitor's browser reported when the socket
   connected (`voter_timezone`), which a link request stores on the
@@ -86,6 +89,7 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
       voter_timezone: browser_timezone(socket)
     )
     |> assign_voting_open(poll)
+    |> SubmitClock.start()
   end
 
   # One instant decides both what the page shows and when it next wakes.
@@ -170,21 +174,31 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
     end
   end
 
-  # The request is checked before the bot check, so a typo is refused without
-  # spending the visitor's ALTCHA payload. A request refused after the check
-  # may have spent it, and it is accepted once, so the widget starts again.
+  # The request is timed (`SubmitClock`) before the rate limit, and checked
+  # before the bot check, so a submit sent too soon spends neither the limit
+  # nor the visitor's ALTCHA payload, and a typo spends no payload. A request
+  # refused after the bot check may have spent it, and it is accepted once, so
+  # the widget starts again.
   defp register_participant(socket, params) do
-    with_poll_limit(socket, :poll_register, fn socket ->
-      attrs = registration_attrs(socket, params)
+    case SubmitClock.check(socket, :poll_register) do
+      :ok ->
+        with_poll_limit(socket, :poll_register, &check_and_register(&1, params))
 
-      case Voting.validate_link_request(socket.assigns.poll, attrs) do
-        :ok -> {:noreply, verify_and_register(socket, params, attrs)}
-        {:error, reason} -> {:noreply, registration_refused(socket, reason)}
-      end
-    end)
+      {:error, :too_fast} ->
+        {:noreply, put_flash(socket, :error, SubmitTiming.message())}
+    end
   end
 
-  defp verify_and_register(socket, params, attrs) do
+  defp check_and_register(socket, params) do
+    attrs = registration_attrs(socket, params)
+
+    case Voting.validate_link_request(socket.assigns.poll, attrs) do
+      :ok -> {:noreply, captcha_and_register(socket, params, attrs)}
+      {:error, reason} -> {:noreply, registration_refused(socket, reason)}
+    end
+  end
+
+  defp captcha_and_register(socket, params, attrs) do
     result =
       case verify_captcha(socket, params) do
         :ok -> do_register(socket, attrs)

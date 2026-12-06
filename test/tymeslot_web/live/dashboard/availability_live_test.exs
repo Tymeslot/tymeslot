@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.Dashboard.AvailabilityLiveTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :availability
   @moduletag :live
@@ -7,11 +7,9 @@ defmodule TymeslotWeb.Dashboard.AvailabilityLiveTest do
   import Tymeslot.DashboardTestHelpers
 
   alias Tymeslot.Availability.{AvailabilityBreakSchema, Schedules, WeeklySchedule}
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Repo
 
   setup %{conn: conn} do
-    AvailabilityCache.clear_all()
     {:ok, ctx} = setup_dashboard_user(%{conn: conn})
 
     # The weekly pattern hangs off the profile's default schedule, which

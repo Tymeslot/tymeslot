@@ -12,6 +12,7 @@ defmodule Tymeslot.Config.RuntimeCaptchaConfigTest do
   use ExUnit.Case, async: false
 
   @moduletag :security
+  @moduletag sync: :system_env
 
   import ExUnit.CaptureLog
 

@@ -28,6 +28,7 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
 
   @moduletag :e2e
   @moduletag :ui
+  @moduletag sync: :browser
 
   @question "cf-start"
 

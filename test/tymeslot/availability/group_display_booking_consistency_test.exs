@@ -6,7 +6,7 @@ defmodule Tymeslot.Availability.GroupDisplayBookingConsistencyTest do
   window for every other purpose.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :integration

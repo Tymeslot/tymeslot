@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedQuestionAutofocusTest do
   page opened on its own keeps it.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :live
@@ -14,8 +14,6 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedQuestionAutofocusTest do
   import Mox
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
@@ -33,8 +31,6 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedQuestionAutofocusTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     Mox.stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->

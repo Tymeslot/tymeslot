@@ -7,6 +7,7 @@ defmodule Tymeslot.Workers.UploadMetadataSweepWorkerTest do
   @moduletag :security
   @moduletag :workers
   @moduletag :tmp_dir
+  @moduletag sync: [:app_env, :file_system]
 
   alias Tymeslot.Test.MediaFixtures
   alias Tymeslot.Test.UploadRoot

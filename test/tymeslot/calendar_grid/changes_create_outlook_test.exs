@@ -5,7 +5,7 @@ defmodule Tymeslot.CalendarGrid.ChangesCreateOutlookTest do
   the calendar can name (`:rule_not_supported_by_outlook`).
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration

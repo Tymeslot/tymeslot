@@ -4,6 +4,7 @@ defmodule Tymeslot.Security.CredentialReencryptionNotConfiguredTest do
   use Tymeslot.DataCase, async: false
   @moduletag :security
   @moduletag :integration
+  @moduletag sync: [:app_env, :global_state]
 
   alias Tymeslot.Security.CredentialReencryption
   alias Tymeslot.Security.Encryption

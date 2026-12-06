@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.PollResultsTest do
   leads with, the "who voted" disclosure behind it, confirming a time, and
   cancelling the poll.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

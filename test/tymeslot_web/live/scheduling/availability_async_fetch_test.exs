@@ -29,12 +29,12 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityAsyncFetchTest do
 
   @moduletag :scheduling
   @moduletag :live
+  @moduletag sync: [:logger, :app_env]
 
   import Mox
   import Tymeslot.Factory
 
   alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
   alias TymeslotWeb.Live.Scheduling.{AvailabilityHelpers, CalendarHelpers}
@@ -43,7 +43,6 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityAsyncFetchTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 

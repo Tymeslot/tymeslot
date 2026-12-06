@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
   @moduletag :security
   @moduletag :dev_support
   @moduletag :controllers
+  @moduletag sync: [:app_env, :global_state]
 
   setup :restore_app_settings_env
 

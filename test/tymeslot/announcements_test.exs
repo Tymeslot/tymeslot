@@ -98,6 +98,7 @@ defmodule Tymeslot.AnnouncementsTest do
 
   @moduletag :database
   @moduletag :queries
+  @moduletag sync: [:telemetry, :app_env]
 
   alias Tymeslot.AllExpiredTestCatalog
   alias Tymeslot.Announcements

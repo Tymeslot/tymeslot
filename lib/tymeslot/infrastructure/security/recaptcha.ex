@@ -18,6 +18,7 @@ defmodule Tymeslot.Infrastructure.Security.Recaptcha do
   what an outage means for them; most still reject.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
@@ -110,7 +111,7 @@ defmodule Tymeslot.Infrastructure.Security.Recaptcha do
   # `verify_url` from `RECAPTCHA_VERIFY_URL`, for a browser test run's stub.
   # Production config never sets it.
   defp verify_url do
-    Keyword.get(Application.get_env(:tymeslot, :recaptcha, []), :verify_url) || @verify_url
+    Keyword.get(AppEnv.get_env(:tymeslot, :recaptcha, []), :verify_url) || @verify_url
   end
 
   defp handle_verification_response(response_body, min_score, expected_action, expected_hostnames) do

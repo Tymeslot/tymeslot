@@ -4,7 +4,7 @@ defmodule TymeslotWeb.AccountLiveCredentialsTest do
   field reported at once, and a password change revoking a token issued
   after the page loaded its copy of the user.
   """
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :auth
 
@@ -18,13 +18,11 @@ defmodule TymeslotWeb.AccountLiveCredentialsTest do
   alias Tymeslot.Auth
   alias Tymeslot.Auth.{Session, UserSchema, UserTokenQueries}
   alias Tymeslot.Repo
-  alias Tymeslot.Security.{RateLimiter, Token}
+  alias Tymeslot.Security.Token
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.Helpers.ClientIP
 
   setup %{conn: conn} do
-    RateLimiter.clear_all()
-
     {:ok, user} =
       create_user_fixture()
       |> Changeset.change(%{

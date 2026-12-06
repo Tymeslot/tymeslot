@@ -1,5 +1,5 @@
 defmodule Tymeslot.Auth.AccountDeletion.HookTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :auth
   @moduletag :unit
@@ -52,7 +52,7 @@ defmodule Tymeslot.Auth.AccountDeletion.HookTest do
   end
 
   test "with no hook configured every call is a no-op" do
-    with_config(:tymeslot, :account_deletion_hook, nil)
+    with_scoped_config(:tymeslot, :account_deletion_hook, nil)
 
     assert Hook.requested(1, nil) == :ok
     assert Hook.restored(1) == :ok
@@ -60,14 +60,14 @@ defmodule Tymeslot.Auth.AccountDeletion.HookTest do
   end
 
   test "passes the request and its feedback to the hook" do
-    with_config(:tymeslot, :account_deletion_hook, RecordingHook)
+    with_scoped_config(:tymeslot, :account_deletion_hook, RecordingHook)
 
     assert Hook.requested(7, %{reason: "other", comment: nil}) == :ok
     assert_received {:requested, 7, %{reason: "other", comment: nil}}
   end
 
   test "a failing restore callback is logged, never returned" do
-    with_config(:tymeslot, :account_deletion_hook, RecordingHook)
+    with_scoped_config(:tymeslot, :account_deletion_hook, RecordingHook)
 
     log = capture_log(fn -> assert Hook.restored(7) == :ok end)
 
@@ -76,7 +76,7 @@ defmodule Tymeslot.Auth.AccountDeletion.HookTest do
   end
 
   test "a request callback that raises is logged, never raised" do
-    with_config(:tymeslot, :account_deletion_hook, RecordingHook)
+    with_scoped_config(:tymeslot, :account_deletion_hook, RecordingHook)
 
     log =
       capture_log(fn ->
@@ -88,7 +88,7 @@ defmodule Tymeslot.Auth.AccountDeletion.HookTest do
   end
 
   test "a request callback that exits or throws is logged, never propagated" do
-    with_config(:tymeslot, :account_deletion_hook, RecordingHook)
+    with_scoped_config(:tymeslot, :account_deletion_hook, RecordingHook)
 
     exit_log =
       capture_log(fn -> assert Hook.requested(7, %{reason: "exit", comment: nil}) == :ok end)
@@ -103,7 +103,7 @@ defmodule Tymeslot.Auth.AccountDeletion.HookTest do
   end
 
   test "a failing delete callback is returned so the deletion stops" do
-    with_config(:tymeslot, :account_deletion_hook, RecordingHook)
+    with_scoped_config(:tymeslot, :account_deletion_hook, RecordingHook)
 
     assert Hook.deleted(7) == {:error, :stripe_down}
     assert_received {:deleted, 7}
@@ -111,22 +111,22 @@ defmodule Tymeslot.Auth.AccountDeletion.HookTest do
 
   describe "purge_protected_user_ids/0" do
     test "protects nobody with no hook, or a hook without the callback" do
-      with_config(:tymeslot, :account_deletion_hook, nil)
+      with_scoped_config(:tymeslot, :account_deletion_hook, nil)
       assert Hook.purge_protected_user_ids() == {:ok, []}
 
-      with_config(:tymeslot, :account_deletion_hook, RecordingHook)
+      with_scoped_config(:tymeslot, :account_deletion_hook, RecordingHook)
       assert Hook.purge_protected_user_ids() == {:ok, []}
     end
 
     test "returns the ids the hook names" do
-      with_config(:tymeslot, :account_deletion_hook, ProtectingHook)
+      with_scoped_config(:tymeslot, :account_deletion_hook, ProtectingHook)
       Process.put(:protected, fn -> {:ok, [3, 5]} end)
 
       assert Hook.purge_protected_user_ids() == {:ok, [3, 5]}
     end
 
     test "fails closed on an error, a raise, an exit, a throw or a malformed answer" do
-      with_config(:tymeslot, :account_deletion_hook, ProtectingHook)
+      with_scoped_config(:tymeslot, :account_deletion_hook, ProtectingHook)
 
       failures = [
         fn -> {:error, :db_down} end,

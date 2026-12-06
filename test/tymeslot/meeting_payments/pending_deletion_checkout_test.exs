@@ -5,7 +5,7 @@ defmodule Tymeslot.MeetingPayments.PendingDeletionCheckoutTest do
   is refunded rather than confirmed.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
@@ -22,7 +22,6 @@ defmodule Tymeslot.MeetingPayments.PendingDeletionCheckoutTest do
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
@@ -35,8 +34,7 @@ defmodule Tymeslot.MeetingPayments.PendingDeletionCheckoutTest do
   @opts [ip: "203.0.113.9", user_agent: "ExUnit"]
 
   setup do
-    RateLimiter.clear_all()
-    with_config(:tymeslot, account_deletion_grace_days: 14, account_deletion_hook: nil)
+    with_scoped_config(:tymeslot, account_deletion_grace_days: 14, account_deletion_hook: nil)
     :ok
   end
 
@@ -197,7 +195,7 @@ defmodule Tymeslot.MeetingPayments.PendingDeletionCheckoutTest do
   # With no grace period the account, and its meetings, are gone before the
   # attendee's payment lands; the payment row survives with no meeting.
   test "a checkout that completes after the account was deleted is refunded in full once" do
-    with_config(:tymeslot, :account_deletion_grace_days, 0)
+    with_scoped_config(:tymeslot, :account_deletion_grace_days, 0)
     host = insert(:user)
     {meeting, payment} = open_checkout(host, "GONE")
 

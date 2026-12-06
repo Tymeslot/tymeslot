@@ -5,16 +5,14 @@ defmodule Tymeslot.Profiles.SettingsUsernameTest do
   to publish the booking page.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :profiles
 
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.Settings
-  alias Tymeslot.Security.RateLimiter
 
   setup do
-    RateLimiter.clear_all()
     user = insert(:user)
     profile = insert(:profile, user: user, username: nil, timezone: "Europe/Berlin")
     %{user: user, profile: profile}

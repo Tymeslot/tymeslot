@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: [:mailbox, :app_env]
 
   import ExUnit.CaptureLog
   import Mox

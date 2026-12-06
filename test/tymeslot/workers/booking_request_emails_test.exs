@@ -16,6 +16,7 @@ defmodule Tymeslot.Workers.BookingRequestEmailsTest do
 
   @moduletag :emails
   @moduletag :bookings
+  @moduletag sync: :app_env
 
   alias ErrorTracker.Error
   alias Tymeslot.Meetings.Approval

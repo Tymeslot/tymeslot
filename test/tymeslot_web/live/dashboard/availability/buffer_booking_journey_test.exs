@@ -13,7 +13,7 @@ defmodule TymeslotWeb.Dashboard.Availability.BufferBookingJourneyTest do
   lopsidedness: on each side the larger of the two facing buffers decides.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :availability
   @moduletag :bookings
@@ -25,7 +25,6 @@ defmodule TymeslotWeb.Dashboard.Availability.BufferBookingJourneyTest do
 
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
@@ -37,7 +36,6 @@ defmodule TymeslotWeb.Dashboard.Availability.BufferBookingJourneyTest do
 
   setup %{conn: conn} = tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user, onboarding_completed_at: DateTime.utc_now())

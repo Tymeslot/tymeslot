@@ -7,7 +7,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompletedCancelledTes
   refunded, and the booking stays cancelled, after a won dispute too.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments

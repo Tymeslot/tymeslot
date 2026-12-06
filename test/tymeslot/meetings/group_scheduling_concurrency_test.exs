@@ -16,6 +16,7 @@ defmodule Tymeslot.Meetings.GroupSchedulingConcurrencyTest do
   @moduletag :meetings
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: [:telemetry, :sandbox]
 
   import Ecto.Query, only: [from: 2]
   import Mox

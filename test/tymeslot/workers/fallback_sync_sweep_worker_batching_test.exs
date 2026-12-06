@@ -10,6 +10,7 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerBatchingTest do
 
   @moduletag :workers
   @moduletag :calendar
+  @moduletag sync: :telemetry
 
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers

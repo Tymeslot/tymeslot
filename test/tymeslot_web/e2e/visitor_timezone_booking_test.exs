@@ -26,6 +26,7 @@ defmodule TymeslotWeb.E2E.VisitorTimezoneBookingTest do
 
   @moduletag :e2e
   @moduletag :bookings
+  @moduletag sync: :browser
 
   @visitor_zone "Asia/Kolkata"
   @email "kolkata-visitor@example.com"

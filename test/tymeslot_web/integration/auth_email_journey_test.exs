@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
 
   @moduletag :integration
   @moduletag :auth
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.Factory
@@ -25,7 +26,7 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
   alias Phoenix.Flash
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.{Password, RateLimiter}
+  alias Tymeslot.Security.Password
 
   @password "ValidPassword123!"
 
@@ -33,11 +34,9 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
     # The real emails, rendered and handed to the Swoosh test adapter.
     stub_with(Tymeslot.EmailServiceMock, Tymeslot.Emails.EmailService)
     Application.put_env(:swoosh, :shared_test_process, self())
-    RateLimiter.clear_all()
 
     on_exit(fn ->
       Application.delete_env(:swoosh, :shared_test_process)
-      RateLimiter.clear_all()
     end)
 
     :ok

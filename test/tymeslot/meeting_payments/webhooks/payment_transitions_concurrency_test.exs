@@ -15,6 +15,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentTransitionsConcurrencyTest do
   @moduletag :payments
   @moduletag :webhooks
   @moduletag :integration
+  @moduletag sync: [:telemetry, :sandbox]
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.Factory

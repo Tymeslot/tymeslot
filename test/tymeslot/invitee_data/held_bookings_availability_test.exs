@@ -12,6 +12,7 @@ defmodule Tymeslot.InviteeData.HeldBookingsAvailabilityTest do
 
   @moduletag :meetings
   @moduletag :integration
+  @moduletag sync: :sandbox
 
   import Tymeslot.Factory
   import Tymeslot.Test.RaceConductor, only: [unboxed: 1]

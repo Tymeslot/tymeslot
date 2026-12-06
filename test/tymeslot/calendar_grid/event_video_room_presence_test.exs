@@ -15,8 +15,7 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomPresenceTest do
   (Talk and CalDAV) is played by the HTTP client, Google at its API boundary.
   """
 
-  # Not async: the calendar providers' circuit breakers are VM-wide.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

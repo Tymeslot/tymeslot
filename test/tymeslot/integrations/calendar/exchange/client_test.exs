@@ -2,6 +2,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
   use Tymeslot.ExchangeCase, async: false
 
   @moduletag :integrations
+  @moduletag sync: [:logger, :app_env]
 
   import Mox
 

@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.CustomQuestionsS
 
   alias Ecto.UUID
   alias Phoenix.LiveView
+  alias Tymeslot.AppEnv
   alias Tymeslot.CustomFields.FieldDefinition
   alias TymeslotWeb.Dashboard.Languages.TranslationStatus
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm
@@ -258,7 +259,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.CustomQuestionsS
     # (the natural shape when written in Mix config) or a map, so we use
     # bracket access which works for both. SaaS sets this; Core standalone
     # leaves it unset (nil), which short-circuits the locked branch.
-    case Application.get_env(:tymeslot, :feature_placeholder_components) do
+    case AppEnv.get_env(:tymeslot, :feature_placeholder_components) do
       nil -> nil
       placeholders -> placeholders[:custom_questions]
     end

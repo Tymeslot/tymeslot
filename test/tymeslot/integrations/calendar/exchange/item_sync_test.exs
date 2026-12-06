@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemSyncTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest

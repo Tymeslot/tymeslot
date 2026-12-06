@@ -5,6 +5,7 @@ defmodule Tymeslot.Meetings.AttendeeNotificationsTest do
   @moduletag :integration
   @moduletag :meetings
   @moduletag :notifications
+  @moduletag sync: :migrations
 
   alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeSummary

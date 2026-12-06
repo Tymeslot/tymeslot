@@ -1,6 +1,7 @@
 defmodule Tymeslot.Payments.Webhooks.IdempotencyCacheTest do
   use Tymeslot.DataCase, async: false
   @moduletag :payments
+  @moduletag sync: [:app_env, :global_state]
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

@@ -9,7 +9,7 @@ defmodule Tymeslot.Bookings.LocationChoiceIntegrationTest do
   these tests drive the real booking path rather than `LocationSelection` in
   isolation.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings

@@ -32,6 +32,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
 
   @moduletag :e2e
   @moduletag :scheduling
+  @moduletag sync: :browser
 
   @widths [320, 480, 640, 860, 1280]
   @height 800

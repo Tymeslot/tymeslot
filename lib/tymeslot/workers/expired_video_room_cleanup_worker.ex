@@ -38,6 +38,7 @@ defmodule Tymeslot.Workers.ExpiredVideoRoomCleanupWorker do
 
   use Oban.Worker, queue: :default, max_attempts: 1, unique: [period: 60]
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.CalendarGrid
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Meetings.MeetingListQueries
@@ -56,7 +57,7 @@ defmodule Tymeslot.Workers.ExpiredVideoRoomCleanupWorker do
   def perform(_job) do
     # Read at run time: `config/runtime.exs` sets it from the environment, over
     # the default in `config/config.exs`.
-    retention_days = Application.fetch_env!(:tymeslot, :video_room_retention_days)
+    retention_days = AppEnv.fetch_env!(:tymeslot, :video_room_retention_days)
 
     ended_before = DateTime.add(DateTime.utc_now(), -retention_days * @seconds_per_day, :second)
     ended_after = DateTime.add(ended_before, -@lookback_days * @seconds_per_day, :second)

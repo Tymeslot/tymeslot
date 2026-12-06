@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.GuestInvitationJourneyTest do
   @moduletag :emails
   @moduletag :integration
   @moduletag :live
+  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.AuthTestHelpers
   import Tymeslot.Factory

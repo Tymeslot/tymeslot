@@ -4,6 +4,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompletedTest do
 
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :meck
 
   # Every booking_payment is charged on this connected account, and every
   # event arrives from it, as Stripe delivers them for a genuine booking.

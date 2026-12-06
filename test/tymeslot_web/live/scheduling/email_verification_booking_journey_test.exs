@@ -28,6 +28,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
 
   @moduletag :integration
   @moduletag :bookings
+  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox
@@ -46,7 +47,6 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
   alias Tymeslot.Meetings.Workers.EmailVerificationExpiryWorker
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.WebhookWorker
   alias TymeslotWeb.BookingDriver
@@ -66,7 +66,6 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
     TestMocks.setup_subscription_mocks()
 

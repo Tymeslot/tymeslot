@@ -14,6 +14,7 @@ defmodule Tymeslot.Emails.Delivery do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Emails.DeliveryOutsideJobError
   alias Tymeslot.Emails.Shared.Sanitise
   alias Tymeslot.Infrastructure.CircuitBreaker
@@ -126,7 +127,7 @@ defmodule Tymeslot.Emails.Delivery do
   end
 
   defp refuse_outside_job do
-    case Application.get_env(:tymeslot, :email_delivery_outside_job, :raise) do
+    case AppEnv.get_env(:tymeslot, :email_delivery_outside_job, :raise) do
       :report ->
         ErrorTracking.report_error(%DeliveryOutsideJobError{}, nil)
 
@@ -211,7 +212,7 @@ defmodule Tymeslot.Emails.Delivery do
   @doc "The longest a single `deliver/1` call may take before it gives up."
   @spec send_deadline_ms() :: pos_integer()
   def send_deadline_ms do
-    Application.get_env(:tymeslot, :email_send_deadline_ms, @default_send_deadline_ms)
+    AppEnv.get_env(:tymeslot, :email_send_deadline_ms, @default_send_deadline_ms)
   end
 
   # AhaSend answers 202 Accepted with a body its adapter cannot always parse,

@@ -1,5 +1,5 @@
 defmodule Tymeslot.Workers.VideoRoomWorkerGoogleMeetTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :integrations
@@ -13,6 +13,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerGoogleMeetTest do
 
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.VideoRoomWorker
 
@@ -112,12 +113,11 @@ defmodule Tymeslot.Workers.VideoRoomWorkerGoogleMeetTest do
     } do
       args = %{"meeting_id" => meeting.id, "announce" => true}
 
-      errors =
-        capture_log([level: :error], fn ->
-          assert :ok = perform_job(VideoRoomWorker, args, meta: %{"snoozed" => 4})
-        end)
+      LogCapture.attach(scope: :test, level: :error)
 
-      assert errors == ""
+      assert :ok = perform_job(VideoRoomWorker, args, meta: %{"snoozed" => 4})
+
+      assert LogCapture.drain() == []
       assert_enqueued(worker: VideoRoomWorker, args: args)
       refute_enqueued(worker: Tymeslot.Workers.EmailWorker)
       assert Repo.get!(MeetingSchema, meeting.id).video_room_id == nil

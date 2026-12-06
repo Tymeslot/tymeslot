@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeNoticeTimingTest do
   @moduletag :calendar
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers

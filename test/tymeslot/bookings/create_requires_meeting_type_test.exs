@@ -9,7 +9,7 @@ defmodule Tymeslot.Bookings.CreateRequiresMeetingTypeTest do
   saved exactly that, and told the visitor the meeting was confirmed.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
 

@@ -1,8 +1,9 @@
 defmodule Tymeslot.Integrations.MeetingProvisioningTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.MeetingProvisioning
@@ -307,13 +308,8 @@ defmodule Tymeslot.Integrations.MeetingProvisioningTest do
     end
 
     defp with_calendar_deadline(ms, fun) do
-      Application.put_env(:tymeslot, :calendar_timeout_ms, ms)
-
-      try do
-        fun.()
-      after
-        Application.delete_env(:tymeslot, :calendar_timeout_ms)
-      end
+      with_scoped_config(:tymeslot, :calendar_timeout_ms, ms)
+      fun.()
     end
 
     defp encrypt_present(nil), do: nil

@@ -26,6 +26,7 @@ defmodule TymeslotWeb.E2E.EmbedPrimaryColourTest do
 
   @moduletag :e2e
   @moduletag :themes
+  @moduletag sync: :browser
 
   @override "#e11d48"
   @parent_origin "http://embedder.test"

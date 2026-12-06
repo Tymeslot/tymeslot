@@ -4,6 +4,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerAlertTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: [:breaker, :app_env]
 
   import Tymeslot.AdminAlertsCaptureHelpers
 

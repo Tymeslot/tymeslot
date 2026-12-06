@@ -1,10 +1,9 @@
 defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
-  # `async: false`: these tests toggle the global `:meeting_payments_enabled`
-  # and `:feature_access_checker` application env, which is shared state.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :payments
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
@@ -13,30 +12,11 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
   setup do
     # Force the Core default checker so the runtime feature flag is honoured
     # regardless of whether the SaaS overlay is configured.
-    previous_checker = Application.get_env(:tymeslot, :feature_access_checker)
-
-    Application.put_env(
-      :tymeslot,
-      :feature_access_checker,
-      Tymeslot.Features.DefaultAccessChecker
-    )
-
-    on_exit(fn ->
-      if previous_checker do
-        Application.put_env(:tymeslot, :feature_access_checker, previous_checker)
-      else
-        Application.delete_env(:tymeslot, :feature_access_checker)
-      end
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, :feature_access_checker, Tymeslot.Features.DefaultAccessChecker)
   end
 
   defp set_payments_enabled(enabled?) do
-    previous = Application.get_env(:tymeslot, :meeting_payments_enabled)
-    Application.put_env(:tymeslot, :meeting_payments_enabled, enabled?)
-    on_exit(fn -> Application.put_env(:tymeslot, :meeting_payments_enabled, previous) end)
-    :ok
+    with_scoped_config(:tymeslot, :meeting_payments_enabled, enabled?)
   end
 
   describe "when payments access is denied" do

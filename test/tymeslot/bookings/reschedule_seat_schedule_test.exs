@@ -6,7 +6,7 @@ defmodule Tymeslot.Bookings.RescheduleSeatScheduleTest do
   `Tymeslot.Bookings.RescheduleSeatIntegrationTest`.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
 

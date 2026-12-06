@@ -6,7 +6,7 @@ defmodule Tymeslot.Meetings.CancellationGroupTest do
   with its checkout expired.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Ecto.Query, only: [from: 2]

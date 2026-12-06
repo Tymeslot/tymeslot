@@ -11,6 +11,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorkerTest do
 
   @moduletag :integration
   @moduletag :notifications
+  @moduletag sync: :migrations
 
   alias Ecto.Changeset
   alias Tymeslot.Meetings.AttendeeNotifications.MembershipWorker

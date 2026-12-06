@@ -5,12 +5,12 @@ defmodule TymeslotWeb.AuthLiveSignupAltchaTest do
   the widget, since the payload it spent is accepted only once.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :auth
   @moduletag :security
 
-  import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Repo
@@ -19,8 +19,7 @@ defmodule TymeslotWeb.AuthLiveSignupAltchaTest do
   alias Tymeslot.Test.AltchaHelpers
 
   setup do
-    RateLimiter.clear_all()
-    setup_config(:tymeslot, :captcha, signup_enabled: true, provider: "altcha")
+    with_scoped_config(:tymeslot, :captcha, signup_enabled: true, provider: "altcha")
     :ok
   end
 

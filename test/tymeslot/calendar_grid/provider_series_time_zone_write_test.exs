@@ -10,12 +10,13 @@ defmodule Tymeslot.CalendarGrid.ProviderSeriesTimeZoneWriteTest do
   module, so the assertions are on the request body the provider receives.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.CalendarGrid.EventCreation
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI, as: GoogleAPI
@@ -25,21 +26,10 @@ defmodule Tymeslot.CalendarGrid.ProviderSeriesTimeZoneWriteTest do
 
   setup :verify_on_exit!
 
-  defp swap_env(key, module) do
-    previous = Application.get_env(:tymeslot, key)
-    Application.put_env(:tymeslot, key, module)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:tymeslot, key, previous),
-        else: Application.delete_env(:tymeslot, key)
-    end)
-  end
-
   setup do
-    swap_env(:calendar_module, Operations)
-    swap_env(:google_calendar_api_module, GoogleAPI)
-    swap_env(:outlook_calendar_api_module, OutlookAPI)
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
+    with_scoped_config(:tymeslot, :google_calendar_api_module, GoogleAPI)
+    with_scoped_config(:tymeslot, :outlook_calendar_api_module, OutlookAPI)
 
     %{user: insert(:user)}
   end

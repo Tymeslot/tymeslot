@@ -5,14 +5,13 @@ defmodule Tymeslot.Auth.RegistrationDuplicateTest do
   explanation sent only to the address's owner.
   """
 
-  # async: false: one test swaps the configured user-queries module to
-  # simulate a concurrent sign-up, which is global application env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
   @moduletag :integration
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Auth.{Registration, UserSchema}
@@ -134,14 +133,7 @@ defmodule Tymeslot.Auth.RegistrationDuplicateTest do
   end
 
   test "a concurrent sign-up that wins the unique index is answered as a duplicate" do
-    original = Application.get_env(:tymeslot, :user_queries_module)
-    Application.put_env(:tymeslot, :user_queries_module, RacingUserQueries)
-
-    on_exit(fn ->
-      if original,
-        do: Application.put_env(:tymeslot, :user_queries_module, original),
-        else: Application.delete_env(:tymeslot, :user_queries_module)
-    end)
+    with_scoped_config(:tymeslot, :user_queries_module, RacingUserQueries)
 
     winner = insert(:user, email: unique_email("race"))
 

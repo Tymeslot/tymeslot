@@ -7,6 +7,7 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
   use TymeslotWeb.Gettext.Audience, :guest
 
   alias Ecto.UUID
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Calendar.EventText
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Format
@@ -164,7 +165,7 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
   end
 
   defp ics_uid(nil), do: ics_uid(UUID.generate())
-  defp ics_uid(uid), do: "#{uid}@#{Application.get_env(:tymeslot, :email)[:domain]}"
+  defp ics_uid(uid), do: "#{uid}@#{AppEnv.get_env(:tymeslot, :email)[:domain]}"
 
   # An all-day event has dates and no instants: RFC 5545 §3.3.4 date-only
   # values, with the exclusive end date the iCal convention already uses.
@@ -300,7 +301,7 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
       Map.get(
         meeting_details,
         :organizer_email,
-        Application.get_env(:tymeslot, :email)[:from_email]
+        AppEnv.get_env(:tymeslot, :email)[:from_email]
       )
 
     "SCHEDULE-AGENT=CLIENT#{cn_param(organizer_name)}:mailto:" <>

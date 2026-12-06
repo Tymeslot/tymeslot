@@ -21,6 +21,8 @@ defmodule Tymeslot.Test.AltchaHelpers do
     * `:expires_at`: the expiry to sign (unix seconds, or `nil` for none)
     * `:tamper_signature`: when `true`, flips the signature after solving
     * `:tamper_solution`: when `true`, replaces the derived key with zeros
+    * `:memory_cost`: a memory cost (KiB) to sign into the parameters, which
+      PBKDF2 ignores when solving but a server must not accept
   """
   @spec payload_with(keyword()) :: String.t()
   def payload_with(opts) do
@@ -31,6 +33,7 @@ defmodule Tymeslot.Test.AltchaHelpers do
         algorithm: "PBKDF2/SHA-256",
         cost: 1,
         expires_at: expires_at,
+        memory_cost: Keyword.get(opts, :memory_cost),
         hmac_signature_secret: secret()
       })
 

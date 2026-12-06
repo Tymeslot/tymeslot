@@ -5,7 +5,7 @@ defmodule TymeslotWeb.UndecryptableCalendarJourneyTest do
   visitors use: the public booking page, and the dashboard's calendar list,
   where the owner reconnects it.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :calendar
   @moduletag :scheduling

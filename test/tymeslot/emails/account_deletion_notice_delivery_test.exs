@@ -4,6 +4,7 @@ defmodule Tymeslot.Emails.AccountDeletionNoticeDeliveryTest do
 
   @moduletag :emails
   @moduletag :auth
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.Test.DirectEmailSends

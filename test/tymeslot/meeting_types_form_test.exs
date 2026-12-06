@@ -6,7 +6,7 @@ defmodule Tymeslot.MeetingTypesFormTest do
   and paid meetings.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :meeting_types
 
   import Tymeslot.ConfigTestHelpers
@@ -17,7 +17,7 @@ defmodule Tymeslot.MeetingTypesFormTest do
     # When the SaaS app is compiled alongside Core, its config sets the
     # FeatureAccessChecker to one that denies non-paying users. Pin to the
     # Core default so domain-level tests are not affected by SaaS gating.
-    setup_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
     :ok
   end
 
@@ -132,7 +132,7 @@ defmodule Tymeslot.MeetingTypesFormTest do
     end
 
     setup do
-      setup_config(:tymeslot, feature_access_checker: DenyAccessChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: DenyAccessChecker)
       :ok
     end
 
@@ -245,13 +245,13 @@ defmodule Tymeslot.MeetingTypesFormTest do
     end
 
     setup do
-      setup_config(:tymeslot, feature_access_checker: DenyPaymentsChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: DenyPaymentsChecker)
       :ok
     end
 
     test "checks meeting_payments access exactly once on the denied path" do
       {:ok, _pid} = Agent.start_link(fn -> 0 end, name: CountingDenyPaymentsChecker)
-      setup_config(:tymeslot, feature_access_checker: CountingDenyPaymentsChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: CountingDenyPaymentsChecker)
       user = insert(:user)
 
       assert {:error, :pro_required} =

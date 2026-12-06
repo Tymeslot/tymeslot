@@ -52,6 +52,7 @@ defmodule Tymeslot.Payments.Webhooks.RefundHandler do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Stripe.Error, as: StripeError
@@ -445,7 +446,7 @@ defmodule Tymeslot.Payments.Webhooks.RefundHandler do
   # Gets the refund revocation threshold percentage from config.
   @spec refund_revocation_threshold_percent() :: float()
   defp refund_revocation_threshold_percent do
-    Application.get_env(:tymeslot, :refund_revocation_threshold_percent, 90.0)
+    AppEnv.get_env(:tymeslot, :refund_revocation_threshold_percent, 90.0)
   end
 
   # Extracts the currency from a charge object, defaulting to "eur" when the

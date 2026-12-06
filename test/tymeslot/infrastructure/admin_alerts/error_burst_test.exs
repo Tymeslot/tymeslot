@@ -6,6 +6,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurstTest do
 
   @moduletag :infrastructure
   @moduletag :emails
+  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query
   import Mox

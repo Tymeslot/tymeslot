@@ -3,6 +3,7 @@ defmodule TymeslotWeb.AdminLiveTabsTest do
 
   @moduletag :live
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AdminPageHelpers

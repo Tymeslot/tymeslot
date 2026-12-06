@@ -9,7 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManagerTest do
   up the stack rely on.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration

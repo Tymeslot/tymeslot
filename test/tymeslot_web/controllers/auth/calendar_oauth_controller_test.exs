@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.CalendarOAuthControllerTest do
   use TymeslotWeb.ConnCase, async: false
   @moduletag :utils
+  @moduletag sync: [:meck, :app_env]
 
   alias Phoenix.Flash
   alias Tymeslot.Dashboard.DashboardContext
@@ -9,14 +10,11 @@ defmodule TymeslotWeb.CalendarOAuthControllerTest do
   alias Tymeslot.Integrations.Calendar.Google.OAuthHelper, as: GoogleCalendarOAuthHelper
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper, as: OutlookCalendarOAuthHelper
   alias Tymeslot.Integrations.Shared.OAuth.State
-  alias Tymeslot.Security.RateLimiter
 
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
   import Tymeslot.OAuthFlowHelpers
 
   setup do
-    RateLimiter.clear_all()
-
     modules = [GoogleCalendarOAuthHelper, OutlookCalendarOAuthHelper]
 
     for mod <- modules do

@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.DiagnosticsSyncTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: [:mox_global, :app_env]
 
   import Mox
 

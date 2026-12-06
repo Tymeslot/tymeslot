@@ -11,7 +11,7 @@ defmodule Tymeslot.Availability.MeetingTypeSchedulingRulesIntegrationTest do
   neither.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :integration

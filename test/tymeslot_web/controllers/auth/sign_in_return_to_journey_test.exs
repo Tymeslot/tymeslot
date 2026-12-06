@@ -13,6 +13,7 @@ defmodule TymeslotWeb.SignInReturnToJourneyTest do
   @moduletag :auth
   @moduletag :controllers
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory, only: [insert: 2]

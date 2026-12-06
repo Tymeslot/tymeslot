@@ -12,7 +12,7 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicyTest do
   recovery windows, which are global, so this module cannot run async.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :workers
 

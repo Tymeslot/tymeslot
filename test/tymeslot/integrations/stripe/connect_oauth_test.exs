@@ -8,6 +8,7 @@ defmodule Tymeslot.Integrations.Stripe.ConnectOAuthTest do
   use Tymeslot.HttpTransportCase, async: false
 
   @moduletag :payments
+  @moduletag sync: [:logger, :app_env]
 
   alias Tymeslot.Integrations.Stripe.ConnectOAuth
   alias Tymeslot.Test.LogCapture

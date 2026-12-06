@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.LocationsEditorTest do
   so these drive the real dashboard LiveView and read the persisted meeting
   type back rather than asserting on socket state.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :meeting_types

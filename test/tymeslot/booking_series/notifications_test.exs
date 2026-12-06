@@ -11,6 +11,7 @@ defmodule Tymeslot.BookingSeries.NotificationsTest do
   @moduletag :bookings
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: [:mailbox, :app_env, :migrations]
 
   import ExUnit.CaptureLog
   import Ecto.Query, only: [from: 2]

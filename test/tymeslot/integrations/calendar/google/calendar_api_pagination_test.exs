@@ -1,7 +1,7 @@
 defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPIPaginationTest do
   # async: false: :google_oauth is read by the OAuth helpers and by OAuthStateGuard on the
   # web path, both reachable from other tests.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   # Every Google listing walks `nextPageToken` through one shared paginator.
@@ -19,16 +19,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPIPaginationTest do
   setup :verify_on_exit!
 
   describe "bootstrap_sync/1" do
-    # bootstrap_sync/1 passes the HTTP call through CalendarCircuitBreaker, which
-    # runs the function inside the GenServer process. Mox expectations are
-    # process-scoped, so we must explicitly allow the circuit breaker process to
-    # use the mock before each test in this describe block.
-    setup do
-      breaker_pid = Process.whereis(:calendar_breaker_google)
-      Mox.allow(Tymeslot.HTTPClientMock, self(), breaker_pid)
-      :ok
-    end
-
     test "single-page response returns events and sync token with correct time params" do
       user = insert(:user)
 
@@ -120,8 +110,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPIPaginationTest do
 
   describe "list_events_incremental/1" do
     setup do
-      breaker_pid = Process.whereis(:calendar_breaker_google)
-      Mox.allow(Tymeslot.HTTPClientMock, self(), breaker_pid)
       user = insert(:user)
 
       integration =
@@ -315,12 +303,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPIPaginationTest do
   end
 
   describe "list_instances/5" do
-    setup do
-      breaker_pid = Process.whereis(:calendar_breaker_google)
-      Mox.allow(Tymeslot.HTTPClientMock, self(), breaker_pid)
-      :ok
-    end
-
     test "walks every page of the series' instances within the window" do
       integration =
         insert(:calendar_integration,

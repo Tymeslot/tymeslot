@@ -5,6 +5,8 @@ defmodule Tymeslot.Infrastructure.Config do
   and ensure consistency across the codebase.
   """
 
+  alias Tymeslot.AppEnv
+
   # Database Modules
 
   @doc """
@@ -71,7 +73,7 @@ defmodule Tymeslot.Infrastructure.Config do
   """
   @spec calendar_provider_settings() :: map()
   def calendar_provider_settings do
-    Application.get_env(:tymeslot, :calendar_providers, %{})
+    AppEnv.get_env(:tymeslot, :calendar_providers, %{})
   end
 
   @doc """
@@ -80,7 +82,7 @@ defmodule Tymeslot.Infrastructure.Config do
   """
   @spec video_provider_settings() :: map()
   def video_provider_settings do
-    Application.get_env(:tymeslot, :video_providers, %{})
+    AppEnv.get_env(:tymeslot, :video_providers, %{})
   end
 
   @doc """
@@ -88,7 +90,7 @@ defmodule Tymeslot.Infrastructure.Config do
   """
   @spec registration_enabled?() :: boolean()
   def registration_enabled? do
-    Application.get_env(:tymeslot, :registration_enabled, true)
+    AppEnv.get_env(:tymeslot, :registration_enabled, true)
   end
 
   @doc """
@@ -97,7 +99,7 @@ defmodule Tymeslot.Infrastructure.Config do
   """
   @spec password_auth_enabled?() :: boolean()
   def password_auth_enabled? do
-    Application.get_env(:tymeslot, :password_auth_enabled, true)
+    AppEnv.get_env(:tymeslot, :password_auth_enabled, true)
   end
 
   @doc """
@@ -105,7 +107,7 @@ defmodule Tymeslot.Infrastructure.Config do
   """
   @spec enforce_legal_agreements?() :: boolean()
   def enforce_legal_agreements? do
-    Application.get_env(:tymeslot, :enforce_legal_agreements, false)
+    AppEnv.get_env(:tymeslot, :enforce_legal_agreements, false)
   end
 
   @doc """
@@ -113,7 +115,7 @@ defmodule Tymeslot.Infrastructure.Config do
   """
   @spec logo_links_to_marketing?() :: boolean()
   def logo_links_to_marketing? do
-    Application.get_env(:tymeslot, :logo_links_to_marketing, false)
+    AppEnv.get_env(:tymeslot, :logo_links_to_marketing, false)
   end
 
   @doc """
@@ -121,17 +123,17 @@ defmodule Tymeslot.Infrastructure.Config do
   """
   @spec site_home_path() :: String.t()
   def site_home_path do
-    Application.get_env(:tymeslot, :site_home_path, "/dashboard")
+    AppEnv.get_env(:tymeslot, :site_home_path, "/dashboard")
   end
 
   # Private Helpers
 
   defp get_module(key, default) do
-    Application.get_env(:tymeslot, key, default)
+    AppEnv.get_env(:tymeslot, key, default)
   end
 
   defp get_auth_config(key, default) do
-    case Application.get_env(:tymeslot, :auth) do
+    case AppEnv.get_env(:tymeslot, :auth) do
       nil -> default
       config when is_list(config) -> Keyword.get(config, key, default)
       _non_list -> default

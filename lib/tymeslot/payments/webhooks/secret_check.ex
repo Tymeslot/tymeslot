@@ -27,6 +27,7 @@ defmodule Tymeslot.Payments.Webhooks.SecretCheck do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.MeetingPayments
   alias Tymeslot.Payments.Config
@@ -69,7 +70,7 @@ defmodule Tymeslot.Payments.Webhooks.SecretCheck do
   defp platform_required?, do: not is_nil(Config.subscription_manager())
 
   defp connect_required?,
-    do: Application.get_env(:tymeslot, :meeting_payments_enabled, false) == true
+    do: AppEnv.get_env(:tymeslot, :meeting_payments_enabled, false) == true
 
   defp platform_secret, do: Ingress.signing_secret(:platform)
   defp connect_secret, do: Ingress.signing_secret(:connect)

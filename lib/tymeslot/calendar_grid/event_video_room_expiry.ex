@@ -42,6 +42,7 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomExpiry do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.CalendarGrid.EventVideoRoomQueries
   alias Tymeslot.CalendarGrid.EventVideoRooms
   alias Tymeslot.CalendarGrid.EventVideoRoomSchema
@@ -194,7 +195,7 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomExpiry do
 
   # Read at run time: `config/runtime.exs` sets it from the environment.
   defp retention_seconds,
-    do: Application.fetch_env!(:tymeslot, :video_room_retention_days) * @seconds_per_day
+    do: AppEnv.fetch_env!(:tymeslot, :video_room_retention_days) * @seconds_per_day
 
   # Names the outcome for the log line. `fetch_event/2` answers `{:ok, events}`
   # or `{:error, reason}`, and every shape but an empty list and an atom reason

@@ -10,6 +10,7 @@ defmodule Tymeslot.BookingSeries.CreateGroupTest do
 
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: [:telemetry, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox

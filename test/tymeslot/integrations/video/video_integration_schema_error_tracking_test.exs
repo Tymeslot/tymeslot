@@ -5,6 +5,7 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationSchemaErrorTrackingTest do
 
   @moduletag :integrations
   @moduletag :video
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

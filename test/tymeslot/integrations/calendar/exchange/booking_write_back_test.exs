@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
   @moduletag :integrations
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: :app_env
 
   alias Ecto.Changeset
   alias Plug.Conn

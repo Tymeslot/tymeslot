@@ -8,7 +8,7 @@ defmodule Tymeslot.Availability.WeekPreviewTest do
   it runs.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :integration

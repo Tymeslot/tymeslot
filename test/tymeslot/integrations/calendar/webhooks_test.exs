@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :calendar
+  @moduletag sync: :meck
 
   use Oban.Testing, repo: Tymeslot.Repo
 

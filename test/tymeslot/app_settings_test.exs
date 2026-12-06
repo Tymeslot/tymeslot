@@ -3,6 +3,7 @@ defmodule Tymeslot.AppSettingsTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :infrastructure
+  @moduletag sync: [:system_env, :app_env, :global_state]
 
   import Tymeslot.Factory
   import Tymeslot.AppSettingsEnvHelpers
@@ -12,6 +13,7 @@ defmodule Tymeslot.AppSettingsTest do
   alias Tymeslot.AppSettings
   alias Tymeslot.AppSettings.Env
   alias Tymeslot.Auth
+  alias Tymeslot.ConfigTestHelpers
   alias Tymeslot.Infrastructure.AdminAlerts.EmailNotifier
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Locales
@@ -479,6 +481,23 @@ defmodule Tymeslot.AppSettingsTest do
       captcha = Application.get_env(:tymeslot, :captcha)
       assert Keyword.get(captcha, :booking_enabled) == true
       assert Keyword.get(captcha, :sibling_probe) == "x"
+    end
+
+    test "a toggle write leaves a test's own override of the parent out of the node's env" do
+      original_captcha = Application.get_env(:tymeslot, :captcha, [])
+      on_exit(fn -> Application.put_env(:tymeslot, :captcha, original_captcha) end)
+
+      ConfigTestHelpers.with_scoped_config(
+        :tymeslot,
+        :captcha,
+        Keyword.put(original_captcha, :scoped_probe, "x")
+      )
+
+      {:ok, _settings} = AppSettings.update(%{captcha_booking_enabled: true})
+
+      captcha = Application.get_env(:tymeslot, :captcha)
+      assert Keyword.get(captcha, :booking_enabled) == true
+      refute Keyword.has_key?(captcha, :scoped_probe)
     end
 
     test "resetting recaptcha_signup_min_score restores the captured baseline" do

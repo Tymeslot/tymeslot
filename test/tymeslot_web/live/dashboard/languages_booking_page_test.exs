@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesBookingPageTest do
   an organiser who offers only English and German. An outdated name shows in
   the original until it is kept as still correct.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :i18n
@@ -17,17 +17,13 @@ defmodule TymeslotWeb.Dashboard.LanguagesBookingPageTest do
 
   alias Ecto.Changeset
   alias Tymeslot.ContentTranslations.Catalogue
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user, onboarding_completed_at: DateTime.utc_now())

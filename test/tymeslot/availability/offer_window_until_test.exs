@@ -7,7 +7,7 @@ defmodule Tymeslot.Availability.OfferWindowUntilTest do
   not offered.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :integration

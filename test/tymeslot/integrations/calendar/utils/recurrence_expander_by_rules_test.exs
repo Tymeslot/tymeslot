@@ -1,13 +1,12 @@
 defmodule Tymeslot.Integrations.Calendar.RecurrenceExpanderByRulesTest do
-  # Captures the expander's own warning, so it must not share the log with
-  # other modules' tests.
-  use ExUnit.Case, async: false
+  # Captures the expander's own warning with `scope: :test`, so a warning
+  # another module's test logs is not seen here.
+  use ExUnit.Case, async: true
 
   @moduletag :calendar
 
-  import ExUnit.CaptureLog
-
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
+  alias Tymeslot.Test.LogCapture
 
   @range_start ~U[2026-01-01 00:00:00Z]
   @half_year_end ~U[2026-06-30 23:59:59Z]
@@ -136,26 +135,25 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpanderByRulesTest do
   end
 
   describe "expand/4 with a rule part it does not follow" do
-    test "logs a warning naming the part" do
-      log =
-        capture_log(fn ->
-          "FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO"
-          |> series(~D[2026-05-11])
-          |> RecurrenceExpander.expand(@range_start, @half_year_end)
-        end)
+    setup do
+      LogCapture.attach(scope: :test)
+      :ok
+    end
 
-      assert log =~ "BYWEEKNO"
+    test "logs a warning naming the part" do
+      "FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO"
+      |> series(~D[2026-05-11])
+      |> RecurrenceExpander.expand(@range_start, @half_year_end)
+
+      assert LogCapture.await_log("BYWEEKNO")
     end
 
     test "logs nothing for a rule it follows in full" do
-      log =
-        capture_log(fn ->
-          "FREQ=MONTHLY;BYDAY=2TU;BYMONTH=1,2;BYSETPOS=1;WKST=MO"
-          |> series(~D[2026-01-13])
-          |> RecurrenceExpander.expand(@range_start, @half_year_end)
-        end)
+      "FREQ=MONTHLY;BYDAY=2TU;BYMONTH=1,2;BYSETPOS=1;WKST=MO"
+      |> series(~D[2026-01-13])
+      |> RecurrenceExpander.expand(@range_start, @half_year_end)
 
-      assert log == ""
+      assert LogCapture.drain() == []
     end
   end
 end

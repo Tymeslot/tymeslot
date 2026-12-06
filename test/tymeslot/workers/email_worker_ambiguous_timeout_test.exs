@@ -16,6 +16,7 @@ defmodule Tymeslot.Workers.EmailWorkerAmbiguousTimeoutTest do
   import Tymeslot.ConfigTestHelpers
 
   @moduletag :emails
+  @moduletag sync: :app_env
 
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor

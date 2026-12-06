@@ -11,7 +11,7 @@ defmodule Tymeslot.CalendarGrid.EventEditProviderSplitExceptionsTest do
   As in `Tymeslot.CalendarGrid.EventEditProviderSplitTest`, only the HTTP
   client is mocked, and every request is recorded in the order it was made.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
@@ -19,6 +19,7 @@ defmodule Tymeslot.CalendarGrid.EventEditProviderSplitExceptionsTest do
 
   import ExUnit.CaptureLog
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI, as: GoogleAPI
@@ -32,21 +33,12 @@ defmodule Tymeslot.CalendarGrid.EventEditProviderSplitExceptionsTest do
 
   setup :verify_on_exit!
 
-  defp swap_env(key, module) do
-    previous = Application.get_env(:tymeslot, key)
-    Application.put_env(:tymeslot, key, module)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:tymeslot, key, previous),
-        else: Application.delete_env(:tymeslot, key)
-    end)
-  end
-
   setup do
-    swap_env(:calendar_module, Operations)
-    swap_env(:google_calendar_api_module, GoogleAPI)
-    swap_env(:outlook_calendar_api_module, OutlookAPI)
+    with_scoped_config(:tymeslot,
+      calendar_module: Operations,
+      google_calendar_api_module: GoogleAPI,
+      outlook_calendar_api_module: OutlookAPI
+    )
 
     %{user: insert(:user)}
   end

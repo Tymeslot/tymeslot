@@ -15,6 +15,7 @@ defmodule CredoChecks.NoNativeTitleTest do
   alias CredoChecks.NoNativeTitle
 
   @moduletag :dev_support
+  @moduletag sync: :timing
 
   # The two sweeps over the real tree read and parse every `.ex` and `.heex`
   # file under lib/; doing that once for the module keeps the I/O and the

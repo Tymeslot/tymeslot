@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaperSeriesTest do
   Mocked are the boundaries only: the calendar provider and Stripe.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling

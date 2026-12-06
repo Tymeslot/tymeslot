@@ -7,7 +7,7 @@ defmodule Tymeslot.BookingSeries.CancelTest do
   series' refund is in `Tymeslot.BookingSeries.CancelRefundTest`.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings

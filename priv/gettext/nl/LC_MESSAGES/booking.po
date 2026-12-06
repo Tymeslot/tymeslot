@@ -981,3 +981,8 @@ msgstr "Deze maand geen tijden beschikbaar"
 #, elixir-autogen, elixir-format
 msgid "No times available this week"
 msgstr "Deze week geen tijden beschikbaar"
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
+#, elixir-autogen, elixir-format
+msgid "This booking form cannot run its security check here, because the website it is part of does not use a secure (HTTPS) connection. You can book on the booking page itself: %{url}"
+msgstr "Dit boekingsformulier kan hier de beveiligingscontrole niet uitvoeren, omdat de website waarop het staat geen beveiligde verbinding (HTTPS) gebruikt. Op de boekingspagina zelf kun je wel boeken: %{url}"

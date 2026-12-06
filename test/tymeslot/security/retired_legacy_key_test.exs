@@ -13,6 +13,7 @@ defmodule Tymeslot.Security.RetiredLegacyKeyTest do
   @moduletag :security
   @moduletag :integration
   @moduletag :capture_log
+  @moduletag sync: [:logger, :app_env, :global_state]
 
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema

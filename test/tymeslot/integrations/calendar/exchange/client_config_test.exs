@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientConfigTest do
 
   @moduletag :integrations
   @moduletag :security
+  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema

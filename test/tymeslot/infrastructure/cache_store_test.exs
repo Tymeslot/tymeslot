@@ -20,6 +20,7 @@ defmodule Tymeslot.Infrastructure.CacheStoreTest do
   alias Tymeslot.Test.LogCapture
 
   @moduletag :infrastructure
+  @moduletag sync: [:logger, :global_state]
 
   defmodule TestCache do
     use Tymeslot.Infrastructure.CacheStore,

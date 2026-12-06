@@ -9,6 +9,7 @@ defmodule Tymeslot.Polls.VotingRaceTest do
 
   @moduletag :polls
   @moduletag :integration
+  @moduletag sync: :sandbox
 
   # Contenders commit real transactions against each other, which a loaded
   # machine can slow far past `Task.await/1`'s five seconds.

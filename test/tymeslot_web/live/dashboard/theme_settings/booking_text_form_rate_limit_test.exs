@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextFormRateLimitTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduledoc """
   What the booking-page text form does when the shared theme-customisation rate
@@ -27,11 +27,6 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextFormRateLimitTest do
 
   # Matches the bucket in Tymeslot.Security.RateLimiter.Limits.
   @writes_per_window 150
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   setup :setup_dashboard_user_with_theme
 
@@ -68,8 +63,8 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextFormRateLimitTest do
 
       # The bucket is shared with every other theme-customisation write, so it
       # clears on its own while the host is doing nothing.
-      RateLimiter.clear_all()
 
+      RateLimiter.clear_all()
       html = fire_retry(view)
 
       assert html =~ "All changes saved"
@@ -91,7 +86,6 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextFormRateLimitTest do
       assert Repo.reload!(profile).booking_heading == "Ready to grow your business?"
 
       RateLimiter.clear_all()
-
       assert fire_retry(view) =~ "All changes saved"
       assert Repo.reload!(profile).booking_heading == "Book a slot that suits you"
     end
@@ -105,7 +99,6 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextFormRateLimitTest do
       edit(view, %{"booking_heading" => "Second thought"})
 
       RateLimiter.clear_all()
-
       fire_retry(view)
 
       # The retry must write what the form now says, not the wording that
@@ -125,7 +118,6 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextFormRateLimitTest do
       edit(view, %{"booking_heading" => "Throttled wording"})
 
       RateLimiter.clear_all()
-
       # This one is under the limit and writes immediately, which settles the
       # held edit: the scheduled retry that fires afterwards has nothing left
       # to do and must not overwrite the newer wording.

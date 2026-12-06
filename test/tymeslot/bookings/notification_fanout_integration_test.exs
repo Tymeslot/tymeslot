@@ -32,7 +32,7 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
   module missed the event being dropped for every video booking.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :notifications
@@ -73,13 +73,18 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
 
     stub(Tymeslot.EmailServiceMock, :send_appointment_confirmations, fn _details -> {:ok, %{}} end)
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       slack_notifications_allowed: true,
       telegram_notifications_allowed: true
     )
 
-    user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
+    user =
+      insert(:user,
+        email: "organizer-notification-fanout-integration@example.com",
+        name: "Test Organizer"
+      )
+
     profile = insert(:profile, user: user, timezone: "UTC")
     # Notification fan-out is the subject here, so the host offers every hour
     # of every day and the schedule never refuses the bookings these tests make.

@@ -66,10 +66,30 @@ defmodule Tymeslot.ConfigTestHelpers do
   - Changes are automatically reverted when the test exits (success or failure)
   - Original config values are preserved even if they were `nil` or not set
   - Works with both atom keys and nested config paths
-  - Not safe in async tests (application env is global). Use `async: false`.
+  - Not safe in async tests (application env is global). Use `async: false`,
+    or `with_scoped_config/2,3`, which an async test may use.
+
+  ## Scoped overrides
+
+  `with_scoped_config/2,3` overrides `:tymeslot` config for the calling test
+  alone. The override sits in the test's process dictionary, where
+  `Tymeslot.AppEnv` finds it for the test and the processes working for it
+  (its LiveViews, and the tasks those start; `Tymeslot.ProcessScope` says
+  which), and it goes when the test process exits. Nothing node-wide changes,
+  so the module can stay `async: true`.
+
+      setup do
+        with_scoped_config(:tymeslot, meeting_payments_enabled: true)
+      end
+
+  It needs three things: the key is read through `Tymeslot.AppEnv` (every
+  runtime read under `lib/` is), the reader runs in the test's process tree
+  rather than in an application GenServer or a live Oban queue, and it is
+  called from the test process: a test body or `setup`, never `setup_all`.
   """
 
   alias ExUnit.Callbacks
+  alias Tymeslot.AppEnv
 
   @doc """
   Temporarily sets one or more config values for the current test.
@@ -160,4 +180,53 @@ defmodule Tymeslot.ConfigTestHelpers do
     with_config(app, key, value)
     :ok
   end
+
+  @doc """
+  Overrides `:tymeslot` config for the calling test and the processes working
+  for it, without touching the node-wide env. See *Scoped overrides* above.
+
+  Refuses a key named after a module (`Tymeslot.Mailer`, `TymeslotWeb.Endpoint`):
+  libraries read those through `Application` themselves, so an override would
+  never reach them.
+  """
+  @spec with_scoped_config(atom(), keyword()) :: :ok
+  def with_scoped_config(:tymeslot, config_list) when is_list(config_list) do
+    put_scoped(Enum.map(config_list, fn {key, value} -> {key, {:value, value}} end))
+  end
+
+  def with_scoped_config(app, config_list) when is_list(config_list) do
+    raise ArgumentError,
+          "with_scoped_config/2 overrides :tymeslot only, which Tymeslot.AppEnv reads; " <>
+            "got #{inspect(app)}. Use with_config/2 in an async: false module."
+  end
+
+  @spec with_scoped_config(atom(), atom(), any()) :: :ok
+  def with_scoped_config(app, key, value) when is_atom(key) do
+    with_scoped_config(app, [{key, value}])
+  end
+
+  @doc """
+  Makes a `:tymeslot` key read as unset for the calling test, as
+  `Application.delete_env/2` would for the node.
+  """
+  @spec without_scoped_config(atom(), atom()) :: :ok
+  def without_scoped_config(:tymeslot, key) when is_atom(key), do: put_scoped([{key, :unset}])
+
+  defp put_scoped(entries) do
+    overrides =
+      Enum.reduce(entries, Process.get(AppEnv.overrides_key(), %{}), fn {key, entry}, acc ->
+        if module_named?(key) do
+          raise ArgumentError,
+                "#{inspect(key)} is read by a library through Application, so a scoped " <>
+                  "override cannot reach it. Use with_config/2 in an async: false module."
+        end
+
+        Map.put(acc, {:tymeslot, key}, entry)
+      end)
+
+    Process.put(AppEnv.overrides_key(), overrides)
+    :ok
+  end
+
+  defp module_named?(key), do: String.starts_with?(Atom.to_string(key), "Elixir.")
 end

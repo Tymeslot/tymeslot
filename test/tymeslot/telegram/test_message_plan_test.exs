@@ -1,5 +1,5 @@
 defmodule Tymeslot.Telegram.TestMessagePlanTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :telegram
 
@@ -13,7 +13,7 @@ defmodule Tymeslot.Telegram.TestMessagePlanTest do
   setup :verify_on_exit!
 
   test "a test message is refused, sending nothing, while the plan doesn't include automations" do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: ProcessAccessChecker,
       telegram_notifications_allowed: true,
       telegram_shared_bot: false,

@@ -24,6 +24,7 @@ defmodule Tymeslot.Auth.AdminBootstrapConcurrencyTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :auth
+  @moduletag sync: [:sandbox, :global_state]
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.Factory

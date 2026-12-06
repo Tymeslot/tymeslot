@@ -42,6 +42,7 @@ defmodule TymeslotWeb.Dev.CaptchaController do
   """
   use TymeslotWeb, :controller
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings
   alias Tymeslot.AppSettings.Choices
   alias Tymeslot.Security.Captcha.Altcha
@@ -131,7 +132,7 @@ defmodule TymeslotWeb.Dev.CaptchaController do
   # this is a dev-only route whose caller (one timing script) is sequential.
   defp put_costs(costs) do
     if :persistent_term.get(@configured_costs_key, :none) == :none do
-      configured = Application.get_env(:tymeslot, Altcha, [])[:costs]
+      configured = AppEnv.get_env(:tymeslot, Altcha, [])[:costs]
       :persistent_term.put(@configured_costs_key, {:configured, configured})
     end
 
@@ -139,7 +140,7 @@ defmodule TymeslotWeb.Dev.CaptchaController do
   end
 
   defp put_costs_env(costs) do
-    env = Application.get_env(:tymeslot, Altcha, [])
+    env = AppEnv.get_env(:tymeslot, Altcha, [])
 
     env =
       if costs, do: Keyword.put(env, :costs, costs), else: Keyword.delete(env, :costs)

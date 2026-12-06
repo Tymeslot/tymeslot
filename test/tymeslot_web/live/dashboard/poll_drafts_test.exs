@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.PollDraftsTest do
 
   @moduletag :polls
   @moduletag :live
+  @moduletag sync: :mox_global
 
   import Mox
   import Tymeslot.AuthTestHelpers

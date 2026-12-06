@@ -12,11 +12,13 @@ defmodule Tymeslot.Security.Captcha do
   PBKDF2 derivation per attempt.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Security.Captcha.Altcha
   alias Tymeslot.Security.Captcha.ProviderDefault
   alias Tymeslot.Security.SecurityLogger
+  alias TymeslotWeb.Endpoint
 
   require Logger
 
@@ -55,6 +57,14 @@ defmodule Tymeslot.Security.Captcha do
       :altcha -> toggle_on?(form)
     end
   end
+
+  @doc """
+  Whether `form` can only be sent from a page that is a secure context: the
+  ALTCHA widget needs one, so a page served over plain HTTP (or a booking
+  page embedded in a website served over it) cannot send the form.
+  """
+  @spec requires_secure_page?(form()) :: boolean()
+  def requires_secure_page?(form), do: provider() == :altcha and active?(form)
 
   @doc """
   Why the provider defaults to what it does when nothing sets it; see
@@ -182,13 +192,11 @@ defmodule Tymeslot.Security.Captcha do
       :ok ->
         :ok
 
-      # The instance is misconfigured, not the visitor: a warning, so it
-      # stands out in the logs.
       {:error, :insecure_context} ->
         SecurityLogger.log_security_event(
           "captcha_insecure_context",
           Map.merge(metadata, %{provider: :altcha, form: form, reason: :insecure_context}),
-          :warning
+          insecure_context_level()
         )
 
         {:error, :captcha_insecure_context}
@@ -227,9 +235,17 @@ defmodule Tymeslot.Security.Captcha do
 
   defp toggle(key) do
     :tymeslot
-    |> Application.get_env(:captcha, [])
+    |> AppEnv.get_env(:captcha, [])
     |> Keyword.get(key, false)
   end
+
+  # With a public address that is not a secure origin the instance is
+  # misconfigured, and every visitor is refused: a warning, so it stands out
+  # in the logs. Otherwise the page the visitor saw was not secure through no
+  # fault of the instance, typically a booking page embedded in a website
+  # served over plain HTTP.
+  defp insecure_context_level,
+    do: if(Altcha.secure_origin?(Endpoint.url()), do: :info, else: :warning)
 
   defp blank?(token) when is_binary(token), do: String.trim(token) == ""
   defp blank?(_token), do: true

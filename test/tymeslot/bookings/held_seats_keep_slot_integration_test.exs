@@ -8,9 +8,7 @@ defmodule Tymeslot.Bookings.HeldSeatsKeepSlotIntegrationTest do
   slot back to life with a new calendar event.
   """
 
-  # async: false: the seat broadcast and the calendar mock's stubs are shared
-  # with the jobs performed here.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox

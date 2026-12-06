@@ -15,6 +15,7 @@ defmodule Tymeslot.Integrations.HealthCheck.HealthSweepChainTest do
 
   @moduletag :integration
   @moduletag :integrations
+  @moduletag sync: [:mox_global, :app_env]
 
   import Mox
   import Tymeslot.Factory

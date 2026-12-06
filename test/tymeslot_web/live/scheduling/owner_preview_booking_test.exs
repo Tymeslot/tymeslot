@@ -18,16 +18,17 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBookingTest do
   only the database tells them apart.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :live
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
@@ -38,12 +39,9 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBookingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
-    old_cfg = Application.get_env(:tymeslot, :captcha, [])
-    Application.put_env(:tymeslot, :captcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_cfg) end)
+    captcha = Keyword.put(AppEnv.get_env(:tymeslot, :captcha, []), :booking_enabled, false)
+    with_scoped_config(:tymeslot, :captcha, captcha)
 
     TestMocks.setup_calendar_mocks()
     TestMocks.setup_email_mocks()
@@ -147,6 +145,22 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBookingTest do
       refute html =~ "Too many booking attempts"
       assert client_ip_for(visitor) == client_ip
       wait_until(fn -> Repo.aggregate(MeetingSchema, :count, :id) == 1 end)
+    end
+
+    test "is not refused by a host cap a flood has spent", %{
+      conn: conn,
+      user: user,
+      profile: profile,
+      event_type: event_type
+    } do
+      room = RateLimiter.remaining(:booking_host_page, user.id)
+      :ok = RateLimiter.consume(:booking_host_page, user.id, room)
+
+      preview = navigate_to_preview(conn, profile, event_type, PreviewToken.sign(user.id))
+      html = submit_booking(preview, "owner-preview@example.com")
+
+      refute html =~ "Too many booking attempts"
+      assert html =~ ~s(data-testid="confirmation-heading")
     end
   end
 

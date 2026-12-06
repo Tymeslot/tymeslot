@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSeriesRequestsTest do
 
   # Answers run in a task off the LiveView, as in
   # `CalendarSurfaceBookingsTest`.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :calendar
   @moduletag :bookings

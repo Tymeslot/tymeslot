@@ -497,3 +497,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "%{title} code"
 msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Embed only on websites that use HTTPS: on a page served over plain http://, the booking form's bot check cannot run, so bookings cannot be sent from it"
+msgstr ""

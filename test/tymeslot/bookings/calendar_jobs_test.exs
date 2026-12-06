@@ -8,7 +8,7 @@ defmodule Tymeslot.Bookings.CalendarJobsTest do
   spurious failures.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings

@@ -19,7 +19,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
   coverage blind spot.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
@@ -41,7 +41,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
   alias Tymeslot.Workers.VideoRoomWorker
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       telegram_notifications_allowed: true,
       telegram_shared_bot: false

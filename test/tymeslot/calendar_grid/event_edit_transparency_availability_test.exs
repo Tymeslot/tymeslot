@@ -9,7 +9,7 @@ defmodule Tymeslot.CalendarGrid.EventEditTransparencyAvailabilityTest do
   reads it back, as it would read the real calendar.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :availability
@@ -19,14 +19,12 @@ defmodule Tymeslot.CalendarGrid.EventEditTransparencyAvailabilityTest do
 
   alias Tymeslot.Availability.Offer
   alias Tymeslot.CalendarGrid.Changes
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

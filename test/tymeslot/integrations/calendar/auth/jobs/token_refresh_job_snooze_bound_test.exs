@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobSnoozeBoundTest do
   its own count of executions rather than by `max_attempts`.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations
@@ -34,7 +34,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobSnoozeBoundTest do
 
   describe "another refresh holding the integration's lock" do
     setup %{integration: integration} do
-      with_config(:tymeslot, :token_refresh_lock_timeout_ms, 50)
+      with_scoped_config(:tymeslot, :token_refresh_lock_timeout_ms, 50)
       test_pid = self()
 
       holder =

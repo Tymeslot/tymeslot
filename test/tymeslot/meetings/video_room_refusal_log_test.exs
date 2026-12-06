@@ -4,19 +4,17 @@ defmodule Tymeslot.Meetings.VideoRoomRefusalLogTest do
   owner's to fix, and the meeting goes ahead without a room, so adding the
   room is refused without logging a failure.
 
-  Not async: an absence assertion on a log reads the global logger, and an
-  error line from a test running alongside would be indistinguishable from
-  this module's own.
+  The absence assertion captures with `scope: :test`, so an error line from
+  a test running alongside is not mistaken for this module's own.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meetings
   @moduletag :video
 
-  import ExUnit.CaptureLog
-
   alias Tymeslot.Meetings
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
 
   describe "add_video_room_to_meeting/1" do
@@ -42,12 +40,11 @@ defmodule Tymeslot.Meetings.VideoRoomRefusalLogTest do
 
         TestMocks.setup_all_mocks()
 
-        log =
-          capture_log([level: :error], fn ->
-            assert {:error, unquote(reason)} = Meetings.add_video_room_to_meeting(meeting.id)
-          end)
+        LogCapture.attach(scope: :test, level: :error)
 
-        assert log == ""
+        assert {:error, unquote(reason)} = Meetings.add_video_room_to_meeting(meeting.id)
+
+        assert LogCapture.drain() == []
       end
     end
   end

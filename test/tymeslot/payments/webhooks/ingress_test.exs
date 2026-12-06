@@ -5,6 +5,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
 
   @moduletag :payments
   @moduletag :webhooks
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

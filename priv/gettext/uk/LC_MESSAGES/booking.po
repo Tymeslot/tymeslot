@@ -989,3 +989,8 @@ msgstr "Цього місяця немає вільного часу"
 #, elixir-autogen, elixir-format
 msgid "No times available this week"
 msgstr "Цього тижня немає вільного часу"
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
+#, elixir-autogen, elixir-format
+msgid "This booking form cannot run its security check here, because the website it is part of does not use a secure (HTTPS) connection. You can book on the booking page itself: %{url}"
+msgstr "Ця форма бронювання не може виконати тут перевірку безпеки, оскільки сайт, на якому її розміщено, не використовує захищене з'єднання (HTTPS). Забронювати можна на самій сторінці бронювання: %{url}"

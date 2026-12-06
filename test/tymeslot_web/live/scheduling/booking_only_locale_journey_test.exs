@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
   @moduletag :integration
   @moduletag :i18n
   @moduletag :scheduling
+  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AdminPageHelpers, only: [admin_conn: 1]
@@ -47,7 +48,6 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.BookingDriver.Page
@@ -62,7 +62,6 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
     TestMocks.setup_subscription_mocks()
 

@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Live.Themes.TwoJourneyTest do
   form, all at once, and one submit sends both: the submission validates
   the answers and names each question that fails.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :themes
@@ -20,7 +20,6 @@ defmodule TymeslotWeb.Live.Themes.TwoJourneyTest do
   import Tymeslot.JourneyFixtureHelpers
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
@@ -50,7 +49,6 @@ defmodule TymeslotWeb.Live.Themes.TwoJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock

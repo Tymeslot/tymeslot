@@ -10,7 +10,7 @@ defmodule Tymeslot.Bookings.GroupSeatIntegrationsTest do
   against the HTTP client mock and asserts on what was posted.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :webhooks
@@ -35,7 +35,7 @@ defmodule Tymeslot.Bookings.GroupSeatIntegrationsTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       telegram_notifications_allowed: true,
       telegram_shared_bot: false,
@@ -50,7 +50,12 @@ defmodule Tymeslot.Bookings.GroupSeatIntegrationsTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
+    user =
+      insert(:user,
+        email: "organizer-group-seat-integrations@example.com",
+        name: "Test Organizer"
+      )
+
     profile = insert(:profile, user: user, timezone: "America/New_York")
     open_schedule_for(profile)
 

@@ -6,7 +6,7 @@ defmodule Tymeslot.Meetings.CancellationGroupDisputeTest do
   attendee what came back. A host who chose no refund records none.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments

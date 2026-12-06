@@ -12,6 +12,7 @@ defmodule Tymeslot.MeetingPayments.Workers.SeriesHostRefundTest do
   @moduletag :payments
   @moduletag :integration
   @moduletag :capture_log
+  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.Factory

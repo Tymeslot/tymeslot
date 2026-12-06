@@ -11,6 +11,7 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
 
   @moduletag :auth
   @moduletag :controllers
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory, only: [insert: 2]

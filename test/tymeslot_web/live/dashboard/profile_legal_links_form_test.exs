@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Dashboard.ProfileLegalLinksFormTest do
   instance default while blank, restored when the page is opened again,
   and shown to guests at the foot of the booking page once saved.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :profiles
   @moduletag :integration
@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Dashboard.ProfileLegalLinksFormTest do
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.Profiles
@@ -140,14 +141,7 @@ defmodule TymeslotWeb.Dashboard.ProfileLegalLinksFormTest do
     end
 
     test "shows the instance default when the field is blank", %{conn: conn, profile: profile} do
-      previous = Application.get_env(:tymeslot, :booking_privacy_policy_url)
-      Application.put_env(:tymeslot, :booking_privacy_policy_url, "https://host.example/privacy")
-
-      on_exit(fn ->
-        if previous,
-          do: Application.put_env(:tymeslot, :booking_privacy_policy_url, previous),
-          else: Application.delete_env(:tymeslot, :booking_privacy_policy_url)
-      end)
+      with_scoped_config(:tymeslot, :booking_privacy_policy_url, "https://host.example/privacy")
 
       view = open_settings(conn)
 

@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.PollInvitationEmailsTest do
 
   @moduletag :workers
   @moduletag :emails
+  @moduletag sync: :mailbox
 
   import Swoosh.TestAssertions
   import Tymeslot.Factory

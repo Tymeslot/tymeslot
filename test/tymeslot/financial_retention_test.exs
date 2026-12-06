@@ -60,13 +60,13 @@ defmodule Tymeslot.FinancialRetentionTest do
     end
 
     test "scrubs attendee PII, retains host PII, soft-deletes connect, touches both tables" do
-      user = insert(:user, email: "host@example.com")
+      user = insert(:user, email: "host-financial-retention@example.com")
       insert(:connect_account, user: user, status: :active)
 
       bp =
         insert(:booking_payment,
           host_user_id: user.id,
-          host_email: "host@example.com",
+          host_email: "host-financial-retention@example.com",
           host_name: "Host Person",
           attendee_email: "alice@example.com",
           attendee_name: "Alice",
@@ -76,7 +76,7 @@ defmodule Tymeslot.FinancialRetentionTest do
       pt =
         insert(:payment_transaction,
           user: user,
-          host_email: "host@example.com",
+          host_email: "host-financial-retention@example.com",
           host_name: "Host Person"
         )
 
@@ -84,7 +84,7 @@ defmodule Tymeslot.FinancialRetentionTest do
 
       bp = Repo.reload(bp)
       # host snapshot retained
-      assert bp.host_email == "host@example.com"
+      assert bp.host_email == "host-financial-retention@example.com"
       assert bp.host_name == "Host Person"
       assert bp.host_user_id == user.id
       # attendee PII scrubbed to nil
@@ -96,7 +96,7 @@ defmodule Tymeslot.FinancialRetentionTest do
       pt = Repo.reload(pt)
       assert pt.user_id == nil
       # host snapshot retained on payment_transactions
-      assert pt.host_email == "host@example.com"
+      assert pt.host_email == "host-financial-retention@example.com"
       assert pt.host_name == "Host Person"
       assert %DateTime{} = pt.host_deleted_at
 
@@ -297,7 +297,7 @@ defmodule Tymeslot.FinancialRetentionTest do
       expired =
         insert(:paid_booking_payment,
           host_user_id: user.id,
-          host_email: "host@example.com",
+          host_email: "host-financial-retention@example.com",
           paid_at: @end_of_2026
         )
 
@@ -309,7 +309,7 @@ defmodule Tymeslot.FinancialRetentionTest do
       scrubbed = Repo.reload(expired)
       assert is_nil(scrubbed.attendee_email)
       assert is_nil(scrubbed.attendee_name)
-      assert scrubbed.host_email == "host@example.com"
+      assert scrubbed.host_email == "host-financial-retention@example.com"
       assert scrubbed.amount_cents == expired.amount_cents
 
       untouched = Repo.reload(current)

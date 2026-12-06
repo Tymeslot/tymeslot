@@ -5,6 +5,7 @@ defmodule Tymeslot.Workers.ObanMaintenanceWorkerAlertTest do
 
   @moduletag :workers
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
 

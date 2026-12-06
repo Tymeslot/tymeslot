@@ -19,7 +19,7 @@ defmodule TymeslotWeb.Dashboard.BookingPagesSwitcherTest do
   setup :setup_dashboard_user_with_theme
 
   setup %{profile: profile} do
-    %{profile: profile |> Changeset.change(username: "joern") |> Repo.update!()}
+    %{profile: profile |> Changeset.change(username: "joern-3") |> Repo.update!()}
   end
 
   describe "switcher" do
@@ -97,7 +97,7 @@ defmodule TymeslotWeb.Dashboard.BookingPagesSwitcherTest do
     view |> element("[phx-click='show_delete']") |> render_click()
 
     warning = "#page-settings-#{page.id}-delete"
-    assert has_element?(view, warning, "will lead to your main page at /joern")
+    assert has_element?(view, warning, "will lead to your main page at /joern-3")
     assert has_element?(view, warning, "websites that embed it will show your main page")
     assert has_element?(view, "[data-testid='delete-page-unlisted-types'] li", "Deep audit")
     refute has_element?(view, "[data-testid='delete-page-unlisted-types'] li", "Intro")
@@ -134,6 +134,6 @@ defmodule TymeslotWeb.Dashboard.BookingPagesSwitcherTest do
 
     {:ok, reloaded, _html} = live(ctx.conn, ~p"/dashboard/embed?#{[page: page.id]}")
     assert has_element?(reloaded, "#embed-page-picker option[value='#{page.id}'][selected]")
-    assert render(reloaded) =~ "/joern/audits"
+    assert render(reloaded) =~ "/joern-3/audits"
   end
 end

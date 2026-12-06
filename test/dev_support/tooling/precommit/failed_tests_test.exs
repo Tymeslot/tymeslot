@@ -121,6 +121,7 @@ defmodule Tymeslot.Precommit.FailedTestsTest do
       [
         capture: capture,
         command: "test.elixir",
+        tag_filters: ["--include", "migrations"],
         env: :test,
         manifest: manifest,
         partition_base: "_next",
@@ -150,7 +151,9 @@ defmodule Tymeslot.Precommit.FailedTestsTest do
              ]
 
       assert output == "Result: 1/2 passed\nFailed: 1 test\n"
-      assert_received {:rerun, ["test.elixir", "--failed"], :test, env}
+      # The step's tag selection carries over, so a failed test in a suite
+      # excluded by default is rerun rather than skipped.
+      assert_received {:rerun, ["test.elixir", "--include", "migrations", "--failed"], :test, env}
       assert env["MIX_TEST_PARTITION"] == "1"
       assert env["MIX_TEST_PARTITION_BASE"] == "_next"
       assert env["ERL_FLAGS"] == "+S 9:9"

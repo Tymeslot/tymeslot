@@ -11,15 +11,13 @@ defmodule TymeslotWeb.AuthLiveSignupRateLimitTest do
   out early.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :auth
 
   alias Tymeslot.Auth
-  alias Tymeslot.Security.RateLimiter
 
   setup do
-    on_exit(fn -> RateLimiter.clear_all() end)
     :ok
   end
 

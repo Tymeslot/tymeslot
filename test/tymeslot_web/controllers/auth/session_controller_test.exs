@@ -1,6 +1,8 @@
 defmodule TymeslotWeb.SessionControllerTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :auth
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Phoenix.Flash
   alias Tymeslot.Auth.UserSessionQueries
@@ -9,7 +11,7 @@ defmodule TymeslotWeb.SessionControllerTest do
   alias Tymeslot.Factory
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Repo
-  alias Tymeslot.Security.{Password, RateLimiter}
+  alias Tymeslot.Security.Password
 
   describe "POST /auth/session" do
     setup do
@@ -189,9 +191,7 @@ defmodule TymeslotWeb.SessionControllerTest do
 
   describe "POST /auth/session — password auth disabled" do
     setup do
-      original = Application.get_env(:tymeslot, :password_auth_enabled)
-      Application.put_env(:tymeslot, :password_auth_enabled, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :password_auth_enabled, original) end)
+      with_scoped_config(:tymeslot, :password_auth_enabled, false)
 
       password = "Password1234!"
 
@@ -227,8 +227,6 @@ defmodule TymeslotWeb.SessionControllerTest do
 
   describe "rate limiting — POST /auth/session" do
     setup do
-      on_exit(fn -> RateLimiter.clear_all() end)
-
       password = "Password1234!"
 
       user =

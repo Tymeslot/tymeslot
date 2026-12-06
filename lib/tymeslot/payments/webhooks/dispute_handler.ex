@@ -15,6 +15,7 @@ defmodule Tymeslot.Payments.Webhooks.DisputeHandler do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Stripe.Charges
@@ -336,7 +337,7 @@ defmodule Tymeslot.Payments.Webhooks.DisputeHandler do
 
   defp deliver_dispute_email(template_fun, data) do
     email = get_admin_email()
-    template = Application.get_env(:tymeslot, :dispute_alert_template)
+    template = AppEnv.get_env(:tymeslot, :dispute_alert_template)
 
     cond do
       is_nil(template) or not Code.ensure_loaded?(template) ->
@@ -378,6 +379,6 @@ defmodule Tymeslot.Payments.Webhooks.DisputeHandler do
   # `:admin_alert_email` is the declared key for operator alerts (`config.exs`,
   # `runtime.exs`), and an overlay that wants a different address sets that one.
   defp get_admin_email do
-    Application.get_env(:tymeslot, :admin_alert_email)
+    AppEnv.get_env(:tymeslot, :admin_alert_email)
   end
 end

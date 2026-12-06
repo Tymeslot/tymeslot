@@ -16,6 +16,7 @@ defmodule TymeslotWeb.AdminSurfaceLocaleMountTest do
 
   @moduletag :i18n
   @moduletag :live
+  @moduletag sync: :app_env
 
   setup :with_booking_only_dutch
 

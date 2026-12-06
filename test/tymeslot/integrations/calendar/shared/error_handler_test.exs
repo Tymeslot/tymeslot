@@ -2,6 +2,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorHandlerTest do
   use ExUnit.Case, async: false
 
   @moduletag :integrations
+  @moduletag sync: :logger
 
   alias Tymeslot.Integrations.Calendar.Shared.ErrorHandler
   alias Tymeslot.Test.LogCapture

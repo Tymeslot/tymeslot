@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Themes.ThemeOpennessTest do
 
   @moduletag :themes
   @moduletag :integration
+  @moduletag sync: [:app_env, :file_system]
 
   import Mox
   import Phoenix.LiveViewTest

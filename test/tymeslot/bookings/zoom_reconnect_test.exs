@@ -6,9 +6,7 @@ defmodule Tymeslot.Bookings.ZoomReconnectTest do
   again, whichever way the callback finds the integration.
   """
 
-  # Not async: the Zoom circuit breaker is application-wide, so this module
-  # needs the breaker reset that only runs between non-async modules.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings

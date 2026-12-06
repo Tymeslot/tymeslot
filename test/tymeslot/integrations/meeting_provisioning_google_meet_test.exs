@@ -6,7 +6,7 @@ defmodule Tymeslot.Integrations.MeetingProvisioningGoogleMeetTest do
   with the booking's event.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   import Mox

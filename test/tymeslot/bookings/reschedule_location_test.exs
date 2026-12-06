@@ -9,9 +9,7 @@ defmodule Tymeslot.Bookings.RescheduleLocationTest do
   keeps the room.
   """
 
-  # Not async: the Zoom release chain goes through the application-wide video
-  # circuit breaker, which DataCase only resets between non-async modules.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings

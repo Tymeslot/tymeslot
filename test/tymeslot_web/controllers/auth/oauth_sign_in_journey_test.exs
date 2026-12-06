@@ -12,6 +12,7 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
   @moduletag :auth
   @moduletag :controllers
   @moduletag :integration
+  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 

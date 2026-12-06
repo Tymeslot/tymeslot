@@ -4,6 +4,7 @@ defmodule Tymeslot.Payments.Webhooks.CheckoutSessionHandler do
   """
   @behaviour Tymeslot.Payments.Behaviours.WebhookHandler
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Payments.Behaviours.WebhookHandler
 
@@ -37,7 +38,7 @@ defmodule Tymeslot.Payments.Webhooks.CheckoutSessionHandler do
   def handle(_event), do: {:error, :permanent, :missing_session_id}
 
   defp handle_subscription_completion(session) do
-    manager = Application.get_env(:tymeslot, :subscription_manager)
+    manager = AppEnv.get_env(:tymeslot, :subscription_manager)
 
     if manager do
       case manager.handle_checkout_completed(session) do

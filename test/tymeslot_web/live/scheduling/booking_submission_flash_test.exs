@@ -23,24 +23,26 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
 
   use TymeslotWeb.LiveCase, async: false
   @moduletag :utils
+  @moduletag sync: [:system_env, :app_env]
 
   import Mox
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Captcha.Altcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.AltchaHelpers
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     AvailabilityCache.clear_all()
 
     # Disable reCAPTCHA by default so tests targeting the other gates stay
@@ -169,6 +171,77 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     assert render(view) =~ "Too many booking attempts"
   end
 
+  describe "the per-host booking cap" do
+    test "refuses a fresh IP and attendee once the host's cap is spent, and logs it", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type
+    } do
+      view = navigate_to_booking_form(conn, profile, event_type)
+      saturate_host_cap(profile.user_id)
+      LogCapture.attach()
+
+      # The per-IP and per-recipient buckets are empty, so only the host's cap
+      # can refuse this.
+      assert submit_booking(view, "fresh-booker@example.com") =~ "Too many booking attempts"
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+
+      event = await_security_event("booking_host_cap_reached")
+      assert event.level == :warning
+      assert event.meta.user_id == profile.user_id
+      assert event.meta.limit_type == "host_page"
+    end
+
+    test "charges a booking the page accepts", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type
+    } do
+      room = host_cap_room(profile.user_id)
+      view = navigate_to_booking_form(conn, profile, event_type)
+
+      submit_booking(view, "charged-booker@example.com")
+      wait_until(fn -> Repo.aggregate(MeetingSchema, :count, :id) == 1 end)
+
+      assert host_cap_room(profile.user_id) == room - 1
+    end
+
+    # Anyone can submit for a time the host's calendar already holds, so a
+    # refused submission must not spend the cap, or such submissions alone
+    # could close the host's page.
+    test "spends nothing on a submission lost to a taken slot", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type
+    } do
+      room = host_cap_room(profile.user_id)
+
+      # Both walks pick tomorrow's first free time; the rival books it first.
+      rival = navigate_to_booking_form(conn, profile, event_type)
+      loser = navigate_to_booking_form(conn, profile, event_type)
+      submit_booking(rival, "cap-rival@example.com")
+      wait_until(fn -> Repo.aggregate(MeetingSchema, :count, :id) == 1 end)
+
+      submit_booking(loser, "cap-loser@example.com")
+
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 1
+      assert host_cap_room(profile.user_id) == room - 1
+    end
+
+    test "leaves another host's page bookable", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type
+    } do
+      other_host = insert(:user)
+      saturate_host_cap(other_host.id)
+
+      view = navigate_to_booking_form(conn, profile, event_type)
+
+      assert_retry_succeeds(view, "unaffected-booker@example.com")
+    end
+  end
+
   describe "retrying in the same session after a gate rejected the submission" do
     test "after the per-IP rate limit blocked it", %{
       conn: conn,
@@ -183,6 +256,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       # The window passes and the booker tries again.
       RateLimiter.clear_all()
 
+      RateLimiter.clear_all()
       assert_retry_succeeds(view, "retry-ip@example.com")
     end
 
@@ -198,6 +272,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
 
       RateLimiter.clear_all()
 
+      RateLimiter.clear_all()
       assert_retry_succeeds(view, "retry-mailbox@example.com")
     end
 
@@ -382,6 +457,32 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       assert Repo.aggregate(MeetingSchema, :count, :id) == 0
     end
 
+    # Inside a website served over plain HTTP the frame is not a secure
+    # context, however the booking page is served: the booker is pointed at
+    # the booking page itself, where the check can run.
+    test "an embed on a plain-HTTP website points the booker at the booking page", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type
+    } do
+      profile
+      |> Changeset.change(allowed_embed_domains: ["embedder.test"])
+      |> Repo.update!()
+
+      view =
+        conn
+        |> put_req_header("referer", "http://embedder.test/book")
+        |> navigate_to_booking_form(profile, event_type, embed: "1")
+
+      assert :sys.get_state(view.pid).socket.assigns[:embedded] == true
+
+      html = submit_booking(view, "altcha-embed@example.com", "ALTCHA_INSECURE_CONTEXT")
+
+      assert html =~ "the website it is part of does not use a secure (HTTPS) connection"
+      assert html =~ "/#{profile.username}"
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+    end
+
     test "a booking that goes through pushes no reset", %{view: view} do
       submit_booking(view, "altcha-booked@example.com", AltchaHelpers.solved_payload())
 
@@ -442,6 +543,20 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     Enum.each(1..5, fn _i ->
       RateLimiter.check(:booking_recipient, email)
     end)
+  end
+
+  defp saturate_host_cap(host_id) do
+    :ok = RateLimiter.consume(:booking_host_page, host_id, host_cap_room(host_id))
+  end
+
+  defp host_cap_room(host_id), do: RateLimiter.remaining(:booking_host_page, host_id)
+
+  defp await_security_event(event_type) do
+    receive do
+      {:captured_log, %{meta: %{event_type: ^event_type}} = event} -> event
+    after
+      1_000 -> flunk("no #{event_type} security event was logged")
+    end
   end
 
   defp saturate_booking_rate_limit(client_ip) do

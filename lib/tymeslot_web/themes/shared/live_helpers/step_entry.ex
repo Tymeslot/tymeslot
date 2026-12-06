@@ -39,6 +39,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
     OrganizerHelpers
   }
 
+  alias TymeslotWeb.Live.Shared.SubmitClock
   alias TymeslotWeb.Themes.Shared.BookingLocation
   alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.CustomQuestions.Engine, as: QEngine
@@ -579,6 +580,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
     |> assign(:client_ip, client_ip)
     |> assign(:submission_token, submission_token)
     |> assign(:submission_processed, false)
+    |> SubmitClock.start()
   end
 
   # What the visitor typed into the form while it was open earlier in this

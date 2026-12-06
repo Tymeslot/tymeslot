@@ -9,6 +9,7 @@ defmodule CredoChecks.TestModuleTagRequiredTest do
   alias CredoChecks.TestModuleTagRequired
 
   @moduletag :dev_support
+  @moduletag sync: :browser
 
   setup_all do
     Application.ensure_all_started(:credo)
