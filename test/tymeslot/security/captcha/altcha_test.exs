@@ -95,6 +95,14 @@ defmodule Tymeslot.Security.Captcha.AltchaTest do
       assert Repo.aggregate(SpentChallengeSchema, :count) == 0
     end
 
+    # A memory-hard parameter (Scrypt/Argon2id) would make the visitor's
+    # browser allocate that much per worker; the server issues none, so a
+    # signed challenge carrying one is not ours to accept.
+    test "a validly signed challenge carrying a memory cost is invalid" do
+      assert {:error, :invalid} = Altcha.verify(payload_with(memory_cost: 65_536))
+      assert Repo.aggregate(SpentChallengeSchema, :count) == 0
+    end
+
     test "well-formed JSON of the wrong shape is invalid, not a crash" do
       for json <- [
             ~s({}),
@@ -145,6 +153,18 @@ defmodule Tymeslot.Security.Captcha.AltchaTest do
 
       {:ok, _settings} = AppSettings.update(%{altcha_difficulty: "low"})
       assert Altcha.create_challenge().parameters.cost == 11
+    end
+
+    # Solving costs the visitor's device CPU only: PBKDF2 has no memory
+    # parameter, so the widget's memory use is its workers' own, which it
+    # caps itself (at most four on a device reporting 4 GB or less, halved and
+    # retried on an out-of-memory error).
+    test "issues PBKDF2 challenges with no memory or parallelism cost" do
+      parameters = Altcha.create_challenge().parameters
+
+      assert parameters.algorithm == "PBKDF2/SHA-256"
+      assert parameters.memory_cost == nil
+      assert parameters.parallelism == nil
     end
 
     test "the challenge expires in the documented lifetime" do
