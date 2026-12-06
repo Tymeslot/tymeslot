@@ -7,7 +7,6 @@ defmodule TymeslotWeb.Scheduling.BookingUnverifiableTest do
 
   use TymeslotWeb.LiveCase, async: true
 
-  import ExUnit.CaptureLog
   import Mox
   import Tymeslot.BookingTestHelpers
   import Tymeslot.Factory
@@ -19,6 +18,7 @@ defmodule TymeslotWeb.Scheduling.BookingUnverifiableTest do
   alias Ecto.Changeset
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -67,8 +67,8 @@ defmodule TymeslotWeb.Scheduling.BookingUnverifiableTest do
       {:error, :all_calendars_unavailable}
     end)
 
-    log =
-      capture_log([level: :error], fn ->
+    errors =
+      logged_errors(fn ->
         view
         |> form("form[data-testid='booking-form']", %{
           "booking" => %{"name" => "Ada Booker", "email" => "ada@example.com"}
@@ -78,7 +78,7 @@ defmodule TymeslotWeb.Scheduling.BookingUnverifiableTest do
         eventually(fn -> assert render(view) =~ "check the host" end)
       end)
 
-    refute log =~ "Failed to create meeting appointment"
+    refute Enum.any?(errors, &(&1 =~ "Failed to create meeting appointment"))
     assert Repo.aggregate(MeetingSchema, :count, :id) == 0
   end
 
@@ -90,8 +90,8 @@ defmodule TymeslotWeb.Scheduling.BookingUnverifiableTest do
 
     event_type |> Changeset.change(invitation_only: true) |> Repo.update!()
 
-    log =
-      capture_log([level: :error], fn ->
+    errors =
+      logged_errors(fn ->
         view
         |> form("form[data-testid='booking-form']", %{
           "booking" => %{"name" => "Ada Booker", "email" => "ada@example.com"}
@@ -101,7 +101,14 @@ defmodule TymeslotWeb.Scheduling.BookingUnverifiableTest do
         eventually(fn -> assert render(view) =~ "invitation" end)
       end)
 
-    refute log =~ "Failed to create meeting appointment"
+    refute Enum.any?(errors, &(&1 =~ "Failed to create meeting appointment"))
     assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+  end
+
+  # Scoped to this test: a node-wide capture also records what concurrent
+  # tests log, so it would see their failed bookings as this one's.
+  defp logged_errors(fun) do
+    LogCapture.with_capture([scope: :test, level: :error], fun)
+    Enum.map(LogCapture.drain(), &LogCapture.message_text(&1.msg))
   end
 end
