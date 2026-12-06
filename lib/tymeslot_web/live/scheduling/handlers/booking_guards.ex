@@ -26,12 +26,13 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
       must come after form validation.
     * **Per-host rate limit**: keyed on the organiser, the one limit whose key
       the submitter does not choose, so it caps what a script rotating both
-      addresses and attendees can pour onto one host's page. Anyone can spend
-      it to close that page, so it is charged last, only once every other gate
-      has passed, and a refusal is logged as a `booking_host_cap_reached`
-      security event. A demo page skips it: its organiser is not a user, so
-      there is no account to key the limit on, and a demo booking creates
-      nothing and sends nothing.
+      addresses and attendees can pour onto one host's page. Anyone who can
+      book can spend it, so it sits far above any real host's volume, the
+      gate here only checks that it has room, and a booking is charged once
+      the page accepts it (`charge_host_cap/1`). A refusal is logged as a
+      `booking_host_cap_reached` security event. A demo page skips it: its
+      organiser is not a user, so there is no account to key the limit on,
+      and a demo booking creates nothing and sends nothing.
 
   The time to submit and the rate limits are skipped for a verified owner
   preview: it creates nothing to limit, and it is the host trying their own
@@ -56,6 +57,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   import Phoenix.Component, only: [assign: 3]
 
   alias Tymeslot.Demo
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
@@ -228,21 +230,19 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   end
 
   defp check_host_rate_limit(socket) do
-    if preview_submission?(socket) or Demo.demo_mode?(socket) do
-      {:ok, socket}
-    else
-      enforce_host_rate_limit(socket)
-    end
+    if host_cap_applies?(socket), do: enforce_host_rate_limit(socket), else: {:ok, socket}
   end
 
+  # Only checks that the host's cap has room; `charge_host_cap/1` spends it
+  # once the booking is accepted.
   defp enforce_host_rate_limit(socket) do
     host_id = socket.assigns.organizer_user_id
 
-    case RateLimiter.check(:booking_host_page, host_id) do
-      :ok ->
+    case RateLimiter.remaining(:booking_host_page, host_id) do
+      room when is_integer(room) and room > 0 ->
         {:ok, socket}
 
-      {:error, :rate_limited, _message} ->
+      0 ->
         SecurityLogger.log_security_event(
           "booking_host_cap_reached",
           %{
@@ -255,8 +255,41 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
         )
 
         {:error, too_many_attempts(socket)}
+
+      # A page whose organiser is not a user (a pseudo-organiser that
+      # `host_cap_applies?/1` does not know) is refused rather than crashing
+      # the submit.
+      {:error, reason} ->
+        Logger.error("Booking host cap could not be read",
+          reason: LogFormat.reason(reason),
+          limit_type: "host_page"
+        )
+
+        {:error, too_many_attempts(socket)}
     end
   end
+
+  @doc """
+  Charges a booking the page accepted to its host's cap (`:booking_host_page`).
+
+  The guard in `run/3` only checks that the cap has room, so a submission
+  refused afterwards (a slot taken meanwhile, a series no longer free, an
+  error) spends nothing. Two submissions racing for the last unit can both
+  pass the check; the cap is a backstop, so that overshoot is accepted.
+  """
+  @spec charge_host_cap(socket()) :: :ok
+  def charge_host_cap(socket) do
+    if host_cap_applies?(socket) do
+      _charged = RateLimiter.consume(:booking_host_page, socket.assigns.organizer_user_id, 1)
+    end
+
+    :ok
+  end
+
+  # An owner preview and a demo page create nothing and send nothing, so the
+  # cap has nothing to protect there; a demo's organiser is not a user either.
+  defp host_cap_applies?(socket),
+    do: not (preview_submission?(socket) or Demo.demo_mode?(socket))
 
   # Deliberately the same wording for every rate limit: a distinguishable
   # message would tell an attacker which limit they hit and so which axis to

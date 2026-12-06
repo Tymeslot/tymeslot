@@ -191,6 +191,42 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       assert event.meta.limit_type == "host_page"
     end
 
+    test "charges a booking the page accepts", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type
+    } do
+      room = host_cap_room(profile.user_id)
+      view = navigate_to_booking_form(conn, profile, event_type)
+
+      submit_booking(view, "charged-booker@example.com")
+      wait_until(fn -> Repo.aggregate(MeetingSchema, :count, :id) == 1 end)
+
+      assert host_cap_room(profile.user_id) == room - 1
+    end
+
+    # Anyone can submit for a time the host's calendar already holds, so a
+    # refused submission must not spend the cap, or such submissions alone
+    # could close the host's page.
+    test "spends nothing on a submission lost to a taken slot", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type
+    } do
+      room = host_cap_room(profile.user_id)
+
+      # Both walks pick tomorrow's first free time; the rival books it first.
+      rival = navigate_to_booking_form(conn, profile, event_type)
+      loser = navigate_to_booking_form(conn, profile, event_type)
+      submit_booking(rival, "cap-rival@example.com")
+      wait_until(fn -> Repo.aggregate(MeetingSchema, :count, :id) == 1 end)
+
+      submit_booking(loser, "cap-loser@example.com")
+
+      assert Repo.aggregate(MeetingSchema, :count, :id) == 1
+      assert host_cap_room(profile.user_id) == room - 1
+    end
+
     test "leaves another host's page bookable", %{
       conn: conn,
       profile: profile,
@@ -483,11 +519,10 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
   end
 
   defp saturate_host_cap(host_id) do
-    # `:booking_host_page` allows 60 bookings per hour per host.
-    Enum.each(1..60, fn _i ->
-      RateLimiter.check(:booking_host_page, host_id)
-    end)
+    :ok = RateLimiter.consume(:booking_host_page, host_id, host_cap_room(host_id))
   end
+
+  defp host_cap_room(host_id), do: RateLimiter.remaining(:booking_host_page, host_id)
 
   defp await_security_event(event_type) do
     receive do

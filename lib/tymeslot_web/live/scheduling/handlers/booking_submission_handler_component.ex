@@ -359,6 +359,8 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   end
 
   defp handle_submit_result(socket, result, sanitized_params, orchestrator) do
+    if accepted?(result), do: BookingGuards.charge_host_cap(socket)
+
     case result do
       {:ok, :payment_required, %{meeting: meeting, seat_hold: hold, checkout_url: url}} ->
         handle_seat_payment_required(socket, meeting, hold, url, sanitized_params)
@@ -387,6 +389,10 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
         handle_booking_error(socket, reason)
     end
   end
+
+  defp accepted?({:ok, _booked}), do: true
+  defp accepted?({:ok, :payment_required, _held}), do: true
+  defp accepted?(_refused), do: false
 
   # A booked series is confirmed through its first session, as the booker
   # holds it: their seat on a group type's session. The confirmation lists

@@ -153,7 +153,8 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBookingTest do
       profile: profile,
       event_type: event_type
     } do
-      Enum.each(1..60, fn _i -> RateLimiter.check(:booking_host_page, user.id) end)
+      room = RateLimiter.remaining(:booking_host_page, user.id)
+      :ok = RateLimiter.consume(:booking_host_page, user.id, room)
 
       preview = navigate_to_preview(conn, profile, event_type, PreviewToken.sign(user.id))
       html = submit_booking(preview, "owner-preview@example.com")

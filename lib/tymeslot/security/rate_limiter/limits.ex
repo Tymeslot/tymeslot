@@ -261,13 +261,16 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
             # script rotating addresses and inventing attendees stays under both
             # while it fills one host's calendar. This one is keyed on the host,
             # across all their meeting types, so spreading a flood over several
-            # types gains nothing. Anyone can spend it to close a host's page, so
-            # it sits far above a real host's peak, and the booking guard charges
-            # it only after every other gate has passed.
+            # types gains nothing. It is a backstop against abuse, never a quota:
+            # the hourly tier lets a group session with the most seats a meeting
+            # type allows (999) fill within the hour. The guard only checks that
+            # there is room, and a booking is charged once the page accepts it
+            # (`BookingGuards.charge_host_cap/1`), so submissions refused later
+            # (a taken slot, an error) cannot close a host's page.
             booking_host_page: [
               prefix: "booking_host_page",
               scope: :user,
-              tiers: [{"1h", 60, @hour}, {"1d", 300, @day}],
+              tiers: [{"1h", 1_000, @hour}, {"1d", 5_000, @day}],
               operation: "booking to one host",
               log: false
             ],
