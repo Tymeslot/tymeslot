@@ -2,7 +2,6 @@ defmodule Tymeslot.Analytics.ContractTest do
   use ExUnit.Case, async: true
   @moduletag :infrastructure
 
-  import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Analytics.Contract
@@ -94,21 +93,19 @@ defmodule Tymeslot.Analytics.ContractTest do
     end
 
     test "returns {:error, _} for an unknown event — does not raise" do
-      log =
-        capture_log(fn ->
-          assert {:error, _reason} = Contract.validate!("unknown_event", %{})
-        end)
+      LogCapture.attach(scope: :test)
 
-      assert log =~ "analytics event dropped"
+      assert {:error, _reason} = Contract.validate!("unknown_event", %{})
+
+      assert LogCapture.await_log("analytics event dropped")
     end
 
     test "returns :ok for a valid event — no warning logged" do
-      log =
-        capture_log(fn ->
-          assert :ok = Contract.validate!("onboarding_step_completed", %{step: "profile"})
-        end)
+      LogCapture.attach(scope: :test)
 
-      refute log =~ "analytics event dropped"
+      assert :ok = Contract.validate!("onboarding_step_completed", %{step: "profile"})
+
+      assert LogCapture.drain() == []
     end
   end
 end

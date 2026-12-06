@@ -46,7 +46,12 @@ defmodule Tymeslot.Bookings.GroupBookingEmailsIntegrationTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
+    user =
+      insert(:user,
+        email: "organizer-group-booking-emails-integration@example.com",
+        name: "Test Organizer"
+      )
+
     profile = insert(:profile, user: user, timezone: "America/New_York")
     open_schedule_for(profile)
 
@@ -129,7 +134,7 @@ defmodule Tymeslot.Bookings.GroupBookingEmailsIntegrationTest do
     expect(EmailServiceMock, :send_seat_update_to_organizer, fn :booked,
                                                                 organizer_email,
                                                                 details ->
-      assert organizer_email == "organizer@example.com"
+      assert organizer_email == "organizer-group-booking-emails-integration@example.com"
       assert details.attendee_name == "Second Booker"
       assert details.attendee_email == "second@example.com"
       assert details.attendee_message == "Count me in"
@@ -193,7 +198,7 @@ defmodule Tymeslot.Bookings.GroupBookingEmailsIntegrationTest do
 
     expect(EmailServiceMock, :send_appointment_reminder_to_organizer, fn organizer_email,
                                                                          details ->
-      assert organizer_email == "organizer@example.com"
+      assert organizer_email == "organizer-group-booking-emails-integration@example.com"
       assert details.attendee_name == "2 participants"
       # The public links to manage a booking are refused for a group meeting.
       assert details.cancel_url == nil

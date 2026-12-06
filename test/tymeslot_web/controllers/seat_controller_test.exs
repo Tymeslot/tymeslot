@@ -28,7 +28,7 @@ defmodule TymeslotWeb.SeatControllerTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
+    user = insert(:user, email: "organizer-seat-controller@example.com", name: "Test Organizer")
 
     profile =
       insert(:profile, user: user, timezone: "America/New_York", username: "test-organizer")

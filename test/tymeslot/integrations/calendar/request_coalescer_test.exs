@@ -28,11 +28,14 @@ defmodule Tymeslot.Integrations.Calendar.RequestCoalescerTest do
 
   defp counter, do: Agent.get(__MODULE__.Counter, & &1)
 
-  defp wait_for_waiters(expected_count) do
+  # Counts the waiters under this test's own key only: the coalescer's state is
+  # shared by every concurrent test, so a total across keys could be satisfied
+  # by another test's fetch.
+  defp wait_for_waiters(key, expected_count) do
     Eventually.eventually(
       fn ->
         %{requests: requests} = :sys.get_state(RequestCoalescer)
-        requests |> Map.values() |> Enum.map(&length(&1.waiters)) |> Enum.sum() >= expected_count
+        length(get_in(requests, [key, :waiters]) || []) >= expected_count
       end,
       timeout: @await_timeout,
       interval: 10,
@@ -81,7 +84,7 @@ defmodule Tymeslot.Integrations.Calendar.RequestCoalescerTest do
     Enum.each(tasks, fn task -> send(task.pid, {:go, ref}) end)
 
     assert_receive {:fetch_started, ^ref, fetch_pid}, @receive_timeout
-    wait_for_waiters(5)
+    wait_for_waiters({user_id, start_date, end_date}, 5)
     send(fetch_pid, {:release_fetch, ref})
 
     results = Task.await_many(tasks, @await_timeout)
@@ -131,7 +134,7 @@ defmodule Tymeslot.Integrations.Calendar.RequestCoalescerTest do
     Enum.each(tasks, fn task -> send(task.pid, {:go, ref}) end)
 
     assert_receive {:fetch_started, ^ref, fetch_pid}, @receive_timeout
-    wait_for_waiters(3)
+    wait_for_waiters({user_id, start_date, end_date}, 3)
     send(fetch_pid, {:release_fetch, ref})
 
     results = Task.await_many(tasks, @await_timeout)
@@ -212,8 +215,19 @@ defmodule Tymeslot.Integrations.Calendar.RequestCoalescerTest do
       refute_leaks(reason)
     end
 
+    test "tells a waiter on a call that exited with an exception only its kind" do
+      assert {:error, {:task_failed, ArgumentError} = reason} =
+               RequestCoalescer.coalesce(9_103, ~D[2024-04-01], ~D[2024-04-07], fn ->
+                 exit({%ArgumentError{message: @secret}, [{__MODULE__, :fetch, 0, []}]})
+               end)
+
+      refute_leaks(reason)
+    end
+
+    # The fetch task restores the caller's `$callers` before the fetch runs and
+    # keeps them when it logs the failure, so the log is the test's own.
     test "keeps a raised exception's message in the server log" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       {:error, {:task_failed, RuntimeError}} =
         RequestCoalescer.coalesce(9_104, ~D[2024-04-01], ~D[2024-04-07], fn ->
@@ -226,7 +240,7 @@ defmodule Tymeslot.Integrations.Calendar.RequestCoalescerTest do
     end
 
     test "keeps an exit's reason in the server log" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       {:error, {:task_failed, :shutdown}} =
         RequestCoalescer.coalesce(9_105, ~D[2024-04-01], ~D[2024-04-07], fn ->
@@ -236,15 +250,6 @@ defmodule Tymeslot.Integrations.Calendar.RequestCoalescerTest do
       event = LogCapture.await_log("Calendar fetch exited")
       assert event.meta.kind == ":shutdown"
       assert event.meta.reason =~ "server_gone"
-    end
-
-    test "tells a waiter on a call that exited with an exception only its kind" do
-      assert {:error, {:task_failed, ArgumentError} = reason} =
-               RequestCoalescer.coalesce(9_103, ~D[2024-04-01], ~D[2024-04-07], fn ->
-                 exit({%ArgumentError{message: @secret}, [{__MODULE__, :fetch, 0, []}]})
-               end)
-
-      refute_leaks(reason)
     end
   end
 end

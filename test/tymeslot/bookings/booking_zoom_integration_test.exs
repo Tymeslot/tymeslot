@@ -41,7 +41,7 @@ defmodule Tymeslot.Bookings.BookingZoomIntegrationTest do
     # The booking flow checks the organizer's calendar for conflicts.
     TestMocks.setup_calendar_mocks()
 
-    user = insert(:user, email: "host@example.com", name: "Zoom Host")
+    user = insert(:user, email: "host-booking-zoom-integration@example.com", name: "Zoom Host")
     profile = insert(:profile, user: user, timezone: "America/New_York")
     # Zoom integration is the subject here, so the host offers every hour of
     # every day and the schedule never refuses the bookings these tests make.

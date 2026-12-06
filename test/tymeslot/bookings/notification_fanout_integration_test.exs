@@ -79,7 +79,12 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
       telegram_notifications_allowed: true
     )
 
-    user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
+    user =
+      insert(:user,
+        email: "organizer-notification-fanout-integration@example.com",
+        name: "Test Organizer"
+      )
+
     profile = insert(:profile, user: user, timezone: "UTC")
     # Notification fan-out is the subject here, so the host offers every hour
     # of every day and the schedule never refuses the bookings these tests make.

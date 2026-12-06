@@ -44,7 +44,7 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "host@example.com", name: "Host")
+    user = insert(:user, email: "host-planned-sessions@example.com", name: "Host")
     # No availability schedule is opened: a fixed-date type is offered from
     # its sessions alone, so the schedule must never be why it works.
     profile = insert(:profile, user: user, timezone: "Etc/UTC")
@@ -493,7 +493,7 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
         status: :confirmed,
         organizer_user_id: ctx.user.id,
         organizer_name: "Host",
-        organizer_email: "host@example.com",
+        organizer_email: "host-planned-sessions@example.com",
         meeting_type_id: ctx.meeting_type.id
       }
 

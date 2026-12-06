@@ -10,7 +10,6 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
   @moduletag :emails
   @moduletag :bookings
 
-  import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
 
@@ -21,6 +20,7 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
   alias Tymeslot.Emails.Templates.SeatUpdateForOrganizer
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Notifications.ContentBuilder
+  alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Endpoint
 
   setup do
@@ -130,13 +130,13 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
     test "logs no missing-timezone warning: a group slot has no attendee of its own", %{
       meeting: meeting
     } do
-      log =
-        capture_log(fn ->
-          AppointmentBuilder.for_organizer_of_group(meeting, 2)
-          ContentBuilder.build_appointment_details(meeting)
-        end)
+      LogCapture.attach(scope: :test)
 
-      refute log =~ "Missing attendee_timezone"
+      AppointmentBuilder.for_organizer_of_group(meeting, 2)
+      ContentBuilder.build_appointment_details(meeting)
+
+      logged = Enum.map(LogCapture.drain(), &LogCapture.message_text(&1.msg))
+      assert Enum.filter(logged, &(&1 =~ "Missing attendee_timezone")) == []
     end
   end
 

@@ -89,7 +89,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugTest do
       profile =
         insert(:profile,
           user: user,
-          username: "testuser",
+          username: "headers-embed-user",
           allowed_embed_domains: ["example.com", "my-site.net"]
         )
 
@@ -391,11 +391,15 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugTest do
       user = insert(:user)
 
       _profile =
-        insert(:profile, user: user, username: "sarah", allowed_embed_domains: ["example.com"])
+        insert(:profile,
+          user: user,
+          username: "headers-sarah",
+          allowed_embed_domains: ["example.com"]
+        )
 
       conn =
         conn
-        |> Map.put(:request_path, "/sarah/30")
+        |> Map.put(:request_path, "/headers-sarah/30")
         |> SecurityHeadersPlug.call(allow_embedding: true)
 
       assert [csp] = get_resp_header(conn, "content-security-policy")

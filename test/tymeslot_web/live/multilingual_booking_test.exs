@@ -18,7 +18,7 @@ defmodule TymeslotWeb.Live.MultilingualBookingTest do
     profile =
       insert(:profile,
         user: user,
-        username: "testuser",
+        username: "multilingual-user",
         translation_locales: Locales.supported_codes(:booking) -- Locales.supported_codes(:admin)
       )
 

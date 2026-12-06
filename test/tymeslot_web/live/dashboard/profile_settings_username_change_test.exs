@@ -46,21 +46,21 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
 
   describe "replacing a username that is already live" do
     setup %{profile: profile} do
-      %{profile: with_username(profile, "sarah")}
+      %{profile: with_username(profile, "settings-sarah")}
     end
 
     test "asks for confirmation and names what breaks, before writing anything",
          %{conn: conn, profile: profile} do
       {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
 
-      html = submit_username(view, "sarah-r")
+      html = submit_username(view, "settings-sarah-r")
 
-      assert html =~ "Change your URL to sarah-r?"
+      assert html =~ "Change your URL to settings-sarah-r?"
       assert html =~ "booking page and every event link"
       assert html =~ "already sent"
 
       # Nothing is written until the organiser confirms.
-      assert current_username(profile) == "sarah"
+      assert current_username(profile) == "settings-sarah"
     end
 
     test "counts the polls still waiting on votes among the casualties",
@@ -71,7 +71,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
 
-      html = submit_username(view, "sarah-r")
+      html = submit_username(view, "settings-sarah-r")
 
       # The confirmed poll is nobody's live invitation any more.
       assert html =~ "2 polls still waiting on votes"
@@ -80,7 +80,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
     test "cancelling leaves the username untouched", %{conn: conn, profile: profile} do
       {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
 
-      submit_username(view, "sarah-r")
+      submit_username(view, "settings-sarah-r")
 
       html =
         view
@@ -88,19 +88,19 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
         |> render_click()
 
       refute html =~ "Change your URL to"
-      assert current_username(profile) == "sarah"
+      assert current_username(profile) == "settings-sarah"
     end
 
     test "confirming performs the change", %{conn: conn, profile: profile} do
       {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
 
-      submit_username(view, "sarah-r")
+      submit_username(view, "settings-sarah-r")
 
       view
       |> element("#username-change-modal button", "Change URL")
       |> render_click()
 
-      assert current_username(profile) == "sarah-r"
+      assert current_username(profile) == "settings-sarah-r"
     end
 
     test "still enforces the change rate limit at the point of confirmation",
@@ -113,21 +113,21 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
 
-      submit_username(view, "sarah-r")
+      submit_username(view, "settings-sarah-r")
 
       view
       |> element("#username-change-modal button", "Change URL")
       |> render_click()
 
       assert render(view) =~ "Too many username change attempts"
-      assert current_username(profile) == "sarah"
+      assert current_username(profile) == "settings-sarah"
     end
   end
 
   describe "choosing a username that cannot be used" do
     setup %{profile: profile} do
       insert(:profile, username: "taken-name")
-      %{profile: with_username(profile, "sarah")}
+      %{profile: with_username(profile, "settings-sarah")}
     end
 
     test "a reserved username is explained without asking to confirm",
@@ -138,7 +138,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
 
       refute html =~ "Change your URL to"
       assert html =~ "This username is reserved"
-      assert current_username(profile) == "sarah"
+      assert current_username(profile) == "settings-sarah"
     end
 
     test "a username the demo pages serve is refused as reserved",
@@ -150,7 +150,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
 
       refute html =~ "Change your URL to"
       assert html =~ "This username is reserved"
-      assert current_username(profile) == "sarah"
+      assert current_username(profile) == "settings-sarah"
     end
 
     test "a taken username is explained without asking to confirm",
@@ -161,7 +161,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
 
       refute html =~ "Change your URL to"
       assert html =~ "This username is already taken"
-      assert current_username(profile) == "sarah"
+      assert current_username(profile) == "settings-sarah"
     end
 
     test "refused attempts do not use up the change allowance",
@@ -178,12 +178,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
         end
       end
 
-      assert current_username(profile) == "sarah"
+      assert current_username(profile) == "settings-sarah"
 
       # The whole allowance of six changes is still there.
       Enum.reduce(1..6, profile, fn attempt, current ->
         assert {:ok, updated} =
-                 Profiles.change_username(current, "sarah-#{attempt}")
+                 Profiles.change_username(current, "settings-sarah-#{attempt}")
 
         updated
       end)
@@ -196,10 +196,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
 
-      html = submit_username(view, "sarah")
+      html = submit_username(view, "settings-sarah")
 
       refute html =~ "Change your URL to"
-      assert current_username(profile) == "sarah"
+      assert current_username(profile) == "settings-sarah"
     end
 
     # The strict sanitiser drops everything from `--` onwards and strips
@@ -217,14 +217,14 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsUsernameChangeTest do
 
     test "re-submitting the same username does not warn about breaking links",
          %{conn: conn, profile: profile} do
-      profile = with_username(profile, "sarah")
+      profile = with_username(profile, "settings-sarah")
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
 
-      html = submit_username(view, "sarah")
+      html = submit_username(view, "settings-sarah")
 
       refute html =~ "Change your URL to"
-      assert current_username(profile) == "sarah"
+      assert current_username(profile) == "settings-sarah"
     end
   end
 end

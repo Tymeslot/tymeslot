@@ -23,7 +23,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeIntegrationTest do
 
       # Create a user with meeting types
       user = insert(:user)
-      profile = insert(:profile, user: user, username: "testuser")
+      profile = insert(:profile, user: user, username: "theme-integration-user")
 
       # Add calendar integration to pass readiness check
       insert(:calendar_integration, user: user, is_active: true)
@@ -144,7 +144,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeIntegrationTest do
       user = insert(:user)
 
       profile =
-        insert(:profile, user: user, username: "testuser", booking_theme: "999")
+        insert(:profile, user: user, username: "theme-integration-user", booking_theme: "999")
 
       {:ok, _view, html} = live(conn, ~p"/#{profile.username}")
 

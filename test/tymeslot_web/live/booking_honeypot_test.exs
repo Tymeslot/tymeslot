@@ -39,7 +39,7 @@ defmodule TymeslotWeb.BookingHoneypotTest do
     profile =
       insert(:profile,
         user: user,
-        username: "testuser",
+        username: "honeypot-user",
         timezone: "America/New_York"
       )
 

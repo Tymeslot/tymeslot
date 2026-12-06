@@ -18,7 +18,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeHookTest do
     TestMocks.setup_calendar_mocks()
 
     user = insert(:user)
-    profile = insert(:profile, user: user, username: "testuser")
+    profile = insert(:profile, user: user, username: "theme-hook-user")
     insert(:calendar_integration, user: user, is_active: true)
     insert(:meeting_type, user: user)
 

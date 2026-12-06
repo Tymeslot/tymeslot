@@ -48,7 +48,12 @@ defmodule Tymeslot.Bookings.GroupSeatJobsIntegrationTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
+    user =
+      insert(:user,
+        email: "organizer-group-seat-jobs-integration@example.com",
+        name: "Test Organizer"
+      )
+
     profile = insert(:profile, user: user, timezone: "America/New_York")
     open_schedule_for(profile)
 
@@ -451,15 +456,19 @@ defmodule Tymeslot.Bookings.GroupSeatJobsIntegrationTest do
 
       assert :ok = perform_job(EmailWorker, seat_args)
 
-      assert_received {:organizer, "organizer@example.com", details}
+      assert_received {:organizer, "organizer-group-seat-jobs-integration@example.com", details}
       assert details.attendee_name == "Solo Booker"
       assert details.slot_freed == true
 
       email =
-        SeatUpdateForOrganizer.render(:cancelled, "organizer@example.com", %{
-          details
-          | organizer_locale: "en"
-        })
+        SeatUpdateForOrganizer.render(
+          :cancelled,
+          "organizer-group-seat-jobs-integration@example.com",
+          %{
+            details
+            | organizer_locale: "en"
+          }
+        )
 
       assert email.subject =~ "Slot freed: Solo Booker cancelled"
 

@@ -49,7 +49,7 @@ defmodule Tymeslot.Meetings.SeatVisibilityTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
+    user = insert(:user, email: "organizer-seat-visibility@example.com", name: "Test Organizer")
     profile = insert(:profile, user: user, timezone: "America/New_York")
     open_schedule_for(profile)
 
@@ -204,7 +204,7 @@ defmodule Tymeslot.Meetings.SeatVisibilityTest do
     end)
 
     expect(EmailServiceMock, :send_seat_update_to_organizer, fn :cancelled, email, _details ->
-      assert email == "organizer@example.com"
+      assert email == "organizer-seat-visibility@example.com"
       {:ok, "sent"}
     end)
 

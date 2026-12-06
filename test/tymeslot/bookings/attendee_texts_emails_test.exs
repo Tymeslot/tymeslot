@@ -44,7 +44,8 @@ defmodule Tymeslot.Bookings.AttendeeTextsEmailsTest do
 
     with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
-    user = insert(:user, email: "organizer@example.com", name: "Olivia Host")
+    user =
+      insert(:user, email: "organizer-attendee-texts-emails@example.com", name: "Olivia Host")
 
     profile =
       insert(:profile,
@@ -134,7 +135,7 @@ defmodule Tymeslot.Bookings.AttendeeTextsEmailsTest do
 
     emails = confirmation_emails(meeting)
     attendee = emails["attendee@example.com"]
-    organizer = emails["organizer@example.com"]
+    organizer = emails["organizer-attendee-texts-emails@example.com"]
 
     assert attendee.html_body =~ "Erstgespräch"
     assert attendee.html_body =~ "Firma"

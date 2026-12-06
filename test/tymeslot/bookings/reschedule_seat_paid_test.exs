@@ -32,7 +32,9 @@ defmodule Tymeslot.Bookings.RescheduleSeatPaidTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
+    user =
+      insert(:user, email: "organizer-reschedule-seat-paid@example.com", name: "Test Organizer")
+
     profile = insert(:profile, user: user, timezone: "Etc/UTC")
     open_schedule_for(profile)
 

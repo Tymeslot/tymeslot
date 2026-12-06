@@ -53,7 +53,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "host@example.com", name: "Host")
+    user = insert(:user, email: "host-orchestrator-paid-booking@example.com", name: "Host")
     profile = insert(:profile, user: user, timezone: "Europe/Berlin")
     # Paid-booking flow is the subject here, so the host offers every hour of
     # every day and the schedule never refuses the bookings these tests make.

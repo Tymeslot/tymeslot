@@ -15,7 +15,9 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
   describe "embed settings component" do
     setup do
       user = insert(:user, onboarding_completed_at: DateTime.utc_now())
-      profile = insert(:profile, user: user, username: "testuser", allowed_embed_domains: [])
+
+      profile =
+        insert(:profile, user: user, username: "embed-settings-user", allowed_embed_domains: [])
 
       conn = log_in_user(build_conn(), user)
 
@@ -567,7 +569,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
   describe "embed preview" do
     setup do
       user = insert(:user, onboarding_completed_at: DateTime.utc_now())
-      profile = insert(:profile, user: user, username: "testuser")
+      profile = insert(:profile, user: user, username: "embed-settings-user")
       # Make sure profile is ready for scheduling
       insert(:meeting_type, user: user)
 

@@ -43,7 +43,7 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "host@example.com", name: "Host")
+    user = insert(:user, email: "host-session-move@example.com", name: "Host")
     insert(:profile, user: user, timezone: "Etc/UTC")
     venue = insert(:venue, user: user, name: "Main Hall")
 

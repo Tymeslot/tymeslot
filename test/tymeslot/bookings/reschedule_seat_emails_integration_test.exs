@@ -42,7 +42,12 @@ defmodule Tymeslot.Bookings.RescheduleSeatEmailsIntegrationTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
+    user =
+      insert(:user,
+        email: "organizer-reschedule-seat-emails-integration@example.com",
+        name: "Test Organizer"
+      )
+
     profile = insert(:profile, user: user, timezone: "America/New_York")
 
     # The seat move is this test's subject, not availability: the host offers
@@ -150,7 +155,7 @@ defmodule Tymeslot.Bookings.RescheduleSeatEmailsIntegrationTest do
     expect(EmailServiceMock, :send_seat_update_to_organizer, fn :moved,
                                                                 organizer_email,
                                                                 details ->
-      assert organizer_email == "organizer@example.com"
+      assert organizer_email == "organizer-reschedule-seat-emails-integration@example.com"
       assert details.attendee_name == "Mover"
       assert DateTime.compare(details.original_start_time_owner_tz, old_meeting.start_time) == :eq
       assert DateTime.compare(details.start_time_owner_tz, new_meeting.start_time) == :eq
