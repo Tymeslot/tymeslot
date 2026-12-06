@@ -2,6 +2,7 @@ defmodule TymeslotWeb.Dashboard.ContactSearchControllerTest do
   use TymeslotWeb.ConnCase, async: false
 
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Tymeslot.AuthTestHelpers
   import Tymeslot.ConfigTestHelpers

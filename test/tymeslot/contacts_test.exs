@@ -9,6 +9,7 @@ defmodule Tymeslot.ContactsTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory

@@ -2,6 +2,7 @@ defmodule Tymeslot.Contacts.CardDAVTest do
   use Tymeslot.HttpTransportCase, async: false
 
   @moduletag :integrations
+  @moduletag sync: :app_env
 
   alias Tymeslot.Contacts.CardDAV
   alias Tymeslot.Test.CardDAVStub

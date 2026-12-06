@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ContactSuggestionsToggleTest do
   offered only where the server keeps address books beside its calendars.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integrations
   @moduletag :live
