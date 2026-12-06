@@ -174,25 +174,27 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
     end
   end
 
-  # The request is checked, then timed (`SubmitClock`), before the bot check,
-  # so a typo or a submit sent too soon is refused without spending the
-  # visitor's ALTCHA payload. A request refused after the check may have spent
-  # it, and it is accepted once, so the widget starts again.
+  # The request is timed (`SubmitClock`) before the rate limit, and checked
+  # before the bot check, so a submit sent too soon spends neither the limit
+  # nor the visitor's ALTCHA payload, and a typo spends no payload. A request
+  # refused after the bot check may have spent it, and it is accepted once, so
+  # the widget starts again.
   defp register_participant(socket, params) do
-    with_poll_limit(socket, :poll_register, fn socket ->
-      attrs = registration_attrs(socket, params)
+    case SubmitClock.check(socket, :poll_register) do
+      :ok ->
+        with_poll_limit(socket, :poll_register, &check_and_register(&1, params))
 
-      case Voting.validate_link_request(socket.assigns.poll, attrs) do
-        :ok -> {:noreply, verify_and_register(socket, params, attrs)}
-        {:error, reason} -> {:noreply, registration_refused(socket, reason)}
-      end
-    end)
+      {:error, :too_fast} ->
+        {:noreply, put_flash(socket, :error, SubmitTiming.message())}
+    end
   end
 
-  defp verify_and_register(socket, params, attrs) do
-    case SubmitClock.check(socket, :poll_register) do
-      :ok -> captcha_and_register(socket, params, attrs)
-      {:error, :too_fast} -> put_flash(socket, :error, SubmitTiming.message())
+  defp check_and_register(socket, params) do
+    attrs = registration_attrs(socket, params)
+
+    case Voting.validate_link_request(socket.assigns.poll, attrs) do
+      :ok -> {:noreply, captcha_and_register(socket, params, attrs)}
+      {:error, reason} -> {:noreply, registration_refused(socket, reason)}
     end
   end
 

@@ -56,4 +56,19 @@ defmodule TymeslotWeb.Themes.Core.PollVotingSubmitTimingTest do
     assert Repo.get_by!(PollParticipantSchema, poll_id: poll.id).email == "ada@example.com"
     assert has_element?(view, "[data-testid='poll-link-sent']")
   end
+
+  # The request limit allows five a minute from one address. Refusals for
+  # speed come before it, so a visitor who keeps pressing too soon still has
+  # the whole allowance when they press in time.
+  test "a request refused as too fast spends nothing of the request limit",
+       %{view: view, poll: poll} do
+    for _attempt <- 1..6 do
+      assert request_link(view) =~ SubmitTiming.message()
+    end
+
+    freeze_clock(DateTime.add(Clock.utc_now(), 1, :second))
+    request_link(view)
+
+    assert Repo.get_by!(PollParticipantSchema, poll_id: poll.id).email == "ada@example.com"
+  end
 end
