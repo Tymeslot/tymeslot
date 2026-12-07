@@ -3,12 +3,12 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
   Which limits write a "Rate limit exceeded" warning when they refuse.
 
   Most do. The silent ones are flood caps on machine-to-machine endpoints,
-  limits whose refusal was never logged (form keystrokes, reads of a booking
-  page's times, public poll voting, settings edits), the auth limits, whose refusal the auth flows log once
-  as a security event, and the series rule read budget, whose refusal ends
-  the sync run's reads with one line of its own, and the integration OAuth
-  callbacks and the per-host booking cap, whose callers log their own; a second line per refusal
-  would bury the ones worth reading.
+  limits that can refuse one person many times in a row (form keystrokes,
+  reads of a booking page's times, public poll voting, settings edits), and
+  limits whose callers log the refusal themselves: the auth limits, once as a
+  security event, the series rule read budget, with one line for the whole
+  sync run, the integration OAuth callbacks and the per-host booking cap. A
+  second line per refusal would bury the ones worth reading.
   """
 
   use ExUnit.Case, async: false
