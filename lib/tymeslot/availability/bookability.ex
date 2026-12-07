@@ -114,8 +114,9 @@ defmodule Tymeslot.Availability.Bookability do
   @doc """
   `apply_to_busy/3` over the booker dates `first..last` and the owner dates
   a slot listed under them can reach (`Reach.owner_days/0` either side): the
-  read of a range past the booking window, where a series' later sessions lie. The cached rows are dated in the owner's zone, so the pad
-  is the owner reach rather than the UTC one.
+  read of a range past the booking window, where a series' later sessions lie.
+  The cached rows are dated in the owner's zone, so the pad is the owner reach
+  rather than the UTC one.
   """
   @spec apply_to_dates([map()], integer(), {Date.t(), Date.t()}) :: [map()]
   def apply_to_dates(events, user_id, {%Date{} = first, %Date{} = last}) do

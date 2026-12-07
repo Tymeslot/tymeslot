@@ -23,7 +23,8 @@ defmodule Tymeslot.Integrations.Video.Reconnect do
   self-hosted server each refusal counts against its brute-force protection.
   Only providers whose rooms hold the booking's time or name are caught up
   (`ProviderConfig.rooms_updated_on_reschedule?/1`); every other provider's
-  room is a link with nothing to update or delete.
+  room has nothing to update, and `Tymeslot.Workers.OrphanedVideoRoomScanWorker`
+  deletes those that outlived a cancelled booking.
   """
 
   alias Tymeslot.Infrastructure.Logging.LogFormat

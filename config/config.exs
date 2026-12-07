@@ -597,8 +597,8 @@ config :tymeslot, :video_providers, %{
 }
 
 # Days after a meeting ends before Tymeslot deletes its video room, for
-# providers whose rooms otherwise stay on the organiser's server (Nextcloud
-# Talk). Overridden by VIDEO_ROOM_RETENTION_DAYS in config/runtime.exs.
+# providers that otherwise keep the room (Nextcloud Talk, Whereby). Overridden
+# by VIDEO_ROOM_RETENTION_DAYS in config/runtime.exs.
 config :tymeslot, :video_room_retention_days, 7
 
 # Whether this deployment's Zoom Marketplace app is configured for

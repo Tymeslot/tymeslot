@@ -62,6 +62,7 @@
   <img src="./priv/static/icons/providers/video/kmeet.svg" alt="kMeet" title="kMeet" height="32" />&nbsp;
   <img src="./priv/static/icons/providers/video/generic.svg" alt="Nextcloud Talk" title="Nextcloud Talk" height="32" />&nbsp;
   <img src="./priv/static/icons/providers/video/whereby.svg" alt="Whereby" title="Whereby" height="32" />
+</p>
 
 <br />
 

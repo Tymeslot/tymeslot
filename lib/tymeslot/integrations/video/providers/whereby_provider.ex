@@ -278,8 +278,8 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
   The endpoint is idempotent: a room the provider no longer has (already
   deleted, or expired) counts as done.
   """
-  # A stored key that no longer decrypts arrives as nil here, matching the
-  # local refusal a needs_reauth integration gets in every other callback.
+  # A stored key that no longer decrypts arrives as nil. It is refused here as
+  # Whereby would refuse it, without a request.
   @impl ProviderBehaviour
   def delete_meeting_room(_room_id, %{api_key: api_key}) when api_key in [nil, ""],
     do: {:error, :unauthorized}

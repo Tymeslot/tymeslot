@@ -32,7 +32,7 @@ defmodule TymeslotWeb.Components.Icons.ProviderIcon do
   Renders a provider icon for calendar, video, and OAuth providers.
 
   Supports different sizes (compact, medium, large) and all providers:
-  - Video: mirotalk, google_meet, teams, zoom, kmeet, jitsi, nextcloud_talk, custom, in_person, local, none
+  - Video: mirotalk, google_meet, teams, zoom, kmeet, jitsi, nextcloud_talk, whereby, custom, in_person, local, none
   - Calendar: google, google_calendar, outlook, outlook_calendar, nextcloud, nextcloud_calendar, caldav, radicale, zimbra, mailbox_org
   - OAuth: google, github
 
