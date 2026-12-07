@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
   alias Tymeslot.Availability.Offer
   alias Tymeslot.CalendarMock
+  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
@@ -80,9 +81,12 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
     end
 
     test "moving on twice before the first week arrives shows the second", %{conn: conn} do
-      %{view: view} = page = open_schedule(conn, "week-twice")
+      %{view: view, user: user} = page = open_schedule(conn, "week-twice")
       load_week(view)
       week = grid_week(view)
+
+      # The next week then reads the calendar rather than the cached events.
+      AvailabilityCache.invalidate_for_user(user.id)
 
       # The first fetch waits inside the calendar read until the second click
       # cancels it: a task killed in the middle of a database query would take
@@ -162,11 +166,44 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
         {:ok, [busy(day, ~T[09:00:00], ~T[10:00:00])]}
       end)
 
+      # A sync drops the host's cached events before it tells open pages
+      # (`SyncReconciliation`).
+      AvailabilityCache.invalidate_for_user(user.id)
       send(view.pid, {:calendar_events_updated, user.id, []})
       render_async(view)
 
       refute {day, "9:00 AM"} in shown_slots(view)
       assert {day, "10:00 AM"} in shown_slots(view)
+    end
+  end
+
+  describe "reading the host's calendar" do
+    test "the week, its neighbours and another timezone all come from one provider read",
+         %{conn: conn} do
+      test_pid = self()
+
+      stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
+        send(test_pid, :provider_read)
+        {:ok, []}
+      end)
+
+      %{view: view} = open_schedule(conn, "week-reads")
+      load_week(view)
+      week = grid_week(view)
+
+      view |> element("[data-testid='week-grid-next']") |> render_click()
+      render_async(view)
+      assert grid_week(view) == Date.add(week, 7)
+
+      view
+      |> with_target("[data-testid='fixture-schedule']")
+      |> render_click("change_timezone", %{"timezone" => "Asia/Tokyo"})
+
+      render_async(view)
+      assert Enum.any?(shown_slots(view), &match?({_date, "6:00 PM"}, &1))
+
+      assert_received :provider_read
+      refute_received :provider_read
     end
   end
 
