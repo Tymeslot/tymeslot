@@ -16,8 +16,6 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
   @moduletag :integrations
   @moduletag :security
 
-  import Tymeslot.ConfigTestHelpers
-
   alias Tymeslot.Integrations.Calendar.Ics.Feed
 
   describe "fetch_events/2 SSRF blocking" do

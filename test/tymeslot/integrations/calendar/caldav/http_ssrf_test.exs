@@ -18,8 +18,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.HttpSsrfTest do
   @moduletag :integrations
   @moduletag :security
 
-  import Tymeslot.ConfigTestHelpers
-
   alias Tymeslot.Integrations.Calendar.CalDAV.Http
 
   setup do

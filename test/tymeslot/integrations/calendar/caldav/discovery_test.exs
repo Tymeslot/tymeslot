@@ -3,7 +3,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryTest do
   @moduletag :integrations
 
   import Tymeslot.CalDAVTestHelpers
-  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Discovery
   alias Tymeslot.Integrations.Calendar.Shared.ErrorHandler

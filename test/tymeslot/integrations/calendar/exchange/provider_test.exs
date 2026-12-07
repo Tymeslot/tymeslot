@@ -5,7 +5,6 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderTest do
 
   import Mox
   import SweetXml, only: [sigil_x: 2]
-  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.ExchangeFixtures
   alias Tymeslot.HTTPClientMock
