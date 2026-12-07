@@ -1,10 +1,10 @@
 defmodule Tymeslot.Payments.Webhooks.RefundCascadeTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :payments
-  @moduletag sync: :app_env
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.PaymentEventCapture
   import Tymeslot.Factory
 
@@ -40,26 +40,17 @@ defmodule Tymeslot.Payments.Webhooks.RefundCascadeTest do
   setup :verify_on_exit!
 
   setup do
-    original_manager = Application.get_env(:tymeslot, :subscription_manager)
-    original_template = Application.get_env(:tymeslot, :refund_processed_template)
-    original_handler = Application.get_env(:tymeslot, :payment_event_handler)
+    with_scoped_config(:tymeslot,
+      refund_processed_template: CapturingTemplate,
+      subscription_manager: SubscriptionManagerMock
+    )
 
-    Application.put_env(:tymeslot, :refund_processed_template, CapturingTemplate)
-
-    on_exit(fn -> restore(:refund_processed_template, original_template) end)
-
-    Application.put_env(:tymeslot, :subscription_manager, SubscriptionManagerMock)
     stub_lookups_over_transactions()
 
     # Current API versions send charge.refunded without the charge's refunds,
     # so the handler reads the latest one from Stripe. By default there is
     # none to read, and the email quotes the charge's refunded total.
     StripeStub.stub(:list_refunds, StripeFixtures.list([]))
-
-    on_exit(fn ->
-      restore(:subscription_manager, original_manager)
-      restore(:payment_event_handler, original_handler)
-    end)
 
     capture_payment_events()
   end
@@ -105,9 +96,6 @@ defmodule Tymeslot.Payments.Webhooks.RefundCascadeTest do
       "previous_attributes" => %{"amount_refunded" => previously_refunded}
     })
   end
-
-  defp restore(key, nil), do: Application.delete_env(:tymeslot, key)
-  defp restore(key, value), do: Application.put_env(:tymeslot, key, value)
 
   defp linked_subscription(opts \\ []) do
     user = insert(:user)
@@ -578,7 +566,7 @@ defmodule Tymeslot.Payments.Webhooks.RefundCascadeTest do
     end
 
     test "a handler failure returns retry_later and skips the user notification" do
-      Application.put_env(:tymeslot, :payment_event_handler, FailingHandler)
+      with_scoped_config(:tymeslot, :payment_event_handler, FailingHandler)
       {_user, customer_id} = linked_subscription()
 
       charge = refunded_charge(customer_id, 10_000, 10_000)

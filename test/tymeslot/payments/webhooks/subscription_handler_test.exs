@@ -1,7 +1,6 @@
 defmodule Tymeslot.Payments.Webhooks.SubscriptionHandlerTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :payments
-  @moduletag sync: :app_env
 
   import Tymeslot.Test.PaymentEventCapture
 
