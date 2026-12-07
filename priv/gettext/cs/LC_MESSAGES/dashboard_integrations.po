@@ -398,23 +398,10 @@ msgstr "Smazat i jejich místnosti pro schůzky. Účastníkům, kteří už ma
 msgid "Enter a full address starting with https://, for example https://cloud.example.com"
 msgstr "Zadejte úplnou adresu začínající na https://, například https://cloud.example.com"
 
-#: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
-#, elixir-autogen, elixir-format
-msgid "%{count} conversation from this integration is still on your Nextcloud server, even if its meeting is over. It stays there unless you delete it here."
-msgid_plural "%{count} conversations from this integration are still on your Nextcloud server, including those of past meetings. They stay there unless you delete them here."
-msgstr[0] "%{count} konverzace z této integrace je stále na vašem serveru Nextcloud, i když její schůzka už skončila. Zůstane tam, dokud ji zde nesmažete."
-msgstr[1] "%{count} konverzace z této integrace jsou stále na vašem serveru Nextcloud, včetně konverzací z minulých schůzek. Zůstanou tam, dokud je zde nesmažete."
-msgstr[2] "%{count} konverzací z této integrace je stále na vašem serveru Nextcloud, včetně konverzací z minulých schůzek. Zůstane tam, dokud je zde nesmažete."
-
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}: new bookings get no video link."
 msgstr "%{name}: nové rezervace nedostávají odkaz na video."
-
-#: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
-#, elixir-autogen, elixir-format
-msgid "Also delete these conversations from your Nextcloud server. Attendees of upcoming meetings will find their join link no longer works."
-msgstr "Smazat tyto konverzace také z vašeho serveru Nextcloud. Účastníkům nadcházejících schůzek pak odkaz pro připojení přestane fungovat."
 
 #: lib/tymeslot/integrations/shared/input_validators.ex
 #, elixir-autogen, elixir-format
@@ -496,3 +483,16 @@ msgstr "Tento typ schůzky využívá funkci, kterou váš aktuální tarif neza
 #, elixir-autogen, elixir-format
 msgid "Google Meet wasn't connected because permission to create Google Meet meetings was not granted. Please try again and leave the Google Meet box ticked on Google's permission screen."
 msgstr "Službu Google Meet se nepodařilo připojit, protože nebylo uděleno oprávnění k vytváření schůzek ve službě Google Meet. Zkuste to prosím znovu a na obrazovce oprávnění od Google nechte políčko Google Meet zaškrtnuté."
+
+#: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} meeting room from this integration still exists, even if its meeting is over. It stays there unless you delete it here."
+msgid_plural "%{count} meeting rooms from this integration still exist, including those of past meetings. They stay there unless you delete them here."
+msgstr[0] "Z této integrace stále existuje %{count} místnost pro schůzku, a to i v případě, že schůzka už skončila. Zůstane zachována, dokud ji zde nesmažete."
+msgstr[1] "Z této integrace stále existují %{count} místnosti pro schůzky, včetně místností z minulých schůzek. Zůstanou zachovány, dokud je zde nesmažete."
+msgstr[2] "Z této integrace stále existuje %{count} místností pro schůzky, včetně místností z minulých schůzek. Zůstanou zachovány, dokud je zde nesmažete."
+
+#: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Also delete these meeting rooms. Attendees of upcoming meetings will find their join link no longer works."
+msgstr "Smazat i tyto místnosti pro schůzky. Účastníkům nadcházejících schůzek přestane fungovat odkaz pro připojení."

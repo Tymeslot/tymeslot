@@ -647,3 +647,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Whereby server error (status %{status}) - Please try again later"
 msgstr ""
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Whereby refused the API key. Edit this integration and enter a new API key."
+msgstr ""

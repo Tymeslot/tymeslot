@@ -647,3 +647,8 @@ msgstr "Respuesta inesperada (estado %{status}). Revisa tu clave de API"
 #, elixir-autogen, elixir-format
 msgid "Whereby server error (status %{status}) - Please try again later"
 msgstr "Error del servidor de Whereby (estado %{status}). Inténtalo más tarde"
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Whereby refused the API key. Edit this integration and enter a new API key."
+msgstr "Whereby rechazó la clave de API. Edita esta integración y escribe una nueva clave de API."

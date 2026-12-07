@@ -16,22 +16,19 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
 
   ## The room's lifetime
 
-  A Whereby room lives from its creation until an hour after the `endDate`
-  the creating request names, and Whereby deletes it within the following 24
-  hours. That date cannot be moved once the room exists and there is no update
-  endpoint, so it is set `@room_lifetime_days` past the booking's scheduled
-  end — far past any reschedule a booking is likely to take — rather than at
-  the meeting's own end. Whereby removes the room itself, so this provider
-  declares no `:deleted_after_meeting` room behaviour and the daily retention
-  scan never touches its rooms. A cancellation still deletes the room
-  immediately, since that takes away any way into the call.
+  Whereby deletes a room shortly after the `endDate` its creation named, and
+  has no call that moves that date. A booking can be rescheduled by months and
+  a recurring calendar event may never end, so the date is set
+  `@room_lifetime_days` ahead, whatever the meeting's own time, and Tymeslot
+  deletes the room itself: on cancellation, with its calendar event, or some
+  days after the meeting (`:deleted_after_meeting` in `ProviderConfig`).
 
-  ## Rate limiting
+  ## Refusals
 
-  Whereby meters points per minute (a read costs 1, a write 3, a delete 2) and
-  answers a throttled request with 429. That is reported as
-  `{:http_error, 429, _}`, which the circuit breaker and the room job already
-  treat as a transient outage; nothing here retries on its own.
+  A 401 means the key was revoked. It flags the integration for reconnection
+  and comes back as `:unauthorized`, which no job retries. Whereby meters
+  requests per minute and answers a throttled one with 429, reported as
+  `:rate_limited`, which the room jobs wait out.
   """
 
   @behaviour Tymeslot.Integrations.Video.Providers.ProviderBehaviour
@@ -46,16 +43,14 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
   alias Tymeslot.Integrations.Shared.ApiResponse
   alias Tymeslot.Integrations.Shared.HttpAuth
   alias Tymeslot.Integrations.Shared.ProviderConfigHelper
+  alias Tymeslot.Integrations.Video.NeedsReauth
   alias Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   alias Tymeslot.Integrations.Video.RoomData
 
   @api_base_url "https://api.whereby.dev/v1"
 
-  # How long past the booking's scheduled end the room stays alive. It cannot
-  # be moved later, so it is left far beyond any reschedule rather than at the
-  # meeting's own end.
-
-  @room_lifetime_days 30
+  # Ten years: beyond any reschedule, and any series still in use.
+  @room_lifetime_days 3650
 
   @request_options [receive_timeout: 15_000, request_timeout: 15_000, redirect: false]
 
@@ -97,15 +92,16 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
   whether and to whom the test is rate-limited.
 
   Failures come back tagged, `{:error, {tag, message}}`, with
-  `:invalid_api_key` when the server refused the key (HTTP 401) and
-  `:unreachable` for everything else. The tag is derived from the raw HTTP
+  `:invalid_api_key` when the server refused the key (HTTP 401), `:throttled`
+  when it is rate limiting the account (HTTP 429) and `:unreachable` for
+  everything else. The tag is derived from the raw HTTP
   status here, where it is still unambiguous; `message` is display text and
   nothing may branch on it. The web layer maps the tag to a form field
   (`TymeslotWeb.Helpers.IntegrationProviders.reason_to_form_errors/1`) and
   renders only the message — the same split MiroTalk applies.
   """
   @spec perform_connection_test(%{required(:api_key) => String.t()}) ::
-          {:ok, String.t()} | {:error, {:invalid_api_key | :unreachable, String.t()}}
+          {:ok, String.t()} | {:error, {:invalid_api_key | :throttled | :unreachable, String.t()}}
   @impl ProviderBehaviour
   def perform_connection_test(config) do
     case validate_config(config) do
@@ -139,11 +135,18 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
        {:invalid_api_key,
         dgettext("integrations_video", "Authentication failed - Please check your API key")}}
 
+  defp connection_status({:ok, %{status: 429}}),
+    do:
+      {:error,
+       {:throttled,
+        dgettext("integrations_video", "Rate limited by Whereby - Please try again shortly")}}
+
   defp connection_status(_response), do: :default
 
-  # The custom classifier above tags the refused key directly; pass it
-  # through unchanged so the web layer can point at the API key field.
-  defp connection_result({:error, {:invalid_api_key, _message}} = result), do: result
+  # Tagged by `connection_status/1` already.
+  defp connection_result({:error, {tag, _message}} = result)
+       when tag in [:invalid_api_key, :throttled],
+       do: result
 
   defp connection_result({:ok, _meetings}),
     do: {:ok, dgettext("integrations_video", "Connection successful - API key is valid")}
@@ -167,12 +170,6 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
           "Unexpected response (status %{status}) - Please verify your API key",
           status: status
         )}}
-
-  defp connection_result({:error, {:rate_limited, _seconds}}),
-    do:
-      {:error,
-       {:unreachable,
-        dgettext("integrations_video", "Rate limited by Whereby - Please try again shortly")}}
 
   defp connection_result({:error, reason}) when is_exception(reason),
     do: {:error, {:unreachable, transport_message(reason)}}
@@ -271,19 +268,13 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
     }
   end
 
-  # No `update_meeting_room/2`: the API has no way to move a room's `endDate`
-  # after creation and a room's URL never changes, so a reschedule changes only
-  # the booking and the stored links stay valid while the room lives. Leaving
-  # the callback unimplemented keeps `rooms_updated_on_reschedule?/1` false,
-  # like Jitsi and kMeet; `ProviderAdapter.update_meeting_room/3` logs the
-  # missing callback and treats the call as a no-op.
+  # No `update_meeting_room/2`: the room holds neither the meeting's time nor
+  # its name, so a reschedule has nothing to send.
   @doc """
-  Deletes a Whereby meeting room on cancellation.
+  Deletes a Whereby meeting room.
 
   The endpoint is idempotent: a room the provider no longer has (already
-  deleted, or expired an hour past its `endDate`) answers 404 and counts as
-  done, so cancellation stays idempotent. A 401 means the stored key no longer
-  works and is reported rather than retried.
+  deleted, or expired) counts as done.
   """
   # A stored key that no longer decrypts arrives as nil here, matching the
   # local refusal a needs_reauth integration gets in every other callback.
@@ -319,8 +310,7 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
     api_key = Map.get(config, :api_key)
 
     with :ok <- validate_config(config),
-         {:ok, end_date} <- room_end_date(config),
-         {:ok, meeting} <- request_meeting_creation(api_key, end_date),
+         {:ok, meeting} <- request_meeting_creation(api_key, config),
          {:ok, room_url} <- require_room_url(meeting) do
       {:ok,
        %RoomData{
@@ -336,36 +326,18 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
     end
   end
 
-  defp room_end_date(config) do
-    end_time =
-      case Map.get(config, :event_details) do
-        %{end_time: %DateTime{} = end_time} -> end_time
-        _other -> Map.get(config, :meeting_end_time)
-      end
+  defp request_meeting_creation(api_key, config) do
+    end_date = DateTime.add(DateTime.utc_now(:second), @room_lifetime_days, :day)
 
-    case end_time do
-      %DateTime{} = end_time ->
-        end_date = DateTime.add(end_time, @room_lifetime_days * 86_400, :second)
-
-        {:ok, DateTime.to_iso8601(end_date)}
-
-      _other ->
-        # A booking always carries a scheduled end by the time its room is
-        # made; reaching this means a caller sent no meeting attributes at
-        # all, which no room can be built for.
-        {:error, :meeting_end_time_missing}
-    end
-  end
-
-  defp request_meeting_creation(api_key, end_date) do
     payload =
       Jason.encode!(%{
-        # `normal` rooms are Whereby's default and fit up to four
-        # participants, which is what a scheduled call is.
-        "roomMode" => "normal",
-        "roomNamePattern" => "human-short",
+        # A `normal` room admits four people, and guests can join a booking
+        # after its room exists, when the mode can no longer be changed.
+        "roomMode" => "group",
+        # The room is unlocked, so its name is all that keeps strangers out.
+        "roomNamePattern" => "uuid",
         "isLocked" => false,
-        "endDate" => end_date,
+        "endDate" => DateTime.to_iso8601(end_date),
         "fields" => ["hostRoomUrl"]
       })
 
@@ -377,7 +349,11 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
         @request_options
       )
 
-    ApiResponse.handle_tagged(response, label: "Whereby", success: [201])
+    ApiResponse.handle_tagged(response,
+      label: "Whereby",
+      success: [201],
+      custom: &refusal(&1, config)
+    )
   end
 
   # A 201 whose body carries no room URL is not a usable room: persisting it
@@ -424,13 +400,30 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
 
           :ok
 
-        _other ->
-          :default
+        other ->
+          refusal(other, config)
       end
     end
 
     ApiResponse.handle_tagged(response, label: "Whereby", success: [], custom: custom)
   end
+
+  defp refusal({:ok, %{status: 401}}, config) do
+    NeedsReauth.flag(config,
+      label: "Whereby",
+      event: "whereby_api_key_rejected",
+      message:
+        dgettext_noop(
+          "integrations_video",
+          "Whereby refused the API key. Edit this integration and enter a new API key."
+        )
+    )
+
+    {:error, :unauthorized}
+  end
+
+  defp refusal({:ok, %{status: 429}}, _config), do: {:error, :rate_limited}
+  defp refusal(_response, _config), do: :default
 
   defp request_headers(api_key),
     do: [HttpAuth.bearer(api_key || ""), {"Content-Type", "application/json"}]

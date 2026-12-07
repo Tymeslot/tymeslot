@@ -93,6 +93,17 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
       assert message =~ "API key"
     end
 
+    test "tags a 429 as :throttled" do
+      expect(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
+        {:ok, %Req.Response{status: 429, body: ""}}
+      end)
+
+      assert {:error, {:throttled, message}} =
+               WherebyProvider.perform_connection_test(%{api_key: "secret-key"})
+
+      assert message =~ "Rate limited by Whereby"
+    end
+
     test "tags a 5xx as :unreachable" do
       expect(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
         {:ok, %Req.Response{status: 503, body: ""}}
@@ -127,17 +138,20 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
       %{config: %{api_key: "secret-key", event_details: %{end_time: ~U[2026-12-02 11:00:00Z]}}}
     end
 
-    test "POSTs one meeting with a lifetime bound 30 days past the booking's end and answers a room",
+    test "POSTs one unguessable group room that outlives any reschedule and answers it",
          %{config: config} do
       expect(Tymeslot.HTTPClientMock, :post, fn url, body, headers, _opts ->
         assert url == @api_base <> "/meetings"
         assert {"Authorization", "Bearer secret-key"} in headers
 
         payload = Jason.decode!(body)
-        assert payload["roomMode"] == "normal"
+        assert payload["roomMode"] == "group"
+        assert payload["roomNamePattern"] == "uuid"
         assert payload["fields"] == ["hostRoomUrl"]
-        # 30 days past the booking's end, not the meeting's own end.
-        assert payload["endDate"] == "2027-01-01T11:00:00Z"
+
+        # Ten years from now, whatever the booking's own end.
+        {:ok, end_date, 0} = DateTime.from_iso8601(payload["endDate"])
+        assert_in_delta DateTime.diff(end_date, DateTime.utc_now()), 3650 * 86_400, 60
 
         {:ok, %Req.Response{status: 201, body: meeting_response()}}
       end)
@@ -149,21 +163,20 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
       assert room.provider_config == config
     end
 
-    test "refuses a config with no meeting end instead of inventing a lifetime" do
-      expect(Tymeslot.HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 201, body: meeting_response()}}
-      end)
-
-      assert {:error, :meeting_end_time_missing} =
-               WherebyProvider.create_meeting_room(%{api_key: "secret-key"})
-    end
-
-    test "refuses a 401", %{config: config} do
+    test "reports a refused key as :unauthorized", %{config: config} do
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
         {:ok, %Req.Response{status: 401, body: "{\"error\": \"Unauthorized\"}"}}
       end)
 
-      assert {:error, {:http_error, 401, _message}} = WherebyProvider.create_meeting_room(config)
+      assert {:error, :unauthorized} = WherebyProvider.create_meeting_room(config)
+    end
+
+    test "reports a throttled request as :rate_limited", %{config: config} do
+      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 429, body: ""}}
+      end)
+
+      assert {:error, :rate_limited} = WherebyProvider.create_meeting_room(config)
     end
 
     test "refuses a 201 with no room URL as :invalid_room_response", %{config: config} do
@@ -288,7 +301,7 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
         {:ok, %Req.Response{status: 401, body: ""}}
       end)
 
-      assert {:error, {:http_error, 401, _message}} =
+      assert {:error, :unauthorized} =
                WherebyProvider.delete_meeting_room("room-abc123", %{api_key: "bad-key-99"})
     end
   end

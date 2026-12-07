@@ -647,3 +647,8 @@ msgstr "Neočekávaná odpověď (stav %{status}) – ověřte prosím svůj API
 #, elixir-autogen, elixir-format
 msgid "Whereby server error (status %{status}) - Please try again later"
 msgstr "Chyba serveru Whereby (stav %{status}) – zkuste to prosím později"
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Whereby refused the API key. Edit this integration and enter a new API key."
+msgstr "Služba Whereby odmítla API klíč. Upravte tuto integraci a zadejte nový API klíč."

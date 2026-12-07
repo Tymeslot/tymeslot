@@ -65,8 +65,8 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   #     against the organiser's server first (a metered connection test);
   #   * `rooms` — what its rooms are like:
   #       - `:deleted_after_meeting`: the room persists on the organiser's own
-  #         server until something deletes it, so Tymeslot deletes it some days
-  #         after its meeting ends;
+  #         server or account until something deletes it, so Tymeslot deletes
+  #         it some days after its meeting ends;
   #       - `:held_as_calendar_event`: the room is an event of its own in the
   #         organiser's calendar holding the meeting's title, start and end (a
   #         Teams meeting not attached to its event), so it has to move and go
@@ -167,7 +167,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
       probe_on_create: true,
       family: :other,
       display_name: "Whereby",
-      rooms: [],
+      rooms: [:deleted_after_meeting],
       icon: "whereby",
       description:
         dgettext_noop(
