@@ -162,7 +162,12 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
      ],
      recorded: ["Integration is not outlook"]},
     {Workers.ReregisterOutlookSubscriptionWorker,
-     expected: ["Integration not found", "Credentials require reauthentication"], recorded: []},
+     expected: [
+       "Integration not found",
+       "Credentials require reauthentication",
+       "Microsoft Graph rejected credentials — reauthentication required"
+     ],
+     recorded: []},
     {Workers.SyncGoogleCalendarWorker,
      expected: [
        "Integration not found",
