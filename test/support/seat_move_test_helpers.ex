@@ -25,7 +25,7 @@ defmodule Tymeslot.SeatMoveTestHelpers do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
+    user = insert(:user, name: "Test Organizer")
     profile = insert(:profile, user: user, timezone: "America/New_York")
 
     # The seat move is this test's subject, not availability: the host offers

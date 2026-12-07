@@ -21,7 +21,7 @@ defmodule Tymeslot.GroupCancellationTestHelpers do
   @doc "A host with a paid group session; `attrs` override the meeting's."
   @spec host_and_session(keyword()) :: map()
   def host_and_session(attrs \\ []) do
-    host = insert(:user, email: "host@example.com", name: "Host")
+    host = insert(:user, name: "Host")
     insert(:profile, user: host, timezone: "Etc/UTC")
 
     meeting_type =
