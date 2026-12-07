@@ -4,14 +4,12 @@ defmodule Tymeslot.Workers.PollDeadlineRemindersTest do
   reaches, that a rescued job mails nobody twice, and when it discards.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :emails
-  @moduletag sync: :mailbox
 
-  import Swoosh.TestAssertions
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
 
@@ -19,15 +17,10 @@ defmodule Tymeslot.Workers.PollDeadlineRemindersTest do
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Workers.EmailWorker
 
-  # Delivery runs inside the CircuitBreaker GenServer, so Swoosh's test adapter
-  # would otherwise post {:email, _} to that process. Global mode routes it to
-  # the test process instead; it requires `async: false`.
-  setup :set_swoosh_global
-
   describe "send_poll_deadline_reminders" do
     test "delivers only to participants who have not voted" do
       user = insert(:user)
-      _profile = insert(:profile, user: user, username: "hostname")
+      _profile = insert(:profile, user: user, username: "poll-deadline-reminders-host")
       poll = insert(:poll, status: :open, user: user, deadline_at: in_hours(48))
 
       now = DateTime.utc_now(:second)
@@ -68,13 +61,15 @@ defmodule Tymeslot.Workers.PollDeadlineRemindersTest do
       assert_receive {:email, email}
       assert "unvoted@example.com" in recipients(email)
       # Their own link: voting is only possible through it.
-      assert email.text_body =~ "/hostname/poll/#{poll.token}?p=#{unvoted.token}"
+      assert email.text_body =~
+               "/poll-deadline-reminders-host/poll/#{poll.token}?p=#{unvoted.token}"
+
       refute_receive {:email, _other}, 200
     end
 
     test "a rescued job re-mails none of the participants it already reached" do
       user = insert(:user)
-      _profile = insert(:profile, user: user, username: "hostname")
+      _profile = insert(:profile, user: user, username: "poll-deadline-reminders-host")
       poll = insert(:poll, status: :open, user: user, deadline_at: in_hours(48))
 
       insert(:poll_participant,
@@ -115,7 +110,7 @@ defmodule Tymeslot.Workers.PollDeadlineRemindersTest do
 
     test "shows the deadline in the poll's timezone to a participant with none" do
       user = insert(:user)
-      _profile = insert(:profile, user: user, username: "hostname")
+      _profile = insert(:profile, user: user, username: "poll-deadline-reminders-host")
       deadline = DateTime.add(DateTime.utc_now(:second), 2, :day)
 
       poll =

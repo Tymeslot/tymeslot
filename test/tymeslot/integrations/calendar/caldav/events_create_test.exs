@@ -6,9 +6,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsCreateTest do
   retries; this module covers only the PUT that writes a new event and the
   identity it reports back.
   """
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
   alias Tymeslot.Integrations.Calendar.CreatedEvent

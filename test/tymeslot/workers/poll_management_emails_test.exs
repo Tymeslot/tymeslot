@@ -4,14 +4,12 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
   deadline they were scheduled for, news of added times, and the cancellation.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :emails
-  @moduletag sync: :mailbox
 
-  import Swoosh.TestAssertions
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -22,11 +20,9 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
 
-  setup :set_swoosh_global
-
   setup do
     user = insert(:user)
-    _profile = insert(:profile, user: user, username: "hostname")
+    _profile = insert(:profile, user: user, username: "poll-management-emails-host")
     deadline = DateTime.add(DateTime.utc_now(:second), 3, :day)
 
     poll =
@@ -108,7 +104,10 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
       assert_receive {:email, email}
       assert email.to == [{voted.name, voted.email}]
       assert email.subject =~ "Team sync"
-      assert email.text_body =~ "/hostname/poll/#{ctx.poll.token}?p=#{voted.token}"
+
+      assert email.text_body =~
+               "/poll-management-emails-host/poll/#{ctx.poll.token}?p=#{voted.token}"
+
       assert email.text_body =~ "5 March 2030"
       refute email.text_body =~ "4 March 2030"
       refute_receive {:email, _second}, 200

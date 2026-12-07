@@ -7,29 +7,21 @@ defmodule TymeslotWeb.Dashboard.GuestInvitationJourneyTest do
   the calendar's meeting mode is covered with that mode's tests.)
   """
 
-  # Not async: the real email service is swapped in for the mock, and Swoosh
-  # delivers to this process through a global setting.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meetings
   @moduletag :emails
   @moduletag :integration
   @moduletag :live
-  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.AuthTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Plug.Test
 
   setup %{conn: conn} do
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     user = insert(:user, onboarding_completed_at: DateTime.utc_now(), name: "Olive Host")
     _profile = insert(:profile, user: user, full_name: "Olive Host", timezone: "Etc/UTC")

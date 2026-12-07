@@ -5,11 +5,10 @@ defmodule Tymeslot.Workers.TransactionalEmailRescueTest do
   must send once however many times that happens.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :emails
   @moduletag :payments
-  @moduletag sync: [:mailbox, :app_env]
 
   import Swoosh.TestAssertions
   import Tymeslot.WorkerTestHelpers
@@ -17,14 +16,6 @@ defmodule Tymeslot.Workers.TransactionalEmailRescueTest do
   alias Tymeslot.Workers.SendBookingPaymentRefunded
   alias Tymeslot.Workers.SendChargeDisputeOpened
   alias Tymeslot.Workers.SendConnectAccountRestricted
-
-  # Delivery runs inside the mail CircuitBreaker, not the test process, so the
-  # Swoosh test adapter is pointed here to collect what was actually sent.
-  setup do
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-    :ok
-  end
 
   defp insert_payment(attrs) do
     defaults = %{

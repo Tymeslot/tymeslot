@@ -4,12 +4,11 @@ defmodule Tymeslot.Workers.BookingVerificationEmailTest do
   is still held and in time, and a resend is a send of its own.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :emails
   @moduletag :bookings
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.WorkerTestHelpers, only: [persisted_job: 2]
@@ -24,14 +23,6 @@ defmodule Tymeslot.Workers.BookingVerificationEmailTest do
 
   setup do
     stub_with(Tymeslot.EmailServiceMock, Tymeslot.Emails.EmailService)
-    previous = Application.get_env(:swoosh, :shared_test_process)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:swoosh, :shared_test_process, previous),
-        else: Application.delete_env(:swoosh, :shared_test_process)
-    end)
 
     :ok
   end

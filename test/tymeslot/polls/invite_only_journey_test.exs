@@ -6,14 +6,12 @@ defmodule Tymeslot.Polls.InviteOnlyJourneyTest do
   poll's shared link is told it is by invitation and cannot get a link.
   Only the calendar boundary is stubbed.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration
   @moduletag :polls
-  @moduletag sync: :mailbox
 
-  import Swoosh.TestAssertions
   import Tymeslot.AuthTestHelpers
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
@@ -24,10 +22,6 @@ defmodule Tymeslot.Polls.InviteOnlyJourneyTest do
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
-
-  # The email is delivered inside the circuit breaker's process; global mode
-  # routes it to the test process.
-  setup :set_swoosh_global
 
   setup do
     TestMocks.setup_calendar_mocks(events: [])

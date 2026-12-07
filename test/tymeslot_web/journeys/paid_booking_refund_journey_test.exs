@@ -13,12 +13,11 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
   verified against the raw request body for real.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration
   @moduletag :payments
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
@@ -27,7 +26,6 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
   import Tymeslot.Factory
 
   alias Ecto.Changeset
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Repo
@@ -47,18 +45,12 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       stripe_connect_webhook_secret: @secret
     )
-
-    # Swoosh's test adapter posts {:email, ...} to whichever process calls
-    # Mailer.deliver/1; pointing it here collects the delivered email.
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
 
     Tymeslot.CalendarMock
     |> stub(:get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)

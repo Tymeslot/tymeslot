@@ -7,15 +7,15 @@ defmodule Tymeslot.Bookings.DefaultLocationLabelEmailsTest do
   label the organiser wrote is shown as written.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :emails
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Bookings.Create
@@ -35,14 +35,7 @@ defmodule Tymeslot.Bookings.DefaultLocationLabelEmailsTest do
       {:ok, []}
     end)
 
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    # Delivery runs behind the mail circuit breaker, in another process.
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     # A German-speaking organiser who translates into German only, on a
     # booking page offered in every language.

@@ -6,15 +6,15 @@ defmodule Tymeslot.Bookings.RescheduleRequestExpiryTest do
   any more. Before that it stays answerable, even past the original time.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.MeetingTestHelpers
   import Tymeslot.Test.ClockHelpers
@@ -42,13 +42,7 @@ defmodule Tymeslot.Bookings.RescheduleRequestExpiryTest do
     TestMocks.stub_no_calendar_events()
 
     # The real email service, so the rendered emails reach this process.
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     :ok
   end

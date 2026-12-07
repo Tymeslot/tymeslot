@@ -371,7 +371,7 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
 
       Paid.stub_charge_backfill()
 
-      host = Paid.paid_host()
+      host = Paid.paid_host("grace-host")
       Paid.expect_checkout()
 
       assert {:ok, :payment_required, %{series: series}} =

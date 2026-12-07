@@ -1,7 +1,6 @@
 defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsTest do
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
 

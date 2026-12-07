@@ -1,17 +1,16 @@
 defmodule TymeslotWeb.BookingPageBookingTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :bookings
   @moduletag :scheduling
-  @moduletag sync: [:mailbox, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.BookingPages
   alias Tymeslot.Emails.EmailService
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
@@ -23,7 +22,6 @@ defmodule TymeslotWeb.BookingPageBookingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
     :ok
   end
@@ -120,13 +118,7 @@ defmodule TymeslotWeb.BookingPageBookingTest do
   # (under the username), and the cancellation email leads back to the page.
   @tag :capture_log
   test "cancelling a page's booking emails a link back to the page", %{conn: conn, user: user} do
-    Application.put_env(:tymeslot, :email_service_module, EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, EmailService)
 
     {:ok, view, _html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
     BookingDriver.book(view, attendee: attendee("cancel-booker@example.com"))

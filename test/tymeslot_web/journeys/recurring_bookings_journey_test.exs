@@ -12,14 +12,13 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
   are rendered by the real email service and delivered to this process.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :scheduling
   @moduletag :live
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox
@@ -65,9 +64,8 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )
@@ -79,14 +77,7 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
     |> stub(:get_booking_integration_info, fn _context -> {:error, :no_integration} end)
 
     # The real email service, so the rendered emails reach this process.
-    email_service = Application.get_env(:tymeslot, :email_service_module)
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, email_service)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     %{day: Date.add(Date.utc_today(), 1)}
   end
@@ -337,7 +328,6 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
       )
 
     insert(:participant, meeting: week_three, email: "grace@example.com")
-    AvailabilityCache.clear_all()
 
     AvailabilityCache.invalidate_for_user(user.id)
     view = to_series(conn, profile, day)

@@ -15,15 +15,15 @@ defmodule Tymeslot.Bookings.GuestInvitePrivacyIntegrationTest do
   by the files that follow it.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :emails
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.UUID
@@ -49,17 +49,7 @@ defmodule Tymeslot.Bookings.GuestInvitePrivacyIntegrationTest do
     TestMocks.stub_no_calendar_events()
 
     # The real service, so the templates and their calendar files render.
-    original_service = Application.get_env(:tymeslot, :email_service_module)
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-
-    # Delivery runs inside the circuit breaker's process; this collects the
-    # rendered emails here instead. Safe because the module is `async: false`.
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, original_service)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     %{user: user} = create_always_bookable_profile(timezone: "Europe/Berlin")
     start_time = at_ten(3)

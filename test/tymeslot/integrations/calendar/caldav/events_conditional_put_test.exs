@@ -7,9 +7,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsConditionalPutTest do
   itself: how it is put on the wire, and what the caller gets back once the
   server has refused it.
   """
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
 

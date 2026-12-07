@@ -9,13 +9,12 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
   `Tymeslot.BookingSeries.ApprovedSessionsTest`.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :emails
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox
@@ -52,13 +51,7 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
     stub(CalendarMock, :get_booking_integration_info, fn _context -> {:error, :no_integration} end)
 
     # The real email service, so the rendered emails reach this process.
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     :ok
   end
@@ -370,7 +363,7 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
 
   describe "a paid approval series" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
         meeting_payments_enabled: true
       )
