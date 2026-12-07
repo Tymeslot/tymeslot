@@ -1,10 +1,7 @@
 defmodule Tymeslot.Workers.ObanQueueMonitorWorkerTest do
-  # async: false — the batching test swaps the global :admin_alerts_impl so it can
-  # inspect the aggregated alert payload.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
-  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
 
@@ -15,7 +12,7 @@ defmodule Tymeslot.Workers.ObanQueueMonitorWorkerTest do
   import ExUnit.CaptureLog
   import Tymeslot.AdminAlertsCaptureHelpers
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   describe "perform/1" do
     test "completes successfully with no unhealthy queues" do
@@ -176,7 +173,7 @@ defmodule Tymeslot.Workers.ObanQueueMonitorWorkerTest do
         })
       end
 
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       assert :ok = perform_job(ObanQueueMonitorWorker, %{})
 

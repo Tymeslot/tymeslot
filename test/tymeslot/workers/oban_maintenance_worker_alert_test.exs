@@ -1,18 +1,16 @@
 defmodule Tymeslot.Workers.ObanMaintenanceWorkerAlertTest do
-  # async: false: the admin alert implementation is global application env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :infrastructure
-  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
 
   alias Tymeslot.Repo
   alias Tymeslot.Workers.ObanMaintenanceWorker
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   defp insert_stuck_job(worker, queue) do
     stuck_time = DateTime.add(DateTime.utc_now(), -13, :hour)

@@ -7,13 +7,12 @@ defmodule Tymeslot.MeetingPayments.Workers.RefundLatePaymentTest do
   attempt cannot record the refund either.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :integration
   @moduletag :capture_log
-  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.AdminAlertsCaptureHelpers
@@ -32,7 +31,7 @@ defmodule Tymeslot.MeetingPayments.Workers.RefundLatePaymentTest do
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.Workers.SendBookingPaymentRefunded
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   setup do
     host = insert(:user)

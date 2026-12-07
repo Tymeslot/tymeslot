@@ -1,13 +1,11 @@
 defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
-  # async: false: admin alerts are captured through application env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :webhooks
   @moduletag :integration
   @moduletag :capture_log
-  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.Factory
@@ -29,7 +27,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
 
   @account "acct_TEST_HOST"
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   defp refunded_payment(attrs \\ []) do
     insert(
@@ -74,7 +72,12 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
     "refund"
     |> StripeFixtures.object(
       Map.merge(
-        %{"id" => "re_LEGACY", "amount" => 2_000, "charge" => "ch_UPDATED", "status" => status},
+        %{
+          "id" => "re_UPDATED_LEGACY",
+          "amount" => 2_000,
+          "charge" => "ch_UPDATED",
+          "status" => status
+        },
         attrs
       )
     )
@@ -288,7 +291,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
 
     second =
       StripeFixtures.object("refund", %{
-        "id" => "re_SECOND",
+        "id" => "re_UPDATED_SECOND",
         "amount" => 5_000,
         "charge" => "ch_UPDATED",
         "status" => "succeeded",
@@ -303,7 +306,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
                      %{
                        refund_id: ^refund_id,
                        stripe_refund_id: "re_UPDATED",
-                       duplicate_stripe_refund_id: "re_SECOND",
+                       duplicate_stripe_refund_id: "re_UPDATED_SECOND",
                        duplicate_amount_cents: 5_000
                      }}
 
@@ -431,7 +434,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
                    source: :legacy,
                    status: :failed,
                    amount_cents: 2_000,
-                   stripe_refund_id: "re_LEGACY",
+                   stripe_refund_id: "re_UPDATED_LEGACY",
                    failure_code: ^code
                  }
                ] = RefundQueries.list_for_payment(payment.id)
