@@ -313,10 +313,10 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
 
     with :ok <- validate_config(config),
          {:ok, meeting} <- request_meeting_creation(api_key, config),
-         {:ok, room_url} <- require_room_url(meeting) do
+         {:ok, meeting_id, room_url} <- require_room(meeting) do
       {:ok,
        %RoomData{
-         room_id: meeting["meetingId"] || room_url,
+         room_id: meeting_id,
          meeting_url: room_url,
          provider_data: %{
            host_room_url: presence(meeting["hostRoomUrl"]),
@@ -358,24 +358,24 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
     )
   end
 
-  # A 201 whose body carries no room URL is not a usable room: persisting it
-  # would attach an empty room to the booking. Treat it as a failed creation
-  # so the caller can retry or surface the failure.
-  defp require_room_url(meeting) when is_map(meeting) do
-    case presence(meeting["roomUrl"]) do
-      nil ->
-        Logger.error("Whereby API returned no room URL",
+  # Without its URL nobody can join the room, and without its id Tymeslot can
+  # never delete it, so a 201 lacking either is a failed creation the caller
+  # can retry or surface.
+  defp require_room(meeting) when is_map(meeting) do
+    case {presence(meeting["meetingId"]), presence(meeting["roomUrl"])} do
+      {meeting_id, room_url} when is_binary(meeting_id) and is_binary(room_url) ->
+        {:ok, meeting_id, room_url}
+
+      _incomplete ->
+        Logger.error("Whereby API returned no room URL or meeting id",
           response_keys: meeting |> Map.keys() |> Enum.sort()
         )
 
         {:error, :invalid_room_response}
-
-      room_url ->
-        {:ok, room_url}
     end
   end
 
-  defp require_room_url(_other) do
+  defp require_room(_other) do
     Logger.error("Whereby API returned a non-object JSON body")
     {:error, :invalid_room_response}
   end

@@ -185,12 +185,14 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
       assert {:error, :rate_limited} = WherebyProvider.create_meeting_room(config)
     end
 
-    test "refuses a 201 with no room URL as :invalid_room_response", %{config: config} do
-      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 201, body: meeting_response(%{"roomUrl" => nil})}}
-      end)
+    for field <- ["roomUrl", "meetingId"] do
+      test "refuses a 201 with no #{field} as :invalid_room_response", %{config: config} do
+        expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+          {:ok, %Req.Response{status: 201, body: meeting_response(%{unquote(field) => nil})}}
+        end)
 
-      assert {:error, :invalid_room_response} = WherebyProvider.create_meeting_room(config)
+        assert {:error, :invalid_room_response} = WherebyProvider.create_meeting_room(config)
+      end
     end
 
     test "refuses a config whose key is missing without touching the network", %{config: config} do
