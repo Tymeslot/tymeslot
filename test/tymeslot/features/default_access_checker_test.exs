@@ -6,14 +6,10 @@ defmodule Tymeslot.Features.DefaultAccessCheckerTest do
   set of features (e.g. `:meeting_payments`) gate on a runtime flag —
   the feature is a self-host opt-in even though there is no
   subscription plan to enforce.
-
-  These tests run `async: false` because they mutate
-  `Application.put_env/3` on `:tymeslot`.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :infrastructure
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 
@@ -21,13 +17,13 @@ defmodule Tymeslot.Features.DefaultAccessCheckerTest do
 
   describe "check_access/2 :meeting_payments" do
     test "returns :ok when meeting_payments_enabled is true" do
-      with_config(:tymeslot, :meeting_payments_enabled, true)
+      with_scoped_config(:tymeslot, :meeting_payments_enabled, true)
 
       assert :ok = DefaultAccessChecker.check_access(1, :meeting_payments)
     end
 
     test "returns {:error, :feature_disabled} by default" do
-      with_config(:tymeslot, :meeting_payments_enabled, false)
+      with_scoped_config(:tymeslot, :meeting_payments_enabled, false)
 
       assert {:error, :feature_disabled} =
                DefaultAccessChecker.check_access(1, :meeting_payments)

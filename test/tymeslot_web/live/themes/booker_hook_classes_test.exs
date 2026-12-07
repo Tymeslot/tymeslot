@@ -6,10 +6,9 @@ defmodule TymeslotWeb.Live.Themes.BookerHookClassesTest do
   the configured theme extensions, all rendered by `ThemeShell`, plus the
   `booker-card` hook on the theme's card.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
-  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest
@@ -35,7 +34,9 @@ defmodule TymeslotWeb.Live.Themes.BookerHookClassesTest do
   end
 
   setup do
-    ConfigTestHelpers.setup_config(:tymeslot, :theme_extensions, [{BrandingFooterStub, :banner}])
+    ConfigTestHelpers.with_scoped_config(:tymeslot, :theme_extensions, [
+      {BrandingFooterStub, :banner}
+    ])
   end
 
   for theme_id <- ThemeTestMatrix.registered_ids() do

@@ -1,31 +1,15 @@
 defmodule TymeslotWeb.RootRedirectControllerTest do
-  # async false because we are changing env vars
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :utils
-  @moduletag sync: [:system_env, :app_env]
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.AuthTestHelpers
   alias Tymeslot.Factory
 
   setup do
-    # Save original env and config to restore them later
-    original_type = System.get_env("DEPLOYMENT_TYPE")
-    original_router = Application.get_env(:tymeslot, :router)
-
-    # Force standalone mode for these tests
-    Application.put_env(:tymeslot, :router, TymeslotWeb.Router)
-
-    on_exit(fn ->
-      if original_type do
-        System.put_env("DEPLOYMENT_TYPE", original_type)
-      else
-        System.delete_env("DEPLOYMENT_TYPE")
-      end
-
-      Application.put_env(:tymeslot, :router, original_router)
-    end)
-
-    :ok
+    # Standalone: the endpoint routes to Core's own router.
+    with_scoped_config(:tymeslot, :router, TymeslotWeb.Router)
   end
 
   describe "GET /" do
@@ -37,14 +21,14 @@ defmodule TymeslotWeb.RootRedirectControllerTest do
     end
 
     test "redirects to login if unauthenticated and standalone (docker)", %{conn: conn} do
-      System.put_env("DEPLOYMENT_TYPE", "docker")
+      with_scoped_system_env(%{"DEPLOYMENT_TYPE" => "docker"})
       conn = get(conn, ~p"/")
 
       assert redirected_to(conn) == "/auth/login"
     end
 
     test "redirects to login if unauthenticated and standalone (cloudron)", %{conn: conn} do
-      System.put_env("DEPLOYMENT_TYPE", "cloudron")
+      with_scoped_system_env(%{"DEPLOYMENT_TYPE" => "cloudron"})
       conn = get(conn, ~p"/")
 
       assert redirected_to(conn) == "/auth/login"
