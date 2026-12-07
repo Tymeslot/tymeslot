@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.Components do
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.Providers.KmeetProvider
+  alias Tymeslot.Integrations.Video.Providers.WherebyProvider
   alias Tymeslot.Integrations.Video.RoomCreationError
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.IntegrationCard
@@ -155,6 +156,13 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.Components do
     ]
   end
 
+  defp summary_segments(%{provider: "whereby"}) do
+    [
+      host(WherebyProvider.api_host()),
+      dgettext("dashboard_video", "rooms created automatically")
+    ]
+  end
+
   defp summary_segments(%{provider: "jitsi"} = integration) do
     [Map.get(integration, :base_url), dgettext("dashboard_video", "Jitsi")]
   end
@@ -241,6 +249,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.Components do
   defp type_tag("kmeet"), do: dgettext("dashboard_video", "hosted")
   defp type_tag("jitsi"), do: dgettext("dashboard_video", "self-hosted")
   defp type_tag("nextcloud_talk"), do: dgettext("dashboard_video", "self-hosted")
+  defp type_tag("whereby"), do: dgettext("dashboard_video", "hosted")
 
   defp type_tag(provider) do
     if ProviderConfig.oauth_provider?(provider) do

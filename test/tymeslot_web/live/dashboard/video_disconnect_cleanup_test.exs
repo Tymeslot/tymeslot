@@ -128,7 +128,7 @@ defmodule TymeslotWeb.Dashboard.VideoDisconnectCleanupTest do
 
     html = open_delete_modal(view, "delete-video-modal", integration.id)
 
-    assert html =~ "2 conversations from this integration are still on your Nextcloud server"
+    assert html =~ "2 meeting rooms from this integration still exist"
     assert has_element?(view, "#delete-video-modal input[name='delete_rooms']")
 
     tick_delete_rooms(view, "delete-video-modal")
@@ -170,7 +170,7 @@ defmodule TymeslotWeb.Dashboard.VideoDisconnectCleanupTest do
 
     html = open_delete_modal(view, "delete-video-modal", integration.id)
 
-    assert html =~ "1 conversation from this integration is still on your Nextcloud server"
+    assert html =~ "1 meeting room from this integration still exists"
 
     tick_delete_rooms(view, "delete-video-modal")
     confirm_delete(view, "delete-video-modal")
