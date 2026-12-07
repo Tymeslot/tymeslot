@@ -59,6 +59,16 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.WherebyFormTest do
     end
   end
 
+  test "flags a connected integration when the health check finds its key refused", %{user: user} do
+    integration = insert(:whereby_video_integration, user: user, needs_reauth: false)
+    whereby_answers({:ok, %Req.Response{status: 401, body: ""}})
+
+    assert {:error, {:invalid_api_key, _message}} =
+             Video.test_connection(user.id, integration.id)
+
+    assert {:ok, %{needs_reauth: true}} = Video.get_integration(user.id, integration.id)
+  end
+
   describe "edit dialog" do
     test "renames and keeps the stored API key when the field is left blank", %{
       conn: conn,

@@ -25,8 +25,9 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
 
   ## Refusals
 
-  A 401 means the key was revoked. It flags the integration for reconnection
-  and comes back as `:unauthorized`, which no job retries. Whereby meters
+  A 401 means the key was revoked. From any call, the connection test
+  included, it flags the saved integration for reconnection; a room call
+  reports it as `:unauthorized`, which no job retries. Whereby meters
   requests per minute and answers a throttled one with 429, reported as
   `:rate_limited`, which the room jobs wait out.
   """
@@ -105,45 +106,46 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
   @impl ProviderBehaviour
   def perform_connection_test(config) do
     case validate_config(config) do
-      :ok -> test_api_connection(Map.fetch!(config, :api_key))
+      :ok -> test_api_connection(config)
       {:error, message} -> {:error, {:unreachable, message}}
     end
   end
 
-  defp test_api_connection(api_key) do
+  defp test_api_connection(config) do
     url = @api_base_url <> "/meetings?limit=1"
 
-    response = Config.http_client_module().get(url, request_headers(api_key), @request_options)
+    response =
+      Config.http_client_module().get(url, request_headers(config.api_key), @request_options)
 
     response
-    |> ApiResponse.handle_tagged(label: "Whereby", custom: &connection_status/1)
+    |> ApiResponse.handle_tagged(label: "Whereby", custom: &connection_status(&1, config))
     |> connection_result()
   end
 
-  # Every status is either named below or reported as unexpected, so no status
-  # counts as success: a connection test answers with a sentence for the
-  # organiser, never a decoded body.
-  defp connection_status({:ok, %{status: 200}}),
+  # A 200 answers with a sentence for the organiser, never the decoded body.
+  defp connection_status({:ok, %{status: 200}}, _config),
     do: {:ok, dgettext("integrations_video", "Connection successful - API key is valid")}
 
   # A 403 is not the server calling the key invalid — Whereby answers an
   # unauthorised request with 401, so a 403 points at the request or the
   # account's entitlements, which the generic status below reports.
-  defp connection_status({:ok, %{status: 401}}),
-    do:
-      {:error,
-       {:invalid_api_key,
-        dgettext("integrations_video", "Authentication failed - Please check your API key")}}
+  defp connection_status({:ok, %{status: 401}}, config) do
+    flag_rejected_key(config)
 
-  defp connection_status({:ok, %{status: 429}}),
+    {:error,
+     {:invalid_api_key,
+      dgettext("integrations_video", "Authentication failed - Please check your API key")}}
+  end
+
+  defp connection_status({:ok, %{status: 429}}, _config),
     do:
       {:error,
        {:throttled,
         dgettext("integrations_video", "Rate limited by Whereby - Please try again shortly")}}
 
-  defp connection_status(_response), do: :default
+  defp connection_status(_response, _config), do: :default
 
-  # Tagged by `connection_status/1` already.
+  # Tagged by `connection_status/2` already.
   defp connection_result({:error, {tag, _message}} = result)
        when tag in [:invalid_api_key, :throttled],
        do: result
@@ -409,6 +411,16 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
   end
 
   defp refusal({:ok, %{status: 401}}, config) do
+    flag_rejected_key(config)
+    {:error, :unauthorized}
+  end
+
+  defp refusal({:ok, %{status: 429}}, _config), do: {:error, :rate_limited}
+  defp refusal(_response, _config), do: :default
+
+  # Only a saved integration can be flagged. A key tested before it is saved
+  # has no row; its caller shows the refusal on the form.
+  defp flag_rejected_key(%{integration_id: id} = config) when is_integer(id) do
     NeedsReauth.flag(config,
       label: "Whereby",
       event: "whereby_api_key_rejected",
@@ -418,12 +430,9 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
           "Whereby refused the API key. Edit this integration and enter a new API key."
         )
     )
-
-    {:error, :unauthorized}
   end
 
-  defp refusal({:ok, %{status: 429}}, _config), do: {:error, :rate_limited}
-  defp refusal(_response, _config), do: :default
+  defp flag_rejected_key(_config), do: :ok
 
   defp request_headers(api_key),
     do: [HttpAuth.bearer(api_key || ""), {"Content-Type", "application/json"}]
