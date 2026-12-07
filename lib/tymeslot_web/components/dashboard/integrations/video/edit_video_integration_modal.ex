@@ -247,6 +247,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
                     <SharedForm.api_key_field
                       id="edit_whereby_api_key"
                       name="integration[api_key]"
+                      required={false}
                       form_errors={@form_errors}
                       value={Map.get(@form_values, "api_key", "")}
                       placeholder={dgettext("dashboard_video", "Enter new API key")}
@@ -369,6 +370,10 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
     do: assign(socket, :form_errors, %{base: duplicate_message(provider)})
 
   defp show_update_error(socket, message, "nextcloud_talk") when is_binary(message),
+    do: assign(socket, :form_errors, %{base: message})
+
+  # Whereby's address is fixed, so there is no address field to correct.
+  defp show_update_error(socket, {:unreachable, message}, "whereby") when is_binary(message),
     do: assign(socket, :form_errors, %{base: message})
 
   defp show_update_error(socket, {tag, message} = reason, _provider)

@@ -70,6 +70,13 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.WherebyFormTest do
   end
 
   describe "edit dialog" do
+    test "lets the browser submit a blank API key", %{conn: conn, user: user} do
+      view = open_edit(conn, insert(:whereby_video_integration, user: user))
+
+      assert has_element?(view, "#edit_whereby_api_key")
+      refute has_element?(view, "#edit_whereby_api_key[required]")
+    end
+
     test "renames and keeps the stored API key when the field is left blank", %{
       conn: conn,
       user: user
@@ -88,10 +95,46 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.WherebyFormTest do
     test "takes a new API key after Whereby refused the old one", %{conn: conn, user: user} do
       integration = insert(:whereby_video_integration, user: user, needs_reauth: true)
 
+      expect(HTTPClientMock, :get, fn _url, headers, _opts ->
+        assert {"Authorization", "Bearer whereby-key-new-1"} in headers
+        {:ok, %Req.Response{status: 200, body: %{"results" => []}}}
+      end)
+
       edit(conn, integration, %{api_key: "whereby-key-new-1"})
 
       assert {:ok, %{api_key: "whereby-key-new-1", needs_reauth: false}} =
                Video.get_integration(user.id, integration.id)
+    end
+
+    test "reconnects when the stored API key is entered again and works", %{
+      conn: conn,
+      user: user
+    } do
+      integration = insert(:whereby_video_integration, user: user, needs_reauth: true)
+      whereby_answers({:ok, %Req.Response{status: 200, body: %{"results" => []}}})
+
+      edit(conn, integration, %{api_key: "whereby-key-123456"})
+
+      assert {:ok, %{needs_reauth: false}} = Video.get_integration(user.id, integration.id)
+    end
+
+    for {failure, answer, message} <- [
+          {"refuses it", {:ok, %Req.Response{status: 401, body: ""}},
+           "Please check your API key"},
+          {"cannot be reached", {:error, %Req.TransportError{reason: :timeout}},
+           "Connection timed out"}
+        ] do
+      test "keeps the stored key and says why when Whereby #{failure}", %{conn: conn, user: user} do
+        integration = insert(:whereby_video_integration, user: user, needs_reauth: false)
+        whereby_answers(unquote(Macro.escape(answer)))
+
+        view = edit(conn, integration, %{api_key: "whereby-key-wrong"})
+
+        assert view |> element("#edit-video-integration-form") |> render() =~ unquote(message)
+
+        assert {:ok, %{api_key: "whereby-key-123456", needs_reauth: false}} =
+                 Video.get_integration(user.id, integration.id)
+      end
     end
   end
 
@@ -115,6 +158,12 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.WherebyFormTest do
   end
 
   defp edit(conn, integration, params) do
+    view = open_edit(conn, integration)
+    view |> form("#edit-video-integration-form", integration: params) |> render_submit()
+    view
+  end
+
+  defp open_edit(conn, integration) do
     {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
 
     view
@@ -123,7 +172,6 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.WherebyFormTest do
     )
     |> render_click()
 
-    view |> form("#edit-video-integration-form", integration: params) |> render_submit()
     view
   end
 end

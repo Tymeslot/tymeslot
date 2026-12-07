@@ -17,6 +17,9 @@ defmodule Tymeslot.Integrations.Video.Update do
   reconnected by entering its new address together with the app password. A
   new subfolder on the same server keeps the stored one.
 
+  A Whereby API key is proven the same way whenever one is entered, so
+  entering the stored key again is a reconnect too, once Whereby accepts it.
+
   MiroTalk, Jitsi and the custom video link are keyed on their address
   (`Tymeslot.Integrations.Video.AccountKey`), so a new address moves the key
   with it and is refused when another of the owner's integrations, active or
@@ -186,6 +189,14 @@ defmodule Tymeslot.Integrations.Video.Update do
     end
   end
 
+  defp save_update(%VideoIntegrationSchema{provider: "whereby"} = integration, attrs) do
+    if blank?(attrs[:api_key]) do
+      VideoIntegrationQueries.update(integration, attrs)
+    else
+      Reconnect.save(integration, attrs)
+    end
+  end
+
   defp save_update(integration, attrs) do
     if credentials_changed?(integration, attrs) do
       update_with_credentials(integration, attrs)
@@ -261,6 +272,19 @@ defmodule Tymeslot.Integrations.Video.Update do
 
       _unchanged ->
         :ok
+    end
+  end
+
+  # As for Nextcloud Talk, the probe carries no integration id, so a refused
+  # new key does not flag the row.
+  defp validate_update(%VideoIntegrationSchema{provider: "whereby"} = integration, attrs) do
+    if blank?(attrs[:api_key]) do
+      :ok
+    else
+      config = %{api_key: String.trim(attrs.api_key)}
+
+      with {:ok, _message} <- Connection.probe(:whereby, config, {:user, integration.user_id}),
+           do: :ok
     end
   end
 
