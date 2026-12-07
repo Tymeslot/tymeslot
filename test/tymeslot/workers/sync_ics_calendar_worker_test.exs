@@ -440,6 +440,72 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
     end
   end
 
+  describe "perform/1 on the last attempt" do
+    defp perform_last_attempt(integration) do
+      perform_job(
+        SyncIcsCalendarWorker,
+        %{"calendar_integration_id" => integration.id},
+        attempt: 5,
+        max_attempts: 5
+      )
+    end
+
+    for status <- [429, 503] do
+      test "a feed still answering #{status} ends as an expected discard", %{
+        integration: integration
+      } do
+        stub_feed("", unquote(status))
+
+        assert {:discard, reason} = perform_last_attempt(integration)
+        assert SyncIcsCalendarWorker.expected_outcome?(reason)
+
+        # Quiet for the operator only: the owner still sees the error, and the
+        # streak still counts it.
+        {:ok, failed} = CalendarIntegrationQueries.get(integration.id)
+        assert failed.sync_error == "The calendar feed returned an error."
+        assert health(integration).consecutive_sync_failures == 1
+      end
+    end
+
+    test "a feed still unreachable ends as an expected discard", %{integration: integration} do
+      ReqTest.stub(:tymeslot_http, &ReqTest.transport_error(&1, :econnrefused))
+
+      assert {:discard, reason} = perform_last_attempt(integration)
+      assert SyncIcsCalendarWorker.expected_outcome?(reason)
+    end
+
+    test "a feed that is not a calendar still fails, so it is recorded", %{
+      integration: integration
+    } do
+      stub_feed("<html>Not a calendar</html>")
+
+      assert {:error, :invalid_ics} = perform_last_attempt(integration)
+    end
+
+    test "a status that is not an outage still fails, so it is recorded", %{
+      integration: integration
+    } do
+      stub_feed("", 410)
+
+      assert {:error, {:http_status, 410}} = perform_last_attempt(integration)
+    end
+  end
+
+  describe "backoff/1" do
+    test "spreads retries over minutes, finishing before the next fallback sweep" do
+      max_attempts = SyncIcsCalendarWorker.new(%{}).changes.max_attempts
+
+      last_retry_at =
+        Enum.sum_by(
+          1..(max_attempts - 1),
+          &SyncIcsCalendarWorker.backoff(%Oban.Job{attempt: &1})
+        )
+
+      assert last_retry_at >= 600
+      assert last_retry_at < 900
+    end
+  end
+
   describe "enqueue/1" do
     test "enqueues one sync, and a repeat request folds into it", %{
       integration: integration

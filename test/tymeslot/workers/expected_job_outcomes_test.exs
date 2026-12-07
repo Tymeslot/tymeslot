@@ -210,7 +210,11 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
     {Workers.SyncDebugCalendarWorker,
      expected: ["Integration not found", "Credentials require reauthentication"], recorded: []},
     {Workers.SyncIcsCalendarWorker,
-     expected: ["Integration not found", "Credentials require reauthentication"],
+     expected: [
+       "Integration not found",
+       "Credentials require reauthentication",
+       "Calendar feed unavailable; the next scheduled sweep will retry"
+     ],
      recorded: ["Subscription has no feed URL"]},
     {TokenRefreshJob,
      expected: [

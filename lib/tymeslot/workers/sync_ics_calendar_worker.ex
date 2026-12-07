@@ -9,11 +9,15 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   the job discarded so the user is prompted to paste a fresh link. A feed
   address the SSRF guard refuses is just as final: the error is recorded and
   the job discarded. Everything else records a sync error and retries.
+
+  A publisher that is unreachable or failing through every attempt ends in a
+  discard rather than a failure, so its outage does not raise an admin alert;
+  see `give_up_or_retry/2`.
   """
 
   use Oban.Worker,
     queue: :calendar_events,
-    max_attempts: 3,
+    max_attempts: 5,
     unique: [
       period: 300,
       keys: [:calendar_integration_id],
@@ -29,6 +33,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   alias Tymeslot.Integrations.Calendar.Ics.SyncCycle
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.CalendarSyncJob
   alias Tymeslot.Workers.SyncRequest
 
@@ -46,18 +51,31 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
 
   # The integration is gone, or only its owner can fix it: by reconnecting,
   # or by replacing a feed URL that points at a private or local address.
-  # A subscription without a feed URL is recorded.
+  # An outage at the publisher is retried by the next sweep. A subscription
+  # without a feed URL is recorded.
   @integration_gone "Integration not found"
   @blocked_url "Subscription URL blocked by SSRF protection"
+  @transient "Calendar feed unavailable; the next scheduled sweep will retry"
+
+  # The statuses below 500 that also mean "try again later".
+  @retry_later_statuses [408, 425, 429]
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
-    do: reason in [@integration_gone, @blocked_url] or reason == ReauthHandling.discard_reason()
+    do:
+      reason in [@integration_gone, @blocked_url, @transient] or
+        reason == ReauthHandling.discard_reason()
 
   @impl Oban.Worker
-  def perform(%Oban.Job{} = job), do: CalendarSyncJob.run(job, &sync/1)
+  # 30s, 90s, 240s, 480s: 14 minutes in all, long enough to ride out a short
+  # outage at the publisher and spent before `FallbackSyncSweepWorker` (every
+  # 15 minutes) enqueues the next refresh.
+  def backoff(%Oban.Job{attempt: attempt}), do: Backoff.ladder(attempt, [30, 90, 240, 480])
 
-  defp sync(integration) do
+  @impl Oban.Worker
+  def perform(%Oban.Job{} = job), do: CalendarSyncJob.run(job, &sync(&1, job))
+
+  defp sync(integration, job) do
     case SyncCycle.run(integration) do
       :ok ->
         :ok
@@ -79,8 +97,27 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
 
       {:error, reason} ->
         record_failure(integration, reason)
+        give_up_or_retry(reason, job)
     end
   end
+
+  # An operator cannot fix someone else's server. The next sweep tries again,
+  # and the failure streak surfaces a feed that never comes back to its owner.
+  # Every other failure (a feed that does not parse, a failed cache write)
+  # stays an error on the last attempt, and is recorded.
+  defp give_up_or_retry(reason, %Oban.Job{attempt: attempt, max_attempts: max_attempts})
+       when attempt >= max_attempts do
+    if publisher_unavailable?(reason), do: {:discard, @transient}, else: {:error, reason}
+  end
+
+  defp give_up_or_retry(reason, _job), do: {:error, reason}
+
+  defp publisher_unavailable?({:transport, _reason}), do: true
+
+  defp publisher_unavailable?({:http_status, status}),
+    do: status >= 500 or status in @retry_later_statuses
+
+  defp publisher_unavailable?(_reason), do: false
 
   # The failure streak is not recorded here: `perform/1` feeds the whole
   # cycle's verdict to `SyncHealth.record_outcome/2`, and the revoked-URL and
@@ -93,7 +130,5 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
     )
 
     CalendarIntegrationQueries.mark_sync_error(integration, Feed.sync_error_message(reason))
-
-    {:error, reason}
   end
 end
