@@ -162,10 +162,10 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
     end
 
     test "a taken address is indistinguishable from a free one, now and at the next sign-in" do
-      insert(:user, email: "taken@example.com")
+      insert(:user, email: "taken-journey@example.com")
 
       outcomes =
-        for {id, email} <- [{6003, "free@example.com"}, {6004, "taken@example.com"}] do
+        for {id, email} <- [{6003, "free@example.com"}, {6004, "taken-journey@example.com"}] do
           stub_github(%{"id" => id, "email" => nil}, [])
           conn = build_conn() |> sign_in("github") |> complete(email)
 
@@ -192,7 +192,7 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
       # Only the mailboxes differ: a link for the free address, a notice for
       # the taken one's owner.
       assert confirmation_link("free@example.com")
-      refute confirmation_link("taken@example.com")
+      refute confirmation_link("taken-journey@example.com")
 
       assert [_notice] =
                all_enqueued(

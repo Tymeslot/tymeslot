@@ -137,7 +137,7 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
     end
 
     test "a typed address that is taken is answered like a free one" do
-      owner = insert(:user, email: "taken@example.com")
+      owner = insert(:user, email: "taken-completion@example.com")
 
       outcomes =
         for {email, uid} <- [{"fresh@example.com", "111"}, {owner.email, "222"}] do

@@ -34,7 +34,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
     profile =
       insert(:profile,
         user: user,
-        username: "testuser",
+        username: "booking-recaptcha-host",
         timezone: "America/New_York"
       )
 

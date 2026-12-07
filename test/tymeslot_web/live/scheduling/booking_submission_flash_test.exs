@@ -56,7 +56,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     profile =
       insert(:profile,
         user: user,
-        username: "testuser",
+        username: "submission-flash-host",
         timezone: "America/New_York"
       )
 
