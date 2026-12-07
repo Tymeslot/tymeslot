@@ -4,14 +4,12 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
   observed at the HTTP level: each case runs the real Core function and reads
   the request `Tymeslot.StripeStub` recorded.
   """
-  # The feature gate and the meeting-payments flag are global config.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :database
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Ecto.Query
   import Tymeslot.StripeConnectTestHelpers

@@ -17,15 +17,13 @@ defmodule Tymeslot.StripeConnectTestHelpers do
 
   @routes_key {__MODULE__, :oauth_routes}
 
-  @doc "Setup callback turning meeting payments on."
+  @doc "Setup callback turning meeting payments on for the calling test alone."
   @spec enable_meeting_payments(map()) :: :ok
   def enable_meeting_payments(_context) do
-    with_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       meeting_payments_enabled: true,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker
     )
-
-    :ok
   end
 
   @doc "Starts onboarding for the user and returns the OAuth `state` value."
