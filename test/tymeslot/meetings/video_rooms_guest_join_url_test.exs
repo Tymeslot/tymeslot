@@ -20,14 +20,14 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
   URL they always did.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meetings
   @moduletag :integrations
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.Test.DirectEmailSends
 
@@ -156,18 +156,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
     setup do
       TestMocks.setup_email_mocks()
 
-      original_service = Application.get_env(:tymeslot, :email_service_module)
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-
-      # Delivery runs inside the circuit-breaker process, so the Swoosh test
-      # adapter is pointed back at this test to collect what was sent. Safe
-      # because the module is `async: false`.
-      Application.put_env(:swoosh, :shared_test_process, self())
-
-      on_exit(fn ->
-        Application.put_env(:tymeslot, :email_service_module, original_service)
-        Application.delete_env(:swoosh, :shared_test_process)
-      end)
+      with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
       :ok
     end

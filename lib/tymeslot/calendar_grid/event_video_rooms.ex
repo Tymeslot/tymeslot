@@ -10,7 +10,7 @@ defmodule Tymeslot.CalendarGrid.EventVideoRooms do
   follow their event (`ProviderConfig.rooms_recorded_for_grid_events/0`):
 
     * A room that persists until something deletes it
-      (`ProviderConfig.rooms_deleted_after_meeting/0`, Nextcloud Talk).
+      (`ProviderConfig.rooms_deleted_after_meeting/0`: Nextcloud Talk, Whereby).
       `Tymeslot.Workers.ExpiredVideoRoomCleanupWorker` deletes it some days
       after its event has ended, once the calendar confirms it
       (`Tymeslot.CalendarGrid.EventVideoRoomExpiry`), and disconnecting the

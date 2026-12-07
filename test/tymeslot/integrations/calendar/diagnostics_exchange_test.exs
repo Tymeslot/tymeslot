@@ -19,11 +19,10 @@ defmodule Tymeslot.Integrations.Calendar.DiagnosticsExchangeTest do
   provider config has no room for and that the reads refuse to run without.
   """
 
-  use Tymeslot.ExchangeCase, async: false
+  use Tymeslot.ExchangeCase, async: true
 
   @moduletag :integrations
   @moduletag :calendar
-  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest

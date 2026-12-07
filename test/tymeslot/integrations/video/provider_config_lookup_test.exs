@@ -15,7 +15,17 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigLookupTest do
 
   setup :verify_on_exit!
 
-  @known [:custom, :google_meet, :jitsi, :kmeet, :mirotalk, :nextcloud_talk, :teams, :zoom]
+  @known [
+    :custom,
+    :google_meet,
+    :jitsi,
+    :kmeet,
+    :mirotalk,
+    :nextcloud_talk,
+    :teams,
+    :whereby,
+    :zoom
+  ]
 
   describe "the provider table" do
     test "covers every known provider with a loadable module, a name and a config schema" do

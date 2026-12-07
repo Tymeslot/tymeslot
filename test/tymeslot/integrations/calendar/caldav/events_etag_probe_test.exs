@@ -7,9 +7,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsEtagProbeTest do
   probe: iCloud refuses HEAD on an event resource with 400 and refuses
   `If-Match: *` with 412 on an event it holds (issue #158).
   """
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalDAV.{ConditionalWrite, Events}
 

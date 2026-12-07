@@ -167,6 +167,10 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.SharedFormComponen
   attr :target, :any, required: true
   attr :helper_text, :string, default: nil
 
+  attr :required, :boolean,
+    default: true,
+    doc: "off where a blank field means 'keep what is stored'"
+
   @spec api_key_field(map()) :: Phoenix.LiveView.Rendered.t()
   def api_key_field(assigns) do
     assigns =
@@ -191,7 +195,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.SharedFormComponen
             target: @target
           )
         }
-        required
+        required={@required}
         errors={@errors}
         placeholder={@placeholder || dgettext("dashboard_video", "Your API key")}
       />

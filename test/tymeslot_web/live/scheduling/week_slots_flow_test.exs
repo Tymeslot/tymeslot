@@ -25,9 +25,13 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
   alias Tymeslot.Availability.Offer
   alias Tymeslot.CalendarMock
+  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Security.RateLimiter.Limits
   alias Tymeslot.TestMocks
+  alias TymeslotWeb.BookingDriver.Page
 
   @fixture_theme_id "99"
   @timezone "Etc/UTC"
@@ -80,9 +84,12 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
     end
 
     test "moving on twice before the first week arrives shows the second", %{conn: conn} do
-      %{view: view} = page = open_schedule(conn, "week-twice")
+      %{view: view, user: user} = page = open_schedule(conn, "week-twice")
       load_week(view)
       week = grid_week(view)
+
+      # The next week then reads the calendar rather than the cached events.
+      AvailabilityCache.invalidate_for_user(user.id)
 
       # The first fetch waits inside the calendar read until the second click
       # cancels it: a task killed in the middle of a database query would take
@@ -162,11 +169,109 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
         {:ok, [busy(day, ~T[09:00:00], ~T[10:00:00])]}
       end)
 
+      # A sync drops the host's cached events before it tells open pages
+      # (`SyncReconciliation`).
+      AvailabilityCache.invalidate_for_user(user.id)
       send(view.pid, {:calendar_events_updated, user.id, []})
       render_async(view)
 
       refute {day, "9:00 AM"} in shown_slots(view)
       assert {day, "10:00 AM"} in shown_slots(view)
+    end
+  end
+
+  describe "reading the host's calendar" do
+    test "the week, its neighbours and another timezone all come from one provider read",
+         %{conn: conn} do
+      test_pid = self()
+
+      stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
+        send(test_pid, :provider_read)
+        {:ok, []}
+      end)
+
+      %{view: view} = open_schedule(conn, "week-reads")
+      load_week(view)
+      week = grid_week(view)
+
+      view |> element("[data-testid='week-grid-next']") |> render_click()
+      render_async(view)
+      assert grid_week(view) == Date.add(week, 7)
+
+      view
+      |> with_target("[data-testid='fixture-schedule']")
+      |> render_click("change_timezone", %{"timezone" => "Asia/Tokyo"})
+
+      render_async(view)
+      assert Enum.any?(shown_slots(view), &match?({_date, "6:00 PM"}, &1))
+
+      assert_received :provider_read
+      refute_received :provider_read
+    end
+  end
+
+  describe "the limit on a visitor's reads" do
+    test "a timezone change reads the month, the week and the day for one charge",
+         %{conn: conn} do
+      %{view: view} = open_schedule(conn, "week-one-charge")
+      load_week(view)
+      RateLimiter.clear_all()
+
+      change_timezone(view, "Asia/Tokyo")
+      change_timezone(view, "Europe/Paris")
+
+      assert charged(view) == 2
+    end
+
+    test "every further click on a day is charged", %{conn: conn} do
+      %{view: view} = open_schedule(conn, "week-day-clicks")
+      RateLimiter.clear_all()
+
+      for days <- [9, 10, 11, 12, 13], do: select_date(view, Date.add(Date.utc_today(), days))
+
+      # The first may still be covered by the charge that opened the page.
+      assert charged(view) in 4..5
+    end
+
+    test "past it the page offers no times and says to try again", %{conn: conn} do
+      %{view: view} = open_schedule(conn, "week-refused")
+      load_week(view)
+      assert shown_slots(view) != []
+      exhaust_reads(view)
+
+      # Spends what the last charge still covers.
+      change_timezone(view, "Asia/Tokyo")
+      change_timezone(view, "Europe/Paris")
+
+      assert shown_slots(view) == []
+      assert has_element?(view, "[data-testid='week-grid'] .week-grid__error", "try again")
+
+      assert %{
+               availability_status: :error,
+               available_slots: [],
+               loading_slots: false,
+               calendar_error: "No time slots could be loaded. Please try again."
+             } = Page.assigns(view)
+
+      RateLimiter.clear_all()
+      change_timezone(view, @timezone)
+
+      assert shown_slots(view) != []
+      assert %{availability_status: :loaded, calendar_error: nil} = Page.assigns(view)
+    end
+
+    test "a calendar sync still refreshes the page of a visitor past it", %{conn: conn} do
+      %{view: view, user: user} = open_schedule(conn, "week-sync-free")
+      load_week(view)
+      exhaust_reads(view)
+
+      for _sync <- 1..3 do
+        send(view.pid, {:calendar_events_updated, user.id, []})
+        render_async(view)
+      end
+
+      assert shown_slots(view) != []
+      assert %{availability_status: :loaded, week_slots_error: nil} = Page.assigns(view)
     end
   end
 
@@ -258,6 +363,39 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
     %{view: view, user: user, profile: profile}
   end
+
+  defp change_timezone(view, timezone) do
+    view
+    |> with_target("[data-testid='fixture-schedule']")
+    |> render_click("change_timezone", %{"timezone" => timezone})
+
+    render_async(view)
+  end
+
+  defp select_date(view, date) do
+    view
+    |> with_target("[data-testid='fixture-schedule']")
+    |> render_click("select_date", %{"date" => Date.to_iso8601(date)})
+
+    # The day's times are read two messages after the click.
+    for _message <- 1..3, do: render(view)
+  end
+
+  defp exhaust_reads(view) do
+    ip = Page.assigns(view).client_ip
+    for _hit <- 1..Limits.fetch!(:booking_slot_read)[:limit], do: charge(ip)
+    assert {:error, :rate_limited, _message} = charge(ip)
+  end
+
+  # What the page charged since the buckets were cleared, found by charging
+  # the rest of the limit.
+  defp charged(view) do
+    ip = Page.assigns(view).client_ip
+    limit = Limits.fetch!(:booking_slot_read)[:limit]
+    limit - Enum.count(1..limit, fn _hit -> charge(ip) == :ok end)
+  end
+
+  defp charge(ip), do: RateLimiter.check(:booking_slot_read, ip)
 
   # What the grid's phx-mounted binding sends in a browser.
   defp load_week(view) do

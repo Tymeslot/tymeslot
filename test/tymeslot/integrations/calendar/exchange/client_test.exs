@@ -2,7 +2,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
   use Tymeslot.ExchangeCase, async: false
 
   @moduletag :integrations
-  @moduletag sync: [:logger, :app_env]
+  @moduletag sync: :logger
 
   import Mox
 
@@ -206,7 +206,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
       # connection takes, and that handler must survive a URL with no scheme:
       # raising there would turn a recoverable failure into an Oban crash.
       LogCapture.attach()
-      with_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :environment, :prod)
 
       ReqTest.stub(:tymeslot_http, fn _conn -> flunk("request must not leave the node") end)
 
@@ -226,7 +226,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
       # Asserting at the HTTP-client boundary is the only way to observe the
       # TLS and timeout options: Req.Test replaces the adapter, so neither
       # reaches the stub plug.
-      with_config(:tymeslot, :http_client_module, HTTPClientMock)
+      with_scoped_config(:tymeslot, :http_client_module, HTTPClientMock)
       :ok
     end
 
@@ -338,9 +338,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
 
     setup do
       LogCapture.attach(logger_level: :debug)
-      with_config(:tymeslot, :environment, :prod)
-      with_config(:tymeslot, :allow_private_ips_for_calendar, false)
-      with_config(:tymeslot, :dns_resolver_module, ExchangeSsrfPrivateResolver)
+      with_scoped_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :dns_resolver_module, ExchangeSsrfPrivateResolver)
       :ok
     end
 

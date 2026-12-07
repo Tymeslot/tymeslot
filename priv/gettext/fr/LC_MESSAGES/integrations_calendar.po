@@ -334,6 +334,8 @@ msgid "Microsoft 365 and Outlook.com integration"
 msgstr "Intégration Microsoft 365 et Outlook.com"
 
 #: lib/tymeslot/workers/refresh_outlook_calendar_worker.ex
+#: lib/tymeslot/workers/renew_webhook_channels_worker.ex
+#: lib/tymeslot/workers/reregister_outlook_subscription_worker.ex
 #: lib/tymeslot/workers/sync_outlook_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "Microsoft rejected the stored credentials. Please reconnect the integration."

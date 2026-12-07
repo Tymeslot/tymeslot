@@ -7,9 +7,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsUrlResolutionTest do
   event has been synced, the calendar path and UID when it has not, and the
   joining rules that keep either one pointing at the event the user edited.
   """
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
 

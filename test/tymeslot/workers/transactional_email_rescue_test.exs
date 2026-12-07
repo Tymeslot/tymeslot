@@ -5,11 +5,10 @@ defmodule Tymeslot.Workers.TransactionalEmailRescueTest do
   must send once however many times that happens.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :emails
   @moduletag :payments
-  @moduletag sync: [:mailbox, :app_env]
 
   import Swoosh.TestAssertions
   import Tymeslot.WorkerTestHelpers
@@ -18,19 +17,11 @@ defmodule Tymeslot.Workers.TransactionalEmailRescueTest do
   alias Tymeslot.Workers.SendChargeDisputeOpened
   alias Tymeslot.Workers.SendConnectAccountRestricted
 
-  # Delivery runs inside the mail CircuitBreaker, not the test process, so the
-  # Swoosh test adapter is pointed here to collect what was actually sent.
-  setup do
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-    :ok
-  end
-
   defp insert_payment(attrs) do
     defaults = %{
       attendee_email: "alice@example.com",
       attendee_name: "Alice",
-      host_email: "host@example.com",
+      host_email: "rescued-host@example.com",
       host_name: "Bob Host",
       meeting_type_name: "Discovery Call",
       amount_cents: 5000,
@@ -69,17 +60,17 @@ defmodule Tymeslot.Workers.TransactionalEmailRescueTest do
 
     run_twice(SendChargeDisputeOpened, job)
 
-    assert_email_sent(fn email -> assert [{_name, "host@example.com"}] = email.to end)
+    assert_email_sent(fn email -> assert [{_name, "rescued-host@example.com"}] = email.to end)
     refute_email_sent()
   end
 
   test "SendConnectAccountRestricted sends the restriction email once across a rescue" do
-    user = insert(:user, email: "host@example.com", name: "Bob Host")
+    user = insert(:user, email: "rescued-host@example.com", name: "Bob Host")
 
     account =
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_RESTRICTED",
+        stripe_account_id: "acct_RESTRICTED_RESCUE",
         country: "ch",
         default_currency: "chf",
         charges_enabled: false,
@@ -97,7 +88,7 @@ defmodule Tymeslot.Workers.TransactionalEmailRescueTest do
 
     run_twice(SendConnectAccountRestricted, job)
 
-    assert_email_sent(fn email -> assert [{_name, "host@example.com"}] = email.to end)
+    assert_email_sent(fn email -> assert [{_name, "rescued-host@example.com"}] = email.to end)
     refute_email_sent()
   end
 end

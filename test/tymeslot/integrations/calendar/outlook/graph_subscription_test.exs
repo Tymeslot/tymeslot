@@ -1,12 +1,11 @@
 defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :calendar
-  @moduletag sync: [:mailbox, :app_env]
 
-  import ExUnit.CaptureLog
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -20,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -238,9 +238,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
 
     test "does not require :webhook_base_url to be configured",
          %{integration: integration} do
-      original = Application.get_env(:tymeslot, :webhook_base_url)
-      Application.delete_env(:tymeslot, :webhook_base_url)
-      on_exit(fn -> Application.put_env(:tymeslot, :webhook_base_url, original) end)
+      without_scoped_config(:tymeslot, :webhook_base_url)
 
       expect(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
         {:ok,
@@ -317,8 +315,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
   describe "bootstrap_sync/1 reconciling the full snapshot" do
     setup do
       TestMocks.setup_email_mocks()
-      Application.put_env(:swoosh, :shared_test_process, self())
-      on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
       :ok
     end
 
@@ -411,9 +407,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
   describe "register/1" do
     test "returns :webhook_base_url_not_configured when URL is missing",
          %{integration: integration} do
-      original = Application.get_env(:tymeslot, :webhook_base_url)
-      Application.delete_env(:tymeslot, :webhook_base_url)
-      on_exit(fn -> Application.put_env(:tymeslot, :webhook_base_url, original) end)
+      without_scoped_config(:tymeslot, :webhook_base_url)
 
       # No HTTP expectation — we must not touch the Graph API when bailing out.
       assert {:error, :webhook_base_url_not_configured} = GraphSubscription.register(integration)
@@ -421,9 +415,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
 
     test "creates the subscription and persists subscription fields only (no delta link touch)",
          %{integration: integration} do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hook.example.com")
-
-      on_exit(fn -> Application.delete_env(:tymeslot, :webhook_base_url) end)
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
 
       expect(Tymeslot.HTTPClientMock, :request, fn :post, url, body, _headers, _opts ->
         assert String.contains?(url, "/subscriptions")
@@ -451,8 +443,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
 
     test "renews a stored subscription in place instead of creating another",
          %{integration: integration} do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hook.example.com")
-      on_exit(fn -> Application.delete_env(:tymeslot, :webhook_base_url) end)
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
 
       integration = with_stored_subscription(integration, "graph-sub-live")
 
@@ -481,8 +472,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
 
     test "creates a new subscription when Graph no longer has the stored one",
          %{integration: integration} do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hook.example.com")
-      on_exit(fn -> Application.delete_env(:tymeslot, :webhook_base_url) end)
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
 
       integration = with_stored_subscription(integration, "graph-sub-removed")
 
@@ -511,8 +501,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
 
     test "returns the API error when Graph rejects the new subscription",
          %{integration: integration} do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hook.example.com")
-      on_exit(fn -> Application.delete_env(:tymeslot, :webhook_base_url) end)
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
       on_exit(fn -> CalendarCircuitBreaker.reset(:outlook) end)
 
       # The breaker passes a `CalendarAPI` 3-tuple error through unwrapped;
@@ -527,8 +516,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
 
     test "does not create a subscription when renewing the stored one fails transiently",
          %{integration: integration} do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hook.example.com")
-      on_exit(fn -> Application.delete_env(:tymeslot, :webhook_base_url) end)
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
 
       integration = with_stored_subscription(integration, "graph-sub-live")
 
@@ -563,13 +551,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
         {:ok, %Req.Response{status: 404, body: ""}}
       end)
 
-      log =
-        capture_log([level: :warning], fn ->
-          assert :ok =
-                   GraphSubscription.unregister(%{integration | graph_subscription_id: "sub-1"})
-        end)
+      LogCapture.attach(scope: :test, level: :warning)
 
-      refute log =~ "Failed to delete Graph subscription"
+      assert :ok = GraphSubscription.unregister(%{integration | graph_subscription_id: "sub-1"})
+
+      assert Enum.filter(LogCapture.drain(), &(LogCapture.dump(&1) =~ "Failed to delete")) == []
     end
   end
 
@@ -627,10 +613,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
         {:ok, %Req.Response{status: 500, body: ""}}
       end)
 
-      log =
-        capture_log([level: :warning], fn -> assert {:ok, _result} = disconnect(integration) end)
+      LogCapture.attach(scope: :test, level: :warning)
 
-      assert log =~ "Failed to delete Graph subscription"
+      assert {:ok, _result} = disconnect(integration)
+
+      assert LogCapture.await_log("Failed to delete Graph subscription")
       refute Repo.get(CalendarIntegrationSchema, integration.id)
     end
 
@@ -639,10 +626,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
         {:error, %Req.TransportError{reason: :timeout}}
       end)
 
-      log =
-        capture_log([level: :warning], fn -> assert {:ok, _result} = disconnect(integration) end)
+      LogCapture.attach(scope: :test, level: :warning)
 
-      assert log =~ "Failed to delete Graph subscription"
+      assert {:ok, _result} = disconnect(integration)
+
+      assert LogCapture.await_log("Failed to delete Graph subscription")
       refute Repo.get(CalendarIntegrationSchema, integration.id)
     end
   end

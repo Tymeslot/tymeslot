@@ -4,6 +4,7 @@ defmodule Tymeslot.Notifications.ContentBuilderTest do
   @moduletag :notifications
 
   import Tymeslot.Factory
+  import Tymeslot.Test.AppUrl
 
   alias Tymeslot.Notifications.ContentBuilder
 
@@ -30,7 +31,7 @@ defmodule Tymeslot.Notifications.ContentBuilderTest do
         ContentBuilder.build_appointment_details(build(:meeting, organizer_user_id: user.id))
 
       assert details.organizer_avatar_url ==
-               "http://localhost:4002/uploads/avatars/#{profile.id}/photo.png"
+               "#{app_url()}/uploads/avatars/#{profile.id}/photo.png"
     end
 
     test "is nil, not a generated data URI, when the organiser has no uploaded avatar" do

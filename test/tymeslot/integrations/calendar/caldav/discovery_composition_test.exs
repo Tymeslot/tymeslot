@@ -14,11 +14,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryCompositionTest do
       credentials-specific error instead of a server error banner.
   """
 
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
 
   @moduletag :integrations
   @moduletag :integration
-  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Discovery
 

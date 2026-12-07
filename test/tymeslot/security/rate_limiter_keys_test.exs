@@ -58,6 +58,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     oauth_completion: {@ip, ["oauth_completion:203.0.113.9"]},
     booking_submit: {@ipv6, ["booking_submit:2001:db8:1:2::/64"]},
     booking_series_check: {@ip, ["booking_series_check:203.0.113.9"]},
+    booking_slot_read: {@ip, ["booking_slot_read:203.0.113.9"]},
     booking_recipient:
       {@email, ["booking_recipient:ada@example.com:1h", "booking_recipient:ada@example.com:1d"]},
     booking_host_page: {42, ["booking_host_page:42:1h", "booking_host_page:42:1d"]},

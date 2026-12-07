@@ -6,7 +6,8 @@ defmodule Tymeslot.HttpTransportCase do
   transport-level behaviour (SSRF guards, redirect handling, response caps,
   header building) is invisible to a test that inherits it. This template
   overrides it with the real `Tymeslot.Infrastructure.HTTPClient`, so tests
-  exercise the full `Req` → `Req.Test` path.
+  exercise the full `Req` → `Req.Test` path. The override is scoped to the test
+  (`ConfigTestHelpers.with_scoped_config/3`), so a module may be `async: true`.
 
   It is transport-agnostic: CalDAV, ICS and any other integration that speaks
   HTTP through `HTTPClient` should use it. Provider-specific fixtures belong in
@@ -18,7 +19,7 @@ defmodule Tymeslot.HttpTransportCase do
   ## Usage
 
       defmodule MyTransportTest do
-        use Tymeslot.HttpTransportCase
+        use Tymeslot.HttpTransportCase, async: true
         ...
       end
   """
@@ -38,8 +39,7 @@ defmodule Tymeslot.HttpTransportCase do
       alias Req.Test, as: ReqTest
 
       setup do
-        with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-        :ok
+        with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
       end
     end
   end

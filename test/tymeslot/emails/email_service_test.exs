@@ -1,12 +1,6 @@
 defmodule Tymeslot.Emails.EmailServiceTest do
-  # async: false is required: `Swoosh.Adapters.Test` delivers to whichever
-  # process calls `Mailer.deliver/1`, and every send here runs inside the email
-  # circuit-breaker GenServer rather than the test process. Pointing Swoosh's
-  # `:shared_test_process` at this test is what makes the delivered messages
-  # observable, and that setting is global, so no other test may run alongside.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :emails
-  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.EmailTestHelpers
   import Tymeslot.Factory
@@ -22,12 +16,6 @@ defmodule Tymeslot.Emails.EmailServiceTest do
 
   # Exercises sends directly rather than through the job that makes them.
   setup :allow_direct_sends
-
-  setup do
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-    :ok
-  end
 
   # Returns the next delivered email, failing the test if none was delivered.
   # These tests care about *which* message went to *whom*, so they read the

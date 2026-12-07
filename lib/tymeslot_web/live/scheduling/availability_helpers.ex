@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
   alias Tymeslot.Demo
   alias Tymeslot.Infrastructure.Tasks
   alias TymeslotWeb.Live.Scheduling.PreviewMode
+  alias TymeslotWeb.Live.Scheduling.SlotReads
   alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.Components.SessionList
 
@@ -184,22 +185,32 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
     fetch = fn -> Offer.days_in_range(request, start_date, end_date, duration_minutes) end
     socket = assign(socket, :availability_fetch_key, key)
 
-    if async_fetch?() do
-      task = Tasks.async(fetch)
+    case SlotReads.charge(socket, :month) do
+      {:ok, socket} ->
+        if async_fetch?() do
+          task = Tasks.async(fetch)
 
-      socket
-      |> assign(:availability_task, task)
-      |> assign(:availability_task_ref, task.ref)
-    else
-      # Same message, same mailbox, same arrival point — just computed
-      # by this process instead of a task it would have to wait for.
-      ref = make_ref()
-      send(self(), {ref, fetch.()})
+          socket
+          |> assign(:availability_task, task)
+          |> assign(:availability_task_ref, task.ref)
+        else
+          # Same message, same mailbox, same arrival point — just computed
+          # by this process instead of a task it would have to wait for.
+          deliver(socket, fetch.())
+        end
 
-      socket
-      |> assign(:availability_task, nil)
-      |> assign(:availability_task_ref, ref)
+      {:error, socket} ->
+        deliver(socket, {:error, :rate_limited})
     end
+  end
+
+  defp deliver(socket, result) do
+    ref = make_ref()
+    send(self(), {ref, result})
+
+    socket
+    |> assign(:availability_task, nil)
+    |> assign(:availability_task_ref, ref)
   end
 
   # What a month fetch asks: the request, the range on display and the

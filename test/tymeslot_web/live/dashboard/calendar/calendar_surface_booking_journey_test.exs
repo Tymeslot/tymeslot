@@ -17,20 +17,19 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingJourneyTest do
 
   The clock is frozen at 09:00 London time on Wednesday 14 October 2026; the
   organiser is open 09:00 to 17:00 Monday to Friday with no buffers and no
-  notice. `async: false`: the accept journey uses the real email service and
-  Swoosh's shared test process, both global.
+  notice.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :bookings
   @moduletag :live
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.AvailabilityTestHelpers, only: [offered: 4]
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   import TymeslotWeb.BookableLayerHelpers,
@@ -48,8 +47,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingJourneyTest do
   @push_timeout 2_000
 
   setup %{conn: conn} do
-    AvailabilityCache.clear_all()
-
     # `owner/2` stubs the provider fetch to "no events", so the organiser's
     # calendar holds nothing busy at the provider.
     context = owner(conn)
@@ -94,7 +91,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingJourneyTest do
   end
 
   defp guest_sees?(profile, meeting_type, date, label) do
-    AvailabilityCache.clear_all()
+    AvailabilityCache.invalidate_for_user(profile.user_id)
     day = offered(profile, date, 30, meeting_type: meeting_type, timezone: "Europe/London")
     week = week_slots(profile, meeting_type, date)
 
@@ -203,13 +200,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingJourneyTest do
 
   describe "a booking request from the calendar" do
     setup %{user: user} do
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-      Application.put_env(:swoosh, :shared_test_process, self())
-
-      on_exit(fn ->
-        Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-        Application.delete_env(:swoosh, :shared_test_process)
-      end)
+      with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
       approval_type =
         meeting_type(user,

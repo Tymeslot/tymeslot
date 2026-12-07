@@ -11,16 +11,14 @@ defmodule Tymeslot.Polls.PollFlowIntegrationTest do
   drive the domain directly where a full LiveView round-trip would add nothing.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :polls
-  @moduletag sync: :mailbox
 
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Ecto.Query
-  import Swoosh.TestAssertions
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
@@ -40,10 +38,6 @@ defmodule Tymeslot.Polls.PollFlowIntegrationTest do
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
-
-  # The link email is delivered inside the CircuitBreaker GenServer; global
-  # mode routes it to the test process.
-  setup :set_swoosh_global
 
   setup do
     # Confirmation runs through the ad-hoc booking path, which checks the host's

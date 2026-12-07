@@ -1,11 +1,8 @@
 defmodule Tymeslot.Emails.Templates.CalendarsRemovedTest do
-  # Not async: the sent email is captured through Swoosh's global
-  # `:shared_test_process`.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :emails
   @moduletag :calendar
-  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.Test.DirectEmailSends
 
@@ -17,14 +14,14 @@ defmodule Tymeslot.Emails.Templates.CalendarsRemovedTest do
   setup :allow_direct_sends
 
   @integration %{id: 1, name: "Work Nextcloud"}
-  @user %{id: 1, email: "owner@example.com", name: "Olivia"}
+  @user %{id: 1, email: "removed-calendars-owner@example.com", name: "Olivia"}
 
   describe "render/3" do
     test "names the one calendar in the reason and links to the calendar settings" do
       email = CalendarsRemoved.render(@user, @integration, ["Projects"])
       %{html_body: html, text_body: text} = email
 
-      assert email.to == [{"Olivia", "owner@example.com"}]
+      assert email.to == [{"Olivia", "removed-calendars-owner@example.com"}]
       assert email.subject == "“Projects” is no longer on your calendar server"
 
       for body <- [html, text] do
@@ -70,13 +67,8 @@ defmodule Tymeslot.Emails.Templates.CalendarsRemovedTest do
   end
 
   describe "sending" do
-    setup do
-      Application.put_env(:swoosh, :shared_test_process, self())
-      on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-    end
-
     test "goes to the owner" do
-      user = insert(:user, email: "owner@example.com", name: "Olivia")
+      user = insert(:user, email: "removed-calendars-owner@example.com", name: "Olivia")
 
       assert {:ok, _result} =
                IntegrationEmails.send_calendars_removed_notification(user, @integration, [
@@ -84,7 +76,7 @@ defmodule Tymeslot.Emails.Templates.CalendarsRemovedTest do
                ])
 
       assert_received {:email, email}
-      assert email.to == [{"Olivia", "owner@example.com"}]
+      assert email.to == [{"Olivia", "removed-calendars-owner@example.com"}]
       assert email.subject == "“Projects” is no longer on your calendar server"
     end
 

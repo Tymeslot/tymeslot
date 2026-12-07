@@ -1,12 +1,11 @@
 defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurstTest do
   # A burst of new-error alerts sends the first few emails and one roll-up,
   # not one email per error.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :infrastructure
   @moduletag :emails
-  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query
   import Mox
@@ -25,7 +24,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurstTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       admin_alerts_impl: Tymeslot.Infrastructure.AdminAlerts.EmailNotifier,
       admin_alerts_enabled: true,
       admin_alert_email: "ops@example.com",
@@ -127,8 +126,6 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurstTest do
     end
 
     test "the roll-up email names the held-back errors and how many more there were" do
-      Application.put_env(:swoosh, :shared_test_process, self())
-      on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
       stub(EmailServiceMock, :send_admin_alert_digest, &EmailService.send_admin_alert_digest/2)
 
       for error_id <- 1..15, do: new_error(error_id)
@@ -182,7 +179,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurstTest do
     test "with alerts switched off by the time it runs, the roll-up drops what waited" do
       for error_id <- 1..5, do: new_error(error_id)
       [job] = roll_up_jobs()
-      with_config(:tymeslot, admin_alerts_enabled: false)
+      with_scoped_config(:tymeslot, admin_alerts_enabled: false)
 
       assert :ok = perform_job(AdminAlertDigestWorker, job.args)
 

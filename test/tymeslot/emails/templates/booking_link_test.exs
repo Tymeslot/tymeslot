@@ -1,11 +1,8 @@
 defmodule Tymeslot.Emails.Templates.BookingLinkTest do
-  # async: false: `:shared_test_process` is global, and the delivery test
-  # swaps the email service for the real one.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :emails
   @moduletag :onboarding
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Oban.Testing, only: [perform_job: 3]
@@ -67,8 +64,7 @@ defmodule Tymeslot.Emails.Templates.BookingLinkTest do
   describe "the booking link job" do
     setup do
       stub_with(Tymeslot.EmailServiceMock, Tymeslot.Emails.EmailService)
-      Application.put_env(:swoosh, :shared_test_process, self())
-      on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
+      :ok
     end
 
     test "delivers to the host, with the QR code inline" do

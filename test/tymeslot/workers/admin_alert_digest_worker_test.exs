@@ -1,10 +1,9 @@
 defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :infrastructure
   @moduletag :emails
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.ConfigTestHelpers
@@ -20,7 +19,7 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       admin_alerts_impl: Tymeslot.Infrastructure.AdminAlerts.EmailNotifier,
       admin_alerts_enabled: true,
       admin_alert_email: "ops@example.com"
@@ -63,9 +62,6 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
     end
 
     test "the handed-off job delivers the digest email to the operator" do
-      Application.put_env(:swoosh, :shared_test_process, self())
-      on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-
       stub(EmailServiceMock, :send_admin_alert_digest, &EmailService.send_admin_alert_digest/2)
 
       refund(1)
@@ -126,7 +122,7 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
   describe "gating" do
     test "drops waiting entries without an email once alerts are switched off" do
       refund(1)
-      with_config(:tymeslot, admin_alerts_enabled: false)
+      with_scoped_config(:tymeslot, admin_alerts_enabled: false)
 
       assert :ok = perform_job(AdminAlertDigestWorker, %{})
 
@@ -136,7 +132,7 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
 
     test "keeps waiting entries while no valid recipient is configured" do
       refund(1)
-      with_config(:tymeslot, admin_alert_email: "")
+      with_scoped_config(:tymeslot, admin_alert_email: "")
 
       assert :ok = perform_job(AdminAlertDigestWorker, %{})
 

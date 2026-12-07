@@ -36,8 +36,14 @@ jobs:
         run: |
           TAGS=$(git tag -l 'v*' | sort -V)
 
+          # One listing up front instead of a lookup per tag: a lookup that
+          # failed for any reason (a rate limit, say) read as "no release" and
+          # led to creating one that already existed. A failed listing stops
+          # the step here instead.
+          EXISTING=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName')
+
           for TAG in $TAGS; do
-            if gh api "repos/${{ github.repository }}/releases/tags/$TAG" &>/dev/null 2>&1; then
+            if grep -qxF "$TAG" <<< "$EXISTING"; then
               echo "Release $TAG already exists, skipping"
               continue
             fi

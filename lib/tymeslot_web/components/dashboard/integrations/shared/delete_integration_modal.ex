@@ -253,8 +253,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.DeleteIntegration
   defp rooms_to_delete(_assigns, _integration_id), do: @no_rooms
 
   # The `:all` scope covers providers whose rooms stay on the organiser's own
-  # server (`ProviderConfig.rooms_deleted_after_meeting/0`), which today means
-  # Nextcloud Talk alone, hence its wording.
+  # server or account (`ProviderConfig.rooms_deleted_after_meeting/0`).
   defp rooms_summary(%{scope: :upcoming, count: count}) do
     dngettext(
       "dashboard_integrations",
@@ -268,8 +267,8 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.DeleteIntegration
   defp rooms_summary(%{scope: :all, count: count}) do
     dngettext(
       "dashboard_integrations",
-      "%{count} conversation from this integration is still on your Nextcloud server, even if its meeting is over. It stays there unless you delete it here.",
-      "%{count} conversations from this integration are still on your Nextcloud server, including those of past meetings. They stay there unless you delete them here.",
+      "%{count} meeting room from this integration still exists, even if its meeting is over. It stays there unless you delete it here.",
+      "%{count} meeting rooms from this integration still exist, including those of past meetings. They stay there unless you delete them here.",
       count,
       count: count
     )
@@ -285,7 +284,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.DeleteIntegration
   defp delete_rooms_label(:all) do
     dgettext(
       "dashboard_integrations",
-      "Also delete these conversations from your Nextcloud server. Attendees of upcoming meetings will find their join link no longer works."
+      "Also delete these meeting rooms. Attendees of upcoming meetings will find their join link no longer works."
     )
   end
 

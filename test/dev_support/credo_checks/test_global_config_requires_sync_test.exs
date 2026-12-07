@@ -46,12 +46,12 @@ defmodule CredoChecks.TestGlobalConfigRequiresSyncTest do
     test "flags a module using a template that writes application env, while async: true" do
       """
       defmodule Tymeslot.Docs.TemplateConfigTest do
-        use Tymeslot.HttpTransportCase, async: true
+        use TymeslotWeb.BrowserCase, async: true
       end
       """
       |> to_source_file("test/tymeslot/docs/template_config_test.exs")
-      |> run_check(TestGlobalConfigRequiresSync, templates: [Tymeslot.HttpTransportCase])
-      |> assert_issue(fn issue -> assert issue.message =~ "Tymeslot.HttpTransportCase" end)
+      |> run_check(TestGlobalConfigRequiresSync, templates: [TymeslotWeb.BrowserCase])
+      |> assert_issue(fn issue -> assert issue.message =~ "TymeslotWeb.BrowserCase" end)
     end
   end
 

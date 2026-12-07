@@ -66,7 +66,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponentTest do
           {label, providers}
         end)
 
-      assert groups["Hosted services"] == ~w(google_meet teams zoom kmeet)
+      assert groups["Hosted services"] == ~w(google_meet teams zoom kmeet whereby)
       assert groups["Self-hosted"] == ~w(mirotalk jitsi nextcloud_talk)
       assert groups["Other"] == ~w(custom)
     end

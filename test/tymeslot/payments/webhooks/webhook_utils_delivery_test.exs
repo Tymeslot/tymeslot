@@ -6,14 +6,11 @@ defmodule Tymeslot.Payments.Webhooks.WebhookUtilsDeliveryTest do
   than the email dropped.
   """
 
-  # async: false: the template is global configuration, and so is the Swoosh
-  # test process.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Tymeslot.ConfigTestHelpers
 
   @moduletag :payments
-  @moduletag sync: [:mailbox, :app_env]
 
   alias Swoosh.Email
   alias Tymeslot.Payments.Webhooks.WebhookUtils
@@ -33,14 +30,11 @@ defmodule Tymeslot.Payments.Webhooks.WebhookUtilsDeliveryTest do
   end
 
   setup do
-    setup_config(:tymeslot, :test_payment_notice_template, Template)
+    with_scoped_config(:tymeslot, :test_payment_notice_template, Template)
 
-    setup_config(:tymeslot, :extra_configured_email_templates, %{
+    with_scoped_config(:tymeslot, :extra_configured_email_templates, %{
       test_payment_notice_template: [:notice]
     })
-
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
   end
 
   test "sends through Delivery, which cleans the header values" do

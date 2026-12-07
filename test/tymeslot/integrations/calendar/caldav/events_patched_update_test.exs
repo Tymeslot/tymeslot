@@ -10,10 +10,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsPatchedUpdateTest do
   created in another client destroys every participant's invitation and
   recorded response.
   """
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
   @moduletag :integrations
   @moduletag :calendar
-  @moduletag sync: :app_env
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Client
   alias Tymeslot.Integrations.Calendar.CalDAV.Events

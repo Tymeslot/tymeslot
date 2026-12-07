@@ -6,13 +6,12 @@ defmodule Tymeslot.MeetingPayments.Workers.SeriesHostRefundTest do
   and tells the host when it gives the refund up.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :integration
   @moduletag :capture_log
-  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.Factory
@@ -27,13 +26,6 @@ defmodule Tymeslot.MeetingPayments.Workers.SeriesHostRefundTest do
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.Workers.SendSeriesRefundFailed
-
-  # Swoosh's test adapter posts {:email, ...} to whichever process calls
-  # Mailer.deliver/1; pointing it here collects the delivered email.
-  setup do
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-  end
 
   setup do
     host = insert(:user)

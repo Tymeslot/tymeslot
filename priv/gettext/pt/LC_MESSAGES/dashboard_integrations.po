@@ -396,22 +396,10 @@ msgstr "Excluir também as salas de reunião deles. Quem já tem o link de entra
 msgid "Enter a full address starting with https://, for example https://cloud.example.com"
 msgstr "Digite um endereço completo começando com https://, por exemplo https://cloud.example.com"
 
-#: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
-#, elixir-autogen, elixir-format
-msgid "%{count} conversation from this integration is still on your Nextcloud server, even if its meeting is over. It stays there unless you delete it here."
-msgid_plural "%{count} conversations from this integration are still on your Nextcloud server, including those of past meetings. They stay there unless you delete them here."
-msgstr[0] "%{count} conversa desta integração ainda está no seu servidor Nextcloud, mesmo que a reunião já tenha terminado. Ela fica lá, a menos que você a exclua aqui."
-msgstr[1] "%{count} conversas desta integração ainda estão no seu servidor Nextcloud, inclusive as de reuniões passadas. Elas ficam lá, a menos que você as exclua aqui."
-
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}: new bookings get no video link."
 msgstr "%{name}: os novos agendamentos ficam sem link de vídeo."
-
-#: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
-#, elixir-autogen, elixir-format
-msgid "Also delete these conversations from your Nextcloud server. Attendees of upcoming meetings will find their join link no longer works."
-msgstr "Excluir também essas conversas do seu servidor Nextcloud. Os participantes das próximas reuniões vão ver que o link de entrada deixou de funcionar."
 
 #: lib/tymeslot/integrations/shared/input_validators.ex
 #, elixir-autogen, elixir-format
@@ -491,3 +479,15 @@ msgstr "Este tipo de reunião usa um recurso que seu plano atual não inclui, po
 #, elixir-autogen, elixir-format
 msgid "Google Meet wasn't connected because permission to create Google Meet meetings was not granted. Please try again and leave the Google Meet box ticked on Google's permission screen."
 msgstr "O Google Meet não foi conectado porque a permissão para criar reuniões no Google Meet não foi concedida. Tente de novo e deixe a opção do Google Meet marcada na tela de permissões do Google."
+
+#: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} meeting room from this integration still exists, even if its meeting is over. It stays there unless you delete it here."
+msgid_plural "%{count} meeting rooms from this integration still exist, including those of past meetings. They stay there unless you delete them here."
+msgstr[0] "%{count} sala de reunião desta integração ainda existe, mesmo que a reunião já tenha terminado. Ela será mantida, a menos que você a exclua aqui."
+msgstr[1] "%{count} salas de reunião desta integração ainda existem, inclusive as de reuniões passadas. Elas serão mantidas, a menos que você as exclua aqui."
+
+#: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Also delete these meeting rooms. Attendees of upcoming meetings will find their join link no longer works."
+msgstr "Excluir também estas salas de reunião. Os participantes das próximas reuniões vão ver que o link de entrada deixou de funcionar."

@@ -60,7 +60,8 @@
   <img src="./priv/static/icons/providers/video/medium/jitsi.webp" alt="Jitsi Meet" title="Jitsi Meet" height="32" />&nbsp;
   <img src="./priv/static/icons/providers/video/medium/mirotalk.webp" alt="MiroTalk P2P" title="MiroTalk P2P" height="32" />&nbsp;
   <img src="./priv/static/icons/providers/video/kmeet.svg" alt="kMeet" title="kMeet" height="32" />&nbsp;
-  <img src="./priv/static/icons/providers/video/generic.svg" alt="Nextcloud Talk" title="Nextcloud Talk" height="32" />
+  <img src="./priv/static/icons/providers/video/generic.svg" alt="Nextcloud Talk" title="Nextcloud Talk" height="32" />&nbsp;
+  <img src="./priv/static/icons/providers/video/whereby.svg" alt="Whereby" title="Whereby" height="32" />
 </p>
 
 <br />
@@ -130,7 +131,7 @@ No add-ons and no per-feature upsells: self-hosted gets all of it.
 | **Meeting types** | Durations, custom questions, booking limits, approval before confirming, several locations per type for the guest to pick from. |
 | **Availability** | Named schedules with hours, breaks and date overrides; buffers, minimum notice and booking window per type. |
 | **Calendars** | Two-way sync with Google, Outlook, iCloud and any CalDAV server (Nextcloud, Radicale, Zimbra, Baikal, mailbox.org). A conflict anywhere blocks the slot everywhere. Full in-app calendar. |
-| **Video & location** | Rooms created automatically on Google Meet, Teams, Zoom, Jitsi, MiroTalk, kMeet or Nextcloud Talk; in person, phone or a custom link. |
+| **Video & location** | Rooms created automatically on Google Meet, Teams, Zoom, Jitsi, MiroTalk, kMeet, Whereby or Nextcloud Talk; in person, phone or a custom link. |
 | **Emails** | Branded, responsive templates with an `.ics` invite, configurable reminders, and cancel or reschedule links that need no login. |
 | **Automation** | `meeting_created`, `meeting_cancelled` and `meeting_rescheduled` webhooks (HMAC-signed) for n8n, Zapier, Make or your backend; Slack and Telegram notifications. |
 | **Embed** | Inline, popup or floating button. Tokens are signed and domain-locked. |

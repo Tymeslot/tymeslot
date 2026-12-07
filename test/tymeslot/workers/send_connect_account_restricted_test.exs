@@ -1,28 +1,21 @@
 defmodule Tymeslot.Workers.SendConnectAccountRestrictedTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :emails
   @moduletag :payments
-  @moduletag sync: [:mailbox, :app_env]
 
   alias Ecto.UUID
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.Profiles
   alias Tymeslot.Workers.SendConnectAccountRestricted
 
-  # Swoosh's test adapter posts {:email, ...} to whichever process calls
-  # Mailer.deliver/1, which is the CircuitBreaker GenServer, not the test
-  # process. Pointing the adapter here collects the delivered email instead.
-  # Safe because the module is `async: false`.
-  setup do
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-    :ok
-  end
-
   defp insert_account(attrs \\ %{}, user_attrs \\ %{}) do
-    user = insert(:user, Map.merge(%{email: "host@example.com", name: "Bob Host"}, user_attrs))
+    user =
+      insert(
+        :user,
+        Map.merge(%{email: "restricted-host@example.com", name: "Bob Host"}, user_attrs)
+      )
 
     defaults = %{
       user: user,
@@ -64,7 +57,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestrictedTest do
                })
 
       assert_received {:email, email}
-      assert email.to == [{"Bob Host", "host@example.com"}]
+      assert email.to == [{"Bob Host", "restricted-host@example.com"}]
       assert email.subject == "Stripe-Konto eingeschränkt: Handlungsbedarf"
       assert email.text_body =~ "Hallo Bob Host,"
       refute email.text_body =~ "RESTORE YOUR ACCOUNT"
@@ -84,7 +77,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestrictedTest do
                })
 
       assert_received {:email, email}
-      assert email.to == [{"Bob Profile", "host@example.com"}]
+      assert email.to == [{"Bob Profile", "restricted-host@example.com"}]
       assert email.text_body =~ "Bob Profile,"
     end
 

@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent
   alias TymeslotWeb.Live.Scheduling.NextAvailable
+  alias TymeslotWeb.Live.Scheduling.SlotReads
   alias TymeslotWeb.Live.Scheduling.WeekSlots
   alias TymeslotWeb.Themes.Shared.BookingFlow
   alias TymeslotWeb.Themes.Shared.BookingLocation
@@ -106,18 +107,19 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   @spec handle_calendar_events_updated(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_calendar_events_updated(socket) do
-    socket =
-      if Progress.at_or_before?(socket.assigns, :slot) do
-        socket
-        |> assign(:available_slots, nil)
-        |> assign(:selected_time, nil)
-        |> AvailabilityHelpers.fetch_month_availability_async()
-        |> WeekSlots.refetch()
-      else
-        AvailabilityHelpers.fetch_month_availability_async(socket)
-      end
+    {:noreply, SlotReads.uncharged(socket, &refresh_availability/1)}
+  end
 
-    {:noreply, socket}
+  defp refresh_availability(socket) do
+    if Progress.at_or_before?(socket.assigns, :slot) do
+      socket
+      |> assign(:available_slots, nil)
+      |> assign(:selected_time, nil)
+      |> AvailabilityHelpers.fetch_month_availability_async()
+      |> WeekSlots.refetch()
+    else
+      AvailabilityHelpers.fetch_month_availability_async(socket)
+    end
   end
 
   @doc """
@@ -143,8 +145,11 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   def handle_availability_error(socket, ref, reason) do
     Process.demonitor(ref, [:flush])
 
+    # A visitor past the read limit (`SlotReads`) is no fault to log, and a
+    # script would write a line per click.
     finalize_availability_task(socket, ref, :error, nil, fn ->
-      Logger.warning("Month availability fetch failed", reason: LogFormat.reason(reason))
+      if reason != :rate_limited,
+        do: Logger.warning("Month availability fetch failed", reason: LogFormat.reason(reason))
     end)
   end
 
@@ -329,7 +334,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
         |> assign(:seat_update_refreshed_at, now)
         |> assign(:seat_update_timer_ref, nil)
 
-      refresh_seats_for_date(socket, date)
+      {:noreply, SlotReads.uncharged(socket, &refresh_seats_for_date(&1, date))}
     end
   end
 
@@ -362,7 +367,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
       # selection stands until a successful refresh (or the submit-time
       # check) says otherwise.
       {:error, _failed_socket} ->
-        {:noreply, socket}
+        socket
     end
   end
 
@@ -371,21 +376,15 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
     cond do
       is_nil(selected_time) ->
-        {:noreply, socket}
+        socket
 
       slot_still_available?(socket.assigns[:available_slots], selected_time) ->
-        {:noreply, GuestBooking.assign_seat_cap(socket)}
+        GuestBooking.assign_seat_cap(socket)
 
       true ->
-        socket =
-          socket
-          |> put_flash(
-            :error,
-            BookingErrorMessage.voiced(:slot_taken, socket.assigns[:theme_id])
-          )
-          |> BookingFlow.return_to_schedule_for_new_slot(&Runtime.transition_to/3)
-
-        {:noreply, socket}
+        socket
+        |> put_flash(:error, BookingErrorMessage.voiced(:slot_taken, socket.assigns[:theme_id]))
+        |> BookingFlow.return_to_schedule_for_new_slot(&Runtime.transition_to/3)
     end
   end
 

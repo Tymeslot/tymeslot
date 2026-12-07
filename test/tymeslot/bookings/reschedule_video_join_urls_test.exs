@@ -14,15 +14,15 @@ defmodule Tymeslot.Bookings.RescheduleVideoJoinUrlsTest do
   email service, so the link the attendee is sent is the one asserted on.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :integrations
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.UUID
@@ -53,18 +53,7 @@ defmodule Tymeslot.Bookings.RescheduleVideoJoinUrlsTest do
     # nothing else in their diary.
     TestMocks.stub_no_calendar_events()
 
-    original_service = Application.get_env(:tymeslot, :email_service_module)
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-
-    # Delivery runs inside the circuit-breaker process, so the Swoosh test
-    # adapter is pointed back at this test to collect what was sent. Safe
-    # because the module is `async: false`.
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, original_service)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     %{user: user} = create_always_bookable_profile()
 
@@ -167,7 +156,7 @@ defmodule Tymeslot.Bookings.RescheduleVideoJoinUrlsTest do
 
   describe "a Jitsi booking whose integration can no longer be used" do
     test "quietly keeps the stored links when the integration is inactive", %{user: user} do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       integration = create_jitsi(user, client_id: @app_id, client_secret: @secret)
       assert {:ok, %{is_active: false}} = Video.toggle_integration(user.id, integration.id)
@@ -183,7 +172,7 @@ defmodule Tymeslot.Bookings.RescheduleVideoJoinUrlsTest do
     end
 
     test "quietly keeps the stored links when the integration was deleted", %{user: user} do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       integration = create_jitsi(user, client_id: @app_id, client_secret: @secret)
 
@@ -203,7 +192,7 @@ defmodule Tymeslot.Bookings.RescheduleVideoJoinUrlsTest do
   describe "a refresh that fails" do
     test "keeps the stored links when building a link raises, and logs no secret or token",
          %{user: user} do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       integration = create_jitsi(user, client_id: @app_id, client_secret: @secret)
 
@@ -222,7 +211,7 @@ defmodule Tymeslot.Bookings.RescheduleVideoJoinUrlsTest do
 
     test "keeps the stored links when the room cannot be rebuilt, and logs no secret or token",
          %{user: user} do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       integration = create_jitsi(user, client_id: @app_id, client_secret: @secret)
 

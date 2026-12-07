@@ -1,11 +1,8 @@
 defmodule Tymeslot.Emails.Templates.VideoRoomCreationErrorTest do
-  # Not async: the sent email is captured through Swoosh's global
-  # `:shared_test_process`.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :emails
   @moduletag :video
-  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.Test.DirectEmailSends
 
@@ -15,7 +12,7 @@ defmodule Tymeslot.Emails.Templates.VideoRoomCreationErrorTest do
   # Exercises sends directly rather than through the job that makes them.
   setup :allow_direct_sends
 
-  @user %{id: 1, email: "owner@example.com", name: "Olivia"}
+  @user %{id: 1, email: "room-error-owner@example.com", name: "Olivia"}
 
   describe "render/2" do
     test "explains the refusal with its fix and links to the video settings" do
@@ -24,7 +21,7 @@ defmodule Tymeslot.Emails.Templates.VideoRoomCreationErrorTest do
       email = VideoRoomCreationError.render(@user, integration)
       %{html_body: html, text_body: text} = email
 
-      assert email.to == [{"Olivia", "owner@example.com"}]
+      assert email.to == [{"Olivia", "room-error-owner@example.com"}]
       assert email.subject == "Bookings on Nextcloud Talk are getting no video link"
 
       for body <- [html, text] do
@@ -105,13 +102,8 @@ defmodule Tymeslot.Emails.Templates.VideoRoomCreationErrorTest do
   end
 
   describe "sending" do
-    setup do
-      Application.put_env(:swoosh, :shared_test_process, self())
-      on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-    end
-
     test "goes to the owner in their own language" do
-      user = insert(:user, email: "owner@example.com", name: "Olivia", locale: "de")
+      user = insert(:user, email: "room-error-owner@example.com", name: "Olivia", locale: "de")
 
       integration = %{
         id: 1,
@@ -123,7 +115,7 @@ defmodule Tymeslot.Emails.Templates.VideoRoomCreationErrorTest do
                IntegrationEmails.send_video_room_creation_error_notification(user, integration)
 
       assert_received {:email, email}
-      assert email.to == [{"Olivia", "owner@example.com"}]
+      assert email.to == [{"Olivia", "room-error-owner@example.com"}]
       assert email.subject =~ "Nextcloud Talk"
       refute email.subject == "Bookings on Nextcloud Talk are getting no video link"
     end

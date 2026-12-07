@@ -6,13 +6,12 @@ defmodule Tymeslot.BookingSeries.PaidSeriesTest do
   host cancels one.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox
@@ -43,7 +42,7 @@ defmodule Tymeslot.BookingSeries.PaidSeriesTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50
@@ -142,13 +141,7 @@ defmodule Tymeslot.BookingSeries.PaidSeriesTest do
   end
 
   test "paying confirms every occurrence and sends one confirmation", %{host: host, type: type} do
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     {series, payment} = book_three(host, type)
     [first | _rest] = meetings()

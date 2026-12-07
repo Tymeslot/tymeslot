@@ -1,7 +1,6 @@
 defmodule Tymeslot.Emails.EmailServiceAdminAlertTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :emails
-  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.Test.DirectEmailSends
 
@@ -9,17 +8,6 @@ defmodule Tymeslot.Emails.EmailServiceAdminAlertTest do
 
   # Exercises sends directly rather than through the job that makes them.
   setup :allow_direct_sends
-
-  # EmailService.deliver/1 runs inside CircuitBreaker.call/2, which executes the
-  # delivery function inside a GenServer. Swoosh's test adapter delivers to
-  # whichever process calls Mailer.deliver/1 — the circuit breaker, not this
-  # test — so `:shared_test_process` is what makes the message observable here.
-  # It is global state, hence `async: false` for the whole module.
-  setup do
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-    :ok
-  end
 
   describe "send_admin_alert/5" do
     test "addresses the operator and reports category, message and metadata" do

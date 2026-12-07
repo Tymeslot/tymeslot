@@ -1,8 +1,7 @@
 defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderTest do
-  use Tymeslot.ExchangeCase, async: false
+  use Tymeslot.ExchangeCase, async: true
 
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   import Mox
   import SweetXml, only: [sigil_x: 2]
@@ -160,7 +159,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderTest do
     end
 
     test "returns the readable items when only part of the GetItem batch failed" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       stub_find_item_then_get_item(
         ExchangeFixtures.get_item_batch_response([
@@ -557,7 +556,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderTest do
       #
       # Asserted at the HTTP-client boundary because Req.Test replaces the
       # adapter, so no connect option ever reaches the stub plug.
-      with_config(:tymeslot, :http_client_module, HTTPClientMock)
+      with_scoped_config(:tymeslot, :http_client_module, HTTPClientMock)
 
       expect(HTTPClientMock, :post, fn _url, _body, _headers, opts ->
         assert opts[:connect_options] == [transport_opts: [verify: :verify_none]]

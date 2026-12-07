@@ -2,9 +2,9 @@ defmodule Tymeslot.Workers.ExpiredVideoRoomCleanupWorker do
   @moduledoc """
   Daily clean-up of video rooms that outlive their meeting.
 
-  Some providers keep a booking's room on the organiser's own server until
-  something deletes it: a Nextcloud Talk conversation otherwise stays in the
-  organiser's Talk list for ever. `ProviderConfig.rooms_deleted_after_meeting/0`
+  Some providers keep a booking's room until something deletes it: a Nextcloud
+  Talk conversation otherwise stays in the organiser's Talk list for ever, and
+  a Whereby room on their account for years. `ProviderConfig.rooms_deleted_after_meeting/0`
   names those providers. This scan deletes each such room once its meeting
   ended more than the retention period ago (`VIDEO_ROOM_RETENTION_DAYS`,
   7 by default), which leaves time for a follow-up in the same conversation.

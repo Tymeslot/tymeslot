@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.JitsiConfig
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.KmeetConfig
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.NextcloudTalkConfig
+  alias TymeslotWeb.Components.Dashboard.Integrations.Video.WherebyConfig
 
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.SharedFormComponents,
     as: SharedForm
@@ -118,7 +119,8 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
     params_with_provider = Map.put(params, "provider", integration.provider)
 
     case VideoInputValidation.validate_video_integration_form(params_with_provider,
-           metadata: DashboardHelpers.get_security_metadata(socket)
+           metadata: DashboardHelpers.get_security_metadata(socket),
+           editing: true
          ) do
       {:ok, sanitized} ->
         # The validated map is the whole set of fields the provider's form
@@ -238,6 +240,26 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
                   </div>
                 <% "kmeet" -> %>
                   <KmeetConfig.host_field id="edit_kmeet_host" />
+                <% "whereby" -> %>
+                  <WherebyConfig.host_field id="edit_whereby_host" />
+
+                  <div class="md:col-span-2">
+                    <SharedForm.api_key_field
+                      id="edit_whereby_api_key"
+                      name="integration[api_key]"
+                      required={false}
+                      form_errors={@form_errors}
+                      value={Map.get(@form_values, "api_key", "")}
+                      placeholder={dgettext("dashboard_video", "Enter new API key")}
+                      target={@myself}
+                      helper_text={
+                        dgettext(
+                          "dashboard_video",
+                          "Leave blank to keep the stored API key"
+                        )
+                      }
+                    />
+                  </div>
                 <% "jitsi" -> %>
                   <JitsiConfig.server_url_field
                     id="edit_jitsi_base_url"
@@ -350,6 +372,10 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
   defp show_update_error(socket, message, "nextcloud_talk") when is_binary(message),
     do: assign(socket, :form_errors, %{base: message})
 
+  # Whereby's address is fixed, so there is no address field to correct.
+  defp show_update_error(socket, {:unreachable, message}, "whereby") when is_binary(message),
+    do: assign(socket, :form_errors, %{base: message})
+
   defp show_update_error(socket, {tag, message} = reason, _provider)
        when is_atom(tag) and is_binary(message),
        do: assign(socket, :form_errors, IntegrationProviders.reason_to_form_errors(reason))
@@ -422,6 +448,9 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
         base
         |> Map.put("base_url", integration.base_url || "")
         |> Map.put("api_key", "")
+
+      "whereby" ->
+        Map.put(base, "api_key", "")
 
       # The App ID or login name is shown so the organiser can see which
       # account is in use; the secret never leaves the server.
