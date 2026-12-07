@@ -91,6 +91,10 @@ defmodule Tymeslot.ConfigTestHelpers do
   alias ExUnit.Callbacks
   alias Tymeslot.AppEnv
 
+  # Keys named after a module that only code under `lib/` reads, through
+  # `Tymeslot.AppEnv`, so a scoped override reaches every reader.
+  @scopable_module_keys [Tymeslot.Security.SubmitTiming]
+
   @doc """
   Temporarily sets one or more config values for the current test.
 
@@ -187,7 +191,7 @@ defmodule Tymeslot.ConfigTestHelpers do
 
   Refuses a key named after a module (`Tymeslot.Mailer`, `TymeslotWeb.Endpoint`):
   libraries read those through `Application` themselves, so an override would
-  never reach them.
+  never reach them. `@scopable_module_keys` lists the exceptions.
   """
   @spec with_scoped_config(atom(), keyword()) :: :ok
   def with_scoped_config(:tymeslot, config_list) when is_list(config_list) do
@@ -228,5 +232,6 @@ defmodule Tymeslot.ConfigTestHelpers do
     :ok
   end
 
+  defp module_named?(key) when key in @scopable_module_keys, do: false
   defp module_named?(key), do: String.starts_with?(Atom.to_string(key), "Elixir.")
 end

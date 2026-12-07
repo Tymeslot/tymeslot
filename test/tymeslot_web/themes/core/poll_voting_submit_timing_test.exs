@@ -4,15 +4,13 @@ defmodule TymeslotWeb.Themes.Core.PollVotingSubmitTimingTest do
   the instant the page appears is refused with a message the visitor can act
   on and adds nobody to the poll; sent again a second later, it goes through.
   """
-  # Sets the global threshold.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :security
-  @moduletag sync: :app_env
 
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
-  import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers
 
@@ -24,7 +22,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingSubmitTimingTest do
 
   setup %{conn: conn} do
     RateLimiter.clear_all()
-    setup_config(:tymeslot, SubmitTiming, min_ms: 1_000)
+    with_scoped_config(:tymeslot, SubmitTiming, min_ms: 1_000)
 
     %{user: user, profile: profile} = seed_booking_account("1", "timing-poll", "Etc/UTC")
     poll = insert(:poll, user: user)
