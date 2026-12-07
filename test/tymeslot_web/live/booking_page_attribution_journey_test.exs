@@ -6,21 +6,20 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
   invitee's.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :bookings
   @moduletag :meetings
-  @moduletag sync: [:mailbox, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox
   import Tymeslot.AuthTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Plug.Test
   alias Tymeslot.BookingPages
   alias Tymeslot.Emails.EmailService
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
@@ -31,7 +30,6 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
     :ok
   end
@@ -139,13 +137,7 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
     conn: conn,
     user: user
   } do
-    Application.put_env(:tymeslot, :email_service_module, EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, EmailService)
 
     {:ok, view, _html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
     BookingDriver.book(view, attendee: attendee("Page Booker", "page-booker@example.com"))

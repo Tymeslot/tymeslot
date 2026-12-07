@@ -4,21 +4,15 @@ defmodule Tymeslot.Workers.PollInvitationEmailsTest do
   personal link, the candidate times and the host's note.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :emails
-  @moduletag sync: :mailbox
 
-  import Swoosh.TestAssertions
   import Tymeslot.Factory
 
   alias Tymeslot.Workers.EmailWorker
-
-  # Delivery runs inside the CircuitBreaker GenServer; global mode routes the
-  # email to the test process. It requires `async: false`.
-  setup :set_swoosh_global
 
   describe "send_poll_invitation" do
     test "invites the participant with their link, the proposed times and the host's note" do

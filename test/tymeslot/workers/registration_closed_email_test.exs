@@ -6,12 +6,11 @@ defmodule Tymeslot.Workers.RegistrationClosedEmailTest do
   a CSV attachment), or not at all for a session that has been cancelled.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :emails
-  @moduletag sync: :mailbox
 
   import Mox
   import Swoosh.TestAssertions
@@ -22,7 +21,6 @@ defmodule Tymeslot.Workers.RegistrationClosedEmailTest do
   alias Swoosh.Attachment
   alias Tymeslot.Emails.Shared.Formatting
   alias Tymeslot.Emails.Templates.RegistrationClosed
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.GuestSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.PlannedSessions
@@ -36,15 +34,11 @@ defmodule Tymeslot.Workers.RegistrationClosedEmailTest do
   setup :allow_direct_sends
 
   setup :verify_on_exit!
-  # Delivery runs inside the CircuitBreaker GenServer; global mode routes the
-  # test adapter's messages to this process. It requires `async: false`.
-  setup :set_swoosh_global
 
   setup do
     TestMocks.setup_calendar_mocks()
     # The list renders and goes out through the real email service.
     stub_with(Tymeslot.EmailServiceMock, Tymeslot.Emails.EmailService)
-    AvailabilityCache.clear_all()
 
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
       {:ok, []}

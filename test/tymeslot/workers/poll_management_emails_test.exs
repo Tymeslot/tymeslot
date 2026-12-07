@@ -4,14 +4,12 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
   deadline they were scheduled for, news of added times, and the cancellation.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :emails
-  @moduletag sync: :mailbox
 
-  import Swoosh.TestAssertions
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -21,8 +19,6 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
   alias Tymeslot.Polls
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
-
-  setup :set_swoosh_global
 
   setup do
     user = insert(:user)

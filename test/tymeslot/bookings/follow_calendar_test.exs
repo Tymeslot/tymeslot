@@ -8,12 +8,11 @@ defmodule Tymeslot.Bookings.FollowCalendarTest do
   calendar already holds it.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.ConfigTestHelpers
@@ -37,7 +36,7 @@ defmodule Tymeslot.Bookings.FollowCalendarTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       telegram_notifications_allowed: true,
       telegram_shared_bot: false
@@ -45,22 +44,8 @@ defmodule Tymeslot.Bookings.FollowCalendarTest do
 
     TestMocks.setup_email_mocks()
 
-    # The real service, so the templates actually render. Restored afterwards
-    # for the rest of the suite.
-    original_service = Application.get_env(:tymeslot, :email_service_module)
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-
-    # `Delivery.deliver/1` runs inside the circuit-breaker GenServer, so
-    # Swoosh's test adapter would otherwise post `{:email, _}` to that process
-    # rather than to this one. Pointing the adapter at this test collects the
-    # rendered emails here instead. Safe because the module is `async: false`:
-    # no other test runs while these do.
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, original_service)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    # The real service, so the templates actually render.
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     user = insert(:user)
     insert(:profile, user: user, timezone: "Europe/Berlin")

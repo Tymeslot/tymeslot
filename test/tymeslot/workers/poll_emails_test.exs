@@ -5,15 +5,13 @@ defmodule Tymeslot.Workers.PollEmailsTest do
   vote, and the two EmailWorker handler actions that render and deliver.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :emails
-  @moduletag sync: [:mailbox, :app_env]
 
-  import Swoosh.TestAssertions
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
 
@@ -27,11 +25,6 @@ defmodule Tymeslot.Workers.PollEmailsTest do
   alias Tymeslot.Profiles
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
-
-  # Delivery runs inside the CircuitBreaker GenServer, so Swoosh's test adapter
-  # would otherwise post {:email, _} to that process. Global mode routes it to
-  # the test process instead; it requires `async: false`.
-  setup :set_swoosh_global
 
   setup do
     TestMocks.resolve_booking_calendars()
@@ -494,7 +487,7 @@ defmodule Tymeslot.Workers.PollEmailsTest do
     # A participant row with no usable language falls back to the booking
     # pages' default, not to English.
     test "is the booking pages' default for a participant with none" do
-      with_config(:tymeslot, :booking_default_locale, "de")
+      with_scoped_config(:tymeslot, :booking_default_locale, "de")
       poll = insert(:poll, title: "Sprint Planning")
       participant = insert(:poll_participant, poll: poll, locale: nil)
 

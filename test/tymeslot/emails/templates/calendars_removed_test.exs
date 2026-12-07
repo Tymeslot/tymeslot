@@ -1,11 +1,8 @@
 defmodule Tymeslot.Emails.Templates.CalendarsRemovedTest do
-  # Not async: the sent email is captured through Swoosh's global
-  # `:shared_test_process`.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :emails
   @moduletag :calendar
-  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.Test.DirectEmailSends
 
@@ -70,11 +67,6 @@ defmodule Tymeslot.Emails.Templates.CalendarsRemovedTest do
   end
 
   describe "sending" do
-    setup do
-      Application.put_env(:swoosh, :shared_test_process, self())
-      on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-    end
-
     test "goes to the owner" do
       user = insert(:user, email: "owner@example.com", name: "Olivia")
 

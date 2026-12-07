@@ -13,15 +13,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeEmailDeliveryTest do
   are notified for the first time, whose previous state was never recorded.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration
   @moduletag :meetings
   @moduletag :notifications
   @moduletag :emails
-  @moduletag sync: [:mailbox, :app_env]
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.Test.AttendeeEmailDelivery
 
@@ -30,13 +30,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeEmailDeliveryTest do
   alias Tymeslot.Workers.EmailWorker
 
   setup do
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     user = insert(:user, name: "Olive Organiser")
     integration = insert(:calendar_integration, user: user)

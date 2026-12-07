@@ -21,15 +21,15 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
   journeys (`TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest`).
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration
   @moduletag :bookings
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [first_value: 3, seed_organiser: 3]
   import Tymeslot.Test.ClockHelpers
@@ -37,7 +37,6 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
 
   alias Ecto.Changeset
   alias Plug.Test
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
@@ -64,17 +63,9 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_subscription_mocks()
 
-    email_service = Application.get_env(:tymeslot, :email_service_module)
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, email_service)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     test_pid = self()
 

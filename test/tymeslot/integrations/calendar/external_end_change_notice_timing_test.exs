@@ -13,16 +13,16 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeNoticeTimingTest do
   stored row, so a retry is the same job id an Oban retry would carry. The
   real email templates are delivered to the test process.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :emails
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.ClockHelpers
 
   alias Ecto.Changeset
@@ -44,12 +44,6 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeNoticeTimingTest do
   setup do
     TestMocks.setup_all_mocks()
     use_real_emails()
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
 
     %{user: user} = create_always_bookable_profile(timezone: "Etc/UTC")
     start_time = DateTime.new!(Date.add(Date.utc_today(), 10), ~T[10:00:00], "Etc/UTC")
@@ -477,10 +471,10 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeNoticeTimingTest do
     do: EmailWorker.perform(%{job | attempt: Keyword.get(opts, :attempt, 1)})
 
   defp use_real_emails,
-    do: Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
+    do: with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
   defp use_mock_emails,
-    do: Application.put_env(:tymeslot, :email_service_module, EmailServiceMock)
+    do: with_scoped_config(:tymeslot, :email_service_module, EmailServiceMock)
 
   defp expect_host_notice do
     test_pid = self()

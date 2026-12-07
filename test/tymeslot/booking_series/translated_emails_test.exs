@@ -7,17 +7,17 @@ defmodule Tymeslot.BookingSeries.TranslatedEmailsTest do
   booking's emails do.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :emails
   @moduletag :i18n
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.BookingSeries
@@ -37,13 +37,7 @@ defmodule Tymeslot.BookingSeries.TranslatedEmailsTest do
     stub(CalendarMock, :get_booking_integration_info, fn _context -> {:error, :no_integration} end)
 
     # The real email service, so the rendered emails reach this process.
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     host =
       create_always_bookable_profile(

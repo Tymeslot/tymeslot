@@ -7,24 +7,17 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
   resolved against the default locale, so a German user changing their address
   received English mail no matter what `users.locale` said.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :emails
-  @moduletag sync: :mailbox
 
   alias Tymeslot.Emails.EmailService.{AccountEmails, AuthEmails}
 
-  import Swoosh.TestAssertions
   import Tymeslot.EmailTestHelpers
   import Tymeslot.Test.ClockHelpers
   import Tymeslot.Test.DirectEmailSends
 
   # Exercises sends directly rather than through the job that makes them.
   setup :allow_direct_sends
-
-  # Delivery runs inside the CircuitBreaker GenServer, so Swoosh's test adapter
-  # would otherwise post {:email, _} to that process rather than to this one.
-  # Global mode routes it here instead; it requires `async: false`.
-  setup :set_swoosh_global
 
   defp german_user(overrides) do
     build_user_data(Map.merge(%{name: "Anja Bauer", email: "anja@example.com"}, overrides))

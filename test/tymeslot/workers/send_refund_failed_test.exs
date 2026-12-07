@@ -5,23 +5,17 @@ defmodule Tymeslot.Workers.SendRefundFailedTest do
   language.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :emails
   @moduletag :payments
-  @moduletag sync: [:mailbox, :app_env]
 
   alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.Workers.SendRefundFailed
 
-  # Swoosh's test adapter posts {:email, ...} to whichever process calls
-  # Mailer.deliver/1; pointing it here collects the delivered email.
   setup do
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-
     payment =
       insert(:paid_booking_payment,
         attendee_email: "ada@example.com",

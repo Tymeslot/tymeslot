@@ -4,25 +4,18 @@ defmodule Tymeslot.Workers.PollDeadlineRemindersTest do
   reaches, that a rescued job mails nobody twice, and when it discards.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :emails
-  @moduletag sync: :mailbox
 
-  import Swoosh.TestAssertions
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
 
   alias Tymeslot.Emails.Shared.Formatting
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Workers.EmailWorker
-
-  # Delivery runs inside the CircuitBreaker GenServer, so Swoosh's test adapter
-  # would otherwise post {:email, _} to that process. Global mode routes it to
-  # the test process instead; it requires `async: false`.
-  setup :set_swoosh_global
 
   describe "send_poll_deadline_reminders" do
     test "delivers only to participants who have not voted" do

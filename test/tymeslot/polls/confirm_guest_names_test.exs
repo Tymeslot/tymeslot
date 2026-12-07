@@ -4,14 +4,12 @@ defmodule Tymeslot.Polls.ConfirmGuestNamesTest do
   names they gave, so their emails, the host's email and the dashboard name
   them rather than show a bare address.
   """
-  # Not async: the real email service is swapped in for the mock, and Swoosh
-  # delivers to the test process through the shared-process setting.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :polls
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.Test.DirectEmailSends
 
@@ -58,13 +56,7 @@ defmodule Tymeslot.Polls.ConfirmGuestNamesTest do
 
   describe "the confirmation emails" do
     setup do
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-      Application.put_env(:swoosh, :shared_test_process, self())
-
-      on_exit(fn ->
-        Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-        Application.delete_env(:swoosh, :shared_test_process)
-      end)
+      with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
     end
 
     test "address a guest by the name they gave", %{user: user, poll: poll, slot: slot} do

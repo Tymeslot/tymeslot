@@ -12,15 +12,15 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeEmailsTest do
   table, the email job and the real email templates run as they do in
   production, delivered to the test process.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :emails
   @moduletag :integration
-  @moduletag sync: [:mailbox, :app_env]
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.Auth.UserSchema
@@ -37,13 +37,7 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeEmailsTest do
 
   setup do
     TestMocks.setup_all_mocks()
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     profile = insert(:profile, timezone: "Etc/UTC")
 
@@ -266,7 +260,7 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeEmailsTest do
     end
 
     test "not the host, when no attendee could be reached", ctx do
-      Application.put_env(:tymeslot, :email_service_module, EmailServiceMock)
+      with_scoped_config(:tymeslot, :email_service_module, EmailServiceMock)
 
       expect(EmailServiceMock, :send_end_change_to_attendee, fn _email, _details ->
         {:error, {:recipient_rejected, "550 no such user"}}
