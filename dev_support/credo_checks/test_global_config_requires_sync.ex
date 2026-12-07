@@ -20,8 +20,9 @@ defmodule CredoChecks.TestGlobalConfigRequiresSync do
       `Application.delete_env` in its own body.
     * **Through a case template** — it does neither, but `use`s a template whose
       own `setup` does. `TymeslotWeb.BrowserCase` turns legal-agreement
-      enforcement off this way, for every concurrent test. Credo analyses one file at a time and cannot follow `use`,
-      so the templates are enumerated in `Tymeslot.Test.GlobalConfigTemplates`.
+      enforcement off this way, for every concurrent test. Credo analyses one
+      file at a time and cannot follow `use`, so the templates are enumerated in
+      `Tymeslot.Test.GlobalConfigTemplates`.
 
   The second is the one that matters most, because the offending module's own
   source looks completely inert.
