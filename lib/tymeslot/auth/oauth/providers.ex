@@ -167,8 +167,8 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   @spec config(provider()) :: config()
   def config(:github) do
     %{
-      client_id: System.get_env("GITHUB_CLIENT_ID"),
-      client_secret: System.get_env("GITHUB_CLIENT_SECRET"),
+      client_id: AppEnv.get_system_env("GITHUB_CLIENT_ID"),
+      client_secret: AppEnv.get_system_env("GITHUB_CLIENT_SECRET"),
       authorize_url: "https://github.com/login/oauth/authorize",
       token_url: "https://github.com/login/oauth/access_token",
       userinfo_url: "https://api.github.com/user",
@@ -178,8 +178,8 @@ defmodule Tymeslot.Auth.OAuth.Providers do
 
   def config(:google) do
     %{
-      client_id: System.get_env("GOOGLE_CLIENT_ID"),
-      client_secret: System.get_env("GOOGLE_CLIENT_SECRET"),
+      client_id: AppEnv.get_system_env("GOOGLE_CLIENT_ID"),
+      client_secret: AppEnv.get_system_env("GOOGLE_CLIENT_SECRET"),
       authorize_url: GoogleConfig.authorize_url(),
       token_url: GoogleConfig.token_url(),
       userinfo_url: GoogleConfig.userinfo_url(),

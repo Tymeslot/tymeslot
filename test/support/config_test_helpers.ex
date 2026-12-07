@@ -86,6 +86,9 @@ defmodule Tymeslot.ConfigTestHelpers do
   runtime read under `lib/` is), the reader runs in the test's process tree
   rather than in an application GenServer or a live Oban queue, and it is
   called from the test process: a test body or `setup`, never `setup_all`.
+
+  `with_scoped_system_env/1` does the same for OS environment variables, which
+  `lib/` reads through `Tymeslot.AppEnv.get_system_env/1`.
   """
 
   alias ExUnit.Callbacks
@@ -216,19 +219,44 @@ defmodule Tymeslot.ConfigTestHelpers do
   @spec without_scoped_config(atom(), atom()) :: :ok
   def without_scoped_config(:tymeslot, key) when is_atom(key), do: put_scoped([{key, :unset}])
 
+  @doc """
+  Overrides OS environment variables for the calling test and the processes
+  working for it; a `nil` value makes the variable read as unset. See *Scoped
+  overrides* above. A program the test runs, and code reading `System` itself
+  (`config/runtime.exs`, a library), still sees the real environment.
+
+      with_scoped_system_env(%{"RECAPTCHA_SITE_KEY" => "site", "RECAPTCHA_SECRET_KEY" => nil})
+  """
+  @spec with_scoped_system_env(%{String.t() => String.t() | nil}) :: :ok
+  def with_scoped_system_env(vars) when is_map(vars) do
+    store_overrides(
+      Map.new(vars, fn
+        {name, nil} when is_binary(name) ->
+          {{:system, name}, :unset}
+
+        {name, value} when is_binary(name) and is_binary(value) ->
+          {{:system, name}, {:value, value}}
+      end)
+    )
+  end
+
   defp put_scoped(entries) do
-    overrides =
-      Enum.reduce(entries, Process.get(AppEnv.overrides_key(), %{}), fn {key, entry}, acc ->
+    store_overrides(
+      Map.new(entries, fn {key, entry} ->
         if module_named?(key) do
           raise ArgumentError,
                 "#{inspect(key)} is read by a library through Application, so a scoped " <>
                   "override cannot reach it. Use with_config/2 in an async: false module."
         end
 
-        Map.put(acc, {:tymeslot, key}, entry)
+        {{:tymeslot, key}, entry}
       end)
+    )
+  end
 
-    Process.put(AppEnv.overrides_key(), overrides)
+  defp store_overrides(entries) do
+    stored = Process.get(AppEnv.overrides_key(), %{})
+    Process.put(AppEnv.overrides_key(), Map.merge(stored, entries))
     :ok
   end
 

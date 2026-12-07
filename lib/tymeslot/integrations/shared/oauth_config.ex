@@ -52,7 +52,7 @@ defmodule Tymeslot.Integrations.Shared.OAuthConfig do
   def get(provider, key) when is_map_key(@providers, provider) and is_map_key(@keys, key) do
     configured = AppEnv.get_env(:tymeslot, @providers[provider].config)[key]
 
-    Enum.find([configured, System.get_env(env_var(provider, key))], &present?/1)
+    Enum.find([configured, AppEnv.get_system_env(env_var(provider, key))], &present?/1)
   end
 
   @doc """

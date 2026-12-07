@@ -191,7 +191,7 @@ defmodule Tymeslot.AppSettings.LockoutPolicy do
 
   def sso_credentials_present?(_key), do: false
 
-  defp env_present?(var), do: value_present?(System.get_env(var))
+  defp env_present?(var), do: value_present?(AppEnv.get_system_env(var))
 
   defp value_present?(nil), do: false
   defp value_present?(value) when is_binary(value), do: String.trim(value) != ""
