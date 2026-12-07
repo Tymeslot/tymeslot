@@ -3,13 +3,12 @@ defmodule Tymeslot.Auth.AdminRolesTest do
   Who may change admin roles. The admin UI's hook is not the only guard: the
   domain refuses any actor that is not a current admin or the CLI.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :auth
-  @moduletag sync: :app_env
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2]
   import Tymeslot.Factory
-  import Tymeslot.AppSettingsEnvHelpers
 
   alias Tymeslot.Auth.{AdminRoles, AdminUserQueries}
   alias Tymeslot.Repo
@@ -155,15 +154,14 @@ defmodule Tymeslot.Auth.AdminRolesTest do
   end
 
   # A verified password admin only keeps the install reachable while password
-  # sign-in is switched on. These tests toggle global sign-in settings, which
-  # is why this module is not async.
+  # sign-in is switched on.
   describe "demote/3 last-admin guard with password sign-in disabled" do
-    setup :restore_app_settings_env
-
     setup do
-      enable_credentialed_oauth()
-      Application.put_env(:tymeslot, :password_auth_enabled, false)
-      :ok
+      with_scoped_config(:tymeslot,
+        password_auth_enabled: false,
+        oauth_provider: [client_id: "oidc-client-id", client_secret: "oidc-client-secret"],
+        social_auth: [google_enabled: false, github_enabled: false, oauth_enabled: true]
+      )
     end
 
     test "refuses self-demotion when the only other admin signs in with a password" do

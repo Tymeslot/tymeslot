@@ -1,14 +1,14 @@
 defmodule TymeslotWeb.AdminLiveInvitationsTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :live
   @moduletag :auth
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory
   import Tymeslot.AdminPageHelpers
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Ecto.Changeset
   alias Tymeslot.Auth
@@ -163,11 +163,7 @@ defmodule TymeslotWeb.AdminLiveInvitationsTest do
     refute has_element?(lv, ~s|[data-testid="invitations-unavailable"]|)
   end
 
-  defp password_auth_off do
-    original = Application.get_env(:tymeslot, :password_auth_enabled)
-    Application.put_env(:tymeslot, :password_auth_enabled, false)
-    on_exit(fn -> Application.put_env(:tymeslot, :password_auth_enabled, original) end)
-  end
+  defp password_auth_off, do: with_scoped_config(:tymeslot, :password_auth_enabled, false)
 
   defp invitation_jobs do
     Enum.filter(

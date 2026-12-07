@@ -6,14 +6,14 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
   form's own rules.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
   @moduletag :controllers
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.Test.OAuthProviderStub, only: [setup_providers: 1]
 
@@ -37,14 +37,12 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
   setup :setup_providers
 
   setup do
-    original = Application.get_env(:tymeslot, :enforce_legal_agreements, false)
-    Application.put_env(:tymeslot, :enforce_legal_agreements, false)
-    on_exit(fn -> Application.put_env(:tymeslot, :enforce_legal_agreements, original) end)
+    with_scoped_config(:tymeslot, :enforce_legal_agreements, false)
   end
 
   describe "POST /auth/complete" do
     test "requires terms acceptance when enforced", %{conn: conn} do
-      Application.put_env(:tymeslot, :enforce_legal_agreements, true)
+      with_scoped_config(:tymeslot, :enforce_legal_agreements, true)
 
       conn = complete(conn, pending(), %{})
 
@@ -54,7 +52,7 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
     end
 
     test "records accepted terms and creates the account", %{conn: conn} do
-      Application.put_env(:tymeslot, :enforce_legal_agreements, true)
+      with_scoped_config(:tymeslot, :enforce_legal_agreements, true)
 
       conn = complete(conn, pending(), %{"auth" => %{"terms_accepted" => "on"}})
 
@@ -64,15 +62,8 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
 
     test "announces the new account as a social sign-up from this client", %{conn: conn} do
       :ok = Auth.subscribe_to_user_registrations()
-      Application.put_env(:tymeslot, :enforce_legal_agreements, true)
-      original_hook = Application.get_env(:tymeslot, :user_registered_hook)
-      Application.put_env(:tymeslot, :user_registered_hook, NoopHook)
-
-      on_exit(fn ->
-        if original_hook,
-          do: Application.put_env(:tymeslot, :user_registered_hook, original_hook),
-          else: Application.delete_env(:tymeslot, :user_registered_hook)
-      end)
+      with_scoped_config(:tymeslot, :enforce_legal_agreements, true)
+      with_scoped_config(:tymeslot, :user_registered_hook, NoopHook)
 
       conn = %{conn | remote_ip: {203, 0, 113, 61}}
       complete(conn, pending(), %{"auth" => %{"terms_accepted" => "on"}})
@@ -113,7 +104,7 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
     end
 
     test "what the visitor typed comes back with the error", %{conn: conn} do
-      Application.put_env(:tymeslot, :enforce_legal_agreements, true)
+      with_scoped_config(:tymeslot, :enforce_legal_agreements, true)
 
       conn =
         complete(conn, pending(email: "", email_from_provider: false), %{
@@ -129,7 +120,7 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
     end
 
     test "unaccepted terms come back with the error beside the checkbox", %{conn: conn} do
-      Application.put_env(:tymeslot, :enforce_legal_agreements, true)
+      with_scoped_config(:tymeslot, :enforce_legal_agreements, true)
 
       conn = complete(conn, pending(), %{})
 
@@ -269,9 +260,7 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
     end
 
     test "redirects to login with an info flash when registration is disabled", %{conn: conn} do
-      original = Application.get_env(:tymeslot, :registration_enabled, true)
-      Application.put_env(:tymeslot, :registration_enabled, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :registration_enabled, original) end)
+      with_scoped_config(:tymeslot, :registration_enabled, false)
 
       conn = complete(conn, pending(), %{})
 

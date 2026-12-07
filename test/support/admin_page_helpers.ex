@@ -12,29 +12,18 @@ defmodule Tymeslot.AdminPageHelpers do
   the same block.
   """
 
-  import ExUnit.Callbacks, only: [on_exit: 1]
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2]
   import Tymeslot.Factory, only: [insert: 2]
 
   @doc """
   ExUnit `setup` callback returning a `conn` signed in as an admin, with the
-  router and admin-UI flag restored afterwards. Use as
+  router and admin-UI flag set for the calling test alone. Use as
   `setup :admin_conn`.
   """
   @spec admin_conn(map()) :: {:ok, keyword()}
   def admin_conn(%{conn: conn}) do
-    original_router = Application.get_env(:tymeslot, :router)
-    Application.put_env(:tymeslot, :router, TymeslotWeb.Router)
-    Application.put_env(:tymeslot, :enable_admin_ui, true)
-
-    on_exit(fn ->
-      if original_router,
-        do: Application.put_env(:tymeslot, :router, original_router),
-        else: Application.delete_env(:tymeslot, :router)
-
-      Application.put_env(:tymeslot, :enable_admin_ui, true)
-    end)
-
+    with_scoped_config(:tymeslot, router: TymeslotWeb.Router, enable_admin_ui: true)
     admin = insert(:user, is_admin: true)
 
     {:ok, conn: log_in_user(conn, admin), admin: admin}
