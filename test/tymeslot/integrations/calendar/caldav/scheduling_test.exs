@@ -8,11 +8,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SchedulingTest do
   fallback that fixed it left the organiser's calendar showing a meeting with
   nobody in it.
   """
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
 
   @moduletag :calendar
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Tymeslot.CalDAVTestHelpers
   alias Tymeslot.Integrations.Calendar.CalDAV.Client

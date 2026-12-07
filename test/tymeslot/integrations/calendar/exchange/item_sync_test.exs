@@ -12,11 +12,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemSyncTest do
   fetched.
   """
 
-  use Tymeslot.ExchangeCase, async: false
+  use Tymeslot.ExchangeCase, async: true
 
   @moduletag :integrations
   @moduletag :calendar
-  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest

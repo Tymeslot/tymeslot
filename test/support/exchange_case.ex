@@ -17,7 +17,7 @@ defmodule Tymeslot.ExchangeCase do
   ## Usage
 
       defmodule MyExchangeTest do
-        use Tymeslot.ExchangeCase
+        use Tymeslot.ExchangeCase, async: true
 
         test "…" do
           respond_with(200, ok_envelope())

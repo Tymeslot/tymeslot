@@ -19,9 +19,8 @@ defmodule CredoChecks.TestGlobalConfigRequiresSync do
     * **Directly** — it calls `with_config`, `setup_config`, `Application.put_env` or
       `Application.delete_env` in its own body.
     * **Through a case template** — it does neither, but `use`s a template whose
-      own `setup` does. `Tymeslot.HttpTransportCase` points `:http_client_module`
-      at the real HTTP client this way, taking the Mox stub away from every
-      concurrent test. Credo analyses one file at a time and cannot follow `use`,
+      own `setup` does. `TymeslotWeb.BrowserCase` turns legal-agreement
+      enforcement off this way, for every concurrent test. Credo analyses one file at a time and cannot follow `use`,
       so the templates are enumerated in `Tymeslot.Test.GlobalConfigTemplates`.
 
   The second is the one that matters most, because the offending module's own
@@ -49,8 +48,8 @@ defmodule CredoChecks.TestGlobalConfigRequiresSync do
       end
 
       # Bad — inherits the mutation from the template, and looks inert doing it
-      defmodule MyApp.ExchangeClientTest do
-        use Tymeslot.ExchangeCase, async: true
+      defmodule MyApp.BookingPageBrowserTest do
+        use TymeslotWeb.BrowserCase, async: true
       end
 
       # Good — serialised, so the write cannot reach a concurrent test

@@ -9,11 +9,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsAttendeeWriteTest do
   the serialiser, because the decision is the client's and only this path
   makes it.
   """
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
 
   @moduletag :calendar
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest

@@ -11,18 +11,19 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
   are exercised without any disallowed network access.
   """
 
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
 
   @moduletag :integrations
   @moduletag :security
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Calendar.Ics.Feed
 
   describe "fetch_events/2 SSRF blocking" do
     setup do
-      with_config(:tymeslot, :environment, :prod)
-      with_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
       :ok
     end
 
@@ -44,7 +45,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
     end
 
     test "blocks a public host whose DNS resolves to a private address" do
-      with_config(:tymeslot, :dns_resolver_module, IcsFeedSsrfPrivateResolver)
+      with_scoped_config(:tymeslot, :dns_resolver_module, IcsFeedSsrfPrivateResolver)
 
       ReqTest.stub(:tymeslot_http, fn _conn ->
         flunk("network request must not reach the feed host — SSRF guard was bypassed")
@@ -55,7 +56,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
     end
 
     test "refuses a redirect from a public host to an internal address on the hop" do
-      with_config(:tymeslot, :dns_resolver_module, IcsFeedSsrfPermissiveResolver)
+      with_scoped_config(:tymeslot, :dns_resolver_module, IcsFeedSsrfPermissiveResolver)
 
       stub_sequential(
         fn conn ->

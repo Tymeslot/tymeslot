@@ -13,18 +13,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.HttpSsrfTest do
   head_event (write/HEAD path).
   """
 
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
 
   @moduletag :integrations
   @moduletag :security
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Http
 
   setup do
-    with_config(:tymeslot, :environment, :prod)
-    with_config(:tymeslot, :allow_private_ips_for_calendar, false)
-    with_config(:tymeslot, :dns_resolver_module, CalDAVSsrfPrivateResolver)
+    with_scoped_config(:tymeslot, :environment, :prod)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+    with_scoped_config(:tymeslot, :dns_resolver_module, CalDAVSsrfPrivateResolver)
     :ok
   end
 
