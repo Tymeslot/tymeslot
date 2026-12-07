@@ -569,7 +569,7 @@ msgstr "Elimina %{name}"
 #: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
 #, elixir-autogen, elixir-format
 msgid "Create the key in your Whereby Embedded dashboard, under Configure"
-msgstr "Crea la chiave nel dashboard di Whereby Embedded, nella sezione Configure."
+msgstr "Crea la chiave nella dashboard di Whereby Embedded, nella sezione Configure."
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
 #, elixir-autogen, elixir-format

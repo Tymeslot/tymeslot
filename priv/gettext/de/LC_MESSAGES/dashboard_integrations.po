@@ -484,10 +484,10 @@ msgstr "Google Meet wurde nicht verbunden, weil die Berechtigung zum Erstellen v
 #, elixir-autogen, elixir-format
 msgid "%{count} meeting room from this integration still exists, even if its meeting is over. It stays there unless you delete it here."
 msgid_plural "%{count} meeting rooms from this integration still exist, including those of past meetings. They stay there unless you delete them here."
-msgstr[0] "%{count} Meetingraum aus dieser Integration existiert noch, auch wenn der zugehörige Termin vorbei sein sollte. Er bleibt bestehen, sofern Sie ihn nicht hier löschen."
+msgstr[0] "%{count} Meetingraum aus dieser Integration existiert noch, auch wenn der zugehörige Termin vorbei ist. Er bleibt bestehen, sofern Sie ihn nicht hier löschen."
 msgstr[1] "%{count} Meetingräume aus dieser Integration existieren noch, auch die vergangener Termine. Sie bleiben bestehen, sofern Sie sie nicht hier löschen."
 
 #: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Also delete these meeting rooms. Attendees of upcoming meetings will find their join link no longer works."
-msgstr "Auch diese Meetingräume löschen. Der Beitrittslink für Teilnehmer anstehender Termine funktioniert dann nicht mehr."
+msgstr "Auch diese Meetingräume löschen. Der Beitrittslink für Teilnehmende anstehender Termine funktioniert dann nicht mehr."
