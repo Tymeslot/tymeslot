@@ -28,7 +28,10 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Security.RateLimiter.Limits
   alias Tymeslot.TestMocks
+  alias TymeslotWeb.BookingDriver.Page
 
   @fixture_theme_id "99"
   @timezone "Etc/UTC"
@@ -207,6 +210,71 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
     end
   end
 
+  describe "the limit on a visitor's reads" do
+    test "a timezone change reads the month, the week and the day for one charge",
+         %{conn: conn} do
+      %{view: view} = open_schedule(conn, "week-one-charge")
+      load_week(view)
+      RateLimiter.clear_all()
+
+      change_timezone(view, "Asia/Tokyo")
+      change_timezone(view, "Europe/Paris")
+
+      assert charged(view) == 2
+    end
+
+    test "every further click on a day is charged", %{conn: conn} do
+      %{view: view} = open_schedule(conn, "week-day-clicks")
+      RateLimiter.clear_all()
+
+      for days <- [9, 10, 11, 12, 13], do: select_date(view, Date.add(Date.utc_today(), days))
+
+      # The first may still be covered by the charge that opened the page.
+      assert charged(view) in 4..5
+    end
+
+    test "past it the page offers no times and says to try again", %{conn: conn} do
+      %{view: view} = open_schedule(conn, "week-refused")
+      load_week(view)
+      assert shown_slots(view) != []
+      exhaust_reads(view)
+
+      # Spends what the last charge still covers.
+      change_timezone(view, "Asia/Tokyo")
+      change_timezone(view, "Europe/Paris")
+
+      assert shown_slots(view) == []
+      assert has_element?(view, "[data-testid='week-grid'] .week-grid__error", "try again")
+
+      assert %{
+               availability_status: :error,
+               available_slots: [],
+               loading_slots: false,
+               calendar_error: "No time slots could be loaded. Please try again."
+             } = Page.assigns(view)
+
+      RateLimiter.clear_all()
+      change_timezone(view, @timezone)
+
+      assert shown_slots(view) != []
+      assert %{availability_status: :loaded, calendar_error: nil} = Page.assigns(view)
+    end
+
+    test "a calendar sync still refreshes the page of a visitor past it", %{conn: conn} do
+      %{view: view, user: user} = open_schedule(conn, "week-sync-free")
+      load_week(view)
+      exhaust_reads(view)
+
+      for _sync <- 1..3 do
+        send(view.pid, {:calendar_events_updated, user.id, []})
+        render_async(view)
+      end
+
+      assert shown_slots(view) != []
+      assert %{availability_status: :loaded, week_slots_error: nil} = Page.assigns(view)
+    end
+  end
+
   describe "picking a time" do
     test "one click picks the day and the time, and Next takes them to the booking step",
          %{conn: conn} do
@@ -295,6 +363,39 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
     %{view: view, user: user, profile: profile}
   end
+
+  defp change_timezone(view, timezone) do
+    view
+    |> with_target("[data-testid='fixture-schedule']")
+    |> render_click("change_timezone", %{"timezone" => timezone})
+
+    render_async(view)
+  end
+
+  defp select_date(view, date) do
+    view
+    |> with_target("[data-testid='fixture-schedule']")
+    |> render_click("select_date", %{"date" => Date.to_iso8601(date)})
+
+    # The day's times are read two messages after the click.
+    for _message <- 1..3, do: render(view)
+  end
+
+  defp exhaust_reads(view) do
+    ip = Page.assigns(view).client_ip
+    for _hit <- 1..Limits.fetch!(:booking_slot_read)[:limit], do: charge(ip)
+    assert {:error, :rate_limited, _message} = charge(ip)
+  end
+
+  # What the page charged since the buckets were cleared, found by charging
+  # the rest of the limit.
+  defp charged(view) do
+    ip = Page.assigns(view).client_ip
+    limit = Limits.fetch!(:booking_slot_read)[:limit]
+    limit - Enum.count(1..limit, fn _hit -> charge(ip) == :ok end)
+  end
+
+  defp charge(ip), do: RateLimiter.check(:booking_slot_read, ip)
 
   # What the grid's phx-mounted binding sends in a browser.
   defp load_week(view) do

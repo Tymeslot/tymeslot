@@ -31,7 +31,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
   - `:log`: `false` where a refusal writes no log line here: the flood caps
     on machine-to-machine endpoints, whose refusals would otherwise write one
     warning per request under a flood; limits whose refusal has never been
-    logged (form keystrokes, public poll voting, settings edits); the
+    logged (form keystrokes, public poll voting, settings edits); reads of
+    a booking page's times, refused once per click of a script; the
     auth limits, whose refusals the auth flows log once as a
     `rate_limit_violation` security event (`Tymeslot.Auth.RateLimit`); and
     the per-host booking cap, whose refusal the booking guard logs as a
@@ -289,6 +290,19 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               limit: 120,
               window_ms: 10 * @minute,
               operation: "booking series check"
+            ],
+            # What a booking page offers, read by an anonymous visitor: a month,
+            # week, day or timezone change is one charge, opening the page up to
+            # a few (`TymeslotWeb.Live.Scheduling.SlotReads`). Someone clicking
+            # once a second uses 60 a minute, so several of them behind one office
+            # or carrier address still fit.
+            booking_slot_read: [
+              prefix: "booking_slot_read",
+              scope: :source,
+              limit: 300,
+              window_ms: @minute,
+              operation: "booking slot read",
+              log: false
             ],
             meeting_cancel: [
               prefix: "meeting_cancel",

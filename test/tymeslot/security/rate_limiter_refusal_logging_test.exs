@@ -3,8 +3,8 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
   Which limits write a "Rate limit exceeded" warning when they refuse.
 
   Most do. The silent ones are flood caps on machine-to-machine endpoints,
-  limits whose refusal was never logged (form keystrokes, public poll voting,
-  settings edits), the auth limits, whose refusal the auth flows log once
+  limits whose refusal was never logged (form keystrokes, reads of a booking
+  page's times, public poll voting, settings edits), the auth limits, whose refusal the auth flows log once
   as a security event, and the series rule read budget, whose refusal ends
   the sync run's reads with one line of its own, and the integration OAuth
   callbacks and the per-host booking cap, whose callers log their own; a second line per refusal
@@ -23,7 +23,7 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
 
   @quiet ~w(
     altcha_challenge analytics_ip analytics_visitor availability_add_break availability_quick_break
-    availability_update_hours calendar_push calendar_webhook freebusy healthcheck
+    availability_update_hours booking_slot_read calendar_push calendar_webhook freebusy healthcheck
     meeting_ics payment_initiation poll_link_request poll_register poll_vote stripe_webhook
     theme_upload
     telegram_webhook username_change username_check webhook_form webhook_form_validate
