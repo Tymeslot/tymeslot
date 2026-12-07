@@ -17,7 +17,7 @@ defmodule Tymeslot.Workers.PollInvitationEmailsTest do
   describe "send_poll_invitation" do
     test "invites the participant with their link, the proposed times and the host's note" do
       user = insert(:user)
-      _profile = insert(:profile, user: user, username: "hostname")
+      _profile = insert(:profile, user: user, username: "poll-invitation-emails-host")
 
       poll =
         insert(:poll,
@@ -47,14 +47,17 @@ defmodule Tymeslot.Workers.PollInvitationEmailsTest do
       assert_receive {:email, email}
       assert email.to == [{"", "ada@example.com"}]
       assert email.subject =~ "Team sync"
-      assert email.text_body =~ "/hostname/poll/#{poll.token}?p=#{invitee.token}"
+
+      assert email.text_body =~
+               "/poll-invitation-emails-host/poll/#{poll.token}?p=#{invitee.token}"
+
       assert email.text_body =~ "Bring the roadmap."
       assert email.text_body =~ "2030"
     end
 
     test "is not sent while the host's account is about to be deleted" do
       user = insert(:user, deletion_scheduled_at: DateTime.utc_now(:second))
-      _profile = insert(:profile, user: user, username: "hostname")
+      _profile = insert(:profile, user: user, username: "poll-invitation-emails-host")
       poll = insert(:poll, status: :open, user: user)
       invitee = insert(:poll_participant, poll: poll, email: "ada@example.com")
 

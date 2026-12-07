@@ -36,12 +36,12 @@ defmodule Tymeslot.PaidSeriesTestHelpers do
   def session_id, do: @session_id
 
   @doc "A host open every hour, taking charges in EUR on `account/0`."
-  @spec paid_host() :: map()
-  def paid_host do
+  @spec paid_host(String.t()) :: map()
+  def paid_host(username \\ "paid-series-host") do
     host =
       create_always_bookable_profile(
         timezone: "Etc/UTC",
-        profile: %{username: "grace-host", full_name: "Grace Hopper"}
+        profile: %{username: username, full_name: "Grace Hopper"}
       )
 
     insert(:connect_account,

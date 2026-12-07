@@ -82,7 +82,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
   defp host do
     create_always_bookable_profile(
       timezone: "Etc/UTC",
-      profile: %{username: "grace-host", full_name: "Grace Hopper"}
+      profile: %{username: "series-payload-host", full_name: "Grace Hopper"}
     )
   end
 

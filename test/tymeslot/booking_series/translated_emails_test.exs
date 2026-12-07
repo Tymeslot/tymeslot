@@ -43,7 +43,7 @@ defmodule Tymeslot.BookingSeries.TranslatedEmailsTest do
       create_always_bookable_profile(
         timezone: "Etc/UTC",
         profile: %{
-          username: "grace-host",
+          username: "translated-series-host",
           full_name: "Grace Hopper",
           content_locale: "en",
           translation_locales: ["de"]

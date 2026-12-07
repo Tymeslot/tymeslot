@@ -40,7 +40,12 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
     user = insert(:user, onboarding_completed_at: DateTime.utc_now())
 
     profile =
-      insert(:profile, user: user, username: "joern", booking_theme: "1", timezone: @timezone)
+      insert(:profile,
+        user: user,
+        username: "joern-attribution",
+        booking_theme: "1",
+        timezone: @timezone
+      )
 
     schedule =
       insert(:availability_schedule,
@@ -76,10 +81,10 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
     user: user,
     page: page
   } do
-    {:ok, view, _html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
+    {:ok, view, _html} = live(conn, ~p"/joern-attribution/einfachiso?timezone=#{@timezone}")
     BookingDriver.book(view, attendee: attendee("Page Booker", "page-booker@example.com"))
 
-    {:ok, view, _html} = live(conn, ~p"/joern?timezone=#{@timezone}")
+    {:ok, view, _html} = live(conn, ~p"/joern-attribution?timezone=#{@timezone}")
     BookingDriver.book(view, attendee: attendee("Main Booker", "main-booker@example.com"))
 
     page_meeting = meeting_for(user, "page-booker@example.com")
@@ -139,7 +144,7 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
   } do
     with_scoped_config(:tymeslot, :email_service_module, EmailService)
 
-    {:ok, view, _html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
+    {:ok, view, _html} = live(conn, ~p"/joern-attribution/einfachiso?timezone=#{@timezone}")
     BookingDriver.book(view, attendee: attendee("Page Booker", "page-booker@example.com"))
     meeting = meeting_for(user, "page-booker@example.com")
 

@@ -162,7 +162,7 @@ defmodule Tymeslot.Workers.PollEmailsTest do
 
     test "nudges again when more people are invited and they all vote too" do
       user = insert(:user)
-      _profile = insert(:profile, user: user, username: "hostname")
+      _profile = insert(:profile, user: user, username: "poll-emails-host")
       insert(:calendar_integration, user: user, provider: "debug")
       poll = insert(:poll, status: :open, user: user)
       slot = insert(:poll_time_slot, poll: poll, start_time: in_hours(48))
@@ -241,7 +241,7 @@ defmodule Tymeslot.Workers.PollEmailsTest do
   describe "send_poll_participant_link" do
     test "emails the participant their personal link, addressed to no one but them" do
       user = insert(:user)
-      _profile = insert(:profile, user: user, username: "hostname")
+      _profile = insert(:profile, user: user, username: "poll-emails-host")
       poll = insert(:poll, status: :open, user: user, title: "Team sync")
 
       participant =
@@ -262,14 +262,14 @@ defmodule Tymeslot.Workers.PollEmailsTest do
       assert_receive {:email, email}
       assert email.to == [{"", "ada@example.com"}]
       assert email.subject =~ "Team sync"
-      assert email.text_body =~ "/hostname/poll/#{poll.token}?p=#{participant.token}"
+      assert email.text_body =~ "/poll-emails-host/poll/#{poll.token}?p=#{participant.token}"
       refute email.text_body =~ "Typed By Anyone"
       refute email.html_body =~ "Typed By Anyone"
     end
 
     test "is not sent while the host's account is about to be deleted" do
       user = insert(:user, deletion_scheduled_at: DateTime.utc_now(:second))
-      _profile = insert(:profile, user: user, username: "hostname")
+      _profile = insert(:profile, user: user, username: "poll-emails-host")
       poll = insert(:poll, status: :open, user: user)
       participant = insert(:poll_participant, poll: poll, email: "ada@example.com")
 
@@ -326,7 +326,7 @@ defmodule Tymeslot.Workers.PollEmailsTest do
   describe "send_poll_vote_receipt" do
     test "lists the participant's responses and carries their link" do
       user = insert(:user)
-      _profile = insert(:profile, user: user, username: "hostname")
+      _profile = insert(:profile, user: user, username: "poll-emails-host")
       poll = insert(:poll, status: :open, user: user, timezone: "Etc/UTC")
       start_time = ~U[2030-03-04 10:00:00Z]
 
@@ -355,7 +355,7 @@ defmodule Tymeslot.Workers.PollEmailsTest do
 
       assert_receive {:email, email}
       assert "ada@example.com" in recipients(email)
-      assert email.text_body =~ "/hostname/poll/#{poll.token}?p=#{participant.token}"
+      assert email.text_body =~ "/poll-emails-host/poll/#{poll.token}?p=#{participant.token}"
       assert email.text_body =~ ": Yes"
       assert email.text_body =~ ": No answer"
     end
