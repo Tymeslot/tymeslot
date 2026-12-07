@@ -6,9 +6,7 @@ defmodule Tymeslot.Emails.AppointmentBuilderLinksTest do
   alias TymeslotWeb.Endpoint
 
   import Tymeslot.MeetingTestHelpers
-
-  # config/test.exs serves the endpoint on TEST_PORT, defaulting to 4002.
-  @app_url "http://localhost:#{System.get_env("TEST_PORT") || "4002"}"
+  import Tymeslot.Test.AppUrl
 
   describe "from_meeting/1 host links and booking page URL" do
     test "derives the host's booking page URL from their username" do
@@ -17,7 +15,7 @@ defmodule Tymeslot.Emails.AppointmentBuilderLinksTest do
 
       result = AppointmentBuilder.from_meeting(meeting)
 
-      assert result.booking_url == "#{@app_url}/sarah-rodriguez"
+      assert result.booking_url == "#{app_url()}/sarah-rodriguez"
     end
 
     test "carries the host's uploaded avatar as an absolute URL" do
@@ -27,7 +25,7 @@ defmodule Tymeslot.Emails.AppointmentBuilderLinksTest do
       result = AppointmentBuilder.from_meeting(meeting)
 
       assert result.organizer_avatar_url ==
-               "#{@app_url}/uploads/avatars/#{profile.id}/photo.png"
+               "#{app_url()}/uploads/avatars/#{profile.id}/photo.png"
     end
 
     test "leaves the avatar unset, never a data URI, when the host has not uploaded one" do
@@ -45,7 +43,7 @@ defmodule Tymeslot.Emails.AppointmentBuilderLinksTest do
 
       result = AppointmentBuilder.from_meeting(meeting)
 
-      assert result.booking_url == @app_url
+      assert result.booking_url == app_url()
     end
 
     test "includes all URL fields with fallback to '#'" do

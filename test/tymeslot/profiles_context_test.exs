@@ -8,6 +8,8 @@ defmodule Tymeslot.ProfilesContextTest do
   @moduletag :profiles
   @moduletag :unit
 
+  import Tymeslot.Test.AppUrl
+
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.Locales
   alias Tymeslot.Profiles
@@ -16,9 +18,6 @@ defmodule Tymeslot.ProfilesContextTest do
   alias Tymeslot.Profiles.ReservedPaths
   alias Tymeslot.Security.FieldValidators.UsernameValidator
   alias TymeslotWeb.Themes.Core.ThemeInfo
-
-  # config/test.exs serves the endpoint on TEST_PORT, defaulting to 4002.
-  @app_url "http://localhost:#{System.get_env("TEST_PORT") || "4002"}"
 
   # =====================================
   # Profile Retrieval Behaviors
@@ -274,7 +273,7 @@ defmodule Tymeslot.ProfilesContextTest do
       profile = insert(:profile, avatar: "test.jpg")
 
       assert Profiles.uploaded_avatar_url(profile) ==
-               "#{@app_url}/uploads/avatars/#{profile.id}/test.jpg"
+               "#{app_url()}/uploads/avatars/#{profile.id}/test.jpg"
 
       assert Profiles.uploaded_avatar_url(%{profile | avatar: nil}) == nil
       assert Profiles.uploaded_avatar_url(nil) == nil

@@ -4,11 +4,9 @@ defmodule Tymeslot.Notifications.ContentBuilderTest do
   @moduletag :notifications
 
   import Tymeslot.Factory
+  import Tymeslot.Test.AppUrl
 
   alias Tymeslot.Notifications.ContentBuilder
-
-  # config/test.exs serves the endpoint on TEST_PORT, defaulting to 4002.
-  @app_url "http://localhost:#{System.get_env("TEST_PORT") || "4002"}"
 
   describe "build_appointment_details/1" do
     test "includes attendee_locale from the meeting" do
@@ -33,7 +31,7 @@ defmodule Tymeslot.Notifications.ContentBuilderTest do
         ContentBuilder.build_appointment_details(build(:meeting, organizer_user_id: user.id))
 
       assert details.organizer_avatar_url ==
-               "#{@app_url}/uploads/avatars/#{profile.id}/photo.png"
+               "#{app_url()}/uploads/avatars/#{profile.id}/photo.png"
     end
 
     test "is nil, not a generated data URI, when the organiser has no uploaded avatar" do

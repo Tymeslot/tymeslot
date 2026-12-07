@@ -29,6 +29,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.AppUrl
 
   alias Ecto.Changeset
   alias Ecto.UUID
@@ -39,9 +40,6 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
-
-  # config/test.exs serves the endpoint on TEST_PORT, defaulting to 4002.
-  @app_url "http://localhost:#{System.get_env("TEST_PORT") || "4002"}"
 
   setup :verify_on_exit!
 
@@ -362,7 +360,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
                  "meeting_id" => meeting.id
                })
 
-      avatar_src = ~s(src="#{@app_url}/uploads/avatars/#{profile.id}/photo.png")
+      avatar_src = ~s(src="#{app_url()}/uploads/avatars/#{profile.id}/photo.png")
 
       for _recipient <- [:organizer, :attendee] do
         assert_received {:email, email}
