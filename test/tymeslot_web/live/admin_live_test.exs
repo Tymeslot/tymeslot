@@ -397,7 +397,10 @@ defmodule TymeslotWeb.AdminLiveTest do
 
       Application.put_env(:tymeslot, :oauth_provider,
         client_id: "oidc-id",
-        client_secret: "oidc-secret"
+        client_secret: "oidc-secret",
+        authorize_url: "https://idp.example.com/authorize",
+        token_url: "https://idp.example.com/token",
+        userinfo_url: "https://idp.example.com/userinfo"
       )
 
       Application.put_env(:tymeslot, :password_auth_enabled, false)

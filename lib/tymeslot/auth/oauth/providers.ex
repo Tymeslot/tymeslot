@@ -94,6 +94,9 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   # Display order of the sign-in buttons.
   @button_order [:google, :github, :oauth]
 
+  # What the generic provider's configuration must name.
+  @endpoints [:authorize_url, :token_url, :userinfo_url]
+
   @slugs Map.new(@providers, fn {provider, %{slug: slug}} -> {slug, provider} end)
 
   @doc """
@@ -135,6 +138,41 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   @doc "Whether the admin has switched sign-in with `provider` on."
   @spec enabled?(provider()) :: boolean()
   def enabled?(provider), do: AppSettings.get(fetch!(provider).setting) == true
+
+  @doc """
+  Whether `provider` has what a sign-in needs: its client credentials and,
+  for the generic provider, endpoints that resolve to absolute URLs. A blank
+  value counts as missing.
+  """
+  @spec configured?(provider()) :: boolean()
+  def configured?(:oauth) do
+    config = AppEnv.get_env(:tymeslot, :oauth_provider, [])
+
+    credentials?(config[:client_id], config[:client_secret]) and
+      Enum.all?(@endpoints, &resolvable?(config[&1], config[:site]))
+  end
+
+  def configured?(provider) do
+    %{client_id: id, client_secret: secret} = config(provider)
+    credentials?(id, secret)
+  end
+
+  defp credentials?(id, secret), do: present?(id) and present?(secret)
+
+  defp present?(value), do: is_binary(value) and String.trim(value) != ""
+
+  # A relative endpoint needs an absolute base URL to resolve against.
+  defp resolvable?(endpoint, site) do
+    present?(endpoint) and
+      (absolute?(endpoint) or (is_nil(URI.parse(endpoint).scheme) and absolute?(site)))
+  end
+
+  defp absolute?(url) when is_binary(url) do
+    %URI{scheme: scheme, host: host} = URI.parse(url)
+    scheme in ["http", "https"] and present?(host)
+  end
+
+  defp absolute?(_missing), do: false
 
   @doc """
   The enabled providers in button order, as `%{slug: _, name: _}`.
@@ -189,14 +227,13 @@ defmodule Tymeslot.Auth.OAuth.Providers do
 
   def config(:oauth) do
     config = AppEnv.get_env(:tymeslot, :oauth_provider, [])
-    endpoints = [:authorize_url, :token_url, :userinfo_url]
 
-    case Enum.filter([:client_id, :client_secret | endpoints], &is_nil(config[&1])) do
+    case Enum.filter([:client_id, :client_secret | @endpoints], &is_nil(config[&1])) do
       [] ->
         config
         |> Keyword.take([:client_id, :client_secret])
         |> Map.new()
-        |> Map.merge(Map.new(endpoints, &{&1, absolute_url(config[&1], config[:site])}))
+        |> Map.merge(Map.new(@endpoints, &{&1, absolute_url(config[&1], config[:site])}))
         |> Map.put(:scope, Keyword.get(config, :scope, "openid email profile"))
 
       missing ->

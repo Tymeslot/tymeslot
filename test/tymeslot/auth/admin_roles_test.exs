@@ -159,7 +159,13 @@ defmodule Tymeslot.Auth.AdminRolesTest do
     setup do
       with_scoped_config(:tymeslot,
         password_auth_enabled: false,
-        oauth_provider: [client_id: "oidc-client-id", client_secret: "oidc-client-secret"],
+        oauth_provider: [
+          client_id: "oidc-client-id",
+          client_secret: "oidc-client-secret",
+          authorize_url: "https://idp.example.com/authorize",
+          token_url: "https://idp.example.com/token",
+          userinfo_url: "https://idp.example.com/userinfo"
+        ],
         social_auth: [google_enabled: false, github_enabled: false, oauth_enabled: true]
       )
     end

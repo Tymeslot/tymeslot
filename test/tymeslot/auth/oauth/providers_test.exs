@@ -45,6 +45,54 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
     end
   end
 
+  describe "configured?/1" do
+    @absolute [
+      authorize_url: "https://idp.example.com/auth",
+      token_url: "https://idp.example.com/token",
+      userinfo_url: "https://idp.example.com/userinfo"
+    ]
+
+    test "holds for credentials with absolute endpoints, with or without a base URL" do
+      put_sso_config(@absolute)
+      assert Providers.configured?(:oauth)
+
+      put_sso_config([site: "https://idp.example.com"] ++ @absolute)
+      assert Providers.configured?(:oauth)
+    end
+
+    test "fails when any required value is missing or blank" do
+      for key <- [:client_id, :client_secret | Keyword.keys(@absolute)],
+          value <- [nil, "", "  "] do
+        put_sso_config(Keyword.put(@absolute, key, value))
+
+        refute Providers.configured?(:oauth), "expected #{key}: #{inspect(value)} to be refused"
+      end
+    end
+
+    test "needs an absolute base URL for a relative endpoint" do
+      relative = Keyword.put(@absolute, :token_url, "/token")
+
+      put_sso_config([site: "https://idp.example.com"] ++ relative)
+      assert Providers.configured?(:oauth)
+
+      for site <- [nil, "", "idp.example.com"] do
+        put_sso_config([site: site] ++ relative)
+        refute Providers.configured?(:oauth), "expected site: #{inspect(site)} to be refused"
+      end
+    end
+
+    test "needs both client credentials for a named provider" do
+      with_scoped_system_env(%{"GOOGLE_CLIENT_ID" => "id", "GOOGLE_CLIENT_SECRET" => "secret"})
+      assert Providers.configured?(:google)
+
+      with_scoped_system_env(%{"GOOGLE_CLIENT_SECRET" => " "})
+      refute Providers.configured?(:google)
+
+      with_scoped_system_env(%{"GITHUB_CLIENT_ID" => nil, "GITHUB_CLIENT_SECRET" => "secret"})
+      refute Providers.configured?(:github)
+    end
+  end
+
   describe "name/1" do
     test "names the generic provider after its configured name" do
       put_sso_config(name: "  Beaver Cloud ")

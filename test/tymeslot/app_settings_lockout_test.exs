@@ -175,19 +175,25 @@ defmodule Tymeslot.AppSettingsLockoutTest do
       assert values[:oauth_auth_enabled].locked_states == []
     end
 
-    test "google_auth credentials presence is read from GOOGLE_CLIENT_ID/SECRET env" do
-      System.put_env("GOOGLE_CLIENT_ID", "g-id")
-      System.put_env("GOOGLE_CLIENT_SECRET", "g-secret")
-      on_exit(fn -> System.delete_env("GOOGLE_CLIENT_ID") end)
-      on_exit(fn -> System.delete_env("GOOGLE_CLIENT_SECRET") end)
+    test "refuses to switch to an OIDC provider that has credentials but no endpoints" do
+      enable_credentialed_oauth()
+      config = Application.get_env(:tymeslot, :oauth_provider)
+      Application.put_env(:tymeslot, :oauth_provider, Keyword.put(config, :token_url, " "))
+      Application.put_env(:tymeslot, :password_auth_enabled, true)
+      insert(:user, is_admin: true)
 
-      assert LockoutPolicy.sso_credentials_present?(:google_auth_enabled)
+      assert {:error, :would_lock_out} =
+               AppSettings.update(%{
+                 password_auth_enabled: false,
+                 google_auth_enabled: false,
+                 github_auth_enabled: false,
+                 oauth_auth_enabled: true
+               })
 
-      System.delete_env("GOOGLE_CLIENT_SECRET")
-      refute LockoutPolicy.sso_credentials_present?(:google_auth_enabled)
+      assert LockoutPolicy.usable_signin_paths() == [:password]
     end
 
-    test "usable_signin_paths lists only SSO providers that are enabled and credentialed" do
+    test "usable_signin_paths lists only SSO providers that are enabled and configured" do
       Application.put_env(:tymeslot, :password_auth_enabled, false)
 
       enable_credentialless_oauth()
