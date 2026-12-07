@@ -18,6 +18,8 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatUpdatesTest do
 
   alias Ecto.Changeset
   alias Tymeslot.Repo
+  alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Security.RateLimiter.Limits
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -166,6 +168,19 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatUpdatesTest do
     assert render(watcher) =~ "This time slot is no longer available"
   end
 
+  # Other bookers cause these refreshes, so they are not charged to the visitor.
+  @tag :capture_log
+  test "seat_update still refreshes the page of a visitor past the read limit", %{
+    conn: conn,
+    profile: profile,
+    meeting_type: meeting_type
+  } do
+    watcher = fill_watchers_slot(conn, profile, meeting_type, &exhaust_reads/1)
+
+    assert :sys.get_state(watcher.pid).socket.assigns.current_state == :schedule
+    assert render(watcher) =~ "This time slot is no longer available"
+  end
+
   @tag :capture_log
   test "the slot-taken flash is in the theme's voice where it has one", %{
     conn: conn,
@@ -184,13 +199,17 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatUpdatesTest do
 
   # The watcher selects the first slot and moves on to the booking form, a
   # rival fills the slot (capacity 2, booker plus one guest), and the domain
-  # layer's seat update is delivered deterministically.
-  defp fill_watchers_slot(conn, profile, meeting_type) do
+  # layer's seat update is delivered deterministically. `before_booking` runs
+  # on the watcher before the rival books.
+  defp fill_watchers_slot(conn, profile, meeting_type, before_booking \\ fn _view -> :ok end) do
     watcher = navigate_to_booking_form(conn, profile, nil)
 
     rival = navigate_to_booking_form(build_conn(), profile, nil)
     send(rival.pid, {:step_event, :booking, :toggle_guests, nil})
     send(rival.pid, {:step_event, :booking, :add_guest, "companion@example.com"})
+
+    # The booking itself broadcasts a seat update to the watcher too.
+    before_booking.(watcher)
 
     rival
     |> form("form[phx-submit='submit']", %{
@@ -203,5 +222,16 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatUpdatesTest do
     send(watcher.pid, {:seat_update, meeting_type.id})
     _drain = :sys.get_state(watcher.pid)
     watcher
+  end
+
+  # Past the limit, with nothing left of what the page's last charge covered.
+  defp exhaust_reads(view) do
+    :sys.replace_state(view.pid, &put_in(&1.socket.assigns[:slot_reads_covered], []))
+    ip = :sys.get_state(view.pid).socket.assigns.client_ip
+
+    for _hit <- 1..Limits.fetch!(:booking_slot_read)[:limit],
+        do: RateLimiter.check(:booking_slot_read, ip)
+
+    assert {:error, :rate_limited, _message} = RateLimiter.check(:booking_slot_read, ip)
   end
 end
