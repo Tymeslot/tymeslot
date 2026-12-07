@@ -4,34 +4,17 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
   anti-spam markup a theme must not be able to leave out.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :bookings
   @moduletag :security
-  @moduletag sync: [:system_env, :app_env]
 
   import Phoenix.Component, only: [sigil_H: 2, to_form: 2]
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
+  import Tymeslot.Test.RecaptchaKeys, only: [put_recaptcha_keys: 0]
 
   alias TymeslotWeb.Themes.Shared.Components.BookingForm
-
-  setup do
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
-    old_env = Map.new(~w(RECAPTCHA_SITE_KEY RECAPTCHA_SECRET_KEY), &{&1, System.get_env(&1)})
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :recaptcha, old_cfg)
-      Application.put_env(:tymeslot, :captcha, old_captcha_cfg)
-
-      Enum.each(old_env, fn
-        {name, nil} -> System.delete_env(name)
-        {name, value} -> System.put_env(name, value)
-      end)
-    end)
-
-    :ok
-  end
 
   defp render_form(extra \\ %{}) do
     assigns =
@@ -59,12 +42,11 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
   # As booking_recaptcha_test.exs enables it: `Captcha.active?(:booking)`
   # needs the flag, a site key and a secret key.
   defp enable_recaptcha do
-    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
 
-    Application.put_env(:tymeslot, :recaptcha, booking_action: "booking_form")
+    with_scoped_config(:tymeslot, :recaptcha, booking_action: "booking_form")
 
-    System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
-    System.put_env("RECAPTCHA_SECRET_KEY", "test_secret_key")
+    put_recaptcha_keys()
   end
 
   test "renders the honeypot inside the form, hidden from people" do
@@ -111,7 +93,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
   end
 
   test "with reCAPTCHA off, renders none of it" do
-    Application.put_env(:tymeslot, :captcha, booking_enabled: false)
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: false)
     doc = Floki.parse_document!(render_form())
 
     assert Floki.find(doc, "form#booking-form[phx-hook]") == []
@@ -120,7 +102,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
   end
 
   test "ALTCHA booking form renders the widget and no Google notice" do
-    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
     doc = Floki.parse_document!(render_form())
 
     assert [wrapper] =
@@ -152,7 +134,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
   end
 
   test "the ALTCHA widget renders outside the form, after everything bot_check follows" do
-    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
     doc = Floki.parse_document!(render_form())
 
     assert Floki.find(doc, "form#booking-form altcha-widget") == []
@@ -160,7 +142,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
   end
 
   test "the ALTCHA widget speaks the page's language" do
-    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
 
     doc =
       Gettext.with_locale(TymeslotWeb.Gettext, "de", fn ->
@@ -176,9 +158,8 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
   end
 
   test "no provider renders neither" do
-    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "none")
-    System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
-    System.put_env("RECAPTCHA_SECRET_KEY", "test_secret_key")
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "none")
+    put_recaptcha_keys()
     doc = Floki.parse_document!(render_form())
 
     assert Floki.find(doc, "altcha-widget") == []

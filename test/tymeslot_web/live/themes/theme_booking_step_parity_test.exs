@@ -7,16 +7,17 @@ defmodule TymeslotWeb.Live.Themes.ThemeBookingStepParityTest do
   notice.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :themes
   @moduletag :live
-  @moduletag sync: [:system_env, :app_env]
 
   import Mox
   import Phoenix.LiveViewTest
   import Tymeslot.BookingTestHelpers
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
+  import Tymeslot.Test.RecaptchaKeys, only: [put_recaptcha_keys: 0]
 
   alias Tymeslot.TestMocks
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Paged
@@ -95,26 +96,11 @@ defmodule TymeslotWeb.Live.Themes.ThemeBookingStepParityTest do
 
     @tag :capture_log
     test "theme #{theme.slug}: the booking form carries the anti-spam fields", %{conn: conn} do
-      old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-      old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
-      old_env = Map.new(~w(RECAPTCHA_SITE_KEY RECAPTCHA_SECRET_KEY), &{&1, System.get_env(&1)})
+      with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
 
-      on_exit(fn ->
-        Application.put_env(:tymeslot, :recaptcha, old_cfg)
-        Application.put_env(:tymeslot, :captcha, old_captcha_cfg)
+      with_scoped_config(:tymeslot, :recaptcha, booking_action: "booking_form")
 
-        Enum.each(old_env, fn
-          {name, nil} -> System.delete_env(name)
-          {name, value} -> System.put_env(name, value)
-        end)
-      end)
-
-      Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
-
-      Application.put_env(:tymeslot, :recaptcha, booking_action: "booking_form")
-
-      System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
-      System.put_env("RECAPTCHA_SECRET_KEY", "test_secret_key")
+      put_recaptcha_keys()
 
       %{profile: profile} =
         seed_booking_account(unquote(theme.id), "antispam-#{unquote(theme.slug)}", "Etc/UTC")

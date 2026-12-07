@@ -1,9 +1,10 @@
 defmodule TymeslotWeb.BookingRecaptchaTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   import Mox
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.TestHelpers.Eventually
   import Tymeslot.Test.RecaptchaKeys
 
@@ -18,7 +19,6 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
   @moduletag skip: SuiteConfig.unless_included(:backup_tests)
   @moduletag :bookings
   @moduletag :security
-  @moduletag sync: [:app_env, :system_env]
 
   setup :verify_on_exit!
 
@@ -27,11 +27,6 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
 
     TestMocks.setup_calendar_mocks()
     TestMocks.setup_email_mocks()
-
-    # Save original config and env vars
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
-    preserve_recaptcha_keys()
 
     # Create test data
     user = insert(:user)
@@ -73,19 +68,14 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
       )
     end)
 
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :recaptcha, old_cfg)
-      Application.put_env(:tymeslot, :captcha, old_captcha_cfg)
-    end)
-
     %{user: user, profile: profile, event_type: event_type}
   end
 
   # Helper to enable reCAPTCHA for tests
   defp enable_recaptcha do
-    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
 
-    Application.put_env(:tymeslot, :recaptcha,
+    with_scoped_config(:tymeslot, :recaptcha,
       booking_min_score: 0.3,
       booking_action: "booking_form",
       expected_hostnames: []
@@ -129,7 +119,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
     event_type: event_type
   } do
     # Disable reCAPTCHA for this test
-    Application.put_env(:tymeslot, :captcha, booking_enabled: false)
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: false)
 
     view = navigate_to_booking_form(conn, profile, event_type)
 
@@ -156,9 +146,9 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
     event_type: event_type
   } do
     # Enable reCAPTCHA but don't set keys (should fail-open)
-    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
 
-    Application.put_env(:tymeslot, :recaptcha,
+    with_scoped_config(:tymeslot, :recaptcha,
       booking_min_score: 0.3,
       booking_action: "booking_form",
       expected_hostnames: []
@@ -389,7 +379,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
     event_type: event_type
   } do
     # Ensure reCAPTCHA is disabled
-    Application.put_env(:tymeslot, :captcha, booking_enabled: false)
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: false)
 
     view = navigate_to_booking_form(conn, profile, event_type)
     html = render(view)
