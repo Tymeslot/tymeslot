@@ -151,7 +151,8 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
      expected: [
        "Integration not found",
        "Credentials require reauthentication",
-       "Booking calendar not found — user action required"
+       "Booking calendar not found — user action required",
+       "Microsoft Graph rejected credentials — reauthentication required"
      ],
      recorded: []},
     {Workers.RefreshOutlookCalendarWorker,

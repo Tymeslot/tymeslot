@@ -384,6 +384,60 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
     end
   end
 
+  describe "perform/1 - refused credentials" do
+    test "discards and flags for reconnection when Microsoft refuses the credentials" do
+      integration =
+        insert(:calendar_integration,
+          provider: "outlook",
+          graph_subscription_id: "revoked-sub",
+          graph_subscription_expires_at: DateTime.add(DateTime.utc_now(), 12, :hour),
+          needs_reauth: false
+        )
+
+      expect(OutlookCalendarAPIMock, :register_graph_subscription, fn _integration ->
+        {:error, :unauthorized, "Token refresh failed: invalid_grant"}
+      end)
+
+      assert {:discard, reason} =
+               perform_job(RenewWebhookChannelsWorker, %{
+                 "calendar_integration_id" => integration.id,
+                 "provider" => "outlook"
+               })
+
+      assert RenewWebhookChannelsWorker.expected_outcome?(reason)
+
+      reloaded = Repo.get!(CalendarIntegrationSchema, integration.id)
+      assert reloaded.needs_reauth
+
+      assert reloaded.sync_error ==
+               "Microsoft rejected the stored credentials. Please reconnect the integration."
+    end
+
+    # Google answers 401 for an unverified webhook domain too, which no owner
+    # can fix by reconnecting.
+    test "retries without flagging when Google answers unauthorised" do
+      integration =
+        insert(:calendar_integration,
+          provider: "google",
+          google_channel_id: "refused-channel",
+          google_channel_expires_at: DateTime.add(DateTime.utc_now(), 12, :hour),
+          needs_reauth: false
+        )
+
+      expect(GoogleCalendarAPIMock, :register_push_channel, fn _integration ->
+        {:error, :unauthorized, "Token expired or invalid"}
+      end)
+
+      assert {:error, "Token expired or invalid"} =
+               perform_job(RenewWebhookChannelsWorker, %{
+                 "calendar_integration_id" => integration.id,
+                 "provider" => "google"
+               })
+
+      refute Repo.get!(CalendarIntegrationSchema, integration.id).needs_reauth
+    end
+  end
+
   # The renewal run end to end through the real Google client, with only the
   # HTTP boundary stubbed: Google cannot extend a channel, so each renewal
   # opens a new one and must stop the one it replaces.
