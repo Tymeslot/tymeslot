@@ -64,6 +64,12 @@ defmodule Tymeslot.InviteeData do
   Booking payments keep their amounts for the statutory period
   (`Tymeslot.FinancialRetention`); only the attendee's name and
   email are cleared.
+
+  The cached copy of the host's calendar (`provider_calendar_events`) is left
+  alone. It mirrors the host's own calendar, is pruned about 395 days after
+  the event, and a sync can restore a cleared row for as long as the original
+  exists. For a full erasure the host deletes the event from their calendar,
+  and the next sync removes the copy.
   """
 
   require Logger

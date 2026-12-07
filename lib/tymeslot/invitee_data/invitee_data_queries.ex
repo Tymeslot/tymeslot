@@ -246,7 +246,9 @@ defmodule Tymeslot.InviteeData.InviteeDataQueries do
   message and answers, the reasons exchanged on cancelling or declining, the
   notification snapshot that lists attendee addresses, and the tracking
   identifiers. The title, which names the attendee, becomes the meeting
-  type's name, and a phone location, which carries their number, is cleared.
+  type's name. A phone location, which carries their number, is cleared, and
+  so are the attendees' translated copies of the booking's texts, which
+  repeat it.
 
   Pass `erased_at:` to also mark the meeting as fully scrubbed for the
   retention purge.
@@ -263,6 +265,8 @@ defmodule Tymeslot.InviteeData.InviteeDataQueries do
             title: fragment("coalesce(?, ?)", m.meeting_type, ^@fallback_title),
             summary: fragment("coalesce(?, ?)", m.meeting_type, ^@fallback_title),
             location: fragment("CASE WHEN ? IS NULL THEN ? END", m.attendee_phone, m.location),
+            attendee_texts:
+              fragment("CASE WHEN ? IS NULL THEN ? END", m.attendee_phone, m.attendee_texts),
             attendee_name: nil,
             attendee_email: nil,
             attendee_phone: nil,
