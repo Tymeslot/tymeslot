@@ -3,7 +3,8 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   Video integration input validation and sanitization.
 
   Provides specialized validation for video integration forms including
-  MiroTalk, kMeet, Jitsi, Nextcloud Talk and Custom Video configuration forms.
+  MiroTalk, kMeet, Jitsi, Nextcloud Talk, Whereby and Custom Video configuration
+  forms.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -19,7 +20,8 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
 
   ## Parameters
   - `params` - Map containing video integration form parameters
-  - `opts` - Options including metadata for logging
+  - `opts` - `:metadata` for logging, and `editing: true` when the form edits a
+    saved integration, where a blank Whereby API key keeps the stored one
 
   ## Returns
   - `{:ok, sanitized_params}` | `{:error, validation_errors}`
@@ -50,7 +52,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
         validate_nextcloud_talk_form(params, metadata)
 
       "whereby" ->
-        validate_whereby_form(params, metadata)
+        validate_whereby_form(params, metadata, Keyword.get(opts, :editing, false))
 
       _unknown_provider ->
         SecurityLogger.log_security_event("video_integration_unknown_provider", %{
@@ -199,21 +201,17 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   # Whereby is addressed by one account API key, so the name and the key are
   # the only things the organiser supplies. The key is a credential and is
   # checked, never rewritten (`validate_api_key/2` documents why).
-  defp validate_whereby_form(params, metadata) do
+  defp validate_whereby_form(params, metadata, editing?) do
     with {:ok, sanitized_name} <-
            InputValidators.validate_integration_name(params["name"], metadata),
-         {:ok, sanitized_api_key} <- validate_api_key(params["api_key"], metadata) do
+         {:ok, api_key_params} <- whereby_api_key(params["api_key"], metadata, editing?) do
       SecurityLogger.log_security_event("whereby_integration_validation_success", %{
         ip_address: metadata[:ip],
         user_agent: metadata[:user_agent],
         user_id: metadata[:user_id]
       })
 
-      {:ok,
-       %{
-         "name" => sanitized_name,
-         "api_key" => sanitized_api_key
-       }}
+      {:ok, Map.put(api_key_params, "name", sanitized_name)}
     else
       {:error, errors} when is_map(errors) ->
         SecurityLogger.log_security_event("whereby_integration_validation_failure", %{
@@ -224,6 +222,17 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
         })
 
         {:error, errors}
+    end
+  end
+
+  # A blank key is left out of an edit's result, so it does not count as
+  # supplying one.
+  defp whereby_api_key(api_key, metadata, editing?) do
+    if editing? and is_nil(credential(api_key)) do
+      {:ok, %{}}
+    else
+      with {:ok, sanitized} <- validate_api_key(api_key, metadata),
+           do: {:ok, %{"api_key" => sanitized}}
     end
   end
 

@@ -119,7 +119,8 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
     params_with_provider = Map.put(params, "provider", integration.provider)
 
     case VideoInputValidation.validate_video_integration_form(params_with_provider,
-           metadata: DashboardHelpers.get_security_metadata(socket)
+           metadata: DashboardHelpers.get_security_metadata(socket),
+           editing: true
          ) do
       {:ok, sanitized} ->
         # The validated map is the whole set of fields the provider's form
