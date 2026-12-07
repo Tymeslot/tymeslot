@@ -34,6 +34,9 @@ config :tymeslot,
   # matching any one, matched as a prefix; `false` keeps the request out of the
   # log entirely (routes carrying a capability token in the path).
   extra_request_log_suppressed_paths: [],
+  # Usernames nobody may choose beyond the built-in ones, for routes an overlay
+  # adds: a username is the first segment of its host's booking links.
+  extra_reserved_usernames: [],
   # Whether meeting payments (booker pays at booking time) is enabled.
   # Self-hosters opt in by setting :meeting_payments_enabled to true.
   # A downstream overlay may override this in its own config.
