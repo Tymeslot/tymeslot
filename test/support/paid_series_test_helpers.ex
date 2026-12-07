@@ -6,8 +6,11 @@ defmodule Tymeslot.PaidSeriesTestHelpers do
   lapse.
 
   The caller sets `meeting_payments_enabled: true` (and any application
-  fee) with `Tymeslot.ConfigTestHelpers.setup_config/2`, and stubs the
+  fee) with `Tymeslot.ConfigTestHelpers.with_scoped_config/2`, and stubs the
   calendar.
+
+  The account and Checkout Session ids are unique columns, so each test
+  process gets its own, and concurrent tests never wait on each other for them.
   """
 
   import ExUnit.Assertions, only: [assert: 1]
@@ -19,25 +22,23 @@ defmodule Tymeslot.PaidSeriesTestHelpers do
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
 
-  @account "acct_SERIES_HOST"
   @price_cents 5_000
-  @session_id "cs_SERIES"
 
-  @doc "The connected account every payment is charged on."
+  @doc "The connected account every payment of this test is charged on."
   @spec account() :: String.t()
-  def account, do: @account
+  def account, do: own_id("acct_SERIES_HOST")
 
   @doc "One session's price, in cents (EUR)."
   @spec price_cents() :: pos_integer()
   def price_cents, do: @price_cents
 
-  @doc "The Checkout Session id the mocked Stripe returns."
+  @doc "The Checkout Session id the mocked Stripe returns in this test."
   @spec session_id() :: String.t()
-  def session_id, do: @session_id
+  def session_id, do: own_id("cs_SERIES")
 
   @doc "A host open every hour, taking charges in EUR on `account/0`."
   @spec paid_host(String.t()) :: map()
-  def paid_host(username \\ "paid-series-host") do
+  def paid_host(username \\ "paid-series-host-#{System.unique_integer([:positive])}") do
     host =
       create_always_bookable_profile(
         timezone: "Etc/UTC",
@@ -46,7 +47,7 @@ defmodule Tymeslot.PaidSeriesTestHelpers do
 
     insert(:connect_account,
       user: host.user,
-      stripe_account_id: @account,
+      stripe_account_id: account(),
       default_currency: "eur",
       charges_enabled: true
     )
@@ -84,14 +85,15 @@ defmodule Tymeslot.PaidSeriesTestHelpers do
   @spec expect_checkout(StripeStub.response() | nil) :: :ok
   def expect_checkout(result \\ nil) do
     test_pid = self()
+    session_id = session_id()
 
     StripeStub.expect(:create_checkout_session, 1, fn request ->
       send(test_pid, {:checkout, request.form, request.headers})
 
       result ||
         StripeFixtures.object("checkout_session_payment", %{
-          "id" => @session_id,
-          "url" => "https://checkout.stripe.com/" <> @session_id,
+          "id" => session_id(),
+          "url" => "https://checkout.stripe.com/" <> session_id,
           "payment_intent" => "pi_SERIES"
         })
     end)
@@ -139,7 +141,7 @@ defmodule Tymeslot.PaidSeriesTestHelpers do
   @spec expired_event(String.t(), String.t()) :: map()
   def expired_event(event_id, series_id) do
     event(event_id, "checkout.session.expired", %{
-      "id" => @session_id,
+      "id" => session_id(),
       "client_reference_id" => "series:#{series_id}",
       "status" => "expired",
       "payment_status" => "unpaid"
@@ -148,7 +150,7 @@ defmodule Tymeslot.PaidSeriesTestHelpers do
 
   defp completed_object(series_id, amount_cents) do
     %{
-      "id" => @session_id,
+      "id" => session_id(),
       "client_reference_id" => "series:#{series_id}",
       "payment_status" => "paid",
       "payment_intent" => "pi_SERIES",
@@ -161,10 +163,20 @@ defmodule Tymeslot.PaidSeriesTestHelpers do
   defp event(event_id, type, object) do
     %{
       "id" => event_id,
-      "account" => @account,
+      "account" => account(),
       "type" => type,
       "created" => System.os_time(:second),
       "data" => %{"object" => object}
     }
+  end
+
+  defp own_id(prefix) do
+    key = {__MODULE__, prefix}
+
+    with nil <- Process.get(key) do
+      id = "#{prefix}_#{System.unique_integer([:positive])}"
+      Process.put(key, id)
+      id
+    end
   end
 end

@@ -44,7 +44,7 @@ defmodule Tymeslot.Workers.RegistrationClosedEmailTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "host@example.com", name: "Host")
+    user = insert(:user, email: "closed-host@example.com", name: "Host")
     insert(:profile, user: user, timezone: "Etc/UTC")
     venue = insert(:venue, user: user, name: "Main Hall")
 
@@ -240,7 +240,7 @@ defmodule Tymeslot.Workers.RegistrationClosedEmailTest do
       assert :ok = after_close(ctx, fn -> run_list_job(ctx.session) end)
 
       assert_email_sent(fn email ->
-        assert email.to == [{"Host", "host@example.com"}]
+        assert email.to == [{"Host", "closed-host@example.com"}]
         assert email.subject =~ "Registration closed: Introduction to X"
         assert email.text_body =~ "2 people signed up for Introduction to X"
         assert email.text_body =~ "3 of 10 spots taken"
