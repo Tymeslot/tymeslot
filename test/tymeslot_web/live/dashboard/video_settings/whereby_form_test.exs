@@ -40,7 +40,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.WherebyFormTest do
   end
 
   for {failure, answer, message} <- [
-        {"cannot be reached", {:error, %Mint.TransportError{reason: :econnrefused}},
+        {"cannot be reached", {:error, %Req.TransportError{reason: :econnrefused}},
          "connection refused"},
         {"answers with a server error", {:ok, %Req.Response{status: 503, body: ""}}, "503"},
         {"refuses access", {:ok, %Req.Response{status: 403, body: ""}}, "403"},

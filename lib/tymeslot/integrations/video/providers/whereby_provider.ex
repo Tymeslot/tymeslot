@@ -179,10 +179,10 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
   defp connection_result({:error, reason}),
     do: {:error, {:unreachable, LogFormat.reason(reason)}}
 
-  defp transport_message(%Mint.TransportError{reason: :nxdomain}),
+  defp transport_message(%Req.TransportError{reason: :nxdomain}),
     do: dgettext("integrations_video", "Domain not found - Please try again later")
 
-  defp transport_message(%Mint.TransportError{reason: :timeout}),
+  defp transport_message(%Req.TransportError{reason: :timeout}),
     do: dgettext("integrations_video", "Connection timed out - Please try again later")
 
   defp transport_message(exception),

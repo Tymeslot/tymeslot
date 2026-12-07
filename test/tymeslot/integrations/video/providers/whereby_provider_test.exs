@@ -113,15 +113,21 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
                WherebyProvider.perform_connection_test(%{api_key: "secret-key"})
     end
 
-    test "reports a transport failure as :unreachable without a second attempt" do
-      expect(Tymeslot.HTTPClientMock, :get, 1, fn _url, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
-      end)
+    for {reason, text} <- [
+          econnrefused: "connection refused",
+          nxdomain: "Domain not found",
+          timeout: "Connection timed out"
+        ] do
+      test "reports #{reason} as :unreachable without a second attempt" do
+        expect(Tymeslot.HTTPClientMock, :get, 1, fn _url, _headers, _opts ->
+          {:error, %Req.TransportError{reason: unquote(reason)}}
+        end)
 
-      assert {:error, {:unreachable, message}} =
-               WherebyProvider.perform_connection_test(%{api_key: "secret-key"})
+        assert {:error, {:unreachable, message}} =
+                 WherebyProvider.perform_connection_test(%{api_key: "secret-key"})
 
-      assert message =~ "connection refused"
+        assert message =~ unquote(text)
+      end
     end
 
     test "refuses an unusable config without touching the network" do
