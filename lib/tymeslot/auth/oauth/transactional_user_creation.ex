@@ -15,9 +15,8 @@ defmodule Tymeslot.Auth.OAuth.TransactionalUserCreation do
 
   alias Tymeslot.Auth.{AdminBootstrap, RegistrationAnnouncement, UserQueries, UserSchema}
   alias Tymeslot.Auth.OAuth.Providers
-  alias Tymeslot.Availability.Schedules
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.MeetingTypes
+  alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Repo
 
@@ -103,51 +102,25 @@ defmodule Tymeslot.Auth.OAuth.TransactionalUserCreation do
     end
   end
 
-  defp ensure_profile(repo, user, true, profile_params) do
-    create_profile(repo, user, profile_params)
+  defp ensure_profile(_repo, user, true, profile_params) do
+    create_profile(user, profile_params)
   end
 
   defp ensure_profile(repo, user, false, profile_params) do
     case ProfileQueries.get_by_user_id_in_transaction(repo, user.id) do
       {:ok, _profile} -> {:ok, :existing}
-      {:error, :not_found} -> create_profile(repo, user, profile_params)
+      {:error, :not_found} -> create_profile(user, profile_params)
     end
   end
 
-  # Both signup paths (standard registration and OAuth) must create a default
-  # weekly schedule and seed the default meeting types immediately after the
-  # profile. Keep these in sync: `Tymeslot.Auth.RegistrationCompositionTest`
-  # asserts the registration path's side.
-  defp create_profile(repo, user, profile_params) do
-    # Use the repo passed in to ensure we're in the same transaction
-    profile_attrs = %{user_id: user.id}
-
-    # Add full_name from profile_params if provided
-    profile_attrs =
-      case profile_params[:full_name] do
-        name when is_binary(name) and name != "" ->
-          Map.put(profile_attrs, :full_name, String.trim(name))
-
-        _other ->
-          profile_attrs
-      end
-
-    with {:ok, profile} <- ProfileQueries.create_profile_in_transaction(repo, profile_attrs),
-         {:ok, _schedule} <- Schedules.create_default(profile.id, repo),
-         :ok <- MeetingTypes.seed_default_meeting_types(user.id, repo) do
-      Logger.info("Created profile", user_id: user.id)
-      {:ok, profile}
-    else
-      {:error, %Ecto.Changeset{} = changeset} ->
-        Logger.error("Profile insert failed",
-          user_id: user.id,
-          reason: LogFormat.reason(changeset)
-        )
-
-        {:error, {:create_profile, changeset}}
+  defp create_profile(user, profile_params) do
+    case Profiles.insert_with_defaults(user.id, profile_attrs(profile_params)) do
+      {:ok, profile} ->
+        Logger.info("Created profile", user_id: user.id)
+        {:ok, profile}
 
       {:error, reason} ->
-        Logger.error("Default schedule creation failed",
+        Logger.error("Profile creation failed",
           user_id: user.id,
           reason: LogFormat.reason(reason)
         )
@@ -155,6 +128,11 @@ defmodule Tymeslot.Auth.OAuth.TransactionalUserCreation do
         {:error, {:create_profile, reason}}
     end
   end
+
+  defp profile_attrs(%{full_name: name}) when is_binary(name) and name != "",
+    do: %{full_name: String.trim(name)}
+
+  defp profile_attrs(_no_name), do: %{}
 
   # An account is only ever matched by the provider's own stable user ID, never
   # by email. Each account belongs to the sign-in method that created it; an

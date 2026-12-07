@@ -27,9 +27,8 @@ defmodule Tymeslot.MeetingTypes.Defaults do
 
   @doc """
   Seeds the default meeting type for a new user, once, as the profile is
-  created (`Tymeslot.Profiles.create_profile/1` and the OAuth sign-up, which
-  passes its transaction's `repo`). A host who later deletes it keeps none:
-  nothing seeds it again.
+  created (`Tymeslot.Profiles.insert_with_defaults/2`). A host who later
+  deletes it keeps none: nothing seeds it again.
 
   A new account has no calendar and no username yet, so the default carries
   no booking calendar and there is no booking page to publish. A seed that

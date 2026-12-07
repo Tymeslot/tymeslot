@@ -9,14 +9,15 @@ defmodule Tymeslot.Profiles.ProfileQueries do
   alias Tymeslot.Security.Token
 
   @doc """
-  Inserts a new profile record for a user ID.
+  Inserts a new profile record for a user ID, with an optional `:full_name`.
   Returns the profile with its user preloaded.
   """
-  @spec insert_profile(integer()) :: {:ok, ProfileSchema.t()} | {:error, Ecto.Changeset.t()}
-  def insert_profile(user_id) do
+  @spec insert_profile(integer(), %{optional(:full_name) => String.t()}) ::
+          {:ok, ProfileSchema.t()} | {:error, Ecto.Changeset.t()}
+  def insert_profile(user_id, attrs \\ %{}) do
     result =
       %ProfileSchema{}
-      |> ProfileSchema.create_changeset(%{user_id: user_id})
+      |> ProfileSchema.create_changeset(Map.put(attrs, :user_id, user_id))
       |> Repo.insert()
 
     case result do
@@ -347,29 +348,6 @@ defmodule Tymeslot.Profiles.ProfileQueries do
       nil -> {:error, :not_found}
       profile -> {:ok, profile}
     end
-  end
-
-  @doc """
-  Creates a profile within a transaction.
-
-  This function accepts a repo argument to ensure it runs within the same
-  transaction as other operations. Used by OAuth user creation to prevent
-  race conditions.
-
-  ## Parameters
-  - repo: The Ecto repo to use (typically passed from Ecto.Multi)
-  - attrs: Profile attributes including user_id
-
-  ## Returns
-  - {:ok, profile} on success
-  - {:error, changeset} on failure
-  """
-  @spec create_profile_in_transaction(Ecto.Repo.t(), map()) ::
-          {:ok, ProfileSchema.t()} | {:error, Ecto.Changeset.t()}
-  def create_profile_in_transaction(repo, attrs) when is_map(attrs) do
-    %ProfileSchema{}
-    |> ProfileSchema.create_changeset(attrs)
-    |> repo.insert()
   end
 
   @doc """
