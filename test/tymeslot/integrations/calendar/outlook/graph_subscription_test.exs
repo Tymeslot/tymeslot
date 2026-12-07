@@ -4,7 +4,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
   @moduletag :integrations
   @moduletag :calendar
 
-  import ExUnit.CaptureLog
   import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -20,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -551,13 +551,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
         {:ok, %Req.Response{status: 404, body: ""}}
       end)
 
-      log =
-        capture_log([level: :warning], fn ->
-          assert :ok =
-                   GraphSubscription.unregister(%{integration | graph_subscription_id: "sub-1"})
-        end)
+      LogCapture.attach(scope: :test, level: :warning)
 
-      refute log =~ "Failed to delete Graph subscription"
+      assert :ok = GraphSubscription.unregister(%{integration | graph_subscription_id: "sub-1"})
+
+      assert Enum.filter(LogCapture.drain(), &(LogCapture.dump(&1) =~ "Failed to delete")) == []
     end
   end
 
@@ -615,10 +613,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
         {:ok, %Req.Response{status: 500, body: ""}}
       end)
 
-      log =
-        capture_log([level: :warning], fn -> assert {:ok, _result} = disconnect(integration) end)
+      LogCapture.attach(scope: :test, level: :warning)
 
-      assert log =~ "Failed to delete Graph subscription"
+      assert {:ok, _result} = disconnect(integration)
+
+      assert LogCapture.await_log("Failed to delete Graph subscription")
       refute Repo.get(CalendarIntegrationSchema, integration.id)
     end
 
@@ -627,10 +626,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
         {:error, %Req.TransportError{reason: :timeout}}
       end)
 
-      log =
-        capture_log([level: :warning], fn -> assert {:ok, _result} = disconnect(integration) end)
+      LogCapture.attach(scope: :test, level: :warning)
 
-      assert log =~ "Failed to delete Graph subscription"
+      assert {:ok, _result} = disconnect(integration)
+
+      assert LogCapture.await_log("Failed to delete Graph subscription")
       refute Repo.get(CalendarIntegrationSchema, integration.id)
     end
   end
