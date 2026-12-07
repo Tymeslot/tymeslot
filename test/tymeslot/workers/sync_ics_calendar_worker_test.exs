@@ -15,6 +15,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   @moduletag :workers
   @moduletag :calendar
 
+  alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
@@ -450,7 +451,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
       )
     end
 
-    for status <- [429, 503] do
+    for status <- [408, 425, 429, 503] do
       test "a feed still answering #{status} ends as an expected discard", %{
         integration: integration
       } do
@@ -492,7 +493,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   end
 
   describe "backoff/1" do
-    test "spreads retries over minutes, finishing before the next fallback sweep" do
+    test "spreads the retries over about one round of the fallback sweep" do
       max_attempts = SyncIcsCalendarWorker.new(%{}).changes.max_attempts
 
       last_retry_at =
@@ -517,6 +518,24 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
                all_enqueued(worker: SyncIcsCalendarWorker)
 
       assert id == integration.id
+    end
+
+    # Four waits of 14 minutes in all, and five fetches that each ran into the
+    # 30-second timeout.
+    test "the sweep's job folds into a refresh still on its last retry", %{
+      integration: integration
+    } do
+      args = %{"calendar_integration_id" => integration.id}
+
+      args
+      |> SyncIcsCalendarWorker.new()
+      |> Changeset.change(
+        state: "retryable",
+        inserted_at: DateTime.add(DateTime.utc_now(), -(840 + 150), :second)
+      )
+      |> Repo.insert!()
+
+      assert {:ok, %Oban.Job{conflict?: true}} = Oban.insert(SyncIcsCalendarWorker.new(args))
     end
   end
 

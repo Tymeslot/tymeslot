@@ -19,7 +19,9 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
     queue: :calendar_events,
     max_attempts: 5,
     unique: [
-      period: 300,
+      # Longer than the whole retry ladder (`backoff/1`) with every fetch
+      # timing out, so the next sweep folds into a refresh still retrying.
+      period: 1800,
       keys: [:calendar_integration_id],
       states: [:available, :scheduled, :executing, :retryable, :suspended]
     ]
@@ -67,9 +69,9 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
         reason == ReauthHandling.discard_reason()
 
   @impl Oban.Worker
-  # 30s, 90s, 240s, 480s: 14 minutes in all, long enough to ride out a short
-  # outage at the publisher and spent before `FallbackSyncSweepWorker` (every
-  # 15 minutes) enqueues the next refresh.
+  # 30s, 90s, 240s, 480s: 14 minutes of waiting in all, long enough to ride
+  # out a short outage at the publisher and about one round of
+  # `FallbackSyncSweepWorker` (every 15 minutes).
   def backoff(%Oban.Job{attempt: attempt}), do: Backoff.ladder(attempt, [30, 90, 240, 480])
 
   @impl Oban.Worker
