@@ -16,6 +16,7 @@ defmodule Tymeslot.Security.Captcha.ProviderDefault do
   `none` for it.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings.EnvPins
 
   @type env :: %{optional(String.t()) => String.t()}
@@ -37,7 +38,7 @@ defmodule Tymeslot.Security.Captcha.ProviderDefault do
   @spec env() :: env()
   def env do
     for name <- @key_vars ++ List.flatten(@toggle_vars),
-        value = System.get_env(name),
+        value = AppEnv.get_system_env(name),
         into: %{},
         do: {name, value}
   end

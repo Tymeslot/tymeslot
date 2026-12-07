@@ -167,7 +167,8 @@ defmodule Tymeslot.Test.TagTaxonomy do
     # Writes application env that a scoped override cannot reach: a key a
     # library reads, or one read outside the test's process tree
     :app_env,
-    # Sets OS environment variables (`System.put_env/2`)
+    # Sets OS environment variables (`System.put_env/2`) that a scoped override
+    # cannot reach: read by `config/runtime.exs`, a migration or a library
     :system_env,
     # Trips or resets a VM-wide circuit breaker
     :breaker,

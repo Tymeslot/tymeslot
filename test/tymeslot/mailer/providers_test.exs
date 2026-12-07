@@ -1,30 +1,16 @@
 defmodule Tymeslot.Mailer.ProvidersTest do
-  # async: false — every build/1 case reads process-global environment
-  # variables, which cannot be manipulated safely from concurrent tests.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :mailer
-  @moduletag sync: :system_env
+
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_system_env: 1]
 
   alias Tymeslot.Mailer.Providers
 
   # Each test declares exactly the variables it needs, so an operator's shell
-  # (or a previously run test) can never make one pass by accident.
+  # can never make one pass by accident.
   defp with_env(vars, fun) do
-    previous = Map.new(vars, fn {name, _value} -> {name, System.get_env(name)} end)
-
-    Enum.each(vars, fn
-      {name, nil} -> System.delete_env(name)
-      {name, value} -> System.put_env(name, value)
-    end)
-
-    try do
-      fun.()
-    after
-      Enum.each(previous, fn
-        {name, nil} -> System.delete_env(name)
-        {name, value} -> System.put_env(name, value)
-      end)
-    end
+    with_scoped_system_env(Map.new(vars))
+    fun.()
   end
 
   describe "names/0 and fetch!/1" do

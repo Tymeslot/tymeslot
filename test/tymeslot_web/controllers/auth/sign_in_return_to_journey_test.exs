@@ -8,14 +8,14 @@ defmodule TymeslotWeb.SignInReturnToJourneyTest do
   itself. Driven through the router, with only the providers' HTTP stubbed.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :auth
   @moduletag :controllers
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.Test.OAuthProviderStub
 
@@ -32,9 +32,7 @@ defmodule TymeslotWeb.SignInReturnToJourneyTest do
   setup :setup_providers
 
   setup do
-    original_legal = Application.get_env(:tymeslot, :enforce_legal_agreements, false)
-    Application.put_env(:tymeslot, :enforce_legal_agreements, false)
-    on_exit(fn -> Application.put_env(:tymeslot, :enforce_legal_agreements, original_legal) end)
+    with_scoped_config(:tymeslot, :enforce_legal_agreements, false)
 
     host =
       insert(:user,

@@ -13,7 +13,7 @@ defmodule Tymeslot.Workers.ExchangeIncrementalSyncTest do
   ways for the cache and the mailbox to drift apart in silence.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Tymeslot.ConfigTestHelpers
@@ -23,7 +23,6 @@ defmodule Tymeslot.Workers.ExchangeIncrementalSyncTest do
   @moduletag :workers
   @moduletag :calendar
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Ecto.Changeset
   alias Tymeslot.ExchangeCase
@@ -35,7 +34,7 @@ defmodule Tymeslot.Workers.ExchangeIncrementalSyncTest do
   @base_url "https://mail.example.com/EWS/Exchange.asmx"
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
     ExchangeCase.reset_breaker(@base_url)
 
     user = insert(:user)
@@ -355,7 +354,7 @@ defmodule Tymeslot.Workers.ExchangeIncrementalSyncTest do
       get_item: ExchangeFixtures.get_item_response(id: "item-new", id_only: true)
     )
 
-    LogCapture.attach(level: :error)
+    LogCapture.attach(level: :error, scope: :test)
 
     assert {:error, :item_properties_missing} = run(integration)
 

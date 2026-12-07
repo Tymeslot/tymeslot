@@ -5,16 +5,16 @@ defmodule TymeslotWeb.InvitationJourneyTest do
   follows it, chooses a password and lands signed in.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Phoenix.LiveViewTest
   import Tymeslot.AdminPageHelpers
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory, only: [insert: 1]
 
   alias Phoenix.Flash
@@ -232,11 +232,7 @@ defmodule TymeslotWeb.InvitationJourneyTest do
     assert page =~ "Set password and sign in"
   end
 
-  defp close_registration do
-    original = Application.get_env(:tymeslot, :registration_enabled, true)
-    Application.put_env(:tymeslot, :registration_enabled, false)
-    on_exit(fn -> Application.put_env(:tymeslot, :registration_enabled, original) end)
-  end
+  defp close_registration, do: with_scoped_config(:tymeslot, :registration_enabled, false)
 
   # Runs the queued invitation job through its handler, as the worker would,
   # and returns the link the email carried.

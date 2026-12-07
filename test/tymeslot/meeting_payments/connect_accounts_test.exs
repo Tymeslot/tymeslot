@@ -1,13 +1,10 @@
 defmodule Tymeslot.MeetingPayments.ConnectAccountsTest do
-  # `start_onboarding/1` reads the global meeting-payments flag and the Connect
-  # client ID, which these tests change.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :database
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.StripeConnectTestHelpers
@@ -39,7 +36,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsTest do
     end
 
     test "start is refused without a client ID" do
-      with_config(:tymeslot, stripe_connect_client_id: nil)
+      with_scoped_config(:tymeslot, stripe_connect_client_id: nil)
       user = insert(:user)
 
       assert {:error, :oauth_not_configured} = ConnectAccounts.start_onboarding(user)
@@ -47,7 +44,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsTest do
     end
 
     test "is refused with the feature-access reason when meeting payments are disabled" do
-      with_config(:tymeslot, meeting_payments_enabled: false)
+      with_scoped_config(:tymeslot, meeting_payments_enabled: false)
       user = insert(:user)
 
       assert {:error, :feature_disabled} = ConnectAccounts.start_onboarding(user)
@@ -179,7 +176,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsTest do
     test "a callback is refused by the feature gate before the state is spent" do
       user = insert(:user)
       state = started_state(user)
-      with_config(:tymeslot, meeting_payments_enabled: false)
+      with_scoped_config(:tymeslot, meeting_payments_enabled: false)
 
       assert {:error, :feature_disabled} =
                ConnectAccounts.complete_oauth_callback(user, "code", state)

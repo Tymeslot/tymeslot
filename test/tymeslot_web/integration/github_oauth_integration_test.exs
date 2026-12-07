@@ -4,16 +4,18 @@ defmodule TymeslotWeb.Integration.GitHubOAuthIntegrationTest do
   Tests CSRF protection, rate limiting, and authentication flows.
   """
 
-  use TymeslotWeb.OAuthIntegrationCase, async: false
+  use TymeslotWeb.OAuthIntegrationCase, async: true
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Phoenix.Flash
+  alias Tymeslot.AppEnv
   alias Tymeslot.Test.SuiteConfig
 
   @moduletag :oauth_integration
   @moduletag skip: SuiteConfig.unless_included(:oauth_integration)
   @moduletag :auth
   @moduletag :integrations
-  @moduletag sync: [:system_env, :app_env]
 
   # The `:oauth_initiation` rate limit allows this many initiations per IP
   # per 600s window; the next one is refused.
@@ -78,7 +80,7 @@ defmodule TymeslotWeb.Integration.GitHubOAuthIntegrationTest do
   describe "GitHub OAuth User Flow" do
     test "user can initiate GitHub authentication" do
       enable_social_auth(:github_enabled)
-      put_env("GITHUB_CLIENT_ID", "test-github-client-id")
+      with_scoped_system_env(%{"GITHUB_CLIENT_ID" => "test-github-client-id"})
 
       # Act: User clicks "Sign in with GitHub"
       conn = get(build_conn(), ~p"/auth/github")
@@ -127,22 +129,7 @@ defmodule TymeslotWeb.Integration.GitHubOAuthIntegrationTest do
   # provider on for the duration of the test that needs the request to reach the
   # rate limiter rather than the "not available" redirect.
   defp enable_social_auth(provider_key) do
-    original = Application.get_env(:tymeslot, :social_auth, [])
-    Application.put_env(:tymeslot, :social_auth, Keyword.put(original, provider_key, true))
-    on_exit(fn -> Application.put_env(:tymeslot, :social_auth, original) end)
-  end
-
-  # The OAuth client reads its credentials straight from the environment, so a
-  # test that asserts on the client_id has to own the value it expects.
-  defp put_env(name, value) do
-    original = System.get_env(name)
-    System.put_env(name, value)
-
-    on_exit(fn ->
-      case original do
-        nil -> System.delete_env(name)
-        original -> System.put_env(name, original)
-      end
-    end)
+    social_auth = AppEnv.get_env(:tymeslot, :social_auth, [])
+    with_scoped_config(:tymeslot, :social_auth, Keyword.put(social_auth, provider_key, true))
   end
 end

@@ -6,14 +6,12 @@ defmodule Tymeslot.ReleaseSettleStuckRefundTest do
   webhook settles.
   """
 
-  # async: false: admin alerts are captured through application env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :integration
   @moduletag :capture_log
-  @moduletag sync: :app_env
 
   import ExUnit.CaptureIO
   import Tymeslot.AdminAlertsCaptureHelpers
@@ -26,7 +24,7 @@ defmodule Tymeslot.ReleaseSettleStuckRefundTest do
   alias Tymeslot.Workers.SendBookingPaymentRefunded
   alias Tymeslot.Workers.SendRefundFailed
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   setup do
     payment = insert(:paid_booking_payment, amount_cents: 5_000)

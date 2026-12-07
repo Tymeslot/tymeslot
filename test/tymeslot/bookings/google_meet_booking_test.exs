@@ -14,16 +14,13 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingTest do
   Calendar client with only HTTP mocked.
   """
 
-  # Not async: the calendar module and the Google Calendar API module are
-  # swapped application-wide for the real ones.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :calendar
   @moduletag :video
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.Test.GoogleMeetBooking

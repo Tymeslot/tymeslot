@@ -12,7 +12,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
   id would.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Tymeslot.AvailabilityTestHelpers
@@ -23,7 +23,6 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
   @moduletag :workers
   @moduletag :calendar
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Ecto.Changeset
   alias Plug.Conn
@@ -54,7 +53,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
   @breaker_threshold CalendarCircuitBreaker.get_config(:exchange).failure_threshold
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     # Every EWS request runs through a per-host circuit breaker, so a test that
     # stubs a run of transport failures would otherwise leave the host's

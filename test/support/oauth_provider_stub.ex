@@ -18,8 +18,10 @@ defmodule Tymeslot.Test.OAuthProviderStub do
   import ExUnit.Callbacks, only: [on_exit: 1]
   import Phoenix.ConnTest
   import Plug.Conn
+  import Tymeslot.ConfigTestHelpers
 
   alias Req.Test, as: ReqTest
+  alias Tymeslot.AppEnv
 
   @endpoint TymeslotWeb.Endpoint
 
@@ -44,36 +46,47 @@ defmodule Tymeslot.Test.OAuthProviderStub do
   @credential_vars ~w(GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET)
 
   @doc """
-  ExUnit `setup` callback: switches GitHub, Google and SSO sign-in on, gives
-  each client credentials (SSO pointing at `sso.example.com`), and restores
-  the previous configuration afterwards. Global state, so `async: false`.
+  ExUnit `setup` callback: switches GitHub, Google and SSO sign-in on and
+  gives each client credentials (SSO pointing at `sso.example.com`), for the
+  calling test alone. A test changing `:social_auth` or `:oauth_provider`
+  afterwards uses `with_scoped_config/3` too: a node-wide change would stay
+  hidden behind this one.
   """
   @spec setup_providers(map()) :: :ok
   def setup_providers(_context) do
-    social_auth = Application.get_env(:tymeslot, :social_auth, [])
-    oauth_provider = Application.get_env(:tymeslot, :oauth_provider, [])
+    with_scoped_config(:tymeslot, provider_settings())
+    with_scoped_system_env(credentials())
+  end
 
-    Application.put_env(
-      :tymeslot,
-      :social_auth,
-      Keyword.merge(social_auth, github_enabled: true, google_enabled: true, oauth_enabled: true)
-    )
-
-    Application.put_env(:tymeslot, :oauth_provider, @sso_config)
+  @doc """
+  As `setup_providers/1`, for the whole node: a browser test's pages are
+  served by processes a scoped override does not reach. Requires
+  `async: false`.
+  """
+  @spec setup_providers_node_wide(map()) :: :ok
+  def setup_providers_node_wide(_context) do
+    setup_config(:tymeslot, provider_settings())
 
     originals = Map.new(@credential_vars, &{&1, System.get_env(&1)})
-    Enum.each(@credential_vars, &System.put_env(&1, "test-" <> String.downcase(&1)))
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :social_auth, social_auth)
-      Application.put_env(:tymeslot, :oauth_provider, oauth_provider)
-
-      Enum.each(originals, fn
-        {name, nil} -> System.delete_env(name)
-        {name, value} -> System.put_env(name, value)
-      end)
-    end)
+    System.put_env(credentials())
+    on_exit(fn -> System.put_env(originals) end)
   end
+
+  defp provider_settings do
+    social_auth = AppEnv.get_env(:tymeslot, :social_auth, [])
+
+    [
+      social_auth:
+        Keyword.merge(social_auth,
+          github_enabled: true,
+          google_enabled: true,
+          oauth_enabled: true
+        ),
+      oauth_provider: @sso_config
+    ]
+  end
+
+  defp credentials, do: Map.new(@credential_vars, &{&1, "test-" <> String.downcase(&1)})
 
   @doc """
   Answers the SSO provider's token and userinfo endpoints.

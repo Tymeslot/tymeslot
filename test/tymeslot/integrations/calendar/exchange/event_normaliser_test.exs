@@ -1,16 +1,12 @@
 defmodule Tymeslot.Integrations.Calendar.Exchange.EventNormaliserTest do
-  # async: false — capturing admin alerts swaps the global
-  # `:admin_alerts_impl`, which application env makes visible to every other
-  # process.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
   import Tymeslot.AdminAlertsCaptureHelpers
 
   @moduletag :integrations
-  @moduletag sync: :app_env
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
@@ -520,7 +516,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventNormaliserTest do
       # An item the organiser deleted between the enumeration and the fetch is
       # answered with its own failure, and failing the window over that would
       # empty the grid every time someone deletes a meeting mid-sync.
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       {:ok, doc} =
         Soap.parse(

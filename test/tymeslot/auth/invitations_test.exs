@@ -1,10 +1,11 @@
 defmodule Tymeslot.Auth.InvitationsTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
-  @moduletag sync: :app_env
+
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Tymeslot.Auth
   alias Tymeslot.Auth.AccountDeletion
@@ -19,7 +20,7 @@ defmodule Tymeslot.Auth.InvitationsTest do
   @password "Sup3r-secret!"
 
   setup do
-    Application.put_env(:tymeslot, :enable_admin_ui, true)
+    with_scoped_config(:tymeslot, :enable_admin_ui, true)
     {:ok, admin: insert(:user, is_admin: true)}
   end
 
@@ -273,13 +274,9 @@ defmodule Tymeslot.Auth.InvitationsTest do
   end
 
   defp with_password_auth_off(fun) do
-    original = Application.get_env(:tymeslot, :password_auth_enabled)
-    Application.put_env(:tymeslot, :password_auth_enabled, false)
-
-    try do
-      fun.()
-    after
-      Application.put_env(:tymeslot, :password_auth_enabled, original)
-    end
+    with_scoped_config(:tymeslot, :password_auth_enabled, false)
+    fun.()
+  after
+    with_scoped_config(:tymeslot, :password_auth_enabled, true)
   end
 end

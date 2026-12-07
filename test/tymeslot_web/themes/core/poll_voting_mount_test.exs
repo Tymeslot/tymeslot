@@ -3,17 +3,17 @@ defmodule TymeslotWeb.Themes.Core.PollVotingMountTest do
   LiveView tests for the public poll voting page mounted through the theme
   dispatcher at `/:username/poll/:token`.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :utils
   @moduletag :polls
-  @moduletag sync: [:system_env, :app_env]
 
   import Ecto.Query
   import Mox, only: [verify_on_exit!: 1]
   import Phoenix.LiveViewTest
-  import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.Test.RecaptchaKeys, only: [put_recaptcha_keys: 0]
 
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Polls
@@ -593,20 +593,14 @@ defmodule TymeslotWeb.Themes.Core.PollVotingMountTest do
   end
 
   defp enable_booking_recaptcha do
-    setup_config(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
-    setup_config(:tymeslot, :recaptcha, booking_action: "booking_form", expected_hostnames: [])
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
 
-    for {name, value} <- [
-          {"RECAPTCHA_SITE_KEY", "test_site_key"},
-          {"RECAPTCHA_SECRET_KEY", "test_secret_key"}
-        ] do
-      original = System.get_env(name)
-      System.put_env(name, value)
+    with_scoped_config(:tymeslot, :recaptcha,
+      booking_action: "booking_form",
+      expected_hostnames: []
+    )
 
-      on_exit(fn ->
-        if original, do: System.put_env(name, original), else: System.delete_env(name)
-      end)
-    end
+    put_recaptcha_keys()
   end
 
   describe "closed polls" do

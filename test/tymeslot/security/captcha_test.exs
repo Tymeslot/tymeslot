@@ -12,7 +12,7 @@ defmodule Tymeslot.Security.CaptchaTest do
 
   @moduletag :security
   @moduletag :unit
-  @moduletag sync: [:app_env, :system_env, :logger]
+  @moduletag sync: [:app_env, :logger]
 
   setup :set_mox_from_context
   setup :verify_on_exit!
@@ -20,7 +20,6 @@ defmodule Tymeslot.Security.CaptchaTest do
   setup do
     old_captcha = Application.get_env(:tymeslot, :captcha, [])
     old_client = Application.get_env(:tymeslot, :http_client_module)
-    preserve_recaptcha_keys()
 
     on_exit(fn ->
       Application.put_env(:tymeslot, :captcha, old_captcha)

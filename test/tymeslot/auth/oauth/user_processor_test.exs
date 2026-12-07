@@ -4,14 +4,15 @@ defmodule Tymeslot.Auth.OAuth.UserProcessorTest do
   which emails are trusted. Only the provider's HTTP endpoints are stubbed.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :auth
-  @moduletag sync: :app_env
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Test.OAuthProviderStub
 
   alias Plug.Conn
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.OAuth.UserProcessor
 
   setup :setup_providers
@@ -80,9 +81,9 @@ defmodule Tymeslot.Auth.OAuth.UserProcessorTest do
           {:ignore, false, true}
         ] do
       test "policy #{policy}: email_verified #{inspect(claim)} is #{if trusted, do: "trusted", else: "not trusted"}" do
-        config = Application.get_env(:tymeslot, :oauth_provider)
+        config = AppEnv.get_env(:tymeslot, :oauth_provider)
 
-        Application.put_env(
+        with_scoped_config(
           :tymeslot,
           :oauth_provider,
           Keyword.put(config, :email_verified_claim, unquote(policy))
@@ -143,9 +144,9 @@ defmodule Tymeslot.Auth.OAuth.UserProcessorTest do
     end
 
     test "falls back to id, then user_id, when enabled" do
-      config = Application.get_env(:tymeslot, :oauth_provider)
+      config = AppEnv.get_env(:tymeslot, :oauth_provider)
 
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :oauth_provider,
         Keyword.put(config, :allow_id_fallback, true)

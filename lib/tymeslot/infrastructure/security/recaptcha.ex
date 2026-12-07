@@ -148,7 +148,7 @@ defmodule Tymeslot.Infrastructure.Security.Recaptcha do
   end
 
   defp secret_key do
-    System.get_env("RECAPTCHA_SECRET_KEY")
+    AppEnv.get_system_env("RECAPTCHA_SECRET_KEY")
   end
 
   defp log_scored_verification(result, score, min_score, action) do

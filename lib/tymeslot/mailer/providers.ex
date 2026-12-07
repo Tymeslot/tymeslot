@@ -48,6 +48,7 @@ defmodule Tymeslot.Mailer.Providers do
   a configuration mistake, not an unconfigured provider.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Mailer.SMTPConfig
 
   @typedoc "Value of the `EMAIL_ADAPTER` environment variable."
@@ -404,7 +405,7 @@ defmodule Tymeslot.Mailer.Providers do
   # Absent means "not configured" and is recoverable; set-but-blank is a
   # mistake worth stopping for, in every environment.
   defp env_present(var) do
-    case System.get_env(var) do
+    case AppEnv.get_system_env(var) do
       nil ->
         {:error, "#{var} is not set"}
 
@@ -418,7 +419,7 @@ defmodule Tymeslot.Mailer.Providers do
   end
 
   defp env_optional(var) do
-    var |> System.get_env() |> blank_to_nil()
+    var |> AppEnv.get_system_env() |> blank_to_nil()
   end
 
   defp env_tls_verify!(var) do
@@ -456,7 +457,7 @@ defmodule Tymeslot.Mailer.Providers do
   end
 
   defp env_port!(var, default) do
-    case System.get_env(var) do
+    case AppEnv.get_system_env(var) do
       nil ->
         default
 

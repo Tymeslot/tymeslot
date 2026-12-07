@@ -1,13 +1,11 @@
 defmodule Tymeslot.MeetingPayments.RefundOutboxConcurrencyTest do
-  # async: false so the Ecto sandbox runs in shared mode (all processes share
-  # the test's connection); the Tasks reach the Stripe stub through their
-  # `$callers`.
-  use Tymeslot.DataCase, async: false
+  # The Tasks reach the test's database connection, its Stripe stub and its
+  # alert capture through their `$callers`.
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.AdminAlertsCaptureHelpers
@@ -21,7 +19,7 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxConcurrencyTest do
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   setup do
     %{payment: insert(:paid_booking_payment, stripe_account_id: "acct_CONCURRENT")}
@@ -130,7 +128,7 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxConcurrencyTest do
 
       for {answer, n} <- [
             {StripeFixtures.error_body("charge_already_refunded"), 1},
-            {&StripeStubResponses.refund(&1, "re_SECOND"), 2}
+            {&StripeStubResponses.refund(&1, "re_RACE_SECOND"), 2}
           ] do
         StripeStub.expect(:create_refund, fn request ->
           send(test_pid, {:creating, n, self()})

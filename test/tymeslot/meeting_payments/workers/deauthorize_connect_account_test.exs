@@ -1,11 +1,11 @@
 defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccountTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
-  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.StripeConnectTestHelpers, only: [expect_deauthorize: 2]
 
   alias Ecto.Changeset
@@ -13,7 +13,7 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccountTest do
   alias Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount
   alias Tymeslot.Repo
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   test "revokes an account with no live row" do
     insert(:connect_account,
@@ -94,11 +94,7 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccountTest do
   end
 
   describe "without STRIPE_CONNECT_CLIENT_ID" do
-    setup do
-      previous = Application.get_env(:tymeslot, :stripe_connect_client_id)
-      Application.delete_env(:tymeslot, :stripe_connect_client_id)
-      on_exit(fn -> Application.put_env(:tymeslot, :stripe_connect_client_id, previous) end)
-    end
+    setup do: without_scoped_config(:tymeslot, :stripe_connect_client_id)
 
     # No OAuth stub: a request fails the job, so nothing is sent to Stripe
     # with an empty client ID.

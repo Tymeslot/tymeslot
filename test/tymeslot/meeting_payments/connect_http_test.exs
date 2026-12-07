@@ -4,14 +4,12 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
   observed at the HTTP level: each case runs the real Core function and reads
   the request `Tymeslot.StripeStub` recorded.
   """
-  # The feature gate and the meeting-payments flag are global config.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :database
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Ecto.Query
   import Tymeslot.StripeConnectTestHelpers
@@ -42,7 +40,7 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_HOST",
+        stripe_account_id: "acct_HTTP_HOST",
         default_currency: "eur",
         charges_enabled: true
       )
@@ -79,7 +77,7 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
       assert [%{method: :post, path: "/v1/checkout/sessions", headers: headers, form: form}] =
                StripeStub.requests(:create_checkout_session)
 
-      assert headers["stripe-account"] == "acct_HOST"
+      assert headers["stripe-account"] == "acct_HTTP_HOST"
       assert headers["idempotency-key"] == "tymeslot:checkout:#{meeting.id}"
 
       assert [%{"price_data" => %{"product_data" => %{"name" => name}}}] = form["line_items"]
@@ -96,18 +94,24 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
         host_user_id: user.id,
         meeting: meeting,
         stripe_account_id: "acct_DISCONNECT",
-        stripe_checkout_session_id: "cs_OPEN",
+        stripe_checkout_session_id: "cs_HTTP_OPEN",
         status: :pending
       )
 
       StripeStub.expect(
         :expire_checkout_session,
-        StripeFixtures.object("checkout_session_expired", %{"id" => "cs_OPEN"})
+        StripeFixtures.object("checkout_session_expired", %{"id" => "cs_HTTP_OPEN"})
       )
 
       assert {:ok, %{cancelled_count: 1}} = ConnectAccountRetirement.disconnect(user)
 
-      assert [%{method: :post, path: "/v1/checkout/sessions/cs_OPEN/expire", headers: headers}] =
+      assert [
+               %{
+                 method: :post,
+                 path: "/v1/checkout/sessions/cs_HTTP_OPEN/expire",
+                 headers: headers
+               }
+             ] =
                StripeStub.requests(:expire_checkout_session)
 
       assert headers["stripe-account"] == "acct_DISCONNECT"

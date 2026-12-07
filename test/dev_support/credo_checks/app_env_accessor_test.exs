@@ -56,6 +56,50 @@ defmodule CredoChecks.AppEnvAccessorTest do
     end
   end
 
+  describe "OS environment variables" do
+    for read <- [
+          ~s|System.get_env("KEY")|,
+          ~s|System.get_env("KEY", "default")|,
+          ~s|System.fetch_env("KEY")|,
+          ~s|System.fetch_env!("KEY")|,
+          ~s|"KEY" \|> System.get_env()|
+        ] do
+      test "flags #{read} once in lib/" do
+        """
+        defmodule Tymeslot.Thing do
+          def value, do: #{unquote(read)}
+        end
+        """
+        |> to_source_file("lib/tymeslot/thing.ex")
+        |> run_check(AppEnvAccessor)
+        |> assert_issue(fn issue -> assert issue.trigger =~ "System." end)
+      end
+    end
+
+    test "accepts AppEnv.get_system_env/1 and the whole environment as a map" do
+      """
+      defmodule Tymeslot.Thing do
+        def value, do: Tymeslot.AppEnv.get_system_env("KEY")
+        def all, do: System.get_env()
+      end
+      """
+      |> to_source_file("lib/tymeslot/thing.ex")
+      |> run_check(AppEnvAccessor)
+      |> refute_issues()
+    end
+
+    test "skips the .env loader, which writes the variables it reads" do
+      """
+      defmodule Tymeslot.Infrastructure.DotenvLoader do
+        def value, do: System.get_env("KEY")
+      end
+      """
+      |> to_source_file("lib/tymeslot/infrastructure/dotenv_loader.ex")
+      |> run_check(AppEnvAccessor)
+      |> refute_issues()
+    end
+  end
+
   describe "accepted cases" do
     test "accepts reads of another application's env, direct or piped" do
       """

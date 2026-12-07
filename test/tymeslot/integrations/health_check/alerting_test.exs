@@ -1,12 +1,10 @@
 defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
-  # Not async: `capture_admin_alerts` and the threshold overrides swap global config.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations
   @moduletag :calendar
   @moduletag :workers
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AdminAlertsCaptureHelpers
@@ -36,10 +34,10 @@ defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
   alias Tymeslot.Workers.IntegrationHealthAlertWorker
 
   setup :verify_on_exit!
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   setup do
-    setup_config(:tymeslot, :integration_health_alerting,
+    with_scoped_config(:tymeslot, :integration_health_alerting,
       window_hours: 1,
       refusals_per_user: 5,
       affected_users_threshold: 1,
@@ -514,7 +512,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
   describe "recover_after configuration" do
     test "is refused below one window, rather than reading every quiet hour as a recovery" do
       for windows <- [0, -1, nil] do
-        with_config(:tymeslot, :integration_health_alerting, recover_after: windows)
+        with_scoped_config(:tymeslot, :integration_health_alerting, recover_after: windows)
 
         assert_raise ArgumentError, ~r/recover_after/, fn -> Alerting.validate_config!() end
       end
@@ -523,7 +521,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
     # The check runs at boot: a bad value stops the application starting,
     # instead of raising inside every hourly alert run.
     test "a value below one window stops the application starting" do
-      with_config(:tymeslot, :integration_health_alerting, recover_after: 0)
+      with_scoped_config(:tymeslot, :integration_health_alerting, recover_after: 0)
 
       assert_raise ArgumentError, ~r/recover_after/, fn ->
         TymeslotApplication.start(:normal, [])
@@ -531,7 +529,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
     end
 
     test "accepts a single quiet window", %{hour: hour} do
-      with_config(:tymeslot, :integration_health_alerting,
+      with_scoped_config(:tymeslot, :integration_health_alerting,
         window_hours: 1,
         reauth_flags_threshold: 3,
         recover_after: 1
@@ -544,7 +542,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
 
   describe "IntegrationHealthAlertWorker" do
     test "a signal whose check raises does not stop the others", %{user: user, hour: hour} do
-      setup_config(:tymeslot, :integration_health_alerting,
+      with_scoped_config(:tymeslot, :integration_health_alerting,
         refusals_per_user: :not_a_number,
         reauth_flags_threshold: 3
       )
@@ -589,7 +587,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
     end
 
     test "a run pausing fewer than the threshold raises nothing", %{user: user} do
-      setup_config(:tymeslot, :integration_health_alerting, auto_pause_threshold: 2)
+      with_scoped_config(:tymeslot, :integration_health_alerting, auto_pause_threshold: 2)
       calendar = insert(:calendar_integration, user: user)
 
       insert_unhealthy_health_row(user, :calendar, calendar.id,

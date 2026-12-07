@@ -1,13 +1,11 @@
 defmodule Tymeslot.Media.TranscoderTest do
-  # available?/0 answers from the OS PATH, which is process-global, so the two
-  # tests that narrow it cannot run alongside anything else.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :workers
-  @moduletag sync: [:system_env, :file_system]
 
   alias Tymeslot.Media.Transcoder
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_system_env: 1]
   import Tymeslot.TestHelpers.Eventually
 
   describe "available?/0" do
@@ -95,8 +93,6 @@ defmodule Tymeslot.Media.TranscoderTest do
       output = Path.join(tmp_dir, "going-away-desktop.mp4")
       File.write!(source, "not really a video")
 
-      # `with_path/2` narrows PATH to tmp_dir for the duration, so the stub has
-      # to reach `rm` by absolute path rather than through a lookup.
       stub = Path.join(tmp_dir, "ffmpeg")
       File.write!(stub, "#!/bin/sh\n/bin/rm -f '#{source}'\nexit 254\n")
       File.chmod!(stub, 0o755)
@@ -237,19 +233,9 @@ defmodule Tymeslot.Media.TranscoderTest do
     status == 0
   end
 
-  # Runs `fun` with the PATH narrowed to `dir`, restoring the caller's PATH
-  # afterwards so a failure cannot leave the suite unable to find anything.
+  # Runs `fun` looking executables up in `dir` alone.
   defp with_path(dir, fun) do
-    original = System.get_env("PATH")
-    System.put_env("PATH", dir)
-
-    try do
-      fun.()
-    after
-      restore_path(original)
-    end
+    with_scoped_system_env(%{"PATH" => dir})
+    fun.()
   end
-
-  defp restore_path(nil), do: System.delete_env("PATH")
-  defp restore_path(original), do: System.put_env("PATH", original)
 end

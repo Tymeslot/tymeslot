@@ -1,27 +1,22 @@
 defmodule TymeslotWeb.Themes.Shared.SecurityFieldsTest do
-  # The provider is read from global config and the reCAPTCHA keys from the
-  # process environment.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
   @moduletag :components
-  @moduletag sync: [:app_env, :system_env]
 
   import Phoenix.Component
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Test.RecaptchaKeys
 
   alias TymeslotWeb.Themes.Shared.SecurityFields
 
   setup do
-    old_captcha = Application.get_env(:tymeslot, :captcha, [])
-    on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_captcha) end)
     put_recaptcha_keys()
-    :ok
   end
 
   defp use_provider(provider) do
-    Application.put_env(:tymeslot, :captcha,
+    with_scoped_config(:tymeslot, :captcha,
       provider: provider,
       booking_enabled: true,
       signup_enabled: false

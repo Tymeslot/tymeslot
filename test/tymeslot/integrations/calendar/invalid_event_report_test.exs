@@ -1,17 +1,13 @@
 defmodule Tymeslot.Integrations.Calendar.InvalidEventReportTest do
-  # `capture_admin_alerts` points the global alert implementation at this
-  # process, and the absence assertions below would trip over another
-  # module's alert, so this cannot run async.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
   import Tymeslot.AdminAlertsCaptureHelpers
 
   @moduletag :calendar
   @moduletag :unit
-  @moduletag sync: :app_env
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Integrations.Calendar.Google.EventNormaliser, as: GoogleNormaliser

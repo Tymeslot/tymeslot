@@ -8,8 +8,6 @@ defmodule Tymeslot.Migrations.KeepKeylessRecaptchaTogglesUnprotectedTest do
 
   use Tymeslot.DataCase, async: false
 
-  import Tymeslot.Test.RecaptchaKeys
-
   @moduletag :database
   @moduletag :security
   @moduletag :migrations
@@ -20,14 +18,20 @@ defmodule Tymeslot.Migrations.KeepKeylessRecaptchaTogglesUnprotectedTest do
 
   @version 20_261_114_064_234
 
+  # The migration reads the real environment, which a scoped override does
+  # not reach.
+  @key_vars ~w(RECAPTCHA_SITE_KEY RECAPTCHA_SECRET_KEY)
+
   setup do
     old_captcha = Application.get_env(:tymeslot, :captcha, [])
     on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_captcha) end)
 
     # config/test.exs names a provider; an upgraded instance names none.
     Application.put_env(:tymeslot, :captcha, Keyword.delete(old_captcha, :provider))
-    delete_recaptcha_keys()
-    :ok
+
+    old_keys = Map.new(@key_vars, &{&1, System.get_env(&1)})
+    on_exit(fn -> System.put_env(old_keys) end)
+    set_recaptcha_keys(nil)
   end
 
   test "a toggle on without reCAPTCHA keys stores provider none" do
@@ -47,7 +51,7 @@ defmodule Tymeslot.Migrations.KeepKeylessRecaptchaTogglesUnprotectedTest do
   end
 
   test "with both reCAPTCHA keys set the provider stays unset, so reCAPTCHA keeps running" do
-    put_recaptcha_keys()
+    set_recaptcha_keys("test_key")
     store(booking: true, signup: true, provider: nil)
 
     MigrationRunner.replay!(@version)
@@ -79,6 +83,8 @@ defmodule Tymeslot.Migrations.KeepKeylessRecaptchaTogglesUnprotectedTest do
 
     assert stored_provider() == "altcha"
   end
+
+  defp set_recaptcha_keys(value), do: System.put_env(Map.new(@key_vars, &{&1, value}))
 
   defp store(booking: booking, signup: signup, provider: provider) do
     Repo.query!(
