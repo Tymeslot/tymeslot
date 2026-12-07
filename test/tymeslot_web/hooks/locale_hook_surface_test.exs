@@ -4,14 +4,11 @@ defmodule TymeslotWeb.Hooks.LocaleHookSurfaceTest do
   on the admin surface, each with its own acceptance and fallback.
   """
 
-  # Not async: puts a booking-only locale and the surface defaults into the
-  # app env.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :i18n
   @moduletag :hooks
-  @moduletag sync: :app_env
 
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.LocaleTestHelpers
 
   alias TymeslotWeb.Hooks.LocaleHook
@@ -23,8 +20,8 @@ defmodule TymeslotWeb.Hooks.LocaleHookSurfaceTest do
   setup :with_booking_only_dutch
 
   setup do
-    with_config(:tymeslot, :admin_default_locale, "de")
-    with_config(:tymeslot, :booking_default_locale, "fr")
+    with_scoped_config(:tymeslot, :admin_default_locale, "de")
+    with_scoped_config(:tymeslot, :booking_default_locale, "fr")
   end
 
   test "the auth pages refuse a booking-only locale" do

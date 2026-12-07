@@ -5,12 +5,10 @@ defmodule TymeslotWeb.Plugs.LocalePlugBookingOnlyTest do
   the dashboard.
   """
 
-  # Not async: puts a booking-only locale into the app env.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :i18n
   @moduletag :plugs
-  @moduletag sync: :app_env
 
   import Tymeslot.LocaleTestHelpers
 

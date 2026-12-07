@@ -1,14 +1,16 @@
 defmodule Tymeslot.LocaleTestHelpers do
   @moduledoc """
-  Puts a booking-only locale into the locale config for one test, restoring
-  the config on exit.
+  Puts a booking-only locale into the locale config for one test.
 
   Dutch stands in as the booking-only locale: the supported list is kept as
-  configured and `booking_only:` becomes `[dutch()]`. It mutates application
-  env, so a module using it must be `async: false`.
+  configured and `booking_only:` becomes `[dutch()]`. The override is scoped to
+  the test (`Tymeslot.ConfigTestHelpers.with_scoped_config/3`), so a module
+  using it may be `async: true`.
   """
 
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
+
+  alias Tymeslot.AppEnv
 
   @dutch %{code: "nl", name: "Nederlands", country_code: :nld}
 
@@ -21,7 +23,7 @@ defmodule Tymeslot.LocaleTestHelpers do
   """
   @spec with_booking_only_dutch(map()) :: :ok
   def with_booking_only_dutch(_context) do
-    config = Application.get_env(:tymeslot, :locales, [])
-    with_config(:tymeslot, :locales, Keyword.put(config, :booking_only, [@dutch]))
+    config = AppEnv.get_env(:tymeslot, :locales, [])
+    with_scoped_config(:tymeslot, :locales, Keyword.put(config, :booking_only, [@dutch]))
   end
 end
