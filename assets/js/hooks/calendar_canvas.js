@@ -7,8 +7,8 @@
  * grid from it with the pure modules in ../calendar/.
  *
  * Data flow:
- *  - on mount and reconnect it pulls a payload with `calendar:ready`, so a
- *    lazily loaded hook never misses data pushed before it existed;
+ *  - on mount and reconnect it pulls a payload with `calendar:ready`, so it
+ *    never misses data pushed before it existed;
  *  - it says whether it is on a phone with calendar:ready and reports a change with calendar:viewport (see calendar_canvas/viewport.js);
  *  - the server pushes `calendar:events` whenever what the grid shows changes,
  *    and `calendar:settings` when density or the night fold changes;
