@@ -145,9 +145,20 @@ defmodule Tymeslot.Availability.Offer do
   @spec slots_for_range(request(), Date.t(), Date.t(), String.t() | integer() | nil) ::
           {:ok, %{String.t() => [term()]}} | {:error, any()}
   def slots_for_range(request, %Date{} = start_date, %Date{} = end_date, duration) do
-    with {:ok, %{slots: slots}} <-
-           slots_and_busy_for_range(request, start_date, end_date, duration) do
-      {:ok, slots}
+    if FixedDates.sessions?(request[:meeting_type]) do
+      with :ok <- Range.check_range(start_date, end_date) do
+        {:ok,
+         SessionSlots.range_slots(
+           request.meeting_type,
+           start_date,
+           end_date,
+           request.user_timezone
+         )}
+      end
+    else
+      with {:ok, %{slots: slots}} <-
+             slots_and_busy_for_range(request, start_date, end_date, duration),
+           do: {:ok, slots}
     end
   end
 
@@ -164,8 +175,10 @@ defmodule Tymeslot.Availability.Offer do
   open on each date of the range: what `BusinessHours.owner_windows/4` resolves
   (overrides, extra windows and overnight hours included) with time off taken
   out, so a date wholly away has none and a part-day period can leave a window
-  in two pieces. A demo page has no starts, busy periods or windows. Fails
-  exactly as `slots_for_range/4` does.
+  in two pieces. A demo page has no starts, busy periods or windows. The
+  slots are the schedule's whatever the meeting type: a fixed-date type's
+  planned sessions are only in `slots_for_range/4`. Fails exactly as
+  `slots_for_range/4` does.
   """
   @spec slots_and_busy_for_range(
           request(),
