@@ -1,7 +1,8 @@
 /**
  * The dashboard's copy buttons (`CopyOnClick`): a click copies the text and
  * answers with a toast, in the page's language and with the look its outcome
- * calls for, including on plain HTTP, where the browser has no clipboard.
+ * calls for, including on plain HTTP, where the browser has no
+ * `navigator.clipboard` and the text is copied with `execCommand`.
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -10,15 +11,29 @@ import { installCopyToast } from '../copy_toast';
 
 const GERMAN_FAILURE = 'Kopieren nicht möglich';
 
-const clickCopy = async () => {
+// jsdom has no `execCommand`. A browser's copies the selection of the focused
+// field, so this one does too.
+const stubExecCommand = (allowed) => {
+  const copied = [];
+  document.execCommand = vi.fn(() => {
+    const field = document.activeElement;
+    if (!allowed || field.tagName !== 'TEXTAREA') return false;
+    copied.push(field.value.slice(field.selectionStart, field.selectionEnd));
+    return true;
+  });
+  return copied;
+};
+
+const clickCopy = async (host = document.body) => {
   const el = document.createElement('button');
   el.dataset.copyText = 'https://example.com/alice';
   // The look must come from the outcome, not from a word like "fail" in it.
   el.dataset.copyFeedback = 'Link zu "Fail-safe" kopiert';
-  document.body.appendChild(el);
+  host.appendChild(el);
   CopyOnClick.mounted.call({ el });
   el.click();
   await vi.advanceTimersByTimeAsync(0);
+  return el;
 };
 
 const toast = () => {
@@ -31,14 +46,13 @@ describe('CopyOnClick', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.spyOn(console, 'error').mockImplementation(() => {});
     document.body.innerHTML = `<div id="app-flash-group" data-copy-failure="${GERMAN_FAILURE}"></div>`;
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
-    vi.restoreAllMocks();
+    delete document.execCommand;
   });
 
   test('a copy writes the text and confirms it in the button\'s words', async () => {
@@ -51,19 +65,46 @@ describe('CopyOnClick', () => {
     expect(toast()).toEqual({ text: 'Link zu "Fail-safe" kopiert', red: false });
   });
 
-  test('a page without a clipboard says so in its own language, as an error', async () => {
-    vi.stubGlobal('navigator', {});
+  describe.each([
+    ['a page without a clipboard', () => ({})],
+    ['a refused write', () => ({ clipboard: { writeText: vi.fn().mockRejectedValue(new Error('no')) } })]
+  ])('%s', (_case, navigatorStub) => {
+    beforeEach(() => vi.stubGlobal('navigator', navigatorStub()));
 
-    await clickCopy();
+    test('still copies the text, and leaves the focus on the button', async () => {
+      const copied = stubExecCommand(true);
 
-    expect(toast()).toEqual({ text: GERMAN_FAILURE, red: true });
+      const button = await clickCopy();
+
+      expect(copied).toEqual(['https://example.com/alice']);
+      expect(toast()).toEqual({ text: 'Link zu "Fail-safe" kopiert', red: false });
+      expect(document.activeElement).toBe(button);
+      expect(document.querySelector('textarea')).toBeNull();
+    });
+
+    test('says so in the page\'s language, as an error, when that fails too', async () => {
+      stubExecCommand(false);
+
+      const button = await clickCopy();
+
+      expect(toast()).toEqual({ text: GERMAN_FAILURE, red: true });
+      expect(document.activeElement).toBe(button);
+      expect(document.querySelector('textarea')).toBeNull();
+    });
   });
 
-  test('a refused copy says so in the page\'s language, as an error', async () => {
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('no')) } });
+  test('a button in a dialog copies from inside it, where the focus may go', async () => {
+    vi.stubGlobal('navigator', {});
+    stubExecCommand(true);
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    document.body.appendChild(dialog);
+    const focused = [];
+    dialog.addEventListener('focusin', (e) => focused.push(e.target.tagName));
 
-    await clickCopy();
+    const button = await clickCopy(dialog);
 
-    expect(toast()).toEqual({ text: GERMAN_FAILURE, red: true });
+    expect(focused).toEqual(['TEXTAREA', 'BUTTON']);
+    expect(document.activeElement).toBe(button);
   });
 });

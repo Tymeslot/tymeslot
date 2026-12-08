@@ -1,6 +1,7 @@
 // Utility hooks for LiveView
 // Handles general utility functions like flash messages, scrolling, and focus
 
+import { copyText } from "./copy_text";
 import { announceCopied, announceCopyFailed } from "./copy_toast";
 
 // How long a toast stays in view before it dismisses itself.
@@ -426,19 +427,13 @@ export const CopyOnClick = {
       const text = this.el.dataset.copyText;
       if (!text) return;
 
-      // An insecure context (plain HTTP) has no navigator.clipboard.
-      if (!navigator.clipboard) {
-        announceCopyFailed();
-        return;
-      }
-
-      navigator.clipboard.writeText(text).then(
-        () => announceCopied(this.el.dataset.copyFeedback),
-        (err) => {
-          console.error("Failed to copy:", err);
+      copyText(text, this.el).then((copied) => {
+        if (copied) {
+          announceCopied(this.el.dataset.copyFeedback);
+        } else {
           announceCopyFailed();
         }
-      );
+      });
     });
   }
 };

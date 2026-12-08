@@ -8,13 +8,13 @@
 //   data-clipboard-copied="…"    optional: the label shown on the element for a
 //                                moment after a successful copy
 //   data-clipboard-success="…"   optional: the toast on success
-//   data-clipboard-failure="…"   optional: the toast when the copy fails or
-//                                the clipboard is unavailable (an insecure
-//                                context has no navigator.clipboard)
+//   data-clipboard-failure="…"   optional: the toast when the text could not be
+//                                copied
 //
 // Feedback goes through the toast that every other copy action uses
 // (copy_toast.js), which also words an outcome the element gives no text for.
 
+import { copyText } from "./copy_text"
 import { announceCopied, announceCopyFailed } from "./copy_toast"
 
 const LABEL_MS = 2000
@@ -44,20 +44,13 @@ export function installClipboardCopy() {
     const text = trigger.getAttribute("data-clipboard-text");
     if (!text) return;
 
-    const failure = () =>
-      announceCopyFailed(trigger.getAttribute("data-clipboard-failure"))
-
-    if (!navigator.clipboard) {
-      failure()
-      return
-    }
-
-    navigator.clipboard.writeText(text).then(
-      () => {
+    copyText(text, trigger).then((copied) => {
+      if (copied) {
         showCopied(trigger)
         announceCopied(trigger.getAttribute("data-clipboard-success"))
-      },
-      failure
-    )
+      } else {
+        announceCopyFailed(trigger.getAttribute("data-clipboard-failure"))
+      }
+    })
   });
 }
