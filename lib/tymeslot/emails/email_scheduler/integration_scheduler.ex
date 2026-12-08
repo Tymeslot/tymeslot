@@ -129,15 +129,14 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   @doc """
   Schedules an integration paused notification email.
 
-  Sent once when the auto-pause worker deactivates an integration after the
-  configured unhealthy cutoff period. The 90-day uniqueness window is
-  belt-and-suspenders against an integration that the user reactivates and
+  Sent once when the auto-pause worker deactivates an integration. The
+  90-day uniqueness window is belt-and-suspenders against an integration that the user reactivates and
   re-pauses within the same window — that's an extreme edge and one extra
   notification is preferable to silence.
 
-  `cutoff_days` is the actual configured value (`:auto_pause_cutoff_days`)
-  and is stored in the job args so the email template can render the correct
-  threshold rather than a hard-coded number.
+  `days_unhealthy` is how many whole days the integration had been failing
+  when it was paused, at least 1, for the email to state. It is stored as the
+  job's `"cutoff_days"` argument, the name queued jobs carry.
   """
   @spec schedule_integration_paused_notification(
           entity_with_id(),
@@ -145,13 +144,13 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
           atom() | String.t(),
           pos_integer()
         ) :: :ok | {:error, term()}
-  def schedule_integration_paused_notification(user, integration, type, cutoff_days) do
+  def schedule_integration_paused_notification(user, integration, type, days_unhealthy) do
     %{
       "action" => "send_integration_paused_notification",
       "user_id" => user.id,
       "integration_id" => integration.id,
       "integration_type" => to_string(type),
-      "cutoff_days" => cutoff_days
+      "cutoff_days" => days_unhealthy
     }
     |> EmailWorker.new(
       queue: :emails,

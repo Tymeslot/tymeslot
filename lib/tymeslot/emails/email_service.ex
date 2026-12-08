@@ -277,7 +277,7 @@ defmodule Tymeslot.Emails.EmailService do
     to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
-  defdelegate send_integration_paused_notification(user, integration, type, cutoff_days),
+  defdelegate send_integration_paused_notification(user, integration, type, days_unhealthy),
     to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
