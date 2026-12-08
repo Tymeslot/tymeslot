@@ -121,6 +121,17 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
       assert ExchangeMailbox.items(ctx.mailbox)[ctx.id]["Body"] == ""
     end
 
+    test "a change of notes that fails leaves the item as it was", ctx do
+      ExchangeMailbox.change(ctx.mailbox, ctx.id, %{"Body" => ""})
+      {:ok, updated} = Changes.update_event(ctx.user.id, ctx.event, %{description: "Mine"})
+      ExchangeMailbox.refuse(ctx.mailbox, "GetItem", "ErrorServerBusy")
+
+      assert {:error, %{retry: :not_queued}} =
+               Changes.update_event(ctx.user.id, updated, %{description: "Ours"})
+
+      assert ExchangeMailbox.items(ctx.mailbox)[ctx.id]["Body"] == "Mine"
+    end
+
     test "a video link is added to the notes, not put in their place", ctx do
       url = "https://video.example.com/room"
 

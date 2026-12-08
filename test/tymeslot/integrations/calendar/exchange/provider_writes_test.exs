@@ -78,11 +78,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderWritesTest do
 
       assert :ok = Provider.update_event(config(), @created_item_id, event_data())
 
-      body = sent_body()
+      body = sent_update()
       assert body =~ "<m:UpdateItem"
       assert body =~ ~s(<t:ItemId Id="#{@created_item_id}"/>)
-      # Sending one would cost a `GetItem` before every write to keep it fresh,
-      # and buy a conflict check this caller cannot act on.
+      # Sending one would buy a conflict check this caller cannot act on.
       refute body =~ "ChangeKey"
     end
 
@@ -99,7 +98,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderWritesTest do
       # Omitting the field instead would leave the old room showing on a
       # rescheduled booking, and an empty `t:SetItemField` is a schema
       # violation, so a delete is the only way to say it.
-      assert sent_body() =~
+      assert sent_update() =~
                ~s(<t:DeleteItemField><t:FieldURI FieldURI="calendar:Location"/></t:DeleteItemField>)
     end
 
@@ -175,6 +174,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderWritesTest do
   defp sent_body do
     assert_received {:request_body, body}
     body
+  end
+
+  # An update that carries notes first reads which form the item holds them in.
+  defp sent_update do
+    assert sent_body() =~ "<m:GetItem"
+    sent_body()
   end
 
   defp respond(conn, body) do

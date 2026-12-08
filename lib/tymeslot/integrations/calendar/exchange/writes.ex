@@ -80,31 +80,29 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   Answers `:ok` rather than the item's new id: the id survives an update
   unchanged, verified against a live server, so a caller already holds it.
 
-  Notes are written as plain text, which on Exchange replaces them whole.
-  grommunio keeps a text and an HTML form side by side and shows the HTML one,
-  so an item that still has one after the write gets the notes as HTML too.
+  Notes are written as plain text, and as HTML too for an item that holds them
+  so: grommunio keeps the two forms side by side and shows the HTML one. Which
+  form the item holds is read before anything is written, so a failed read
+  leaves the item as it was and the error means what it says.
   """
   @spec update_item(Client.config(), item_id(), spec() | Requests.item_changes()) ::
           :ok | {:error, term()}
   def update_item(config, item_id, spec) when is_binary(item_id) and is_map(spec) do
-    with :ok <- send_update(config, Requests.update_item(item_id, spec)),
-         do: update_html_notes(config, item_id, spec)
-  end
-
-  defp update_html_notes(config, item_id, %{description: notes}) do
-    case ItemNotes.html?(config, item_id) do
-      {:ok, true} ->
-        send_update(config, Requests.update_item_html(item_id, ItemNotes.to_html(notes)))
-
-      {:ok, false} ->
-        :ok
-
-      {:error, _reason} = error ->
-        error
+    with {:ok, html_notes?} <- html_notes?(config, item_id, spec),
+         :ok <- send_update(config, Requests.update_item(item_id, spec)) do
+      if html_notes?,
+        do: send_update(config, html_notes_update(item_id, spec)),
+        else: :ok
     end
   end
 
-  defp update_html_notes(_config, _item_id, _spec), do: :ok
+  defp html_notes?(config, item_id, %{description: _notes}),
+    do: config |> ItemNotes.html?(item_id) |> name_gone()
+
+  defp html_notes?(_config, _item_id, _spec), do: {:ok, false}
+
+  defp html_notes_update(item_id, %{description: notes}),
+    do: Requests.update_item_html(item_id, ItemNotes.to_html(notes))
 
   defp send_update(config, request) do
     with {:ok, doc} <- Client.call(config, request),
@@ -200,13 +198,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
     |> Enum.find_value(&Reminder.minutes_before/1)
   end
 
-  defp require_success(doc, message_name) do
-    case Soap.require_success(doc, message_name) do
-      {:ok, messages} -> {:ok, messages}
-      {:error, {:response_code, code}} when code in @gone_codes -> {:error, :not_found}
-      {:error, _reason} = error -> error
-    end
-  end
+  defp require_success(doc, message_name),
+    do: doc |> Soap.require_success(message_name) |> name_gone()
+
+  defp name_gone({:error, {:response_code, code}}) when code in @gone_codes,
+    do: {:error, :not_found}
+
+  defp name_gone(result), do: result
 
   # A success message carrying no id is not a success this caller can use: the
   # item is on the server and nothing can address it to update or remove it.

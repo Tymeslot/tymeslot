@@ -127,7 +127,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
 
     assert :ok = CalendarEventSync.update(moved.id, 1)
 
-    body = sent_body()
+    body = sent_update()
     assert body =~ "<m:UpdateItem"
     assert body =~ ~s(<t:ItemId Id="#{@item_id}"/>)
     assert body =~ "<t:Start>2026-10-06T14:00:00Z</t:Start>"
@@ -191,5 +191,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
   defp sent_body do
     assert_received {:request_body, body}
     body
+  end
+
+  # An update that carries notes first reads which form the item holds them in.
+  defp sent_update do
+    assert sent_body() =~ "<m:GetItem"
+    sent_body()
   end
 end
