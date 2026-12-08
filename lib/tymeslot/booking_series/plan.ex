@@ -8,8 +8,8 @@ defmodule Tymeslot.BookingSeries.Plan do
 
   `recurring/4` expands the starts from the first through
   `Tymeslot.BookingSeries.Dates`; `flexible/3` takes the starts the booker
-  picked. Both refuse a session count outside the type's
-  (`SeriesSettings.count_range/1`). Neither checks availability:
+  picked; `for_request/3` picks between them for a submission. All refuse a session count outside the type's
+  (`SeriesSettings.count_range/1`). None checks availability:
   `Tymeslot.BookingSeries.Check` does.
 
   The plan carries the type's scheduling config
@@ -34,6 +34,11 @@ defmodule Tymeslot.BookingSeries.Plan do
           config: map()
         }
 
+  @typedoc "The series a booking submission asks for (`meeting_params.series`)."
+  @type request ::
+          %{mode: :recurring, first_start: DateTime.t(), count: pos_integer()}
+          | %{mode: :flexible, starts: [DateTime.t()]}
+
   @enforce_keys [
     :meeting_type,
     :mode,
@@ -45,6 +50,38 @@ defmodule Tymeslot.BookingSeries.Plan do
     :config
   ]
   defstruct @enforce_keys
+
+  @doc """
+  The plan for the series a submission asks for. A request in the other mode
+  than the type's, or a malformed one, is `{:error, :series_not_offered}`.
+
+  Takes the same options as `recurring/4`.
+  """
+  @spec for_request(MeetingTypeSchema.t(), request() | term(), keyword()) ::
+          {:ok, t()}
+          | {:error,
+             :invalid_count | :overlapping_starts | :invalid_datetime | :series_not_offered}
+  def for_request(meeting_type, request, opts \\ [])
+
+  def for_request(
+        %MeetingTypeSchema{series_mode: :recurring} = meeting_type,
+        %{mode: :recurring, first_start: %DateTime{} = first_start, count: count},
+        opts
+      ),
+      do: recurring(meeting_type, first_start, count, opts)
+
+  def for_request(
+        %MeetingTypeSchema{series_mode: :flexible} = meeting_type,
+        %{mode: :flexible, starts: starts},
+        opts
+      )
+      when is_list(starts) do
+    if Enum.all?(starts, &match?(%DateTime{}, &1)),
+      do: flexible(meeting_type, starts, opts),
+      else: {:error, :invalid_datetime}
+  end
+
+  def for_request(%MeetingTypeSchema{}, _request, _opts), do: {:error, :series_not_offered}
 
   @doc """
   A recurring series of `count` sessions from `first_start`, on the type's
