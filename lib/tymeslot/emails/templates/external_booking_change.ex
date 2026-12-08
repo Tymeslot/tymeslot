@@ -13,6 +13,7 @@ defmodule Tymeslot.Emails.Templates.ExternalBookingChange do
   alias Tymeslot.MeetingTypes
 
   alias Tymeslot.Emails.Shared.{
+    BookingRequestLocation,
     Buttons,
     Callouts,
     Formatting,
@@ -115,7 +116,7 @@ defmodule Tymeslot.Emails.Templates.ExternalBookingChange do
 
       #{Text.centered_text(Sanitise.sanitize_for_email(told), padding: "8px 0 16px 0")}
 
-      #{MeetingComponents.meeting_details_table(%{date: owner_time, start_time: owner_time, duration: meeting.duration, location: place(meeting), location_type: if(meeting.meeting_url, do: :video, else: :custom), meeting_type: meeting.meeting_type, time_format: time_format}, locale)}
+      #{MeetingComponents.meeting_details_table(%{date: owner_time, start_time: owner_time, duration: meeting.duration, location: place(meeting), location_type: BookingRequestLocation.type(meeting), meeting_type: meeting.meeting_type, time_format: time_format}, locale)}
 
       #{Buttons.action_button(:confirmed, dgettext("emails_host", "View Meeting Details"), view_url, full_width: true)}
 
@@ -239,7 +240,7 @@ defmodule Tymeslot.Emails.Templates.ExternalBookingChange do
 
     #{Text.section_title(safe_title, padding: "24px 0 16px 0")}
 
-    #{MeetingComponents.meeting_details_table(%{date: owner_time, start_time: owner_time, duration: meeting.duration, location: place(meeting), location_type: if(meeting.meeting_url, do: :video, else: :custom), meeting_type: meeting.meeting_type, time_format: time_format},
+    #{MeetingComponents.meeting_details_table(%{date: owner_time, start_time: owner_time, duration: meeting.duration, location: place(meeting), location_type: BookingRequestLocation.type(meeting), meeting_type: meeting.meeting_type, time_format: time_format},
     locale)}
 
     #{MeetingComponents.custom_answers_section(meeting)}
