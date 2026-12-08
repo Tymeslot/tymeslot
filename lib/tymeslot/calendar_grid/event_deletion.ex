@@ -44,6 +44,15 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   calendar, nor for a booking, whose cancelled meeting tells its attendee
   itself.
 
+  ## An event that is already gone
+
+  A delete the calendar answers with `:not_found` counts as done once no
+  writable calendar of the account has the event, series and occurrences
+  included (see `Calendar.Events.delete_confirmed/3`): the attendees are told
+  and the local traces go as after any delete. An event found on another
+  calendar of the account, moved there since the last sync, is still there,
+  so its delete fails with `:not_found` and nothing changes here.
+
   ## Failure
 
   A failed delete is queued for replay on the next sync under the rule
@@ -403,9 +412,9 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
       )
 
   defp provider_delete(uid, context, opts, removal) do
-    case CalendarEvents.delete_event(uid, context, opts) do
-      :ok -> {:ok, removal}
+    case CalendarEvents.delete_confirmed(uid, context, opts) do
       {:ok, %{document: document}} -> {:ok, with_document(removal, document)}
+      {:ok, _deleted_or_already_gone} -> {:ok, removal}
       {:error, reason} -> {:error, reason}
     end
   end

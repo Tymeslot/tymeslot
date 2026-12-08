@@ -29,16 +29,15 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
 
   A rate-limited or circuit-open delete snoozes instead of failing, and both
   kinds of snooze count towards one cap of five snoozes, after which the
-  delete is reported as failed. A provider that says the event is already
-  gone counts as deleted, once its cached row (or, for a series delete, the
-  series' rows) has been purged.
+  delete is reported as failed. An event that is already gone counts as
+  deleted; `EventDeletion` is what tells it from one moved to another
+  calendar, whose delete is `{:failed, :not_found}`.
   """
 
   require Logger
 
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventDeletion
-  alias Tymeslot.CalendarGrid.ExchangeItem
   alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.ScheduledDeleteQueries
   alias Tymeslot.Infrastructure.CalendarCircuitBreaker
@@ -268,12 +267,6 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
       {:ok, deleted} ->
         deleted_outcome(deleted)
 
-      # The calendar says it is gone already; the cached row has to follow it
-      # or the event would reappear until the next sync.
-      {:error, %{reason: :not_found, retry: retry}} when retry != :queued ->
-        purge_cached(event, scope(args))
-        :deleted
-
       {:error, %{reason: reason, retry: retry}} ->
         classify(reason, retry, event)
     end
@@ -284,20 +277,6 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   defp deleted_outcome(%{linked_meeting: :cancel_failed}), do: {:deleted, :cancel_failed}
   defp deleted_outcome(%{attendees_notified: :failed}), do: {:deleted, :attendees_not_notified}
   defp deleted_outcome(_deleted), do: :deleted
-
-  defp purge_cached(event, :series) do
-    case Occurrence.series_address(event) do
-      {:ok, address} -> EventDeletion.delete_series_rows(event.calendar_integration_id, address)
-      {:error, _unaddressable} -> purge_row(event)
-    end
-  end
-
-  defp purge_cached(event, _occurrence), do: purge_row(event)
-
-  defp purge_row(event) do
-    ExchangeItem.free_old_time(event)
-    ProviderCalendarEventQueries.delete_by_uid(event.calendar_integration_id, event.uid)
-  end
 
   defp classify(reason, :queued, _event), do: {:queued, reason}
 
