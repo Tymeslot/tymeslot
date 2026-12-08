@@ -21,7 +21,7 @@ defmodule TymeslotWeb.DashboardLive do
   External applications can add their own sections without Core knowing they
   exist: they register sidebar entries and components through application
   config, and route their paths to this LiveView with a custom `live_action`.
-  `Tymeslot.Dashboard.ExtensionSchema` is the contract, and documents the
+  `TymeslotWeb.Dashboard.ExtensionSchema` is the contract, and documents the
   configuration keys, the component requirements and the routing pattern.
   """
 

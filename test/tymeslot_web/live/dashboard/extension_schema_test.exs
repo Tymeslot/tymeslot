@@ -1,10 +1,10 @@
-defmodule Tymeslot.Dashboard.ExtensionSchemaTest do
+defmodule TymeslotWeb.Dashboard.ExtensionSchemaTest do
   # credo:global-config-safe — :test_extensions has no reader anywhere in lib/;
   # it exists only for this module's own fixtures.
   use ExUnit.Case, async: true
   @moduletag :utils
 
-  alias Tymeslot.Dashboard.ExtensionSchema
+  alias TymeslotWeb.Dashboard.ExtensionSchema
 
   describe "validate/1" do
     test "accepts a valid extension" do
