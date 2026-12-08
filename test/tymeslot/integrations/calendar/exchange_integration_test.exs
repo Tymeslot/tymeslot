@@ -33,6 +33,7 @@ defmodule Tymeslot.Integrations.Calendar.ExchangeIntegrationTest do
   import Tymeslot.ExchangeSyncStubs, only: [run: 1, grid_rows: 1, age_last_full_sync: 1]
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.ExchangeCase
   alias Tymeslot.Integrations.Calendar.CalendarEntry
@@ -48,6 +49,7 @@ defmodule Tymeslot.Integrations.Calendar.ExchangeIntegrationTest do
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.SuiteConfig
+  alias Tymeslot.Workers.SyncExchangeCalendarWorker
 
   @moduletag :calendar_integration
   @moduletag skip: SuiteConfig.unless_included(:calendar_integration)
@@ -230,6 +232,18 @@ defmodule Tymeslot.Integrations.Calendar.ExchangeIntegrationTest do
       create_daily_series(ctx, Date.add(ctx.day, -2))
       :ok = ctx.exchange |> Repo.reload!() |> age_last_full_sync() |> run()
       assert busy_beside(ctx, ctx.meeting) == [at(ctx.day, 9)]
+    end
+
+    test "gives back the time it leaves at the sync it asks for", ctx do
+      ctx.meeting
+      |> Changeset.change(start_time: at(ctx.day, 14), end_time: at(ctx.day, 15))
+      |> Repo.update!()
+
+      Repo.delete_all(Oban.Job)
+      assert :ok = CalendarEventSync.update(ctx.meeting.id, 1)
+      assert [%{args: args}] = all_enqueued(worker: SyncExchangeCalendarWorker)
+      assert :ok = perform_job(SyncExchangeCalendarWorker, args)
+      assert busy_starts(ctx) == [at(ctx.day, 14)]
     end
   end
 

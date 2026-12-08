@@ -106,8 +106,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
 
   Writing does not change where availability comes from. A booking written
   here is read back by `GetUserAvailability` on the next sync like any other
-  item in the mailbox, so nothing about the busy-time path needs to know a
-  write happened.
+  item in the mailbox. Until then a time it left stays blocked, so a write that
+  moves or removes one asks for that sync (`CalendarEventCache.free_old_time/1`).
   """
 
   @behaviour Tymeslot.Integrations.Calendar.Provider

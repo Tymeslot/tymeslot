@@ -8,9 +8,12 @@ defmodule Tymeslot.Meetings.CalendarEventCache do
   alias Tymeslot.Availability
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Google.ConferenceData
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
+  alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.Meetings.CalendarEventLink
   require Logger
 
@@ -40,13 +43,15 @@ defmodule Tymeslot.Meetings.CalendarEventCache do
   def write_through_update(meeting, event_data) do
     with {:ok, cached_event} <- find_cached_event(meeting),
          {:ok, _updated} <- update_cached_event(cached_event, event_data) do
+      if frees_time?(cached_event, event_data), do: free_old_time(meeting)
       Availability.changed(meeting.organizer_user_id)
       SyncBroadcast.broadcast_cache_update(meeting.organizer_user_id, [cached_event.uid])
     else
       {:error, :not_found} ->
         # No cache row yet — e.g. this is the very first outbound push and no
-        # inbound sync has cached the event. Nothing stale to correct.
-        :ok
+        # inbound sync has cached the event. Nothing stale to correct, but an
+        # Exchange calendar that is not shown blocks without caching any event.
+        free_old_time(meeting)
 
       {:error, reason} ->
         log_write_through_failure(meeting, reason)
@@ -55,6 +60,39 @@ defmodule Tymeslot.Meetings.CalendarEventCache do
     error ->
       ErrorTracking.report_error(error, __STACKTRACE__, %{meeting_id: meeting.id})
   end
+
+  @doc """
+  Asks for a sync after a write that took `meeting`'s event off a time it
+  blocked, when its calendar is an Exchange one: the times a mailbox blocks are
+  cached apart from its events (`Exchange.SyncCycle`), so the old one would
+  stay blocked until the next scheduled sync. Does nothing for any other
+  provider.
+  """
+  @spec free_old_time(map()) :: :ok
+  def free_old_time(%{calendar_integration_id: nil}), do: :ok
+
+  def free_old_time(meeting) do
+    with {:ok, integration} <- CalendarIntegrationQueries.get(meeting.calendar_integration_id),
+         true <- ProviderConfig.ews?(integration.provider),
+         {:error, reason} <- SyncSchedule.request_sync_unless_backing_off(integration) do
+      Logger.warning("Could not request a sync after changing a booking's event",
+        meeting_id: meeting.id,
+        reason: LogFormat.reason(reason)
+      )
+    end
+
+    :ok
+  end
+
+  defp frees_time?(cached_event, event_data) do
+    cached_event.transparency != Atom.to_string(event_data.transparency) or
+      not same_instant?(cached_event.start_at, event_data.start_time) or
+      not same_instant?(cached_event.end_at, event_data.end_time)
+  end
+
+  # An event made all-day in Outlook has no instants cached.
+  defp same_instant?(nil, _written), do: false
+  defp same_instant?(cached, written), do: DateTime.compare(cached, written) == :eq
 
   @doc """
   Drops the cached copy of `event_id`, an event of `meeting`'s calendar that

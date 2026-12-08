@@ -1,7 +1,8 @@
 defmodule Tymeslot.Bookings.ExchangeCalendarCheckTest do
   @moduledoc """
   A booking in an Exchange calendar, once a sync has read it back: its group
-  slot can still be joined, and it can be moved to a time its own buffer reaches.
+  slot can still be joined, it can be moved to a time its own buffer reaches, and
+  a time it leaves is asked to be freed.
 
   Exchange answers busy times without saying whose they are, so the booking's
   own has to be recognised (`Exchange.IntervalItemQueries`), and nobody else's
@@ -9,6 +10,7 @@ defmodule Tymeslot.Bookings.ExchangeCalendarCheckTest do
   """
 
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :calendar
@@ -26,10 +28,12 @@ defmodule Tymeslot.Bookings.ExchangeCalendarCheckTest do
   alias Tymeslot.ExchangeCase
   alias Tymeslot.ExchangeMailbox
   alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Integrations.Calendar.Events
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Meetings.CalendarEventSync
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.SyncExchangeCalendarWorker
 
   @timezone "Etc/UTC"
 
@@ -137,6 +141,24 @@ defmodule Tymeslot.Bookings.ExchangeCalendarCheckTest do
       refute "10:30 AM" in slots(ctx, reschedule_uid: ctx.meeting.uid)
       assert {:error, :slot_taken} = reschedule(ctx, "10:30 AM")
     end
+
+    test "frees its old time with a sync it asks for when moved", ctx do
+      Repo.delete_all(Oban.Job)
+      assert :ok = CalendarEventSync.update(ctx.meeting.id, 1)
+      refute_enqueued(worker: SyncExchangeCalendarWorker)
+
+      assert {:ok, _moved} = reschedule(ctx, "2:00 PM")
+      assert :ok = CalendarEventSync.update(ctx.meeting.id, 1)
+      assert_freed_by_sync(ctx, [~T[07:00:00], ~T[14:00:00]])
+    end
+
+    test "frees its time with a sync it asks for when cancelled", ctx do
+      Repo.delete_all(Oban.Job)
+      ctx.meeting |> Changeset.change(status: :cancelled) |> Repo.update!()
+
+      assert :ok = CalendarEventSync.delete(ctx.meeting.id, 1)
+      assert_freed_by_sync(ctx, [~T[07:00:00]])
+    end
   end
 
   # Booked through the page, written to the mailbox, and read back by a sync.
@@ -194,6 +216,19 @@ defmodule Tymeslot.Bookings.ExchangeCalendarCheckTest do
 
     {:ok, slots} = Offer.slots_for_date(request, Date.to_iso8601(ctx.date), 30)
     slots
+  end
+
+  defp assert_freed_by_sync(ctx, busy) do
+    assert_enqueued(
+      worker: SyncExchangeCalendarWorker,
+      args: %{calendar_integration_id: ctx.exchange.id}
+    )
+
+    sync(ctx)
+    {:ok, events} = Events.get_events_for_range_fresh(ctx.user.id, ctx.date, ctx.date)
+
+    assert events |> Enum.map(&DateTime.to_unix(&1.start_time)) |> Enum.sort() ==
+             Enum.map(busy, &DateTime.to_unix(at(ctx, &1)))
   end
 
   defp put_item(ctx, from, to) do
