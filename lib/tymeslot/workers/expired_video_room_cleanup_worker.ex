@@ -15,7 +15,7 @@ defmodule Tymeslot.Workers.ExpiredVideoRoomCleanupWorker do
   converge: a meeting still carrying a room id is still outstanding.
 
   Mirrors `Tymeslot.Workers.OrphanedVideoRoomScanWorker`, which does the same
-  for cancelled meetings, so this scan leaves those to it. Rooms whose
+  for released meetings, so this scan leaves those to it. Rooms whose
   integration is waiting to be reconnected are skipped until it is.
 
   Rooms made for events on the dashboard calendar grid have no meeting, so

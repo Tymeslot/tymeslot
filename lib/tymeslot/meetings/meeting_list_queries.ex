@@ -222,21 +222,32 @@ defmodule Tymeslot.Meetings.MeetingListQueries do
   end
 
   @doc """
-  Returns cancelled meetings that still hold a provider-side room.
+  Returns released meetings (`MeetingState.released/0`: cancelled, or expired
+  unanswered) that still hold a provider-side room.
 
-  Successful provider deletion clears `video_room_id`, so a cancelled meeting
+  Successful provider deletion clears `video_room_id`, so a released meeting
   that still carries one has not been cleaned up: either it predates that
-  behaviour, or its integration was disconnected before the release that
-  resolves a fallback. `cancelled_before` keeps the scan clear of bookings whose
-  cancellation job is still in flight.
+  behaviour, its delete failed, or its integration was disconnected before the
+  release that resolves a fallback. `released_before` keeps the scan clear of
+  bookings whose own delete job is still in flight.
+
+  An expired meeting is returned only if it ended at or after
+  `expired_ended_after`, so one whose room nothing can reach drops out, and
+  rows that expired long ago are left alone. One without a `cancelled_at` is
+  dated by its last update.
   """
-  @spec list_cancelled_with_video_room(DateTime.t(), pos_integer()) :: [Meeting.t()]
-  def list_cancelled_with_video_room(cancelled_before, limit \\ 200) do
+  @spec list_released_with_video_room(DateTime.t(), DateTime.t(), pos_integer()) :: [Meeting.t()]
+  def list_released_with_video_room(released_before, expired_ended_after, limit \\ 200) do
     Meeting
-    |> where([m], m.status == :cancelled)
+    |> where([m], m.status in ^MeetingState.released())
+    |> where([m], m.status == :cancelled or m.end_time >= ^expired_ended_after)
     |> where([m], not is_nil(m.video_room_id))
-    |> where([m], m.cancelled_at < ^cancelled_before)
-    |> order_by([m], asc: m.cancelled_at)
+    |> where(
+      [m],
+      m.cancelled_at < ^released_before or
+        (m.status == :expired and is_nil(m.cancelled_at) and m.updated_at < ^released_before)
+    )
+    |> order_by([m], asc: coalesce(m.cancelled_at, m.updated_at))
     |> limit(^limit)
     |> Repo.all()
   end
@@ -249,7 +260,7 @@ defmodule Tymeslot.Meetings.MeetingListQueries do
   any more, because its integration was disconnected and never replaced, drops
   out of the window instead of being retried every night for ever.
 
-  Cancelled meetings are left out: `list_cancelled_with_video_room/2` covers
+  Released meetings are left out: `list_released_with_video_room/3` covers
   them, so no room is picked up by both scans. So are meetings whose
   integration is waiting to be reconnected or is being disconnected, because
   every delete through it would be refused. A meeting whose integration link is
@@ -263,7 +274,7 @@ defmodule Tymeslot.Meetings.MeetingListQueries do
     |> join(:left, [m], vi in assoc(m, :video_integration))
     |> where([m], m.video_provider in ^providers)
     |> where([m], not is_nil(m.video_room_id))
-    |> where([m], m.status != :cancelled)
+    |> where([m], m.status not in ^MeetingState.released())
     |> where(
       [m, vi],
       is_nil(m.video_integration_id) or (not vi.needs_reauth and is_nil(vi.deleted_at))

@@ -98,14 +98,16 @@ defmodule Tymeslot.Workers.ExpiredVideoRoomCleanupWorkerTest do
     refute_delete_enqueued(stale)
   end
 
-  # The orphaned room scan owns cancelled meetings, so the two scans never both
+  # The orphaned room scan owns released meetings, so the two scans never both
   # queue the same room.
-  test "leaves cancelled meetings to the orphaned room scan", %{user: user} do
+  test "leaves cancelled and expired meetings to the orphaned room scan", %{user: user} do
     cancelled = insert_ended(user, 8, "nextcloud_talk", "cancel01", status: :cancelled)
+    expired = insert_ended(user, 9, "nextcloud_talk", "expire01", status: :expired)
 
     assert :ok = perform_job(ExpiredVideoRoomCleanupWorker, %{})
 
     refute_delete_enqueued(cancelled)
+    refute_delete_enqueued(expired)
   end
 
   test "deletes a room its own healthy integration can still reach", %{user: user} do
