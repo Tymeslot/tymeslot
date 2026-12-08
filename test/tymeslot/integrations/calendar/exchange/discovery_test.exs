@@ -22,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DiscoveryTest do
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.Discovery
   alias Tymeslot.Integrations.Calendar.Shared.DiscoveryCache
 
   @moduletag :integrations
@@ -130,6 +131,28 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DiscoveryTest do
       connect_options = Keyword.get(opts, :connect_options, [])
       transport_opts = Keyword.get(connect_options, :transport_opts, [])
       refute Keyword.get(transport_opts, :verify) == :verify_none
+    end
+  end
+
+  describe "rediscovering a saved Exchange account" do
+    test "is metered like any other server the user names" do
+      user = insert(:user)
+
+      exchange =
+        insert(:calendar_integration,
+          user: user,
+          provider: "exchange",
+          base_url: "https://mail.example.com/EWS/Exchange.asmx"
+        )
+
+      stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 200, body: @find_folder_response}}
+      end)
+
+      results = for _n <- 1..31, do: Discovery.discover_calendars_for_integration(exchange)
+
+      assert {:ok, [%{id: @folder_id}]} = hd(results)
+      assert {:error, {:rate_limited, _message}} = List.last(results)
     end
   end
 end
