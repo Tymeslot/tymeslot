@@ -203,11 +203,6 @@ msgstr "Vorschau: %{type}-Modus"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
 #, elixir-autogen, elixir-format
-msgid "Pro"
-msgstr "Pro"
-
-#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
-#, elixir-autogen, elixir-format
 msgid "Recommended"
 msgstr "Empfohlen"
 
@@ -454,6 +449,7 @@ msgid "Hidden from your booking pages, but anyone with this snippet or link can 
 msgstr "Auf Ihren Buchungsseiten ausgeblendet, aber jeder, der dieses Snippet oder diesen Link hat, kann ihn buchen."
 
 #: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Invitation-only types are shared from their invitations."
 msgstr "Termintypen nur mit Einladung werden über ihre Einladungslinks geteilt."

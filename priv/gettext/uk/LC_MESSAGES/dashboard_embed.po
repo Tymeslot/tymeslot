@@ -203,11 +203,6 @@ msgstr "Попередній перегляд: режим %{type}"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
 #, elixir-autogen, elixir-format
-msgid "Pro"
-msgstr "Pro"
-
-#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
-#, elixir-autogen, elixir-format
 msgid "Recommended"
 msgstr "Рекомендовано"
 
@@ -454,6 +449,7 @@ msgid "Hidden from your booking pages, but anyone with this snippet or link can 
 msgstr "Не показується на ваших сторінках бронювання, але кожен, хто має цей фрагмент коду чи посилання, може його забронювати."
 
 #: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Invitation-only types are shared from their invitations."
 msgstr "Типи зустрічей лише за запрошенням поширюються через їхні запрошення."

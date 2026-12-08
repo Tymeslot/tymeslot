@@ -4,7 +4,7 @@
 
 const EVENT = "tymeslot:clip-copy";
 const SUCCESS = "Copied to clipboard!";
-const FAILURE = "Could not copy to clipboard";
+const FAILURE = "Couldn't copy. Your browser blocked the clipboard.";
 
 export function announceCopied(message) {
   announce(message || SUCCESS, "info");

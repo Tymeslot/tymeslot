@@ -156,12 +156,12 @@ msgstr "Vollständige Rückerstattung"
 msgid "Issue refund"
 msgstr "Rückerstattung veranlassen"
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments are not enabled for this account."
 msgstr "Terminzahlungen sind für dieses Konto nicht aktiviert."
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments require an upgraded plan."
 msgstr "Terminzahlungen erfordern einen höheren Tarif."

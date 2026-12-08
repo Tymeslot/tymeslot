@@ -508,14 +508,6 @@ msgstr "Vaše videointegrace možná vyžaduje pozornost"
 msgid "Our connection probes to your %{integration} integration have been failing intermittently for 48+ hours. The integration may already be working again. If it isn't, syncing and new bookings could be affected, so it's worth a quick check."
 msgstr "Pokusy o připojení k vaší integraci %{integration} už déle než 48 hodin občas selhávají. Integrace už možná zase funguje. Pokud ne, může to ovlivnit synchronizaci i nové rezervace, a proto se vyplatí ji rychle zkontrolovat."
 
-#: lib/tymeslot/emails/templates/integration_paused.ex
-#, elixir-autogen, elixir-format
-msgid "Your %{integration} integration has been failing connection checks for %{count}+ day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgid_plural "Your %{integration} integration has been failing connection checks for %{count}+ days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgstr[0] "Kontroly připojení vaší integrace %{integration} selhávají už nejméně %{count} den. Pozastavili jsme ji, aby zbytečně nespotřebovávala prostředky a nevytvářela nadbytečná hlášení. Nic nebylo smazáno: nastavení, vybrané kalendáře i historie zůstávají zachovány."
-msgstr[1] "Kontroly připojení vaší integrace %{integration} selhávají už nejméně %{count} dny. Pozastavili jsme ji, aby zbytečně nespotřebovávala prostředky a nevytvářela nadbytečná hlášení. Nic nebylo smazáno: nastavení, vybrané kalendáře i historie zůstávají zachovány."
-msgstr[2] "Kontroly připojení vaší integrace %{integration} selhávají už nejméně %{count} dní. Pozastavili jsme ji, aby zbytečně nespotřebovávala prostředky a nevytvářela nadbytečná hlášení. Nic nebylo smazáno: nastavení, vybrané kalendáře i historie zůstávají zachovány."
-
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
 #, elixir-autogen, elixir-format
 msgid "This is the only email you will get about this for now. If the same problem is still there in %{count} day, you will hear about it again. Your video settings show the notice for as long as it lasts."
@@ -553,3 +545,11 @@ msgstr "Tymeslot už nemůže používat vaši integraci %{integration} a nebude
 #, elixir-autogen, elixir-format
 msgid "Tymeslot can no longer use your %{integration} integration, and it will stay that way until you replace it. The reason is shown above. Until then your booking page may not offer times or take bookings, because Tymeslot will not offer a time it cannot check against this calendar or book one into it. Your existing bookings are not affected."
 msgstr "Tymeslot už nemůže používat vaši integraci %{integration} a nebude to možné, dokud ji nenahradíte. Důvod je uvedený výše. Do té doby vaše rezervační stránka nemusí nabízet termíny ani přijímat rezervace, protože Tymeslot nenabídne termín, který nemůže ověřit v tomto kalendáři ani do něj zapsat. Vašich stávajících rezervací se to netýká."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration has been failing connection checks for at least %{count} day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgid_plural "Your %{integration} integration has been failing connection checks for at least %{count} days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgstr[0] "Kontroly připojení vaší integrace %{integration} selhávají už nejméně %{count} den. Pozastavili jsme ji, aby zbytečně nespotřebovávala prostředky a nevytvářela nadbytečná hlášení. Nic nebylo smazáno: nastavení, vybrané kalendáře i historie zůstávají zachovány."
+msgstr[1] "Kontroly připojení vaší integrace %{integration} selhávají už nejméně %{count} dny. Pozastavili jsme ji, aby zbytečně nespotřebovávala prostředky a nevytvářela nadbytečná hlášení. Nic nebylo smazáno: nastavení, vybrané kalendáře i historie zůstávají zachovány."
+msgstr[2] "Kontroly připojení vaší integrace %{integration} selhávají už nejméně %{count} dní. Pozastavili jsme ji, aby zbytečně nespotřebovávala prostředky a nevytvářela nadbytečná hlášení. Nic nebylo smazáno: nastavení, vybrané kalendáře i historie zůstávají zachovány."

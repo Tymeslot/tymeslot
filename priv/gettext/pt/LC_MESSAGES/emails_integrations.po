@@ -502,13 +502,6 @@ msgstr "Sua integração de vídeo pode precisar de atenção"
 msgid "Our connection probes to your %{integration} integration have been failing intermittently for 48+ hours. The integration may already be working again. If it isn't, syncing and new bookings could be affected, so it's worth a quick check."
 msgstr "Nossas verificações de conexão com sua integração %{integration} estão falhando de forma intermitente há mais de 48 horas. Pode ser que a integração já tenha voltado a funcionar, mas, se não voltou, a sincronização e os novos agendamentos podem ser afetados. Por isso, vale a pena fazer uma verificação rápida."
 
-#: lib/tymeslot/emails/templates/integration_paused.ex
-#, elixir-autogen, elixir-format
-msgid "Your %{integration} integration has been failing connection checks for %{count}+ day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgid_plural "Your %{integration} integration has been failing connection checks for %{count}+ days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgstr[0] "Sua integração %{integration} está falhando nas verificações de conexão há pelo menos %{count} dia. Nós a pausamos para que ela pare de consumir recursos e de gerar alertas desnecessários. Nada foi excluído: suas configurações, seleções de calendário e histórico continuam preservados."
-msgstr[1] "Sua integração %{integration} está falhando nas verificações de conexão há pelo menos %{count} dias. Nós a pausamos para que ela pare de consumir recursos e de gerar alertas desnecessários. Nada foi excluído: suas configurações, seleções de calendário e histórico continuam preservados."
-
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
 #, elixir-autogen, elixir-format
 msgid "This is the only email you will get about this for now. If the same problem is still there in %{count} day, you will hear about it again. Your video settings show the notice for as long as it lasts."
@@ -545,3 +538,10 @@ msgstr "O Tymeslot não consegue mais usar sua integração %{integration}, e is
 #, elixir-autogen, elixir-format
 msgid "Tymeslot can no longer use your %{integration} integration, and it will stay that way until you replace it. The reason is shown above. Until then your booking page may not offer times or take bookings, because Tymeslot will not offer a time it cannot check against this calendar or book one into it. Your existing bookings are not affected."
 msgstr "O Tymeslot não consegue mais usar sua integração %{integration}, e isso só muda quando você substituí-la. O motivo aparece acima. Até lá, sua página de agendamento pode não oferecer horários nem receber agendamentos, porque o Tymeslot não oferece um horário que não consegue conferir neste calendário nem registrar nele. Seus agendamentos existentes não são afetados."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration has been failing connection checks for at least %{count} day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgid_plural "Your %{integration} integration has been failing connection checks for at least %{count} days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgstr[0] "Sua integração %{integration} está falhando nas verificações de conexão há pelo menos %{count} dia. Nós a pausamos para que ela pare de consumir recursos e de gerar alertas desnecessários. Nada foi excluído: suas configurações, seleções de calendário e histórico continuam preservados."
+msgstr[1] "Sua integração %{integration} está falhando nas verificações de conexão há pelo menos %{count} dias. Nós a pausamos para que ela pare de consumir recursos e de gerar alertas desnecessários. Nada foi excluído: suas configurações, seleções de calendário e histórico continuam preservados."

@@ -128,7 +128,10 @@ defmodule TymeslotWeb.Dashboard.BookingLinkCopyTest do
   test "the page carries the words for a copy the browser refuses", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/dashboard/meeting-settings")
 
-    assert has_element?(view, "[data-copy-failure='Could not copy to clipboard']")
+    assert has_element?(
+             view,
+             ~s([data-copy-failure="Couldn't copy. Your browser blocked the clipboard."])
+           )
   end
 
   test "a channel the buttons do not use is ignored", %{conn: conn, profile: profile} do

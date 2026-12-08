@@ -156,12 +156,12 @@ msgstr "Rimborso completo"
 msgid "Issue refund"
 msgstr "Emetti rimborso"
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments are not enabled for this account."
 msgstr "I pagamenti delle riunioni non sono abilitati per questo account."
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments require an upgraded plan."
 msgstr "I pagamenti delle riunioni richiedono un piano superiore."

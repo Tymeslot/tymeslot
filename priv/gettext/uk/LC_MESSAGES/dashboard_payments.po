@@ -156,12 +156,12 @@ msgstr "Повне повернення"
 msgid "Issue refund"
 msgstr "Повернути кошти"
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments are not enabled for this account."
 msgstr "Оплата зустрічей для цього облікового запису не ввімкнена."
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments require an upgraded plan."
 msgstr "Для оплати зустрічей потрібен вищий тарифний план."

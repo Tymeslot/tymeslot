@@ -208,6 +208,7 @@ msgstr "Afficher ces réservations comme libres sur mon calendrier"
 msgid "The event is still created, but marked as free time so it doesn't block other bookings or appear busy to people who can see your availability."
 msgstr "L’événement est toujours créé, mais marqué comme temps libre afin de ne pas bloquer d’autres réservations ni apparaître comme occupé pour les personnes qui voient votre disponibilité."
 
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
 #, elixir-autogen, elixir-format
 msgid "Unable to verify subscription status. Please try again."
@@ -920,11 +921,6 @@ msgstr "Désactivez la confirmation de l’adresse e-mail pour exiger un paiemen
 #, elixir-autogen, elixir-format
 msgid "Recurring bookings are not included in your current plan."
 msgstr "Les réservations récurrentes ne sont pas incluses dans votre offre actuelle."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/email_verification_section.ex
-#, elixir-autogen, elixir-format
-msgid "Turn off series booking to ask invitees to confirm their email. A series confirms all its sessions at once."
-msgstr "Désactivez la réservation en série pour demander aux invités de confirmer leur adresse e-mail. Une série confirme toutes ses séances en une seule fois."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format

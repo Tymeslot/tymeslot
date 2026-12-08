@@ -166,3 +166,8 @@ msgstr "Doplňte datum"
 #, elixir-autogen, elixir-format
 msgid "Add a time"
 msgstr "Doplňte čas"
+
+#: lib/tymeslot_web/components/core_components/flash.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't copy. Your browser blocked the clipboard."
+msgstr "Kopírování se nezdařilo. Prohlížeč zablokoval přístup ke schránce."

@@ -152,7 +152,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Flash do
         "left-4 right-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]",
         "sm:left-auto sm:bottom-auto sm:top-4"
       ]}
-      data-copy-failure={dgettext("common", "Could not copy to clipboard")}
+      data-copy-failure={dgettext("common", "Couldn't copy. Your browser blocked the clipboard.")}
     >
       <.flash kind={:info} flash={@flash} id={"#{@id}-info"} />
       <.flash kind={:warning} flash={@flash} id={"#{@id}-warning"} />

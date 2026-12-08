@@ -156,12 +156,12 @@ msgstr "Remboursement intégral"
 msgid "Issue refund"
 msgstr "Émettre le remboursement"
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments are not enabled for this account."
 msgstr "Les paiements de réunion ne sont pas activés pour ce compte."
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments require an upgraded plan."
 msgstr "Les paiements de réunion nécessitent un forfait supérieur."
