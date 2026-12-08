@@ -93,7 +93,6 @@ defmodule Tymeslot.Meetings.Cancellation do
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
-  alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.SeatHolds
 
@@ -357,7 +356,7 @@ defmodule Tymeslot.Meetings.Cancellation do
         {:ok, withdrawn}
 
       {:ok, cancelled, settled} ->
-        Checkout.abandon_released_seat_holds(settled.released_holds)
+        Cancel.abandon_seat_checkouts(cancelled, settled.released_holds)
         Cancel.announce(cancelled, seat_refund: seat_refund(settled, refund?))
         {:ok, cancelled}
 

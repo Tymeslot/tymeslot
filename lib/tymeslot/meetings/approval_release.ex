@@ -15,18 +15,16 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   alias Tymeslot.Availability
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Clock
-  alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.ApprovalRefunds
   alias Tymeslot.Meetings.CommittedStep
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.MeetingTransitionQueries
+  alias Tymeslot.Meetings.ProviderRelease
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Notifications.Orchestrator
   alias Tymeslot.Validation.Constraints
-  alias Tymeslot.Workers.VideoSyncWorker
 
   @doc """
   Declines a held booking, releasing the slot.
@@ -185,41 +183,11 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
       Orchestrator.cancel_request_notifications(meeting)
     end)
 
-    CommittedStep.run(meeting, "cancel calendar event", fn ->
-      Meetings.cancel_calendar_event(meeting)
-    end)
-
-    CommittedStep.run(meeting, "release video room", fn -> release_video_room(meeting) end)
-    :ok
+    ProviderRelease.release_event_and_room(meeting)
   end
 
   defp announce_release(meeting, :expired), do: Events.meeting_request_expired(meeting)
   defp announce_release(meeting, _declined), do: Events.meeting_declined(meeting)
-
-  # Mirrors `Bookings.Cancel`'s own video cleanup. A held request's video
-  # room used to depend entirely on the daily orphan sweep
-  # (`OrphanedVideoRoomScanWorker`, via `MeetingListQueries.list_cancelled_with_video_room/2`),
-  # which only looks at `status == :cancelled` — so a request released as
-  # `:expired` left its room behind forever. Enqueuing the delete directly
-  # here, for every release regardless of status, means the room's fate no
-  # longer depends on which of the two statuses this happened to end in.
-  defp release_video_room(%Meeting{video_room_id: nil}), do: :ok
-  defp release_video_room(%Meeting{organizer_user_id: nil}), do: :ok
-
-  defp release_video_room(%Meeting{} = meeting) do
-    case VideoSyncWorker.enqueue(meeting.id, "delete") do
-      {:ok, _status} ->
-        :ok
-
-      {:error, reason} ->
-        Logger.warning("Failed to enqueue provider video deletion on request release",
-          meeting_id: meeting.id,
-          reason: LogFormat.reason(reason)
-        )
-
-        :ok
-    end
-  end
 
   @doc """
   Whether releasing this request refunds its payment automatically.

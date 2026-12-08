@@ -9,6 +9,9 @@ defmodule Tymeslot.Test.JobRefusal do
   function have fixed names, and creating the trigger holds a
   `SHARE ROW EXCLUSIVE` lock on `oban_jobs` until the test ends, which
   makes any other connection inserting a job wait for it.
+
+  The error is one Oban retries every few milliseconds before it raises; it
+  backs off for seconds on others.
   """
 
   alias Tymeslot.Repo
@@ -22,7 +25,8 @@ defmodule Tymeslot.Test.JobRefusal do
     CREATE FUNCTION refuse_test_jobs() RETURNS trigger AS $$
     BEGIN
       IF NEW.worker = '#{name}' THEN
-        RAISE EXCEPTION 'jobs for #{name} refused by the test';
+        RAISE EXCEPTION 'jobs for #{name} refused by the test'
+          USING ERRCODE = 'serialization_failure';
       END IF;
       RETURN NEW;
     END

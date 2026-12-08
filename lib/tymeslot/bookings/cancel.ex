@@ -16,16 +16,18 @@ defmodule Tymeslot.Bookings.Cancel do
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Approval
+  alias Tymeslot.Meetings.CommittedStep
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.HostManaged
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.MeetingTransitionQueries
+  alias Tymeslot.Meetings.ProviderRelease
   alias Tymeslot.Meetings.SeatHolds
+  alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Repo
-  alias Tymeslot.Workers.VideoSyncWorker
 
   @external_cancellation_reason "Cancelled externally via calendar sync"
 
@@ -143,6 +145,20 @@ defmodule Tymeslot.Bookings.Cancel do
   def announce(%Meeting{} = meeting, opts),
     do: send_cancellation_notifications(meeting, seat_refund_opts(opts[:seat_refund]))
 
+  @doc """
+  Expires the checkouts of the seat holds a committed cancellation released
+  (`Checkout.abandon_released_seat_holds/1`). Best-effort, so that the
+  announcement owed after it always goes out.
+  """
+  @spec abandon_seat_checkouts(Meeting.t(), [SeatHoldSchema.t()]) :: :ok
+  def abandon_seat_checkouts(%Meeting{} = meeting, released_holds) do
+    CommittedStep.run(meeting, "expire released seat checkouts", fn ->
+      Checkout.abandon_released_seat_holds(released_holds)
+    end)
+
+    :ok
+  end
+
   # The organiser's email says what happens to the money only when somebody
   # paid.
   defp seat_refund_opts(nil), do: []
@@ -206,8 +222,7 @@ defmodule Tymeslot.Bookings.Cancel do
     )
 
     with {:ok, updated_meeting, settled} <- cancel_row(meeting, nil, on_cancelled),
-         :ok <- Meetings.cancel_calendar_event(updated_meeting),
-         :ok <- delete_provider_video_room(updated_meeting),
+         :ok <- ProviderRelease.release_event_and_room(updated_meeting),
          :ok <- maybe_announce(updated_meeting, announce?) do
       {:ok, updated_meeting, settled}
     end
@@ -275,18 +290,8 @@ defmodule Tymeslot.Bookings.Cancel do
   def finalise_cancellation(%Meeting{} = meeting, opts \\ []) do
     Availability.changed(meeting.organizer_user_id)
 
-    with :ok <- Meetings.cancel_calendar_event(meeting),
-         :ok <- delete_provider_video_room(meeting) do
-      send_cancellation_notifications(meeting, opts)
-    else
-      {:error, reason} ->
-        Logger.error("Failed to finalise cancellation of emptied group meeting",
-          meeting_id: meeting.id,
-          reason: LogFormat.reason(reason)
-        )
-
-        :ok
-    end
+    ProviderRelease.release_event_and_room(meeting)
+    send_cancellation_notifications(meeting, opts)
   end
 
   @doc """
@@ -438,8 +443,8 @@ defmodule Tymeslot.Bookings.Cancel do
 
     with {:ok, updated_meeting, settled} <-
            cancel_row(meeting, @external_cancellation_reason, settle_seats_external(meeting)),
-         :ok <- Checkout.abandon_released_seat_holds(released_holds(settled)),
-         :ok <- delete_provider_video_room(updated_meeting),
+         :ok <- abandon_seat_checkouts(updated_meeting, released_holds(settled)),
+         :ok <- ProviderRelease.release_room(updated_meeting),
          :ok <- announce(updated_meeting, seat_refund: seat_refund_external(settled)) do
       {:ok, updated_meeting}
     end
@@ -587,36 +592,24 @@ defmodule Tymeslot.Bookings.Cancel do
     end)
   end
 
-  # Enqueues the video-sync job that deletes the provider-side meeting (e.g.
-  # Zoom) so it does not linger in the organiser's account. Whether an
-  # integration can still reach the room is decided inside the job, not here:
-  # a severed `video_integration_id` does not mean the room stopped existing.
-  # Never blocks cancellation. See `Reschedule` for why this goes through Oban.
-  defp delete_provider_video_room(%Meeting{video_room_id: nil}), do: :ok
-  defp delete_provider_video_room(%Meeting{organizer_user_id: nil}), do: :ok
-
-  defp delete_provider_video_room(%Meeting{} = meeting) do
-    case VideoSyncWorker.enqueue(meeting.id, "delete") do
-      {:ok, _status} ->
-        :ok
-
-      {:error, reason} ->
-        Logger.warning("Failed to enqueue provider video deletion on cancellation",
-          meeting_id: meeting.id,
-          reason: LogFormat.reason(reason)
-        )
-
-        :ok
-    end
-  end
-
   # The cancellation email carries a `STATUS:CANCELLED` ICS attachment (see
   # `Tymeslot.Emails.Templates.AppointmentCancellation`) so the attendee's
   # calendar client marks the event as cancelled. It is deliberately not
   # routed through `Tymeslot.Meetings.AttendeeNotifications.event_deleted_confirm/2`:
   # that calendar-update template cannot carry the cancellation reason or
   # custom copy, and double-routing would send two cancellation emails.
+  #
+  # A crash here is reported and goes no further: the meeting is cancelled,
+  # and its caller may still owe a refund.
   defp send_cancellation_notifications(meeting, opts \\ []) do
+    CommittedStep.run(meeting, "announce cancellation", fn ->
+      notify_cancelled(meeting, opts)
+    end)
+
+    :ok
+  end
+
+  defp notify_cancelled(meeting, opts) do
     case Events.meeting_cancelled(meeting, opts) do
       {:ok, _result} ->
         Logger.info("Cancellation emails sent", meeting_id: meeting.id)
