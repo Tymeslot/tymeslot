@@ -22,8 +22,7 @@ defmodule Tymeslot.Integrations.Shared.Providers.Descriptor do
             family: :other,
             config_schema: %{},
             provider_module: nil,
-            registry_module: nil,
-            setup_component: nil
+            registry_module: nil
 
   @type domain :: :calendar | :video
 
@@ -46,7 +45,6 @@ defmodule Tymeslot.Integrations.Shared.Providers.Descriptor do
           family: family(),
           config_schema: map(),
           provider_module: module(),
-          registry_module: module() | nil,
-          setup_component: module() | nil
+          registry_module: module() | nil
         }
 end

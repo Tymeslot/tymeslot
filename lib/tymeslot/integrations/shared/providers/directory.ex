@@ -120,8 +120,7 @@ defmodule Tymeslot.Integrations.Shared.Providers.Directory do
       family: family,
       config_schema: schema_for(mod),
       provider_module: mod,
-      registry_module: registry_for(domain),
-      setup_component: setup_component_for(mod)
+      registry_module: registry_for(domain)
     }
   end
 
@@ -142,14 +141,6 @@ defmodule Tymeslot.Integrations.Shared.Providers.Directory do
       mod.config_schema()
     else
       %{}
-    end
-  end
-
-  defp setup_component_for(mod) do
-    if callback_exported?(mod, :setup_component, 0) do
-      mod.setup_component()
-    else
-      nil
     end
   end
 
