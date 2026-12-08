@@ -17,11 +17,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
     * **Its uid.** EWS does not report the iCalendar UID on a create, so a new
       event's row is keyed by its item id, while the item read keys it by the
       UID. The row is re-keyed rather than joined by a second one (`adopt/2`).
+      Guests keep the item id as their entry's UID
+      (`Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity`).
   """
 
   import Ecto.Query, warn: false
 
   alias Tymeslot.Availability.BookabilityOverrideSchema
+  alias Tymeslot.CalendarGrid.UndeliveredUpdateQueries
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -88,9 +91,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
 
   @doc """
   Re-keys the rows cached under the item id of one of `events` to the uid the
-  item read now gives that event, with the organiser's choices for it. A row
-  already cached under that uid stays, and takes the other's video if it has
-  none. Answers how many rows were taken over.
+  item read now gives that event, with the organiser's choices and the
+  undelivered-update notices for it. The row keeps its id, which a guest
+  update waiting to be sent names it by. A row already cached under that uid
+  is dropped, and its video and guests, where it has any, are kept over the
+  other's. Answers how many rows were taken over.
+
+  Call it before the write that caches `events`, which brings the re-keyed
+  row up to date.
 
   An occurrence of a series is keyed by its item id for good, and its event
   says so, so its row is left alone.
@@ -117,30 +125,36 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
   end
 
   defp rekey(integration_id, stand_in, uid) do
-    case integration_id |> rows() |> where([e], e.uid == ^uid) |> Repo.one() do
-      nil ->
-        integration_id |> row(stand_in) |> Repo.update_all(set: [uid: uid])
+    synced = integration_id |> rows() |> where([e], e.uid == ^uid) |> Repo.one()
+    if synced, do: integration_id |> row(synced) |> Repo.delete_all()
 
-      synced ->
-        integration_id |> row(synced) |> Repo.update_all(set: handed_on(stand_in, synced))
-        integration_id |> row(stand_in) |> Repo.delete_all()
-    end
+    integration_id
+    |> row(stand_in)
+    |> Repo.update_all(set: [uid: uid] ++ handed_on(synced, stand_in))
 
     Enum.each(@overrides, &rekey_override(&1, integration_id, stand_in.uid, uid))
+    UndeliveredUpdateQueries.rekey(integration_id, stand_in.uid, uid)
   end
 
-  defp handed_on(stand_in, synced) do
-    owned = [created_by_tymeslot: stand_in.created_by_tymeslot or synced.created_by_tymeslot]
+  defp handed_on(nil, _stand_in), do: []
 
-    if is_nil(synced.video_link) and is_nil(synced.video_integration_id),
-      do:
-        owned ++
-          [
-            video_link: stand_in.video_link,
-            video_integration_id: stand_in.video_integration_id
-          ],
-      else: owned
+  defp handed_on(synced, stand_in) do
+    [
+      created_by_tymeslot: stand_in.created_by_tymeslot or synced.created_by_tymeslot,
+      ical_sequence: max(stand_in.ical_sequence, synced.ical_sequence)
+    ] ++ video(synced) ++ guests(synced)
   end
+
+  defp video(%{video_link: nil, video_integration_id: nil}), do: []
+
+  defp video(synced),
+    do: [video_link: synced.video_link, video_integration_id: synced.video_integration_id]
+
+  # With what those guests were last told.
+  defp guests(%{attendees: attendees}) when attendees in [nil, []], do: []
+
+  defp guests(synced),
+    do: [attendees: synced.attendees, last_notified_state: synced.last_notified_state]
 
   # A choice already made under the new uid is the newer one.
   defp rekey_override(schema, integration_id, item_id, uid) do

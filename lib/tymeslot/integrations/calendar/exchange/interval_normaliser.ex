@@ -32,7 +32,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser do
   meeting's `calendar_uid` is a UUID, an EWS `t:UID` is hex, and an EWS item id
   is base64 — none of the three admits a colon. The structural half of the
   same defence is that nothing writing these rows runs the reconciliation at
-  all; see `Calendar.Sync.full_refresh_for_role/3`.
+  all; see `Calendar.Sync.full_refresh_for_role/4`.
 
   ## Blocking is not implied by the role
 

@@ -17,12 +17,18 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
   @moduletag :integration
 
   alias Tymeslot.CalendarGrid.Changes
+  alias Tymeslot.CalendarGrid.EventDeletion
+  alias Tymeslot.CalendarGrid.UndeliveredUpdates
   alias Tymeslot.ExchangeCase
   alias Tymeslot.ExchangeMailbox
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.Events
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries, as: Queries
+  alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
+  alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Repo
+  alias Tymeslot.Workers.EmailWorker
 
   setup do
     with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
@@ -183,6 +189,83 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
       :ok = ctx.exchange |> Repo.reload!() |> run()
       assert busy_starts(ctx) == [at(ctx.day, 14)]
     end
+
+    test "guests added to it outlast a sync", ctx do
+      guests = [%{email: "guest@example.com"}]
+      assert {:ok, _updated} = Changes.update_event(ctx.user.id, ctx.event, %{attendees: guests})
+
+      for age <- [&Function.identity/1, &age_last_full_sync/1] do
+        ExchangeMailbox.change(ctx.mailbox, ctx.id, %{"Location" => "Room 2"})
+        :ok = ctx.exchange |> Repo.reload!() |> age.() |> run()
+
+        assert [%{id: id, attendees: [%{"email" => "guest@example.com"}]}] =
+                 grid_rows(ctx.exchange)
+
+        assert id == ctx.event.id
+      end
+    end
+  end
+
+  describe "the guests of an event created on the calendar" do
+    setup ctx do
+      %{event: event} = create_on_grid(ctx, %{attendees: ["guest@example.com"]})
+      assert [%{"ical_uid" => "item-1", "method" => "request"}] = invitations()
+      %{event: event}
+    end
+
+    test "are told of a change made before a sync, under the invitation's UID", ctx do
+      changes = %{start_at: at(ctx.day, 14), end_at: at(ctx.day, 15)}
+      assert {:ok, _updated} = Changes.update_event(ctx.user.id, ctx.event, changes)
+      {:ok, :scheduled} = Dispatcher.schedule_update(ctx.event.id, :provider_calendar_event)
+
+      for age <- [&Function.identity/1, &age_last_full_sync/1],
+          do: :ok = ctx.exchange |> Repo.reload!() |> age.() |> run()
+
+      [job] = all_enqueued(worker: Worker)
+      assert :ok = perform_job(Worker, job.args)
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{event_uid: "ical-1", ical_uid: "item-1", attendee_emails: ["guest@example.com"]}
+      )
+    end
+
+    test "are told of its deletion after a sync, under the invitation's UID", ctx do
+      :ok = run(ctx.exchange)
+      assert [%{uid: "ical-1"} = event] = grid_rows(ctx.exchange)
+      assert EventDeletion.notice(ctx.user.id, event) == {:notifies, {:attendees, 1}}
+
+      assert {:ok, %{attendees_notified: :sent}} =
+               EventDeletion.delete_event(ctx.user.id, event, :occurrence, notify_attendees: true)
+
+      assert [%{"ical_uid" => "item-1", "attendee_email" => "guest@example.com"}] =
+               Enum.filter(invitations(), &(&1["method"] == "cancel"))
+    end
+
+    test "are kept from a leftover double, with what they were last told", ctx do
+      insert(:provider_calendar_event,
+        calendar_integration: ctx.exchange,
+        provider: "exchange",
+        role: EventRole.display_only(),
+        uid: "ical-1",
+        provider_event_id: "item-1"
+      )
+
+      told = %{"title" => "Lunch"}
+      {:ok, _row} = Queries.update_notification_baseline(ctx.event, told, 2)
+      :ok = UndeliveredUpdates.note_delivery(ctx.exchange.id, "item-1", "guest@example.com", :no)
+
+      :ok = run(ctx.exchange)
+
+      assert [%{uid: "ical-1", last_notified_state: ^told, ical_sequence: 2} = row] =
+               grid_rows(ctx.exchange)
+
+      assert row.id == ctx.event.id
+      assert [%{"email" => "guest@example.com"}] = row.attendees
+
+      assert UndeliveredUpdates.list_for_event(ctx.user.id, ctx.exchange.id, "ical-1") ==
+               ["guest@example.com"]
+    end
   end
 
   describe "an event created on the calendar" do
@@ -253,13 +336,13 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
 
     test "goes to the calendar chosen, and blocks nothing in one that never does", ctx do
       %{event: event} = create_on_grid(ctx, %{calendar_id: "second-folder"})
-
-      assert ExchangeMailbox.items(ctx.mailbox)[event.provider_event_id].folder == "second-folder"
       assert busy_starts(ctx) == []
 
       changes = %{start_at: at(ctx.day, 14), end_at: at(ctx.day, 15)}
       assert {:ok, _updated} = Changes.update_event(ctx.user.id, event, changes)
       assert busy_starts(ctx) == []
+
+      assert ExchangeMailbox.items(ctx.mailbox)[event.provider_event_id].folder == "second-folder"
       assert event.provider_calendar_id == "second-folder"
     end
 
@@ -319,6 +402,11 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
 
       assert Map.keys(ExchangeMailbox.items(ctx.mailbox)) == [ctx.id]
     end
+  end
+
+  defp invitations do
+    for %{args: %{"attendee_email" => _email} = args} <- all_enqueued(worker: EmailWorker),
+        do: args
   end
 
   defp run_first_sync(ctx) do

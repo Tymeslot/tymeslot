@@ -6,7 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   A published feed has no delta mechanism: no sync token, no CTag, no
   per-event ETags worth trusting. Every run therefore fetches the whole file
   and replaces the integration's cached events in one transaction
-  (`IntegrationCacheQueries.replace_cached_rows/3`), which is
+  (`IntegrationCacheQueries.replace_cached_rows/4`), which is
   also what makes deletions visible: an event that has vanished from the
   feed simply isn't in the replacement set.
 

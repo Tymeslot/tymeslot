@@ -31,14 +31,19 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   guest was sent is recorded as each email goes out (`SeriesEntries`), since
   a write to the whole series drops the rows that would otherwise tell.
 
-  A single event, a master's own row, an Exchange item, or an occurrence
-  whose series' UID or first start cannot be told keeps its own uid.
+  An Exchange item is addressed by its item id: the invitation of an event
+  created here goes out before its iCalendar UID is known, and a sync then
+  caches it under that UID (`Tymeslot.Integrations.Calendar.Exchange.StandInQueries`).
+
+  A single event, a master's own row, or an occurrence whose series' UID or
+  first start cannot be told keeps its own uid.
   """
 
   alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.SeriesStart
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
@@ -68,8 +73,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
 
   @doc """
   The UID of the guest's entry for `event`: its series' UID for the series'
-  first occurrence, its own uid otherwise. `event` is the cached row, or a
-  map naming its integration and uid, which is read back.
+  first occurrence, its item id on Exchange, its own uid otherwise. `event` is
+  the cached row, or a map naming its integration and uid, which is read back.
   """
   @spec entry_uid(map()) :: String.t() | nil
   def entry_uid(event) do
@@ -77,9 +82,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
 
     case first_occurrence(row) do
       {:first, series_uid, _first} -> series_uid
-      _other -> Map.get(event, :uid)
+      _other -> exchange_item_id(row) || Map.get(event, :uid)
     end
   end
+
+  defp exchange_item_id(row),
+    do: if(ProviderConfig.ews?(Map.get(row, :provider)), do: Map.get(row, :provider_event_id))
 
   @doc """
   The invitation's entry for the series `original` (the occurrence an email

@@ -149,7 +149,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   On conflict by (calendar_integration_id, uid) all mutable fields are updated.
   The `id` and `inserted_at` columns are never touched.
 
-  Returns `{:ok, count}` on success or `{:error, reason}` on failure.
+  A row already cached keeps its own value of the columns `keep` names.
 
   `insert_all` runs no changeset, so an entry whose timing is incomplete for
   its kind (`ProviderCalendarEventSchema.timing_complete?/1`) is left out
@@ -163,10 +163,11 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   # events per page) would otherwise blow the limit in one statement.
   @upsert_chunk_size 1000
 
-  @spec upsert_batch([map()]) :: {:ok, non_neg_integer()}
-  def upsert_batch([]), do: {:ok, 0}
+  @spec upsert_batch([map()], [atom()]) :: {:ok, non_neg_integer()}
+  def upsert_batch(events_attrs, keep \\ [])
+  def upsert_batch([], _keep), do: {:ok, 0}
 
-  def upsert_batch(events_attrs) do
+  def upsert_batch(events_attrs, keep) do
     now = DateTime.utc_now(:microsecond)
 
     # Deduplicate by the conflict key before inserting. Recurring instances each
@@ -189,7 +190,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
       end)
       |> Map.values()
       |> Enum.chunk_every(@upsert_chunk_size)
-      |> Enum.reduce(0, fn chunk, acc -> acc + upsert_chunk(chunk) end)
+      |> Enum.reduce(0, fn chunk, acc -> acc + upsert_chunk(chunk, keep) end)
 
     {:ok, count}
   end
@@ -207,12 +208,12 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
     complete?
   end
 
-  defp upsert_chunk(entries) do
+  defp upsert_chunk(entries, keep) do
     {count, _rows} =
       Repo.insert_all(
         ProviderCalendarEventSchema,
         entries,
-        on_conflict: {:replace, replace_fields()},
+        on_conflict: {:replace, replace_fields() -- keep},
         conflict_target: [:calendar_integration_id, :uid]
       )
 

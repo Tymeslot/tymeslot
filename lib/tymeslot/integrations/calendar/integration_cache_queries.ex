@@ -11,7 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   many of one integration's rows in more than one statement, or that insert
   rows beside rows they update:
 
-    * a full refresh (`replace_cached_rows/3`), a delete-and-reinsert that is
+    * a full refresh (`replace_cached_rows/4`), a delete-and-reinsert that is
       never seen half done;
     * a sync's upsert (`Tymeslot.Integrations.Calendar.Sync.upsert_cache/2`),
       which updates the rows it already has, inserts the new ones and hands
@@ -93,8 +93,9 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   @integration_cache_lock_class 2
   @roles EventRole.all()
 
-  # Written by Tymeslot alone, never read from a provider.
-  @local_fields ~w(video_link video_integration_id ical_sequence last_notified_state)a
+  # Written by Tymeslot alone, never read from a provider. The id is among them
+  # because a guest update waiting to be sent names its event by it.
+  @local_fields ~w(id video_link video_integration_id ical_sequence last_notified_state)a
 
   @typedoc "Which of an integration's rows a full refresh replaces: all, or one role's."
   @type scope ::
@@ -202,39 +203,52 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   `{:role_except_calendars, role, provider_calendar_ids}` is the role's rows
   of every calendar but those named.
 
-  A row put back keeps the columns that are Tymeslot's own rather than the
-  provider's (its video, what its guests were last told, whose event it is),
-  as it would through an upsert.
+  A row put back keeps its id and the columns that are Tymeslot's own rather
+  than the provider's (its video, what its guests were last told, whose event
+  it is), as it would through an upsert.
+
+  Options:
+
+    * `:keep` - further columns a row put back keeps;
+    * `:read_at` - when the read behind `events_attrs` began. A row written
+      since is not deleted: the read may have been too early to hold it.
   """
-  @spec replace_cached_rows(pos_integer(), scope(), [map()]) ::
+  @spec replace_cached_rows(pos_integer(), scope(), [map()], keyword()) ::
           {:ok, non_neg_integer()} | {:error, term()}
-  def replace_cached_rows(calendar_integration_id, scope, events_attrs)
+  def replace_cached_rows(calendar_integration_id, scope, events_attrs, opts \\ [])
       when is_list(events_attrs) do
+    keep = Keyword.get(opts, :keep, [])
+    local_fields = @local_fields ++ keep
+
     under_lock(calendar_integration_id, fn ->
       {_deleted, rows} =
         ProviderCalendarEventSchema
         |> where([e], e.calendar_integration_id == ^calendar_integration_id)
         |> where_scope(scope)
-        |> select([e], {e.uid, map(e, ^[:created_by_tymeslot | @local_fields])})
+        |> where_written_before(opts[:read_at])
+        |> select([e], {e.uid, map(e, ^[:created_by_tymeslot | local_fields])})
         |> Repo.delete_all()
 
       replaced = Map.new(rows)
 
       {:ok, count} =
         events_attrs
-        |> Enum.map(&keep_local_fields(&1, replaced[&1.uid]))
-        |> ProviderCalendarEventQueries.upsert_batch()
+        |> Enum.map(&keep_local_fields(&1, replaced[&1.uid], local_fields))
+        |> ProviderCalendarEventQueries.upsert_batch(keep)
 
       drop_orphaned_overrides(calendar_integration_id, scope, Map.keys(replaced))
       count
     end)
   end
 
-  defp keep_local_fields(attrs, nil), do: attrs
+  defp where_written_before(query, nil), do: query
+  defp where_written_before(query, read_at), do: where(query, [e], e.updated_at < ^read_at)
 
-  defp keep_local_fields(attrs, replaced) do
+  defp keep_local_fields(attrs, nil, _local_fields), do: attrs
+
+  defp keep_local_fields(attrs, replaced, local_fields) do
     attrs
-    |> Map.merge(Map.take(replaced, @local_fields))
+    |> Map.merge(Map.take(replaced, local_fields))
     |> Map.update(
       :created_by_tymeslot,
       replaced.created_by_tymeslot,

@@ -128,7 +128,7 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   #
   # Callers writing through `upsert_cache/2` get this for free and must not call
   # it themselves; the one caller that needs it explicitly is
-  # `full_refresh_for_role/3`, which writes by a different query.
+  # `full_refresh_for_role/4`, which writes by a different query.
   #
   # Ownership does not have to be inferred from the payload at all. A mirrored
   # booking shares an identifier with the meeting it came from, which is the
@@ -192,15 +192,27 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   interval, and Exchange reaches the cache through this function alone —
   without it, a booking mirrored to an Exchange calendar stays unowned and
   `CalDAV.OfflineQueue`-style recovery keyed on that flag never applies to it.
+
+  `read_at: datetime` in `opts` leaves a row written since the read began
+  (`IntegrationCacheQueries.replace_cached_rows/4`).
   """
-  @spec full_refresh_for_role(CalendarIntegrationSchema.t(), String.t(), [CalendarEvent.t()]) ::
-          {:ok, non_neg_integer()} | {:error, term()}
-  def full_refresh_for_role(%CalendarIntegrationSchema{} = integration, role, calendar_events)
+  @spec full_refresh_for_role(
+          CalendarIntegrationSchema.t(),
+          String.t(),
+          [CalendarEvent.t()],
+          keyword()
+        ) :: {:ok, non_neg_integer()} | {:error, term()}
+  def full_refresh_for_role(
+        %CalendarIntegrationSchema{} = integration,
+        role,
+        calendar_events,
+        opts \\ []
+      )
       when is_binary(role) and is_list(calendar_events),
-      do: full_refresh(integration, {:role, role}, role, calendar_events)
+      do: full_refresh(integration, {:role, role}, role, calendar_events, opts)
 
   @doc """
-  `full_refresh_for_role/3` for the rows of one calendar alone: a read that
+  `full_refresh_for_role/4` for the rows of one calendar alone: a read that
   answers for that calendar and no other, such as the busy periods of a
   CalDAV calendar shared as busy times only, replaces only its rows.
   """
@@ -232,7 +244,7 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
       do:
         full_refresh(integration, {:role_except_calendars, role, provider_calendar_ids}, role, [])
 
-  defp full_refresh(integration, scope, role, calendar_events) do
+  defp full_refresh(integration, scope, role, calendar_events, opts \\ []) do
     attrs =
       integration
       |> flag_tymeslot_owned(calendar_events)
@@ -242,7 +254,8 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
           |> Map.put(:role, role))
       )
 
-    IntegrationCacheQueries.replace_cached_rows(integration.id, scope, attrs)
+    opts = Keyword.put(opts, :keep, unread_fields(integration))
+    IntegrationCacheQueries.replace_cached_rows(integration.id, scope, attrs, opts)
   rescue
     e ->
       ErrorTracking.report_error(e, __STACKTRACE__, %{
@@ -253,6 +266,12 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
 
       {:error, Exception.message(e)}
   end
+
+  # Exchange is never sent an event's guests, or it would invite them itself
+  # (`Exchange.Writes.from_event_data/1`), and its sync reads none, so the
+  # cached row is the only record of them.
+  defp unread_fields(%{provider: provider}),
+    do: if(ProviderConfig.ews?(provider), do: [:attendees], else: [])
 
   @doc """
   Writes a batch of normalised events to the local cache.
@@ -293,7 +312,9 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
             |> Map.put(:role, role))
         )
 
-      {:ok, count} = ProviderCalendarEventQueries.upsert_batch(attrs_list)
+      {:ok, count} =
+        ProviderCalendarEventQueries.upsert_batch(attrs_list, unread_fields(integration))
+
       drop_replaced_masters(integration.id, calendar_events)
       drop_replaced_series_rows(integration.id, calendar_events)
       count
