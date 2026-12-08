@@ -36,6 +36,12 @@ defmodule TymeslotWeb.Components.SiteComponents do
       `%{label:, url:, icon:}` entries. A `:menu` with no `pages` collapses to a
       plain link to its `url`.
 
+  ## Logo link
+
+  `home_path` is where the logo takes a signed-out visitor when the logo links
+  to the marketing site, for a caller whose home page has an address per
+  language. It defaults to the configured `site_home_path`.
+
   ## Slots
 
     * `end_actions` — optional controls rendered in the desktop right-hand action
@@ -48,6 +54,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
   """
   attr :current_user, :map, default: nil
   attr :menu_sections, :list, default: []
+  attr :home_path, :string, default: nil
   slot :end_actions, required: false
   slot :mobile_actions, required: false
 
@@ -57,7 +64,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
     <nav class="bg-white border-b-4 border-turquoise-500 shadow-xl relative z-50">
       <div class="container mx-auto flex justify-between items-center gap-2 2xl:gap-4 px-6 xl:px-4 2xl:px-6 py-5">
         <.nav_sublink
-          url={logo_link(@current_user)}
+          url={logo_link(@current_user, @home_path)}
           class="flex items-center shrink-0 text-tymeslot-900 hover:text-turquoise-600 transition-all hover:scale-105"
         >
           <.logo mode={:full} img_class="h-12 xl:h-10 2xl:h-12 shrink-0" />
@@ -376,8 +383,10 @@ defmodule TymeslotWeb.Components.SiteComponents do
       link labels are a caller concern (they live in the caller's gettext
       catalogues), so Core does not build them here. Core standalone passes none,
       leaving just the brand column and copyright.
+    * `home_path` — where the logo links.
   """
   attr :link_columns, :list, default: []
+  attr :home_path, :string, default: "/"
 
   @spec site_footer(map()) :: Phoenix.LiveView.Rendered.t()
   def site_footer(assigns) do
@@ -387,7 +396,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
         <div class="flex flex-col lg:flex-row gap-12 mb-12">
           <%!-- Brand column --%>
           <div class="lg:w-72 shrink-0">
-            <.link href={~p"/"} class="inline-block mb-5">
+            <.link href={@home_path} class="inline-block mb-5">
               <.logo mode={:full} img_class="h-10" />
             </.link>
             <p class="text-tymeslot-400 text-token-sm leading-relaxed mb-6 max-w-xs">
@@ -473,8 +482,8 @@ defmodule TymeslotWeb.Components.SiteComponents do
   end
 
   # Private helper function to determine logo link destination
-  @spec logo_link(map() | nil) :: String.t()
-  defp logo_link(current_user) do
+  @spec logo_link(map() | nil, String.t() | nil) :: String.t()
+  defp logo_link(current_user, home_path) do
     cond do
       # If user is logged in, always go to dashboard
       current_user ->
@@ -482,7 +491,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
 
       # If logo should link to marketing, go to the site home path
       Config.logo_links_to_marketing?() ->
-        Config.site_home_path()
+        home_path || Config.site_home_path()
 
       # If standalone, go to login
       true ->
