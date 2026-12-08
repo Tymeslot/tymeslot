@@ -436,6 +436,8 @@ defmodule Tymeslot.CalendarGrid.EventMove do
 
     case CalendarEvents.delete_event(event.uid, context, opts) do
       :ok ->
+        ExchangeItem.free_old_time(event)
+
         {:ok, _deleted} =
           ProviderCalendarEventQueries.delete_by_uid(event.calendar_integration_id, event.uid)
 

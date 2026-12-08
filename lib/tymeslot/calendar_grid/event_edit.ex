@@ -471,6 +471,7 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
     # A no-op unless the event holds a recorded video room whose times the
     # change moved.
     EventVideoRooms.rescheduled(updated)
+    ExchangeItem.free_old_time(updated, Map.get(payload, :changed_fields, []))
     {:ok, updated}
   end
 

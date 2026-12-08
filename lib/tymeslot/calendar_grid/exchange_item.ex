@@ -8,9 +8,15 @@ defmodule Tymeslot.CalendarGrid.ExchangeItem do
   lose them for good. So an edit writes only the fields it changes, and a
   write that replaces or copies the notes reads them from the server first.
 
+  The time it blocks comes from a read of the whole mailbox, cached apart from
+  the event (`Exchange.SyncCycle`), so a write cannot free the event's old
+  time in the cache, and asks for a sync to do it.
+
   Every function here leaves an event of any other provider as it is.
   """
 
+  alias Tymeslot.CalendarGrid.Occurrence
+  alias Tymeslot.CalendarGrid.SeriesEdit
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.Exchange.StandInQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
@@ -99,6 +105,22 @@ defmodule Tymeslot.CalendarGrid.ExchangeItem do
   @spec put_role(map()) :: map()
   def put_role(row),
     do: if(exchange?(row), do: Map.put(row, :role, StandInQueries.role(row)), else: row)
+
+  @doc """
+  Asks for a sync after a write that took `event` off a time it blocked: a
+  delete, a move to another calendar, or an edit that wrote `fields`
+  (`put_changed_fields/3`). Call it before the event's cached row is deleted.
+
+  An event no sync has read yet (its row has no change key) blocks nothing
+  but through its own row, so there is nothing to free.
+  """
+  @spec free_old_time(map(), [atom()]) :: :ok
+  def free_old_time(event, fields \\ [:timing]) do
+    if exchange?(event) and Enum.any?(fields, &(&1 in [:timing, :transparency])) and
+         is_binary(Map.get(Occurrence.cached_row(event), :etag)),
+       do: SeriesEdit.request_sync_unless_backing_off("exchange", event.calendar_integration_id),
+       else: :ok
+  end
 
   defp fetch_notes(user_id, event) do
     CalendarEvents.fetch_exchange_notes(

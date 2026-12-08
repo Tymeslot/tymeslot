@@ -29,6 +29,7 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
+  alias Tymeslot.Workers.SyncExchangeCalendarWorker
 
   setup do
     with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
@@ -188,6 +189,21 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
 
       :ok = ctx.exchange |> Repo.reload!() |> run()
       assert busy_starts(ctx) == [at(ctx.day, 14)]
+    end
+
+    test "what takes it off its old time asks for the sync that frees it", ctx do
+      assert {:ok, _updated} = Changes.update_event(ctx.user.id, ctx.event, %{summary: "Renamed"})
+      refute_enqueued(sync_job(ctx))
+
+      for write <- [
+            &Changes.update_event(&1, &2, %{start_at: at(ctx.day, 14), end_at: at(ctx.day, 15)}),
+            &Changes.update_event(&1, &2, %{transparency: "transparent"}),
+            &EventDeletion.delete_event/2
+          ] do
+        assert {:ok, _written} = write.(ctx.user.id, ctx.event)
+        assert_enqueued(sync_job(ctx))
+        Repo.delete_all(Oban.Job)
+      end
     end
 
     test "guests added to it outlast a sync", ctx do
@@ -403,6 +419,12 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
       assert Map.keys(ExchangeMailbox.items(ctx.mailbox)) == [ctx.id]
     end
   end
+
+  defp sync_job(ctx),
+    do: [
+      worker: SyncExchangeCalendarWorker,
+      args: %{calendar_integration_id: ctx.exchange.id}
+    ]
 
   defp invitations do
     for %{args: %{"attendee_email" => _email} = args} <- all_enqueued(worker: EmailWorker),
