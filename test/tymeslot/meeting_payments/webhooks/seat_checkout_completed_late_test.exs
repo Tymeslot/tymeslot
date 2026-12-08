@@ -11,7 +11,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedLateTest do
 
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: [:mailbox, :telemetry, :app_env]
+  @moduletag sync: [:mailbox, :telemetry]
 
   import Swoosh.TestAssertions
   import Tymeslot.Factory

@@ -50,6 +50,14 @@ defmodule Tymeslot.Migrations.ClearErasedPhoneNumbersFromAttendeeTextsTest do
         attendee_phone: "+49 30 1234",
         attendee_texts: @texts
       ),
+      # Not erased, and without a location of its own.
+      insert(:meeting,
+        location_kind: "phone",
+        location: nil,
+        attendee_email: "booker@example.com",
+        attendee_phone: nil,
+        attendee_texts: @texts
+      ),
       # Erased, showing the host's own number.
       insert(:meeting,
         location_kind: "phone",
@@ -69,6 +77,6 @@ defmodule Tymeslot.Migrations.ClearErasedPhoneNumbersFromAttendeeTextsTest do
     MigrationRunner.replay!(@version)
 
     assert Enum.map(kept, &Repo.get!(MeetingSchema, &1.id).attendee_texts) ==
-             [@texts, @texts, @texts]
+             [@texts, @texts, @texts, @texts]
   end
 end

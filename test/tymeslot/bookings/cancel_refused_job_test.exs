@@ -55,13 +55,7 @@ defmodule Tymeslot.Bookings.CancelRefusedJobTest do
     end
 
     test "a host's cancellation still refunds and tells everyone", ctx do
-      payment = paid(ctx)
-      StripeStub.expect(:create_refund, 1, &StripeStubResponses.refund(&1, "re_refused_job"))
-
-      assert {:ok, %{status: :cancelled}} =
-               Meetings.cancel_meeting_with_refund(ctx.meeting, ctx.host.id, {:refund, 2000})
-
-      assert BookingPaymentQueries.get(payment.id).refunded_amount_cents == 2000
+      assert_refunded(ctx)
       assert_enqueued(worker: CalendarEventWorker, args: %{action: "delete"})
       assert_told(ctx.meeting)
     end
@@ -77,6 +71,31 @@ defmodule Tymeslot.Bookings.CancelRefusedJobTest do
       assert :ok = Cancel.finalise_cancellation(cancelled)
       assert_told(ctx.meeting)
     end
+  end
+
+  describe "another job refused" do
+    test "the calendar event's deletion: still refunds and tells everyone", ctx do
+      JobRefusal.refuse_jobs(CalendarEventWorker)
+      assert_refunded(ctx)
+      assert_told(ctx.meeting)
+    end
+
+    test "the emails: still refunds and clears the calendar and the room", ctx do
+      JobRefusal.refuse_jobs(EmailWorker)
+      assert_refunded(ctx)
+      assert_enqueued(worker: CalendarEventWorker, args: %{action: "delete"})
+      assert_enqueued(worker: VideoSyncWorker)
+    end
+  end
+
+  defp assert_refunded(ctx) do
+    payment = paid(ctx)
+    StripeStub.expect(:create_refund, 1, &StripeStubResponses.refund(&1, "re_refused_job"))
+
+    assert {:ok, %{status: :cancelled}} =
+             Meetings.cancel_meeting_with_refund(ctx.meeting, ctx.host.id, {:refund, 2000})
+
+    assert BookingPaymentQueries.get(payment.id).refunded_amount_cents == 2000
   end
 
   defp paid(%{host: host, meeting: meeting}) do

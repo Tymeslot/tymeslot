@@ -62,8 +62,8 @@ defmodule Tymeslot.Migrations.RestoreVenueAddressesOverwrittenByVideoLinksTest d
       overwritten(venue_id: venue.id, location: "Old office (1 Low Road)"),
       overwritten(venue_id: venue.id, location: "Old office", meeting_url: nil),
       overwritten(venue_id: nil),
-      overwritten(location_kind: :video),
-      overwritten(location_kind: :custom)
+      overwritten(venue_id: venue.id, location_kind: :video),
+      overwritten(venue_id: venue.id, location_kind: :custom)
     ]
 
     MigrationRunner.replay!(@version)

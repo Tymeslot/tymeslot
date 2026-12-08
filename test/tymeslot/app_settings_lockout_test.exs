@@ -10,7 +10,7 @@ defmodule Tymeslot.AppSettingsLockoutTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :infrastructure
-  @moduletag sync: [:system_env, :app_env]
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.Factory
