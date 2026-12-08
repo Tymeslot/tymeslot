@@ -395,13 +395,16 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   (`Events.delete_occurrence/4`), and the answer is
   `{:ok, %{document: document}}` with the document now on the server, `nil`
   once nothing of the series was left and the resource was deleted.
+
+  An event that is not there counts as deleted, unless `missing: :error` asks
+  for `{:error, :not_found}`.
   """
   @spec delete_event(caldav_client(), String.t(), keyword()) ::
           :ok | {:ok, %{document: String.t() | nil}} | {:error, term()}
   def delete_event(client, uid, opts \\ []) do
     case {opts[:occurrence], primary_calendar_path(client)} do
       {%{} = occurrence, path} -> Events.delete_occurrence(client, path, occurrence, opts)
-      {nil, nil} -> :ok
+      {nil, nil} -> if opts[:missing] == :error, do: {:error, :not_found}, else: :ok
       {nil, path} -> Events.delete_calendar_event(client, path, uid, opts)
     end
   end

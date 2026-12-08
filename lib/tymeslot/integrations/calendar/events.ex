@@ -234,6 +234,8 @@ defmodule Tymeslot.Integrations.Calendar.Events do
 
   `opts` reach the provider unchanged; pass `provider_event_id:` when the
   event is addressed by its provider-native id rather than its iCal UID.
+  Outlook and CalDAV count an event that is not there as deleted, unless
+  `missing: :error` asks for `{:error, :not_found}`, as Google always answers.
 
   On a CalDAV-family calendar, `occurrence:` (see
   `Tymeslot.Integrations.Calendar.CalDAV.Events.occurrence/0`) deletes only
@@ -313,17 +315,18 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   end
 
   @doc """
-  Deletes an event as `delete_event/3` does, and settles what the delete's
-  `:not_found` means.
+  Deletes an event as `delete_event/3` does with `missing: :error`, and
+  settles what the delete's `:not_found` means.
 
   That answer says only that nothing was at the address the delete used: the
   event may be gone, removed by another client or a sync race, or it may have
   been moved to another calendar since it was synced. So it is looked for in
-  every writable calendar of the account (`fetch_event/2`). When none has it,
-  it is off the calendar as asked, and the answer is
-  `{:ok, %{already_gone: true}}`. When one does, the delete failed with
-  `:not_found`; when the lookup fails, with the lookup's reason. A provider
-  that cannot fetch a single event has only the 404 to go on.
+  every writable calendar of the account (`fetch_event/2`, with `lookup:`
+  merged into the ref: a series is found by its own UID, not its
+  occurrence's). When none has it, it is off the calendar as asked, and the
+  answer is `{:ok, %{already_gone: true}}`. When one does, the delete failed
+  with `:not_found`; when the lookup fails, with `{:unconfirmed, reason}`. A
+  provider that cannot fetch a single event has only the 404 to go on.
 
   Otherwise `{:ok, deleted}`, with the `:document` a delete of one occurrence
   answers, or the delete's own error.
@@ -332,15 +335,17 @@ defmodule Tymeslot.Integrations.Calendar.Events do
           {:ok, %{optional(:document) => String.t() | nil, optional(:already_gone) => true}}
           | {:error, term()}
   def delete_confirmed(uid, context, opts) do
-    case delete_event(uid, context, opts) do
-      {:error, :not_found} -> confirm_gone(uid, context, opts)
+    {lookup, opts} = Keyword.pop(opts, :lookup, %{})
+
+    case delete_event(uid, context, Keyword.put(opts, :missing, :error)) do
+      {:error, :not_found} -> confirm_gone(uid, context, opts, lookup)
       result -> deleted(result)
     end
   end
 
   # An event found anywhere is still on the calendar, so the delete's 404
   # stands as the failure it is. `:unsupported` leaves only the 404 to go on.
-  defp confirm_gone(uid, context, opts) do
+  defp confirm_gone(uid, context, opts, lookup) do
     event_ref = %{
       uid: uid,
       ical_uid: uid,
@@ -348,10 +353,10 @@ defmodule Tymeslot.Integrations.Calendar.Events do
       calendar_id: opts[:calendar_id]
     }
 
-    case fetch_event(event_ref, context) do
+    case fetch_event(Map.merge(event_ref, lookup), context) do
       {:ok, _found} -> {:error, :not_found}
       {:error, reason} when reason in [:not_found, :unsupported] -> {:ok, %{already_gone: true}}
-      {:error, _reason} = error -> error
+      {:error, reason} -> {:error, {:unconfirmed, reason}}
     end
   end
 

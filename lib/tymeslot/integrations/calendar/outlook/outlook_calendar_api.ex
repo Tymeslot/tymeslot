@@ -335,39 +335,35 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     end
   end
 
-  @doc """
-  Deletes an event from the primary calendar.
-  """
+  @doc "Deletes an event by its Graph id alone, as `delete_event/4` does without a calendar."
   @impl CalendarAPIBehaviour
   @spec delete_event(CalendarIntegrationSchema.t(), String.t()) ::
           :ok | api_error()
-  def delete_event(%CalendarIntegrationSchema{} = integration, event_id) do
-    Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      case make_request(:delete, event_path(event_id), token, %{}) do
-        {:ok, _response} -> :ok
-        {:error, :not_found, _msg} -> :ok
-        error -> error
-      end
-    end)
-  end
+  def delete_event(%CalendarIntegrationSchema{} = integration, event_id),
+    do: delete_event(integration, nil, event_id, [])
 
   @doc """
-  Deletes an event from a specific calendar.
+  Deletes an event from a specific calendar, or wherever it is when
+  `calendar_id` is nil.
+
+  An event that is not there counts as deleted, unless `missing: :error`
+  asks for the `:not_found` error: Graph answers the old id of an event
+  moved to another calendar the same way.
   """
   @impl CalendarAPIBehaviour
-  @spec delete_event(CalendarIntegrationSchema.t(), String.t(), String.t()) ::
+  @spec delete_event(CalendarIntegrationSchema.t(), String.t() | nil, String.t(), keyword()) ::
           :ok | api_error()
-  def delete_event(%CalendarIntegrationSchema{} = integration, calendar_id, event_id) do
+  def delete_event(%CalendarIntegrationSchema{} = integration, calendar_id, event_id, opts \\ []) do
+    path =
+      if calendar_id,
+        do: calendar_path(calendar_id, "/events/#{HTTP.segment(event_id)}"),
+        else: event_path(event_id)
+
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      case make_request(
-             :delete,
-             calendar_path(calendar_id, "/events/#{HTTP.segment(event_id)}"),
-             token,
-             %{}
-           ) do
-        {:ok, _response} -> :ok
-        {:error, :not_found, _msg} -> :ok
-        error -> error
+      case {make_request(:delete, path, token, %{}), opts[:missing]} do
+        {{:ok, _response}, _missing} -> :ok
+        {{:error, :not_found, _msg}, missing} when missing != :error -> :ok
+        {error, _missing} -> error
       end
     end)
   end

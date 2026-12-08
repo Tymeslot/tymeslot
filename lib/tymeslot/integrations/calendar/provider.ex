@@ -247,13 +247,16 @@ defmodule Tymeslot.Integrations.Calendar.Provider do
   `calendar_id`), CalDAV servers by its href in `provider_event_id` or else by
   `uid` within the client's calendar. `ical_uid` is the iCalendar UID the
   event's cached row carries, which Outlook falls back to when the event moved
-  to another calendar and its id changed. `calendar_integration_id` labels the
-  events returned.
+  to another calendar and its id changed. For one occurrence of an Outlook
+  series, `series_master_id` names its master and `ical_uid` is the master's:
+  Graph never finds an occurrence by a UID. `calendar_integration_id` labels
+  the events returned.
   """
   @type event_ref :: %{
           optional(:uid) => String.t() | nil,
           optional(:provider_event_id) => String.t() | nil,
           optional(:ical_uid) => String.t() | nil,
+          optional(:series_master_id) => String.t() | nil,
           optional(:calendar_id) => String.t() | nil,
           optional(:calendar_integration_id) => integer() | nil
         }

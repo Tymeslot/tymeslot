@@ -234,10 +234,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
   def delete_occurrence(client, calendar_path, occurrence, opts) do
     exclude = &Series.exclude_occurrence(&1, occurrence.key, occurrence.timezone)
 
-    case rewrite_series(client, calendar_path, occurrence, exclude, opts) do
+    case {rewrite_series(client, calendar_path, occurrence, exclude, opts), opts[:missing]} do
+      {{:ok, :gone}, :error} -> {:error, :not_found}
       # The whole series is already gone, and the occurrence with it.
-      {:ok, :gone} -> {:ok, %{document: nil}}
-      result -> result
+      {{:ok, :gone}, _missing} -> {:ok, %{document: nil}}
+      {result, _missing} -> result
     end
   end
 
@@ -465,6 +466,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
            client.password,
            Scheduling.write_opts(client, opts)
          ) do
+      {:ok, %Req.Response{status: 404}} -> {:ok, :gone}
       {:ok, %Req.Response{}} -> {:ok, %{document: nil}}
       {:error, reason} -> {:error, reason}
     end

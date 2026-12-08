@@ -1,0 +1,50 @@
+defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPIDeleteMissingTest do
+  @moduledoc """
+  Deleting an event Graph answers 404 for: done, for a caller that only wants
+  it off the calendar, or `:not_found`, for one that must know whether it was
+  there (`missing: :error`).
+  """
+
+  use Tymeslot.DataCase, async: true
+
+  @moduletag :calendar
+  @moduletag :integrations
+
+  import Mox
+
+  alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
+  alias Tymeslot.Security.Encryption
+
+  setup :verify_on_exit!
+
+  setup do
+    stub(Tymeslot.HTTPClientMock, :request, fn :delete, _url, _body, _headers, _opts ->
+      {:ok, %Req.Response{status: 404, body: ""}}
+    end)
+
+    integration =
+      insert(:calendar_integration,
+        provider: "outlook",
+        access_token_encrypted: Encryption.encrypt("valid_token"),
+        token_expires_at: DateTime.add(DateTime.utc_now(), 3600)
+      )
+
+    %{integration: integration}
+  end
+
+  test "counts as deleted", %{integration: integration} do
+    assert :ok = CalendarAPI.delete_event(integration, "event123")
+    assert :ok = CalendarAPI.delete_event(integration, "primary", "event123")
+  end
+
+  for calendar_id <- ["primary", nil] do
+    test "is :not_found when asked to say, with calendar #{inspect(calendar_id)}", %{
+      integration: integration
+    } do
+      assert {:error, :not_found, _message} =
+               CalendarAPI.delete_event(integration, unquote(calendar_id), "event123",
+                 missing: :error
+               )
+    end
+  end
+end

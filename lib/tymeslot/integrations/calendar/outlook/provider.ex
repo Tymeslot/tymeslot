@@ -248,13 +248,17 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   up by the iCalendar UID in `ical_uid`, which a move keeps, and it is
   `{:error, :not_found}` only when no calendar holds it. Without an
   `ical_uid` the absence is unconfirmed.
+
+  An occurrence (`series_master_id`) is gone when its master is still where
+  it was. When the master is not, the series is looked up by the master's
+  iCalendar UID, and answered in the occurrence's place once found.
   """
   @impl Tymeslot.Integrations.Calendar.Provider
   def fetch_event(integration, %{provider_event_id: event_id} = ref)
       when is_binary(event_id) and event_id != "" do
     fetched =
       case get_live_event(integration, event_id) do
-        {:error, :not_found} -> find_by_ical_uid(integration, Map.get(ref, :ical_uid))
+        {:error, :not_found} -> find_moved(integration, ref)
         other -> other
       end
 
@@ -262,6 +266,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   end
 
   def fetch_event(_integration, _ref), do: {:error, :unaddressable}
+
+  defp find_moved(integration, %{series_master_id: master_id} = ref) when is_binary(master_id) do
+    case get_live_event(integration, master_id) do
+      {:ok, _master} -> {:error, :not_found}
+      {:error, :not_found} -> find_by_ical_uid(integration, Map.get(ref, :ical_uid))
+      error -> error
+    end
+  end
+
+  defp find_moved(integration, ref), do: find_by_ical_uid(integration, Map.get(ref, :ical_uid))
 
   defp get_live_event(integration, event_id) do
     case api_module().get_event(integration, event_id) do
@@ -311,11 +325,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
     # a caller that names none.
     calendar_id = opts[:calendar_id] || integration.default_booking_calendar_id
 
-    if calendar_id do
-      api_module().delete_event(integration, calendar_id, event_id)
-    else
-      # Fallback to default API method for backward compatibility
-      api_module().delete_event(integration, event_id)
+    case {opts[:missing], calendar_id} do
+      {:error, _calendar_id} ->
+        api_module().delete_event(integration, calendar_id, event_id, missing: :error)
+
+      {_missing, nil} ->
+        api_module().delete_event(integration, event_id)
+
+      {_missing, _calendar_id} ->
+        api_module().delete_event(integration, calendar_id, event_id)
     end
   end
 

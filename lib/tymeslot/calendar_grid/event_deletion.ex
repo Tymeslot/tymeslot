@@ -92,6 +92,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.MeetingState
 
@@ -335,6 +336,10 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
            attendees_notified: notified
          }}
 
+      # Not queued: the replayed delete would take the same 404 for done.
+      {:error, {:unconfirmed, reason}} ->
+        {:error, %{reason: reason, retry: :not_queued}}
+
       {:error, reason} ->
         {:error, %{reason: reason, retry: queue_retry(event, reason)}}
     end
@@ -352,6 +357,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
          {scope, notify?}
        ) do
     with {:ok, opts, removal} <- series_delete(family, scope, stored),
+         opts = [lookup: series_lookup(scope, stored)] ++ opts,
          {:ok, removal} <- provider_delete(uid, {integration_id, user_id}, opts, removal) do
       notified = notify_attendees(notify?, stored, user_id, scope)
       purge_local_traces(user_id, event, stored, removal)
@@ -364,8 +370,19 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
          attendees_notified: notified
        }}
     else
+      {:error, {:unconfirmed, reason}} -> {:error, %{reason: reason, retry: :not_queued}}
       {:error, reason} -> {:error, %{reason: reason, retry: :not_queued}}
     end
+  end
+
+  # A series moved to another calendar is found by its own UID, which an
+  # occurrence's row is not cached under.
+  defp series_lookup(scope, stored) do
+    master_id = Map.get(stored, :recurring_event_id)
+    uid = SeriesIdentity.series_uid(stored) || if(master_id in [nil, ""], do: stored.uid)
+    lookup = %{uid: uid, ical_uid: uid}
+
+    if scope == :occurrence, do: Map.put(lookup, :series_master_id, master_id), else: lookup
   end
 
   defp series_delete(:provider_ids, :occurrence, %{recurring_event_id: master_id} = stored)

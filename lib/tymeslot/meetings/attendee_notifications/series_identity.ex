@@ -322,9 +322,14 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   defp same_start?(%Date{} = a, %Date{} = b), do: Date.compare(a, b) == :eq
   defp same_start?(_a, _b), do: false
 
-  # Only an occurrence names a series apart from itself: a single event or a
-  # master's own row is filed under its own UID.
-  defp series_uid(row) do
+  @doc """
+  The UID of the series the cached occurrence `row` belongs to (see the
+  moduledoc), or nil when it is not known. Only an occurrence names a series
+  apart from itself: a single event or a master's own row is filed under its
+  own UID, and answers nil.
+  """
+  @spec series_uid(map()) :: String.t() | nil
+  def series_uid(row) do
     case to_string(Map.get(row, :provider)) do
       "google" -> google_series_uid(row)
       "outlook" -> outlook_series_uid(row)
@@ -341,8 +346,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
 
   defp unstamped(uid) when is_binary(uid) do
     case Regex.run(@google_stamp, uid, capture: :all_but_first) do
-      [series_uid] -> series_uid
-      nil -> nil
+      [series_uid] when is_binary(series_uid) -> series_uid
+      _unstamped -> nil
     end
   end
 

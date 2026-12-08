@@ -62,7 +62,10 @@ defmodule Tymeslot.Integrations.Calendar.EventsTest do
 
       expect(Tymeslot.CalendarMock, :delete_event, fn "uid-linked",
                                                       {_integration_id, ^user_id},
-                                                      [provider_event_id: "prov-linked"] ->
+                                                      [
+                                                        missing: :error,
+                                                        provider_event_id: "prov-linked"
+                                                      ] ->
         :ok
       end)
 
@@ -161,7 +164,7 @@ defmodule Tymeslot.Integrations.Calendar.EventsTest do
     # not gone, and its booking stands.
     for {lookup, reason} <- [
           {{:ok, [:found_elsewhere]}, :not_found},
-          {{:error, :network_error}, :network_error}
+          {{:error, :network_error}, {:unconfirmed, :network_error}}
         ] do
       test "leaves the linked meeting alone when the 404's lookup answers #{inspect(lookup)}",
            %{integration: integration} do
