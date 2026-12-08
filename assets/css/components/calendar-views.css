@@ -437,6 +437,30 @@
   white-space: nowrap;
 }
 
+/* The guests' answers, the seat lock and "waiting to sync", at the row's end. */
+.cal-agenda-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--cal-text-muted);
+}
+
+.cal-agenda-status .cal-mreplies {
+  margin-left: 0;
+}
+
+.cal-agenda-status .cal-ev-dot {
+  position: static;
+}
+
+/* On a bar the dot comes before the title, which truncates. */
+.cal-adbar .cal-ev-dot,
+.cal-mbar .cal-ev-dot {
+  position: static;
+  display: inline-block;
+  margin-right: 4px;
+}
+
 .cal-agenda-empty,
 .cal-agenda-more {
   margin: 24px 0;

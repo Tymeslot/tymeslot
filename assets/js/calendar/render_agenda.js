@@ -7,7 +7,7 @@
  * by the lens: All or only Bookings (`data-agenda-lens`, the one shown
  * pressed). Compact density (`data-density`) tightens the rows. Pure; every string comes from the server and is escaped.
  */
-import { colour, dateLabel, escapeHtml, interpolate, ownColour, requestAria, requestFlag } from "./render.js";
+import { attentionDot, colour, dateLabel, escapeHtml, interpolate, repliesDot, requestAria, requestFlag, statusClasses, statusNotes } from "./render.js";
 import { AGENDA_LENSES } from "./agenda.js";
 import { dayNumber, formatMinutes, isoWeekday } from "./time.js";
 
@@ -53,16 +53,14 @@ function row(item, day, { strings, timeFormat, now }) {
   const e = item.event;
   const time = timeText(item, strings, timeFormat);
   const flag = requestFlag(e, strings);
-  const past = e.endMin <= now;
-  const free = e.free && !e.expired;
-  const classes = ["cal-agenda-row", past && "is-past", free && "is-free", e.kind === "booking" && "is-booking", ownColour(e) && "has-colour", flag && "is-request", e.expired && "is-expired", e.attention && "is-attention"].filter(Boolean).join(" ");
-  const label = [e.title, flag && requestAria(e, strings), dateLabel(day, strings), time, free && strings.shown_as_free, past && strings.ended, e.attention && strings.waiting_to_sync].filter(Boolean).join(", ");
+  const classes = ["cal-agenda-row", ...statusClasses(e, now)].join(" ");
+  const label = [e.title, flag && requestAria(e, strings), dateLabel(day, strings), time, ...statusNotes(e, strings, now)].filter(Boolean).join(", ");
   return (
     `<button type="button" class="${classes}" data-event-id="${escapeHtml(e.id)}" aria-label="${escapeHtml(label)}" style="--cal-ev:${colour(e.colour)}">` +
     `<span class="cal-agenda-time">${escapeHtml(time)}</span>` +
     `<span class="cal-agenda-swatch" aria-hidden="true"></span>` +
     `<span class="cal-agenda-title">${flag ? `<span class="cal-agenda-flag">${escapeHtml(flag)}</span> ` : ""}${escapeHtml(e.title)}</span>` +
-    (e.attention ? `<span class="cal-ev-dot" aria-hidden="true"></span>` : "") +
+    `<span class="cal-agenda-status" aria-hidden="true">${repliesDot(e)}${e.locked ? (strings.icons?.lock ?? "") : ""}${attentionDot(e)}</span>` +
     `</button>`
   );
 }

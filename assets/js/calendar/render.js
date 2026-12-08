@@ -166,13 +166,11 @@ function allDayLane({ bars, more, warn, rows }, days, { strings, now, byId, metr
     const first = dateLabel(isoFromDay(e.startDay), strings);
     const span = e.endDay - e.startDay > 1 ? `${first} – ${dateLabel(isoFromDay(e.endDay - 1), strings)}` : first;
     const flag = requestFlag(e, strings);
-    const label = [e.title, flag && requestAria(e, strings), strings.all_day, span, e.endMin <= now && strings.ended, ...badgeNotes(e, strings)].filter(Boolean).join(", ");
-    const classes = ["cal-adbar", bar.cutStart && "cut-start", bar.cutEnd && "cut-end", e.endMin <= now && "is-past", e.free && !e.expired && "is-free", e.kind === "booking" && "is-booking", ownColour(e) && "has-colour", flag && "is-request", e.expired && "is-expired"]
-      .filter(Boolean)
-      .join(" ");
+    const label = [e.title, flag && requestAria(e, strings), strings.all_day, span, ...statusNotes(e, strings, now)].filter(Boolean).join(", ");
+    const classes = ["cal-adbar", bar.cutStart && "cut-start", bar.cutEnd && "cut-end", ...statusClasses(e, now)].filter(Boolean).join(" ");
     html +=
       `<button type="button" class="${classes}" data-event-id="${escapeHtml(e.id)}" aria-label="${escapeHtml(label)}" ` +
-      `style="grid-column:${bar.startIndex + 2} / ${bar.endIndex + 3};grid-row:${bar.lane + 1};--cal-ev:${colour(e.colour)}">${flag ? `<span class="cal-ev-request">${escapeHtml(flag)}</span> ` : ""}${escapeHtml(e.title)}</button>`;
+      `style="grid-column:${bar.startIndex + 2} / ${bar.endIndex + 3};grid-row:${bar.lane + 1};--cal-ev:${colour(e.colour)}">${attentionDot(e)}${flag ? `<span class="cal-ev-request">${escapeHtml(flag)}</span> ` : ""}${escapeHtml(e.title)}${repliesDot(e)}</button>`;
   }
 
   more.forEach((count, i) => {
@@ -371,7 +369,6 @@ function eventBlock(item, event, { strings, settings, now, measureWidth, movingI
   const editable = draggable(event);
   const tf = settings.time_format;
   const short = item.height < 38;
-  const past = event.endMin <= now;
   const flag = requestFlag(event, strings);
   // The flag opens the title's first line, so it is measured with the title,
   // at the pill's own width (10px bold, 8px padding, 2px margin), and the
@@ -389,10 +386,10 @@ function eventBlock(item, event, { strings, settings, now, measureWidth, movingI
   const shortWithoutTime = short && !shortRowFits(item, shown, start, measure, inset);
   const time = item.hideTime || shortWithoutTime || (fit && !fit.time) ? "" : short || item.width < 110 ? start : range;
   const tiny = short && item.height < LINE_HEIGHT + 4;
-  const classes = ["cal-ev", short && "is-short", tiny && "is-tiny", item.width < 92 && "is-narrow", past && "is-past", event.free && !event.expired && "is-free", event.kind === "booking" && "is-booking", ownColour(event) && "has-colour", flag && "is-request", compact && "has-badge", event.expired && "is-expired", event.attention && "is-attention", movingId === event.id && "is-moving", event.locked && "is-locked", event.replies && !short && "has-replies"]
+  const classes = ["cal-ev", short && "is-short", tiny && "is-tiny", item.width < 92 && "is-narrow", ...statusClasses(event, now), compact && "has-badge", movingId === event.id && "is-moving", event.replies && !short && "has-replies"]
     .filter(Boolean)
     .join(" ");
-  const label = [event.title, flag && requestAria(event, strings), dateLabel(isoFromDay(event.startDay), strings), range, event.free && !event.expired && strings.shown_as_free, past && strings.ended, event.attention && strings.waiting_to_sync, ...badgeNotes(event, strings)]
+  const label = [event.title, flag && requestAria(event, strings), dateLabel(isoFromDay(event.startDay), strings), range, ...statusNotes(event, strings, now)]
     .filter(Boolean)
     .join(", ");
   const style =
@@ -408,7 +405,7 @@ function eventBlock(item, event, { strings, settings, now, measureWidth, movingI
   return (
     `<div class="${classes}" role="button" tabindex="-1" data-event-id="${escapeHtml(event.id)}"${editable ? " data-editable" : ""} aria-label="${escapeHtml(label)}" aria-describedby="calendar-keys-hint" style="${style}">` +
     `<span class="cal-ev-title">${flagHtml}${short ? escapeHtml(event.title) : titleHtml(event.title, item.width - inset, measure)}</span>${timeHtml}` +
-    (event.attention ? `<span class="cal-ev-dot" aria-hidden="true"></span>` : "") +
+    attentionDot(event) +
     (short ? "" : repliesBadge(event, strings)) +
     (event.locked ? lockBadge(strings) : "") +
     (editable && item.height >= GRIP_MIN_HEIGHT ? GRIPS : "") +
@@ -423,11 +420,36 @@ export function ownColour(event) {
   return event.kind === "booking" && Boolean(event.colour) && event.colour !== "booking";
 }
 
-// What an event's badges say, for its accessible name: the block is what
-// keyboard and screen-reader users reach, and its aria-label replaces
-// everything inside it, badges included.
-export function badgeNotes(event, strings) {
-  return [event.replies?.label, event.locked && strings.seat_locked].filter(Boolean);
+// An event's state as classes, the same in every view that draws it.
+export function statusClasses(event, now) {
+  return [
+    event.endMin <= now && "is-past",
+    event.free && !event.expired && "is-free",
+    event.kind === "booking" && "is-booking",
+    ownColour(event) && "has-colour",
+    (event.request || event.expired) && "is-request",
+    event.expired && "is-expired",
+    event.attention && "is-attention",
+    event.locked && "is-locked",
+  ].filter(Boolean);
+}
+
+// An event's state in words, for its accessible name in every view: the
+// element's aria-label replaces everything inside it, badges included. The
+// request flag is said apart (`requestAria`), right after the title.
+export function statusNotes(event, strings, now) {
+  return [
+    event.free && !event.expired && strings.shown_as_free,
+    event.endMin <= now && strings.ended,
+    event.attention && strings.waiting_to_sync,
+    event.replies?.label,
+    event.locked && strings.seat_locked,
+  ].filter(Boolean);
+}
+
+// "Waiting to sync" as a dot; statusNotes says it.
+export function attentionDot(event) {
+  return event.attention ? `<span class="cal-ev-dot" aria-hidden="true"></span>` : "";
 }
 
 // How the guests asked have answered (`replies`): red once anyone declined,
@@ -435,6 +457,12 @@ export function badgeNotes(event, strings) {
 export function repliesTone(replies) {
   if (replies.declined > 0) return "is-declined";
   return replies.accepted === replies.total ? "is-going" : "is-pending";
+}
+
+// The guests' answers as a dot in their tone, where there is no room for the
+// badge; statusNotes says them.
+export function repliesDot(event) {
+  return event.replies ? `<span class="cal-mreplies ${repliesTone(event.replies)}" aria-hidden="true"></span>` : "";
 }
 
 // The guests' answers as accepted/total in the block's corner, its words in
@@ -542,7 +570,7 @@ export function renderList(events, { strings, timeFormat, label }) {
         (flag ? `<span class="cal-list-flag${e.expired ? " is-expired" : ""}">${escapeHtml(flag)}</span>` : "") +
         `<span class="cal-list-title">${escapeHtml(e.title)}</span>` +
         `<span class="cal-list-time">${escapeHtml(e.all_day ? strings.all_day : formatMinutes(e.startMin % MINUTES_PER_DAY, timeFormat))}</span>` +
-        (e.attention ? `<span class="cal-ev-dot" aria-hidden="true"></span>` : "") +
+        attentionDot(e) +
         `</button>`
       );
     })
