@@ -54,9 +54,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelEdits do
         socket
 
       event ->
-        if Transfer.moving?(socket, EventPayload.id(event)),
-          do: refuse_with(socket, CalendarEditMessages.moving_message()),
-          else: write_event(socket, event, changes, opts)
+        write_event(socket, event, changes, opts)
     end
   end
 
@@ -64,7 +62,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelEdits do
     {toast, opts} = Keyword.pop(opts, :toast)
     changes = changed(event, changes)
 
-    with true <- map_size(changes) > 0,
+    with :ok <- Transfer.not_moving(socket, event),
+         true <- map_size(changes) > 0,
          :ok <- guard(socket, event, changes) do
       in_scope(socket, event, %{kind: :panel, changes: changes, opts: opts, toast: toast})
     else
@@ -78,7 +77,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelEdits do
   fields}`, see `PanelRepeat`) to the panel's event. On a member of a series
   the rule is written to this and the following events or to all of them,
   asked unless the panel already holds one of those two; removing it from a
-  series is refused without asking.
+  series is refused without asking. Refused, as any change is, while the
+  event moves to another calendar.
   """
   @spec repeat(socket(), PanelRepeat.spec()) :: socket()
   def repeat(socket, spec) do
@@ -91,8 +91,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelEdits do
   # `%{recurrence_rule: nil}` only picks the guard: a rule change is no
   # change of timing.
   defp repeat_event(socket, event, spec) do
-    case guard(socket, event, %{recurrence_rule: nil}) do
-      :ok -> repeat_if_written(socket, event, spec)
+    with :ok <- Transfer.not_moving(socket, event),
+         :ok <- guard(socket, event, %{recurrence_rule: nil}) do
+      repeat_if_written(socket, event, spec)
+    else
       refusal -> refuse(socket, refusal)
     end
   end

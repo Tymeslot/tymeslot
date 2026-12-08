@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelColour do
   clears the provider's colour too, replacing a write-back of the old colour
   still waiting. Either way the change is the event's colour alone: no
   series question, no undo entry. It passes the same guard as any other
-  change, once (`EditGuard.check/3`), then repaints the grid from the
+  change, once (`Transfer.not_moving/2`, `EditGuard.check/3`), then repaints the grid from the
   overrides read again (`SurfaceData.reload_overrides/1`, no events query).
   """
 
@@ -24,6 +24,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelColour do
   alias TymeslotWeb.Components.Dashboard.ColourSwatches
   alias TymeslotWeb.Dashboard.Calendar.PanelState
   alias TymeslotWeb.Dashboard.Calendar.SurfaceData
+  alias TymeslotWeb.Dashboard.Calendar.Transfer
   alias TymeslotWeb.Dashboard.CalendarEditMessages
   alias TymeslotWeb.Live.Shared.Flash
 
@@ -55,6 +56,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelColour do
     with %{} = event <- PanelState.current_event(socket.assigns),
          {:ok, target} <- target(event),
          {:ok, key} <- parse(colour),
+         :ok <- Transfer.not_moving(socket, event),
          :ok <- EditGuard.check(user.id, integrations, event),
          :ok <- write(user.id, target, key) do
       socket |> shown_cleared(event, key) |> SurfaceData.reload_overrides()

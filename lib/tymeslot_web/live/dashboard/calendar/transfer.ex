@@ -264,6 +264,15 @@ defmodule TymeslotWeb.Dashboard.Calendar.Transfer do
   def moving?(%{assigns: %{transfer: %{id: id}}}, id), do: true
   def moving?(_socket, _key), do: false
 
+  @doc """
+  The check every change to `event` passes first: `{:error, :moving}` while
+  its move is in flight, since a write would carry the destination's account
+  with the uid the event is leaving behind.
+  """
+  @spec not_moving(socket(), map()) :: :ok | {:error, :moving}
+  def not_moving(socket, event),
+    do: if(moving?(socket, EventPayload.id(event)), do: {:error, :moving}, else: :ok)
+
   # The calendar `key` names, when it is one the select offers: a writable
   # calendar of one of the organiser's writable accounts.
   defp destination(assigns, key) do

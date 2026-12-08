@@ -46,6 +46,8 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
       {:warning,
        dgettext("dashboard_calendar", "This is a booking. Reschedule or cancel it from Bookings.")}
 
+  def refusal({:error, :moving}), do: {:warning, moving_message()}
+
   @doc """
   Why an event a group meeting with live seats sits on cannot be changed
   here: the one wording the refusal flash, the locked badge and the event

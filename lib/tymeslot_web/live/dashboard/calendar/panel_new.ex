@@ -300,7 +300,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
     %{integrations: integrations, timezone: timezone} = socket.assigns
 
     with {:ok, event} <- PanelState.fetch_event(socket.assigns, id),
-         :ok <- not_moving(socket, id),
+         :ok <- Transfer.not_moving(socket, event),
          :ok <- EditGuard.writable(integrations, event),
          true <- EditGuard.movable?(integrations, event),
          {:ok, create} <-
@@ -314,9 +314,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
   end
 
   def duplicate(socket), do: socket
-
-  defp refuse_duplicate(socket, {:error, :moving}),
-    do: warn(socket, CalendarEditMessages.moving_message())
 
   defp refuse_duplicate(socket, {:error, :rate_limited, _message} = refusal),
     do: flash(socket, CalendarEditMessages.refusal(refusal))
@@ -337,20 +334,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
   scheduled (`Deletion`); a refusal leaves it open beside its flash.
   """
   @spec delete(socket()) :: socket()
-  def delete(%{assigns: %{panel: %{mode: :edit, event_id: id}}} = socket) do
-    case not_moving(socket, id) do
-      :ok ->
-        Deletion.request(socket, id)
-
-      {:error, :moving} ->
-        warn(socket, CalendarEditMessages.moving_message())
-    end
-  end
+  def delete(%{assigns: %{panel: %{mode: :edit, event_id: id}}} = socket),
+    do: Deletion.request(socket, id)
 
   def delete(socket), do: socket
-
-  defp not_moving(socket, id),
-    do: if(Transfer.moving?(socket, id), do: {:error, :moving}, else: :ok)
 
   # A copy's draft id, in the form `Creation` takes the hook's.
   defp copy_id, do: "dc" <> Integer.to_string(System.unique_integer([:positive]))

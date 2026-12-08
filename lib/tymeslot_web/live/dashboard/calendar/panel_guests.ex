@@ -36,7 +36,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.CreateParams
   alias Tymeslot.CalendarGrid.EditGuard
-  alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Meetings.AttendeeNotifications
   alias TymeslotWeb.Dashboard.Calendar.CalendarSurface
@@ -64,7 +63,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   @spec invite(socket(), String.t()) :: socket()
   def invite(socket, raw) when is_binary(raw) do
     with {:ok, event} <- panel_event(socket),
-         :ok <- idle(socket, event),
+         :ok <- Transfer.not_moving(socket, event),
          {:ok, email} <- address(socket, raw),
          :ok <- new_guest(event, email),
          :ok <- room_for_one_more(event),
@@ -96,7 +95,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   def request_remove(socket, email) when is_binary(email) do
     with {:ok, event} <- panel_event(socket),
          true <- Enum.any?(of(event), &(&1.email == email)),
-         :ok <- idle(socket, event),
+         :ok <- Transfer.not_moving(socket, event),
          :ok <- guest_gate(socket, event),
          :ok <- EditGuard.seat_lock(socket.assigns.current_user.id, event) do
       assign(socket, :remove_guest_prompt, %{
@@ -166,7 +165,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   @spec tell(socket()) :: socket()
   def tell(socket) do
     with {:ok, event} <- panel_event(socket),
-         :ok <- idle(socket, event),
+         :ok <- Transfer.not_moving(socket, event),
          %{opened_with: opened_with} = panel <- socket.assigns.panel,
          true <- untold?(opened_with, event),
          false <- Writes.saving?(socket, event),
@@ -418,15 +417,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
       else: :ok
   end
 
-  # Guests are not changed while the event moves to another calendar: the
-  # write would go to the calendar it is leaving.
-  defp idle(socket, event),
-    do: if(Transfer.moving?(socket, EventPayload.id(event)), do: {:error, :moving}, else: :ok)
-
   # Inviting and removing email the guest concerned, so they are the
   # organiser's alone, as telling guests is (`EditGuard.guest_update/3`).
   defp gates(socket, event) do
-    with :ok <- idle(socket, event),
+    with :ok <- Transfer.not_moving(socket, event),
          :ok <- guest_gate(socket, event),
          do: EditGuard.check(socket.assigns.current_user.id, socket.assigns.integrations, event)
   end
