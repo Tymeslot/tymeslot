@@ -271,3 +271,10 @@ msgstr "A partir de cada una de estas fechas, este archivo contiene más eventos
 #, elixir-autogen, elixir-format
 msgid "None of the events in this file fall within these dates: they all ended before the earliest one. Export a shorter date range from your calendar app and import it in parts."
 msgstr "Ninguno de los eventos de este archivo cae dentro de estas fechas: todos terminaron antes de la primera. Exporta un intervalo de fechas más corto desde tu aplicación de calendario e impórtalo por partes."
+
+#: lib/tymeslot_web/live/dashboard/ics_import_flow.ex
+#, elixir-autogen, elixir-format
+msgid "1 repeating event was not imported, because Tymeslot can't add repeating events to an Exchange calendar."
+msgid_plural "%{number} repeating events were not imported, because Tymeslot can't add repeating events to an Exchange calendar."
+msgstr[0] "No se importó 1 evento periódico, porque Tymeslot no puede agregar eventos periódicos a un calendario de Exchange."
+msgstr[1] "No se importaron %{number} eventos periódicos, porque Tymeslot no puede agregar eventos periódicos a un calendario de Exchange."
