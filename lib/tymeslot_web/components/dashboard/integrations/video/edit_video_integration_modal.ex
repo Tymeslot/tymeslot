@@ -132,7 +132,11 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
               {:flash, {:info, dgettext("dashboard_video", "Integration updated successfully")}}
             )
 
-            send_update(VideoSettingsComponent, id: "video")
+            # The message refreshes the hub's banner and tab status; the
+            # update reloads the cards at once, under the id the hub gives
+            # them.
+            send(self(), {:integration_updated, :video})
+            send_update(VideoSettingsComponent, id: "video-settings")
 
             {:noreply,
              socket
