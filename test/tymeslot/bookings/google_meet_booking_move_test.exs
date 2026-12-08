@@ -342,11 +342,13 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingMoveTest do
     GoogleMeetFake.start()
 
     meeting
+    |> Repo.reload!()
     |> Changeset.change(
       video_room_id: "legacy-space",
       meeting_url: @space_url,
       video_provider: "google_meet",
-      inserted_at: DateTime.add(meeting.inserted_at, -3600, :second)
+      inserted_at: DateTime.add(meeting.inserted_at, -3600, :second),
+      provisioning_started_at: nil
     )
     |> Repo.update!()
 

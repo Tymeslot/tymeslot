@@ -19,6 +19,7 @@ defmodule Tymeslot.Bookings.CalendarJobsTest do
   alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Integrations.Calendar.CalendarEventScheduler
   alias Tymeslot.Repo
+  alias Tymeslot.Test.ClockHelpers
   alias Tymeslot.Workers.CalendarEventWorker
 
   describe "schedule_job/2" do
@@ -41,6 +42,18 @@ defmodule Tymeslot.Bookings.CalendarJobsTest do
       assert [job] = all_enqueued(worker: CalendarEventWorker)
       assert job.args["action"] == "update"
       assert job.priority == 2
+    end
+
+    test "a create records when the meeting's jobs were set off, an update does not" do
+      now = ~U[2026-12-08 10:00:00Z]
+      ClockHelpers.freeze_clock(now)
+      [created, updated] = insert_pair(:meeting)
+
+      assert {:ok, :scheduled} = CalendarJobs.schedule_job(created, "create")
+      assert {:ok, :scheduled} = CalendarJobs.schedule_job(updated, "update")
+
+      assert Repo.reload!(created).provisioning_started_at == now
+      assert Repo.reload!(updated).provisioning_started_at == nil
     end
 
     test "schedules separate jobs for different meetings" do

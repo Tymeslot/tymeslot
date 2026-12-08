@@ -7,7 +7,9 @@ defmodule Tymeslot.Bookings.CalendarJobs do
   ensuring consistent handling across the codebase.
   """
 
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarEventScheduler
+  alias Tymeslot.Meetings.MeetingCalendarQueries
   alias Tymeslot.Workers.CalendarEventWorker
 
   @typedoc "Any map or struct that exposes a UUID `:id` field."
@@ -18,6 +20,12 @@ defmodule Tymeslot.Bookings.CalendarJobs do
 
   Handles both creation and update actions with appropriate priority levels.
   Treats duplicate job scheduling (unique constraint) as a non-error success case.
+
+  A `"create"` is a booking coming to life, its video job set off beside it,
+  so the moment is recorded on the meeting (`provisioning_started_at`): the
+  two jobs time their wait for each other from it
+  (`Tymeslot.Integrations.MeetingProvisioning`). It is recorded before the
+  job is inserted, so that no job can run without it.
 
   ## Parameters
   - meeting: The meeting struct containing the ID
@@ -30,6 +38,9 @@ defmodule Tymeslot.Bookings.CalendarJobs do
   """
   @spec schedule_job(identifiable(), String.t()) :: {:ok, atom()} | {:error, any()}
   def schedule_job(meeting, action) when is_binary(action) do
+    if action == "create",
+      do: MeetingCalendarQueries.put_provisioning_started(meeting.id, Clock.utc_now())
+
     priority = priority_for_action(action)
 
     job_changeset =

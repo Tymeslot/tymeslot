@@ -23,12 +23,16 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingTest do
   @moduletag :integration
 
   import Mox
+  import Tymeslot.Factory
+  import Tymeslot.StripeConnectTestHelpers, only: [enable_meeting_payments: 1]
   import Tymeslot.Test.GoogleMeetBooking
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Cancel
+  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.{CalendarEventSync, EmailVerification, MeetingSchema}
   alias Tymeslot.Repo
+  alias Tymeslot.SeatCheckoutTestHelpers
   alias Tymeslot.Test.ClockHelpers
   alias Tymeslot.Test.GoogleMeetFake
   alias Tymeslot.Workers.{CalendarEventWorker, VideoRoomWorker}
@@ -112,6 +116,61 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingTest do
     run_calendar_jobs()
 
     assert_one_event_carrying_the_meet(held)
+  end
+
+  # A group meeting awaiting its first payment sets off its jobs when that
+  # seat is paid, however long its checkout took.
+  test "a group seat paid long after its checkout began gets the Meet on its event", %{
+    user: user,
+    meet: meet,
+    meeting_type: meeting_type
+  } do
+    Repo.delete_all(Oban.Job)
+    enable_meeting_payments(%{})
+
+    insert(:connect_account,
+      user: user,
+      stripe_account_id: SeatCheckoutTestHelpers.account(),
+      default_currency: "eur",
+      charges_enabled: true
+    )
+
+    host = %{
+      user: user,
+      meeting_type: meeting_type,
+      start_time: DateTime.add(DateTime.utc_now(:second), 5, :day)
+    }
+
+    slot =
+      SeatCheckoutTestHelpers.slot(host,
+        video_integration_id: meet.id,
+        inserted_at: DateTime.add(DateTime.utc_now(:second), -10, :minute)
+      )
+
+    {_hold, payment} = SeatCheckoutTestHelpers.held_seat(host, slot, email: "ada@example.com")
+
+    use_runtime_calendar()
+    GoogleMeetFake.start()
+
+    assert :ok =
+             "evt_late_seat"
+             |> SeatCheckoutTestHelpers.completed_event(payment)
+             |> CheckoutSessionCompleted.handle()
+
+    # The video job runs first, and waits for the event.
+    assert %{success: 1, failure: 0, discard: 0} = Oban.drain_queue(queue: :video_rooms)
+    assert GoogleMeetFake.requests() == []
+
+    run_calendar_jobs()
+    run_video_jobs(slot)
+    run_calendar_jobs()
+
+    requests = GoogleMeetFake.requests()
+
+    assert for({_method, %URI{host: "meet.googleapis.com"}, _body} = req <- requests, do: req) ==
+             []
+
+    assert Repo.get!(MeetingSchema, slot.id).meeting_url == @meet_url
   end
 
   test "the attendee's confirmation email carries the Meet on the booking's event", %{

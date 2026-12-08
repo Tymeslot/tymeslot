@@ -20,6 +20,19 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   alias Tymeslot.Repo
 
   @doc """
+  Records that the meeting's calendar event is to be created from `now` on
+  (`provisioning_started_at`), writing nothing else.
+  """
+  @spec put_provisioning_started(String.t(), DateTime.t()) :: :ok
+  def put_provisioning_started(meeting_id, %DateTime{} = now) do
+    Meeting
+    |> where([m], m.id == ^meeting_id)
+    |> Repo.update_all(set: [provisioning_started_at: DateTime.truncate(now, :second)])
+
+    :ok
+  end
+
+  @doc """
   Finds a meeting by its external provider event ID and calendar integration.
 
   Returns `{:ok, meeting}` if found, `{:error, :not_found}` otherwise.

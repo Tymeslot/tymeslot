@@ -50,7 +50,8 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
 
   Both jobs time their wait for each other from when the booking's jobs
   were set off: when it was made, or, for a booking held until then, when
-  its email was verified or its payment arrived. A booking held for the
+  its email was verified or its payment arrived (for a group meeting, its
+  first seat's). A booking held for the
   host's approval writes its calendar event as a tentative hold when it is
   requested, so its video job, set off by the approval, finds the event
   already there. A Meet Google is still making is waited for from when it
@@ -78,7 +79,6 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   alias Tymeslot.Integrations.Video.ProviderConfig, as: VideoProviders
   alias Tymeslot.Integrations.Video.Providers.TeamsProvider
 
-  alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Workers.CalendarEventWorker
@@ -523,21 +523,11 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
       else: :own_event
   end
 
-  # When the booking's calendar and video jobs were set off, both in the
-  # write that made or released the booking: at booking, or once the
-  # attendee verified their email or their payment arrived.
-  defp provisioning_started_at(%MeetingSchema{} = meeting) do
-    [meeting.inserted_at, meeting.email_verified_at, paid_at(meeting)]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.max(DateTime)
-  end
-
-  defp paid_at(%MeetingSchema{id: meeting_id}) do
-    case BookingPayments.payment_for_meeting(meeting_id) do
-      %{paid_at: %DateTime{} = paid_at} -> paid_at
-      _unpaid -> nil
-    end
-  end
+  # When the booking's calendar and video jobs were set off, recorded as the
+  # calendar job is queued (`Tymeslot.Bookings.CalendarJobs.schedule_job/2`).
+  # A meeting nothing was recorded for is timed from when it was made.
+  defp provisioning_started_at(%MeetingSchema{} = meeting),
+    do: meeting.provisioning_started_at || meeting.inserted_at
 
   # The video providers whose meeting the calendar of the same account can
   # carry, and how. Google Calendar and Google Meet: Google makes the

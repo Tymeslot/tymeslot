@@ -86,6 +86,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           approval_declined_at: DateTime.t() | nil,
           approval_nudge_sent_at: DateTime.t() | nil,
           decline_reason: String.t() | nil,
+          provisioning_started_at: DateTime.t() | nil,
           announced_at: DateTime.t() | nil,
           first_announced_at: DateTime.t() | nil,
           organizer_email_sent: boolean(),
@@ -317,6 +318,10 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     field(:calendar_sync_status, Ecto.Enum, values: [:externally_deleted, :externally_modified])
     field(:calendar_sync_status_dismissed_at, :utc_datetime)
     field(:provider_event_id, :string)
+    # When the job creating the calendar event was last set off, its video
+    # job with it; written by `Bookings.CalendarJobs.schedule_job/2`. nil on a
+    # meeting whose event is not created by a job.
+    field(:provisioning_started_at, :utc_datetime)
 
     # Attendee notification tracking
     field(:ical_sequence, :integer, default: 0)
