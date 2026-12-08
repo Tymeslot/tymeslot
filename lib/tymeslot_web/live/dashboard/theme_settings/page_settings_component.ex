@@ -12,6 +12,8 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.PageSettingsComponent do
   a meeting type write, under the same rate limit as the meeting type screen's
   own switches, and sends the state it asks for (`phx-value-listed`), so it
   does what the host saw even when another tab changed the listing meanwhile.
+  An invitation-only type has no switch: no page lists it
+  (`BookingPages.listable?/1`), which a note says instead.
 
   `read_only` is set for a booking page its owner may no longer change
   (`BookingPages.editable?/1`): its fields and switches are disabled, and
@@ -146,7 +148,10 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.PageSettingsComponent do
 
         <fieldset disabled={@read_only} class="min-w-0 m-0 p-0 border-0 space-y-3">
           <p class="label">{dgettext("dashboard_booking_pages", "Meeting types on this page")}</p>
-          <p :if={@meeting_types == []} class="text-token-sm text-tymeslot-500">
+          <p
+            :if={@meeting_types == [] and not @invitation_only_types?}
+            class="text-token-sm text-tymeslot-500"
+          >
             {dgettext("dashboard_booking_pages", "No meeting types yet.")}
           </p>
           <%!-- Switches, as in the meeting type editor: each one writes at
@@ -160,14 +165,21 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.PageSettingsComponent do
               control={:switch}
               label={type.name}
               description={type_description(type)}
-              checked={listed?(@page, @memberships, type)}
+              checked={BookingPages.listed_on?(@page, @memberships, type)}
               disabled={@read_only}
               on_change="toggle_type"
               target={@myself}
               phx-value-id={type.id}
-              phx-value-listed={to_string(not listed?(@page, @memberships, type))}
+              phx-value-listed={to_string(not BookingPages.listed_on?(@page, @memberships, type))}
             />
           </div>
+          <p
+            :if={@invitation_only_types?}
+            class="text-token-sm text-tymeslot-500"
+            data-testid="page-invitation-only-note"
+          >
+            {dgettext("dashboard_embed", "Invitation-only types are shared from their invitations.")}
+          </p>
         </fieldset>
 
         <div :if={@page} class="pt-4 border-t border-tymeslot-100">
@@ -333,9 +345,16 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.PageSettingsComponent do
   defp load_listings(socket) do
     profile = socket.assigns.profile
 
-    socket
-    |> assign(:meeting_types, MeetingTypes.get_all_meeting_types(profile.user_id))
-    |> assign(:memberships, BookingPages.memberships(profile.id))
+    {listable, invitation_only} =
+      profile.user_id
+      |> MeetingTypes.get_all_meeting_types()
+      |> Enum.split_with(&BookingPages.listable?/1)
+
+    assign(socket,
+      meeting_types: listable,
+      invitation_only_types?: invitation_only != [],
+      memberships: BookingPages.memberships(profile.id)
+    )
   end
 
   # The form follows the page when it changes under it (renamed in another
@@ -369,11 +388,6 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.PageSettingsComponent do
   end
 
   defp set_listed(page, type, listed?), do: BookingPages.set_meeting_type(page, type.id, listed?)
-
-  defp listed?(nil, _memberships, type), do: not type.is_private
-
-  defp listed?(page, memberships, type),
-    do: MapSet.member?(Map.get(memberships, type.id, MapSet.new()), page.id)
 
   # Its length, then its description when short, then why it is not offered.
   defp type_description(type) do

@@ -199,6 +199,18 @@ defmodule Tymeslot.BookingPages do
   @spec only_listed_on(page()) :: [MeetingTypeSchema.t()]
   defdelegate only_listed_on(page), to: Listing
 
+  @doc "Whether any page can list `meeting_type` (`Listing.listable?/1`)."
+  @spec listable?(map()) :: boolean()
+  defdelegate listable?(meeting_type), to: Listing
+
+  @doc "Whether `meeting_type` is listed on `page` (`Listing.listed_on?/3`)."
+  @spec listed_on?(page() | nil, map(), map()) :: boolean()
+  defdelegate listed_on?(page, memberships, meeting_type), to: Listing
+
+  @doc "Whether `meeting_type` is on no page at all (`Listing.unlisted?/2`)."
+  @spec unlisted?(map(), map()) :: boolean()
+  defdelegate unlisted?(memberships, meeting_type), to: Listing
+
   @doc "The meeting types `page` offers on its start page (`Listing.list_meeting_types/1`)."
   @spec list_meeting_types(page()) :: [MeetingTypeSchema.t()]
   defdelegate list_meeting_types(page), to: Listing
