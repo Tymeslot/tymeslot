@@ -343,6 +343,8 @@ defmodule TymeslotWeb.DashboardLive do
   @spec handle_info({:profile_updated, map()}, Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_info({:profile_updated, profile}, socket) do
+    reload_meeting_settings(socket)
+
     {:noreply,
      socket
      |> assign(profile: profile)
@@ -366,6 +368,8 @@ defmodule TymeslotWeb.DashboardLive do
         ) :: {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_info({event, _type}, socket)
       when event in [:integration_added, :integration_removed, :integration_updated] do
+    reload_meeting_settings(socket)
+
     {:noreply,
      socket
      |> handle_saving_animation()
@@ -375,9 +379,7 @@ defmodule TymeslotWeb.DashboardLive do
   @spec handle_info({:meeting_type_changed}, Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_info({:meeting_type_changed}, socket) do
-    if socket.assigns.live_action == :meeting_settings do
-      send_update(ServiceSettingsComponent, id: ComponentDispatch.component_id(:meeting_settings))
-    end
+    reload_meeting_settings(socket)
 
     {:noreply,
      socket
@@ -558,6 +560,16 @@ defmodule TymeslotWeb.DashboardLive do
     ref = Process.send_after(self(), {:hide_saving, gen}, duration)
     assign(socket, saving: true, saving_timer_ref: ref, saving_gen: gen)
   end
+
+  # The meeting settings section reads its data again only when told to.
+  defp reload_meeting_settings(%{assigns: %{live_action: :meeting_settings}}) do
+    send_update(ServiceSettingsComponent,
+      id: ComponentDispatch.component_id(:meeting_settings),
+      reload: true
+    )
+  end
+
+  defp reload_meeting_settings(_socket), do: :ok
 
   # Refreshes integration status only — used after integration events.
   # Action-specific data (e.g. upcoming meetings) is loaded exclusively by
