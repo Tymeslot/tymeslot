@@ -25,21 +25,16 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
 
   alias Tymeslot.Availability.BookabilityOverrideSchema
   alias Tymeslot.CalendarGrid.UndeliveredUpdateQueries
-  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEvent
-  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ColourOverride
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.Exchange.MainCalendarQueries
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo
 
   # What the organiser chose for an event, keyed by its cached uid.
   @overrides [BookabilityOverrideSchema, ColourOverride]
-
-  # How a row in the mailbox's main calendar is filed when not by the folder's
-  # id (`Exchange.Provider.create_event/2`).
-  @main_calendar_names [nil, "", "primary", "calendar"]
 
   @doc """
   The role of the cached row `row` the dashboard has just written for an
@@ -52,18 +47,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
           required(:provider_calendar_id) => String.t() | nil,
           optional(atom()) => term()
         }) :: String.t()
-  def role(%{provider_calendar_id: name}) when name in @main_calendar_names,
-    do: EventRole.both()
-
   def role(%{calendar_integration_id: integration_id, provider_calendar_id: folder_id}) do
-    folders =
-      CalendarIntegrationSchema
-      |> where([i], i.id == ^integration_id)
-      |> select([i], i.calendar_list)
-      |> Repo.one()
-
-    case Enum.find(folders || [], &CalendarEntry.normalize(&1).primary) do
-      %{id: main_id} when main_id != folder_id -> EventRole.display_only()
+    case MainCalendarQueries.holds?(integration_id, folder_id) do
+      false -> EventRole.display_only()
       _main_or_unknown -> EventRole.both()
     end
   end

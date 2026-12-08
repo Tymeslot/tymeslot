@@ -53,7 +53,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliserTest do
       [event] =
         normalise([interval(~U[2026-09-01 09:00:00Z], ~U[2026-09-01 10:00:00Z], :out_of_office)])
 
-      assert event.provider_metadata == %{"busy_type" => "out_of_office"}
+      assert event.provider_metadata == %{"busy_type" => "out_of_office", "count" => 1}
+    end
+
+    test "records how many events share its row" do
+      nine = interval(~U[2026-09-01 09:00:00Z], ~U[2026-09-01 10:00:00Z])
+      ten = interval(~U[2026-09-01 10:00:00Z], ~U[2026-09-01 11:00:00Z])
+
+      assert Enum.map(normalise([nine, ten, nine]), & &1.provider_metadata["count"]) == [2, 1, 2]
     end
   end
 

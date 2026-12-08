@@ -34,6 +34,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser do
   same defence is that nothing writing these rows runs the reconciliation at
   all; see `Calendar.Sync.full_refresh_for_role/4`.
 
+  ## How many events an interval stands for
+
+  Two events at the same time are answered as two equal intervals, which share
+  a uid and so a cached row. The row's `provider_metadata["count"]` says how
+  many there were, which is what lets `Exchange.IntervalItemQueries` tell a
+  time only one event takes up from one another event shares.
+
   ## Blocking is not implied by the role
 
   `CalendarEvent.blocking?/1` dispatches on `transparency` and `status` and
@@ -79,12 +86,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser do
   """
   @spec normalise_intervals([FreeBusy.interval()], context()) :: {:ok, [CalendarEvent.t()]}
   def normalise_intervals(intervals, context) when is_list(intervals) do
-    {:ok, Enum.map(intervals, &to_event(&1, context))}
+    uids = Enum.map(intervals, &uid(context.calendar_integration_id, &1))
+    counts = Enum.frequencies(uids)
+
+    {:ok, Enum.zip_with(intervals, uids, &to_event(&1, &2, Map.fetch!(counts, &2), context))}
   end
 
-  defp to_event(%{start_at: start_at, end_at: end_at, busy_type: busy_type}, context) do
+  defp to_event(%{start_at: start_at, end_at: end_at, busy_type: busy_type}, uid, count, context) do
     CalendarEvent.new!(%{
-      uid: uid(context.calendar_integration_id, start_at, end_at, busy_type),
+      uid: uid,
       calendar_integration_id: context.calendar_integration_id,
       provider: :exchange,
       provider_calendar_id: @calendar_id,
@@ -97,7 +107,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser do
       end_at: end_at,
       transparency: :opaque,
       status: :confirmed,
-      provider_metadata: %{"busy_type" => Atom.to_string(busy_type)}
+      provider_metadata: %{"busy_type" => Atom.to_string(busy_type), "count" => count}
     })
   end
 
@@ -105,7 +115,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser do
   # intervals sharing bounds but differing in type would otherwise collapse
   # into one row through the upsert's conflict key, and the surviving row's
   # type would depend on ordering.
-  defp uid(integration_id, start_at, end_at, busy_type) do
+  defp uid(integration_id, %{start_at: start_at, end_at: end_at, busy_type: busy_type}) do
     @uid_prefix <>
       Enum.join(
         [

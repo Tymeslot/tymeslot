@@ -1,9 +1,9 @@
 defmodule Tymeslot.Integrations.Calendar.ExchangeIntegrationTest do
   @moduledoc """
   Live integration test against an EWS server: what it makes of the events the
-  dashboard calendar creates, edits and moves. `Tymeslot.ExchangeMailbox`
-  answers the same journeys from rules written down by hand; this is what those
-  rules are checked against.
+  dashboard calendar creates, edits and moves, and of a booking's.
+  `Tymeslot.ExchangeMailbox` answers the same journeys from rules written down
+  by hand; this is what those rules are checked against.
 
   grommunio is the open-source server to run it on, from
   <https://github.com/grommunio/gromox-container>: `gromox-core` and
@@ -43,6 +43,8 @@ defmodule Tymeslot.Integrations.Calendar.ExchangeIntegrationTest do
   alias Tymeslot.Integrations.Calendar.Exchange.Provider
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
   alias Tymeslot.Integrations.Calendar.Exchange.Writes
+  alias Tymeslot.Meetings.CalendarEventSync
+  alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.SuiteConfig
@@ -204,6 +206,61 @@ defmodule Tymeslot.Integrations.Calendar.ExchangeIntegrationTest do
       assert [row] = grid_rows(ctx.exchange)
       assert {row.start_date, row.end_date} == {ctx.day, Date.add(ctx.day, 1)}
     end
+  end
+
+  describe "a booking" do
+    setup ctx do
+      meeting =
+        insert(:meeting,
+          organizer_user_id: ctx.user.id,
+          start_time: at(ctx.day, 9),
+          end_time: at(ctx.day, 10)
+        )
+
+      :ok = CalendarEventSync.create(meeting.id, 1)
+      :ok = run(ctx.exchange)
+      %{meeting: Repo.reload!(meeting)}
+    end
+
+    test "is recognised as its own busy time", ctx do
+      assert busy_beside(ctx, ctx.meeting) == []
+    end
+
+    test "is not taken for another event's, listed or an occurrence of a series", ctx do
+      create_daily_series(ctx, Date.add(ctx.day, -2))
+      :ok = ctx.exchange |> Repo.reload!() |> age_last_full_sync() |> run()
+      assert busy_beside(ctx, ctx.meeting) == [at(ctx.day, 9)]
+    end
+  end
+
+  defp busy_beside(ctx, meeting) do
+    {:ok, events} = Events.get_events_for_range_fresh(ctx.user.id, ctx.day, ctx.day)
+
+    for event <- ExternalCalendar.reject_calendar_event_mirrors(events, meeting),
+        do: DateTime.truncate(event.start_time, :second)
+  end
+
+  defp create_daily_series(ctx, first_day) do
+    call!(ctx.config, """
+    <m:CreateItem SendMeetingInvitations="SendToNone">
+      <m:SavedItemFolderId><t:DistinguishedFolderId Id="calendar"/></m:SavedItemFolderId>
+      <m:Items>
+        <t:CalendarItem>
+          <t:Subject>Stand-up</t:Subject>
+          <t:Start>#{DateTime.to_iso8601(at(first_day, 9))}</t:Start>
+          <t:End>#{DateTime.to_iso8601(at(first_day, 10))}</t:End>
+          <t:LegacyFreeBusyStatus>Busy</t:LegacyFreeBusyStatus>
+          <t:Recurrence>
+            <t:DailyRecurrence><t:Interval>1</t:Interval></t:DailyRecurrence>
+            <t:NumberedRecurrence>
+              <t:StartDate>#{first_day}</t:StartDate>
+              <t:NumberOfOccurrences>4</t:NumberOfOccurrences>
+            </t:NumberedRecurrence>
+          </t:Recurrence>
+        </t:CalendarItem>
+      </m:Items>
+    </m:CreateItem>
+    """)
   end
 
   # An event as Outlook leaves one: an HTML body, and a status Tymeslot itself

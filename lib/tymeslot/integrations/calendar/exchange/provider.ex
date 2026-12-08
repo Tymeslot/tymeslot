@@ -70,7 +70,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   under the availability path's own role filter: `display_only` rows are
   excluded, so an Exchange integration serves its `busy_only` intervals, plus
   the events the dashboard wrote that no sync has covered yet
-  (`Exchange.StandInQueries`), and never its known-incomplete item rows.
+  (`Exchange.StandInQueries`), and never its known-incomplete item rows. An
+  interval carries the id of the item it comes from where that is certain
+  (`Exchange.IntervalItemQueries`), so a booking is recognised as its own.
 
   A client naming no integration is an error rather than an empty list. This
   is the one place this provider deliberately departs from `Ics.Provider`,
@@ -121,6 +123,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   alias Tymeslot.Integrations.Calendar.Exchange.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.FolderDiscovery
   alias Tymeslot.Integrations.Calendar.Exchange.FreeBusy
+  alias Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries
   alias Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery
   alias Tymeslot.Integrations.Calendar.Exchange.Requests
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
@@ -321,7 +324,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
         events =
           [id]
           |> CalendarEventQueries.list_blocking_for_range(from, to)
-          |> Enum.map(&ProviderCalendarEventSchema.to_read_path_map/1)
+          |> IntervalItemQueries.put_item_ids(id)
+          |> Enum.map(fn row ->
+            row
+            |> ProviderCalendarEventSchema.to_read_path_map()
+            |> Map.put(:provider_event_id, row.provider_event_id)
+          end)
 
         {:ok, events}
     end
