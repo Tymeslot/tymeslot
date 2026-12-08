@@ -2,7 +2,7 @@ defmodule Tymeslot.MeetingTypes.Defaults do
   @moduledoc """
   The meeting type every new host starts with, seeded once as the
   profile is created. Reached through
-  `Tymeslot.MeetingTypes.seed_default_meeting_types/2`.
+  `Tymeslot.MeetingTypes.seed_default_meeting_types/1`.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -10,7 +10,6 @@ defmodule Tymeslot.MeetingTypes.Defaults do
   alias Ecto.UUID
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
-  alias Tymeslot.Repo
 
   # The name and description are translated when seeded (see `templates/0`),
   # so they are stored in the sign-up's language.
@@ -34,13 +33,13 @@ defmodule Tymeslot.MeetingTypes.Defaults do
   no booking calendar and there is no booking page to publish. A seed that
   meets types already there (a retried sign-up) inserts nothing.
   """
-  @spec seed_default_meeting_types(integer(), Ecto.Repo.t()) :: :ok
-  def seed_default_meeting_types(user_id, repo \\ Repo) when is_integer(user_id) do
+  @spec seed_default_meeting_types(integer()) :: :ok
+  def seed_default_meeting_types(user_id) when is_integer(user_id) do
     now = DateTime.utc_now(:second)
 
     user_id
     |> default_meeting_type_templates(now)
-    |> MeetingTypeQueries.insert_defaults(repo)
+    |> MeetingTypeQueries.insert_defaults()
 
     :ok
   end

@@ -232,12 +232,11 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   @doc """
   Inserts a user's default meeting types, skipping any whose name the user
   already holds, so a repeated seed inserts nothing rather than failing.
-  Takes the repo so it can run in its caller's transaction.
   """
-  @spec insert_defaults([map()], Ecto.Repo.t()) :: non_neg_integer()
-  def insert_defaults(attrs_list, repo \\ Repo) when is_list(attrs_list) do
+  @spec insert_defaults([map()]) :: non_neg_integer()
+  def insert_defaults(attrs_list) when is_list(attrs_list) do
     {count, _rows} =
-      repo.insert_all(MeetingTypeSchema, attrs_list,
+      Repo.insert_all(MeetingTypeSchema, attrs_list,
         on_conflict: :nothing,
         conflict_target: [:user_id, :name]
       )

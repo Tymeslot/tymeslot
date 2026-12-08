@@ -176,7 +176,7 @@ defmodule Tymeslot.MeetingTypesTest do
   # Publishing via default meeting types
   # =====================================
 
-  describe "seed_default_meeting_types/2" do
+  describe "seed_default_meeting_types/1" do
     test "seeds one Intro call default, with no booking calendar" do
       user = insert(:user)
 

@@ -49,7 +49,7 @@ defmodule Tymeslot.Auth.OAuth.TransactionalUserCreation do
       Repo.transaction(fn ->
         with {:ok, {user, created}} <-
                find_or_create_by_provider(Repo, provider, provider_uid, auth_params),
-             {:ok, _result} <- ensure_profile(Repo, user, created, profile_params),
+             {:ok, _result} <- ensure_profile(user, created, profile_params),
              :ok <- enqueue_registration_hook(user, created, metadata) do
           {user, created}
         else
@@ -102,12 +102,12 @@ defmodule Tymeslot.Auth.OAuth.TransactionalUserCreation do
     end
   end
 
-  defp ensure_profile(_repo, user, true, profile_params) do
+  defp ensure_profile(user, true, profile_params) do
     create_profile(user, profile_params)
   end
 
-  defp ensure_profile(repo, user, false, profile_params) do
-    case ProfileQueries.get_by_user_id_in_transaction(repo, user.id) do
+  defp ensure_profile(user, false, profile_params) do
+    case ProfileQueries.get_by_user_id_in_transaction(Repo, user.id) do
       {:ok, _profile} -> {:ok, :existing}
       {:error, :not_found} -> create_profile(user, profile_params)
     end

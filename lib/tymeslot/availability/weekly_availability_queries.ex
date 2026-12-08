@@ -118,16 +118,10 @@ defmodule Tymeslot.Availability.WeeklyAvailabilityQueries do
     |> Repo.one()
   end
 
-  @doc """
-  Creates the seven default weekly days for a new schedule.
-
-  Accepts an optional `repo` argument so callers inside an existing database
-  transaction can pass their transaction-scoped repo, ensuring the inserts are
-  part of the same transaction rather than a separate connection.
-  """
-  @spec create_default_weekly_days(integer(), Ecto.Repo.t()) ::
+  @doc "Creates the seven default weekly days for a new schedule."
+  @spec create_default_weekly_days(integer()) ::
           {:ok, non_neg_integer()} | {:error, :failed_to_create_schedule}
-  def create_default_weekly_days(schedule_id, repo \\ Repo) do
+  def create_default_weekly_days(schedule_id) do
     now = DateTime.truncate(Clock.utc_now(), :second)
 
     # Build all entries at once
@@ -160,7 +154,7 @@ defmodule Tymeslot.Availability.WeeklyAvailabilityQueries do
     # Bulk insert all 7 days at once. on_conflict: :nothing ensures that a
     # pre-existing row for the same (schedule_id, day_of_week) silently skips
     # rather than raising; the count check below then surfaces the mismatch.
-    case repo.insert_all(WeeklyAvailabilitySchema, entries,
+    case Repo.insert_all(WeeklyAvailabilitySchema, entries,
            on_conflict: :nothing,
            conflict_target: [:schedule_id, :day_of_week]
          ) do

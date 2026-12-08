@@ -294,7 +294,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
     end
   end
 
-  describe "insert_defaults/2" do
+  describe "insert_defaults/1" do
     test "inserts the given types and skips a name the user already holds" do
       user = insert(:user)
       insert(:meeting_type, user: user, name: "15 Minutes")

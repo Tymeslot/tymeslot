@@ -23,7 +23,7 @@ defmodule Tymeslot.Availability.SchedulesTest do
     {:ok, user: user, profile: profile}
   end
 
-  describe "create_default/2" do
+  describe "create_default/1" do
     test "creates a default schedule with seven weekday rows", %{profile: profile} do
       {:ok, schedule} = Schedules.create_default(profile.id)
 

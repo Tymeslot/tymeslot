@@ -83,7 +83,7 @@ defmodule Tymeslot.MeetingTypes do
   @doc """
   Gets all active meeting types for a user. A pure read: a host may have
   none (the defaults are seeded once, with the profile; see
-  `seed_default_meeting_types/2`).
+  `seed_default_meeting_types/1`).
   """
   @spec get_active_meeting_types(integer()) :: [Ecto.Schema.t()]
   def get_active_meeting_types(user_id),
@@ -574,10 +574,10 @@ defmodule Tymeslot.MeetingTypes do
 
   @doc """
   Seeds the default meeting type for a new user, once, as the profile is
-  created; see `Tymeslot.MeetingTypes.Defaults.seed_default_meeting_types/2`.
+  created; see `Tymeslot.MeetingTypes.Defaults.seed_default_meeting_types/1`.
   """
-  @spec seed_default_meeting_types(integer(), Ecto.Repo.t()) :: :ok
-  defdelegate seed_default_meeting_types(user_id, repo \\ Repo), to: Defaults
+  @spec seed_default_meeting_types(integer()) :: :ok
+  defdelegate seed_default_meeting_types(user_id), to: Defaults
 
   @doc """
   Creates the default meeting type, through the changeset, for a host whose
