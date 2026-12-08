@@ -17,6 +17,7 @@ defmodule Tymeslot.CalendarGrid.NewEvent do
 
   alias Tymeslot.CalendarGrid.CreateParams
   alias Tymeslot.CalendarGrid.EventCreation
+  alias Tymeslot.CalendarGrid.ExchangeItem
   alias Tymeslot.CalendarGrid.SeriesCarry
   alias Tymeslot.CalendarGrid.SeriesEdit
   alias Tymeslot.Clock
@@ -83,7 +84,8 @@ defmodule Tymeslot.CalendarGrid.NewEvent do
   """
   @spec cache(map()) :: :ok
   def cache(attrs) do
-    {:ok, _count} = ProviderCalendarEventQueries.upsert_batch([normalise_cache_attrs(attrs)])
+    row = attrs |> normalise_cache_attrs() |> ExchangeItem.put_role()
+    {:ok, _count} = ProviderCalendarEventQueries.upsert_batch([row])
     SeriesCarry.series_created(attrs)
   end
 

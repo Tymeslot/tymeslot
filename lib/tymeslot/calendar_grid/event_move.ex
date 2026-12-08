@@ -417,7 +417,7 @@ defmodule Tymeslot.CalendarGrid.EventMove do
         synced_at: Clock.utc_now()
       })
 
-    {:ok, _count} = ProviderCalendarEventQueries.upsert_batch([row])
+    {:ok, _count} = ProviderCalendarEventQueries.upsert_batch([ExchangeItem.put_role(row)])
     :ok
   end
 

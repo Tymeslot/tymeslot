@@ -22,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   alias Ecto.Changeset
   alias Tymeslot.Availability.BookabilityOverrideQueries
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.Exchange.StandInQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries.Visibility
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo
@@ -452,8 +453,8 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   (`etag`, `raw_ical`, `recurring_event_id`, `organiser`, ...) keeps its
   value until the next inbound sync. Keys outside that list are ignored.
 
-  A `display_only` row given a new time or free/busy becomes `both`, to block
-  by itself until a sync has read the change (`Exchange.StandInQueries`).
+  A `display_only` row given a new time or free/busy is filed as a stand-in,
+  to block by itself until a sync has read the change (`StandInQueries.role/1`).
   """
   @spec apply_local_edit(integer(), String.t(), map()) ::
           {:ok, ProviderCalendarEventSchema.t()} | {:error, :not_found | Changeset.t()}
@@ -469,9 +470,9 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
     end
   end
 
-  defp put_blocking_role(changeset, %{role: @role_display_only}) do
+  defp put_blocking_role(changeset, %{role: @role_display_only} = event) do
     if Enum.any?(@blocking_fields, &Changeset.changed?(changeset, &1)),
-      do: Changeset.put_change(changeset, :role, EventRole.both()),
+      do: Changeset.put_change(changeset, :role, StandInQueries.role(event)),
       else: changeset
   end
 

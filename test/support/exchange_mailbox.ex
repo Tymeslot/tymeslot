@@ -13,8 +13,8 @@ defmodule Tymeslot.ExchangeMailbox do
   it is in, a read asking for neither answers the HTML one first, and deleting `item:Body` is
   accepted and does nothing.
 
-  `busy/1` derives `GetUserAvailability`'s answer from the items, so a moved
-  item frees its old time.
+  `GetUserAvailability` is answered from the main calendar's items, so a moved
+  item frees its old time and the second calendar's never block.
   """
 
   import Tymeslot.Factory
@@ -63,7 +63,13 @@ defmodule Tymeslot.ExchangeMailbox do
       provider_account_email: "user@example.com",
       default_booking_calendar_id: "main-folder",
       calendar_list: [
-        %CalendarEntry{id: "main-folder", name: "Calendar", selected: true, read_only: false},
+        %CalendarEntry{
+          id: "main-folder",
+          name: "Calendar",
+          selected: true,
+          read_only: false,
+          primary: true
+        },
         %CalendarEntry{id: "second-folder", name: "Second", selected: true, read_only: false}
       ]
     )
@@ -188,7 +194,7 @@ defmodule Tymeslot.ExchangeMailbox do
 
   defp handle("GetUserAvailabilityRequest", body, state) do
     busy =
-      for {_id, %{"LegacyFreeBusyStatus" => "Busy"} = i} <- state.items,
+      for {_id, %{:folder => "main-folder", "LegacyFreeBusyStatus" => "Busy"} = i} <- state.items,
           do: {i["Start"], i["End"]}
 
     {ExchangeSyncStubs.availability_response(body, busy), state}

@@ -12,6 +12,7 @@ defmodule Tymeslot.CalendarGrid.ExchangeItem do
   """
 
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
+  alias Tymeslot.Integrations.Calendar.Exchange.StandInQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
 
@@ -93,6 +94,11 @@ defmodule Tymeslot.CalendarGrid.ExchangeItem do
       _other_provider_or_uncached -> nil
     end
   end
+
+  @doc "The attributes of a new cached row, with the role an Exchange one blocks under."
+  @spec put_role(map()) :: map()
+  def put_role(row),
+    do: if(exchange?(row), do: Map.put(row, :role, StandInQueries.role(row)), else: row)
 
   defp fetch_notes(user_id, event) do
     CalendarEvents.fetch_exchange_notes(

@@ -251,10 +251,15 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
       assert busy_starts(ctx) == [at(ctx.day, 16)]
     end
 
-    test "goes to the calendar chosen", ctx do
+    test "goes to the calendar chosen, and blocks nothing in one that never does", ctx do
       %{event: event} = create_on_grid(ctx, %{calendar_id: "second-folder"})
 
       assert ExchangeMailbox.items(ctx.mailbox)[event.provider_event_id].folder == "second-folder"
+      assert busy_starts(ctx) == []
+
+      changes = %{start_at: at(ctx.day, 14), end_at: at(ctx.day, 15)}
+      assert {:ok, _updated} = Changes.update_event(ctx.user.id, event, changes)
+      assert busy_starts(ctx) == []
       assert event.provider_calendar_id == "second-folder"
     end
 

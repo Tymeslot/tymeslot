@@ -6,7 +6,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
   An Exchange event blocks through the `busy_only` rows of the availability
   read and shows through the `display_only` row of the item read. An event
   just created on the dashboard, moved to Exchange or given a new time is in
-  neither yet, so its row is filed as `both` and blocks by itself.
+  neither yet, so its row is filed as `both` and blocks by itself, unless it
+  is in a folder the availability read leaves out (`role/1`).
 
   Two things about such a row last only until the next sync:
 
@@ -21,7 +22,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
   import Ecto.Query, warn: false
 
   alias Tymeslot.Availability.BookabilityOverrideSchema
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEvent
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ColourOverride
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
@@ -30,6 +33,37 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
 
   # What the organiser chose for an event, keyed by its cached uid.
   @overrides [BookabilityOverrideSchema, ColourOverride]
+
+  # How a row in the mailbox's main calendar is filed when not by the folder's
+  # id (`Exchange.Provider.create_event/2`).
+  @main_calendar_names [nil, "", "primary", "calendar"]
+
+  @doc """
+  The role of the cached row `row` the dashboard has just written for an
+  Exchange event: `both`, or `display_only` in a folder other than the
+  mailbox's main calendar, whose events the availability read leaves out
+  (`AvailabilityView`). A mailbox whose main calendar is not known blocks.
+  """
+  @spec role(%{
+          required(:calendar_integration_id) => pos_integer(),
+          required(:provider_calendar_id) => String.t() | nil,
+          optional(atom()) => term()
+        }) :: String.t()
+  def role(%{provider_calendar_id: name}) when name in @main_calendar_names,
+    do: EventRole.both()
+
+  def role(%{calendar_integration_id: integration_id, provider_calendar_id: folder_id}) do
+    folders =
+      CalendarIntegrationSchema
+      |> where([i], i.id == ^integration_id)
+      |> select([i], i.calendar_list)
+      |> Repo.one()
+
+    case Enum.find(folders || [], &CalendarEntry.normalize(&1).primary) do
+      %{id: main_id} when main_id != folder_id -> EventRole.display_only()
+      _main_or_unknown -> EventRole.both()
+    end
+  end
 
   @doc """
   Files the integration's `both` rows last written before `read_at` as
