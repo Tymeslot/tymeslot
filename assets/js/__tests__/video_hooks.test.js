@@ -6,12 +6,13 @@
  * here so a regression (e.g. flipping a `<` to `<=`) breaks the build.
  */
 
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   AuthVideo,
   BackgroundMotionToggle,
   QuillVideo,
   RhythmVideo,
+  VIDEO_SETTLE_MS,
   backgroundMotionStopped,
   isSlowConnection,
   preferMobileSource,
@@ -393,43 +394,118 @@ describe('video hooks honour a stopped background', () => {
     expect(document.getElementById('background-motion-toggle').hidden).toBe(true);
   });
 
-  describe('a Quill video that fails', () => {
+  describe.each([
+    ['Quill', QuillVideo, 'quill', ['quill-video']],
+    ['Rhythm', RhythmVideo, 'rhythm', ['rhythm-background-video-1', 'rhythm-background-video-2']],
+    ['Auth', AuthVideo, 'auth-video-container', ['auth-background-video-1', 'auth-background-video-2']],
+    ['single-video Auth', AuthVideo, 'auth-video-container', ['auth-background-video']]
+  ])('a %s video that fails', (_name, videoHook, containerId, videoIds) => {
+    const { NETWORK_LOADING, NETWORK_NO_SOURCE } = HTMLMediaElement;
+
+    const setNetworkState = (video, value) =>
+      Object.defineProperty(video, 'networkState', { value, configurable: true });
+
     const mountWithToggle = (prepare = () => {}) => {
+      const videos = videoIds
+        .map((id) => `<video id="${id}" autoplay><source src="/a.webm"><source src="/b.mp4"></video>`)
+        .join('');
+
       document.body.innerHTML = `
-        <div id="quill"><video autoplay></video></div>
+        <div id="${containerId}">${videos}</div>
         <button id="background-motion-toggle"
                 data-state="playing"
                 data-label-pause="Pause background video"
                 data-label-play="Play background video"></button>
       `;
 
-      const container = document.getElementById('quill');
-      const video = stubVideo(container.querySelector('video'));
+      const container = document.getElementById(containerId);
+      container.querySelectorAll('video').forEach((el) => {
+        stubVideo(el);
+        setNetworkState(el, NETWORK_LOADING);
+      });
+      const video = container.querySelector('video');
       prepare(video);
-      mount(QuillVideo, container);
+      const hook = mount(videoHook, container);
 
       const toggle = document.getElementById('background-motion-toggle');
       mount(BackgroundMotionToggle, toggle);
-      return { video, toggle };
+      return { hook, video, toggle, sources: video.querySelectorAll('source') };
     };
 
-    test('takes the control with it', () => {
-      const { video, toggle } = mountWithToggle();
-      expect(toggle.hidden).toBe(false);
-
-      video.dispatchEvent(new Event('error'));
-
+    const expectFallback = ({ video, toggle }) => {
       expect(toggle.hidden).toBe(true);
       expect(video.style.display).toBe('none');
+    };
+
+    const expectPlaying = ({ video, toggle }) => {
+      expect(toggle.hidden).toBe(false);
+      expect(video.style.display).not.toBe('none');
+    };
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    test('takes the control with it', () => {
+      const page = mountWithToggle();
+      expectPlaying(page);
+
+      page.video.dispatchEvent(new Event('error'));
+
+      expectFallback(page);
     });
 
     test('is noticed when it failed before the hook mounted', () => {
-      const { video, toggle } = mountWithToggle((failed) => {
+      const page = mountWithToggle((failed) => {
         Object.defineProperty(failed, 'error', { value: { code: 3 } });
       });
 
-      expect(toggle.hidden).toBe(true);
-      expect(video.style.display).toBe('none');
+      expectFallback(page);
+    });
+
+    // A source's error does not bubble, and leaves `video.error` empty.
+    test('is noticed when its last source fails', () => {
+      const page = mountWithToggle();
+      vi.advanceTimersByTime(VIDEO_SETTLE_MS);
+
+      page.sources[0].dispatchEvent(new Event('error'));
+      page.sources[1].dispatchEvent(new Event('error'));
+      setNetworkState(page.video, NETWORK_NO_SOURCE);
+      vi.advanceTimersByTime(VIDEO_SETTLE_MS);
+
+      expectFallback(page);
+    });
+
+    test('is noticed when every source failed before the hook mounted', () => {
+      const page = mountWithToggle((failed) => setNetworkState(failed, NETWORK_NO_SOURCE));
+      vi.advanceTimersByTime(VIDEO_SETTLE_MS);
+
+      expectFallback(page);
+    });
+
+    test('keeps playing when only its first source fails', () => {
+      const page = mountWithToggle();
+
+      page.sources[0].dispatchEvent(new Event('error'));
+      vi.advanceTimersByTime(VIDEO_SETTLE_MS);
+
+      expectPlaying(page);
+    });
+
+    // Every video passes through that state before its first source loads.
+    test('is not one that had yet to start loading when the hook mounted', () => {
+      const page = mountWithToggle((fresh) => setNetworkState(fresh, NETWORK_NO_SOURCE));
+      setNetworkState(page.video, NETWORK_LOADING);
+      vi.advanceTimersByTime(VIDEO_SETTLE_MS);
+
+      expectPlaying(page);
+    });
+
+    test('leaves the next page\'s control alone once the visitor has moved on', () => {
+      const page = mountWithToggle((failed) => setNetworkState(failed, NETWORK_NO_SOURCE));
+      page.hook.destroyed();
+      vi.advanceTimersByTime(VIDEO_SETTLE_MS);
+
+      expect(page.toggle.hidden).toBe(false);
     });
   });
 
