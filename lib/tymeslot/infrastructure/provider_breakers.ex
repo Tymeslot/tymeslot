@@ -80,7 +80,13 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
           VideoProviderConfig.known_providers(),
           &VideoProviderConfig.circuit_breaker_enabled?/1
         ),
-      configs: %{google_meet: @lenient, teams: @lenient}
+      configs:
+        for(
+          provider <- VideoProviderConfig.known_providers(),
+          VideoProviderConfig.oauth_provider?(provider),
+          into: %{},
+          do: {provider, @lenient}
+        )
     }
   }
 

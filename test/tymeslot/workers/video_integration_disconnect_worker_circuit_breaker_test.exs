@@ -245,12 +245,12 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerCircuitBreakerTest do
   end
 
   defp trip_zoom_breaker do
-    # `failure_threshold` for zoom (via `VideoCircuitBreaker`'s
-    # `@default_config`, since zoom has no per-provider override) is 3.
     # `{:provider_error, _}` is the tag `BreakerOutcome.classify/1` treats as
     # unconditional evidence of an outage; a bare `{:error, atom}` with an
     # unrecognised reason classifies as `:ignore` and would not trip it.
-    Enum.each(1..3, fn _i ->
+    threshold = VideoCircuitBreaker.get_config(:zoom).failure_threshold
+
+    Enum.each(1..threshold, fn _i ->
       VideoCircuitBreaker.call(:zoom, fn -> {:provider_error, :simulated_outage} end)
     end)
 

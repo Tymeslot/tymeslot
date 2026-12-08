@@ -234,6 +234,7 @@ defmodule Tymeslot.Infrastructure.ProviderBreakersTest do
             {:calendar, :nextcloud, %{failure_threshold: 4, recovery_timeout: :timer.minutes(3)}},
             {:video, :google_meet, lenient},
             {:video, :teams, lenient},
+            {:video, :zoom, lenient},
             {:video, :mirotalk, default}
           ] do
         assert Map.take(ProviderBreakers.config(kind, provider), Map.keys(expected)) == expected,
