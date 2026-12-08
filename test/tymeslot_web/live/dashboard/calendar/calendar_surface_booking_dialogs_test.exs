@@ -211,6 +211,52 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
     end
   end
 
+  describe "Reschedule on a meeting nobody can be asked to move" do
+    test "a meeting the host manages opens their own move, and moves", %{conn: conn, user: user} do
+      meeting = booking(user, ~U[2026-10-15 13:00:00Z], managed_by_host: true)
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+
+      open(lv, meeting)
+      lv |> element("#calendar-preview-reschedule") |> render_click()
+      refute has_element?(lv, "#calendar-preview")
+      refute has_element?(lv, "#calendar-reschedule-booking")
+
+      lv |> element("#calendar-host-move button", "Cancel") |> render_click()
+      refute has_element?(lv, "[data-testid='host-move-form']")
+      assert_push_event(lv, "calendar:preview-closed", %{})
+
+      open(lv, meeting)
+      lv |> element("#calendar-preview-reschedule") |> render_click()
+
+      # The organiser's calendar is in London, an hour ahead of UTC.
+      lv
+      |> form("[data-testid='host-move-form']", %{})
+      |> render_submit(%{"move" => %{"start" => "2026-10-16T11:00"}})
+
+      refute has_element?(lv, "[data-testid='host-move-form']")
+      assert DateTime.compare(reload(meeting).start_time, ~U[2026-10-16 10:00:00Z]) == :eq
+
+      open(lv, meeting)
+      assert has_element?(lv, "#calendar-preview", "11:00")
+    end
+
+    test "a fixed date offers Cancel only, and a forged Reschedule opens nothing", %{
+      conn: conn,
+      user: user
+    } do
+      meeting = booking(user, ~U[2026-10-15 13:00:00Z], planned: true)
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+
+      open(lv, meeting)
+      assert has_element?(lv, "#calendar-preview-cancel")
+      refute has_element?(lv, "#calendar-preview-reschedule")
+
+      hook(lv, "booking:reschedule", %{"id" => meeting.id})
+      refute has_element?(lv, "#calendar-reschedule-booking")
+      refute has_element?(lv, "[data-testid='host-move-form']")
+    end
+  end
+
   test "a refused reschedule keeps its dialog open with the reason", %{conn: conn, user: user} do
     meeting = booking(user, ~U[2026-10-15 13:00:00Z])
     {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")

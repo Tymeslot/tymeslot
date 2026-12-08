@@ -100,6 +100,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Preview do
       treat_as: TreatAs.state(event, blocking?(integration, entry), context),
       meeting_id: Map.get(event, :meeting_id),
       booking: BookingPreview.state(event, context.now),
+      can_change_time: Map.get(event, :can_change_time, false),
       move_to: move_to(event, context),
       undelivered: UndeliveredNotice.for_event(event, context.user_id)
     }

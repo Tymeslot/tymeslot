@@ -1,7 +1,8 @@
 defmodule TymeslotWeb.Dashboard.Calendar.BookingPreview do
   @moduledoc """
   What a booking's preview offers: Accept and Decline on a request, and
-  Reschedule and Cancel on a booking still ahead. Once the moment has passed a
+  Reschedule and Cancel on a booking still ahead (Reschedule only where the
+  host may change its time: a fixed date moves from its meeting type). Once the moment has passed a
   quiet line takes their place ("This meeting has ended", "This request
   expired without an answer"). A meeting under way offers none of those: it
   can no longer be cancelled or rescheduled, and its time row already says
@@ -138,6 +139,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookingPreview do
       class="mt-4 flex flex-wrap justify-end gap-2 border-t border-tymeslot-100 pt-3"
     >
       <.action_button
+        :if={@preview.can_change_time}
         id="calendar-preview-reschedule"
         variant={:secondary}
         size={:sm}

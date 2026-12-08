@@ -234,6 +234,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurface do
       else: {:ok, socket}
   end
 
+  # `HostMoveModal` answering (see `BookingActions`).
+  def update(%{host_move: result}, socket),
+    do: {:ok, BookingActions.host_move_closed(socket, result)}
+
   def update(assigns, socket),
     do:
       {:ok,
@@ -439,11 +443,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurface do
         cancel_refund_error={@cancel_refund_error}
         cancel_refund_form={@cancel_refund_form}
         reschedule_request_modal_data={@reschedule_request_modal_data}
+        host_move_meeting={@host_move_meeting}
         calendar_move_modal_data={@calendar_move_modal_data}
         answering_request={@answering_request}
         sending_reschedule={@sending_reschedule}
         timezone={@timezone}
         time_format={@time_format}
+        user_id={@current_user.id}
+        surface={{__MODULE__, @id}}
         target={@myself}
       />
       <%!-- Last, in normal flow: the phone's tab bar (and the + button that floats above it). --%>

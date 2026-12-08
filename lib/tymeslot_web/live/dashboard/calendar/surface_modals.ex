@@ -3,14 +3,15 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceModals do
   The calendar surface's dialogs: which events of a repeating series a
   change applies to, the delete confirmation, moving a series to another
   calendar, removing a guest, and the booking dialogs (decline a request,
-  cancel a booking, ask for a reschedule, move a booking to its calendar
-  time). Each shows while its prompt or
+  cancel a booking, ask for a reschedule, move a meeting the host manages,
+  move a booking to its calendar time). Each shows while its prompt or
   modal data is set. All are core modals, which become bottom sheets on a
   phone.
   """
 
   use TymeslotWeb, :html
 
+  alias TymeslotWeb.Components.Dashboard.Meetings.HostMoveModal
   alias TymeslotWeb.Dashboard.Calendar.BookingCancelModal
   alias TymeslotWeb.Dashboard.Calendar.BookingDeclineModal
   alias TymeslotWeb.Dashboard.Calendar.BookingMoveModal
@@ -34,11 +35,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceModals do
   attr :cancel_refund_error, :map, default: %{}
   attr :cancel_refund_form, :map, default: %{choice: "full", amount: "", acknowledged: false}
   attr :reschedule_request_modal_data, :map, default: nil
+  attr :host_move_meeting, :map, default: nil
   attr :calendar_move_modal_data, :map, default: nil
   attr :answering_request, :any, required: true, doc: "the request ids being answered"
   attr :sending_reschedule, :any, default: nil
   attr :timezone, :string, required: true
   attr :time_format, :string, required: true
+  attr :user_id, :integer, required: true
+  attr :surface, :any, required: true, doc: "the surface's `{module, id}`, for HostMoveModal"
   attr :target, :any, required: true
 
   @spec modals(map()) :: Phoenix.LiveView.Rendered.t()
@@ -96,6 +100,17 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceModals do
       timezone={@timezone}
       time_format={@time_format}
       target={@target}
+    />
+    <.live_component
+      :if={@host_move_meeting}
+      module={HostMoveModal}
+      id="calendar-host-move"
+      meeting={@host_move_meeting}
+      timezone={@timezone}
+      time_format={@time_format}
+      user_id={@user_id}
+      parent_module={elem(@surface, 0)}
+      parent_id={elem(@surface, 1)}
     />
     <BookingMoveModal.booking_move_modal
       :if={@calendar_move_modal_data}
