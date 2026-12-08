@@ -344,7 +344,8 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ScheduleComponent do
       assigns.week_start,
       assigns.organizer_profile,
       assigns.month_availability_map,
-      assigns.meeting_type
+      assigns.meeting_type,
+      assigns.booking_window_days
     )
   end
 
