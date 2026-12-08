@@ -92,6 +92,21 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilderTest do
       assert result.location == "https://meet.example.com/room"
     end
 
+    test "keeps a named place as the location of a meeting with a video room" do
+      meeting =
+        Map.merge(@base_meeting, %{
+          meeting_url: "https://meet.example.com/room",
+          location: "Office",
+          location_kind: :in_person
+        })
+
+      result = CalendarEventBuilder.build_event_data(meeting)
+
+      assert result.location == "Office"
+      assert result.conference_url == "https://meet.example.com/room"
+      assert result.description =~ "https://meet.example.com/room"
+    end
+
     test "falls back to location when meeting_url is nil" do
       meeting = %{@base_meeting | meeting_url: nil, location: "Conference Room B"}
 

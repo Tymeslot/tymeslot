@@ -480,7 +480,6 @@ defmodule Tymeslot.Meetings.VideoRooms do
       {:ok,
        %{
          meeting_url: meeting_url,
-         location: meeting_url,
          video_room_id: room_id,
          video_provider: provider_string(meeting_context.provider_type),
          organizer_video_url: organizer_url,

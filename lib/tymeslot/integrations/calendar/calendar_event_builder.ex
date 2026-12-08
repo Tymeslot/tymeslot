@@ -15,6 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
   alias Tymeslot.CustomFields.AnswerRenderer
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Meetings.AttendeeName
+  alias Tymeslot.Meetings.MeetingLocation
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.Reminders
@@ -58,7 +59,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
       in_organiser_locale(meeting, fn ->
         %{
           description: describe(meeting, opts),
-          location: meeting.meeting_url || organiser_location(meeting)
+          location: event_location(meeting)
         }
       end)
 
@@ -81,6 +82,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
       attendee_email: meeting.attendee_email,
       reminders: build_reminders(meeting)
     })
+  end
+
+  # A named place wins over a video room, as in the emails; the room's link
+  # is in the description and `conference_url`.
+  defp event_location(meeting) do
+    if MeetingLocation.place(meeting),
+      do: organiser_location(meeting),
+      else: meeting.meeting_url || organiser_location(meeting)
   end
 
   # A default location label ("In person") in the organiser's language, as

@@ -15,6 +15,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.HostManaged
+  alias Tymeslot.Meetings.MeetingLocation
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Meetings.Seats
@@ -581,7 +582,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   end
 
   # Derive a display location from the meeting's fields. A meeting held at a
-  # named place keeps it even with a video room (`BookingRequestLocation.place/1`);
+  # named place keeps it even with a video room (`Meetings.MeetingLocation.place/1`);
   # otherwise, when a video URL is present, the location is "Video Call".
   # When nothing is set, return nil so the rendering layer
   # (`Formatting.format_location/1`) substitutes the localised "TBD".
@@ -589,7 +590,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   # treat it as nil here so they also render translated.
   defp format_location(meeting) do
     cond do
-      place = BookingRequestLocation.place(meeting) -> place
+      place = MeetingLocation.place(meeting) -> place
       meeting.meeting_url -> "Video Call"
       meeting.location in [nil, ""] -> nil
       BookingRequestLocation.legacy_placeholder(meeting.location) == :to_be_determined -> nil
