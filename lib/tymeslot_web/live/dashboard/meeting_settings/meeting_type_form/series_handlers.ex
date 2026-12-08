@@ -8,7 +8,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesHandlers d
   carry `series_action` (`toggle`, `mode`, `fixed`, `single`); the inputs post
   `series[...]`. A change is ignored without access
   (`recurring_bookings_allowed`) and for a mode the type's other settings rule
-  out (`SeriesSettings.conflicts/1`), and otherwise auto-saves.
+  out (`SeriesSettings.conflicts/1`), and otherwise auto-saves. The other way
+  round, a setting the series rules out cannot be turned on
+  (`setting_conflict/2`).
   `Tymeslot.MeetingTypes.FormValidation` refuses a forged one on save all
   the same.
   """
@@ -173,12 +175,42 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesHandlers d
   defp offerable?(settings, mode), do: mode_conflict(settings, mode) == nil
 
   # Why `mode` cannot be offered, translated, or nil when it can.
-  defp mode_conflict(settings, mode) do
-    case SeriesSettings.conflicts(Map.put(settings, :series_mode, mode)) do
-      [] -> nil
-      [{_field, message} | _rest] -> Gettext.dgettext(TymeslotWeb.Gettext, "errors", message)
-    end
+  defp mode_conflict(settings, mode),
+    do: settings |> Map.put(:series_mode, mode) |> SeriesSettings.conflicts() |> first_message()
+
+  defp first_message([]), do: nil
+
+  defp first_message([{_field, message} | _rest]),
+    do: Gettext.dgettext(TymeslotWeb.Gettext, "errors", message)
+
+  # Each of the form's switches that can conflict with a series, as the
+  # settings it leaves behind when turned on.
+  @switched_on %{
+    fixed_dates: %{fixed_dates: true},
+    group_bookings: %{max_participants: 2},
+    invitation_only: %{invitation_only: true},
+    payment_required: %{payment_required: true},
+    requires_email_verification: %{requires_email_verification: true}
+  }
+
+  @doc """
+  Why `switch` cannot be turned on while the form's series is set up as it is,
+  translated, or nil when it can. Only a conflict the switch itself would add
+  counts, so one the type already has is not blamed on it. Turning a switch
+  off is never ruled out by the series; the caller does not ask then.
+  """
+  @spec setting_conflict(map(), atom()) :: String.t() | nil
+  def setting_conflict(%{series: %{series_mode: mode}} = assigns, switch) do
+    current = assigns |> settings() |> Map.put(:series_mode, mode)
+    switched_on = Map.merge(current, Map.fetch!(@switched_on, switch))
+
+    first_message(SeriesSettings.conflicts(switched_on) -- SeriesSettings.conflicts(current))
   end
+
+  @doc "`setting_conflict/2` for every switch, keyed by switch."
+  @spec setting_conflicts(map()) :: %{atom() => String.t() | nil}
+  def setting_conflicts(assigns),
+    do: Map.new(@switched_on, fn {switch, _on} -> {switch, setting_conflict(assigns, switch)} end)
 
   @doc """
   The booking limits too low for one series of this type, worded for the

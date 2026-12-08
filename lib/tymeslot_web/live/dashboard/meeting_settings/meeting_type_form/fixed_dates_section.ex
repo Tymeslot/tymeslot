@@ -18,6 +18,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
       calendar and in people's diaries with nothing on the booking page to
       explain them, so the host cancels them first.
 
+  A recurring series needs the schedule's times, so the toggle cannot be
+  turned on while one is set up.
+
   For a group type, the planned dates, each with its seats and when registration
   closes, and a row to plan another: a date, a time and an optional close
   of registration, all in the host's own time zone. An upcoming date is
@@ -41,6 +44,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
 
   attr :fixed_dates, :boolean, required: true
   attr :group, :boolean, required: true, doc: "whether group bookings are on"
+
+  attr :series_conflict, :string,
+    default: nil,
+    doc: "`SeriesHandlers.setting_conflict/2`: why the series rules out turning this on"
+
   attr :is_edit, :boolean, required: true
   attr :offered_times, :list, default: [], doc: "`OfferedTimeHandlers.rows/1`"
   attr :new_offered_time, :map, default: %{}
@@ -89,12 +97,15 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
           )
         }
         checked={@fixed_dates}
-        disabled={@fixed_dates and @upcoming?}
+        disabled={if @fixed_dates, do: @upcoming?, else: @series_conflict != nil}
         on_change="toggle_fixed_dates"
         target={@myself}
       >
         <:disabled_reason>
-          {dgettext("dashboard_meeting_fixed_dates", "Cancel the planned dates to turn this off.")}
+          {if @fixed_dates,
+            do:
+              dgettext("dashboard_meeting_fixed_dates", "Cancel the planned dates to turn this off."),
+            else: @series_conflict}
         </:disabled_reason>
       </.setting_row>
 

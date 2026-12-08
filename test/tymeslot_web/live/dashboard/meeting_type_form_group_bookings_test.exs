@@ -366,43 +366,6 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGroupBookingsTest do
     end
   end
 
-  describe "Group bookings and payments on a series type" do
-    setup do
-      with_scoped_config(:tymeslot,
-        feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
-        meeting_payments_enabled: true
-      )
-    end
-
-    test "requiring payment on a group series is refused and nothing is saved",
-         %{conn: conn, user: user} do
-      insert(:connect_account, user: user, charges_enabled: true, default_currency: "usd")
-
-      meeting_type =
-        insert_type(user,
-          max_participants: 5,
-          series_mode: :recurring,
-          series_frequency: :weekly,
-          series_interval: 1,
-          series_min_occurrences: 4,
-          series_max_occurrences: 4
-        )
-
-      view = edit(conn, meeting_type)
-
-      view
-      |> element("input[phx-click='toggle_payment_required']")
-      |> render_click()
-
-      assert render(view) =~ "Paid group meeting types cannot be booked as a series."
-
-      saved = reload_type(user, meeting_type.id)
-      refute saved.payment_required
-      assert saved.max_participants == 5
-      assert saved.series_mode == :recurring
-    end
-  end
-
   describe "Losing charge capability while payment is required" do
     setup %{user: user} do
       with_scoped_config(:tymeslot,

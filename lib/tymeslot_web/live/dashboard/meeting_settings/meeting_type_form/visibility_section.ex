@@ -11,8 +11,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.VisibilitySectio
 
   Above them, a switch making the type invitation-only (`toggle_invitation_only`,
   also to the parent), which hides it from every page; while it is on the page
-  switches are not shown. A group type cannot be invitation-only, so the switch
-  is disabled for one.
+  switches are not shown. Neither a group type nor a series can be
+  invitation-only, so the switch is disabled for those.
 
   Without a username there is no page to show a type on yet, so the section
   says to choose one instead (not for an invitation-only type, whose
@@ -35,6 +35,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.VisibilitySectio
   attr :group, :boolean,
     default: false,
     doc: "Whether group bookings are on: invitation links are for one-to-one types only"
+
+  attr :series_conflict, :string,
+    default: nil,
+    doc: "`SeriesHandlers.setting_conflict/2`: why the series rules out turning this on"
 
   attr :pages_editable, :boolean,
     default: true,
@@ -71,13 +75,15 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.VisibilitySectio
           )
         }
         checked={@type.invitation_only}
-        disabled={@group and not @type.invitation_only}
+        disabled={(@group or @series_conflict != nil) and not @type.invitation_only}
         on_change="toggle_invitation_only"
         target={@parent}
         phx-value-id={@type.id}
         phx-value-invitation_only={to_string(not @type.invitation_only)}
       >
-        <:disabled_reason>{GroupRules.invitation_only_message()}</:disabled_reason>
+        <:disabled_reason>
+          {if @group, do: GroupRules.invitation_only_message(), else: @series_conflict}
+        </:disabled_reason>
       </.setting_row>
 
       <.setting_row
