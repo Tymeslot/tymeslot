@@ -44,11 +44,15 @@ defmodule Tymeslot.Integrations.Calendar.ExchangeIntegrationTest do
   alias Tymeslot.Integrations.Calendar.Exchange.Provider
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
   alias Tymeslot.Integrations.Calendar.Exchange.Writes
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
+  alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Meetings.CalendarEventSync
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.SuiteConfig
+  alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncExchangeCalendarWorker
 
   @moduletag :calendar_integration
@@ -245,6 +249,25 @@ defmodule Tymeslot.Integrations.Calendar.ExchangeIntegrationTest do
       assert :ok = perform_job(SyncExchangeCalendarWorker, args)
       assert busy_starts(ctx) == [at(ctx.day, 14)]
     end
+  end
+
+  test "guests are told the notes a sync does not read", ctx do
+    notes = "Bring the figures\n\nand  the notes"
+    fields = %{description: notes, attendees: ["guest@example.com"]}
+    %{event: event} = create_on_grid(ctx, fields)
+    guests = [%{email: "guest@example.com"}]
+    told = LastNotifiedState.serialise(%{title: "Lunch", description: notes}, guests)
+    {:ok, _row} = ProviderCalendarEventQueries.update_notification_baseline(event, told, 1)
+    :ok = run(ctx.exchange)
+    assert [%{description: nil} = synced] = grid_rows(ctx.exchange)
+    assert {:ok, _updated} = Changes.update_event(ctx.user.id, synced, %{location: "Room 2"})
+
+    args = %{"event_id" => event.id, "kind" => "provider_calendar_event", "action" => "update"}
+    Repo.delete_all(Oban.Job)
+    assert :ok = perform_job(Worker, args)
+    assert [%{args: email}] = all_enqueued(worker: EmailWorker)
+    assert email["event_description"] == notes
+    assert email["before_description"] == notes
   end
 
   defp busy_beside(ctx, meeting) do

@@ -50,6 +50,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Worker do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeDetector
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeSummary
+  alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
   alias Tymeslot.Meetings.AttendeeNotifications.IcalMethod
   alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
   alias Tymeslot.Meetings.AttendeeNotifications.Recipients
@@ -72,25 +73,25 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Worker do
   end
 
   def perform(%Oban.Job{args: %{"event_id" => id, "kind" => kind, "action" => action}} = job) do
-    if awaiting_replay?(id, kind) do
+    # A missing event is left to `run/4`, which reports it.
+    event =
+      case load_event(id, kind) do
+        {:ok, event} -> event
+        {:error, :not_found} -> nil
+      end
+
+    if event && ReplayWait.awaiting_replay?(event) do
       ReplayWait.wait(job)
     else
-      txn_result = Repo.transaction(fn -> do_run(id, kind, action) end)
+      # Read before the transaction, which must not wait for a calendar server.
+      notes = event && event |> ExchangeNotes.source() |> ExchangeNotes.read(user_id_for(event))
+      txn_result = Repo.transaction(fn -> do_run(id, kind, action, notes) end)
       handle_result(txn_result, id, kind, action)
     end
   end
 
-  # See "Changes saved to sync later" in the moduledoc. A missing event is
-  # left to `run/3`, which reports it.
-  defp awaiting_replay?(id, kind) do
-    case load_event(id, kind) do
-      {:ok, event} -> ReplayWait.awaiting_replay?(event)
-      {:error, :not_found} -> false
-    end
-  end
-
-  defp do_run(id, kind, action) do
-    case run(id, kind, action) do
+  defp do_run(id, kind, action, notes) do
+    case run(id, kind, action, notes) do
       :ok -> :ok
       {:error, reason} -> Repo.rollback(reason)
     end
@@ -119,8 +120,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Worker do
     {:error, reason}
   end
 
-  defp run(id, kind, action) do
+  defp run(id, kind, action, notes) do
     with {:ok, event} <- load_event(id, kind) do
+      event = ExchangeNotes.put(event, notes)
       action_atom = String.to_existing_atom(action)
       current = current_event_map(event)
       baseline = LastNotifiedState.to_event(event.last_notified_state, current)
@@ -229,7 +231,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Worker do
   end
 
   defp schedule(recipient_emails, event, ical_uid, method, sequence) do
-    EmailScheduler.schedule_event_update_notification(%{
+    event
+    |> announced_notes()
+    |> Map.merge(%{
       user_id: user_id_for(event),
       event_uid: event.uid,
       ical_uid: ical_uid,
@@ -247,6 +251,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Worker do
       method: method,
       sequence: sequence
     })
+    |> EmailScheduler.schedule_event_update_notification()
+  end
+
+  # The cached event the email is written from lacks them (`ExchangeNotes`).
+  defp announced_notes(event) do
+    if ExchangeNotes.exchange?(event), do: %{event_description: event.description}, else: %{}
   end
 
   defp user_id_for(%{organizer_user_id: id}) when is_integer(id), do: id

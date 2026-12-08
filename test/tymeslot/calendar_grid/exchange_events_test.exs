@@ -8,6 +8,7 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
   use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
+  import Mox, only: [expect: 3, verify_on_exit!: 1]
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.ExchangeSyncStubs, only: [run: 1, grid_rows: 1, age_last_full_sync: 1]
   import Tymeslot.Factory
@@ -25,11 +26,14 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.Events
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries, as: Queries
+  alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncExchangeCalendarWorker
+
+  setup :verify_on_exit!
 
   setup do
     with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
@@ -246,6 +250,43 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
       )
     end
 
+    test "are told the notes as the server has them, which a sync does not read", ctx do
+      notes = "Bring the figures"
+      assert {:ok, event} = Changes.update_event(ctx.user.id, ctx.event, %{description: notes})
+      assert %{description: ^notes} = told(event)
+
+      :ok = run(ctx.exchange)
+      assert [%{description: nil} = event] = grid_rows(ctx.exchange)
+      assert {:ok, event} = Changes.update_event(ctx.user.id, event, %{location: "Room 2"})
+      assert %{description: ^notes, changes: [{:location, _before, "Room 2"}]} = told(event)
+
+      ExchangeMailbox.change(ctx.mailbox, "item-1", %{"Body" => "Bring nothing"})
+
+      assert %{changes: [{:description, ^notes, "Bring nothing"}]} = told(event)
+
+      # Notes that cannot be read are the ones they were last told.
+      assert {:ok, event} = Changes.update_event(ctx.user.id, event, %{location: "Room 3"})
+      ExchangeMailbox.refuse(ctx.mailbox, "GetItem", "ErrorServerBusy")
+
+      assert %{description: "Bring nothing", changes: [{:location, "Room 2", "Room 3"}]} =
+               told(event)
+    end
+
+    test "are invited with the notes as the server has them", ctx do
+      ExchangeMailbox.change(ctx.mailbox, "item-1", %{"Body" => "Bring the figures"})
+      :ok = run(ctx.exchange)
+      [event] = grid_rows(ctx.exchange)
+      Repo.delete_all(Oban.Job)
+
+      guests = event.attendees ++ [%{"email" => "late@example.com"}]
+      assert {:ok, updated} = Changes.update_event(ctx.user.id, event, %{attendees: guests})
+
+      assert %{added: {:ok, :sent}} =
+               AttendeeNotifications.membership_changed(event, updated, ctx.user.id)
+
+      assert %{description: "Bring the figures"} = deliver(:send_calendar_invitation)
+    end
+
     test "are told of its deletion after a sync, under the invitation's UID", ctx do
       :ok = run(ctx.exchange)
       assert [%{uid: "ical-1"} = event] = grid_rows(ctx.exchange)
@@ -418,6 +459,35 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
 
       assert Map.keys(ExchangeMailbox.items(ctx.mailbox)) == [ctx.id]
     end
+  end
+
+  # What the guests are told of the changes to `event` since the last time.
+  defp told(event) do
+    Repo.delete_all(Oban.Job)
+
+    assert :ok =
+             perform_job(Worker, %{
+               "event_id" => event.id,
+               "kind" => "provider_calendar_event",
+               "action" => "update"
+             })
+
+    deliver(:send_event_update_notification)
+  end
+
+  # Runs the one email job and answers the details the email is written from.
+  defp deliver(email) do
+    test = self()
+
+    expect(Tymeslot.EmailServiceMock, email, fn _address, details ->
+      send(test, {:details, details})
+      {:ok, :sent}
+    end)
+
+    assert [job] = all_enqueued(worker: EmailWorker)
+    assert :ok = perform_job(EmailWorker, job.args)
+    assert_received {:details, details}
+    details
   end
 
   defp sync_job(ctx),

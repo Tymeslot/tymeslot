@@ -26,7 +26,9 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   `SeriesIdentity.to_arg/1` writes them) say which entries in the guest's
   calendar it changes (`Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity`).
   The job carries all it says, so it does not depend on the event still
-  being cached when it runs.
+  being cached when it runs, except the notes of an Exchange event, which it
+  reads from the server where `event_notes` says
+  (`Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes.source/1`).
   """
   @spec schedule_calendar_invitation(map()) :: :ok | {:error, term()}
   def schedule_calendar_invitation(params) do
@@ -55,6 +57,7 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
       "event_series" => Map.get(params, :series, false),
       "event_removed" => Map.get(params, :removed, false)
     }
+    |> Map.merge(notes_source_args(params))
     |> EmailWorker.new(
       queue: :emails,
       priority: 0,
@@ -92,6 +95,9 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   the organiser confirmed that one change; `series` (`:following` or `:all`)
   says how much of the series it changed. `ical_uid` and `other_entries`
   are as on `schedule_calendar_invitation/1`.
+
+  `event_description` is given for an Exchange event only: its notes, which
+  the cached event does not keep.
   """
   @spec schedule_event_update_notification(map()) :: :ok | {:error, term()}
   def schedule_event_update_notification(params) do
@@ -119,6 +125,7 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
       "sequence" => sequence
     }
     |> Map.merge(snapshot_args(params))
+    |> Map.merge(description_args(params))
     |> EmailWorker.new(queue: :emails, priority: 1)
     |> Helpers.insert(event_uid: params.event_uid)
     |> Helpers.ok()
@@ -176,4 +183,10 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
     do: %{"event" => event, "series" => Atom.to_string(series)}
 
   defp snapshot_args(_params), do: %{}
+
+  defp notes_source_args(%{event_notes: %{} = source}), do: %{"event_notes" => source}
+  defp notes_source_args(_params), do: %{}
+
+  defp description_args(%{event_description: notes}), do: %{"event_description" => notes}
+  defp description_args(_params), do: %{}
 end
