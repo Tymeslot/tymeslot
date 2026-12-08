@@ -67,6 +67,25 @@ defmodule Tymeslot.Integrations.Video do
   def has_active_integration?(user_id) when is_integer(user_id),
     do: VideoIntegrationQueries.active_exists_for_user?(user_id)
 
+  @doc """
+  What a video integration needs its owner for, if anything: the precedence of
+  `HealthCheck.attention_status/2`, then the problems a working connection can
+  still have. `:rooms_refused` is a provider that accepts the credentials but
+  refuses to create rooms, `:meeting_link_invalid` a custom link whose
+  placeholder is malformed, so every booking shares one room.
+  """
+  @spec attention_status(map(), HealthCheck.health_state() | nil) ::
+          :paused | :needs_reauth | :unhealthy | :rooms_refused | :meeting_link_invalid | :ok
+  def attention_status(integration, health) do
+    with :ok <- HealthCheck.attention_status(integration, health) do
+      cond do
+        Map.get(integration, :room_creation_error) -> :rooms_refused
+        meeting_link_template_invalid?(integration) -> :meeting_link_invalid
+        true -> :ok
+      end
+    end
+  end
+
   @doc "See `Tymeslot.Integrations.Video.MeetingLinkTemplate.invalid?/1`."
   @spec meeting_link_template_invalid?(map()) :: boolean()
   defdelegate meeting_link_template_invalid?(integration), to: MeetingLinkTemplate, as: :invalid?

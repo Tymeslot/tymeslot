@@ -149,6 +149,22 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubTest do
       refute has_element?(cleared_view, "span.bg-amber-500")
     end
 
+    test "surfaces a custom video link whose placeholder is invalid",
+         %{conn: conn, user: user} do
+      insert(:video_integration,
+        user: user,
+        provider: "custom",
+        base_url: nil,
+        custom_meeting_url: "https://meet.example.com/{meeting_id}"
+      )
+
+      {:ok, view, html} = live(conn, ~p"/dashboard/integrations")
+
+      assert html =~ "1 connection needs attention - The meeting link placeholder is invalid"
+      assert has_element?(view, "a[href='/dashboard/integrations?tab=video']", "Review")
+      assert has_element?(view, "span.bg-amber-500")
+    end
+
     test "shows the connected-calendar count on the Calendars tab",
          %{conn: conn, user: user} do
       insert(:calendar_integration, user: user, is_active: true)
