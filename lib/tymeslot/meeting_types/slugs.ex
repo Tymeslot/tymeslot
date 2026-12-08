@@ -55,7 +55,7 @@ defmodule Tymeslot.MeetingTypes.Slugs do
   @doc """
   Derives a slug from a meeting type's name.
   """
-  @spec to_slug(Ecto.Schema.t()) :: String.t()
+  @spec to_slug(%{:name => String.t(), optional(atom()) => term()}) :: String.t()
   def to_slug(meeting_type) do
     meeting_type.name
     |> String.downcase()

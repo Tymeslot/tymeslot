@@ -489,6 +489,19 @@ defmodule Tymeslot.BookingPages do
   def for_meeting(profile, _meeting), do: profile
 
   @doc """
+  Whether one of `user_id`'s booking pages holds `slug`. Only a look ahead,
+  for choosing an address: saving one goes through
+  `claim_meeting_type_slug/2`.
+  """
+  @spec slug_in_use?(integer(), String.t()) :: boolean()
+  def slug_in_use?(user_id, slug) when is_integer(user_id) and is_binary(slug) do
+    case ProfileQueries.id_for_user(user_id) do
+      nil -> false
+      profile_id -> BookingPageQueries.slug_taken?(profile_id, slug)
+    end
+  end
+
+  @doc """
   Claims `slug` as a meeting type's address for `user_id`'s profile, inside
   the caller's transaction: refused when one of the profile's pages holds
   it, and otherwise ending the redirect a former page address of that slug

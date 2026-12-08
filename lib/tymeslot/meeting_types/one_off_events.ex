@@ -20,11 +20,12 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   without one, nobody could sign up for the event.
   """
 
+  alias Tymeslot.BookingPages
   alias Tymeslot.Integrations.Calendar.BookingEligibility
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.MeetingTypes.{FormValidation, MeetingTypeQueries, Slugs}
+  alias Tymeslot.MeetingTypes.{FormValidation, MeetingTypeQueries, MeetingTypeSchema, Slugs}
   alias Tymeslot.Repo
   alias Tymeslot.Validation.Constraints
 
@@ -51,7 +52,9 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   again), the new type is named after the title and its date instead
   ("Workshop · 2026-11-03"), numbered on when that is taken as well; the
   existing type is never touched. The link is derived from the name too,
-  and made random only when that one is taken.
+  and made random only when the host could not have that one: another
+  meeting type or a booking page of theirs holds it, or it is reserved, too
+  long or empty.
   """
   @spec create(params()) ::
           {:ok, %{meeting_type: map(), session: map()}}
@@ -151,19 +154,14 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
     (name |> String.slice(0, room) |> String.trim_trailing()) <> suffix
   end
 
-  # The name-derived slug the schema would accept, or a random one when it is
-  # taken, too long, empty or reserved (`30min`, `poll`, `series`).
+  # The host never chose this link, so one they cannot have is replaced
+  # rather than refused.
   defp unique_slug(name, user_id, existing) do
-    slug =
-      name
-      |> String.downcase()
-      |> String.replace(~r/[^a-z0-9]+/, "-")
-      |> String.trim("-")
-
+    slug = Slugs.to_slug(%{name: name})
     taken = MapSet.new(existing, &Slugs.effective_slug/1)
 
-    if slug == "" or String.length(slug) > 80 or slug in ~w(poll series) or
-         Regex.match?(~r/^\d+min$/, slug) or MapSet.member?(taken, slug),
+    if slug == "" or String.length(slug) > 80 or MeetingTypeSchema.reserved_slug?(slug) or
+         MapSet.member?(taken, slug) or BookingPages.slug_in_use?(user_id, slug),
        do: Slugs.generate_random_slug(user_id),
        else: slug
   end
