@@ -4,8 +4,8 @@
  * A finger moving sideways over the time grid, or anywhere over the month,
  * pulls the drawn period after it (`swipeOffset`, written on the canvas's
  * children as --cal-swipe-x); let go after a swipe (`swipeStep`) and the next
- * or previous period draws at once from the cache, while `calendar:goto`
- * tells the server, which patches the URL. A swipe that falls short, or
+ * or previous period draws at once from the cache (`stepPeriod`,
+ * power_keys.js), while the server follows. A swipe that falls short, or
  * turns into a scroll, springs back. Two fingers over the time grid pinch the
  * hour height (`pinchedHour`, then `zoomTo` from zoom.js), keeping the hour
  * between them in place; a third finger stops both.
@@ -17,7 +17,7 @@
  * scrolls nor zooms with it.
  */
 import { PRESS_SLOP, SWIPE_RATIO, pinchDistance, pinchedHour, swipeOffset, swipeStep } from "../../calendar/gestures.js";
-import { isTimeGrid, shiftPeriod } from "../../calendar/time.js";
+import { isTimeGrid } from "../../calendar/time.js";
 
 export const GesturesMixin = {
   mountGestures() {
@@ -183,14 +183,5 @@ export const GesturesMixin = {
       child.classList.remove("cal-swiping");
       child.style.removeProperty("--cal-swipe-x");
     }
-  },
-
-  // One period on from the one shown, or from the one still pending, as the
-  // toolbar's previous and next do; the server patches the URL.
-  stepPeriod(direction) {
-    const from = this.pending ?? { view: this.view, date: this.date };
-    const date = shiftPeriod(from.view, from.date, direction);
-    this.navigate({ view: from.view, date });
-    this.pushEventTo(this.el, "calendar:goto", { view: from.view, date });
   },
 };
