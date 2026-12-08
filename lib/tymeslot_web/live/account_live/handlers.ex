@@ -13,10 +13,10 @@ defmodule TymeslotWeb.AccountLive.Handlers do
   alias Tymeslot.Auth
   alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Locales
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.AccountLive.Helpers
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Helpers.DeletionDate
-  alias TymeslotWeb.Helpers.LocaleFormat
   alias TymeslotWeb.Hooks.ModalHook
 
   # Provider constants

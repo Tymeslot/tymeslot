@@ -21,10 +21,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelRepeat do
   alias Tymeslot.Integrations.Calendar.Recurrence.Pattern
   alias Tymeslot.Integrations.Calendar.Recurrence.Series
   alias Tymeslot.Integrations.Calendar.Recurrence.Summary, as: RecurrenceSummary
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Components.Calendar.RecurrenceEditor
   alias TymeslotWeb.Components.Calendar.RepeatForm
   alias TymeslotWeb.Dashboard.CalendarEditMessages
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   @presets ~w(none daily weekdays weekly monthly yearly)
   @weekdays ~w(mo tu we th fr sa su)a

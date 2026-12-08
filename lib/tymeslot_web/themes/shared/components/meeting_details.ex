@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.MeetingDetails do
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]

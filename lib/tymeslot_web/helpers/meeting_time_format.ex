@@ -10,7 +10,7 @@ defmodule TymeslotWeb.Helpers.MeetingTimeFormat do
   """
 
   alias Tymeslot.Utils.DateTimeUtils
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   @doc """
   Renders `meeting.start_time` in `timezone`, suffixed with the zone it is

@@ -16,9 +16,9 @@ defmodule TymeslotWeb.Dashboard.Automation.Helpers do
   alias Tymeslot.Slack
   alias Tymeslot.Telegram
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias Tymeslot.Webhooks
   alias Tymeslot.Webhooks.InputValidation, as: WebhookInputValidation
-  alias TymeslotWeb.Helpers.LocaleFormat
   alias TymeslotWeb.Live.Dashboard.Shared.DashboardHelpers
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Live.Shared.RateLimit

@@ -21,9 +21,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.DateTimeUtils
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Components.CoreComponents.DateTimePicker.Value
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.{Autosave, OfferedTimeHandlers}
-  alias TymeslotWeb.Helpers.LocaleFormat
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 

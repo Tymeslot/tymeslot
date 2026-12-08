@@ -1,8 +1,8 @@
-defmodule TymeslotWeb.Helpers.LocaleFormatTest do
+defmodule Tymeslot.Utils.LocaleFormatTest do
   use ExUnit.Case, async: true
   @moduletag :utils
 
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   # The space-grouping locales group with U+00A0, not a plain space, so a
   # figure cannot wrap mid-number. Spelled out here so an expectation that

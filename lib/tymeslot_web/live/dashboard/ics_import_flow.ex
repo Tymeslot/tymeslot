@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Dashboard.IcsImportFlow do
 
   alias Tymeslot.CalendarGrid
   alias Tymeslot.CalendarGrid.IcsImport
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   @upload :ics_file
 

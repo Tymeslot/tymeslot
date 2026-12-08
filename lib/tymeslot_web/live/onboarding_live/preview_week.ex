@@ -39,7 +39,7 @@ defmodule TymeslotWeb.OnboardingLive.PreviewWeek do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Availability.WeekPreview
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.OnboardingLive.PreviewMeeting
   alias TymeslotWeb.OnboardingLive.PreviewParts
 

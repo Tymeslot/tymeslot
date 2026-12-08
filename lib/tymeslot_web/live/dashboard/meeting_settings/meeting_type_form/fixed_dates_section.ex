@@ -34,9 +34,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Components.CoreComponents.Buttons
   alias TymeslotWeb.Components.PaymentHelpers
-  alias TymeslotWeb.Helpers.LocaleFormat
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
   attr :fixed_dates, :boolean, required: true

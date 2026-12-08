@@ -4,8 +4,8 @@ defmodule TymeslotWeb.Dashboard.Availability.ListComponent.BreakHelpers do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Availability.Window
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Components.Shared.TimeOptions
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   # Fields the add-break form renders an inline error under; everything else
   # has no home in the form and is surfaced as a flash instead.

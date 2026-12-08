@@ -17,7 +17,7 @@ defmodule Tymeslot.Emails.Templates.AccountDeletionNotice do
 
   alias Tymeslot.Auth.AccountDeletion.Policy
   alias Tymeslot.Emails.Shared.{Buttons, Formatting, Greeting, MjmlEmail, TemplateHelper, Text}
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   @intent :alert
 

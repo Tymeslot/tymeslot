@@ -21,7 +21,7 @@ defmodule TymeslotWeb.Dashboard.DashboardFormat do
   alias Tymeslot.Clock
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   @nbsp " "
 

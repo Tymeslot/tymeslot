@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Helpers.ImageUploadErrors do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   @megapixel 1_000_000
 

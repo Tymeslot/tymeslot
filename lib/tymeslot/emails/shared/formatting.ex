@@ -23,7 +23,7 @@ defmodule Tymeslot.Emails.Shared.Formatting do
   alias Tymeslot.MeetingTypes.Reminders
   alias Tymeslot.Utils.DateTimeUtils.Duration
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   use Gettext, backend: TymeslotWeb.Gettext
 

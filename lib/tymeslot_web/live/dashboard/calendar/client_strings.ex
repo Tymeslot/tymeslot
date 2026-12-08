@@ -8,11 +8,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.ClientStrings do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.Calendar.BadgeStrings
   alias TymeslotWeb.Dashboard.Calendar.BookableStrings
   alias TymeslotWeb.Dashboard.Calendar.PowerStrings
   alias TymeslotWeb.Dashboard.Calendar.ViewStrings
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   @doc """
   The strings map for `locale`. Each placeholder is bound to itself, so

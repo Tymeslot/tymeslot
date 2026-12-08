@@ -11,9 +11,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.ImportModal do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.CalendarGrid.IcsImport
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.Calendar.PanelCalendarField
   alias TymeslotWeb.Dashboard.IcsImportFlow
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   @choosing [:choose, :reading, :too_many, :ready]
   @result_variants %{info: :success, warning: :warning, error: :error}

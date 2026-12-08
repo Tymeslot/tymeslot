@@ -16,7 +16,7 @@ defmodule Tymeslot.MeetingPayments.Money do
   (`-€10.00`, `-10,00 €`).
   """
 
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   @zero_decimal ~w(bif clp djf gnf jpy kmf krw mga pyg rwf ugx vnd vuv xaf xof xpf)
   @three_decimal ~w(bhd jod kwd omr tnd)

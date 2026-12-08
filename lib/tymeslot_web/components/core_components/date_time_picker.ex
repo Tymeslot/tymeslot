@@ -33,10 +33,10 @@ defmodule TymeslotWeb.Components.CoreComponents.DateTimePicker do
 
   alias Phoenix.HTML.FormField
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Components.CoreComponents.DateTimePicker.Value
   alias TymeslotWeb.Components.Shared.PickerPreferences
   alias TymeslotWeb.Components.Shared.TimeOptions
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   # One sample per locale is enough: every date is drawn from this shape.
   @pattern_date ~D[2000-01-02]

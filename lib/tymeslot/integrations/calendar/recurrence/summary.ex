@@ -18,7 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Summary do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Calendar.Recurrence.Pattern
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   @ordinals [{1, "first"}, {2, "second"}, {3, "third"}, {4, "fourth"}, {-1, "last"}]
   @kinds [

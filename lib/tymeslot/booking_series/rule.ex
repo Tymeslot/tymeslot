@@ -36,7 +36,7 @@ defmodule Tymeslot.BookingSeries.Rule do
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   @weekdays [
     {1, "Monday"},

@@ -1,8 +1,8 @@
-defmodule TymeslotWeb.Helpers.LocaleCompletenessTest do
+defmodule Tymeslot.Utils.LocaleCompletenessTest do
   use ExUnit.Case, async: true
   @moduletag :utils
 
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   # Formatting is guest-visible, so booking-only locales are held to it too.
   @booking_locales Tymeslot.Locales.supported_codes(:booking)

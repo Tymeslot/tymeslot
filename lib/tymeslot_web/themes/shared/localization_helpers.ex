@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
   alias Tymeslot.MeetingTypes.Lengths
   alias Tymeslot.Timezones
   alias Tymeslot.Utils.DateTimeUtils
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Themes.Shared.ChosenLength
 
   @doc """

@@ -1,8 +1,8 @@
-defmodule TymeslotWeb.Helpers.LocaleFormatDateShapesTest do
+defmodule Tymeslot.Utils.LocaleFormatDateShapesTest do
   use ExUnit.Case, async: true
   @moduletag :utils
 
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   describe "weekday and short date shapes" do
     # 2026-02-05 is a Thursday.

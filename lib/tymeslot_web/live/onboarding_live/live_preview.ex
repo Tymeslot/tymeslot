@@ -50,7 +50,7 @@ defmodule TymeslotWeb.OnboardingLive.LivePreview do
   alias Tymeslot.Availability.WeekPreview
   alias Tymeslot.ThemeCustomizations
   alias Tymeslot.Themes.Catalog
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.OnboardingLive.PreviewParts
   alias TymeslotWeb.OnboardingLive.StageFrame
   alias TymeslotWeb.Themes.Core.ThemeInfo

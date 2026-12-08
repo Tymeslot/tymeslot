@@ -14,9 +14,9 @@ defmodule TymeslotWeb.MeetingRequestLive.View do
 
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.DateTimeUtils
+  alias Tymeslot.Utils.LocaleFormat
   alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.Components.CoreComponents.Containers
-  alias TymeslotWeb.Helpers.LocaleFormat
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
   attr :state, :atom, required: true
