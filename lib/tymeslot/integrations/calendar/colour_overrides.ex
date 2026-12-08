@@ -87,6 +87,27 @@ defmodule Tymeslot.Integrations.Calendar.ColourOverrides do
     end
   end
 
+  @doc """
+  Carries the organiser's override on the external event `from` (an
+  `{integration_id, uid}` pair), a cleared one included, to `to`, the same
+  event on the calendar it was moved to, and writes it back to the host
+  there: the event was created with the colour its old calendar had last
+  synced. Nothing happens when `from` has no override.
+  """
+  @spec move_event_colour(
+          user_id(),
+          {integration_id(), String.t()},
+          {integration_id(), String.t()}
+        ) :: :ok
+  def move_event_colour(user_id, from, {integration_id, uid} = to) do
+    if ColourOverrideQueries.move_external(user_id, [{from, to}]) > 0 do
+      colour = ColourOverrideQueries.external_colour(user_id, integration_id, uid)
+      ColourWriteBack.enqueue(user_id, integration_id, uid, colour)
+    end
+
+    :ok
+  end
+
   # The target arrives from the browser, so the meeting or integration it
   # names must be the user's own; one that is not is not found.
   defp verify_colour_target(user_id, {:meeting, meeting_id}) do

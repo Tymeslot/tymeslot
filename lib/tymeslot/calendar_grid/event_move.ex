@@ -33,7 +33,9 @@ defmodule Tymeslot.CalendarGrid.EventMove do
   `Tymeslot.CalendarGrid.ProviderPayload`: timing (dates for an all-day
   event), description, location, attendees, reminders and colour. A video
   link travels in the description it was written into, and the cached link
-  and video integration are carried onto the destination's row.
+  and video integration are carried onto the destination's row. The colour
+  the organiser chose in Tymeslot is an override keyed by the event's uid, so
+  it is moved to the new one (`ColourOverrides.move_event_colour/3`).
 
   An Exchange item's notes are not in the cache, so they are read from the
   server before anything is written, and the move is refused when they cannot
@@ -80,6 +82,7 @@ defmodule Tymeslot.CalendarGrid.EventMove do
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.ColourOverrides
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
@@ -312,6 +315,7 @@ defmodule Tymeslot.CalendarGrid.EventMove do
     # Cached under the key the destination's sync will look the event up by,
     # so the next sync updates this row instead of adding a second one.
     cache_destination(%{moved | uid: cached_uid}, created)
+    carry_colour(user_id, event, {moved.calendar_integration_id, cached_uid})
     result = %{uid: cached_uid, integration_id: moved.calendar_integration_id}
 
     result =
@@ -322,6 +326,18 @@ defmodule Tymeslot.CalendarGrid.EventMove do
 
     Availability.changed(user_id)
     {:ok, result}
+  end
+
+  # A colour that cannot follow is logged, never a reason to leave the
+  # original in place.
+  defp carry_colour(user_id, event, to) do
+    ColourOverrides.move_event_colour(user_id, {event.calendar_integration_id, event.uid}, to)
+  rescue
+    error ->
+      Logger.warning("Moved calendar event lost its chosen colour",
+        calendar_integration_id: event.calendar_integration_id,
+        reason: failure_label(:error, error)
+      )
   end
 
   # The exception's type, never its message: a failed match carries the row

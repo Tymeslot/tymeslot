@@ -140,6 +140,22 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceTransferTest do
            )
   end
 
+  test "the colour chosen for the event moves with it", %{
+    lv: lv,
+    user: user,
+    integration: integration,
+    id: id
+  } do
+    open_panel(lv, id)
+    tomato = "#calendar-panel-colour button[phx-value-colour='tomato']"
+    lv |> element(tomato) |> render_click()
+    choose_calendar(lv, "#{integration.id}:family")
+    [{:create, %{uid: uid}}, _delete] = await_move(lv, 2)
+
+    assert Calendar.overrides_for(user.id) == %{{:external, integration.id, uid} => "tomato"}
+    assert has_element?(lv, tomato <> "[aria-pressed='true']")
+  end
+
   test "a move whose original stayed behind says so and offers no undo", %{
     lv: lv,
     integration: integration,

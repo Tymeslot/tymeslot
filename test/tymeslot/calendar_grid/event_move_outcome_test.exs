@@ -2,8 +2,8 @@ defmodule Tymeslot.CalendarGrid.EventMoveOutcomeTest do
   @moduledoc """
   What `Changes.move_event/3` reports and caches once the destination has
   accepted the event: the uid the moved row is cached under on providers that
-  mint their own ids, and a failure after the create, which must never read as
-  a move that did not happen.
+  mint their own ids, a failure after the create, which must never read as a
+  move that did not happen, and the organiser's colour, which follows the event.
 
   Provider writes are stubbed at the suite-wide `:calendar_module` seam
   (`Tymeslot.CalendarMock`); the Google and Outlook answers go through each
@@ -11,6 +11,7 @@ defmodule Tymeslot.CalendarGrid.EventMoveOutcomeTest do
   """
 
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :integration
@@ -20,6 +21,7 @@ defmodule Tymeslot.CalendarGrid.EventMoveOutcomeTest do
   import Tymeslot.Test.CalendarGridHelpers
 
   alias Tymeslot.CalendarGrid.Changes
+  alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Google.EventNormaliser, as: GoogleEventNormaliser
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
@@ -29,6 +31,7 @@ defmodule Tymeslot.CalendarGrid.EventMoveOutcomeTest do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Repo
+  alias Tymeslot.Workers.ColourWriteBackWorker
 
   @design_review %{
     summary: "Design review",
@@ -185,6 +188,53 @@ defmodule Tymeslot.CalendarGrid.EventMoveOutcomeTest do
 
       assert_raise RuntimeError, "connection closed", fn -> move(user, event, destination) end
       assert {:ok, _row} = ProviderCalendarEventQueries.get_by_uid(source.id, event.uid)
+    end
+  end
+
+  describe "move_event/3 and the colour the organiser chose" do
+    test "the colour follows the event to the uid its destination keys it by, and is written there",
+         %{user: user, source: source, destination: destination} do
+      event = insert_event(source, @design_review)
+      from = {:external, source.id, event.uid}
+      {:ok, _override} = Calendar.set_event_colour(user.id, from, "tomato")
+      expect_create(fn _payload -> {:ok, CreatedEvent.new("minted-by-destination")} end)
+      expect_delete(:ok)
+
+      assert {:ok, %{uid: uid}} = move(user, event, destination)
+
+      assert Calendar.overrides_for(user.id) == %{{:external, destination.id, uid} => "tomato"}
+
+      assert_enqueued(
+        worker: ColourWriteBackWorker,
+        args: %{"integration_id" => destination.id, "uid" => uid, "colour" => "tomato"}
+      )
+    end
+
+    test "a cleared colour stays cleared on the destination", %{
+      user: user,
+      source: source,
+      destination: destination
+    } do
+      event = insert_event(source, @design_review, colour: "sage")
+      :ok = Calendar.clear_event_colour(user.id, {:external, source.id, event.uid})
+      expect_create(&created/1)
+      expect_delete(:ok)
+
+      assert {:ok, %{uid: uid}} = move(user, event, destination)
+      assert Calendar.overrides_for(user.id) == %{{:external, destination.id, uid} => nil}
+    end
+
+    test "an event without one writes nothing back", %{
+      user: user,
+      source: source,
+      destination: destination
+    } do
+      event = insert_event(source, @design_review)
+      expect_create(&created/1)
+      expect_delete(:ok)
+
+      assert {:ok, _moved} = move(user, event, destination)
+      refute_enqueued(worker: ColourWriteBackWorker)
     end
   end
 

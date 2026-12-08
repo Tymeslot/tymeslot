@@ -167,7 +167,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.Transfer do
   @spec moved(socket(), map()) :: socket()
   def moved(socket, %{new_event_uid: uid, new_event_integration_id: integration_id} = moved) do
     transfer = socket.assigns.transfer
-    socket = socket |> assign(:transfer, nil) |> SurfaceData.reload(:events)
+
+    # The event's colour override moved with it (`EventMove`).
+    socket =
+      socket
+      |> assign(:transfer, nil)
+      |> SurfaceData.assign_overrides()
+      |> SurfaceData.reload(:events)
+
     found = find(socket, integration_id, uid)
 
     socket
