@@ -391,6 +391,13 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
     )
   end
 
+  defp get_config_suggestion(:config, :exchange) do
+    dgettext(
+      "integrations_calendar",
+      "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
+    )
+  end
+
   defp get_config_suggestion(:config, _provider) do
     dgettext(
       "integrations_calendar",

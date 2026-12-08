@@ -72,6 +72,13 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorHandlerTest do
       assert message =~ "configuration"
     end
 
+    test "points a wrong Exchange address at EWS, not CalDAV" do
+      assert {:config, message} = ErrorHandler.classify_and_format(:not_found, :exchange)
+
+      assert message =~ "/EWS/Exchange.asmx"
+      refute message =~ "CalDAV"
+    end
+
     test "leaves a code it has no advice for unknown" do
       assert {:unknown, _message} =
                ErrorHandler.classify_and_format(

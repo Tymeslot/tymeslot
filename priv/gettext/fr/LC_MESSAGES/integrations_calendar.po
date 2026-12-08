@@ -829,3 +829,8 @@ msgstr "iCloud a refusé le mot de passe spécifique à l’application enregist
 #, elixir-autogen, elixir-format
 msgid "%{provider} did not respond in time. If the server is only reachable from your organisation's network or over a VPN, Tymeslot cannot connect to it: ask your administrator to make its calendar address reachable from the internet. Otherwise the server may be busy, so try again in a few minutes."
 msgstr "%{provider} n’a pas répondu à temps. Si le serveur n’est accessible que depuis le réseau de votre organisation ou via un VPN, Tymeslot ne peut pas s’y connecter : demandez à votre administrateur de rendre l’adresse du calendrier accessible depuis Internet. Sinon, le serveur est peut-être occupé ; réessayez dans quelques minutes."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
+msgstr "Vérifiez que l’adresse du serveur est correcte. Elle se termine généralement par /EWS/Exchange.asmx"

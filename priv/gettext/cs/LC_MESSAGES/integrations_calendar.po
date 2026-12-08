@@ -829,3 +829,8 @@ msgstr "iCloud odmítl uložené heslo pro konkrétní aplikaci. Nejspíš bylo 
 #, elixir-autogen, elixir-format
 msgid "%{provider} did not respond in time. If the server is only reachable from your organisation's network or over a VPN, Tymeslot cannot connect to it: ask your administrator to make its calendar address reachable from the internet. Otherwise the server may be busy, so try again in a few minutes."
 msgstr "%{provider}: server neodpověděl včas. Pokud je server dostupný jen ze sítě vaší organizace nebo přes VPN, Tymeslot se k němu nemůže připojit: požádejte správce, aby adresu kalendáře zpřístupnil z internetu. Jinak může být server přetížený, zkuste to proto znovu za několik minut."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
+msgstr "Zkontrolujte, zda je adresa serveru správná. Obvykle končí na /EWS/Exchange.asmx"
