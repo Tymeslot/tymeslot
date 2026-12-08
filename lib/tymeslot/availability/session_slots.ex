@@ -4,7 +4,8 @@ defmodule Tymeslot.Availability.SessionSlots do
   the sessions its host planned (`Tymeslot.Meetings.PlannedSessions`) that
   are still open for registration and have a seat left, in the slot shape
   the booking page already renders for a group type,
-  `%{time: label, seats_left: n, capacity: c}`.
+  `%{time: key, seats_left: n, capacity: c}`. The key (`Availability.SlotKey`)
+  tells two sessions in the hour the booker's clocks repeat apart.
 
   The type's availability schedule plays no part, and neither do the host's
   calendar and bookings: a planned session is the host's own commitment, on
@@ -12,7 +13,7 @@ defmodule Tymeslot.Availability.SessionSlots do
   under the date it starts on in the booker's time zone.
   """
 
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.Availability.SlotKey
   alias Tymeslot.Clock
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.Meetings.Seats
@@ -40,7 +41,7 @@ defmodule Tymeslot.Availability.SessionSlots do
         fn {local_start, _session, _seats_left} -> DateTime.to_date(local_start) end,
         fn {local_start, session, seats_left} ->
           %{
-            time: TimeSlots.format_datetime_slot(local_start),
+            time: SlotKey.format(local_start),
             seats_left: seats_left,
             capacity: session.capacity
           }

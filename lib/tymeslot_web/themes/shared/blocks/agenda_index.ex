@@ -119,7 +119,7 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.AgendaIndex do
                     disabled={@loading}
                     aria-pressed={to_string(@selected_date == row.iso and @selected_time == slot)}
                   >
-                    {LocalizationHelpers.format_time_by_locale(CalendarHelpers.parse_slot_time(slot))}
+                    {LocalizationHelpers.format_slot_label(slot)}
                   </button>
                 </li>
               </ul>

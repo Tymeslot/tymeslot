@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
   use Gettext, backend: TymeslotWeb.Gettext
   alias Calendar
   alias Tymeslot.Availability
+  alias Tymeslot.Availability.SlotKey
   alias Tymeslot.MeetingTypes.Lengths
   alias Tymeslot.Timezones
   alias Tymeslot.Utils.DateTimeUtils
@@ -31,23 +32,25 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
 
   # A slot whose time does not parse falls in no period and is not shown.
   defp time_period(slot_time) do
-    case DateTimeUtils.parse_time_string(slot_time) do
-      {:ok, %Time{hour: hour}} when hour < 5 -> :early_morning
-      {:ok, %Time{hour: hour}} when hour < 12 -> :morning
-      {:ok, %Time{hour: hour}} when hour < 17 -> :afternoon
-      {:ok, %Time{hour: hour}} when hour < 21 -> :evening
-      {:ok, %Time{}} -> :late_night
+    case SlotKey.parse(slot_time) do
+      {:ok, {%Time{hour: hour}, _offset}} when hour < 5 -> :early_morning
+      {:ok, {%Time{hour: hour}, _offset}} when hour < 12 -> :morning
+      {:ok, {%Time{hour: hour}, _offset}} when hour < 17 -> :afternoon
+      {:ok, {%Time{hour: hour}, _offset}} when hour < 21 -> :evening
+      {:ok, {%Time{}, _offset}} -> :late_night
       {:error, _parse_error} -> :unknown
     end
   end
 
+  # Earliest first: in an hour the clocks repeat, the second occurrence's
+  # times, which carry an offset, all follow the first's.
   defp sorted_period(grouped, period) do
     grouped
     |> Map.get(period, [])
     |> Enum.sort_by(fn slot ->
-      case DateTimeUtils.parse_time_string(slot.time) do
-        {:ok, time} -> {time.hour, time.minute, time.second}
-        {:error, _reason} -> {99, 99, 99}
+      case SlotKey.parse(slot.time) do
+        {:ok, {time, offset}} -> {time.hour, offset != nil, time.minute, time.second}
+        {:error, _reason} -> {99, false, 99, 99}
       end
     end)
   end
@@ -59,9 +62,7 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
   def format_booking_datetime(date, time, timezone)
       when is_binary(date) and is_binary(time) and is_binary(timezone) do
     with {:ok, date_struct} <- parse_date(date),
-         {:ok, time_obj} <- DateTimeUtils.parse_time_string(time),
-         {:ok, naive_dt} <- NaiveDateTime.new(date_struct, time_obj),
-         {:ok, dt} <- DateTime.from_naive(naive_dt, timezone) do
+         {:ok, dt} <- SlotKey.resolve(date_struct, time, timezone) do
       weekday = weekday_name(Date.day_of_week(DateTime.to_date(dt)))
       month = month_in_date(dt.month)
       time_str = format_time_by_locale(dt)
@@ -98,10 +99,7 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
   end
 
   defp slot_instant(date, time, timezone) when is_binary(time) do
-    with {:ok, day} <- to_date(date),
-         {:ok, clock} <- DateTimeUtils.parse_time_string(time) do
-      DateTimeUtils.resolve_local(day, clock, timezone)
-    end
+    with {:ok, day} <- to_date(date), do: SlotKey.resolve(day, time, timezone)
   end
 
   defp slot_instant(_date, _time, _timezone), do: :error
@@ -126,8 +124,7 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
   def format_next_day_end(date, time, duration, timezone)
       when is_binary(date) and is_binary(time) and is_binary(timezone) do
     with {:ok, start_date} <- parse_date(date),
-         {:ok, start_time} <- DateTimeUtils.parse_time_string(time),
-         {:ok, start} <- DateTimeUtils.resolve_local(start_date, start_time, timezone),
+         {:ok, start} <- SlotKey.resolve(start_date, time, timezone),
          finish = DateTime.add(start, Availability.parse_duration(duration), :minute),
          :gt <- Date.compare(DateTime.to_date(finish), start_date) do
       dgettext("datetime", "Ends %{time} on %{weekday} %{day} %{month}",
@@ -196,7 +193,8 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
   candidate slot carries a date, so the year and zone are the same on every row
   and only cost width, while the weekday is exactly what a voter is choosing
   between. **The caller must state the timezone once for the list**, or the
-  times are unlabelled.
+  times are unlabelled. Only the second occurrence of a time the clocks
+  repeat carries its offset (`format_slot_label/1`).
   """
   @spec format_meeting_datetime_compact(
           DateTime.t() | NaiveDateTime.t() | nil,
@@ -209,7 +207,7 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
           weekday: weekday_name(Date.day_of_week(DateTime.to_date(dt))),
           day: day_of_month(dt.day),
           month: month_in_date(dt.month),
-          time: format_time_by_locale(dt)
+          time: occurrence_label(dt)
         )
 
       :error ->
@@ -479,7 +477,9 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
   end
 
   @doc """
-  Labels a slot key ("5:30 PM") on the visitor's clock.
+  Labels a slot key ("5:30 PM", `Tymeslot.Availability.SlotKey`) on the
+  visitor's clock. A key for the second occurrence of a time the clocks repeat
+  also shows its UTC offset, "2:30 AM (UTC+10)", so the two read apart.
 
   The key is the slot's identity: the URL `time` param, slot matching and the
   booking submission all read it verbatim, so it is formatted here, at render
@@ -491,11 +491,21 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
   def format_slot_label(nil), do: nil
 
   def format_slot_label(slot_key) when is_binary(slot_key) do
-    case DateTimeUtils.parse_time_string(slot_key) do
-      {:ok, time} -> format_time_by_locale(time)
+    case SlotKey.parse(slot_key) do
+      {:ok, {time, nil}} -> format_time_by_locale(time)
+      {:ok, {time, offset}} -> with_offset(time, offset)
       {:error, _reason} -> slot_key
     end
   end
+
+  defp occurrence_label(%DateTime{} = local) do
+    if SlotKey.second_occurrence?(local),
+      do: with_offset(local, local.utc_offset + local.std_offset),
+      else: format_time_by_locale(local)
+  end
+
+  defp with_offset(time, offset),
+    do: "#{format_time_by_locale(time)} (#{Timezones.offset_label(offset)})"
 
   @doc """
   Gets month and year display string: "September 2026", "Leden 2026".

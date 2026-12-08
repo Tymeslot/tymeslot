@@ -22,7 +22,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SessionList do
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.Availability.SlotKey
   alias Tymeslot.Clock
   alias Tymeslot.Meetings.{PlannedSessions, Seats}
   alias Tymeslot.MeetingTypes.FixedDates
@@ -72,7 +72,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SessionList do
 
     %{
       date: local |> DateTime.to_date() |> Date.to_iso8601(),
-      time: TimeSlots.format_datetime_slot(local),
+      time: SlotKey.format(local),
       starts_at: session.start_time,
       closes_at: session.registration_closes_at,
       seats_left: seats_left,
