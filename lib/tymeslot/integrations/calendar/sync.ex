@@ -26,6 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
@@ -270,18 +271,27 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   A Google or Outlook occurrence is given its series' stored rule here too,
   read under the same lock (`SeriesRules.stamp/2`), since this write replaces
   a row's rule with whatever the event carries.
-  """
-  @spec upsert_cache(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) ::
-          {:ok, non_neg_integer()} | {:error, term()}
-  def upsert_cache(_integration, []), do: {:ok, 0}
 
-  def upsert_cache(%CalendarIntegrationSchema{} = integration, calendar_events)
+  `role` is the `EventRole` new rows are filed under; a row already cached
+  keeps its own.
+  """
+  @spec upsert_cache(CalendarIntegrationSchema.t(), [CalendarEvent.t()], String.t()) ::
+          {:ok, non_neg_integer()} | {:error, term()}
+  def upsert_cache(integration, calendar_events, role \\ EventRole.both())
+
+  def upsert_cache(_integration, [], _role), do: {:ok, 0}
+
+  def upsert_cache(%CalendarIntegrationSchema{} = integration, calendar_events, role)
       when is_list(calendar_events) do
     IntegrationCacheQueries.under_lock(integration.id, fn ->
       attrs_list =
         integration
         |> flag_tymeslot_owned(SeriesRules.stamp(integration.id, calendar_events))
-        |> Enum.map(&ProviderCalendarEventSchema.from_calendar_event/1)
+        |> Enum.map(
+          &(&1
+            |> ProviderCalendarEventSchema.from_calendar_event()
+            |> Map.put(:role, role))
+        )
 
       {:ok, count} = ProviderCalendarEventQueries.upsert_batch(attrs_list)
       drop_replaced_masters(integration.id, calendar_events)

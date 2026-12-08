@@ -1,0 +1,306 @@
+defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
+  @moduledoc """
+  Creating, editing and moving Exchange events on the dashboard calendar,
+  against a stateful mailbox (`Tymeslot.ExchangeMailbox`): what the mailbox
+  holds afterwards, and what the next sync makes of it.
+  """
+
+  use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
+
+  import Tymeslot.ConfigTestHelpers
+  import Tymeslot.ExchangeSyncStubs, only: [run: 1, grid_rows: 1, age_last_full_sync: 1]
+  import Tymeslot.Factory
+
+  @moduletag :calendar
+  @moduletag :integrations
+  @moduletag :integration
+
+  alias Tymeslot.CalendarGrid.Changes
+  alias Tymeslot.ExchangeCase
+  alias Tymeslot.ExchangeMailbox
+  alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.Events
+  alias Tymeslot.Repo
+
+  setup do
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+
+    with_scoped_config(
+      :tymeslot,
+      :calendar_module,
+      Tymeslot.Integrations.Calendar.Runtime.Operations
+    )
+
+    ExchangeCase.reset_breaker()
+
+    user = insert(:user)
+    mailbox = ExchangeMailbox.start()
+    exchange = ExchangeMailbox.integration(user)
+    insert(:profile, user: user, primary_calendar_integration_id: exchange.id)
+
+    day = Date.add(Date.utc_today(), 10)
+    %{user: user, mailbox: mailbox, exchange: exchange, day: day}
+  end
+
+  describe "editing an event the sync brought" do
+    setup ctx do
+      id =
+        ExchangeMailbox.put(ctx.mailbox, %{
+          "Subject" => "Review",
+          "Body" => "Bring the figures",
+          "Location" => "Room 1",
+          "LegacyFreeBusyStatus" => "OOF",
+          "ReminderIsSet" => "true",
+          "ReminderMinutesBeforeStart" => "15",
+          "Start" => iso(ctx.day, 9),
+          "End" => iso(ctx.day, 10)
+        })
+
+      :ok = run(ctx.exchange)
+      [event] = grid_rows(ctx.exchange)
+      %{id: id, event: event}
+    end
+
+    test "a rename reaches the item and changes nothing else", ctx do
+      before = ExchangeMailbox.items(ctx.mailbox)[ctx.id]
+
+      assert {:ok, _updated} =
+               Changes.update_event(ctx.user.id, ctx.event, %{summary: "Budget review"})
+
+      assert ExchangeMailbox.items(ctx.mailbox)[ctx.id] == %{
+               before
+               | "Subject" => "Budget review"
+             }
+    end
+
+    test "renaming one occurrence of a series changes nothing else either", ctx do
+      ExchangeMailbox.change(ctx.mailbox, ctx.id, %{"CalendarItemType" => "Occurrence"})
+      :ok = ctx.exchange |> Repo.reload!() |> age_last_full_sync() |> run()
+      [event] = grid_rows(ctx.exchange)
+      assert event.uid == ctx.id
+      before = ExchangeMailbox.items(ctx.mailbox)[ctx.id]
+
+      assert {:ok, _updated} = Changes.update_event(ctx.user.id, event, %{summary: "Renamed"})
+      assert ExchangeMailbox.items(ctx.mailbox)[ctx.id] == %{before | "Subject" => "Renamed"}
+    end
+
+    test "a cleared place is cleared with a delete, never an empty element", ctx do
+      assert {:ok, _updated} = Changes.update_event(ctx.user.id, ctx.event, %{location: nil})
+
+      assert %{"Location" => "", "Body" => "Bring the figures"} =
+               ExchangeMailbox.items(ctx.mailbox)[ctx.id]
+
+      assert [request] = ExchangeMailbox.requests(ctx.mailbox, "UpdateItem")
+      assert request =~ ~s(<t:DeleteItemField><t:FieldURI FieldURI="calendar:Location"/>)
+    end
+
+    test "a colour, which Exchange does not hold, is saved without a request", ctx do
+      assert {:ok, _updated} = Changes.update_event(ctx.user.id, ctx.event, %{colour: "grape"})
+      assert ExchangeMailbox.requests(ctx.mailbox, "UpdateItem") == []
+    end
+
+    test "notes the calendar does not show are not replaced", ctx do
+      assert {:error, %{reason: :notes_not_synced, retry: :not_queued}} =
+               Changes.update_event(ctx.user.id, ctx.event, %{description: "Mine"})
+
+      assert ExchangeMailbox.items(ctx.mailbox)[ctx.id]["Body"] == "Bring the figures"
+    end
+
+    test "notes are written to an event that has none, and can be changed again", ctx do
+      ExchangeMailbox.change(ctx.mailbox, ctx.id, %{"Body" => ""})
+
+      assert {:ok, updated} =
+               Changes.update_event(ctx.user.id, ctx.event, %{description: "Mine"})
+
+      assert {:ok, _updated} = Changes.update_event(ctx.user.id, updated, %{description: "Ours"})
+      assert ExchangeMailbox.items(ctx.mailbox)[ctx.id]["Body"] == "Ours"
+    end
+
+    test "a video link is added to the notes, not put in their place", ctx do
+      url = "https://video.example.com/room"
+
+      video =
+        insert(:video_integration,
+          user: ctx.user,
+          provider: "custom",
+          custom_meeting_url: url
+        )
+
+      assert {:ok, ^url} = Changes.change_event_video(ctx.user.id, ctx.event, video.id)
+
+      notes = ExchangeMailbox.items(ctx.mailbox)[ctx.id]["Body"]
+      assert notes == "Bring the figures\n\nJoin video call: #{url}"
+
+      # What the grid shows from here on, and so what the next edit starts from.
+      assert Changes.changed_event(ctx.user.id, ctx.event, video.id, url).description == notes
+    end
+
+    test "a new time blocks at once, and only there once synced", ctx do
+      ExchangeMailbox.change(ctx.mailbox, ctx.id, %{"LegacyFreeBusyStatus" => "Busy"})
+      changes = %{start_at: at(ctx.day, 14), end_at: at(ctx.day, 15)}
+      assert {:ok, _updated} = Changes.update_event(ctx.user.id, ctx.event, changes)
+      assert at(ctx.day, 14) in busy_starts(ctx)
+
+      :ok = ctx.exchange |> Repo.reload!() |> run()
+      assert busy_starts(ctx) == [at(ctx.day, 14)]
+    end
+  end
+
+  describe "an event created on the calendar" do
+    test "blocks at once, then follows the mailbox under one row", ctx do
+      %{event: event} = create_on_grid(ctx, %{description: "Agenda"})
+      assert busy_starts(ctx) == [at(ctx.day, 9)]
+
+      {:ok, _override} =
+        Calendar.set_event_colour(ctx.user.id, {:external, ctx.exchange.id, event.uid}, "grape")
+
+      :ok = run(ctx.exchange)
+      assert [%{uid: "ical-1"} = row] = grid_rows(ctx.exchange)
+      assert row.role == EventRole.display_only()
+      assert row.created_by_tymeslot
+      assert Map.values(Calendar.overrides_for(ctx.user.id)) == ["grape"]
+
+      ExchangeMailbox.change(ctx.mailbox, event.provider_event_id, %{
+        "Start" => iso(ctx.day, 16),
+        "End" => iso(ctx.day, 17)
+      })
+
+      :ok = ctx.exchange |> Repo.reload!() |> run()
+      assert busy_starts(ctx) == [at(ctx.day, 16)]
+      assert [%{uid: "ical-1"}] = grid_rows(ctx.exchange)
+    end
+
+    test "is taken over by an incremental sync too, and keeps its video", ctx do
+      :ok = run_first_sync(ctx)
+      url = "https://video.example.com/room"
+
+      video =
+        insert(:video_integration, user: ctx.user, provider: "custom", custom_meeting_url: url)
+
+      create_on_grid(ctx, %{video_integration_id: video.id})
+
+      for age <- [&Function.identity/1, &age_last_full_sync/1] do
+        :ok = ctx.exchange |> Repo.reload!() |> age.() |> run()
+
+        assert [%{uid: "ical-2"} = row] =
+                 Enum.filter(grid_rows(ctx.exchange), &(&1.summary == "Lunch"))
+
+        assert {row.video_link, row.video_integration_id} == {url, video.id}
+        assert row.role == EventRole.display_only()
+      end
+    end
+
+    # Rows cached before 1.56 may sit under the item id beside the synced one.
+    test "a leftover double is dropped and stops blocking", ctx do
+      %{event: event} = create_on_grid(ctx, %{})
+
+      insert(:provider_calendar_event,
+        calendar_integration: ctx.exchange,
+        provider: "exchange",
+        role: EventRole.display_only(),
+        uid: "ical-1",
+        provider_event_id: event.provider_event_id
+      )
+
+      ExchangeMailbox.change(ctx.mailbox, event.provider_event_id, %{
+        "Start" => iso(ctx.day, 16),
+        "End" => iso(ctx.day, 17)
+      })
+
+      :ok = run(ctx.exchange)
+      assert [%{uid: "ical-1"}] = grid_rows(ctx.exchange)
+      assert busy_starts(ctx) == [at(ctx.day, 16)]
+    end
+
+    test "goes to the calendar chosen", ctx do
+      %{event: event} = create_on_grid(ctx, %{calendar_id: "second-folder"})
+
+      assert ExchangeMailbox.items(ctx.mailbox)[event.provider_event_id].folder == "second-folder"
+      assert event.provider_calendar_id == "second-folder"
+    end
+
+    test "keeps its length when it is all-day", ctx do
+      %{event: event} =
+        create_on_grid(ctx, %{all_day: true}, {ctx.day, Date.add(ctx.day, 1)})
+
+      assert ExchangeMailbox.items(ctx.mailbox)[event.provider_event_id]["End"] ==
+               iso(Date.add(ctx.day, 1), 0)
+    end
+  end
+
+  describe "moving an Exchange event to another account" do
+    setup ctx do
+      id =
+        ExchangeMailbox.put(ctx.mailbox, %{
+          "Subject" => "Review",
+          "Body" => "Bring the figures &amp; notes",
+          "Start" => iso(ctx.day, 9),
+          "End" => iso(ctx.day, 10)
+        })
+
+      :ok = run(ctx.exchange)
+      [event] = grid_rows(ctx.exchange)
+      %{id: id, event: event, other: ExchangeMailbox.integration(ctx.user)}
+    end
+
+    test "carries its notes and removes the original", ctx do
+      assert {:ok, %{integration_id: _id} = moved} =
+               Changes.move_event(ctx.user.id, ctx.event, %{integration: ctx.other})
+
+      refute Map.has_key?(moved, :source)
+
+      assert [{id, %{"Body" => "Bring the figures &amp; notes"}}] =
+               Enum.to_list(ExchangeMailbox.items(ctx.mailbox))
+
+      assert id != ctx.id
+    end
+
+    test "is refused when the notes cannot be read", ctx do
+      ExchangeMailbox.refuse(ctx.mailbox, "GetItem", "ErrorServerBusy")
+
+      assert {:error, _reason} =
+               Changes.move_event(ctx.user.id, ctx.event, %{integration: ctx.other})
+
+      assert Map.keys(ExchangeMailbox.items(ctx.mailbox)) == [ctx.id]
+    end
+  end
+
+  defp run_first_sync(ctx) do
+    ExchangeMailbox.put(ctx.mailbox, %{
+      "Subject" => "Earlier",
+      "Start" => iso(ctx.day, 7),
+      "End" => iso(ctx.day, 8)
+    })
+
+    run(ctx.exchange)
+  end
+
+  defp create_on_grid(ctx, fields, span \\ nil) do
+    {start_at, end_at} = span || {at(ctx.day, 9), at(ctx.day, 10)}
+    creating = Map.merge(%{title: "Lunch", integration_id: ctx.exchange.id}, fields)
+
+    assert {:ok, created} =
+             Changes.create_event(ctx.user.id, %{
+               creating: creating,
+               start_at: start_at,
+               end_at: end_at,
+               timezone: "Etc/UTC"
+             })
+
+    created
+  end
+
+  defp busy_starts(ctx) do
+    {:ok, events} = Events.get_events_for_range_fresh(ctx.user.id, ctx.day, ctx.day)
+
+    events
+    |> Enum.map(&DateTime.truncate(&1.start_time, :second))
+    |> Enum.uniq()
+    |> Enum.sort(DateTime)
+  end
+
+  defp at(day, hour), do: DateTime.new!(day, Time.new!(hour, 0, 0), "Etc/UTC")
+  defp iso(day, hour), do: day |> at(hour) |> DateTime.to_iso8601()
+end

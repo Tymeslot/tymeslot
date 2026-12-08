@@ -489,3 +489,8 @@ msgstr "Wird mit Ihrem Kalender synchronisiert. Öffnen Sie das Ereignis, um die
 #, elixir-autogen, elixir-format
 msgid "Your booking page is no longer offered in that language. Please choose another one."
 msgstr "Ihre Buchungsseite wird in dieser Sprache nicht mehr angeboten. Bitte wählen Sie eine andere."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This event already has notes in Exchange that Tymeslot doesn't show, so they were not replaced. Please change them in Outlook."
+msgstr "Dieses Ereignis enthält in Exchange bereits Notizen, die Tymeslot nicht anzeigt. Sie wurden daher nicht ersetzt. Bitte ändern Sie sie in Outlook."

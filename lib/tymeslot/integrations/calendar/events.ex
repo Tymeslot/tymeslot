@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueWiring
   alias Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites
   alias Tymeslot.Integrations.Calendar.CreatedEvent
+  alias Tymeslot.Integrations.Calendar.Exchange.ItemNotes, as: ExchangeItemNotes
   alias Tymeslot.Integrations.Calendar.Google.SeriesTransfer, as: GoogleSeriesTransfer
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesTransfer, as: OutlookSeriesTransfer
@@ -486,6 +487,19 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   def move_outlook_series(user_id, source, destination) do
     with {:ok, source, destination} <- series_ends("outlook", user_id, source, destination),
          do: OutlookSeriesTransfer.move(source, destination)
+  end
+
+  @doc """
+  Reads the notes of the item `item_id` in `user_id`'s Exchange mailbox
+  `integration_id` from the server, which the sync does not cache; `nil` for
+  an item without any. See `Exchange.ItemNotes`.
+  """
+  @spec fetch_exchange_notes(String.t(), {integration_id(), user_id()}) ::
+          {:ok, String.t() | nil} | {:error, term()}
+  def fetch_exchange_notes(item_id, {integration_id, user_id}) do
+    with {:ok, integration} <-
+           user_integration("exchange", integration_id, user_id, :not_found),
+         do: ExchangeItemNotes.fetch(integration, item_id)
   end
 
   # Both ends of a series move with their integrations, each looked up as

@@ -66,6 +66,7 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
   alias Tymeslot.CalendarGrid.EventEdit
   alias Tymeslot.CalendarGrid.EventVideoDiscard
   alias Tymeslot.CalendarGrid.EventVideoRooms
+  alias Tymeslot.CalendarGrid.ExchangeItem
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.Google.ConferenceData
@@ -131,7 +132,8 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
     do: {:ok, :unchanged}
 
   def change_event_video(user_id, event, video_integration_id) do
-    with :ok <- ensure_video_changeable(event) do
+    with :ok <- ensure_video_changeable(event),
+         {:ok, event} <- ExchangeItem.with_notes(user_id, event) do
       if series_room?(event, video_integration_id),
         do: keep_series_room(event, video_integration_id),
         else: apply_video_change(user_id, event, video_integration_id)
@@ -233,7 +235,9 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
       event
       | video_integration_id: video_integration_id,
         video_link: url,
-        description: put_join_link(event.description, event.video_link, line_url)
+        description:
+          ExchangeItem.written_description(event) ||
+            put_join_link(event.description, event.video_link, line_url)
     }
   end
 
@@ -564,6 +568,8 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
     if description == event.description and opts == [] do
       :ok
     else
+      opts = Keyword.put(opts, :notes_read, true)
+
       case EventEdit.update_event(user_id, event, %{description: description}, opts) do
         {:ok, _updated} -> :ok
         # Saved locally and replayed on the next sync, like any queued edit.

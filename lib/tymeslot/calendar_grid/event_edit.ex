@@ -28,6 +28,8 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
   a CalDAV write that carries them states the new complete list. Reminders
   are the other, on a patched CalDAV document only: the sync does not read
   its alarms, so the cached list is empty and would delete them all.
+  Exchange is sent nothing but the fields the edit changed, since its sync
+  does not read an item's notes (`Tymeslot.CalendarGrid.ExchangeItem`).
 
   ## Recurring events
 
@@ -74,6 +76,7 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
   alias Tymeslot.CalendarGrid.AllDay
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventVideoRooms
+  alias Tymeslot.CalendarGrid.ExchangeItem
   alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.ProviderPayload
   alias Tymeslot.CalendarGrid.RecurrenceScope
@@ -139,6 +142,10 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
       `Tymeslot.Integrations.Calendar.Google.ConferenceData.create_request/0`,
       or `ConferenceData.remove/0`. Without it the event's conference is left
       as it is.
+    * `:notes_read` - whether a changed `description` was built from the notes
+      the event has on its server. Without it, a change that would replace
+      notes the cache does not hold (Exchange) is refused with
+      `:notes_not_synced` (see `ExchangeItem.ensure_notes_kept/4`).
     * `:timezone` - the organiser's timezone. A timed event's `UNTIL` is an
       instant (RFC 5545 §3.3.10), so refitting one has to end the organiser's
       chosen day in their own zone; without it the day ends in UTC and the
@@ -319,7 +326,8 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
         address \\ &{:ok, &1},
         answered \\ fn _answer -> :ok end
       ) do
-    with {:ok, updated} <- apply_changes(event, changes, opts),
+    with :ok <- ExchangeItem.ensure_notes_kept(user_id, stored || event, changes, opts),
+         {:ok, updated} <- apply_changes(event, changes, opts),
          {:ok, payload} <- ProviderPayload.from_event(updated),
          {:ok, payload} <-
            payload
@@ -328,6 +336,7 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
            |> ProviderPayload.put_show_as(stored, changes)
            |> put_stored_document(stored)
            |> scope_merged_fields(event, changes)
+           |> ExchangeItem.put_changed_fields(event, changes)
            |> address.() do
       write_to_provider(user_id, event, updated, payload, retry, answered)
     else

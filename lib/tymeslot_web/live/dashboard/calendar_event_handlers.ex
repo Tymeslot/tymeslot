@@ -184,6 +184,13 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
     )
   end
 
+  defp update_failed_message(:notes_not_synced) do
+    dgettext(
+      "dashboard_calendar_events",
+      "This event already has notes in Exchange that Tymeslot doesn't show, so they were not replaced. Please change them in Outlook."
+    )
+  end
+
   defp update_failed_message(:rule_not_supported_by_outlook),
     do: CalendarEditMessages.rule_not_supported_by_outlook_message()
 

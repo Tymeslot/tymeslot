@@ -457,31 +457,44 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
 
   The item id lands in `provider_event_id`, which is the column the next
   update addresses the item by; Exchange has no iCalendar uid to answer with,
-  so the `CreatedEvent` carries no `uid`.
+  so the `CreatedEvent` carries no `uid`. Its `calendar_id` is the folder
+  written to: the one `event_data[:calendar_id]` names, or the booking folder.
   """
   @impl Tymeslot.Integrations.Calendar.Provider
   def create_event(client, event_data) do
     config = ClientConfig.new(client)
-    folder = config.booking_folder_id || booking_folder(client)
+
+    folder =
+      chosen_folder(event_data[:calendar_id]) || config.booking_folder_id ||
+        booking_folder(client)
 
     with {:ok, item_id} <-
            Writes.create_item(config, Writes.from_event_data(event_data), folder) do
-      {:ok, CreatedEvent.provider_minted(item_id)}
+      {:ok, CreatedEvent.provider_minted(item_id, calendar_id: to_string(folder))}
     end
   end
 
   @doc """
-  Rewrites a booking already in the mailbox.
+  Rewrites an event already in the mailbox.
 
-  The identifier is the item id `create_event/2` answered, not an iCalendar
-  uid; see the moduledoc. `{:error, :not_found}` when the server no longer has
-  it, which is the signal `CalendarEventSync` recreates on.
+  It is addressed by its item id, never an iCalendar uid (see the moduledoc):
+  the dashboard calendar passes the id as `event_data[:provider_event_id]`
+  beside the uid, a booking as the identifier itself. `{:error, :not_found}`
+  when the server no longer has it, which is the signal `CalendarEventSync`
+  recreates on. A change to nothing EWS holds, such as the colour, is `:ok`
+  without a request.
   """
   @impl Tymeslot.Integrations.Calendar.Provider
-  def update_event(client, item_id, event_data) do
-    client
-    |> ClientConfig.new()
-    |> Writes.update_item(item_id, Writes.from_event_data(event_data))
+  def update_event(client, uid, event_data) do
+    changes = Writes.changes_from_event_data(event_data)
+
+    if changes == %{} do
+      :ok
+    else
+      client
+      |> ClientConfig.new()
+      |> Writes.update_item(event_data[:provider_event_id] || uid, changes)
+    end
   end
 
   @doc """
@@ -601,6 +614,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   defp integration_id(%CalendarIntegrationSchema{id: id}), do: id
   defp integration_id(config) when is_map(config), do: Map.get(config, :calendar_integration_id)
   defp integration_id(_client), do: nil
+
+  # The folder a create asked for by name. "primary" is the placeholder for an
+  # account's own calendar and names no EWS folder; "calendar" is how the item
+  # read files the mailbox's default one.
+  defp chosen_folder(calendar_id) when calendar_id in [nil, "", "primary"], do: nil
+  defp chosen_folder("calendar"), do: :calendar
+  defp chosen_folder(calendar_id), do: calendar_id
 
   # Which folder a booking lands in, in the order the dashboard offers them:
   # the calendar the owner nominated, then the first one they selected, then

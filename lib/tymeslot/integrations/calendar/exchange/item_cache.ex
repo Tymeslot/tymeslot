@@ -70,10 +70,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemCache do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.Exchange.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery
   alias Tymeslot.Integrations.Calendar.Exchange.ItemSync
   alias Tymeslot.Integrations.Calendar.Exchange.Provider
+  alias Tymeslot.Integrations.Calendar.Exchange.StandInQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Sync
 
@@ -300,7 +302,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemCache do
   # the feed as an ordinary create, so without that the row would stay unowned
   # until the daily full read happened to rewrite it.
   defp write_incremental(integration, events, deleted_ids, moved_out_ids) do
-    Sync.upsert_cache(integration, events)
+    StandInQueries.adopt(integration.id, events)
+    Sync.upsert_cache(integration, events, EventRole.display_only())
 
     deleted_ids = Enum.uniq(deleted_ids)
 

@@ -435,8 +435,14 @@ defmodule Tymeslot.Integrations.Calendar.Diagnostics do
         %CalendarIntegrationSchema{provider: "exchange"} = integration,
         fixture
       ) do
-    ExchangeWrites.create_item(exchange_config(integration), fixture)
+    ExchangeWrites.create_item(exchange_config(integration), exclusive_end(fixture))
   end
+
+  # The audit states an all-day fixture's end as its last day.
+  defp exclusive_end(%{end_time: %Date{} = last_day} = fixture),
+    do: %{fixture | end_time: Date.add(last_day, 1)}
+
+  defp exclusive_end(fixture), do: fixture
 
   @doc """
   Reads back the iCalendar UID the server assigned an Exchange item.

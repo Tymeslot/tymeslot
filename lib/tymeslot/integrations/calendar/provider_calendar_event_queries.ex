@@ -32,6 +32,9 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   # a rename cannot leave a stale literal behind in a `where` clause that would
   # then silently match nothing.
   @role_busy_only EventRole.busy_only()
+  @role_display_only EventRole.display_only()
+  # What decides when an event blocks.
+  @blocking_fields ~w(start_at end_at start_date end_date transparency)a
   @sync_state_locally_deleted "locally_deleted"
 
   # The states a series' stand-in row may be dropped in once its occurrences
@@ -448,6 +451,9 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   Unlike `upsert_batch/1`'s full-row replace, everything the provider owns
   (`etag`, `raw_ical`, `recurring_event_id`, `organiser`, ...) keeps its
   value until the next inbound sync. Keys outside that list are ignored.
+
+  A `display_only` row given a new time or free/busy becomes `both`, to block
+  by itself until a sync has read the change (`Exchange.StandInQueries`).
   """
   @spec apply_local_edit(integer(), String.t(), map()) ::
           {:ok, ProviderCalendarEventSchema.t()} | {:error, :not_found | Changeset.t()}
@@ -458,9 +464,18 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
       |> ProviderCalendarEventSchema.validate_timing()
       |> Changeset.foreign_key_constraint(:video_integration_id)
       |> put_written_show_as(event)
+      |> put_blocking_role(event)
       |> Repo.update()
     end
   end
+
+  defp put_blocking_role(changeset, %{role: @role_display_only}) do
+    if Enum.any?(@blocking_fields, &Changeset.changed?(changeset, &1)),
+      do: Changeset.put_change(changeset, :role, EventRole.both()),
+      else: changeset
+  end
+
+  defp put_blocking_role(changeset, _event), do: changeset
 
   # A changed free/busy replaces the provider's own state kept in the row's
   # `provider_metadata["showAs"]` (Outlook), so a later edit does not write the

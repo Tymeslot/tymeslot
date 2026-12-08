@@ -91,6 +91,9 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   @integration_cache_lock_class 2
   @roles EventRole.all()
 
+  # Written by Tymeslot alone, never read from a provider.
+  @local_fields ~w(video_link video_integration_id ical_sequence last_notified_state)a
+
   @typedoc "Which of an integration's rows a full refresh replaces: all, or one role's."
   @type scope ::
           :all
@@ -196,23 +199,45 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   busy times only) to `{:calendar, provider_calendar_id, role}`.
   `{:role_except_calendars, role, provider_calendar_ids}` is the role's rows
   of every calendar but those named.
+
+  A row put back keeps the columns that are Tymeslot's own rather than the
+  provider's (its video, what its guests were last told, whose event it is),
+  as it would through an upsert.
   """
   @spec replace_cached_rows(pos_integer(), scope(), [map()]) ::
           {:ok, non_neg_integer()} | {:error, term()}
   def replace_cached_rows(calendar_integration_id, scope, events_attrs)
       when is_list(events_attrs) do
     under_lock(calendar_integration_id, fn ->
-      {_deleted, uids} =
+      {_deleted, rows} =
         ProviderCalendarEventSchema
         |> where([e], e.calendar_integration_id == ^calendar_integration_id)
         |> where_scope(scope)
-        |> select([e], e.uid)
+        |> select([e], {e.uid, map(e, ^[:created_by_tymeslot | @local_fields])})
         |> Repo.delete_all()
 
-      {:ok, count} = ProviderCalendarEventQueries.upsert_batch(events_attrs)
-      drop_orphaned_overrides(calendar_integration_id, scope, uids)
+      replaced = Map.new(rows)
+
+      {:ok, count} =
+        events_attrs
+        |> Enum.map(&keep_local_fields(&1, replaced[&1.uid]))
+        |> ProviderCalendarEventQueries.upsert_batch()
+
+      drop_orphaned_overrides(calendar_integration_id, scope, Map.keys(replaced))
       count
     end)
+  end
+
+  defp keep_local_fields(attrs, nil), do: attrs
+
+  defp keep_local_fields(attrs, replaced) do
+    attrs
+    |> Map.merge(Map.take(replaced, @local_fields))
+    |> Map.update(
+      :created_by_tymeslot,
+      replaced.created_by_tymeslot,
+      &(&1 || replaced.created_by_tymeslot)
+    )
   end
 
   # Only an unscoped refresh is a complete read of the integration (a feed,

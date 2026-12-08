@@ -1,0 +1,250 @@
+defmodule Tymeslot.ExchangeMailbox do
+  @moduledoc """
+  A stateful EWS server for one test: a mailbox the code under test writes to
+  and reads back over the stubbed HTTP boundary.
+
+  It stands in for what a canned response cannot: an id it never issued is
+  refused with `ErrorItemNotFound`, an update changes only the fields it names,
+  an empty `t:Body` empties the notes, and a sync reads back what the writes
+  left. As on a live server the iCalendar UID is its own, not the caller's.
+
+  `busy/1` derives `GetUserAvailability`'s answer from the items, so a moved
+  item frees its old time.
+  """
+
+  import Tymeslot.Factory
+
+  alias ExUnit.Callbacks
+  alias Plug.Conn
+  alias Req.Test, as: ReqTest
+  alias Tymeslot.ExchangeCase
+  alias Tymeslot.ExchangeFixtures
+  alias Tymeslot.ExchangeSyncStubs
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
+  alias Tymeslot.Security.Encryption
+
+  @base_url "https://mail.example.com/EWS/Exchange.asmx"
+
+  @fields ~w(Subject Body Location Start End IsAllDayEvent LegacyFreeBusyStatus ReminderIsSet
+             ReminderMinutesBeforeStart)
+
+  @doc "Starts an empty mailbox and answers the test's EWS requests from it."
+  @spec start() :: pid()
+  def start do
+    {:ok, mailbox} =
+      Callbacks.start_supervised(
+        {Agent, fn -> %{items: %{}, log: [], next: 1, requests: [], fail: nil} end}
+      )
+
+    ReqTest.stub(:tymeslot_http, fn conn ->
+      {:ok, body, conn} = Conn.read_body(conn)
+      response = Agent.get_and_update(mailbox, &answer(record(&1, body), body))
+
+      conn |> Conn.put_resp_content_type("text/xml") |> Conn.resp(200, response)
+    end)
+
+    mailbox
+  end
+
+  @doc "An Exchange integration on the mailbox, with a main and a second calendar."
+  @spec integration(struct()) :: struct()
+  def integration(user) do
+    insert(:calendar_integration,
+      user: user,
+      provider: "exchange",
+      base_url: @base_url,
+      username_encrypted: Encryption.encrypt("user@example.com"),
+      password_encrypted: Encryption.encrypt("secret"),
+      provider_account_email: "user@example.com",
+      default_booking_calendar_id: "main-folder",
+      calendar_list: [
+        %CalendarEntry{id: "main-folder", name: "Calendar", selected: true, read_only: false},
+        %CalendarEntry{id: "second-folder", name: "Second", selected: true, read_only: false}
+      ]
+    )
+  end
+
+  @doc "Puts an item in the mailbox as Outlook would, and answers its id."
+  @spec put(pid(), map()) :: String.t()
+  def put(mailbox, fields) do
+    Agent.get_and_update(mailbox, fn state -> add(state, "main-folder", fields) end)
+  end
+
+  @doc "Changes an item as Outlook would."
+  @spec change(pid(), String.t(), map()) :: :ok
+  def change(mailbox, id, fields), do: Agent.update(mailbox, &merge(&1, id, fields))
+
+  @doc "Refuses every request naming `operation` with `code`."
+  @spec refuse(pid(), String.t(), String.t()) :: :ok
+  def refuse(mailbox, operation, code),
+    do: Agent.update(mailbox, &%{&1 | fail: {operation, code}})
+
+  @doc "The mailbox's items by id, each a map of EWS element names."
+  @spec items(pid()) :: %{String.t() => map()}
+  def items(mailbox), do: Agent.get(mailbox, & &1.items)
+
+  @doc "The bodies of the requests of `operation`, oldest first."
+  @spec requests(pid(), String.t()) :: [String.t()]
+  def requests(mailbox, operation) do
+    mailbox
+    |> Agent.get(&Enum.reverse(&1.requests))
+    |> Enum.filter(&(&1 =~ "<m:#{operation}"))
+  end
+
+  defp record(state, body), do: %{state | requests: [body | state.requests]}
+
+  defp answer(%{fail: {operation, code}} = state, body) do
+    if body =~ "<m:#{operation}",
+      do: {ExchangeFixtures.failed_response(operation, code), state},
+      else: answer(%{state | fail: nil}, body, state.fail)
+  end
+
+  defp answer(state, body), do: answer(state, body, nil)
+
+  defp answer(state, body, fail) do
+    {response, state} = handle(operation(body), body, state)
+    {response, %{state | fail: fail}}
+  end
+
+  defp operation(body) do
+    [_match, operation] = Regex.run(~r/<s(?:oap)?:Body>\s*<m:(\w+)/, body)
+    operation
+  end
+
+  defp handle("CreateItem", body, state) do
+    [_match, folder] = Regex.run(~r/<m:SavedItemFolderId>.*? Id="([^"]+)"/s, body)
+    {id, state} = add(state, folder, sent_fields(body))
+
+    {items_response("CreateItem", ~s(<t:CalendarItem><t:ItemId Id="#{id}"/></t:CalendarItem>)),
+     state}
+  end
+
+  defp handle("UpdateItem", body, state) do
+    with_item("UpdateItem", body, state, fn id ->
+      cleared =
+        for [_match, name] <-
+              Regex.scan(~r/<t:DeleteItemField><t:FieldURI FieldURI="\w+:(\w+)"/, body),
+            into: %{},
+            do: {name, ""}
+
+      {ExchangeCase.response_envelope("UpdateItem"),
+       merge(state, id, Map.merge(sent_fields(body), cleared))}
+    end)
+  end
+
+  defp handle("DeleteItem", body, state) do
+    with_item("DeleteItem", body, state, fn id ->
+      {ExchangeCase.response_envelope("DeleteItem"),
+       %{
+         state
+         | items: Map.delete(state.items, id),
+           log: state.log ++ [{:delete, id, folder(state, id)}]
+       }}
+    end)
+  end
+
+  defp handle("GetItem", body, state) do
+    body_only? = body =~ ~s(FieldURI="item:Body")
+
+    with_item("GetItem", body, state, fn _first ->
+      items =
+        for id <- item_ids(body), item = state.items[id] do
+          item_xml(
+            id,
+            if(body_only?, do: Map.take(item, ["Body"]), else: Map.delete(item, "Body"))
+          )
+        end
+
+      {items_response("GetItem", Enum.join(items)), state}
+    end)
+  end
+
+  defp handle("FindItem", body, state) do
+    ids = for {id, %{folder: folder}} <- state.items, body =~ ~s(Id="#{folder}"), do: {id, "ck"}
+    {ExchangeFixtures.find_item_response(ids), state}
+  end
+
+  # The token is how much of the change log has been read.
+  defp handle("SyncFolderItems", body, state) do
+    read =
+      case Regex.run(~r/<m:SyncState>(\d+)</, body) do
+        [_match, read] -> String.to_integer(read)
+        nil -> 0
+      end
+
+    changes =
+      for {kind, id, folder} <- Enum.drop(state.log, read),
+          body =~ ~s(Id="#{folder}"),
+          do: {kind, id}
+
+    {ExchangeFixtures.sync_folder_items_response(changes, sync_state: "#{length(state.log)}"),
+     state}
+  end
+
+  defp handle("GetUserAvailabilityRequest", body, state) do
+    busy =
+      for {_id, %{"LegacyFreeBusyStatus" => "Busy"} = i} <- state.items,
+          do: {i["Start"], i["End"]}
+
+    {ExchangeSyncStubs.availability_response(body, busy), state}
+  end
+
+  defp with_item(operation, body, state, fun) do
+    case Enum.find(item_ids(body), &Map.has_key?(state.items, &1)) do
+      nil -> {ExchangeFixtures.failed_response(operation, "ErrorItemNotFound"), state}
+      id -> fun.(id)
+    end
+  end
+
+  defp item_ids(body),
+    do: ~r/<t:ItemId Id="([^"]+)"/ |> Regex.scan(body) |> Enum.map(&List.last/1)
+
+  defp sent_fields(body) do
+    for name <- @fields,
+        [_match, value] <- [Regex.run(~r/<t:#{name}(?: [^>]*)?>([^<]*)<\/t:#{name}>/, body)],
+        into: %{},
+        do: {name, value}
+  end
+
+  defp add(state, folder, fields) do
+    id = "item-#{state.next}"
+
+    item =
+      Map.merge(
+        %{
+          :folder => folder,
+          "UID" => "ical-#{state.next}",
+          "CalendarItemType" => "Single",
+          "IsAllDayEvent" => "false",
+          "LegacyFreeBusyStatus" => "Busy"
+        },
+        fields
+      )
+
+    {id,
+     %{
+       state
+       | items: Map.put(state.items, id, item),
+         next: state.next + 1,
+         log: state.log ++ [{:create, id, folder}]
+     }}
+  end
+
+  defp merge(state, id, fields) do
+    %{
+      state
+      | items: Map.update!(state.items, id, &Map.merge(&1, fields)),
+        log: state.log ++ [{:update, id, folder(state, id)}]
+    }
+  end
+
+  defp folder(state, id), do: state.items[id].folder
+
+  defp items_response(operation, items),
+    do: ExchangeCase.response_envelope(operation, "<m:Items>#{items}</m:Items>")
+
+  defp item_xml(id, item) do
+    fields = for {name, value} when is_binary(name) <- item, do: "<t:#{name}>#{value}</t:#{name}>"
+    ~s(<t:CalendarItem><t:ItemId Id="#{id}" ChangeKey="ck"/>#{fields}</t:CalendarItem>)
+  end
+end

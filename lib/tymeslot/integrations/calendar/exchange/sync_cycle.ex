@@ -19,6 +19,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
       master's dates describe only its own first occurrence and would free up
       every later one.
 
+  A third kind of row exists between two cycles: an event the dashboard
+  calendar has just created, moved here or given a new time blocks under the
+  `both` role until the next availability read covers it
+  (`Exchange.StandInQueries`).
+
   Both are reached through the provider's explicitly-named live reads,
   `Provider.list_busy_intervals/2` and `Provider.list_calendar_items/2`. This
   cycle is their only caller: `Provider.list_events/2` is the availability
@@ -140,6 +145,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.ItemCache
   alias Tymeslot.Integrations.Calendar.Exchange.Provider
+  alias Tymeslot.Integrations.Calendar.Exchange.StandInQueries
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
 
@@ -178,12 +184,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   # --- The availability half ---
 
   defp refresh_busy_intervals(integration, from, to) do
-    context = %{calendar_integration_id: integration.id, synced_at: DateTime.utc_now()}
+    read_at = DateTime.utc_now()
+    context = %{calendar_integration_id: integration.id, synced_at: read_at}
 
     with {:ok, intervals} <-
            Provider.list_busy_intervals(integration, start_time: from, end_time: to),
-         {:ok, events} <- IntervalNormaliser.normalise_intervals(intervals, context) do
-      write(integration, @busy_only, events, from, to)
+         {:ok, events} <- IntervalNormaliser.normalise_intervals(intervals, context),
+         {:ok, uids} <- write(integration, @busy_only, events, from, to) do
+      StandInQueries.settle(integration.id, read_at)
+      {:ok, uids}
     end
   end
 
@@ -233,6 +242,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
 
   defp full_refresh_items(integration, from, to, pending) do
     with {:ok, events} <- fetch_all_calendars(integration, from, to),
+         {:ok, _adopted} <- StandInQueries.adopt(integration.id, events),
          {:ok, uids} <- write(integration, @display_only, events, from, to) do
       ItemCache.bootstrap_sync_states(integration, pending)
       {:ok, uids, :full}

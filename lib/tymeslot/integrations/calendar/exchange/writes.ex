@@ -79,7 +79,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   Answers `:ok` rather than the item's new id: the id survives an update
   unchanged, verified against a live server, so a caller already holds it.
   """
-  @spec update_item(Client.config(), item_id(), spec()) :: :ok | {:error, term()}
+  @spec update_item(Client.config(), item_id(), spec() | Requests.item_changes()) ::
+          :ok | {:error, term()}
   def update_item(config, item_id, spec) when is_binary(item_id) and is_map(spec) do
     with {:ok, doc} <- Client.call(config, Requests.update_item(item_id, spec)),
          {:ok, _messages} <- require_success(doc, "UpdateItemResponseMessage") do
@@ -122,20 +123,45 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   Every key the spec can carry is emitted, including the ones whose value is
   `nil`. That is what makes an update clear a field the meeting no longer has,
   rather than leave last week's location on a rescheduled booking; see
-  `Exchange.Requests.item_spec/0`.
+  `Exchange.Requests.item_spec/0`. A blank text is such a `nil`: the dashboard
+  calendar writes a missing one as `""`.
   """
   @spec from_event_data(map()) :: spec()
   def from_event_data(event_data) when is_map(event_data) do
     %{
-      summary: event_data[:summary],
-      description: event_data[:description],
+      summary: presence(event_data[:summary]),
+      description: presence(event_data[:description]),
       start_time: event_data[:start_time],
       end_time: event_data[:end_time],
-      location: event_data[:location],
+      location: presence(event_data[:location]),
       transparency: transparency(event_data[:transparency]),
       reminder_minutes: reminder_minutes(event_data[:reminders])
     }
   end
+
+  @doc """
+  The part of `event_data` an update writes: the fields `:changed_fields`
+  names, or all of them when it names none, as a booking's update does.
+
+  An edit made on the dashboard calendar starts from the cached event, which
+  lacks the notes and reduces `Tentative` and `OOF` to busy, so writing a
+  field it did not change would overwrite the mailbox with less than it holds.
+  """
+  @spec changes_from_event_data(map()) :: spec() | Requests.item_changes()
+  def changes_from_event_data(%{changed_fields: fields} = event_data) do
+    event_data
+    |> from_event_data()
+    |> Map.take(Enum.flat_map(fields, &spec_keys/1))
+  end
+
+  def changes_from_event_data(event_data), do: from_event_data(event_data)
+
+  defp spec_keys(:timing), do: [:start_time, :end_time]
+  defp spec_keys(:reminders), do: [:reminder_minutes]
+  defp spec_keys(field), do: [field]
+
+  defp presence(""), do: nil
+  defp presence(text), do: text
 
   # A booking says `:transparent`; a calendar edit carries the cache's string.
   defp transparency(value) when value in [:transparent, "transparent"], do: :transparent
