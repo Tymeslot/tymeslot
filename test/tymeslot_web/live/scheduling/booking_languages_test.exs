@@ -32,6 +32,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguagesTest do
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.ClockHelpers
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
@@ -42,6 +43,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguagesTest do
     Mox.set_mox_from_context(tags)
 
     TestMocks.setup_all_mocks()
+    ClockHelpers.freeze_clock_unless_frozen()
 
     user = insert(:user)
 

@@ -22,6 +22,7 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
   alias Tymeslot.Emails.EmailService
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.ClockHelpers
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.BookingDriver
@@ -37,6 +38,7 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
   @timezone "America/New_York"
 
   setup do
+    ClockHelpers.freeze_clock_unless_frozen()
     user = insert(:user, onboarding_completed_at: DateTime.utc_now())
 
     profile =
