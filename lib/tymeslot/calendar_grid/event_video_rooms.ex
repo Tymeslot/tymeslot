@@ -68,6 +68,8 @@ defmodule Tymeslot.CalendarGrid.EventVideoRooms do
       the event may have been moved or made recurring outside the grid.
   """
 
+  import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
+
   require Logger
 
   alias Tymeslot.CalendarGrid.EventVideo
@@ -97,7 +99,9 @@ defmodule Tymeslot.CalendarGrid.EventVideoRooms do
   @spec record(map(), map()) :: :ok
   # A Teams meeting attached to the event: its room id is the event's own
   # Outlook id (see the moduledoc).
-  def record(%{room_data: %{room_id: event_id}}, %{provider_event_id: event_id}), do: :ok
+  def record(%{room_data: %{room_id: room_id}}, %{provider_event_id: event_id})
+      when is_event_room(room_id, event_id),
+      do: :ok
 
   def record(%{provider_type: provider, room_data: %{room_id: room_id}}, event)
       when is_binary(room_id) and room_id != "" do
