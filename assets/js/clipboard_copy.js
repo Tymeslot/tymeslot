@@ -12,16 +12,12 @@
 //                                the clipboard is unavailable (an insecure
 //                                context has no navigator.clipboard)
 //
-// Feedback goes through the `tymeslot:clip-copy` toast that every other copy
-// action uses (listener in bundles/core.js).
+// Feedback goes through the toast that every other copy action uses
+// (copy_toast.js), which also words an outcome the element gives no text for.
+
+import { announceCopied, announceCopyFailed } from "./copy_toast"
 
 const LABEL_MS = 2000
-const SUCCESS = "Copied to clipboard!"
-const FAILURE = "Could not copy to clipboard"
-
-function announce(message, kind) {
-  window.dispatchEvent(new CustomEvent("tymeslot:clip-copy", { detail: { message, kind } }))
-}
 
 function showCopied(trigger) {
   const copied = trigger.getAttribute("data-clipboard-copied")
@@ -49,7 +45,7 @@ export function installClipboardCopy() {
     if (!text) return;
 
     const failure = () =>
-      announce(trigger.getAttribute("data-clipboard-failure") || FAILURE, "error")
+      announceCopyFailed(trigger.getAttribute("data-clipboard-failure"))
 
     if (!navigator.clipboard) {
       failure()
@@ -59,7 +55,7 @@ export function installClipboardCopy() {
     navigator.clipboard.writeText(text).then(
       () => {
         showCopied(trigger)
-        announce(trigger.getAttribute("data-clipboard-success") || SUCCESS, "info")
+        announceCopied(trigger.getAttribute("data-clipboard-success"))
       },
       failure
     )
