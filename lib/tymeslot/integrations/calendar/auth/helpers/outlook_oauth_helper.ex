@@ -13,13 +13,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CallbackPersistence
+  alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Integrations.Shared.OAuth.IdToken
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.Integrations.Shared.OAuth.ProviderHelpers
   alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Integrations.Shared.OAuth.TokenEndpoint
-  alias Tymeslot.Workers.RefreshOutlookCalendarWorker
 
   @doc """
   Generates the OAuth authorization URL for Microsoft/Outlook Calendar.
@@ -85,13 +85,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
     # The worker already owns this path: a nil `graph_delta_link` makes it
     # bootstrap a delta baseline and opportunistically register the Graph
     # subscription. Enqueueing rather than seeding inline buys retries, and
-    # keeps the OAuth callback free of a fire-and-forget supervised task.
-    result =
-      %{"calendar_integration_id" => integration.id}
-      |> RefreshOutlookCalendarWorker.new()
-      |> Oban.insert()
-
-    case result do
+    # keeps the OAuth callback free of a fire-and-forget supervised task. A
+    # sync that failed on the old tokens may be waiting out its backoff, and
+    # the request brings it forward.
+    case SyncSchedule.request_sync(integration) do
       {:ok, _job} ->
         :ok
 

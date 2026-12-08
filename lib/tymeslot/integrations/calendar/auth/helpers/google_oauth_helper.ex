@@ -18,10 +18,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelper do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CallbackPersistence
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
+  alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
   alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Meetings.MeetingListQueries
-  alias Tymeslot.Workers.SyncGoogleCalendarWorker
   alias Tymeslot.Workers.VideoRoomWorker
 
   @doc """
@@ -188,13 +188,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelper do
     )
   end
 
+  # A request rather than a plain enqueue: a sync that failed on the old
+  # tokens may be waiting out its backoff, and a reconnect brings it forward.
   defp enqueue_initial_sync(integration) do
-    result =
-      %{"calendar_integration_id" => integration.id}
-      |> SyncGoogleCalendarWorker.new()
-      |> Oban.insert()
-
-    case result do
+    case SyncSchedule.request_sync(integration) do
       {:ok, _job} ->
         :ok
 
