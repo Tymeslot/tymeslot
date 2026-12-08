@@ -68,8 +68,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
 
   So `list_events/2` reads the local event cache the sync worker last wrote,
   under the availability path's own role filter: `display_only` rows are
-  excluded, so an Exchange integration serves its `busy_only` intervals and
-  never its known-incomplete item rows.
+  excluded, so an Exchange integration serves its `busy_only` intervals, plus
+  the events the dashboard wrote that no sync has covered yet
+  (`Exchange.StandInQueries`), and never its known-incomplete item rows.
 
   A client naming no integration is an error rather than an empty list. This
   is the one place this provider deliberately departs from `Ics.Provider`,

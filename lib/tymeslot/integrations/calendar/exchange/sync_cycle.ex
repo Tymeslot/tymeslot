@@ -11,24 +11,24 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
 
     * `GetUserAvailability` says **when the mailbox is busy**, with recurring
       series expanded server-side. Its intervals carry no identity at all, so
-      they are stored under a synthesised uid as `busy_only` rows and are the
-      only Exchange rows that block a slot.
+      they are stored under a synthesised uid as `busy_only` rows, the only
+      rows a sync writes that block a slot.
     * `FindItem` + a batched `GetItem` say **what each event is**: subject,
       location, change key. Those become `display_only` rows, which the
       dashboard grid renders and which block nothing, because a recurring
       master's dates describe only its own first occurrence and would free up
       every later one.
 
-  A third kind of row exists between two cycles: an event the dashboard
-  calendar has just created, moved here or given a new time blocks under the
-  `both` role until the next availability read covers it
-  (`Exchange.StandInQueries`).
-
-  Both are reached through the provider's explicitly-named live reads,
+  Both reads go through the provider's explicitly-named live functions,
   `Provider.list_busy_intervals/2` and `Provider.list_calendar_items/2`. This
   cycle is their only caller: `Provider.list_events/2` is the availability
   callback and reads the cache these two write, so calling it from here would
   have a sync re-persist whatever the last sync left behind.
+
+  A third kind of row exists between two cycles: an event the dashboard
+  calendar has just created, moved here or given a new time blocks under the
+  `both` role until the next availability read covers it
+  (`Exchange.StandInQueries`).
 
   Both halves belong to the same integration, so each is replaced through
   `Calendar.Sync.full_refresh_for_role/3` rather than the unscoped full

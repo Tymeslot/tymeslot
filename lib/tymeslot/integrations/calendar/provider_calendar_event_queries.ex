@@ -598,15 +598,10 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   # not retract the flag `CalDAV.QueueWiring` raised when Tymeslot wrote the
   # event. `raise_tymeslot_ownership/1` supplies the raising half.
   #
-  # :role is excluded for the same reason as :provider — it is insert-time
-  # identity. A row does not change from a busy interval into a calendar item,
-  # and a partial cache update that omits it must not silently re-file the row
-  # as the default. Its absence here is a decision, not an oversight.
-  #
-  # `full_refresh_for_role/3` writes the field, and its absence from this list
-  # is what keeps it insert-time identity: a server-sourced upsert that omits
-  # `:role` (every provider but Exchange does) cannot re-file an existing row,
-  # and one that supplies it cannot move a row from one read path to the other.
+  # :role is excluded for the same reason as :provider: it is insert-time
+  # identity. `Sync` gives every row it writes a role, and an upsert must not
+  # move a row already cached from one read path to the other, nor an update
+  # that omits the role re-file it as the default.
   @doc """
   The columns a server-sourced upsert is allowed to overwrite on an existing
   row. Public because `CalDAV.QueueQueries` extends it for a queue entry, which

@@ -7,7 +7,8 @@ defmodule Tymeslot.Integrations.Calendar.EventRole do
 
     * `both` — blocks availability and appears on the dashboard grid. Every
       provider but Exchange, and the column's default, so every row written
-      before the column existed carries it.
+      before the column existed carries it. On Exchange, only an event the
+      dashboard wrote that no sync has covered yet (`Exchange.StandInQueries`).
     * `display_only` — appears on the grid, blocks nothing. Exchange's item
       path writes these: a recurring master's dates describe only its own
       first occurrence, so blocking on them would free up every later one.
