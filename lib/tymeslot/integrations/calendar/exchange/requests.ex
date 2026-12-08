@@ -165,10 +165,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
   end
 
   @doc """
-  Fetches one item's notes, as plain text where the server converts them.
+  Fetches one item's notes, in the form the server holds them.
 
   A request of its own because `get_item/1` leaves `t:Body` out: the sync has
-  no use for it.
+  no use for it. `t:BodyType` is left out for its default, `Best`: naming
+  `Best` makes grommunio add the item's whole MIME content to the answer.
   """
   @spec get_item_body(String.t()) :: String.t()
   def get_item_body(item_id) when is_binary(item_id) do
@@ -176,7 +177,6 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
     <m:GetItem>
       <m:ItemShape>
         <t:BaseShape>IdOnly</t:BaseShape>
-        <t:BodyType>Text</t:BodyType>
         <t:AdditionalProperties><t:FieldURI FieldURI="item:Body"/></t:AdditionalProperties>
       </m:ItemShape>
       <m:ItemIds><t:ItemId Id="#{XmlEscape.escape(item_id)}"/></m:ItemIds>
@@ -353,14 +353,24 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
   all, because an all-day item's `t:IsAllDayEvent` has to move with them.
   """
   @spec update_item(String.t(), item_spec() | item_changes()) :: String.t()
-  def update_item(item_id, spec) when is_binary(item_id) and is_map(spec) do
+  def update_item(item_id, spec) when is_binary(item_id) and is_map(spec),
+    do: update_request(item_id, updates(spec))
+
+  @doc "Replaces the HTML form of one item's notes; see `Exchange.Writes.update_item/3`."
+  @spec update_item_html(String.t(), String.t()) :: String.t()
+  def update_item_html(item_id, html) when is_binary(item_id) and is_binary(html) do
+    body = ~s(<t:Body BodyType="HTML">#{XmlEscape.escape(html)}</t:Body>)
+    update_request(item_id, set_item_field("item:Body", body))
+  end
+
+  defp update_request(item_id, updates) do
     """
     <m:UpdateItem ConflictResolution="AlwaysOverwrite"
                   SendMeetingInvitationsOrCancellations="SendToNone">
       <m:ItemChanges>
         <t:ItemChange>
           <t:ItemId Id="#{XmlEscape.escape(item_id)}"/>
-          <t:Updates>#{updates(spec)}</t:Updates>
+          <t:Updates>#{updates}</t:Updates>
         </t:ItemChange>
       </m:ItemChanges>
     </m:UpdateItem>
@@ -434,7 +444,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
     Enum.map_join(
       [
         field_update(spec, :summary, "item:Subject", &subject_value/1),
-        field_update(spec, :description, "item:Body", &body_value/1),
+        body_update(spec),
         field_update(spec, :location, "calendar:Location", &location_value/1),
         field_update(spec, :transparency, "calendar:LegacyFreeBusyStatus", &status_value/1),
         reminder_update(spec),
@@ -457,7 +467,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
 
   defp subject_value(value), do: element("t:Subject", value)
   defp location_value(value), do: element("t:Location", value)
-  defp body_value(value), do: body_element(value)
+
+  # Cleared by writing an empty body: grommunio answers `NoError` to a
+  # `t:DeleteItemField` of `item:Body` and keeps the notes.
+  defp body_update(%{description: description}),
+    do: set_item_field("item:Body", body_element(description || ""))
+
+  defp body_update(_spec), do: ""
 
   defp status_value(value),
     do: "<t:LegacyFreeBusyStatus>#{free_busy_status(value)}</t:LegacyFreeBusyStatus>"

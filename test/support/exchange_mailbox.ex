@@ -5,8 +5,13 @@ defmodule Tymeslot.ExchangeMailbox do
 
   It stands in for what a canned response cannot: an id it never issued is
   refused with `ErrorItemNotFound`, an update changes only the fields it names,
-  an empty `t:Body` empties the notes, and a sync reads back what the writes
-  left. As on a live server the iCalendar UID is its own, not the caller's.
+  and a sync reads back what the writes left. As on a live server the iCalendar
+  UID is its own, not the caller's.
+
+  Notes follow grommunio, checked by `ExchangeIntegrationTest`: text (`"Body"`)
+  and HTML (`"HtmlBody"`) are kept side by side, a write replaces only the form
+  it is in, a read asking for neither answers the HTML one first, and deleting `item:Body` is
+  accepted and does nothing.
 
   `busy/1` derives `GetUserAvailability`'s answer from the items, so a moved
   item frees its old time.
@@ -124,6 +129,7 @@ defmodule Tymeslot.ExchangeMailbox do
       cleared =
         for [_match, name] <-
               Regex.scan(~r/<t:DeleteItemField><t:FieldURI FieldURI="\w+:(\w+)"/, body),
+            name != "Body",
             into: %{},
             do: {name, ""}
 
@@ -149,10 +155,9 @@ defmodule Tymeslot.ExchangeMailbox do
     with_item("GetItem", body, state, fn _first ->
       items =
         for id <- item_ids(body), item = state.items[id] do
-          item_xml(
-            id,
-            if(body_only?, do: Map.take(item, ["Body"]), else: Map.delete(item, "Body"))
-          )
+          if body_only?,
+            do: item_xml(id, %{}, body_xml(item, body =~ "<t:BodyType>Text<")),
+            else: item_xml(id, Map.drop(item, ["Body", "HtmlBody"]))
         end
 
       {items_response("GetItem", Enum.join(items)), state}
@@ -203,8 +208,15 @@ defmodule Tymeslot.ExchangeMailbox do
     for name <- @fields,
         [_match, value] <- [Regex.run(~r/<t:#{name}(?: [^>]*)?>([^<]*)<\/t:#{name}>/, body)],
         into: %{},
-        do: {name, value}
+        do: {if(html_body?(name, body), do: "HtmlBody", else: name), value}
   end
+
+  defp html_body?(name, body), do: name == "Body" and body =~ ~s(<t:Body BodyType="HTML">)
+
+  defp body_xml(%{"HtmlBody" => html}, false = _text_only?),
+    do: ~s(<t:Body BodyType="HTML">#{html}</t:Body>)
+
+  defp body_xml(item, _text_only?), do: ~s(<t:Body BodyType="Text">#{item["Body"]}</t:Body>)
 
   defp add(state, folder, fields) do
     id = "item-#{state.next}"
@@ -243,8 +255,8 @@ defmodule Tymeslot.ExchangeMailbox do
   defp items_response(operation, items),
     do: ExchangeCase.response_envelope(operation, "<m:Items>#{items}</m:Items>")
 
-  defp item_xml(id, item) do
+  defp item_xml(id, item, body \\ "") do
     fields = for {name, value} when is_binary(name) <- item, do: "<t:#{name}>#{value}</t:#{name}>"
-    ~s(<t:CalendarItem><t:ItemId Id="#{id}" ChangeKey="ck"/>#{fields}</t:CalendarItem>)
+    ~s(<t:CalendarItem><t:ItemId Id="#{id}" ChangeKey="ck"/>#{body}#{fields}</t:CalendarItem>)
   end
 end

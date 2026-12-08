@@ -116,6 +116,9 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
 
       assert {:ok, _updated} = Changes.update_event(ctx.user.id, updated, %{description: "Ours"})
       assert ExchangeMailbox.items(ctx.mailbox)[ctx.id]["Body"] == "Ours"
+
+      assert {:ok, _updated} = Changes.update_event(ctx.user.id, updated, %{description: nil})
+      assert ExchangeMailbox.items(ctx.mailbox)[ctx.id]["Body"] == ""
     end
 
     test "a video link is added to the notes, not put in their place", ctx do
@@ -135,6 +138,29 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
 
       # What the grid shows from here on, and so what the next edit starts from.
       assert Changes.changed_event(ctx.user.id, ctx.event, video.id, url).description == notes
+    end
+
+    test "notes written as HTML, as Outlook's are, get the video link where they show", ctx do
+      ExchangeMailbox.change(ctx.mailbox, ctx.id, %{
+        "Body" => "",
+        "HtmlBody" => "&lt;p&gt;Bring the figures&lt;/p&gt;"
+      })
+
+      assert {:error, %{reason: :notes_not_synced}} =
+               Changes.update_event(ctx.user.id, ctx.event, %{description: "Mine"})
+
+      url = "https://video.example.com/room"
+
+      video =
+        insert(:video_integration, user: ctx.user, provider: "custom", custom_meeting_url: url)
+
+      assert {:ok, ^url} = Changes.change_event_video(ctx.user.id, ctx.event, video.id)
+
+      assert %{"Body" => "Bring the figures" <> _link, "HtmlBody" => html} =
+               ExchangeMailbox.items(ctx.mailbox)[ctx.id]
+
+      assert html =~ "Bring the figures"
+      assert html =~ url
     end
 
     test "a new time blocks at once, and only there once synced", ctx do
@@ -255,6 +281,18 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
                Enum.to_list(ExchangeMailbox.items(ctx.mailbox))
 
       assert id != ctx.id
+    end
+
+    test "carries notes written as HTML", ctx do
+      ExchangeMailbox.change(ctx.mailbox, ctx.id, %{
+        "Body" => "",
+        "HtmlBody" => "&lt;p&gt;Bring the figures&lt;/p&gt;"
+      })
+
+      assert {:ok, _moved} =
+               Changes.move_event(ctx.user.id, ctx.event, %{integration: ctx.other})
+
+      assert [%{"Body" => "Bring the figures"}] = Map.values(ExchangeMailbox.items(ctx.mailbox))
     end
 
     test "is refused when the notes cannot be read", ctx do

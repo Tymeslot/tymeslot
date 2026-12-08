@@ -101,6 +101,27 @@ defmodule Tymeslot.ExchangeCase do
   end
 
   @doc """
+  Answers both requests an update of an item's notes makes, the write and the
+  read of the form the notes are held in: plain text.
+  """
+  @spec update_response() :: String.t()
+  def update_response do
+    soap_envelope("""
+    <m:UpdateItemResponse><m:ResponseMessages>
+      <m:UpdateItemResponseMessage ResponseClass="Success">
+        <m:ResponseCode>NoError</m:ResponseCode>
+      </m:UpdateItemResponseMessage>
+    </m:ResponseMessages></m:UpdateItemResponse>
+    <m:GetItemResponse><m:ResponseMessages>
+      <m:GetItemResponseMessage ResponseClass="Success">
+        <m:ResponseCode>NoError</m:ResponseCode>
+        <m:Items><t:CalendarItem><t:Body BodyType="Text"/></t:CalendarItem></m:Items>
+      </m:GetItemResponseMessage>
+    </m:ResponseMessages></m:GetItemResponse>
+    """)
+  end
+
+  @doc """
   Wraps a response fragment in the SOAP envelope a server answers with, with
   the EWS prefixes declared on the envelope rather than on the payload.
   """

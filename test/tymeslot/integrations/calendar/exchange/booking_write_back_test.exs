@@ -123,7 +123,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
       })
       |> Repo.update()
 
-    capture_bodies(ExchangeCase.response_envelope("UpdateItem", ""))
+    capture_bodies(ExchangeCase.update_response())
 
     assert :ok = CalendarEventSync.update(moved.id, 1)
 

@@ -40,6 +40,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   import SweetXml, only: [sigil_x: 2]
 
   alias Tymeslot.Integrations.Calendar.Exchange.Client
+  alias Tymeslot.Integrations.Calendar.Exchange.ItemNotes
   alias Tymeslot.Integrations.Calendar.Exchange.Requests
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
   alias Tymeslot.Integrations.Calendar.Reminder
@@ -78,14 +79,37 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
 
   Answers `:ok` rather than the item's new id: the id survives an update
   unchanged, verified against a live server, so a caller already holds it.
+
+  Notes are written as plain text, which on Exchange replaces them whole.
+  grommunio keeps a text and an HTML form side by side and shows the HTML one,
+  so an item that still has one after the write gets the notes as HTML too.
   """
   @spec update_item(Client.config(), item_id(), spec() | Requests.item_changes()) ::
           :ok | {:error, term()}
   def update_item(config, item_id, spec) when is_binary(item_id) and is_map(spec) do
-    with {:ok, doc} <- Client.call(config, Requests.update_item(item_id, spec)),
-         {:ok, _messages} <- require_success(doc, "UpdateItemResponseMessage") do
-      :ok
+    with :ok <- send_update(config, Requests.update_item(item_id, spec)),
+         do: update_html_notes(config, item_id, spec)
+  end
+
+  defp update_html_notes(config, item_id, %{description: notes}) do
+    case ItemNotes.html?(config, item_id) do
+      {:ok, true} ->
+        send_update(config, Requests.update_item_html(item_id, ItemNotes.to_html(notes)))
+
+      {:ok, false} ->
+        :ok
+
+      {:error, _reason} = error ->
+        error
     end
+  end
+
+  defp update_html_notes(_config, _item_id, _spec), do: :ok
+
+  defp send_update(config, request) do
+    with {:ok, doc} <- Client.call(config, request),
+         {:ok, _messages} <- require_success(doc, "UpdateItemResponseMessage"),
+         do: :ok
   end
 
   @doc """

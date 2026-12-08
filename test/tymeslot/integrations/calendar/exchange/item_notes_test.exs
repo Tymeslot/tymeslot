@@ -21,6 +21,37 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemNotesTest do
     assert String.replace(notes, " ", " ") == "Bring Q&A\nRoom 1\nFloor 2"
   end
 
+  test "keeps accented text and the addresses behind links" do
+    html = """
+    <html><body><!--[if gte mso 9]><xml>Word</xml><![endif]-->
+    <p class="MsoNormal">Voilà: <a class="x" href="https://zoom.example.com/j/1?a=1&amp;b=2">Join</a></p>
+    <p><a href='mailto:ada@example.com'>ada@example.com</a> <a href="https://a.example.com">https://a.example.com</a></p>
+    </body></html>
+    """
+
+    respond_with_body(~s(<t:Body BodyType="HTML"><![CDATA[#{html}]]></t:Body>))
+    assert {:ok, notes} = ItemNotes.fetch(config(), "item-1")
+
+    assert notes |> String.split("\n") |> Enum.map(&String.trim/1) == [
+             "Voilà: Join <https://zoom.example.com/j/1?a=1&b=2>",
+             "ada@example.com https://a.example.com"
+           ]
+  end
+
+  test "turns notes into HTML that reads back the same, with working links" do
+    notes = "Q&A <draft>\n\nJoin (https://v.example.com/r?a=1&b=2). à bientôt"
+    html = ItemNotes.to_html(notes)
+
+    assert html =~
+             ~s[(<a href="https://v.example.com/r?a=1&amp;b=2">https://v.example.com/r?a=1&amp;b=2</a>).]
+
+    respond_with_body(~s(<t:Body BodyType="HTML"><![CDATA[#{html}]]></t:Body>))
+    assert ItemNotes.fetch(config(), "item-1") == {:ok, notes}
+
+    respond_with_body(~s(<t:Body BodyType="HTML"><![CDATA[#{ItemNotes.to_html(nil)}]]></t:Body>))
+    assert ItemNotes.fetch(config(), "item-1") == {:ok, nil}
+  end
+
   test "answers nil for an item without notes" do
     for body <- ["", ~s(<t:Body BodyType="Text"/>), ~s(<t:Body BodyType="Text">\n </t:Body>)] do
       respond_with_body(body)

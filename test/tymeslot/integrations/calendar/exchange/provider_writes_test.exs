@@ -74,7 +74,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderWritesTest do
     end
 
     test "update_event/3 addresses the item by id, with no change key" do
-      capture_body(response_envelope("UpdateItem"))
+      capture_body(update_response())
 
       assert :ok = Provider.update_event(config(), @created_item_id, event_data())
 
@@ -87,7 +87,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderWritesTest do
     end
 
     test "update_event/3 clears a field the meeting no longer carries" do
-      capture_body(response_envelope("UpdateItem"))
+      capture_body(update_response())
 
       assert :ok =
                Provider.update_event(
