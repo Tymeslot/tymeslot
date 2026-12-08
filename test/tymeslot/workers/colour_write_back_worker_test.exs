@@ -395,17 +395,19 @@ defmodule Tymeslot.Workers.ColourWriteBackWorkerTest do
                })
     end
 
-    test "discards for an outlook event (no per-event colour)", %{user: user} do
-      integration = insert(:calendar_integration, user: user, provider: "outlook")
-      cached_event(integration, uid: "uid-o", provider: "outlook")
+    for provider <- ["outlook", "exchange"] do
+      test "discards for an #{provider} event (no per-event colour)", %{user: user} do
+        integration = insert(:calendar_integration, user: user, provider: unquote(provider))
+        cached_event(integration, uid: "uid-o", provider: unquote(provider))
 
-      assert {:discard, :provider_has_no_event_colour} =
-               perform_job(ColourWriteBackWorker, %{
-                 "integration_id" => integration.id,
-                 "uid" => "uid-o",
-                 "user_id" => user.id,
-                 "colour" => "blueberry"
-               })
+        assert {:discard, :provider_has_no_event_colour} =
+                 perform_job(ColourWriteBackWorker, %{
+                   "integration_id" => integration.id,
+                   "uid" => "uid-o",
+                   "user_id" => user.id,
+                   "colour" => "blueberry"
+                 })
+      end
     end
 
     test "discards when the event is no longer cached", %{user: user, integration: integ} do

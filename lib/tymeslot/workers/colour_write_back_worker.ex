@@ -6,7 +6,7 @@ defmodule Tymeslot.Workers.ColourWriteBackWorker do
   No other field is ever sent, so recurrence, attendees, alarms, and
   conference data already on the host event are never touched.
 
-  Outlook has no per-event colour concept, so those jobs are discarded. Read-only
+  Outlook and Exchange have no per-event colour, so those jobs are discarded. Read-only
   calendars and transient failures surface as errors and are retried by Oban; the
   durable override remains the display source regardless of write-back outcome.
   Clearing an override enqueues a job too, which clears the host's colour
@@ -164,7 +164,7 @@ defmodule Tymeslot.Workers.ColourWriteBackWorker do
 
   defp handle_unsynced_document(result, _meta), do: result
 
-  # Microsoft Graph exposes no per-event colour, so there is nothing to push.
+  # Microsoft Graph and EWS expose no per-event colour to push.
   defp write_back(event, integration_id, user_id, colour) do
     if ColourWriteBack.host_colour?(event.provider) do
       event_data = colour_only_event_data(event, colour)
