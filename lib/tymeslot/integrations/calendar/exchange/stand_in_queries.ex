@@ -74,10 +74,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
   def settle(integration_id, read_at) do
     both = EventRole.both()
 
-    integration_id
-    |> rows()
-    |> where([e], e.role == ^both and e.updated_at < ^read_at)
-    |> Repo.update_all(set: [role: EventRole.display_only()])
+    # An integration deleted meanwhile has no rows left to settle.
+    _result =
+      IntegrationCacheQueries.under_lock(integration_id, fn ->
+        integration_id
+        |> rows()
+        |> where([e], e.role == ^both and e.updated_at < ^read_at)
+        |> Repo.update_all(set: [role: EventRole.display_only()])
+      end)
 
     :ok
   end
