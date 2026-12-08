@@ -54,7 +54,7 @@ msgstr "Zrušit"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
 #, elixir-autogen, elixir-format
 msgid "Choose an icon to represent this meeting type, or select \"No Icon\" for no visual indicator."
-msgstr "Vyberte ikonu, která bude tento typ schůzky představovat, nebo zvolte „No Icon“, pokud nechcete žádné vizuální označení."
+msgstr "Vyberte ikonu, která bude tento typ schůzky představovat, nebo zvolte „Bez ikony“, pokud nechcete žádné vizuální označení."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
 #, elixir-autogen, elixir-format
@@ -941,3 +941,88 @@ msgstr "Každý, kdo rezervuje, zaplatí tuto částku za každé obsazené mís
 #, elixir-autogen, elixir-format
 msgid "Price per seat (%{currency})"
 msgstr "Cena za místo (%{currency})"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Beaker - Casual meetings"
+msgstr "Kádinka – neformální schůzky"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Book - Learning meetings"
+msgstr "Kniha – vzdělávací schůzky"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Building - In-person meetings"
+msgstr "Budova – osobní schůzky"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Chart - Analysis meetings"
+msgstr "Graf – analytické schůzky"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Chat - Discussion meetings"
+msgstr "Chat – diskusní schůzky"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Clock - Scheduled meetings"
+msgstr "Hodiny – plánované schůzky"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Flag - Strategic meetings"
+msgstr "Vlajka – strategické schůzky"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Globe - Remote meetings"
+msgstr "Zeměkoule – schůzky na dálku"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Hand - Business meetings"
+msgstr "Ruka – obchodní schůzky"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Light Bulb - Brainstorming"
+msgstr "Žárovka – brainstorming"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Lightning - Quick meetings"
+msgstr "Blesk – krátké schůzky"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Map pin - On-location meetings"
+msgstr "Špendlík na mapě – schůzky na místě"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "No Icon"
+msgstr "Bez ikony"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Phone - Call meetings"
+msgstr "Telefon – telefonní hovory"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Rocket - Project meetings"
+msgstr "Raketa – projektové schůzky"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Video camera - Online meetings"
+msgstr "Videokamera – online schůzky"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Wrench - Technical meetings"
+msgstr "Montážní klíč – technické schůzky"

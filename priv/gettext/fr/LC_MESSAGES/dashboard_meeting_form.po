@@ -935,3 +935,88 @@ msgstr "Chaque personne qui réserve paie ce montant pour chaque place occupée,
 #, elixir-autogen, elixir-format
 msgid "Price per seat (%{currency})"
 msgstr "Prix par place (%{currency})"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Beaker - Casual meetings"
+msgstr "Bécher - Réunions informelles"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Book - Learning meetings"
+msgstr "Livre - Réunions de formation"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Building - In-person meetings"
+msgstr "Bâtiment - Réunions en personne"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Chart - Analysis meetings"
+msgstr "Graphique - Réunions d’analyse"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Chat - Discussion meetings"
+msgstr "Bulles de dialogue - Réunions de discussion"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Clock - Scheduled meetings"
+msgstr "Horloge - Réunions planifiées"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Flag - Strategic meetings"
+msgstr "Drapeau - Réunions stratégiques"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Globe - Remote meetings"
+msgstr "Globe - Réunions à distance"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Hand - Business meetings"
+msgstr "Main - Réunions d’affaires"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Light Bulb - Brainstorming"
+msgstr "Ampoule - Réunions de brainstorming"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Lightning - Quick meetings"
+msgstr "Éclair - Réunions rapides"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Map pin - On-location meetings"
+msgstr "Repère de carte - Réunions sur place"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "No Icon"
+msgstr "Aucune icône"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Phone - Call meetings"
+msgstr "Téléphone - Réunions par téléphone"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Rocket - Project meetings"
+msgstr "Fusée - Réunions de projet"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Video camera - Online meetings"
+msgstr "Caméra - Réunions en ligne"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Wrench - Technical meetings"
+msgstr "Clé à molette - Réunions techniques"

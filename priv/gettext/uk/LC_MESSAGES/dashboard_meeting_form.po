@@ -941,3 +941,88 @@ msgstr "Кожен, хто бронює, сплачує цю суму за ко�
 #, elixir-autogen, elixir-format
 msgid "Price per seat (%{currency})"
 msgstr "Ціна за місце (%{currency})"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Beaker - Casual meetings"
+msgstr "Колба - неформальні зустрічі"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Book - Learning meetings"
+msgstr "Книга - навчальні зустрічі"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Building - In-person meetings"
+msgstr "Будівля - особисті зустрічі"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Chart - Analysis meetings"
+msgstr "Діаграма - аналітичні зустрічі"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Chat - Discussion meetings"
+msgstr "Чат - зустрічі для обговорення"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Clock - Scheduled meetings"
+msgstr "Годинник - заплановані зустрічі"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Flag - Strategic meetings"
+msgstr "Прапор - стратегічні зустрічі"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Globe - Remote meetings"
+msgstr "Глобус - дистанційні зустрічі"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Hand - Business meetings"
+msgstr "Рука - ділові зустрічі"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Light Bulb - Brainstorming"
+msgstr "Лампочка - мозковий штурм"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Lightning - Quick meetings"
+msgstr "Блискавка - швидкі зустрічі"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Map pin - On-location meetings"
+msgstr "Позначка на карті - виїзні зустрічі"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "No Icon"
+msgstr "Без піктограми"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Phone - Call meetings"
+msgstr "Телефон - дзвінки"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Rocket - Project meetings"
+msgstr "Ракета - проєктні зустрічі"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Video camera - Online meetings"
+msgstr "Відеокамера - онлайн-зустрічі"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Wrench - Technical meetings"
+msgstr "Гайковий ключ - технічні зустрічі"
