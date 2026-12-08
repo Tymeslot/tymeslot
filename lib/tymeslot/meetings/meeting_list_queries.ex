@@ -146,6 +146,24 @@ defmodule Tymeslot.Meetings.MeetingListQueries do
     |> Repo.all()
   end
 
+  @doc """
+  Returns the ids of up to `limit` upcoming live bookings that should have a
+  room from the given integration but do not, soonest first.
+
+  Used to create the rooms refused while the integration was out of use, once
+  it is reconnected.
+  """
+  @spec list_ids_missing_video_room_for_integration(pos_integer(), DateTime.t(), pos_integer()) ::
+          [Ecto.UUID.t()]
+  def list_ids_missing_video_room_for_integration(integration_id, %DateTime{} = now, limit) do
+    now
+    |> meetings_missing_video_rooms_base()
+    |> where([m], m.video_integration_id == ^integration_id)
+    |> limit(^limit)
+    |> select([m], m.id)
+    |> Repo.all()
+  end
+
   @typedoc """
   Which of an integration's rooms a disconnect deletes: those of upcoming live
   bookings, or every room the integration still holds.
