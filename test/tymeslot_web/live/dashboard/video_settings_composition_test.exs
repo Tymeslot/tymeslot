@@ -351,7 +351,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsCompositionTest do
           provider: "mirotalk",
           name: "Team Room",
           base_url: "https://miro.example.org",
-          api_key_encrypted: Encryption.encrypt("live-api-key-abcdef123456")
+          api_key_encrypted: Encryption.encrypt("stored-test-api-key")
         )
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
@@ -375,7 +375,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsCompositionTest do
         "integration" => %{
           "name" => "Team Room Renamed",
           "base_url" => "https://miro.example.org",
-          "api_key" => "brand-new-api-key-123456",
+          "api_key" => "stored-test-api-key",
           "zqx" => "1"
         }
       })

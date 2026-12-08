@@ -50,7 +50,7 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
 
   @doc """
   Whether `reason` describes a permanently rejected credential (an expired or
-  revoked OAuth grant) rather than a provider outage.
+  revoked OAuth grant, a refused API key) rather than a provider outage.
 
   A caller that gets `true` back should surface this as a plain `{:error, _}`
   that bypasses the breaker entirely; the tenant needs to reconnect, and
@@ -65,6 +65,9 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
 
   def permanent_credential_error?({:exception, message}) when is_binary(message),
     do: permanent_credential_error?(message)
+
+  # MiroTalk's and Whereby's connection tests: the server answered 401.
+  def permanent_credential_error?({:invalid_api_key, _message}), do: true
 
   def permanent_credential_error?(_reason), do: false
 

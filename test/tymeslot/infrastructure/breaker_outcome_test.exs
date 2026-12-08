@@ -167,6 +167,11 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
       refute BreakerOutcome.permanent_credential_error?({:exception, "some other failure"})
     end
 
+    test "recognises an API key the server refused, but not a server out of reach" do
+      assert BreakerOutcome.permanent_credential_error?({:invalid_api_key, "Invalid API key"})
+      refute BreakerOutcome.permanent_credential_error?({:unreachable, "Invalid API key"})
+    end
+
     test "returns false for non-UTF-8 binaries instead of raising" do
       refute BreakerOutcome.permanent_credential_error?(<<0xFF, 0xFE>>)
     end
