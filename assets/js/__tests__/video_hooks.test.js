@@ -393,6 +393,46 @@ describe('video hooks honour a stopped background', () => {
     expect(document.getElementById('background-motion-toggle').hidden).toBe(true);
   });
 
+  describe('a Quill video that fails', () => {
+    const mountWithToggle = (prepare = () => {}) => {
+      document.body.innerHTML = `
+        <div id="quill"><video autoplay></video></div>
+        <button id="background-motion-toggle"
+                data-state="playing"
+                data-label-pause="Pause background video"
+                data-label-play="Play background video"></button>
+      `;
+
+      const container = document.getElementById('quill');
+      const video = stubVideo(container.querySelector('video'));
+      prepare(video);
+      mount(QuillVideo, container);
+
+      const toggle = document.getElementById('background-motion-toggle');
+      mount(BackgroundMotionToggle, toggle);
+      return { video, toggle };
+    };
+
+    test('takes the control with it', () => {
+      const { video, toggle } = mountWithToggle();
+      expect(toggle.hidden).toBe(false);
+
+      video.dispatchEvent(new Event('error'));
+
+      expect(toggle.hidden).toBe(true);
+      expect(video.style.display).toBe('none');
+    });
+
+    test('is noticed when it failed before the hook mounted', () => {
+      const { video, toggle } = mountWithToggle((failed) => {
+        Object.defineProperty(failed, 'error', { value: { code: 3 } });
+      });
+
+      expect(toggle.hidden).toBe(true);
+      expect(video.style.display).toBe('none');
+    });
+  });
+
   test('Auth hides the control when the page carries no video to pause', () => {
     document.body.innerHTML = `
       <div class="video-background-container" id="auth-video-container"></div>

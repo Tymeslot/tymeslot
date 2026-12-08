@@ -238,18 +238,7 @@ export const QuillVideo = {
       return;
     }
 
-    this._quillMotionCleanup = observeBackgroundMotion([video]);
-
-    // Handle video loading
-    video.addEventListener('loadedmetadata', function() {
-      video.style.opacity = '1';
-    });
-
-    // Handle video errors by falling back to gradient/image background
-    video.addEventListener('error', function() {
-      video.style.display = 'none';
-    });
-
+    // Falls back to the gradient/image background
     const applyFallback = () => {
       stopVideoPlayback(video);
       video.style.display = 'none';
@@ -257,9 +246,19 @@ export const QuillVideo = {
       hideBackgroundMotionToggle();
     };
 
-    // Connection-aware loading
+    this._quillMotionCleanup = observeBackgroundMotion([video]);
+
+    // Handle video loading
+    video.addEventListener('loadedmetadata', function() {
+      video.style.opacity = '1';
+    });
+
+    video.addEventListener('error', applyFallback);
+
+    // Connection-aware loading. The server renders the video, so it may also
+    // have failed before this hook could listen for it.
     const connection = getConnectionInfo();
-    if (isSlowConnection(connection)) {
+    if (video.error || isSlowConnection(connection)) {
       applyFallback();
     }
 
