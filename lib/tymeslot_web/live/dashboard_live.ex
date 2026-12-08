@@ -33,6 +33,7 @@ defmodule TymeslotWeb.DashboardLive do
   alias Tymeslot.CalendarGrid
   alias Tymeslot.CalendarGrid.WriteGuardian
   alias Tymeslot.Dashboard.DashboardContext
+  alias Tymeslot.Features
   alias Tymeslot.Meetings
   alias Tymeslot.Onboarding
   alias TymeslotWeb.Components.DashboardLayout
@@ -53,6 +54,7 @@ defmodule TymeslotWeb.DashboardLive do
   alias TymeslotWeb.Dashboard.ServiceSettingsComponent
   alias TymeslotWeb.Dashboard.TourEventHandlers
   alias TymeslotWeb.Helpers.PageTitles
+  alias TymeslotWeb.Helpers.PaymentsAccessMessage
 
   require Logger
 
@@ -105,20 +107,28 @@ defmodule TymeslotWeb.DashboardLive do
     case Map.fetch(@legacy_integration_tabs, socket.assigns.live_action) do
       {:ok, tab} ->
         socket =
-          if socket.assigns.live_action == :payments && !socket.assigns.payments_allowed do
-            put_flash(
-              socket,
-              :error,
-              dgettext("dashboard_home", "Meeting payments require an upgraded plan.")
-            )
-          else
-            socket
-          end
+          if socket.assigns.live_action == :payments && !socket.assigns.payments_allowed,
+            do: explain_payments_refusal(socket),
+            else: socket
 
         {:noreply, push_navigate(socket, to: hub_tab_path(tab, params))}
 
       :error ->
         {:noreply, handle_dashboard_params(params, socket)}
+    end
+  end
+
+  # An error already on its way to the host (the payments controller redirects
+  # here with one) says more than the refusal would, so it stays.
+  defp explain_payments_refusal(%{assigns: %{flash: %{"error" => _message}}} = socket), do: socket
+
+  defp explain_payments_refusal(socket) do
+    with {:error, reason} <-
+           Features.check_access(socket.assigns.current_user.id, :meeting_payments),
+         message when is_binary(message) <- PaymentsAccessMessage.for_reason(reason) do
+      put_flash(socket, :error, message)
+    else
+      _allowed -> socket
     end
   end
 

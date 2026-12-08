@@ -22,6 +22,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
   alias TymeslotWeb.Dashboard.MeetingSettings.EventsListComponent
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
   alias TymeslotWeb.Dashboard.ServiceSettings.ComponentView
+  alias TymeslotWeb.Helpers.PaymentsAccessMessage
   alias TymeslotWeb.Live.Shared.RateLimit
   require Logger
 
@@ -580,12 +581,14 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
     end
   end
 
+  # A plan refusal can come from any of the features a type uses, so it names
+  # none. Of those, only meeting payments can be switched off by the operator.
   defp duplicate_error_message(reason)
        when reason in [
               :insufficient_plan,
+              :pro_required,
               :group_bookings_not_allowed,
-              :recurring_bookings_not_allowed,
-              :feature_disabled
+              :recurring_bookings_not_allowed
             ],
        do:
          dgettext(
@@ -593,12 +596,13 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
            "This meeting type uses a feature your current plan does not include, so it cannot be duplicated."
          )
 
-  defp duplicate_error_message(_reason),
-    do:
+  defp duplicate_error_message(reason) do
+    PaymentsAccessMessage.for_reason(reason) ||
       dgettext(
         "dashboard_integrations",
         "Could not duplicate this meeting type. Check its settings, then try again."
       )
+  end
 
   defp close_form(socket) do
     assign(socket, editing_type: nil, show_edit_overlay: false, form_id: nil)
