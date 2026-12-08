@@ -73,12 +73,6 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
   require Logger
 
-  # A rate-limited sync snoozes on `ErrorPolicy`'s growing interval for this
-  # many executions, about half an hour in all. A server still throttling after
-  # that falls through to the ordinary retries, which end the job, so a server
-  # that throttles for good cannot keep it snoozing for ever.
-  @max_rate_limit_snoozes 10
-
   # How long a released room waits for an integration that can reach it.
   @release_snooze_seconds 86_400
   @release_max_snoozes 14
@@ -562,10 +556,8 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   # The provider is throttling Tymeslot. Retrying at once would only extend the
   # throttle, so the job snoozes on the growing interval room creation uses,
   # which costs no attempt, until the snooze budget is spent.
-  defp handle_result({:error, :rate_limited}, _action, _target, executions)
-       when executions < @max_rate_limit_snoozes do
-    ErrorPolicy.to_result(:rate_limited, executions)
-  end
+  defp handle_result({:error, :rate_limited}, _action, _target, executions),
+    do: ErrorPolicy.to_result(:rate_limited, executions)
 
   # The provider's circuit breaker is open: every attempt made before it
   # recovers is refused instantly. Snooze past the recovery window, the same

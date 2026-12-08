@@ -17,9 +17,10 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
   fail identically on every attempt and should be discarded rather than
   consuming the queue for ten tries.
 
-  Both snoozing verdicts pace and bound themselves against how many times the
-  job has run, snoozes included, so callers pass
-  `Tymeslot.Workers.SnoozePolicy.executions/1` rather than `job.attempt`.
+  Every snoozing verdict is bounded by how many times the job has run, snoozes
+  included, so callers pass `Tymeslot.Workers.SnoozePolicy.executions/1` rather
+  than `job.attempt`. A rate limit or an outage that outlasts its snoozes falls
+  back to the job's ordinary retries, which end it.
   """
 
   require Logger
@@ -41,6 +42,10 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
 
   # A provider outage is worth waiting out at a fixed, unhurried interval.
   @service_unavailable_snooze_seconds 120
+
+  # The execution at which a rate limit or an outage stops being snoozed: after
+  # about half an hour of throttling, or twenty minutes of an outage.
+  @max_wait_snoozes 10
 
   # A breaker stuck open forever (a decommissioned self-host, a revoked
   # tenant) must not snooze the job forever with it. Ten cycles is generous
@@ -94,7 +99,10 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
   def categorize({:configuration_error, _details}), do: {:error, :invalid_configuration}
   def categorize(:configuration_error), do: {:error, :invalid_configuration}
 
-  def categorize({:http_error, status}) when is_integer(status) and status in 500..599,
+  def categorize({:http_error, status}) when status in 500..599,
+    do: {:error, :service_unavailable}
+
+  def categorize({:http_error, status, _message}) when status in 500..599,
     do: {:error, :service_unavailable}
 
   def categorize(:rate_limited), do: {:error, :rate_limited}
@@ -141,15 +149,15 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
   """
   @spec to_result(reason(), pos_integer()) :: result()
   def to_result(:rate_limited, executions) do
-    seconds =
+    wait_out(
+      :rate_limited,
+      executions,
       min(@max_rate_limit_snooze_seconds, @rate_limit_snooze_step_seconds * executions)
-
-    Logger.warning("Video API rate limited, snoozing", snooze_seconds: seconds)
-    {:snooze, seconds}
+    )
   end
 
-  def to_result(:service_unavailable, _executions),
-    do: {:snooze, @service_unavailable_snooze_seconds}
+  def to_result(:service_unavailable, executions),
+    do: wait_out(:service_unavailable, executions, @service_unavailable_snooze_seconds)
 
   # The provider's circuit breaker is open, so every attempt made before it
   # recovers fails instantly. Snoozing past the recovery window costs no
@@ -196,6 +204,24 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
   end
 
   def to_result(reason, executions, _provider), do: to_result(reason, executions)
+
+  defp wait_out(reason, executions, seconds) do
+    case SnoozePolicy.snooze_or_exhaust(executions,
+           max_snoozes: @max_wait_snoozes,
+           base_seconds: seconds
+         ) do
+      {:snooze, seconds} ->
+        Logger.warning("Video provider cannot serve the call yet, snoozing",
+          reason: reason,
+          snooze_seconds: seconds
+        )
+
+        {:snooze, seconds}
+
+      :exhausted ->
+        {:error, reason}
+    end
+  end
 
   defp circuit_open_result(executions, recovery_seconds) do
     case SnoozePolicy.snooze_or_exhaust(executions,
