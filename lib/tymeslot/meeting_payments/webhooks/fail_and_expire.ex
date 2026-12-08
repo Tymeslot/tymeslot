@@ -86,12 +86,12 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
       LockedPayment.run(payment, event_id, fn
         %BookingPaymentSchema{status: :pending} = locked ->
           with {:ok, _bp} <- mark_failed(locked, event_id, reason),
-               {:ok, outcome} <- release(locked, reason) do
+               {:ok, outcome} <- release(BookingPaymentSchema.subject(locked), reason) do
             {:ok, {:failed, outcome}}
           end
 
         %BookingPaymentSchema{status: :failed} = locked ->
-          case release(locked, reason) do
+          case release(BookingPaymentSchema.subject(locked), reason) do
             {:ok, %MeetingSchema{} = meeting} -> {:ok, {:failed, meeting}}
             {:ok, {:seat, %{released?: true}} = seat} -> {:ok, {:failed, seat}}
             {:ok, _unchanged} -> {:ok, {:not_pending, :failed}}
@@ -152,10 +152,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
   # is no meeting.
   # A seat payment whose hold is gone has nothing left to release, and
   # never its group meeting, which other seats share.
-  defp release(%BookingPaymentSchema{seat_payment: true, seat_hold_id: nil}, _reason),
-    do: {:ok, :unchanged}
+  defp release({:seat, nil}, _reason), do: {:ok, :unchanged}
 
-  defp release(%BookingPaymentSchema{seat_hold_id: hold_id}, reason) when is_binary(hold_id) do
+  defp release({:seat, hold_id}, reason) do
     case SeatHolds.get(hold_id) do
       %SeatHoldSchema{} = hold ->
         with {:ok, released} <-
@@ -167,7 +166,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
     end
   end
 
-  defp release(%BookingPaymentSchema{series_id: series_id}, _reason) when is_binary(series_id) do
+  defp release({:series, series_id}, _reason) do
     case HeldMeetings.expire_series(series_id) do
       {:ok, :expired, first} -> {:ok, first}
       {:ok, :unchanged, first_id} -> {:ok, moved_on(first_id)}
@@ -175,7 +174,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
     end
   end
 
-  defp release(%BookingPaymentSchema{meeting_id: meeting_id}, _reason) do
+  defp release({:meeting, meeting_id}, _reason) do
     case HeldMeetings.expire(meeting_id) do
       {:ok, :expired, meeting} -> {:ok, meeting}
       {:ok, :unchanged} -> {:ok, moved_on(meeting_id)}

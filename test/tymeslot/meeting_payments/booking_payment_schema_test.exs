@@ -102,6 +102,23 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchemaTest do
     end
   end
 
+  describe "subject/1" do
+    test "a seat payment is for its seat, never the group meeting it names" do
+      payment = %BookingPaymentSchema{seat_payment: true, meeting_id: "meeting"}
+
+      assert BookingPaymentSchema.subject(%{payment | seat_hold_id: "hold"}) == {:seat, "hold"}
+      assert BookingPaymentSchema.subject(payment) == {:seat, nil}
+    end
+
+    test "any other payment is for its series, or else its meeting" do
+      assert BookingPaymentSchema.subject(%BookingPaymentSchema{series_id: "series"}) ==
+               {:series, "series"}
+
+      assert BookingPaymentSchema.subject(%BookingPaymentSchema{meeting_id: "meeting"}) ==
+               {:meeting, "meeting"}
+    end
+  end
+
   describe "seat payments" do
     defp insert_seat_payment(meeting, hold, extra \\ %{}) do
       %{@valid_attrs | amount_cents: 5000}

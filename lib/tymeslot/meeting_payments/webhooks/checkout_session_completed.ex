@@ -138,24 +138,16 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted do
   # it settled) has no seat left to book: one still awaiting its money is
   # refunded in full, as a payment whose meeting is gone is. It never
   # confirms the group meeting it was held on, which other seats share.
-  defp complete_payment(
-         %BookingPaymentSchema{seat_payment: true, seat_hold_id: nil} = payment,
-         event_id,
-         object
-       ),
-       do: refund_holdless_seat(payment, event_id, object)
-
-  # A series' one payment confirms every session of it.
-  defp complete_payment(%BookingPaymentSchema{series_id: series_id} = payment, event_id, object)
-       when is_binary(series_id),
-       do: SeriesCheckoutCompleted.run(payment, event_id, object)
-
-  # A held group seat's payment books the seat (or refunds it).
-  defp complete_payment(%BookingPaymentSchema{seat_hold_id: hold_id} = payment, event_id, object)
-       when is_binary(hold_id),
-       do: SeatCheckoutCompleted.run(payment, event_id, object)
-
-  defp complete_payment(payment, event_id, object), do: run(payment, event_id, object)
+  # A held seat's payment books the seat (or refunds it), and a series' one
+  # payment confirms every session of it.
+  defp complete_payment(payment, event_id, object) do
+    case BookingPaymentSchema.subject(payment) do
+      {:seat, nil} -> refund_holdless_seat(payment, event_id, object)
+      {:seat, _hold_id} -> SeatCheckoutCompleted.run(payment, event_id, object)
+      {:series, _series_id} -> SeriesCheckoutCompleted.run(payment, event_id, object)
+      {:meeting, _meeting_id} -> run(payment, event_id, object)
+    end
+  end
 
   defp refund_holdless_seat(payment, event_id, object) do
     case LockedPayment.run(payment, event_id, &refund_orphaned(&1, event_id, object)) do
