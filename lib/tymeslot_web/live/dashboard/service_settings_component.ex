@@ -1,6 +1,10 @@
 defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
   @moduledoc """
   LiveComponent for managing meeting settings in the dashboard.
+
+  It reads its own data, once when it first renders and again when told to
+  with `send_update/2` and `reload: true`. A change of any other prop the
+  dashboard hands every section (its saving flag among them) reads nothing.
   """
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
@@ -18,6 +22,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
   alias TymeslotWeb.Dashboard.MeetingSettings.EventsListComponent
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
   alias TymeslotWeb.Dashboard.ServiceSettings.ComponentView
+  alias TymeslotWeb.Helpers.PaymentsAccessMessage
   alias TymeslotWeb.Live.Shared.RateLimit
   require Logger
 
@@ -28,6 +33,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
   def mount(socket) do
     {:ok,
      socket
+     |> assign(:loaded, false)
      |> assign(:meeting_types, [])
      |> assign(:events, [])
      |> assign(:next_dates, %{})
@@ -64,33 +70,34 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
      )}
   end
 
-  def update(assigns, socket) do
-    socket = assign(socket, assigns)
+  def update(%{reload: true}, socket), do: {:ok, load(socket)}
 
-    # Always ensure we have the latest profile data
+  # The profile is this component's own once loaded: the dashboard's copy may
+  # be older.
+  def update(assigns, %{assigns: %{loaded: true}} = socket),
+    do: {:ok, assign(socket, Map.delete(assigns, :profile))}
+
+  def update(assigns, socket), do: {:ok, socket |> assign(assigns) |> load()}
+
+  defp load(socket) do
     socket = Helpers.maybe_reload_profile(socket)
-
-    # Load meeting settings data directly (own your data)
-    # Use socket.assigns to handle partial updates from send_update
     user_id = socket.assigns.current_user.id
     data = DashboardContext.get_meeting_settings_data(user_id)
 
-    socket =
-      socket
-      |> assign(:meeting_types, data.meeting_types)
-      |> assign(:events, EventsListComponent.rows(data.meeting_types))
-      |> assign(:next_dates, next_dates(data.meeting_types))
-      |> refresh_editing_type(data.meeting_types)
-      |> assign(:video_integrations, data.video_integrations)
-      |> assign(:venues, data.venues)
-      |> assign(:calendar_integrations, data.calendar_integrations)
-      |> assign(:payment_currency, price_currency(data.meeting_types, user_id))
-      |> assign(:payments_accepted, payments_accepted?(data.meeting_types, user_id))
-      |> assign(:booking_pages, BookingPages.list(socket.assigns.profile.id))
-      |> assign(:page_memberships, BookingPages.memberships(socket.assigns.profile.id))
-      |> assign(:pages_editable, BookingPages.editable?(user_id))
-
-    {:ok, socket}
+    socket
+    |> assign(:loaded, true)
+    |> assign(:meeting_types, data.meeting_types)
+    |> assign(:events, EventsListComponent.rows(data.meeting_types))
+    |> assign(:next_dates, next_dates(data.meeting_types))
+    |> refresh_editing_type(data.meeting_types)
+    |> assign(:video_integrations, data.video_integrations)
+    |> assign(:venues, data.venues)
+    |> assign(:calendar_integrations, data.calendar_integrations)
+    |> assign(:payment_currency, price_currency(data.meeting_types, user_id))
+    |> assign(:payments_accepted, payments_accepted?(data.meeting_types, user_id))
+    |> assign(:booking_pages, BookingPages.list(socket.assigns.profile.id))
+    |> assign(:page_memberships, BookingPages.memberships(socket.assigns.profile.id))
+    |> assign(:pages_editable, BookingPages.editable?(user_id))
   end
 
   # For each fixed-date type, the start of its next session open for
@@ -574,12 +581,14 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
     end
   end
 
+  # A plan refusal can come from any of the features a type uses, so it names
+  # none. Of those, only meeting payments can be switched off by the operator.
   defp duplicate_error_message(reason)
        when reason in [
               :insufficient_plan,
+              :pro_required,
               :group_bookings_not_allowed,
-              :recurring_bookings_not_allowed,
-              :feature_disabled
+              :recurring_bookings_not_allowed
             ],
        do:
          dgettext(
@@ -587,12 +596,13 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
            "This meeting type uses a feature your current plan does not include, so it cannot be duplicated."
          )
 
-  defp duplicate_error_message(_reason),
-    do:
+  defp duplicate_error_message(reason) do
+    PaymentsAccessMessage.for_reason(reason) ||
       dgettext(
         "dashboard_integrations",
         "Could not duplicate this meeting type. Check its settings, then try again."
       )
+  end
 
   defp close_form(socket) do
     assign(socket, editing_type: nil, show_edit_overlay: false, form_id: nil)

@@ -2,9 +2,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookingPreview do
   @moduledoc """
   What a booking's preview offers: Accept and Decline on a request, and
   Reschedule and Cancel on a booking still ahead (Reschedule only where the
-  host may change its time: a fixed date moves from its meeting type). Once the moment has passed a
-  quiet line takes their place ("This meeting has ended", "This request
-  expired without an answer"). A meeting under way offers none of those: it
+  host may change its time: a fixed date moves from its meeting type). Once
+  the moment has passed a quiet line takes their place ("This meeting has
+  ended", "This request expired without an answer"). A meeting under way offers none of those: it
   can no longer be cancelled or rescheduled, and its time row already says
   "Happening now".
 

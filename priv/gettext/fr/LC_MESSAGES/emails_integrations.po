@@ -502,13 +502,6 @@ msgstr "Votre intégration vidéo nécessite peut-être votre attention"
 msgid "Our connection probes to your %{integration} integration have been failing intermittently for 48+ hours. The integration may already be working again. If it isn't, syncing and new bookings could be affected, so it's worth a quick check."
 msgstr "Nos tests de connexion à votre intégration %{integration} échouent par intermittence depuis au moins 48 heures. Il est possible qu’elle fonctionne déjà de nouveau. Dans le cas contraire, la synchronisation et les nouvelles réservations pourraient en pâtir : une rapide vérification s’impose donc."
 
-#: lib/tymeslot/emails/templates/integration_paused.ex
-#, elixir-autogen, elixir-format
-msgid "Your %{integration} integration has been failing connection checks for %{count}+ day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgid_plural "Your %{integration} integration has been failing connection checks for %{count}+ days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgstr[0] "Votre intégration %{integration} échoue aux tests de connexion depuis au moins %{count} jour. Nous l’avons mise en pause pour qu’elle cesse de consommer des ressources et de générer des alertes inutiles. Rien n’a été supprimé : vos paramètres, vos choix de calendriers et votre historique sont intégralement conservés."
-msgstr[1] "Votre intégration %{integration} échoue aux tests de connexion depuis au moins %{count} jours. Nous l’avons mise en pause pour qu’elle cesse de consommer des ressources et de générer des alertes inutiles. Rien n’a été supprimé : vos paramètres, vos choix de calendriers et votre historique sont intégralement conservés."
-
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
 #, elixir-autogen, elixir-format
 msgid "This is the only email you will get about this for now. If the same problem is still there in %{count} day, you will hear about it again. Your video settings show the notice for as long as it lasts."
@@ -545,3 +538,10 @@ msgstr "Tymeslot ne peut plus utiliser votre intégration %{integration}, et ce,
 #, elixir-autogen, elixir-format
 msgid "Tymeslot can no longer use your %{integration} integration, and it will stay that way until you replace it. The reason is shown above. Until then your booking page may not offer times or take bookings, because Tymeslot will not offer a time it cannot check against this calendar or book one into it. Your existing bookings are not affected."
 msgstr "Tymeslot ne peut plus utiliser votre intégration %{integration}, et ce, tant que vous ne l’aurez pas remplacée. La raison est indiquée ci-dessus. D’ici là, votre page de réservation pourrait ne proposer aucun créneau ni recevoir de réservations, car Tymeslot ne propose aucun horaire qu’il ne peut ni vérifier dans ce calendrier ni y inscrire. Vos réservations existantes ne sont pas concernées."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration has been failing connection checks for at least %{count} day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgid_plural "Your %{integration} integration has been failing connection checks for at least %{count} days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgstr[0] "Votre intégration %{integration} échoue aux tests de connexion depuis au moins %{count} jour. Nous l’avons mise en pause pour qu’elle cesse de consommer des ressources et de générer des alertes inutiles. Rien n’a été supprimé : vos paramètres, vos choix de calendriers et votre historique sont intégralement conservés."
+msgstr[1] "Votre intégration %{integration} échoue aux tests de connexion depuis au moins %{count} jours. Nous l’avons mise en pause pour qu’elle cesse de consommer des ressources et de générer des alertes inutiles. Rien n’a été supprimé : vos paramètres, vos choix de calendriers et votre historique sont intégralement conservés."

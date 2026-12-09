@@ -498,7 +498,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   #
   # Clearing the room id after a delete is what makes "still holding a room id"
   # mean "cleanup has not happened yet", which both
-  # `Tymeslot.Workers.OrphanedVideoRoomScanWorker` (cancelled meetings) and
+  # `Tymeslot.Workers.OrphanedVideoRoomScanWorker` (released meetings) and
   # `Tymeslot.Workers.ExpiredVideoRoomCleanupWorker` (meetings that ended a while
   # ago) rely on to converge instead of re-deleting the same rooms nightly.
   defp handle_result(:ok, action, target, _executions) when action in @removals,

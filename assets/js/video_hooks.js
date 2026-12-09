@@ -199,6 +199,63 @@ const stopVideoPlayback = (video) => {
   try { video.preload = 'none'; } catch (e) {}
 };
 
+// How long a video has to settle before `NETWORK_NO_SOURCE` is believed.
+export const VIDEO_SETTLE_MS = 500;
+
+// Calls `onFailure` once if any of the videos cannot play. Returns a cleanup
+// function.
+//
+// A video that fails on its own `src`, or while decoding, fires `error` itself
+// and carries the reason in `video.error`. One that runs out of `<source>`
+// elements does neither: each source fires an `error` of its own, which does
+// not bubble (hence the capturing listener), and the video is left in
+// `NETWORK_NO_SOURCE`. A single source's error therefore proves nothing, as
+// the next one may play.
+//
+// A video also passes through `NETWORK_NO_SOURCE` as it starts to load, and
+// browsers differ on whether the last source's error comes before or after it,
+// so that state is read only after a moment. Reading it once at the start as
+// well catches a video that failed before the hook mounted.
+const watchVideoFailure = (videos, onFailure) => {
+  const timers = new Map();
+
+  const cleanup = () => {
+    timers.forEach((timer) => clearTimeout(timer));
+    timers.clear();
+    videos.forEach((video) => video.removeEventListener('error', onError, true));
+  };
+
+  const fail = () => {
+    cleanup();
+    onFailure();
+  };
+
+  const checkOnceSettled = (video) => {
+    clearTimeout(timers.get(video));
+    timers.set(video, setTimeout(() => {
+      if (video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) fail();
+    }, VIDEO_SETTLE_MS));
+  };
+
+  const onError = (event) => {
+    const video = event.currentTarget;
+    if (event.target === video) fail();
+    else checkOnceSettled(video);
+  };
+
+  if (videos.some((video) => video.error)) {
+    fail();
+    return cleanup;
+  }
+
+  videos.forEach((video) => {
+    video.addEventListener('error', onError, true);
+    checkOnceSettled(video);
+  });
+
+  return cleanup;
+};
+
 // On a small screen, plays each video's `-mobile` source. The `media`
 // attributes on the `<source>` elements normally pick it already, and
 // assigning `src` regardless restarts the element's load: the video already
@@ -238,6 +295,14 @@ export const QuillVideo = {
       return;
     }
 
+    // Falls back to the gradient/image background
+    const applyFallback = () => {
+      stopVideoPlayback(video);
+      video.style.display = 'none';
+      container.classList.add('fallback');
+      hideBackgroundMotionToggle();
+    };
+
     this._quillMotionCleanup = observeBackgroundMotion([video]);
 
     // Handle video loading
@@ -245,17 +310,7 @@ export const QuillVideo = {
       video.style.opacity = '1';
     });
 
-    // Handle video errors by falling back to gradient/image background
-    video.addEventListener('error', function() {
-      video.style.display = 'none';
-    });
-
-    const applyFallback = () => {
-      stopVideoPlayback(video);
-      video.style.display = 'none';
-      container.classList.add('fallback');
-      hideBackgroundMotionToggle();
-    };
+    this._quillFailureCleanup = watchVideoFailure([video], applyFallback);
 
     // Connection-aware loading
     const connection = getConnectionInfo();
@@ -279,10 +334,12 @@ export const QuillVideo = {
   destroyed() {
     try { this._quillConnectionCleanup && this._quillConnectionCleanup(); } catch (e) {}
     try { this._quillMotionCleanup && this._quillMotionCleanup(); } catch (e) {}
+    try { this._quillFailureCleanup && this._quillFailureCleanup(); } catch (e) {}
     try { this._quillVideo && this._quillVideo.pause && this._quillVideo.pause(); } catch (e) {}
     this._quillVideo = null;
     this._quillConnectionCleanup = null;
     this._quillMotionCleanup = null;
+    this._quillFailureCleanup = null;
   }
 };
 
@@ -334,9 +391,7 @@ export const AuthVideo = {
       singleVideo.addEventListener('loadedmetadata', function() {
         singleVideo.style.opacity = '1';
       });
-      singleVideo.addEventListener('error', function() {
-        applyFallback();
-      });
+      this._authFailureCleanup = watchVideoFailure([singleVideo], applyFallback);
       return;
     }
 
@@ -397,11 +452,7 @@ export const AuthVideo = {
     }
 
     // Error handling — if either video fails, fall back completely
-    [video1, video2].forEach((video) => {
-      video.addEventListener('error', function() {
-        applyFallback();
-      });
-    });
+    this._authFailureCleanup = watchVideoFailure([video1, video2], applyFallback);
 
     // Crossfade functionality
     const startCrossfade = () => {
@@ -489,7 +540,9 @@ export const AuthVideo = {
     });
     try { this._authConnectionCleanup && this._authConnectionCleanup(); } catch (e) {}
     try { this._authMotionCleanup && this._authMotionCleanup(); } catch (e) {}
+    try { this._authFailureCleanup && this._authFailureCleanup(); } catch (e) {}
     this._authMotionCleanup = null;
+    this._authFailureCleanup = null;
     this._observer = null;
     this._authMonitor = null;
     this._authConnectionCleanup = null;
@@ -551,11 +604,7 @@ export const RhythmVideo = {
     this._rhythmMonitor = { video: null, timeupdate: null, ended: null };
 
     // Error handling — if either video fails, fall back completely
-    [video1, video2].forEach(video => {
-      video.addEventListener('error', function() {
-        applyFallback();
-      });
-    });
+    this._rhythmFailureCleanup = watchVideoFailure([video1, video2], applyFallback);
 
     // Crossfade function
     const startCrossfade = () => {
@@ -678,7 +727,9 @@ export const RhythmVideo = {
     }
     try { this._rhythmConnectionCleanup && this._rhythmConnectionCleanup(); } catch (e) {}
     try { this._rhythmMotionCleanup && this._rhythmMotionCleanup(); } catch (e) {}
+    try { this._rhythmFailureCleanup && this._rhythmFailureCleanup(); } catch (e) {}
     this._rhythmMotionCleanup = null;
+    this._rhythmFailureCleanup = null;
     this._rhythmObserver = null;
     this._rhythmMonitor = null;
     this._rhythmConnectionCleanup = null;

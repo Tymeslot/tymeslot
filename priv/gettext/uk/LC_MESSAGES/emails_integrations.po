@@ -508,14 +508,6 @@ msgstr "Інтеграція відеозв'язку, можливо, потре
 msgid "Our connection probes to your %{integration} integration have been failing intermittently for 48+ hours. The integration may already be working again. If it isn't, syncing and new bookings could be affected, so it's worth a quick check."
 msgstr "Перевірки підключення до вашої інтеграції %{integration} уже понад 48 годин час від часу завершуються помилкою. Можливо, інтеграція вже знову працює. Якщо ж ні, це може позначитися на синхронізації та нових бронюваннях, тож варто швидко все перевірити."
 
-#: lib/tymeslot/emails/templates/integration_paused.ex
-#, elixir-autogen, elixir-format
-msgid "Your %{integration} integration has been failing connection checks for %{count}+ day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgid_plural "Your %{integration} integration has been failing connection checks for %{count}+ days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgstr[0] "Ваша інтеграція %{integration} не проходить перевірки підключення щонайменше %{count} день. Ми призупинили її, щоб вона не витрачала ресурси й не створювала зайвих сповіщень. Нічого не видалено: ваші налаштування, вибрані календарі та історію збережено."
-msgstr[1] "Ваша інтеграція %{integration} не проходить перевірки підключення щонайменше %{count} дні. Ми призупинили її, щоб вона не витрачала ресурси й не створювала зайвих сповіщень. Нічого не видалено: ваші налаштування, вибрані календарі та історію збережено."
-msgstr[2] "Ваша інтеграція %{integration} не проходить перевірки підключення щонайменше %{count} днів. Ми призупинили її, щоб вона не витрачала ресурси й не створювала зайвих сповіщень. Нічого не видалено: ваші налаштування, вибрані календарі та історію збережено."
-
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
 #, elixir-autogen, elixir-format
 msgid "This is the only email you will get about this for now. If the same problem is still there in %{count} day, you will hear about it again. Your video settings show the notice for as long as it lasts."
@@ -553,3 +545,11 @@ msgstr "Tymeslot більше не може використовувати ва�
 #, elixir-autogen, elixir-format
 msgid "Tymeslot can no longer use your %{integration} integration, and it will stay that way until you replace it. The reason is shown above. Until then your booking page may not offer times or take bookings, because Tymeslot will not offer a time it cannot check against this calendar or book one into it. Your existing bookings are not affected."
 msgstr "Tymeslot більше не може використовувати вашу інтеграцію %{integration} і не зможе, доки ви її не заміните. Причину вказано вище. До того часу ваша сторінка бронювання може не пропонувати слотів і не приймати бронювань, бо Tymeslot не пропонує час, який не може звірити з цим календарем або внести до нього. Наявних бронювань це не стосується."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration has been failing connection checks for at least %{count} day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgid_plural "Your %{integration} integration has been failing connection checks for at least %{count} days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgstr[0] "Ваша інтеграція %{integration} не проходить перевірки підключення щонайменше %{count} день. Ми призупинили її, щоб вона не витрачала ресурси й не створювала зайвих сповіщень. Нічого не видалено: ваші налаштування, вибрані календарі та історію збережено."
+msgstr[1] "Ваша інтеграція %{integration} не проходить перевірки підключення щонайменше %{count} дні. Ми призупинили її, щоб вона не витрачала ресурси й не створювала зайвих сповіщень. Нічого не видалено: ваші налаштування, вибрані календарі та історію збережено."
+msgstr[2] "Ваша інтеграція %{integration} не проходить перевірки підключення щонайменше %{count} днів. Ми призупинили її, щоб вона не витрачала ресурси й не створювала зайвих сповіщень. Нічого не видалено: ваші налаштування, вибрані календарі та історію збережено."

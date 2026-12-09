@@ -204,19 +204,8 @@ defmodule Tymeslot.Integrations.Calendar.EventText do
   end
 
   defp build_custom_answers_section(meeting_details) do
-    snap = Map.get(meeting_details, :custom_fields_snapshot)
-    ans = Map.get(meeting_details, :custom_field_answers, %{})
-
-    case snap do
-      list when is_list(list) and list != [] ->
-        Enum.map_join(list, "\n", fn d ->
-          label = d["label"]
-          value = AnswerRenderer.render(d, Map.get(ans || %{}, d["id"]))
-          "#{label}: #{value}"
-        end)
-
-      _other ->
-        nil
-    end
+    meeting_details
+    |> AnswerRenderer.labelled_answers()
+    |> Enum.map_join("\n", fn {label, answer} -> "#{label}: #{answer}" end)
   end
 end

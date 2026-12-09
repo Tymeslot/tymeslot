@@ -200,6 +200,25 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandlerPermanentAuthTest do
       refute updated.sync_error =~ "decrypted"
     end
 
+    test "asks for a new API key when the server refused the one saved" do
+      user = insert(:user)
+
+      integration =
+        insert(:video_integration,
+          user: user,
+          provider: "mirotalk",
+          is_active: true,
+          needs_reauth: false
+        )
+
+      assert check(:video, integration, {:error, {:invalid_api_key, "Invalid API key"}}) == :ok
+
+      {:ok, updated} = VideoIntegrationQueries.get(integration.id)
+      assert updated.needs_reauth
+      assert updated.sync_error == ReauthHandling.reauth_error_message(:refused_api_key)
+      assert updated.sync_error =~ "enter a new API key"
+    end
+
     test "ignores transient errors" do
       user = insert(:user)
       integration = insert(:video_integration, user: user, is_active: true, needs_reauth: false)

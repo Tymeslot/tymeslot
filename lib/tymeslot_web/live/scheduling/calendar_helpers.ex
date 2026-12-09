@@ -279,19 +279,4 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
     )
     |> AvailabilityHelpers.fetch_month_availability_async()
   end
-
-  @doc """
-  Parses slot time string to DateTime for display.
-  """
-  @spec parse_slot_time(String.t()) :: DateTime.t()
-  def parse_slot_time(slot_string) do
-    case DateTimeUtils.parse_time_string(slot_string) do
-      {:ok, time} ->
-        {:ok, dt} = DateTime.new(Date.utc_today(), time)
-        dt
-
-      {:error, _reason} ->
-        DateTime.utc_now()
-    end
-  end
 end

@@ -203,3 +203,8 @@ msgstr "Tu página principal está incluida en todos los planes. Las páginas de
 #, elixir-autogen, elixir-format
 msgid "For you only: it labels the page in your dashboard."
 msgstr "Solo para ti: identifica la página en tu panel."
+
+#: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Invitation-only types are shared from their invitations."
+msgstr "Los tipos de reunión solo con invitación se comparten desde sus invitaciones."

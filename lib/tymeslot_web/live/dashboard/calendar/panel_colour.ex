@@ -11,8 +11,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelColour do
   clears the provider's colour too, replacing a write-back of the old colour
   still waiting. Either way the change is the event's colour alone: no
   series question, no undo entry. It passes the same guard as any other
-  change, once (`Transfer.not_moving/2`, `EditGuard.check/3`), then repaints the grid from the
-  overrides read again (`SurfaceData.reload_overrides/1`, no events query).
+  change, once (`Transfer.not_moving/2`, `EditGuard.check/3`), then repaints
+  the grid from the overrides read again (`SurfaceData.reload_overrides/1`,
+  no events query).
   """
 
   use TymeslotWeb, :html

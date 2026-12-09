@@ -51,8 +51,7 @@ defmodule Tymeslot.Timezones.Formatting do
   def utc_offset(timezone_id, at \\ Clock.utc_now()) do
     case DateTime.shift_zone(at, timezone_id) do
       {:ok, shifted} ->
-        offset_seconds = shifted.utc_offset + shifted.std_offset
-        format_utc_offset(offset_seconds)
+        offset_label(shifted.utc_offset + shifted.std_offset)
 
       _error ->
         "UTC"
@@ -67,10 +66,11 @@ defmodule Tymeslot.Timezones.Formatting do
       "UTC"
   end
 
-  @spec format_utc_offset(integer()) :: String.t()
-  defp format_utc_offset(0), do: "UTC±0"
+  @doc "A UTC offset in seconds, as `utc_offset/2` writes one."
+  @spec offset_label(integer()) :: String.t()
+  def offset_label(0), do: "UTC±0"
 
-  defp format_utc_offset(seconds) when seconds > 0 do
+  def offset_label(seconds) when seconds > 0 do
     hours = div(seconds, 3600)
     minutes = div(rem(seconds, 3600), 60)
 
@@ -81,7 +81,7 @@ defmodule Tymeslot.Timezones.Formatting do
     end
   end
 
-  defp format_utc_offset(seconds) when seconds < 0 do
+  def offset_label(seconds) when seconds < 0 do
     hours = div(-seconds, 3600)
     minutes = div(rem(-seconds, 3600), 60)
 

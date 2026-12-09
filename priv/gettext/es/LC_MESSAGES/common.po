@@ -166,3 +166,8 @@ msgstr "Agrega una fecha"
 #, elixir-autogen, elixir-format
 msgid "Add a time"
 msgstr "Agrega una hora"
+
+#: lib/tymeslot_web/components/core_components/flash.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't copy. Your browser blocked the clipboard."
+msgstr "No se pudo copiar. Tu navegador bloqueó el portapapeles."

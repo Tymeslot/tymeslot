@@ -248,6 +248,46 @@ defmodule TymeslotWeb.Themes.Shared.JourneyTest do
                    end
     end
 
+    test "refuses the attendee asked before the series" do
+      assert_raise CompileError,
+                   ~r/moment :you collects :attendee, which needs :series collected before it/,
+                   fn ->
+                     build!(
+                       journey([
+                         {:offer, collects: [:meeting_type], component: OverviewStep},
+                         {:when, collects: [:slot], component: ScheduleStep},
+                         {:you, collects: [:answers, :attendee], component: BookingStep},
+                         {:more, collects: [:series], component: ScheduleStep}
+                       ])
+                     )
+                   end
+    end
+
+    test "refuses the slot asked before the length" do
+      assert_raise CompileError,
+                   ~r/moment :when collects :slot, which needs :length collected before it/,
+                   fn ->
+                     build!(
+                       journey([
+                         {:offer, collects: [:meeting_type], component: OverviewStep},
+                         {:when, collects: [:slot, :length], component: ScheduleStep},
+                         {:you, collects: [:answers, :attendee], component: BookingStep}
+                       ])
+                     )
+                   end
+    end
+
+    test "builds a journey asking every fact, each after those it may need" do
+      assert %Journey{} =
+               build!(
+                 journey([
+                   {:offer, collects: [:meeting_type, :length], component: OverviewStep},
+                   {:when, collects: [:slot, :series], component: ScheduleStep},
+                   {:you, collects: [:answers, :attendee], component: BookingStep}
+                 ])
+               )
+    end
+
     test "refuses a fact collected twice" do
       assert_raise CompileError, ~r/fact :slot is collected twice/, fn ->
         build!(

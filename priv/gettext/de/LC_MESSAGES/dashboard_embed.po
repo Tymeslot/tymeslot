@@ -203,11 +203,6 @@ msgstr "Vorschau: %{type}-Modus"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
 #, elixir-autogen, elixir-format
-msgid "Pro"
-msgstr "Pro"
-
-#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
-#, elixir-autogen, elixir-format
 msgid "Recommended"
 msgstr "Empfohlen"
 

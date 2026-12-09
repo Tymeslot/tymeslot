@@ -103,6 +103,44 @@ defmodule TymeslotWeb.Dashboard.BookingPagesSwitcherTest do
     refute has_element?(view, "[data-testid='delete-page-unlisted-types'] li", "Intro")
   end
 
+  test "an invitation-only type is on no page's list, nor in its delete warning", ctx do
+    page = insert(:booking_page, profile: ctx.profile, name: "Audits", slug: "audits")
+
+    invited =
+      insert(:meeting_type, user: ctx.user, name: "Board review", invitation_only: true)
+
+    hidden =
+      insert(:meeting_type,
+        user: ctx.user,
+        name: "Private review",
+        invitation_only: true,
+        is_private: true
+      )
+
+    open = insert(:meeting_type, user: ctx.user, name: "Intro", is_private: false)
+
+    for type <- [invited, hidden, open],
+        do: :ok = BookingPages.set_meeting_type(page, type.id, true)
+
+    for {path, id} <- [
+          {~p"/dashboard/pages", "page-settings"},
+          {~p"/dashboard/pages?#{[page: page.id]}", "page-settings-#{page.id}"}
+        ] do
+      {:ok, view, _html} = live(ctx.conn, path)
+
+      assert has_element?(view, "##{id}-type-#{open.id}")
+      refute has_element?(view, "##{id}-type-#{invited.id}")
+      refute has_element?(view, "##{id}-type-#{hidden.id}")
+      assert has_element?(view, "##{id} [data-testid='page-invitation-only-note']")
+    end
+
+    {:ok, view, _html} = live(ctx.conn, ~p"/dashboard/pages?#{[page: page.id]}")
+    view |> element("[phx-click='show_delete']") |> render_click()
+
+    assert has_element?(view, "#page-settings-#{page.id}-delete")
+    refute has_element?(view, "[data-testid='delete-page-unlisted-types']")
+  end
+
   test "the theme flash names the page", ctx do
     page = insert(:booking_page, profile: ctx.profile, name: "Audits", slug: "audits")
     {:ok, view, _html} = live(ctx.conn, ~p"/dashboard/pages?#{[page: page.id]}")

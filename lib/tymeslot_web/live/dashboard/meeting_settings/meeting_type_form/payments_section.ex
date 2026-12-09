@@ -30,6 +30,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PaymentsSection 
   attr :charges_enabled, :boolean, required: true
   attr :group_bookings_enabled, :boolean, required: true
   attr :requires_email_verification, :boolean, default: false
+
+  attr :series_conflict, :string,
+    default: nil,
+    doc: "`SeriesHandlers.setting_conflict/2`: why the series rules out turning this on"
+
   attr :payment_required, :boolean, required: true
   attr :payment_price, :string, required: true
   attr :currency, :string, required: true
@@ -42,6 +47,15 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PaymentsSection 
 
   @spec payments_section(map()) :: Phoenix.LiveView.Rendered.t()
   def payments_section(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :toggle_disabled,
+        not assigns.charges_enabled or
+          (not assigns.payment_required and
+             (assigns.requires_email_verification or assigns.series_conflict != nil))
+      )
+
     ~H"""
     <section class="space-y-4">
       <.subsection_header
@@ -53,17 +67,19 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PaymentsSection 
         id="payment-required-toggle"
         label={dgettext("dashboard_meeting_form", "Require payment for this meeting type")}
         checked={@payment_required}
-        disabled={not @charges_enabled or (@requires_email_verification and not @payment_required)}
+        disabled={@toggle_disabled}
         on_change="toggle_payment_required"
         target={@myself}
       >
         <:disabled_reason>
           <%= cond do %>
-            <% @charges_enabled -> %>
+            <% @charges_enabled and @requires_email_verification -> %>
               {dgettext(
                 "dashboard_meeting_form",
                 "Turn off email confirmation to require payment."
               )}
+            <% @charges_enabled -> %>
+              {@series_conflict}
             <% @currency_support == :legacy -> %>
               {raw(
                 dgettext(

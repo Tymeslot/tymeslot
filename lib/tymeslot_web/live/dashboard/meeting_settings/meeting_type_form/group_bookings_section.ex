@@ -11,8 +11,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupBookingsSec
   `last_spots_threshold_input` to `change_last_spots_threshold`). The rule
   they feed is `Tymeslot.Meetings.Seats.display/3`.
 
-  A group type cannot require approval, and its location has to be
-  fixed in advance (`Tymeslot.MeetingTypes.GroupLocationRule`). While any of
+  A group type cannot require approval or be a paid series, and its location
+  has to be fixed in advance (`Tymeslot.MeetingTypes.GroupLocationRule`). While any of
   those stands in the way (`GroupRules.enable_blocker/1`, the `blocker`
   attr), the toggle renders disabled with a hint saying what to change; the
   parent guards the event server-side and the changeset enforces the rules.
@@ -256,6 +256,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupBookingsSec
         "dashboard_meeting_form",
         "This type still has offered times. Turn on fixed dates and remove them to enable group bookings."
       )
+
+  defp blocker_message({:series, message}), do: message
 
   defp blocker_message({:location, reason}), do: GroupRules.location_message(reason)
 

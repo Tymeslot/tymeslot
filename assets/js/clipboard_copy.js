@@ -8,20 +8,16 @@
 //   data-clipboard-copied="…"    optional: the label shown on the element for a
 //                                moment after a successful copy
 //   data-clipboard-success="…"   optional: the toast on success
-//   data-clipboard-failure="…"   optional: the toast when the copy fails or
-//                                the clipboard is unavailable (an insecure
-//                                context has no navigator.clipboard)
+//   data-clipboard-failure="…"   optional: the toast when the text could not be
+//                                copied
 //
-// Feedback goes through the `tymeslot:clip-copy` toast that every other copy
-// action uses (listener in bundles/core.js).
+// Feedback goes through the toast that every other copy action uses
+// (copy_toast.js), which also words an outcome the element gives no text for.
+
+import { copyText } from "./copy_text"
+import { announceCopied, announceCopyFailed } from "./copy_toast"
 
 const LABEL_MS = 2000
-const SUCCESS = "Copied to clipboard!"
-const FAILURE = "Could not copy to clipboard"
-
-function announce(message, kind) {
-  window.dispatchEvent(new CustomEvent("tymeslot:clip-copy", { detail: { message, kind } }))
-}
 
 function showCopied(trigger) {
   const copied = trigger.getAttribute("data-clipboard-copied")
@@ -48,20 +44,13 @@ export function installClipboardCopy() {
     const text = trigger.getAttribute("data-clipboard-text");
     if (!text) return;
 
-    const failure = () =>
-      announce(trigger.getAttribute("data-clipboard-failure") || FAILURE, "error")
-
-    if (!navigator.clipboard) {
-      failure()
-      return
-    }
-
-    navigator.clipboard.writeText(text).then(
-      () => {
+    copyText(text, trigger).then((copied) => {
+      if (copied) {
         showCopied(trigger)
-        announce(trigger.getAttribute("data-clipboard-success") || SUCCESS, "info")
-      },
-      failure
-    )
+        announceCopied(trigger.getAttribute("data-clipboard-success"))
+      } else {
+        announceCopyFailed(trigger.getAttribute("data-clipboard-failure"))
+      }
+    })
   });
 }

@@ -166,7 +166,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
         "user_id" => user_id,
         "integration_id" => integration_id,
         "integration_type" => integration_type,
-        "cutoff_days" => cutoff_days
+        "cutoff_days" => days_unhealthy
       }) do
     with_user_and_integration(
       {user_id, integration_type, integration_id},
@@ -177,7 +177,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
                  user,
                  integration,
                  kind,
-                 cutoff_days
+                 days_unhealthy
                ) do
             {:ok, _result} ->
               Logger.info("Integration paused notification sent",

@@ -29,11 +29,10 @@ defmodule TymeslotWeb.Themes.Shared.SeriesPicker do
   import Phoenix.LiveView, only: [cancel_async: 2, start_async: 3]
 
   alias Phoenix.LiveView.Socket
-  alias Tymeslot.Availability.Offer
+  alias Tymeslot.Availability.{Offer, SlotKey}
   alias Tymeslot.BookingSeries.Check
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
-  alias Tymeslot.Utils.DateTimeUtils
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.Live.Scheduling.WeekSlots
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
@@ -309,11 +308,9 @@ defmodule TymeslotWeb.Themes.Shared.SeriesPicker do
   end
 
   defp slot_start(date, label, timezone) do
-    with {:ok, clock} <- DateTimeUtils.parse_time_string(label),
-         {:ok, start} <- DateTimeUtils.resolve_local(date, clock, timezone) do
-      start
-    else
-      _unreadable -> nil
+    case SlotKey.resolve(date, label, timezone) do
+      {:ok, start} -> start
+      {:error, _unreadable} -> nil
     end
   end
 

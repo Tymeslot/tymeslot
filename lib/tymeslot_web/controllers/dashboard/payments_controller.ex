@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsController do
   alias Tymeslot.MeetingPayments
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
+  alias TymeslotWeb.Helpers.PaymentsAccessMessage
 
   @spec connect(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def connect(conn, _params) do
@@ -83,12 +84,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsController do
     |> redirect(to: ~p"/dashboard/payments")
   end
 
-  defp error_message(:feature_disabled),
-    do: dgettext("dashboard_payments", "Meeting payments are not enabled for this account.")
-
-  defp error_message(plan_error) when plan_error in [:pro_required, :insufficient_plan],
-    do: dgettext("dashboard_payments", "Meeting payments require an upgraded plan.")
-
   defp error_message(:oauth_not_configured),
     do:
       dgettext(
@@ -128,7 +123,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsController do
         "That Stripe account uses a currency Tymeslot doesn't support for payments yet."
       )
 
-  defp error_message(_reason), do: nil
+  defp error_message(reason), do: PaymentsAccessMessage.for_reason(reason)
 
   # The start path's catch-all.
   defp connect_error_message(reason) do

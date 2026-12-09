@@ -347,16 +347,49 @@
       .join('&');
   }
 
-  function prefillFromAttributes(container) {
+  /**
+   * The options an inline container carries as `data-*` attributes.
+   * `data-min-height` is a legacy alias for `data-initial-height`. It is also
+   * kept as `minHeight`, since for non-column embeds it doubles as a persistent
+   * height floor (see createBookingIframe).
+   */
+  function optionsFromAttributes(container) {
+    const attr = name => container.getAttribute('data-' + name);
+
     return {
-      name: container.getAttribute('data-prefill-name'),
-      email: container.getAttribute('data-prefill-email')
+      theme: attr('theme'),
+      primaryColor: attr('primary-color'),
+      locale: attr('locale'),
+      layout: attr('layout'),
+      initialHeight: attr('initial-height') || attr('min-height'),
+      minHeight: attr('min-height'),
+      maxWidth: attr('max-width'),
+      meetingType: attr('meeting-type'),
+      prefill: {
+        name: attr('prefill-name'),
+        email: attr('prefill-email')
+      }
     };
   }
 
   /**
-   * Create an iframe for embedding
+   * Fills a container with its booking frame. An option the caller sets wins
+   * over the container's attribute; an empty one leaves the attribute in
+   * force. The caller's object is never written to, as a host page may share
+   * one between several embeds.
    */
+  function embedInline(container, username, explicit = {}) {
+    const options = optionsFromAttributes(container);
+    Object.keys(explicit).forEach(key => {
+      if (explicit[key]) options[key] = explicit[key];
+    });
+
+    const wrapper = createBookingIframe(username, options);
+    container.innerHTML = '';
+    container.appendChild(wrapper);
+    ensureScrollable(container, wrapper);
+  }
+
   /**
    * The path the frame opens: the username or `<username>/<page>`, then the
    * meeting type's slug as one more segment. The booking page sends a type
@@ -377,6 +410,9 @@
     return segments.map(encodeURIComponent).join('/');
   }
 
+  /**
+   * Create an iframe for embedding
+   */
   function createBookingIframe(username, options = {}) {
     const iframe = document.createElement('iframe');
     const base = BASE_URL.replace(/\/$/, '');
@@ -780,28 +816,8 @@
                       container.getAttribute('data-tymeslot-inline');
       
       if (!validateUsername('initInlineEmbeds', username)) return;
-      
-      const options = {
-        theme: container.getAttribute('data-theme'),
-        primaryColor: container.getAttribute('data-primary-color'),
-        locale: container.getAttribute('data-locale'),
-        layout: container.getAttribute('data-layout'),
-        initialHeight:
-          container.getAttribute('data-initial-height') ||
-          container.getAttribute('data-min-height'),
-        // Preserve the raw data-min-height separately — for legacy (non-column)
-        // embeds it doubles as a persistent height floor, not just the initial
-        // placeholder.
-        minHeight: container.getAttribute('data-min-height'),
-        maxWidth: container.getAttribute('data-max-width'),
-        meetingType: container.getAttribute('data-meeting-type'),
-        prefill: prefillFromAttributes(container)
-      };
-      
-      const wrapper = createBookingIframe(username, options);
-      container.innerHTML = '';
-      container.appendChild(wrapper);
-      ensureScrollable(container, wrapper);
+
+      embedInline(container, username);
     });
   }
 
@@ -1051,34 +1067,7 @@
         return;
       }
 
-      // Inherit initial-height and max-width from container data attributes
-      // if not already passed in options. `data-min-height` is still accepted
-      // as a legacy alias for `data-initial-height`.
-      if (!options.initialHeight) {
-        const attr =
-          container.getAttribute('data-initial-height') ||
-          container.getAttribute('data-min-height');
-        if (attr) options.initialHeight = attr;
-      }
-      // Preserve the raw data-min-height separately — for legacy (non-column)
-      // embeds it doubles as a persistent height floor.
-      if (!options.minHeight && container.getAttribute('data-min-height')) {
-        options.minHeight = container.getAttribute('data-min-height');
-      }
-      if (!options.maxWidth && container.getAttribute('data-max-width')) {
-        options.maxWidth = container.getAttribute('data-max-width');
-      }
-      if (!options.meetingType && container.getAttribute('data-meeting-type')) {
-        options.meetingType = container.getAttribute('data-meeting-type');
-      }
-      if (!options.prefill) {
-        options.prefill = prefillFromAttributes(container);
-      }
-
-      const wrapper = createBookingIframe(username, options);
-      container.innerHTML = '';
-      container.appendChild(wrapper);
-      ensureScrollable(container, wrapper);
+      embedInline(container, username, options);
     }
   };
 

@@ -6,7 +6,7 @@ defmodule Tymeslot.Meetings.ProviderRelease do
 
   Both are deletion jobs, and each is best-effort: one that cannot be queued
   is logged or reported, and whatever the caller still owes (the refund, the
-  emails) goes ahead. A room left behind by a cancelled meeting is picked up
+  emails) goes ahead. A room left behind by a released meeting is picked up
   by `Tymeslot.Workers.OrphanedVideoRoomScanWorker`.
   """
 

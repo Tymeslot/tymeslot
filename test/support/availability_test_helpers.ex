@@ -12,6 +12,7 @@ defmodule Tymeslot.AvailabilityTestHelpers do
   alias Tymeslot.Availability.WeeklySchedule
   alias Tymeslot.MeetingTestHelpers
   alias Tymeslot.Profiles.ProfileSchema
+  alias Tymeslot.Utils.DateTimeUtils
 
   @default_day_attrs %{
     is_available: true,
@@ -184,5 +185,18 @@ defmodule Tymeslot.AvailabilityTestHelpers do
 
     {:ok, slots} = Offer.slots_for_date(request, Date.to_iso8601(date), duration)
     slots
+  end
+
+  @doc """
+  The clock time a slot label such as `"9:00 AM"` names, as
+  `TimeSlots.format_datetime_slot/1` writes them. Raises on a label that does
+  not parse.
+  """
+  @spec slot_time(String.t()) :: Time.t()
+  def slot_time(label) do
+    case DateTimeUtils.parse_time_string(label) do
+      {:ok, time} -> time
+      {:error, _reason} -> raise ArgumentError, "Invalid time slot: #{inspect(label)}"
+    end
   end
 end

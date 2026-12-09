@@ -1,7 +1,8 @@
 /**
  * The delegated copy button (docs code blocks): a click copies the text and
  * says so through the shared `tymeslot:clip-copy` toast, in the success and
- * the failure case alike, including a context with no clipboard at all.
+ * the failure case alike, including a context with no
+ * `navigator.clipboard`, where the text is copied with `execCommand`.
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -32,6 +33,7 @@ describe('clipboard copy button', () => {
     window.removeEventListener('tymeslot:clip-copy', listener);
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    delete document.execCommand;
   });
 
   test('a successful copy writes the text, toasts and swaps the label for a moment', async () => {
@@ -83,12 +85,29 @@ describe('clipboard copy button', () => {
     expect(el.textContent).toBe('Copy');
   });
 
-  test('no clipboard at all (an insecure context) toasts an error instead of doing nothing', () => {
+  test('without a clipboard (an insecure context) the text is copied all the same', async () => {
+    vi.stubGlobal('navigator', {});
+    let copied;
+    document.execCommand = () => {
+      copied = document.activeElement.value;
+      return true;
+    };
+
+    const el = button({ 'data-clipboard-success': 'Copied to clipboard' });
+    el.click();
+    await vi.waitFor(() => expect(toasts).toHaveLength(1));
+
+    expect(copied).toBe('npm install');
+    expect(toasts).toEqual([{ message: 'Copied to clipboard', kind: 'info' }]);
+    expect(document.activeElement).toBe(el);
+  });
+
+  test('with no way to copy at all it toasts an error instead of doing nothing', async () => {
     vi.stubGlobal('navigator', {});
 
     button().click();
+    await vi.waitFor(() => expect(toasts).toHaveLength(1));
 
-    expect(toasts).toHaveLength(1);
     expect(toasts[0].kind).toBe('error');
     expect(toasts[0].message).not.toBe('');
   });

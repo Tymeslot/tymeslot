@@ -488,7 +488,9 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     end
   end
 
-  defp reserved_slug?(slug),
+  @doc "Whether `slug` is an address no meeting type may have."
+  @spec reserved_slug?(String.t()) :: boolean()
+  def reserved_slug?(slug),
     do: Regex.match?(@reserved_slug_format, slug) or slug in @reserved_slugs
 
   # A location's label is stored with any localised default put back into

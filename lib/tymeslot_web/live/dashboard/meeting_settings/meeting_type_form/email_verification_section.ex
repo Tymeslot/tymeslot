@@ -19,7 +19,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.EmailVerificatio
 
   attr :requires_email_verification, :boolean, required: true
   attr :payment_required, :boolean, default: false
-  attr :series_enabled, :boolean, default: false
+
+  attr :series_conflict, :string,
+    default: nil,
+    doc: "`SeriesHandlers.setting_conflict/2`: why the series rules out turning this on"
+
   attr :errors, :list, default: []
   attr :myself, :any, required: true
 
@@ -29,7 +33,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.EmailVerificatio
       assign(
         assigns,
         :toggle_disabled,
-        (assigns.payment_required or assigns.series_enabled) and
+        (assigns.payment_required or assigns.series_conflict != nil) and
           not assigns.requires_email_verification
       )
 
@@ -64,10 +68,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.EmailVerificatio
               "Turn off payments to ask invitees to confirm their email. Paying already confirms who they are."
             )}
           <% else %>
-            {dgettext(
-              "dashboard_meeting_form",
-              "Turn off series booking to ask invitees to confirm their email. A series confirms all its sessions at once."
-            )}
+            {@series_conflict}
           <% end %>
         </:disabled_reason>
       </.setting_row>

@@ -126,6 +126,14 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
     )
   end
 
+  # Found on another calendar of the account; the delete asked for a sync.
+  def delete_failed_message(%{reason: :not_found}, _notify?) do
+    dgettext(
+      "dashboard_calendar_events",
+      "This event has moved to another calendar. Once your calendar refreshes, delete it there."
+    )
+  end
+
   def delete_failed_message(_failure, _notify?),
     do: dgettext("dashboard_calendar_events", "Failed to delete event")
 

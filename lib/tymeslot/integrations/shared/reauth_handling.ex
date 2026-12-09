@@ -42,6 +42,9 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   * `:expired_grant` — the OAuth grant has expired or the user revoked it.
   * `:rejected_credentials` — the provider rejected the credentials for some
     other permanent reason (`invalid_client`, `access_denied`, a bare 401).
+  * `:refused_api_key`: the provider's server refused the API key the
+    integration was saved with (`{:invalid_api_key, _}`), which a new key
+    fixes, not a reconnection.
   * `:rejected_subscription_url` — a published calendar feed rejected the
     stored subscription link (401/403), which means it was revoked or
     rotated rather than that any credentials expired.
@@ -50,6 +53,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
           :credentials_undecryptable
           | :expired_grant
           | :rejected_credentials
+          | :refused_api_key
           | :rejected_subscription_url
 
   @default_cause :credentials_undecryptable
@@ -91,6 +95,14 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
         dgettext_noop(
           "dashboard_integrations",
           "The provider rejected the stored credentials for this integration. Please reconnect the integration."
+        )
+    },
+    refused_api_key: %{
+      log: "Integration API key was refused by the provider, flagging for reauth",
+      message:
+        dgettext_noop(
+          "dashboard_integrations",
+          "The server refused the API key. Edit this integration and enter a new API key."
         )
     },
     rejected_subscription_url: %{
@@ -160,16 +172,18 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   Which `t:cause/0` a permanent credential failure describes.
 
   `invalid_grant` and `:token_expired` mean the grant itself is gone: expired,
-  or revoked by the user in their provider account. Anything else the provider
-  refused counts as rejected credentials. The two get different messages
-  because they send the owner to different places.
+  or revoked by the user in their provider account. `{:invalid_api_key, _}` is
+  a refused API key, which the owner replaces in the integration's settings.
+  Anything else the provider refused counts as rejected credentials. Each
+  gets its own message because each sends the owner somewhere different.
 
   A binary reason is matched on whole-word tokens, so the marker has to reach
   this function intact: a caller that replaces the provider's error text with
   its own wording loses the distinction.
   """
-  @spec rejection_cause(term()) :: :expired_grant | :rejected_credentials
+  @spec rejection_cause(term()) :: :expired_grant | :refused_api_key | :rejected_credentials
   def rejection_cause(:token_expired), do: :expired_grant
+  def rejection_cause({:invalid_api_key, _message}), do: :refused_api_key
 
   def rejection_cause(reason) when is_binary(reason) do
     if "invalid_grant" in BreakerOutcome.error_tokens(reason),

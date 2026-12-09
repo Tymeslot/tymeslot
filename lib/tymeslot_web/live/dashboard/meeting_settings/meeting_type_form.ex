@@ -286,12 +286,17 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
   def handle_event("toggle_payment_required", _params, socket) do
     # Guard: hosts who cannot accept charges must not flip the toggle even
     # if a stale/forged event arrives — the control renders disabled. The
-    # same applies while email confirmation is on (mutual exclusion).
-    if socket.assigns.payments_charges_enabled and
-         (socket.assigns.payment_required or not socket.assigns.requires_email_verification) do
+    # same applies while email confirmation is on (mutual exclusion), or a
+    # series that charging for the type would rule out.
+    %{payment_required: on?} = assigns = socket.assigns
+
+    if assigns.payments_charges_enabled and
+         (on? or
+            (not assigns.requires_email_verification and
+               SeriesHandlers.setting_conflict(assigns, :payment_required) == nil)) do
       {:noreply,
        socket
-       |> assign(:payment_required, !socket.assigns.payment_required)
+       |> assign(:payment_required, not on?)
        |> Validation.clear_error(:payment_required)
        |> Autosave.maybe_run()}
     else
@@ -320,9 +325,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
     # Guard: verification excludes payments and series. The control renders
     # disabled while either is on, so a stale or forged event must not turn
     # it on; turning it off is always allowed.
-    %{requires_email_verification: on?, series: series} = socket.assigns
+    %{requires_email_verification: on?} = assigns = socket.assigns
 
-    if not on? and (socket.assigns.payment_required or series.series_mode != nil) do
+    if not on? and
+         (assigns.payment_required or
+            SeriesHandlers.setting_conflict(assigns, :requires_email_verification) != nil) do
       {:noreply, socket}
     else
       {:noreply,

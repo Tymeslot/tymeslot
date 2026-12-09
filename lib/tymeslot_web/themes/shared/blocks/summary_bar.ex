@@ -18,7 +18,7 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.SummaryBar do
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Utils.DateTimeUtils
+  alias Tymeslot.Availability.SlotKey
   alias TymeslotWeb.Themes.Shared.BookingText
   alias TymeslotWeb.Themes.Shared.Journey.Progress
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
@@ -84,8 +84,7 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.SummaryBar do
   # the booking step's long form when the pair does not make a time there.
   defp slot_label(date, time, timezone) when is_binary(date) and is_binary(time) do
     with {:ok, day} <- Date.from_iso8601(date),
-         {:ok, clock} <- DateTimeUtils.parse_time_string(time),
-         {:ok, at} <- DateTime.new(day, clock, timezone) do
+         {:ok, at} <- SlotKey.resolve(day, time, timezone) do
       LocalizationHelpers.format_meeting_datetime_compact(at, timezone)
     else
       _no_single_time -> LocalizationHelpers.format_booking_datetime(date, time, timezone)

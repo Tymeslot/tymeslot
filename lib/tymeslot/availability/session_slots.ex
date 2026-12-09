@@ -4,7 +4,8 @@ defmodule Tymeslot.Availability.SessionSlots do
   the sessions its host planned (`Tymeslot.Meetings.PlannedSessions`) that
   are still open for registration and have a seat left, in the slot shape
   the booking page already renders for a group type,
-  `%{time: label, seats_left: n, capacity: c}`.
+  `%{time: key, seats_left: n, capacity: c}`. The key (`Availability.SlotKey`)
+  tells two sessions in the hour the booker's clocks repeat apart.
 
   The type's availability schedule plays no part, and neither do the host's
   calendar and bookings: a planned session is the host's own commitment, on
@@ -12,7 +13,7 @@ defmodule Tymeslot.Availability.SessionSlots do
   under the date it starts on in the booker's time zone.
   """
 
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.Availability.SlotKey
   alias Tymeslot.Clock
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.Meetings.Seats
@@ -21,17 +22,36 @@ defmodule Tymeslot.Availability.SessionSlots do
   @spec day_slots(map(), Date.t(), String.t(), DateTime.t()) :: [map()]
   def day_slots(meeting_type, %Date{} = date, user_timezone, now \\ Clock.utc_now()) do
     meeting_type
-    |> open_sessions(user_timezone, now)
-    |> Enum.filter(fn {local_start, _session, _seats_left} ->
-      DateTime.to_date(local_start) == date
-    end)
-    |> Enum.map(fn {local_start, session, seats_left} ->
-      %{
-        time: TimeSlots.format_datetime_slot(local_start),
-        seats_left: seats_left,
-        capacity: session.capacity
-      }
-    end)
+    |> range_slots(date, date, user_timezone, now)
+    |> Map.fetch!(Date.to_iso8601(date))
+  end
+
+  @doc """
+  `day_slots/4` for every day in `start_date..end_date`, keyed by ISO 8601
+  date, from one read of the sessions.
+  """
+  @spec range_slots(map(), Date.t(), Date.t(), String.t(), DateTime.t()) :: %{
+          String.t() => [map()]
+        }
+  def range_slots(meeting_type, start_date, end_date, user_timezone, now \\ Clock.utc_now()) do
+    by_date =
+      meeting_type
+      |> open_sessions(user_timezone, now)
+      |> Enum.group_by(
+        fn {local_start, _session, _seats_left} -> DateTime.to_date(local_start) end,
+        fn {local_start, session, seats_left} ->
+          %{
+            time: SlotKey.format(local_start),
+            seats_left: seats_left,
+            capacity: session.capacity
+          }
+        end
+      )
+
+    Map.new(
+      Date.range(start_date, end_date),
+      &{Date.to_iso8601(&1), Map.get(by_date, &1, [])}
+    )
   end
 
   @doc """

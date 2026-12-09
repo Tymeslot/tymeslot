@@ -500,3 +500,8 @@ msgstr "Vaše rezervační stránka už v tomto jazyce není dostupná. Vyberte 
 #, elixir-autogen, elixir-format
 msgid "This event already has notes in Exchange that Tymeslot doesn't show, so they were not replaced. Please change them in Outlook."
 msgstr "Tato událost už má v Exchange poznámky, které Tymeslot nezobrazuje, a proto nebyly nahrazeny. Změňte je prosím v Outlooku."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This event has moved to another calendar. Once your calendar refreshes, delete it there."
+msgstr "Tato událost se přesunula do jiného kalendáře. Jakmile se váš kalendář obnoví, smažte ji tam."
