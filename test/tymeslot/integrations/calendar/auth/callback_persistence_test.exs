@@ -194,9 +194,36 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
     defp selection(integration),
       do: Map.new(integration.calendar_list, &{&1.id, &1.selected})
 
+    # Every choice here differs from what a fresh discovery would give
+    # (the default calendar selected, every other one not, all blocking), so
+    # a callback that replaced the list rather than merging it fails.
     test "an upgrade that widens the scope lists the newly reachable calendars and keeps the host's choices" do
       user = insert(:user)
-      existing = listed_outlook(user, @old_scope)
+
+      existing =
+        insert(:calendar_integration,
+          user: user,
+          provider: "outlook",
+          provider_account_id: "oid-listed",
+          oauth_scope: @old_scope,
+          default_booking_calendar_id: "own-projects",
+          calendar_list: [
+            %{"id" => "own-default", "name" => "Calendar", "selected" => false},
+            %{
+              "id" => "own-projects",
+              "name" => "Projects",
+              "selected" => true,
+              "blocks_availability" => false
+            }
+          ]
+        )
+
+      meeting_type =
+        insert(:meeting_type,
+          user: user,
+          calendar_integration_id: existing.id,
+          target_calendar_id: "own-projects"
+        )
 
       expect(OutlookCalendarAPIMock, :list_calendars, fn _integration ->
         {:ok,
@@ -237,10 +264,21 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
       assert stored.oauth_scope == @wider_scope
 
       assert selection(stored) == %{
-               "own-default" => true,
-               "own-projects" => false,
+               "own-default" => false,
+               "own-projects" => true,
                "alex-shared" => false
              }
+
+      assert Map.new(stored.calendar_list, &{&1.id, &1.blocks_availability}) == %{
+               "own-default" => true,
+               "own-projects" => false,
+               "alex-shared" => true
+             }
+
+      assert stored.default_booking_calendar_id == "own-projects"
+
+      assert %{calendar_integration_id: ^id, target_calendar_id: "own-projects"} =
+               Repo.reload!(meeting_type)
 
       assert %{owner_name: "Alex Smith"} =
                Enum.find(stored.calendar_list, &(&1.id == "alex-shared"))

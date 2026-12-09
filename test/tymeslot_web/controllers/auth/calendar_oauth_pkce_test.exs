@@ -97,7 +97,23 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
         base_url: "https://graph.microsoft.com/v1.0",
         oauth_scope: "https://graph.microsoft.com/Calendars.ReadWrite offline_access",
         provider_account_id: "outlook-oid",
-        calendar_list: [%{"id" => "cal1", "name" => "Calendar", "selected" => true}]
+        default_booking_calendar_id: "projects",
+        calendar_list: [
+          %{"id" => "cal1", "name" => "Calendar", "selected" => false},
+          %{
+            "id" => "projects",
+            "name" => "Projects",
+            "selected" => true,
+            "blocks_availability" => false
+          }
+        ]
+      )
+
+    meeting_type =
+      insert(:meeting_type,
+        user: user,
+        calendar_integration_id: integration.id,
+        target_calendar_id: "projects"
       )
 
     assert Calendar.needs_scope_upgrade?(integration)
@@ -126,11 +142,13 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
     end)
 
     # The wider grant is read straight away: the calendars it makes reachable
-    # are listed, not selected.
+    # are listed, not selected, and the host's own choices, none of them what
+    # a fresh discovery gives, stand.
     expect(OutlookCalendarAPIMock, :list_calendars, fn _integration ->
       {:ok,
        [
          %{"id" => "cal1", "name" => "Calendar", "isDefaultCalendar" => true},
+         %{"id" => "projects", "name" => "Projects", "canEdit" => true},
          %{"id" => "shared1", "name" => "Calendar", "canEdit" => true}
        ]}
     end)
@@ -149,11 +167,15 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
     assert upgraded.id == integration.id
     assert upgraded.oauth_scope == granted
 
-    assert Map.new(upgraded.calendar_list, &{&1.id, &1.selected}) == %{
-             "cal1" => true,
-             "shared1" => false
-           }
+    assert Map.new(upgraded.calendar_list, &{&1.id, {&1.selected, &1.blocks_availability}}) ==
+             %{
+               "cal1" => {false, true},
+               "projects" => {true, false},
+               "shared1" => {false, true}
+             }
 
+    assert upgraded.default_booking_calendar_id == "projects"
+    assert Repo.reload!(meeting_type).target_calendar_id == "projects"
     refute Calendar.needs_scope_upgrade?(upgraded)
   end
 
