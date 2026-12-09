@@ -6,6 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
   """
 
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :integration
@@ -21,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
   alias Tymeslot.Integrations.Calendar.Runtime.EventFetcher
   alias Tymeslot.MeetingTypes
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.SyncExchangeCalendarWorker
 
   @moduletag :capture_log
 
@@ -253,6 +255,26 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
       end
 
       assert state_of(integration, "alex-cal") == :block
+    end
+
+    # Its busy time is read only while it blocks, so a sync is asked for at
+    # once rather than at the next scheduled one, which would leave it
+    # blocking nothing until then.
+    test "asks for a sync when it starts to block, and only then", %{
+      user: user,
+      integration: integration
+    } do
+      job = [worker: SyncExchangeCalendarWorker, args: %{calendar_integration_id: integration.id}]
+
+      assert {:ok, _updated} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", :show)
+
+      refute_enqueued(job)
+
+      assert {:ok, _updated} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", :block)
+
+      assert_enqueued(job)
     end
 
     test "leaves the login's own folders as they were: one cannot block", %{

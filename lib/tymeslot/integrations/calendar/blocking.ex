@@ -40,7 +40,10 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   leaves that to the caller, which commits.
   """
 
+  require Logger
+
   alias Tymeslot.Availability
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationLockQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -50,6 +53,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
+  alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.MeetingTypes.BookingCalendar
   alias Tymeslot.Utils.UriUtils
 
@@ -116,15 +120,47 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     |> CalendarSelectionQueries.with_locked(fn fresh ->
       with %CalendarEntry{} = entry <-
              find(fresh.calendar_list, calendar_id) || {:error, :not_found},
-           :ok <- check(fresh, entry, requested) do
-        Selection.persist_calendar_list(
-          fresh,
-          apply_change(fresh.calendar_list, entry.id, requested)
-        )
+           :ok <- check(fresh, entry, requested),
+           {:ok, updated} <-
+             Selection.persist_calendar_list(
+               fresh,
+               apply_change(fresh.calendar_list, entry.id, requested)
+             ) do
+        {:ok, {updated, starts_reading?(fresh, entry, requested)}}
       end
     end)
+    |> read_mailbox()
     |> invalidate_on_success()
   end
+
+  # Another person's mailbox is read only while a calendar of it blocks
+  # (`Exchange.DelegatedAvailability`), so one that starts to block has no
+  # busy time cached and would block nothing until the next scheduled sync.
+  # One is asked for at once instead. The write has happened either way, so a
+  # request that cannot be queued is logged rather than returned.
+  defp starts_reading?(integration, entry, requested) do
+    kind(integration, entry) == :exchange_delegated and not Selection.blocking?(entry) and
+      Selection.blocking?(changed(entry, requested))
+  end
+
+  defp read_mailbox({:ok, {updated, false}}), do: {:ok, updated}
+
+  defp read_mailbox({:ok, {updated, true}}) do
+    case SyncSchedule.request_sync(updated) do
+      {:ok, _job} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning("Could not request a sync of a newly blocking mailbox",
+          calendar_integration_id: updated.id,
+          error: LogFormat.reason(reason)
+        )
+    end
+
+    {:ok, updated}
+  end
+
+  defp read_mailbox(error), do: error
 
   defp check(integration, entry, change) do
     kind = kind(integration, entry)
