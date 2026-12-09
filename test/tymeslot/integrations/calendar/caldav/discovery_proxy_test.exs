@@ -169,7 +169,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
     end
 
     test "when the delegator has not answered by the deadline" do
-      with_scoped_config(:tymeslot, :caldav_proxy_deadline_ms, 200)
+      # Long enough for Carol's two answers on a loaded test machine; Alice's
+      # request is held until the deadline kills it, so this is the test's cost.
+      with_scoped_config(:tymeslot, :caldav_proxy_deadline_ms, 1_000)
       serve(%{rfc4791_routes() | {:listing, @alice_home} => :no_answer})
 
       assert {:ok, calendars} =
