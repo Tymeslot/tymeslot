@@ -43,7 +43,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
           client_id: MicrosoftConfig.client_id!(),
           redirect_uri: redirect_uri,
           response_type: "code",
-          scope: MicrosoftConfig.scope(),
+          scope: MicrosoftConfig.calendar_scope(),
           state: state,
           response_mode: "query",
           prompt: "select_account"
@@ -121,11 +121,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
           client_secret: client_secret,
           redirect_uri: redirect_uri,
           grant_type: "authorization_code",
-          scope: MicrosoftConfig.scope()
+          scope: MicrosoftConfig.calendar_scope()
         })
 
       case TokenEndpoint.exchange_code(MicrosoftConfig.token_url(), body,
-             fallback_scope: MicrosoftConfig.scope(),
+             fallback_scope: MicrosoftConfig.calendar_scope(),
              log_context: [provider: :outlook]
            ) do
         {:ok, tokens} -> {:ok, tokens}

@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper, as: OutlookOAuthHelper
+  alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Integrations.Shared.OAuthConfig
@@ -91,31 +92,48 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
   end
 
   @doc """
-  Initiate a Google scope upgrade for an existing integration.
-  Returns {:ok, url} or {:error, reason}.
+  Starts the consent that grants one of `user_id`'s integrations the scope it
+  lacks (see `needs_scope_upgrade?/1`) and returns the authorisation URL.
+
+  Google starts a fresh consent. Outlook reconnects that integration, hinting
+  its account, so the callback updates it in place and records the newly
+  granted scope. An integration that is not `user_id`'s is
+  `{:error, :not_found}`.
   """
-  @spec initiate_google_scope_upgrade(user_id(), pos_integer()) ::
-          {:ok, String.t()} | {:error, any()}
-  def initiate_google_scope_upgrade(user_id, integration_id)
+  @spec initiate_scope_upgrade(user_id(), pos_integer()) ::
+          {:ok, String.t()} | {:error, :not_found | :invalid_provider | String.t()}
+  def initiate_scope_upgrade(user_id, integration_id)
       when is_integer(user_id) and is_integer(integration_id) do
-    with {:ok, integration} <- Management.get_calendar_integration(integration_id, user_id),
-         true <- integration.provider == "google",
-         {:ok, url} <- initiate(:google, user_id) do
-      {:ok, url}
-    else
-      false -> {:error, :invalid_provider}
-      {:error, :not_found} -> {:error, :not_found}
-      {:error, reason} -> {:error, reason}
+    with {:ok, integration} <- Management.get_calendar_integration(integration_id, user_id) do
+      upgrade(integration, user_id)
     end
   end
 
+  defp upgrade(%CalendarIntegrationSchema{provider: "google"}, user_id),
+    do: initiate(:google, user_id)
+
+  defp upgrade(%CalendarIntegrationSchema{provider: "outlook"} = integration, user_id),
+    do:
+      initiate(:outlook, user_id,
+        integration_id: integration.id,
+        login_hint: integration.provider_account_email
+      )
+
+  defp upgrade(_integration, _user_id), do: {:error, :invalid_provider}
+
   @doc """
-  Check if a Google integration needs scope upgrade.
+  Whether an OAuth integration's granted scope falls short of what Tymeslot
+  now asks for: Google without event write access, Outlook without the
+  calendars shared with the account. Never true for other providers.
   """
-  @spec needs_scope_upgrade?(CalendarIntegrationSchema.t()) :: boolean()
-  def needs_scope_upgrade?(integration) do
-    integration.provider == "google" && GoogleProvider.needs_scope_upgrade?(integration)
-  end
+  @spec needs_scope_upgrade?(CalendarIntegrationSchema.t() | map()) :: boolean()
+  def needs_scope_upgrade?(%{provider: "google"} = integration),
+    do: GoogleProvider.needs_scope_upgrade?(integration)
+
+  def needs_scope_upgrade?(%{provider: "outlook"} = integration),
+    do: OutlookProvider.needs_scope_upgrade?(integration)
+
+  def needs_scope_upgrade?(_integration), do: false
 
   # The authorisation request and the code exchange must name the same URI, so
   # both are built here.

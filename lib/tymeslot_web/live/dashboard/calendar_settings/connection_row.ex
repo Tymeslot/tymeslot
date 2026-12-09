@@ -86,15 +86,15 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
       <:actions>
         <.tooltip
           :let={tip}
-          :if={@integration.provider == "google" && Helpers.needs_scope_upgrade?(@integration)}
+          :if={Helpers.needs_scope_upgrade?(@integration)}
           id={"calendar-#{@integration.id}-upgrade-tip"}
-          text={dgettext("dashboard_calendar_settings", "Upgrade Google Calendar permissions")}
+          text={upgrade_tooltip(@integration.provider)}
         >
           <button
-            phx-click="upgrade_google_scope"
+            phx-click="upgrade_scope"
             phx-value-id={@integration.id}
             phx-target={@myself}
-            class={Helpers.tile_class(:warning)}
+            class={Helpers.tile_class(upgrade_variant(@integration.provider))}
             aria-describedby={tip}
           >
             <.icon name="hero-bolt" class="w-4 h-4" /> {dgettext(
@@ -217,6 +217,22 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
     </IntegrationCard.integration_card>
     """
   end
+
+  defp upgrade_tooltip("outlook"),
+    do:
+      dgettext(
+        "dashboard_calendar_settings",
+        "Allow Tymeslot to use calendars other people share with you"
+      )
+
+  defp upgrade_tooltip("google"),
+    do: dgettext("dashboard_calendar_settings", "Upgrade Google Calendar permissions")
+
+  # Google without write access cannot book at all, so its upgrade is a
+  # warning. Outlook books into its own calendars either way; its upgrade only
+  # widens what it can reach, so it is offered without alarm.
+  defp upgrade_variant("google"), do: :warning
+  defp upgrade_variant(_provider), do: :neutral
 
   # Always-visible reconnect control: oauth providers re-trigger
   # `connect_provider`, everything else opens the CalDAV reconnect modal.

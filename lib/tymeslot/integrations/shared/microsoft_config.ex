@@ -2,7 +2,7 @@ defmodule Tymeslot.Integrations.Shared.MicrosoftConfig do
   @moduledoc """
   Microsoft identity platform configuration for the Microsoft Graph
   integrations (Outlook calendar and Teams): client credentials, state
-  secret, endpoints and the scope both request.
+  secret, endpoints, and the scope each requests.
 
   Credentials are read through `Tymeslot.Integrations.Shared.OAuthConfig`
   (`:outlook_oauth` config, else `OUTLOOK_CLIENT_ID`,
@@ -15,9 +15,15 @@ defmodule Tymeslot.Integrations.Shared.MicrosoftConfig do
 
   @base_url "https://login.microsoftonline.com/common/oauth2/v2.0"
 
-  # Outlook calendar and Teams both work through calendar events, so they
-  # request the same scope; `email` puts the account's address in the id token.
+  # Teams creates its meetings as events in the account's own calendar, so it
+  # needs only `Calendars.ReadWrite`; `email` puts the account's address in
+  # the id token.
   @scope "https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/User.Read offline_access openid profile email"
+
+  # The Outlook calendar also reads and writes calendars other people share
+  # with or delegate to the account. Graph lists those under `/me/calendars`
+  # only once `Calendars.ReadWrite.Shared` is granted.
+  @calendar_scope "#{@scope} https://graph.microsoft.com/Calendars.ReadWrite.Shared"
 
   @doc "The client id; raises when it is not configured."
   @spec client_id!() :: String.t()
@@ -45,9 +51,16 @@ defmodule Tymeslot.Integrations.Shared.MicrosoftConfig do
   @doc "The token endpoint for code exchange and refresh."
   def token_url, do: "#{@base_url}/token"
 
-  @doc "The scope Outlook calendar and Teams request."
+  @doc "The scope Teams requests: the account's own calendar only."
   @spec scope() :: String.t()
   def scope, do: @scope
+
+  @doc """
+  The scope the Outlook calendar requests: `scope/0` plus access to the
+  calendars shared with or delegated to the account.
+  """
+  @spec calendar_scope() :: String.t()
+  def calendar_scope, do: @calendar_scope
 
   @doc """
   The static Tenant ID used by Microsoft to identify all personal/consumer accounts.

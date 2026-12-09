@@ -29,6 +29,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
       assert url =~ "scope=https%3A%2F%2Fgraph.microsoft.com%2FCalendars.ReadWrite"
     end
 
+    test "the Outlook authorisation URL asks for shared calendars" do
+      url = OAuthHelper.authorization_url(1, "http://uri")
+
+      scope =
+        url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query() |> Map.fetch!("scope")
+
+      assert "https://graph.microsoft.com/Calendars.ReadWrite.Shared" in String.split(scope)
+    end
+
     test "accepts options for login_hint" do
       url = OAuthHelper.authorization_url(1, "http://uri", login_hint: "user@example.com")
       assert url =~ "login_hint=user%40example.com"

@@ -16,9 +16,12 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectTest do
   @moduletag :calendar
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper
+  alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Security.Encryption
 
   setup :verify_on_exit!
@@ -87,6 +90,75 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectTest do
       |> render_click()
 
       assert_redirect(view, expected_url)
+    end
+  end
+
+  describe "Outlook shared calendar access" do
+    setup do
+      with_scoped_config(:tymeslot,
+        outlook_calendar_oauth_helper: OAuthHelper,
+        outlook_oauth: [
+          client_id: "outlook-client",
+          client_secret: "outlook-secret",
+          state_secret: "outlook-state-secret"
+        ]
+      )
+    end
+
+    test "an Outlook connection without shared access offers an upgrade", %{
+      conn: conn,
+      user: user
+    } do
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "outlook",
+          name: "Work Outlook",
+          base_url: "https://graph.microsoft.com/v1.0",
+          oauth_scope: "https://graph.microsoft.com/Calendars.ReadWrite offline_access",
+          provider_account_email: "owner@example.com",
+          is_active: true
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      view
+      |> element("button[phx-click='upgrade_scope'][phx-value-id='#{integration.id}']")
+      |> render_click()
+
+      {url, _flash} = assert_redirect(view)
+      uri = URI.parse(url)
+      query = URI.decode_query(uri.query)
+
+      assert "#{uri.scheme}://#{uri.host}#{uri.path}" ==
+               "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
+
+      assert "https://graph.microsoft.com/Calendars.ReadWrite.Shared" in String.split(
+               query["scope"]
+             )
+
+      assert query["login_hint"] == "owner@example.com"
+
+      assert {:ok, %{integration_id: integration_id}} =
+               State.verify(query["state"], :microsoft, user.id)
+
+      assert integration_id == integration.id
+    end
+
+    test "an Outlook connection with shared access offers no upgrade", %{conn: conn, user: user} do
+      insert(:calendar_integration,
+        user: user,
+        provider: "outlook",
+        name: "Work Outlook",
+        base_url: "https://graph.microsoft.com/v1.0",
+        oauth_scope: "Calendars.ReadWrite Calendars.ReadWrite.Shared offline_access",
+        is_active: true
+      )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      assert has_element?(view, "button[aria-label='Reconnect integration']")
+      refute has_element?(view, "button[phx-click='upgrade_scope']")
     end
   end
 

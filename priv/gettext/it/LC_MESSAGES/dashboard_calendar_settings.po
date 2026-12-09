@@ -138,11 +138,6 @@ msgstr "Gestisci i calendari"
 msgid "No calendars connected yet"
 msgstr "Nessun calendario collegato"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
-#, elixir-autogen, elixir-format
-msgid "Not a Google Calendar"
-msgstr "Non è un calendario Google"
-
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Paused"
@@ -441,3 +436,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Turn on Block to use this: a calendar that doesn't block busy times has nothing for it to change"
 msgstr "Scegli «Blocca» per usare questa opzione: su un calendario che non blocca gli orari occupati non ha nulla da cambiare"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
+#, elixir-autogen, elixir-format
+msgid "Allow Tymeslot to use calendars other people share with you"
+msgstr "Consenti a Tymeslot di usare i calendari che altre persone condividono con te"

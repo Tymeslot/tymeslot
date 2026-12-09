@@ -393,17 +393,12 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     end
   end
 
-  def handle_event("upgrade_google_scope", %{"id" => id}, socket) do
+  def handle_event("upgrade_scope", %{"id" => id}, socket) do
     with {:ok, int_id} <- parse_int(id),
-         {:ok, url} <-
-           Calendar.initiate_google_scope_upgrade(socket.assigns.current_user.id, int_id) do
+         {:ok, url} <- Calendar.initiate_scope_upgrade(socket.assigns.current_user.id, int_id) do
       send(self(), {:external_redirect, url})
       {:noreply, socket}
     else
-      {:error, :invalid_provider} ->
-        Flash.error(dgettext("dashboard_calendar_settings", "Not a Google Calendar"))
-        {:noreply, socket}
-
       {:error, :not_found} ->
         Flash.error(dgettext("dashboard_calendar_settings", "Integration not found"))
         {:noreply, socket}

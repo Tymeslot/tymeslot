@@ -3,7 +3,8 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
   Connecting Outlook Calendar end to end with the real OAuth helper: the
   authorisation URL carries a PKCE challenge and a single-use state, the
   callback redeems the code with the matching verifier, and the same callback
-  replayed connects nothing.
+  replayed connects nothing; and an existing connection upgraded to reach the
+  calendars shared with its account.
   """
 
   use TymeslotWeb.ConnCase, async: true
@@ -79,5 +80,67 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
     assert %{level: :warning} = LogCapture.await_log("OAuth callback for a spent or expired flow")
 
     assert [_one] = Repo.all(CalendarIntegrationSchema)
+  end
+
+  # An integration connected before Tymeslot asked for shared calendars keeps
+  # booking as it is; its Upgrade reconnects that same integration, and the
+  # fresh consent's grant is what it records.
+  test "upgrading an Outlook connection records the shared calendars grant", %{
+    conn: conn,
+    user: user
+  } do
+    integration =
+      insert(:calendar_integration,
+        user: user,
+        provider: "outlook",
+        base_url: "https://graph.microsoft.com/v1.0",
+        oauth_scope: "https://graph.microsoft.com/Calendars.ReadWrite offline_access",
+        provider_account_id: "outlook-oid",
+        calendar_list: [%{"id" => "cal1", "name" => "Calendar", "selected" => true}]
+      )
+
+    assert Calendar.needs_scope_upgrade?(integration)
+
+    {:ok, url} = Calendar.initiate_scope_upgrade(user.id, integration.id)
+    query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+
+    granted =
+      "https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared offline_access"
+
+    expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
+      {:ok,
+       %Req.Response{
+         status: 200,
+         body:
+           Jason.encode!(%{
+             "access_token" => "at",
+             "refresh_token" => "rt",
+             "expires_in" => 3600,
+             "scope" => granted,
+             "id_token" => id_token("outlook-oid")
+           })
+       }}
+    end)
+
+    conn = log_in_user(conn, user)
+
+    callback =
+      get(conn, ~p"/auth/outlook/calendar/callback", %{
+        "code" => "code",
+        "state" => query["state"]
+      })
+
+    assert Flash.get(callback.assigns.flash, :info) =~ "Outlook Calendar connected successfully"
+
+    assert [upgraded] = Repo.all(CalendarIntegrationSchema)
+    assert upgraded.id == integration.id
+    assert upgraded.oauth_scope == granted
+    refute Calendar.needs_scope_upgrade?(upgraded)
+  end
+
+  defp id_token(oid) do
+    payload = Base.url_encode64(Jason.encode!(%{"oid" => oid}), padding: false)
+
+    "#{Base.url_encode64("{}", padding: false)}.#{payload}.#{Base.url_encode64("sig", padding: false)}"
   end
 end

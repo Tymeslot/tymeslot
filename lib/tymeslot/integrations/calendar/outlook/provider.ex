@@ -43,6 +43,32 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
            required(:transparency) => String.t()
          }
 
+  @doc """
+  Returns true when an Outlook integration's granted scope lacks
+  `Calendars.ReadWrite.Shared`, without which Graph lists none of the
+  calendars other people share with or delegate to the account. Such an
+  integration still books into its own calendars; the upgrade only widens
+  what it can reach. An unknown (nil) scope gives nothing to act on.
+  """
+  @spec needs_scope_upgrade?(term()) :: boolean()
+  def needs_scope_upgrade?(%CalendarIntegrationSchema{provider: "outlook", oauth_scope: scope})
+      when is_binary(scope) do
+    not shared_calendars_granted?(scope)
+  end
+
+  def needs_scope_upgrade?(_integration), do: false
+
+  # Microsoft reports a granted scope as the full URI or the bare name,
+  # depending on the flow, so only the part after the last `/` is compared.
+  defp shared_calendars_granted?(scope) do
+    scope
+    |> String.split()
+    |> Enum.any?(fn granted ->
+      granted |> String.split("/") |> List.last() |> String.downcase() ==
+        "calendars.readwrite.shared"
+    end)
+  end
+
   # Required callbacks for OAuth base
 
   @impl OAuthProvider
