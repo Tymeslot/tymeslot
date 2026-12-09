@@ -44,7 +44,7 @@ defmodule Tymeslot.Utils.LocaleFormatNumbersTest do
 
   describe "group_separator/1" do
     test "reports the same separator format_integer/2 applies" do
-      for locale <- ~w(en de it cs uk fr pl es nl) do
+      for locale <- ~w(en de it cs uk fr pl pt pt_PT es nl) do
         separator = LocaleFormat.group_separator(locale)
         assert LocaleFormat.format_integer(1000, locale) == "1" <> separator <> "000"
       end
@@ -61,6 +61,8 @@ defmodule Tymeslot.Utils.LocaleFormatNumbersTest do
       assert LocaleFormat.format_number(2080.0, "cs", 1) == "2#{@nbsp}080,0"
       assert LocaleFormat.format_number(2080.0, "pl", 1) == "2#{@nbsp}080,0"
       assert LocaleFormat.format_number(2080.0, "es", 1) == "2#{@nbsp}080,0"
+      assert LocaleFormat.format_number(2080.0, "pt_PT", 1) == "2#{@nbsp}080,0"
+      assert LocaleFormat.format_number(2080.0, "pt", 1) == "2.080,0"
       assert LocaleFormat.format_number(2080.0, "nl", 1) == "2.080,0"
     end
 

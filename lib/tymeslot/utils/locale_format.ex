@@ -7,7 +7,6 @@ defmodule Tymeslot.Utils.LocaleFormat do
   2026"), as in every other supported language.
   """
 
-  alias Tymeslot.Locales
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
 
   @doc """
@@ -112,6 +111,14 @@ defmodule Tymeslot.Utils.LocaleFormat do
     end
   end
 
+  # Lowercase: Portuguese does not capitalise month names mid-sentence. Brazil
+  # and Portugal write them alike.
+  @portuguese_month_names %{
+    full:
+      ~w(janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro),
+    short: ~w(jan fev mar abr mai jun jul ago set out nov dez)
+  }
+
   @month_names %{
     "de" => %{
       full:
@@ -147,12 +154,8 @@ defmodule Tymeslot.Utils.LocaleFormat do
         ~w(stycznia lutego marca kwietnia maja czerwca lipca sierpnia września października listopada grudnia),
       short: ~w(sty lut mar kwi maj cze lip sie wrz paź lis gru)
     },
-    # Lowercase: Portuguese does not capitalise month names mid-sentence.
-    "pt" => %{
-      full:
-        ~w(janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro),
-      short: ~w(jan fev mar abr mai jun jul ago set out nov dez)
-    },
+    "pt" => @portuguese_month_names,
+    "pt_PT" => @portuguese_month_names,
     # Lowercase, as in Portuguese. The abbreviations are CLDR's, without a period.
     "es" => %{
       full:
@@ -180,9 +183,24 @@ defmodule Tymeslot.Utils.LocaleFormat do
   @spec get_month_names(String.t(), :full | :short) :: [String.t()]
   def get_month_names(locale, format \\ :full) do
     @month_names
-    |> Map.get(Locales.language(locale), @default_month_names)
+    |> Map.get(locale, @default_month_names)
     |> Map.fetch!(format)
   end
+
+  # Brazil and Portugal write the weekdays alike.
+  @portuguese_weekday_names %{
+    full: [
+      "domingo",
+      "segunda-feira",
+      "terça-feira",
+      "quarta-feira",
+      "quinta-feira",
+      "sexta-feira",
+      "sábado"
+    ],
+    short: ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"],
+    narrow: ["D", "S", "T", "Q", "Q", "S", "S"]
+  }
 
   @weekday_names %{
     "de" => %{
@@ -215,19 +233,8 @@ defmodule Tymeslot.Utils.LocaleFormat do
       short: ["niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."],
       narrow: ["N", "P", "W", "Ś", "C", "P", "S"]
     },
-    "pt" => %{
-      full: [
-        "domingo",
-        "segunda-feira",
-        "terça-feira",
-        "quarta-feira",
-        "quinta-feira",
-        "sexta-feira",
-        "sábado"
-      ],
-      short: ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"],
-      narrow: ["D", "S", "T", "Q", "Q", "S", "S"]
-    },
+    "pt" => @portuguese_weekday_names,
+    "pt_PT" => @portuguese_weekday_names,
     # Spanish writes Wednesday's initial as "X", keeping "M" for martes.
     "es" => %{
       full: ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"],
@@ -254,7 +261,7 @@ defmodule Tymeslot.Utils.LocaleFormat do
   @spec get_weekday_names(String.t(), :full | :short | :narrow) :: [String.t()]
   def get_weekday_names(locale, format \\ :short) do
     @weekday_names
-    |> Map.get(Locales.language(locale), @default_weekday_names)
+    |> Map.get(locale, @default_weekday_names)
     |> Map.fetch!(format)
   end
 
@@ -275,7 +282,7 @@ defmodule Tymeslot.Utils.LocaleFormat do
 
   # The standalone (nominative) month, for a heading that names a month without
   # a day. Only the locales whose standalone form differs from the in-date one
-  # in `@month_names` are listed; the rest share it (fr, it, de, pt, es, nl) or are English.
+  # in `@month_names` are listed; the rest share it (fr, it, de, pt, pt_PT, es, nl) or are English.
   # Stored lowercase except where the language capitalises the noun itself
   # (en, de); `format_month_year/3` capitalises the start of the heading.
   @standalone_month_names %{
@@ -296,7 +303,7 @@ defmodule Tymeslot.Utils.LocaleFormat do
   """
   @spec format_standalone_month_name(1..12, String.t()) :: String.t()
   def format_standalone_month_name(month_num, locale) when month_num in 1..12 do
-    case Map.fetch(@standalone_month_names, Locales.language(locale)) do
+    case Map.fetch(@standalone_month_names, locale) do
       {:ok, names} -> Enum.at(names, month_num - 1)
       :error -> format_month_name(month_num, locale, :full)
     end
@@ -354,21 +361,23 @@ defmodule Tymeslot.Utils.LocaleFormat do
   @spec format_weekday_name(integer(), String.t(), :full | :short | :narrow) :: String.t()
   def format_weekday_name(_invalid_weekday, _locale, _format), do: ""
 
-  # French, Italian and Portuguese write the first of a month as an ordinal.
+  # French, Italian and Brazilian Portuguese write the first of a month as an
+  # ordinal; Portugal writes "1 de outubro".
   @first_of_month %{"fr" => "1er", "it" => "1°", "pt" => "1º"}
 
   @doc """
   The day of the month as it is written in a date, without the month:
-  French, Italian and Portuguese write the first as an ordinal ("le 1er
-  octobre", "il 1° ottobre", "1º de outubro"), and every other day, and
-  every day in the other languages, is a plain number.
+  French, Italian and Brazilian Portuguese write the first as an ordinal
+  ("le 1er octobre", "il 1° ottobre", "1º de outubro"), and every other day,
+  and every day in the other languages, is a plain number.
   - en: 1, 2
   - fr: 1er, 2
   - it: 1°, 2
   - pt: 1º, 2
+  - pt_PT: 1, 2
   """
   @spec format_day_of_month(1..31, String.t()) :: String.t()
-  def format_day_of_month(1, locale), do: Map.get(@first_of_month, Locales.language(locale), "1")
+  def format_day_of_month(1, locale), do: Map.get(@first_of_month, locale, "1")
   def format_day_of_month(day, _locale) when day in 2..31, do: Integer.to_string(day)
 
   # Italian merges the definite article into the preposition before it, and
