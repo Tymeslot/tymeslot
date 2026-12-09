@@ -91,7 +91,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
 
     attrs =
       Enum.join([
-        data_attr("locale", sanitize_locale(options[:locale])),
+        data_attr("locale", locale_tag(options[:locale])),
         data_attr("theme", sanitize_theme(options[:theme])),
         data_attr("primary-color", sanitize_primary_color(options[:primary_color])),
         data_attr("layout", layout_override_for_embed(options[:layout])),
@@ -177,7 +177,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
       [
         meetingType: sanitize_meeting_type(options[:meeting_type]),
         layout: layout_override_for_embed(options[:layout]),
-        locale: sanitize_locale(options[:locale]),
+        locale: locale_tag(options[:locale]),
         maxWidth: sanitize_int_in_range(options[:max_width], 200, 2000),
         primaryColor: sanitize_primary_color(options[:primary_color]),
         theme: sanitize_theme(options[:theme])
@@ -204,7 +204,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   defp link_query(options) do
     params =
       Enum.reject(
-        [{"layout", layout_query_value(options)}, {"locale", sanitize_locale(options[:locale])}],
+        [{"layout", layout_query_value(options)}, {"locale", locale_tag(options[:locale])}],
         fn {_key, value} -> value in [nil, ""] end
       )
 
@@ -316,6 +316,10 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
       :error -> nil
     end
   end
+
+  # The locale as a snippet writes it, a BCP 47 tag (`pt-PT`): `embed.js` and
+  # the booking page's `?locale=` both read that form.
+  defp locale_tag(locale), do: locale |> sanitize_locale() |> Locales.bcp47()
 
   defp sanitize_locale(nil), do: ""
 

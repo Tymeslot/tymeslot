@@ -11,6 +11,14 @@ defmodule TymeslotWeb.RootLayoutTest do
       assert html_response(conn, 200) =~ ~s(<html lang="de")
     end
 
+    test "writes a regional locale as a BCP 47 tag, not the Gettext code", %{conn: conn} do
+      conn = get(conn, ~p"/auth/login?locale=pt-PT")
+
+      html = html_response(conn, 200)
+      assert html =~ ~s(<html lang="pt-PT")
+      refute html =~ "pt_PT"
+    end
+
     test "falls back to English when no locale is negotiated", %{conn: conn} do
       conn = get(conn, ~p"/auth/login")
 

@@ -32,6 +32,7 @@ defmodule TymeslotWeb.Components.CoreComponents.DateTimePicker do
   import TymeslotWeb.Components.CoreComponents.Icons, only: [icon: 1]
 
   alias Phoenix.HTML.FormField
+  alias Tymeslot.Locales
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
   alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Components.CoreComponents.DateTimePicker.Value
@@ -380,7 +381,7 @@ defmodule TymeslotWeb.Components.CoreComponents.DateTimePicker do
 
   # What the hook needs and the page has already said once in its language.
   defp config(%{kind: kind, today: today}, locale, time_format, week_start) do
-    %{locale: locale, weekStart: if(week_start == :sunday, do: 0, else: 1)}
+    %{locale: Locales.bcp47(locale), weekStart: if(week_start == :sunday, do: 0, else: 1)}
     |> maybe_merge(iso_bound(today) != nil, fn -> %{today: iso_bound(today)} end)
     |> maybe_merge(kind != :time, fn -> date_config(locale) end)
     |> maybe_merge(kind != :date, fn -> time_config(time_format) end)

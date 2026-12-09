@@ -54,6 +54,20 @@ defmodule TymeslotWeb.Live.MultilingualBookingTest do
       assert render(view) =~ "data-locale=\"de\""
     end
 
+    test "declares a regional locale as a BCP 47 tag on the booking page", %{
+      conn: conn,
+      username: username
+    } do
+      conn = get(conn, "/#{username}?locale=pt-PT")
+
+      html = html_response(conn, 200)
+      assert html =~ ~s(<html lang="pt-PT")
+      refute html =~ ~s(lang="pt_PT")
+
+      {:ok, _view, live_html} = live(conn)
+      assert live_html =~ ~s(data-locale="pt_PT")
+    end
+
     test "persists language selection across navigation", %{conn: conn, username: username} do
       # Start with German via query param
       # This request goes through LocalePlug which stores it in session

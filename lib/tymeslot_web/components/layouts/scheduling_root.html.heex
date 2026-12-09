@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html
-  lang={assigns[:locale] || "en"}
+  lang={Tymeslot.Locales.bcp47(assigns[:locale] || "en")}
   class={"scheduling-app #{theme_class(assigns[:theme_id])}"}
   data-embed-layout={to_string(assigns[:embed_layout] || :default)}
   data-embed-served={!!assigns[:embed_token]}

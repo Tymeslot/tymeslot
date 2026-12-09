@@ -68,7 +68,12 @@ beforeAll(() => {
 
 // `outside: true` renders the check after the form, naming it through the
 // widget's `form` attribute, as the booking pages do.
-function makeForm({ id = 'booking-form', prefix = 'booking', outside = false } = {}) {
+function makeForm({
+  id = 'booking-form',
+  prefix = 'booking',
+  outside = false,
+  language = 'de'
+} = {}) {
   const form = document.createElement('form');
   form.id = id;
 
@@ -86,7 +91,7 @@ function makeForm({ id = 'booking-form', prefix = 'booking', outside = false } =
 
   const widget = document.createElement('altcha-widget');
   widget.setAttribute('name', `${prefix}[altcha]`);
-  widget.setAttribute('language', 'de');
+  widget.setAttribute('language', language);
   wrapper.appendChild(widget);
 
   document.body.appendChild(form);
@@ -220,6 +225,22 @@ describe('AltchaHook', () => {
 
       expect(widget.verifyCalls).toBe(1);
       expect(globalThis.$altcha.i18n.set).toHaveBeenCalledWith('de', {
+        label: 'Ich bin kein Roboter'
+      });
+    });
+  });
+
+  describe('the widget language', () => {
+    test('strings are stored under the lowercased tag the widget looks them up by', async () => {
+      const { wrapper, field } = makeForm({ language: 'pt-PT' });
+      mountHook(wrapper);
+
+      field.focus();
+      loadScript();
+      await flush();
+
+      expect(globalThis.$altcha.i18n.set).toHaveBeenCalledTimes(1);
+      expect(globalThis.$altcha.i18n.set).toHaveBeenCalledWith('pt-pt', {
         label: 'Ich bin kein Roboter'
       });
     });

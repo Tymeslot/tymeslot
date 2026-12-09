@@ -152,8 +152,9 @@ defmodule Tymeslot.LocalesTest do
 
       Enum.each(locales, fn locale ->
         # Each entry carries exactly the three keys callers read: an ISO 639-1
-        # language code (with a region only for a regional catalogue such as pt_PT), the locale's own endonym, and the ISO 3166-1 alpha-3
-        # country code the flag is picked from.
+        # language code (with a region only for a regional variant such as
+        # pt_PT), the locale's own endonym, and the ISO 3166-1 alpha-3 country
+        # code the flag is picked from.
         assert Enum.sort(Map.keys(locale)) == [:code, :country_code, :name]
         assert locale.code =~ ~r/^[a-z]{2}(_[A-Z]{2})?$/
         assert String.trim(locale.name) != ""
@@ -364,6 +365,19 @@ defmodule Tymeslot.LocalesTest do
     test "defaults to false when the flag is absent" do
       without_scoped_config(:tymeslot, :pseudo_locale_enabled)
       refute Locales.pseudo_enabled?()
+    end
+  end
+
+  describe "bcp47/1" do
+    doctest Tymeslot.Locales, only: [bcp47: 1]
+
+    test "writes a regional Gettext code as a BCP 47 tag, every underscore included" do
+      assert Locales.bcp47("pt_PT") == "pt-PT"
+      assert Locales.bcp47("zh_Hant_TW") == "zh-Hant-TW"
+    end
+
+    test "leaves a bare language code as it is" do
+      assert Locales.bcp47("pt") == "pt"
     end
   end
 

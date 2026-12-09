@@ -156,6 +156,19 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
       assert has_element?(view, "div[lang='de']")
     end
 
+    test "declares a regional booking language as a BCP 47 tag", %{
+      conn: conn,
+      user: user,
+      type: type
+    } do
+      meeting = held(user, type, attendee_locale: "pt_PT")
+
+      {:ok, view, _html} = live(conn, path(meeting))
+
+      assert has_element?(view, "div[lang='pt-PT']")
+      refute has_element?(view, "div[lang='pt_PT']")
+    end
+
     test "a tampered or stale token is invalid", %{conn: conn, user: user, type: type} do
       {:ok, view, _html} = live(conn, "/verify-booking/not-a-real-token")
       assert render(view) =~ "This link is not valid"

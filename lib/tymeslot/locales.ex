@@ -140,6 +140,22 @@ defmodule Tymeslot.Locales do
   def registered?(code), do: acceptable_in?(code, codes(:booking), false)
 
   @doc """
+  The BCP 47 language tag for a locale code, for anywhere the code leaves
+  Elixir: the HTML `lang` attribute, JavaScript's `Intl`, embed snippets, ICS
+  files. A regional code is written with an underscore for Gettext (`"pt_PT"`)
+  but as `"pt-PT"` in a language tag, and `Intl` rejects the underscore form
+  outright. A bare language code is already a valid tag.
+
+      iex> Tymeslot.Locales.bcp47("pt_PT")
+      "pt-PT"
+
+      iex> Tymeslot.Locales.bcp47("de")
+      "de"
+  """
+  @spec bcp47(String.t()) :: String.t()
+  def bcp47(code) when is_binary(code), do: String.replace(code, "_", "-")
+
+  @doc """
   Returns `code` unchanged when it is acceptable on `surface` (see
   `acceptable?/2`), or `nil` otherwise.
   """

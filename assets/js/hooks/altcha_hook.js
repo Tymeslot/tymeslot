@@ -295,6 +295,8 @@ export const AltchaHook = {
       return;
     }
 
-    i18n.set(language, { ...(i18n.get('en') || {}), ...strings });
+    // The widget matches its `language` lowercased (`pt-pt`), so the strings
+    // are stored under that key.
+    i18n.set(language.toLowerCase(), { ...(i18n.get('en') || {}), ...strings });
   }
 };

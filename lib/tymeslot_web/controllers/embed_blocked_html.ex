@@ -14,6 +14,8 @@ defmodule TymeslotWeb.EmbedBlockedHTML do
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
 
+  alias Tymeslot.Locales
+
   attr :csp_nonce, :string, default: nil
   attr :parent_origin, :string, default: nil
 
@@ -21,7 +23,7 @@ defmodule TymeslotWeb.EmbedBlockedHTML do
   def index(assigns) do
     ~H"""
     <!DOCTYPE html>
-    <html lang={Gettext.get_locale(TymeslotWeb.Gettext)}>
+    <html lang={Locales.bcp47(Gettext.get_locale(TymeslotWeb.Gettext))}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
