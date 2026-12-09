@@ -322,7 +322,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   defp sanitize_locale(locale) do
     locale = to_string(locale)
 
-    if Regex.match?(~r/^[a-z]{2}(-[a-zA-Z0-9]+)?$/, locale),
+    if Regex.match?(~r/^[a-z]{2}([-_][a-zA-Z0-9]+)?$/, locale),
       do: locale,
       else: ""
   end

@@ -90,7 +90,8 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
   `Tymeslot.Locales.resolve/3`, so nothing reaches Gettext unless it is a
   known code. Normalisation therefore only has to let legitimate spellings
   match: trim, lowercase, and reduce a language-region tag to its primary
-  language subtag (`de-AT` becomes `de`); regional locales are out of scope.
+  language subtag (`de-AT` becomes `de`), unless the pair is itself a registered
+  locale (`pt-PT` becomes `pt_PT`).
   Raw input is length-capped before any work is done on it.
   """
   alias Tymeslot.Locales
@@ -274,9 +275,19 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
       |> String.trim()
       |> String.downcase()
       |> String.split(["-", "_"], parts: 2)
-      |> hd()
+      |> language_or_registered_region()
     end
   end
 
   defp normalize_locale(_input), do: nil
+
+  # A region survives only when the pair is itself a registered locale
+  # (`pt-PT` becomes `pt_PT`, the form Gettext's directories and fallback use);
+  # every other region is dropped (`de-AT` becomes `de`, `pt-AO` becomes `pt`).
+  defp language_or_registered_region([language]), do: language
+
+  defp language_or_registered_region([language, region]) do
+    regional = language <> "_" <> String.upcase(region)
+    if Locales.registered?(regional), do: regional, else: language
+  end
 end
