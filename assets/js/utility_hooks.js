@@ -1,6 +1,9 @@
 // Utility hooks for LiveView
 // Handles general utility functions like flash messages, scrolling, and focus
 
+import { copyText } from "./copy_text";
+import { announceCopied, announceCopyFailed } from "./copy_toast";
+
 // How long a toast stays in view before it dismisses itself.
 const FLASH_DISMISS_MS = 6000;
 
@@ -416,43 +419,21 @@ export const ScrollReset = {
   }
 };
 
-// Copy text to clipboard and show feedback
+// Copies `data-copy-text` on click and says so in the copy toast
+// (copy_toast.js), with `data-copy-feedback` as the words for a success.
 export const CopyOnClick = {
   mounted() {
     this.el.addEventListener("click", () => {
       const text = this.el.dataset.copyText;
       if (!text) return;
 
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(text).then(() => {
-          this.showFeedback();
-        }).catch(err => {
-          console.error("Failed to copy:", err);
-          this.showFeedback("Failed to copy to clipboard");
-        });
-      } else {
-        // Fallback or error notification
-        this.showFeedback("Clipboard access unavailable");
-      }
+      copyText(text, this.el).then((copied) => {
+        if (copied) {
+          announceCopied(this.el.dataset.copyFeedback);
+        } else {
+          announceCopyFailed();
+        }
+      });
     });
-  },
-
-  showFeedback(message) {
-    // Dispatch a custom event that can be listened to for showing notifications
-    // This allows for zero-roundtrip feedback
-    const event = new CustomEvent("tymeslot:clip-copy", {
-      detail: { message: message || this.el.dataset.copyFeedback || "Copied to clipboard!" }
-    });
-    window.dispatchEvent(event);
-
-    // If there's a specific feedback element, show it
-    const feedbackId = this.el.dataset.feedbackId;
-    if (feedbackId) {
-      const feedbackEl = document.getElementById(feedbackId);
-      if (feedbackEl) {
-        feedbackEl.classList.remove("hidden");
-        setTimeout(() => feedbackEl.classList.add("hidden"), 2000);
-      }
-    }
   }
 };

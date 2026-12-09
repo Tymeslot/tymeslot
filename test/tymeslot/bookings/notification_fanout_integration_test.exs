@@ -71,8 +71,6 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
       {:ok, []}
     end)
 
-    stub(Tymeslot.EmailServiceMock, :send_appointment_confirmations, fn _details -> {:ok, %{}} end)
-
     with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       slack_notifications_allowed: true,

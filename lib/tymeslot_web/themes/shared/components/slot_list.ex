@@ -43,7 +43,6 @@ defmodule TymeslotWeb.Themes.Shared.Components.SlotList do
 
   alias Tymeslot.Themes.Catalog
   alias TymeslotWeb.Components.MeetingUtils
-  alias TymeslotWeb.Live.Scheduling.CalendarHelpers
   alias TymeslotWeb.Themes.Shared.Components.SeatBadge
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
   alias TymeslotWeb.Themes.Shared.SlotGrouping
@@ -267,7 +266,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SlotList do
       phx-target={@target}
     >
       <span class="slot-list__time">
-        {LocalizationHelpers.format_time_by_locale(CalendarHelpers.parse_slot_time(@slot.time))}
+        {LocalizationHelpers.format_slot_label(@slot.time)}
       </span>
       <SeatBadge.seat_badge display={@seat_display} />
     </button>

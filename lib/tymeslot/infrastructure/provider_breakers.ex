@@ -26,6 +26,7 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
   entry points their callers already use.
   """
 
+  alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.ProviderConfig, as: CalendarProviderConfig
@@ -69,7 +70,8 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
         google: @lenient,
         outlook: @lenient,
         nextcloud: %{failure_threshold: 4, recovery_timeout: :timer.minutes(3)}
-      }
+      },
+      classifiers: %{}
     },
     video: %{
       label: "Video",
@@ -80,7 +82,16 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
           VideoProviderConfig.known_providers(),
           &VideoProviderConfig.circuit_breaker_enabled?/1
         ),
-      configs: %{google_meet: @lenient, teams: @lenient}
+      configs:
+        for(
+          provider <- VideoProviderConfig.known_providers(),
+          VideoProviderConfig.oauth_provider?(provider),
+          into: %{},
+          do: {provider, @lenient}
+        ),
+      # Zoom's rate limits are each account's own, so its breaker does not
+      # count them (see `BreakerOutcome.classify_per_account_limits/1`).
+      classifiers: %{zoom: &BreakerOutcome.classify_per_account_limits/1}
     }
   }
 
@@ -262,7 +273,9 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
 
   defp run(name, kind, context, fun) do
     if breaker_exists?(name) do
-      name |> CircuitBreaker.call(fun) |> log_and_map(kind, context)
+      name
+      |> CircuitBreaker.call(fun, classify: classifier(kind, context[:provider]))
+      |> log_and_map(kind, context)
     else
       Logger.error("Circuit breaker not found - it should be started by supervisor",
         provider: context[:provider],
@@ -278,6 +291,13 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
     # messages, so the breaker can stop (idle timeout, crash) in between;
     # `GenServer.call/3` then exits with `:noproc`, which `rescue` cannot see.
     :exit, reason -> breaker_error(reason, kind, context)
+  end
+
+  defp classifier(kind, provider) do
+    @kinds
+    |> Map.fetch!(kind)
+    |> Map.fetch!(:classifiers)
+    |> Map.get(provider, &BreakerOutcome.classify/1)
   end
 
   defp log_and_map(:ok, _kind, _context), do: :ok

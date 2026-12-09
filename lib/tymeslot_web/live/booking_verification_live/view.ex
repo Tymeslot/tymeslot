@@ -15,6 +15,7 @@ defmodule TymeslotWeb.BookingVerificationLive.View do
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Locales
   alias TymeslotWeb.Components.CoreComponents.Containers
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
@@ -31,7 +32,7 @@ defmodule TymeslotWeb.BookingVerificationLive.View do
   @spec page(map()) :: Phoenix.LiveView.Rendered.t()
   def page(assigns) do
     ~H"""
-    <div lang={@locale} class="min-h-screen bg-tymeslot-50 px-4 py-12">
+    <div lang={@locale && Locales.bcp47(@locale)} class="min-h-screen bg-tymeslot-50 px-4 py-12">
       <div class="mx-auto w-full max-w-2xl">
         <.glass_morphism_card>
           <div class="p-6 sm:p-8">

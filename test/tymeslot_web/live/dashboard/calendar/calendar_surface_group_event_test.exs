@@ -203,6 +203,28 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGroupEventTest do
     assert session.registration_closes_at == ~U[2026-10-23 12:00:00Z]
   end
 
+  test "creates an event whose title matches one of the host's booking pages", %{
+    conn: conn,
+    user: user,
+    integration: integration,
+    venue: venue
+  } do
+    insert(:booking_page,
+      profile: Repo.get_by!(ProfileSchema, user_id: user.id),
+      slug: "workshops"
+    )
+
+    lv = open(conn, integration, %{"title" => "Workshops"})
+    as_group_event(lv)
+
+    html = create(lv, %{"max_participants" => "12", "group_location" => "venue:#{venue.id}"})
+
+    assert [%{name: "Workshops", slug: slug}] = Repo.all(MeetingTypeSchema)
+    assert slug != "workshops"
+    assert html =~ "Event created. Its booking link:"
+    assert html =~ "/trainer/#{slug}"
+  end
+
   # A booking still awaiting its attendee's email verification holds its
   # slot but is hidden from the host, so the refusal must not speak of a
   # booking they cannot see.

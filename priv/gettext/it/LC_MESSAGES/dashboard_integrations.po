@@ -496,3 +496,8 @@ msgstr "Elimina anche queste stanze riunioni. I partecipanti alle riunioni futur
 #, elixir-autogen, elixir-format
 msgid "Microsoft did not grant access to shared calendars. Your organisation's administrator may need to approve it."
 msgstr "Microsoft non ha concesso l'accesso ai calendari condivisi. Potrebbe servire l'approvazione dell'amministratore della tua organizzazione."
+
+#: lib/tymeslot/integrations/shared/reauth_handling.ex
+#, elixir-autogen, elixir-format
+msgid "The server refused the API key. Edit this integration and enter a new API key."
+msgstr "Il server ha rifiutato la chiave API. Modifica questa integrazione e inserisci una nuova chiave API."

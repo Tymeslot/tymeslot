@@ -119,9 +119,8 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
     end)
   end
 
-  # Delegates precedence (paused → needs_reauth → unhealthy → healthy) to the
-  # canonical `HealthCheck.attention_status/2` classifier, the same one the
-  # per-row badges use, so the two can never drift.
+  # Delegates precedence to the classifiers the per-row badges use
+  # (`attention_status/3` below), so the two can never drift.
   defp attention_for(integration, health_states, stuck_changes, tab) do
     health = Map.get(health_states, integration.id)
 
@@ -131,8 +130,14 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
       removed_attention(integration, tab)
   end
 
+  defp attention_status(:video, integration, health),
+    do: Video.attention_status(integration, health)
+
+  defp attention_status(:calendars, integration, health),
+    do: HealthCheck.attention_status(integration, health)
+
   defp connection_attention(integration, health, stuck_changes, tab) do
-    case HealthCheck.attention_status(integration, health) do
+    case attention_status(tab, integration, health) do
       :needs_reauth ->
         [
           %{
@@ -157,38 +162,40 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
           }
         ]
 
+      # The provider accepts the connection but refuses its rooms.
+      :rooms_refused ->
+        [
+          %{
+            tab: tab,
+            severity: :warning,
+            message:
+              dgettext("dashboard_integrations", "%{name}: new bookings get no video link.",
+                name: integration.name
+              )
+          }
+        ]
+
+      # The same sentence as the notice on the integration's card.
+      :meeting_link_invalid ->
+        [
+          %{
+            tab: tab,
+            severity: :warning,
+            message:
+              dgettext(
+                "dashboard_video",
+                "The meeting link placeholder is invalid, so all bookings currently share one room. Edit the integration to fix it."
+              )
+          }
+        ]
+
       :ok ->
-        room_creation_attention(integration, tab) ++
-          stuck_attention(Map.get(stuck_changes, integration.id), integration, tab)
+        stuck_attention(Map.get(stuck_changes, integration.id), integration, tab)
 
       _paused ->
         []
     end
   end
-
-  # A connection the provider accepts but whose rooms it refuses is the one
-  # problem `attention_status/2` cannot see: the credentials are fine, so the
-  # integration classifies as healthy. Its row says so with its own badge and
-  # notice, and this puts the same thing in the banner, which is otherwise the
-  # only place the refusal never reaches its owner. Only for an otherwise
-  # healthy integration, exactly as the row's badge is, so a paused or
-  # unreachable one still reports the worse problem first.
-  defp room_creation_attention(%{room_creation_error: nil}, _tab), do: []
-
-  defp room_creation_attention(%{room_creation_error: _code} = integration, tab),
-    do: [
-      %{
-        tab: tab,
-        severity: :warning,
-        message:
-          dgettext("dashboard_integrations", "%{name}: new bookings get no video link.",
-            name: integration.name
-          )
-      }
-    ]
-
-  # Calendar integrations have no such field, and so no such refusal.
-  defp room_creation_attention(_integration, _tab), do: []
 
   # CalDAV changes made in Tymeslot that the server kept refusing are no
   # longer sent (`Calendar.stuck_changes/1`), so the calendar differs from the
@@ -317,13 +324,21 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
     )
   end
 
+  @tab_params ~w(calendars video payments)
+
+  @doc """
+  The `?tab=` values the hub opens a tab for. Any other value opens the
+  Calendars tab, so a link carrying a misspelt one lands there unannounced.
+  """
+  @spec tab_params() :: [String.t()]
+  def tab_params, do: @tab_params
+
   # `?tab=payments` is only honoured when the host may access payments;
   # otherwise it falls back to calendars rather than rendering a gated tab.
   defp parse_tab(%{"tab" => "payments"}, false), do: :calendars
 
-  defp parse_tab(%{"tab" => tab}, _payments_allowed?)
-       when tab in ~w(calendars video payments),
-       do: String.to_existing_atom(tab)
+  defp parse_tab(%{"tab" => tab}, _payments_allowed?) when tab in @tab_params,
+    do: String.to_existing_atom(tab)
 
   defp parse_tab(_params, _payments_allowed?), do: :calendars
 

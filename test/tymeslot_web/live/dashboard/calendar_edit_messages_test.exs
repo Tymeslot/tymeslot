@@ -24,6 +24,16 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessagesTest do
 
     assert CalendarEditMessages.delete_failed_message(%{reason: :boom, retry: :not_queued}, false) ==
              "Failed to delete event"
+
+    assert CalendarEditMessages.delete_failed_message(
+             %{reason: :not_found, retry: :not_queued},
+             false
+           ) =~ "moved to another calendar in your account. Please delete it there"
+
+    assert CalendarEditMessages.delete_failed_message(
+             %{reason: :unconfirmed, retry: :not_queued},
+             false
+           ) =~ "couldn't confirm whether this event still exists"
   end
 
   test "a move the write gates refuse says why, as the refusal does" do

@@ -1,11 +1,14 @@
 /**
- * The badges an event block carries (calendar/render.js, render_month.js):
- * the seat lock on an event a group meeting with live seats sits on, which
- * is drawn without grips or `data-editable` and says why in its tooltip and
- * in the block's accessible name.
+ * The badges an event block carries (calendar/render.js, render_month.js,
+ * render_agenda.js): the seat lock on an event a group meeting with live
+ * seats sits on, which is drawn without grips or `data-editable` and says why
+ * in its tooltip and in the block's accessible name; the guests' replies; and
+ * the state every view gives an event in its classes and accessible name.
  */
 import { describe, expect, test } from "vitest";
+import { agendaGroups } from "../../calendar/agenda.js";
 import { renderGrid } from "../../calendar/render.js";
+import { renderAgenda } from "../../calendar/render_agenda.js";
 import { renderMonth } from "../../calendar/render_month.js";
 import { addDays, normaliseEvent, parseWall, periodDays } from "../../calendar/time.js";
 
@@ -16,6 +19,15 @@ const strings = {
   all_day: "All day",
   open_day: "%{date}, open day view",
   seat_locked: LOCK,
+  shown_as_free: "shown as free",
+  ended: "ended",
+  waiting_to_sync: "waiting to sync",
+  agenda_label: "Agenda",
+  agenda_lens_label: "Filter agenda",
+  agenda_lens_all: "All",
+  agenda_lens_bookings: "Bookings",
+  agenda_later: "Show later",
+  agenda_loading: "Loading more",
   icons: { lock: '<svg class="cal-ev-badge-icon" aria-hidden="true"></svg>', guests: '<svg class="cal-ev-badge-icon" aria-hidden="true"></svg>' },
 };
 const settings = { week_start: "monday", show_weekends: true, density: "comfortable", fold_night: false, time_format: "24h", working_hours: {} };
@@ -40,6 +52,12 @@ const week = (events) => {
 const month = (events) => {
   const holder = document.createElement("div");
   holder.innerHTML = renderMonth({ days: periodDays("month", "2026-10-14", "monday", true), date: "2026-10-14", today: "2026-10-14", events, settings, strings, cellHeight: 100, now: parseWall("2026-10-14T08:30") });
+  return holder;
+};
+
+const agenda = (events) => {
+  const holder = document.createElement("div");
+  holder.innerHTML = renderAgenda({ groups: agendaGroups(events, ["2026-10-14"], { today: "2026-10-14" }), strings, timeFormat: "24h", now: parseWall("2026-10-14T08:30"), done: true });
   return holder;
 };
 
@@ -109,5 +127,29 @@ describe("guest replies", () => {
     expect(bar.querySelector(".cal-mreplies.is-going")).not.toBeNull();
     expect(bar.getAttribute("aria-label")).toContain("3 of 3 guests going");
     expect(month([ev()]).querySelector(".cal-mreplies")).toBeNull();
+  });
+});
+
+describe("an event's state reads the same in every view", () => {
+  const state = { free: true, attention: true, locked: true, replies: { accepted: 1, declined: 0, total: 3, label: "1 of 3 guests going" } };
+  const days = { all_day: true, start: "2026-10-13", end: "2026-10-16" };
+
+  test.each([
+    ["time grid block", () => week([ev(state)]), ".cal-ev", ".cal-ev-replies"],
+    ["all-day bar", () => week([ev({ ...state, ...days })]), ".cal-adbar", ".cal-mreplies"],
+    ["month chip", () => month([ev(state)]), ".cal-mchip", ".cal-mreplies"],
+    ["month bar", () => month([ev({ ...state, ...days })]), ".cal-mbar", ".cal-mreplies"],
+    ["agenda row", () => agenda([ev(state)]), ".cal-agenda-row", ".cal-mreplies"],
+  ])("%s", (_name, draw, selector, replies) => {
+    const el = draw().querySelector(`${selector}[data-event-id="event-1"]`);
+    expect([...el.classList]).toEqual(expect.arrayContaining(["is-free", "is-attention", "is-locked"]));
+    expect(el.getAttribute("aria-label")).toMatch(new RegExp(`, shown as free, waiting to sync, 1 of 3 guests going, ${LOCK}$`));
+    expect(el.querySelector(".cal-ev-dot")).not.toBeNull();
+    expect(el.querySelector(`${replies}.is-pending`)).not.toBeNull();
+  });
+
+  test("an agenda row shows the lock only on a locked event", () => {
+    expect(agenda([ev(state)]).querySelector(".cal-agenda-status svg")).not.toBeNull();
+    expect(agenda([ev()]).querySelector(".cal-agenda-status svg")).toBeNull();
   });
 });

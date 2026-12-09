@@ -496,3 +496,8 @@ msgstr "Auch diese Meetingräume löschen. Der Beitrittslink für Teilnehmende a
 #, elixir-autogen, elixir-format
 msgid "Microsoft did not grant access to shared calendars. Your organisation's administrator may need to approve it."
 msgstr "Microsoft hat keinen Zugriff auf freigegebene Kalender gewährt. Möglicherweise muss der Administrator Ihrer Organisation den Zugriff genehmigen."
+
+#: lib/tymeslot/integrations/shared/reauth_handling.ex
+#, elixir-autogen, elixir-format
+msgid "The server refused the API key. Edit this integration and enter a new API key."
+msgstr "Der Server hat den API-Schlüssel abgelehnt. Bearbeiten Sie diese Integration und geben Sie einen neuen API-Schlüssel ein."

@@ -90,7 +90,8 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
         assigns.week_start,
         assigns.organizer_profile,
         assigns.month_availability_map,
-        ChosenLength.meeting_type(assigns)
+        ChosenLength.meeting_type(assigns),
+        assigns.booking_window_days
       )
 
     assigns =
@@ -250,7 +251,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                             </button>
                           </div>
                           <div class="week-day-strip">
-                            <%= for day <- CalendarDays.get_week_days(@current_week_start, @organizer_profile, @month_availability_map, @user_timezone, ChosenLength.meeting_type(assigns)) do %>
+                            <%= for day <- CalendarDays.get_week_days(@current_week_start, @organizer_profile, @month_availability_map, @user_timezone, ChosenLength.meeting_type(assigns), @booking_window_days) do %>
                               <button
                                 class={[
                                   "week-day-cell",

@@ -33,8 +33,7 @@ defmodule Tymeslot.Precommit.AffectedTest do
     "gettext",
     "credo",
     "xref",
-    "test",
-    "dialyzer"
+    "test"
   ]
 
   # Large enough that a one-domain selection stays under the threshold past
@@ -205,7 +204,8 @@ defmodule Tymeslot.Precommit.AffectedTest do
                {"migrations", "no migration changed"},
                {"workflows", "no workflow changed"},
                {"css tokens", "no booking-theme CSS changed"},
-               {"js", "no JavaScript changed"}
+               {"js", "no JavaScript changed"},
+               {"dialyzer", "too slow for a targeted run; the full gate and CI run it"}
              ]
     end
 
@@ -233,13 +233,16 @@ defmodule Tymeslot.Precommit.AffectedTest do
       end
     end
 
-    test "hex.audit is left to the full gate, whatever the diff touches" do
-      diff = ["mix.exs", "mix.lock", "lib/tymeslot/payments/stripe.ex"]
+    test "hex.audit and dialyzer are left to the full gate, whatever the diff touches" do
+      diff = ["mix.exs", "mix.lock", "config/config.exs", "lib/tymeslot/payments/stripe.ex"]
       narrowed = Affected.select(@steps, diff, index())
 
       refute "hex.audit" in names(narrowed)
+      refute "dialyzer" in names(narrowed)
 
       assert {"hex.audit", "reads the live Hex registry; the full gate runs it"} in narrowed.skipped
+
+      assert {"dialyzer", "too slow for a targeted run; the full gate and CI run it"} in narrowed.skipped
     end
 
     test "a docs-only diff runs nothing" do

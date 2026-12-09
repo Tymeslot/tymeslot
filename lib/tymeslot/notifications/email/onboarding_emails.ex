@@ -34,7 +34,7 @@ defmodule Tymeslot.Notifications.Email.OnboardingEmails do
 
   defp deliver_booking_link(%{profile: profile} = user) do
     if LinkAccessPolicy.has_username?(profile) do
-      send_booking_link(user, UrlBuilder.build_url(LinkAccessPolicy.scheduling_path(profile)))
+      send_booking_link(user, UrlBuilder.booking_url(profile.username))
     else
       Logger.warning("Skipping booking link email, host has no username", user_id: user.id)
       {:discard, @no_username}

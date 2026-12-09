@@ -10,11 +10,11 @@ defmodule TymeslotWeb.Dashboard.Availability.ListComponent do
   alias Tymeslot.Availability.{AvailabilityActions, Breaks, Window}
   alias Tymeslot.Availability.InputValidation, as: AvailabilityInputValidation
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Components.Dashboard.Availability.{ClearDayModal, DeleteBreakModal}
   alias TymeslotWeb.Dashboard.Availability.DayCardComponent
   alias TymeslotWeb.Dashboard.Availability.Helpers
   alias TymeslotWeb.Dashboard.Availability.ListComponent.BreakHelpers
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   # UI Helper Functions
 

@@ -496,3 +496,8 @@ msgstr "Excluir também estas salas de reunião. Os participantes das próximas 
 #, elixir-autogen, elixir-format
 msgid "Microsoft did not grant access to shared calendars. Your organisation's administrator may need to approve it."
 msgstr "A Microsoft não concedeu acesso aos calendários compartilhados. Talvez o administrador da sua organização precise aprovar esse acesso."
+
+#: lib/tymeslot/integrations/shared/reauth_handling.ex
+#, elixir-autogen, elixir-format
+msgid "The server refused the API key. Edit this integration and enter a new API key."
+msgstr "O servidor recusou a chave de API. Edite esta integração e digite uma nova chave de API."

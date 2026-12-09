@@ -120,7 +120,12 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormEmailVerificationTest do
     view = open_form(conn, meeting_type)
 
     assert has_element?(view, "[data-testid='requires-email-verification-toggle'][disabled]")
-    assert render(view) =~ "Turn off series booking to ask invitees to confirm their email."
+
+    assert has_element?(
+             view,
+             "[id^='requires-email-verification-toggle']",
+             "Meeting types that ask invitees to confirm their email cannot be booked as a series."
+           )
 
     forge_toggle(view, meeting_type)
 

@@ -72,6 +72,17 @@ defmodule Tymeslot.BookingPages.PageChangesTest do
     end
   end
 
+  describe "unlisted?/2" do
+    test "is a type on no page, which its direct link still books", %{page: page} do
+      on_page = %{1 => MapSet.new([page.id])}
+
+      refute BookingPages.unlisted?(on_page, %{id: 1, is_private: true})
+      assert BookingPages.unlisted?(%{}, %{id: 1, is_private: true})
+      refute BookingPages.unlisted?(%{}, %{id: 1, is_private: false})
+      refute BookingPages.unlisted?(%{}, %{id: 1, is_private: true, invitation_only: true})
+    end
+  end
+
   describe "meeting_type_paths/2" do
     test "agrees with meeting_type_path/2 for each type", %{
       user: user,

@@ -67,7 +67,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollShareLink do
   @spec share_url(map(), map()) :: String.t() | nil
   defp share_url(%{username: username}, poll)
        when is_binary(username) and username != "" do
-    UrlBuilder.build_url("/#{username}/poll/#{poll.token}")
+    UrlBuilder.poll_url(username, poll.token)
   end
 
   defp share_url(_profile, _poll), do: nil

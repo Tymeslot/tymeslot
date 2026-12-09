@@ -11,8 +11,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookingActions do
   (`Bookings.Policy`, `Meetings.Approval`), the same rate limits, the same
   dialogs (wrapped for the calendar in `BookingDeclineModal`,
   `BookingCancelModal` and `BookingRescheduleModal`, opened through
-  `ModalHook` under the Meetings page's names) and the same messages. Every
-  outcome reloads the events, so the grid shows what happened.
+  `ModalHook` under the Meetings page's names; `HostMoveModal` as it is) and
+  the same messages. Every outcome reloads the events, so the grid shows what
+  happened.
   """
 
   import Phoenix.Component, only: [assign: 2, assign: 3]
@@ -54,7 +55,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookingActions do
       answering_request: MapSet.new(),
       moving_booking: MapSet.new(),
       answering_opts: %{},
-      sending_reschedule: nil
+      sending_reschedule: nil,
+      host_move_meeting: nil
     )
     |> assign(Cancellation.dialog_assigns())
   end
@@ -114,15 +116,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookingActions do
     end)
   end
 
-  # `can_request_reschedule?/1` rather than the Meetings page's
-  # `can_reschedule_meeting?/1`: it refuses a held request, which the domain
-  # would refuse at confirm anyway.
+  # Asks the attendee for a new time, or opens the host's own move for a
+  # meeting they manage.
   def handle("reschedule", %{"id" => id}, socket) when is_binary(id) do
     user_id = socket.assigns.current_user.id
 
-    case ModalMeeting.fetch(user_id, %{"id" => id}, &Policy.can_request_reschedule?/1) do
+    case ModalMeeting.fetch(user_id, %{"id" => id}, &Policy.can_host_change_time?/1) do
       {:ok, meeting} ->
-        socket |> assign(:preview, nil) |> ModalHook.show_modal(:reschedule_request, meeting)
+        socket |> assign(:preview, nil) |> RescheduleRequest.open(meeting)
 
       {:error, :policy_blocked, reason} ->
         refuse(socket, reason)
@@ -157,6 +158,17 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookingActions do
   end
 
   def handle(_name, _params, socket), do: socket
+
+  @doc """
+  `HostMoveModal` answered: it closes, the events reload once the meeting
+  moved, and focus goes back to the event, as when any dialog closes.
+  """
+  @spec host_move_closed(socket(), :moved | :closed) :: socket()
+  def host_move_closed(socket, result),
+    do:
+      socket
+      |> RescheduleRequest.close_host_move(result, &reload_events/1)
+      |> push_event("calendar:preview-closed", %{})
 
   # Approving runs off the socket's process (`RequestActions.approve/3`), so
   # Accept shows its progress; `CalendarSurface.handle_async/3` hands the

@@ -156,12 +156,12 @@ msgstr "Plné vrácení"
 msgid "Issue refund"
 msgstr "Vrátit platbu"
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments are not enabled for this account."
 msgstr "Platby za schůzky nejsou pro tento účet zapnuté."
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments require an upgraded plan."
 msgstr "Platby za schůzky vyžadují vyšší tarif."
@@ -620,3 +620,8 @@ msgstr "Změna měny vynuluje cenu u všech placených typů schůzek – stáv
 #, elixir-autogen, elixir-format
 msgid "Currency updated. Paid meeting-type prices have been reset."
 msgstr "Měna byla změněna. Ceny placených typů schůzek byly vynulovány."
+
+#: lib/tymeslot_web/helpers/payments_access_message.ex
+#, elixir-autogen, elixir-format
+msgid "Unable to verify subscription status. Please try again."
+msgstr "Stav předplatného se nepodařilo ověřit. Zkuste to prosím znovu."

@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Helpers.DeletionDate do
   """
 
   alias Tymeslot.Auth.AccountDeletion
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   @spec format(DateTime.t(), Ecto.Schema.t()) :: String.t()
   def format(%DateTime{} = at, user) do

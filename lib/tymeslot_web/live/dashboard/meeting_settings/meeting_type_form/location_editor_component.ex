@@ -78,7 +78,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LocationEditorCo
     params = Map.put(changeset.params || %{}, "venue_ids", Enum.map(ids, &to_string/1))
     venues = socket.assigns.venues ++ [venue]
 
-    LiveView.send_update(socket.assigns.parent_myself, %{})
+    LiveView.send_update(socket.assigns.parent_myself, reload: true)
 
     {:ok,
      socket

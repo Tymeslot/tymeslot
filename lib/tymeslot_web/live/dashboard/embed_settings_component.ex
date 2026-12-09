@@ -17,7 +17,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
   alias Tymeslot.Themes.Catalog
   alias Tymeslot.Utils.UrlBuilder
   alias TymeslotWeb.Components.CoreComponents.Navigation
-  alias TymeslotWeb.Dashboard.BookingLinkShare
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers
   alias TymeslotWeb.Live.Dashboard.EmbedSettings.LivePreview
@@ -263,20 +262,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
 
   def handle_event("switch_tab", _params, socket),
     do: reject_invalid_event("switch_tab", socket)
-
-  def handle_event("copy_code", %{"type" => type}, socket) when type in @valid_embed_types do
-    code = Helpers.embed_code(type, Helpers.snippet_options(socket.assigns))
-
-    socket = BookingLinkShare.record(socket, socket.assigns.profile, "embed")
-    socket = push_event(socket, "copy-to-clipboard", %{text: code})
-
-    Flash.info(dgettext("dashboard_embed", "Code copied to clipboard!"))
-
-    {:noreply, socket}
-  end
-
-  def handle_event("copy_code", _params, socket),
-    do: reject_invalid_event("copy_code", socket)
 
   def handle_event("select_embed_type", %{"type" => type}, socket)
       when type in @valid_embed_types do

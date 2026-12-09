@@ -7,11 +7,10 @@ defmodule Tymeslot.Precommit.Affected do
   real time, so this keeps the gate's shape and drops what the diff cannot
   reach:
 
-    * **both compiles, gettext, xref and dialyzer** run whenever anything
-      that can reach the Elixir build changed. They are seconds when nothing
-      relevant moved (gettext and dialyzer skip their own work), and xref's
-      input, a new `alias`, `import` or struct reference, is not visible from
-      paths alone.
+    * **both compiles, gettext and xref** run whenever anything that can
+      reach the Elixir build changed. They are seconds when nothing relevant
+      moved (gettext skips its own work), and xref's input, a new `alias`,
+      `import` or struct reference, is not visible from paths alone.
     * **format and credo** check only the changed files they would check in a
       full run (see *Format and Credo*), and are skipped when there are none.
     * **deps.unlock, deps.audit, sobelow, migrations, workflows, css tokens
@@ -20,6 +19,10 @@ defmodule Tymeslot.Precommit.Affected do
     * **hex.audit** never runs: it reads the live Hex registry, not the
       diff, so no diff can tell whether its answer moved. The full gate
       runs it.
+    * **dialyzer** never runs either. The module graph is dense enough that
+      an ordinary change re-analyses hundreds of modules, which makes it the
+      step that decides how long the gate takes, while it rarely fails. The
+      full gate and CI run it.
     * **The suite** is narrowed by `Tymeslot.TestAffected.Selection`, the engine
       behind `mix test.affected`, and inherits its rule of widening to the full
       suite rather than guessing.
@@ -118,6 +121,8 @@ defmodule Tymeslot.Precommit.Affected do
     "deps.unlock" => {:deps, "mix.exs and mix.lock unchanged"},
     "deps.audit" => {:deps, "mix.exs and mix.lock unchanged"},
     "hex.audit" => {:never, "reads the live Hex registry; the full gate runs it"},
+    "dialyzer.incremental" =>
+      {:never, "too slow for a targeted run; the full gate and CI run it"},
     "sobelow" => {:security, "no web, config, auth or upload code changed"},
     "excellent_migrations.check_safety" => {:migrations, "no migration changed"},
     "actionlint" => {:workflows, "no workflow changed"},

@@ -76,12 +76,6 @@ defmodule Tymeslot.Notifications.EventsTest do
         environment: :test
       )
 
-      # Allow Orchestrator's immediate email side-effects to no-op so we can
-      # focus on the dispatch wiring rather than the email pipeline.
-      stub(Tymeslot.EmailServiceMock, :send_appointment_confirmations, fn _details ->
-        {:ok, %{}}
-      end)
-
       user = insert(:user)
 
       slack_integration =

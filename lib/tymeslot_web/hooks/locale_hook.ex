@@ -42,14 +42,14 @@ defmodule TymeslotWeb.Hooks.LocaleHook do
     do: mount_locale(:admin, params, session, socket)
 
   defp mount_locale(surface, params, session, socket) do
+    param = params["locale"] |> Locales.normalize() |> Locales.acceptable(surface)
+
     locale =
       Locales.resolve(
-        [params["locale"], dead_render_locale(session)],
+        [param, dead_render_locale(session)],
         Locales.default_locale_for(surface),
         surface
       )
-
-    param = Locales.acceptable(params["locale"], surface)
 
     # Global: reaches every Gettext backend in this process, not just Core's.
     Gettext.put_locale(locale)

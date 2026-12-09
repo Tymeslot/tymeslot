@@ -329,9 +329,19 @@ defmodule TymeslotWeb.SessionControllerTest do
       user = Factory.insert(:user)
       conn = conn |> AuthTestHelpers.log_in_user(user) |> delete(~p"/auth/logout")
 
-      assert redirected_to(conn) == "/"
+      assert redirected_to(conn) == "/auth/login?signed_out=1"
       assert Flash.get(conn.assigns.flash, :info) =~ "Logged out successfully"
       refute get_session(conn, :user_token)
+    end
+
+    test "shows the signed-out message on the page it redirects to", %{conn: conn} do
+      user = Factory.insert(:user)
+      conn = conn |> AuthTestHelpers.log_in_user(user) |> delete(~p"/auth/logout")
+      redirect_path = redirected_to(conn)
+
+      html = conn |> recycle() |> get(redirect_path) |> html_response(200)
+
+      assert html =~ "Logged out successfully."
     end
 
     # A Sign Out link left open while the session changed (signed out in
@@ -347,7 +357,7 @@ defmodule TymeslotWeb.SessionControllerTest do
         |> put_private(:plug_skip_csrf_protection, false)
         |> delete(~p"/auth/logout", %{"_csrf_token" => "stale-token"})
 
-      assert redirected_to(conn) == "/"
+      assert redirected_to(conn) == "/auth/login?signed_out=1"
       assert Flash.get(conn.assigns.flash, :info) =~ "Logged out successfully"
       refute get_session(conn, :user_token)
       refute UserSessionQueries.get_user_by_session_token(token)

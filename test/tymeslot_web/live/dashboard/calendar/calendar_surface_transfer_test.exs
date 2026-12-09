@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceTransferTest do
   import Tymeslot.TestHelpers.Eventually
   import TymeslotWeb.CalendarSurfaceHelpers
 
+  alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo
@@ -137,6 +138,22 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceTransferTest do
              lv,
              ~s|#calendar-panel-calendar option[value="#{integration.id}:family"][selected]|
            )
+  end
+
+  test "the colour chosen for the event moves with it", %{
+    lv: lv,
+    user: user,
+    integration: integration,
+    id: id
+  } do
+    open_panel(lv, id)
+    tomato = "#calendar-panel-colour button[phx-value-colour='tomato']"
+    lv |> element(tomato) |> render_click()
+    choose_calendar(lv, "#{integration.id}:family")
+    [{:create, %{uid: uid}}, _delete] = await_move(lv, 2)
+
+    assert Calendar.overrides_for(user.id) == %{{:external, integration.id, uid} => "tomato"}
+    assert has_element?(lv, tomato <> "[aria-pressed='true']")
   end
 
   test "a move whose original stayed behind says so and offers no undo", %{
@@ -331,6 +348,21 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceTransferTest do
       lv |> element("#calendar-panel-title") |> render_blur(%{"value" => "Renamed"})
 
       assert panel_status(lv) =~ "moving to another calendar"
+    end
+
+    test "a repeat change is refused", %{lv: lv} do
+      lv |> element("#calendar-panel-repeat") |> render_change(%{"preset" => "weekly"})
+
+      assert panel_status(lv) =~ "moving to another calendar"
+    end
+
+    test "a colour change is refused, and nothing is kept for it", %{lv: lv, user: user} do
+      lv
+      |> element("#calendar-panel-colour button[phx-value-colour='tomato']")
+      |> render_click()
+
+      assert render(lv) =~ "moving to another calendar"
+      assert Calendar.overrides_for(user.id) == %{}
     end
 
     test "a drag on the grid is refused", %{lv: lv, id: id} do

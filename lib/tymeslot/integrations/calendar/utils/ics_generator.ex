@@ -275,15 +275,16 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
   end
 
   # RFC 5545 §3.2.10 — `LANGUAGE` carries the BCP-47 language tag of the
-  # property's human-readable text. The configured locale codes, booking-only
-  # ones included, are bare primary language subtags and so already valid
-  # BCP-47. We read the locale active for this render (set by
+  # property's human-readable text, as a BCP 47 tag (`pt-PT`, not the Gettext
+  # code `pt_PT`). We read the locale active for this render (set by
   # `generate_ics_with/4`) so it cannot drift from the surrounding email
   # translation.
   defp language_param do
     locale = Gettext.get_locale(TymeslotWeb.Gettext)
 
-    if locale in Locales.supported_codes(:booking), do: ";LANGUAGE=#{locale}", else: ""
+    if locale in Locales.supported_codes(:booking),
+      do: ";LANGUAGE=#{Locales.bcp47(locale)}",
+      else: ""
   end
 
   # Only tag properties that actually carry text — an empty SUMMARY/LOCATION

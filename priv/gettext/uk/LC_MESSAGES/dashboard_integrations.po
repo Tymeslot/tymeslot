@@ -501,3 +501,8 @@ msgstr "Також видалити ці кімнати для зустріче�
 #, elixir-autogen, elixir-format
 msgid "Microsoft did not grant access to shared calendars. Your organisation's administrator may need to approve it."
 msgstr "Microsoft не надав доступу до спільних календарів. Можливо, це має схвалити адміністратор вашої організації."
+
+#: lib/tymeslot/integrations/shared/reauth_handling.ex
+#, elixir-autogen, elixir-format
+msgid "The server refused the API key. Edit this integration and enter a new API key."
+msgstr "Сервер відхилив ключ API. Відредагуйте цю інтеграцію та введіть новий ключ API."

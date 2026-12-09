@@ -63,7 +63,12 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.RescheduleRequest do
     end
   end
 
-  defp open(socket, meeting) do
+  @doc """
+  Opens the way to a new time for `meeting`, already checked: the host's own
+  move when they manage it, otherwise the dialog asking its attendee.
+  """
+  @spec open(Phoenix.LiveView.Socket.t(), MeetingSchema.t()) :: Phoenix.LiveView.Socket.t()
+  def open(socket, meeting) do
     if HostManaged.managed?(meeting),
       do: assign(socket, :host_move_meeting, meeting),
       else: ModalHook.show_modal(socket, :reschedule_request, meeting)

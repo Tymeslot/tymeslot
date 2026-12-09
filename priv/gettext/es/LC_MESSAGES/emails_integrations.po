@@ -502,13 +502,6 @@ msgstr "Puede que tu integración de video requiera atención"
 msgid "Our connection probes to your %{integration} integration have been failing intermittently for 48+ hours. The integration may already be working again. If it isn't, syncing and new bookings could be affected, so it's worth a quick check."
 msgstr "Nuestras comprobaciones de conexión con tu integración %{integration} fallan de forma intermitente desde hace más de 48 horas. Puede que la integración ya vuelva a funcionar. Si no, la sincronización y las nuevas reservas podrían verse afectadas, así que conviene revisarla."
 
-#: lib/tymeslot/emails/templates/integration_paused.ex
-#, elixir-autogen, elixir-format
-msgid "Your %{integration} integration has been failing connection checks for %{count}+ day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgid_plural "Your %{integration} integration has been failing connection checks for %{count}+ days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgstr[0] "Tu integración %{integration} no supera las comprobaciones de conexión desde hace %{count} día o más. La pusimos en pausa para que deje de consumir recursos y de generar avisos innecesarios. No se eliminó nada: tu configuración, tu selección de calendarios y tu historial se conservan."
-msgstr[1] "Tu integración %{integration} no supera las comprobaciones de conexión desde hace %{count} días o más. La pusimos en pausa para que deje de consumir recursos y de generar avisos innecesarios. No se eliminó nada: tu configuración, tu selección de calendarios y tu historial se conservan."
-
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
 #, elixir-autogen, elixir-format
 msgid "This is the only email you will get about this for now. If the same problem is still there in %{count} day, you will hear about it again. Your video settings show the notice for as long as it lasts."
@@ -545,3 +538,10 @@ msgstr "Tymeslot ya no puede usar tu integración %{integration}, y seguirá as�
 #, elixir-autogen, elixir-format
 msgid "Tymeslot can no longer use your %{integration} integration, and it will stay that way until you replace it. The reason is shown above. Until then your booking page may not offer times or take bookings, because Tymeslot will not offer a time it cannot check against this calendar or book one into it. Your existing bookings are not affected."
 msgstr "Tymeslot ya no puede usar tu integración %{integration}, y seguirá así hasta que la sustituyas. El motivo aparece arriba. Hasta entonces, puede que tu página de reservas no ofrezca horarios ni acepte reservas, porque Tymeslot no ofrece ningún horario que no pueda comprobar en este calendario ni agregar a él. Tus reservas existentes no se ven afectadas."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration has been failing connection checks for at least %{count} day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgid_plural "Your %{integration} integration has been failing connection checks for at least %{count} days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgstr[0] "Tu integración %{integration} no supera las comprobaciones de conexión desde hace %{count} día o más. La pusimos en pausa para que deje de consumir recursos y de generar avisos innecesarios. No se eliminó nada: tu configuración, tu selección de calendarios y tu historial se conservan."
+msgstr[1] "Tu integración %{integration} no supera las comprobaciones de conexión desde hace %{count} días o más. La pusimos en pausa para que deje de consumir recursos y de generar avisos innecesarios. No se eliminó nada: tu configuración, tu selección de calendarios y tu historial se conservan."

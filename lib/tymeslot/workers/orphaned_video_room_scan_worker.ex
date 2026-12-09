@@ -1,17 +1,15 @@
 defmodule Tymeslot.Workers.OrphanedVideoRoomScanWorker do
   @moduledoc """
-  Daily scan for cancelled meetings whose provider-side video room was never
-  deleted.
-
-  These accumulated while a disconnected integration made cancellation skip the
-  provider call silently. Re-enqueuing `Tymeslot.Workers.VideoSyncWorker` is
+  Daily scan for released meetings (cancelled, or expired unanswered) whose
+  provider-side video room was never deleted, because its delete failed or no
+  integration could reach it. Re-enqueuing `Tymeslot.Workers.VideoSyncWorker` is
   enough: it resolves the integration through
   `Tymeslot.Integrations.Video.IntegrationResolver`, so a room becomes reachable
   again the moment the user reconnects that provider, and a room that stays
   unreachable is logged rather than retried for ever.
 
   The scan converges because a successful provider delete clears
-  `video_room_id`: a cancelled meeting still carrying one is genuinely
+  `video_room_id`: a released meeting still carrying one is genuinely
   outstanding work, not simply a meeting that once had a room.
 
   Mirrors `Tymeslot.Workers.VideoRoomRecoveryScanWorker`, which handles the
@@ -25,15 +23,23 @@ defmodule Tymeslot.Workers.OrphanedVideoRoomScanWorker do
 
   require Logger
 
-  # Cancellation enqueues its own delete job with five attempts and a backoff
+  # Releasing a booking enqueues its own delete job with five attempts and a backoff
   # chain of roughly ten minutes. Waiting an hour keeps the scan from racing a
   # job that is still retrying.
   @settle_seconds 3600
 
+  # How long after its meeting an expired booking's room is still retried.
+  @expired_lookback_days 30
+
   @impl Oban.Worker
   def perform(_job) do
-    cutoff = DateTime.add(DateTime.utc_now(), -@settle_seconds, :second)
-    meetings = MeetingListQueries.list_cancelled_with_video_room(cutoff)
+    now = DateTime.utc_now()
+
+    meetings =
+      MeetingListQueries.list_released_with_video_room(
+        DateTime.add(now, -@settle_seconds, :second),
+        DateTime.add(now, -@expired_lookback_days, :day)
+      )
 
     enqueued =
       Enum.count(meetings, fn meeting ->

@@ -8,7 +8,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypesListComponent do
 
   alias Tymeslot.BookingPages
   alias TymeslotWeb.Dashboard.MeetingSettings.Card
-  alias TymeslotWeb.Dashboard.MeetingSettings.PageVisibility
 
   attr :meeting_types, :list, required: true
   attr :show_add_form, :boolean, default: false
@@ -65,7 +64,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypesListComponent do
                 timezone={@timezone}
                 time_format={@time_format}
                 payments_accepted={@payments_accepted}
-                unlisted={PageVisibility.unlisted?(@page_memberships, type)}
+                unlisted={BookingPages.unlisted?(@page_memberships, type)}
                 link_path={@link_paths[type.id]}
                 myself={@parent_myself}
               />

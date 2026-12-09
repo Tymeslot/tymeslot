@@ -145,11 +145,4 @@ defmodule Tymeslot.Integrations.Calendar.MailboxOrg.ProviderTest do
       assert client.calendar_paths == []
     end
   end
-
-  describe "setup_component/0" do
-    test "points at the matching LiveComponent" do
-      assert Provider.setup_component() ==
-               TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavFamilyConfig
-    end
-  end
 end

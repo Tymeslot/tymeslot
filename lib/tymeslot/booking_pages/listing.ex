@@ -33,7 +33,44 @@ defmodule Tymeslot.BookingPages.Listing do
     page.profile_id
     |> ProfileQueries.user_id_for_profile()
     |> MeetingTypes.get_all_meeting_types()
-    |> Enum.filter(&(&1.is_private and Map.get(memberships, &1.id) == sole))
+    |> Enum.filter(
+      &(listable?(&1) and not listed_on?(nil, memberships, &1) and
+          Map.get(memberships, &1.id) == sole)
+    )
+  end
+
+  @doc """
+  Whether any page can list `meeting_type`. None lists an invitation-only
+  type, whatever its flag and memberships say: it keeps both, for when it is
+  opened to everyone again.
+  """
+  @spec listable?(map()) :: boolean()
+  def listable?(%{invitation_only: true}), do: false
+  def listable?(_meeting_type), do: true
+
+  @doc """
+  Whether `meeting_type` is listed on `page`, nil being the profile's own
+  page at `/<username>`, given the profile's `memberships/1`. An inactive
+  type keeps its listings.
+  """
+  @spec listed_on?(BookingPageSchema.t() | nil, map(), map()) :: boolean()
+  def listed_on?(page, memberships, meeting_type),
+    do: listable?(meeting_type) and assigned_to?(page, memberships, meeting_type)
+
+  defp assigned_to?(nil, _memberships, meeting_type), do: not meeting_type.is_private
+
+  defp assigned_to?(%{id: page_id}, memberships, meeting_type),
+    do: page_id in Map.get(memberships, meeting_type.id, MapSet.new())
+
+  @doc """
+  Whether `meeting_type` is on no page at all and so bookable only through
+  its direct link, given the profile's `memberships/1`. An invitation-only
+  type is not: its direct link books nothing.
+  """
+  @spec unlisted?(map(), map()) :: boolean()
+  def unlisted?(memberships, meeting_type) do
+    listable?(meeting_type) and not listed_on?(nil, memberships, meeting_type) and
+      not Map.has_key?(memberships, meeting_type.id)
   end
 
   @doc """

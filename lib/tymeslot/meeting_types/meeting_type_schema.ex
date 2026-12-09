@@ -488,7 +488,9 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     end
   end
 
-  defp reserved_slug?(slug),
+  @doc "Whether `slug` is an address no meeting type may have."
+  @spec reserved_slug?(String.t()) :: boolean()
+  def reserved_slug?(slug),
     do: Regex.match?(@reserved_slug_format, slug) or slug in @reserved_slugs
 
   # A location's label is stored with any localised default put back into
@@ -613,30 +615,4 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
   """
   @spec valid_icons() :: [String.t()]
   def valid_icons, do: @valid_icons
-
-  @doc """
-  Returns the list of valid icons with their display names.
-  """
-  @spec valid_icons_with_names() :: [{String.t(), String.t()}]
-  def valid_icons_with_names do
-    [
-      {"none", "No Icon"},
-      {"hero-bolt", "Lightning - Quick meetings"},
-      {"hero-chat-bubble-left-right", "Chat - Discussion meetings"},
-      {"hero-hand-raised", "Hand - Business meetings"},
-      {"hero-chart-bar", "Chart - Analysis meetings"},
-      {"hero-flag", "Flag - Strategic meetings"},
-      {"hero-clock", "Clock - Scheduled meetings"},
-      {"hero-phone", "Phone - Call meetings"},
-      {"hero-light-bulb", "Light Bulb - Brainstorming"},
-      {"hero-wrench-screwdriver", "Wrench - Technical meetings"},
-      {"hero-book-open", "Book - Learning meetings"},
-      {"hero-rocket-launch", "Rocket - Project meetings"},
-      {"hero-beaker", "Beaker - Casual meetings"},
-      {"hero-building-office-2", "Building - In-person meetings"},
-      {"hero-map-pin", "Map pin - On-location meetings"},
-      {"hero-video-camera", "Video camera - Online meetings"},
-      {"hero-globe-alt", "Globe - Remote meetings"}
-    ]
-  end
 end

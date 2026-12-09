@@ -74,6 +74,13 @@ defmodule TymeslotWeb.Hooks.LocaleHookTest do
       assert socket.assigns.locale_param == "pl"
     end
 
+    test "reads a regional ?locale= written as a BCP 47 tag" do
+      {:cont, socket} = LocaleHook.on_mount(:default, %{"locale" => "pt-PT"}, %{}, socket())
+
+      assert socket.assigns.locale == "pt_PT"
+      assert socket.assigns.locale_param == "pt_PT"
+    end
+
     test "without one, the dead render's pick, or none" do
       {:cont, socket} =
         LocaleHook.on_mount(:default, %{}, %{"locale_choice" => "fr"}, socket())

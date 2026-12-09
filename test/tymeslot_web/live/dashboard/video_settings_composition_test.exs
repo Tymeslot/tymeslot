@@ -351,7 +351,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsCompositionTest do
           provider: "mirotalk",
           name: "Team Room",
           base_url: "https://miro.example.org",
-          api_key_encrypted: Encryption.encrypt("live-api-key-abcdef123456")
+          api_key_encrypted: Encryption.encrypt("stored-test-api-key")
         )
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
@@ -375,13 +375,43 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsCompositionTest do
         "integration" => %{
           "name" => "Team Room Renamed",
           "base_url" => "https://miro.example.org",
-          "api_key" => "brand-new-api-key-123456",
+          "api_key" => "stored-test-api-key",
           "zqx" => "1"
         }
       })
 
       assert render(view) =~ "Integration updated successfully"
       assert Repo.get!(VideoIntegrationSchema, integration.id).name == "Team Room Renamed"
+    end
+  end
+
+  describe "edit modal — the card follows the edit" do
+    # Any re-render of the dashboard reloads the cards, and the first save's
+    # success flash causes one, which hides a missed update on a first edit.
+    # The second save's flash is the same message and changes nothing, so the
+    # second name reaches the card only through what the dialog sends on
+    # saving.
+    test "each rename shows on the card at once, the second one included",
+         %{conn: conn, user: user} do
+      integration =
+        insert(:video_integration,
+          user: user,
+          provider: "mirotalk",
+          name: "Team Room",
+          base_url: "https://miro.example.org",
+          api_key_encrypted: Encryption.encrypt("stored-test-api-key")
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
+
+      assert has_element?(view, "h2, h3", "Team Room")
+
+      rename(view, integration, "Team Room Renamed")
+      assert has_element?(view, "h2, h3", "Team Room Renamed")
+
+      rename(view, integration, "Team Room Final")
+      assert has_element?(view, "h2, h3", "Team Room Final")
+      refute has_element?(view, "h2, h3", "Team Room Renamed")
     end
   end
 
@@ -424,5 +454,25 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsCompositionTest do
 
       assert render(view) =~ "Failed to update integration"
     end
+  end
+
+  defp rename(view, integration, name) do
+    view
+    |> element(
+      "button[phx-click='show'][phx-value-id='#{integration.id}'][phx-target='#edit-video-modal']"
+    )
+    |> render_click()
+
+    view
+    |> form("#edit-video-integration-form", %{
+      "integration" => %{
+        "name" => name,
+        "base_url" => "https://miro.example.org",
+        "api_key" => "stored-test-api-key"
+      }
+    })
+    |> render_submit()
+
+    refute has_element?(view, "#edit-video-integration-form")
   end
 end

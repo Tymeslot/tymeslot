@@ -36,12 +36,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.BookingPageVisibilityTest do
     test "rows are none without a username, since every address is under it", %{page: page} do
       assert PageVisibility.rows(nil, [page], %{}, %{id: 1, is_private: false}) == []
     end
-
-    test "a type is unlisted only when it is on no page", %{page: page} do
-      refute PageVisibility.unlisted?(%{1 => MapSet.new([page.id])}, %{id: 1, is_private: true})
-      assert PageVisibility.unlisted?(%{}, %{id: 1, is_private: true})
-      refute PageVisibility.unlisted?(%{}, %{id: 1, is_private: false})
-    end
   end
 
   test "the editor lists a type on a page and the card names it", ctx do

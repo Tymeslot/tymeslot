@@ -340,11 +340,4 @@ defmodule Tymeslot.Integrations.Calendar.Zimbra.ProviderTest do
       assert Provider.delete_event(client, "zimbra-event-123", []) == :ok
     end
   end
-
-  describe "setup_component/0" do
-    test "returns the CaldavFamilyConfig component module" do
-      assert Provider.setup_component() ==
-               TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavFamilyConfig
-    end
-  end
 end

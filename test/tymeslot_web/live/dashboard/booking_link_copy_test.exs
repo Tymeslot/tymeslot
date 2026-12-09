@@ -87,7 +87,8 @@ defmodule TymeslotWeb.Dashboard.BookingLinkCopyTest do
     {:ok, view, _html} = live(conn, ~p"/dashboard/embed")
     assert is_nil(shared_at(profile))
 
-    view |> element("button[phx-click='copy_code'][phx-value-type='inline']") |> render_click()
+    assert has_element?(view, ~s{#embed-copy-inline[phx-hook="CopyOnClick"]})
+    view |> element("#embed-copy-inline") |> render_click()
 
     assert %DateTime{} = shared_at(profile)
 
@@ -123,6 +124,15 @@ defmodule TymeslotWeb.Dashboard.BookingLinkCopyTest do
     view |> element("#copy-scheduling-link") |> render_click()
 
     assert %DateTime{} = shared_at(profile)
+  end
+
+  test "the page carries the words for a copy the browser refuses", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/dashboard/meeting-settings")
+
+    assert has_element?(
+             view,
+             ~s([data-copy-failure="Couldn't copy. Your browser blocked the clipboard."])
+           )
   end
 
   test "a channel the buttons do not use is ignored", %{conn: conn, profile: profile} do

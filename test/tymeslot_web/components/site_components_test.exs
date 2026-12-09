@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Components.SiteComponentsTest do
 
   import Phoenix.Component, only: [sigil_H: 2]
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers
 
   alias TymeslotWeb.Components.SiteComponents
 
@@ -50,6 +51,29 @@ defmodule TymeslotWeb.Components.SiteComponentsTest do
       html = render_component(&SiteComponents.navigation/1, current_user: nil)
 
       assert html =~ ~s(href="/auth/login")
+    end
+  end
+
+  describe "home_path" do
+    test "is where both logos take a signed-out visitor of the marketing site" do
+      with_scoped_config(:tymeslot, logo_links_to_marketing: true, site_home_path: "/home")
+
+      nav = fn assigns -> render_component(&SiteComponents.navigation/1, assigns) end
+      footer = fn assigns -> render_component(&SiteComponents.site_footer/1, assigns) end
+
+      assert logo_href(nav.(current_user: nil, home_path: "/de")) == ["/de"]
+      assert logo_href(nav.(current_user: nil)) == ["/home"]
+      assert logo_href(nav.(current_user: %{id: 1}, home_path: "/de")) == ["/dashboard"]
+
+      assert logo_href(footer.(home_path: "/de")) == ["/de"]
+      assert logo_href(footer.([])) == ["/"]
+    end
+
+    defp logo_href(html) do
+      html
+      |> Floki.parse_fragment!()
+      |> Floki.find("a:has(img)")
+      |> Floki.attribute("href")
     end
   end
 

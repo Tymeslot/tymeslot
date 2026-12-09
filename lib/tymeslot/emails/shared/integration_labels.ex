@@ -74,9 +74,9 @@ defmodule Tymeslot.Emails.Shared.IntegrationLabels do
 
   @doc "The dashboard page the owner manages integrations of `kind` on."
   @spec settings_url(kind()) :: String.t()
-  def settings_url(:calendar), do: UrlBuilder.build_url("/dashboard/integrations?tab=calendars")
-  def settings_url(:video), do: UrlBuilder.build_url("/dashboard/integrations?tab=video")
-  def settings_url(_kind), do: UrlBuilder.build_url("/dashboard/integrations")
+  def settings_url(:calendar), do: UrlBuilder.dashboard_url(:integrations, tab: "calendars")
+  def settings_url(:video), do: UrlBuilder.dashboard_url(:integrations, tab: "video")
+  def settings_url(_kind), do: UrlBuilder.dashboard_url(:integrations)
 
   # Brand names are English in every locale, so the check reads the English
   # word.

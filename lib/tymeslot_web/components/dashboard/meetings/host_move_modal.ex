@@ -6,8 +6,9 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.HostMoveModal do
   Such a meeting has no booker to ask for a new time, so the dashboard's
   Reschedule opens this instead of the reschedule request. The time is read
   in the host's timezone and the meeting keeps its length. On a move, or when
-  the host closes it, it tells the owning `BookingsManagementComponent`
-  (`host_move: :moved | :closed`).
+  the host closes it, it tells the component that owns it (`parent_module`
+  and `parent_id`: the Meetings page's `BookingsManagementComponent` or the
+  calendar's `CalendarSurface`) with `host_move: :moved | :closed`.
 
   A move counts against the host's `:dashboard_reschedule` rate limit, the
   bucket the dashboard's other moves and reschedule requests share.

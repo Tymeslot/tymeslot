@@ -13,7 +13,7 @@ defmodule TymeslotWeb.Themes.Shared.SlotGrouping do
   knowing why.
   """
 
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.Availability.SlotKey
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
   @typedoc """
@@ -163,5 +163,8 @@ defmodule TymeslotWeb.Themes.Shared.SlotGrouping do
     |> Enum.sort_by(fn {hour, _slots} -> hour end)
   end
 
-  defp hour_of(slot), do: TimeSlots.parse_time_slot(slot.time).hour
+  defp hour_of(slot) do
+    {:ok, {time, _offset}} = SlotKey.parse(slot.time)
+    time.hour
+  end
 end

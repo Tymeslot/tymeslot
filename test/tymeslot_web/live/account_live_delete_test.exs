@@ -16,8 +16,8 @@ defmodule TymeslotWeb.AccountLiveDeleteTest do
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Utils.LocaleFormat
   alias Tymeslot.Workers.AccountDeletionWorker
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   defmodule ForwardingHook do
     @moduledoc false

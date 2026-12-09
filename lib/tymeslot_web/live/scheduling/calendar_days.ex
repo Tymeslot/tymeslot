@@ -1,13 +1,16 @@
 defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
   @moduledoc """
   The day data the scheduling flow's calendars render: the month grid
-  (`get_calendar_days/7`, trailing weeks wholly in the next month trimmed by
-  `trim_trailing_other_month_weeks/1`) and the week strip (`get_week_days/5`).
+  (`get_calendar_days/8`, trailing weeks wholly in the next month trimmed by
+  `trim_trailing_other_month_weeks/1`) and the week strip (`get_week_days/6`).
 
   Both answer which days are bookable from the real availability map when
   one is loaded, and otherwise from the host's business hours on the same
   `availability_config` the domain uses, so the grid and the strip never
-  disagree. Demo profiles answer from the demo provider instead. Positioning
+  disagree. The fallback reaches as far as the page's `booking_window_days`
+  (`OrganizerHelpers.assign_booking_window/1`), which its arrows move within:
+  moving a session of a series, that can lie past the meeting type's own
+  window. Demo profiles answer from the demo provider instead. Positioning
   the calendar and navigating it live in `CalendarHelpers`.
   """
 
@@ -30,6 +33,8 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
       - nil: Use business hours only (fast)
       - :loading: Show loading state
       - %{}: Use real conflict-aware availability
+    - meeting_type: The meeting type being booked, if chosen
+    - booking_window_days: The page's booking window (see the moduledoc)
   """
   @spec get_calendar_days(
           String.t(),
@@ -38,7 +43,8 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
           :monday | :sunday,
           map() | nil,
           map() | atom() | nil,
-          map() | nil
+          map() | nil,
+          pos_integer() | nil
         ) :: [map()]
   def get_calendar_days(
         user_timezone,
@@ -47,10 +53,11 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
         week_start,
         organizer_profile,
         availability_map,
-        meeting_type \\ nil
+        meeting_type \\ nil,
+        booking_window_days \\ nil
       ) do
     if organizer_profile do
-      config = month_config(organizer_profile, meeting_type, user_timezone)
+      config = month_config(organizer_profile, meeting_type, user_timezone, booking_window_days)
 
       Calculate.get_calendar_days(
         user_timezone,
@@ -69,11 +76,11 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
 
   # A demo profile's days come from the provider's predicate; every other
   # profile's from its own schedule.
-  defp month_config(organizer_profile, meeting_type, user_timezone) do
+  defp month_config(organizer_profile, meeting_type, user_timezone, booking_window_days) do
     case Demo.day_available_fn(organizer_profile, user_timezone) do
       nil ->
         schedule = Schedules.resolve_for(meeting_type, organizer_profile)
-        availability_config(schedule, organizer_profile, meeting_type)
+        availability_config(schedule, organizer_profile, meeting_type, booking_window_days)
 
       available? ->
         %{fallback_availability_fn: available?}
@@ -84,9 +91,9 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
   Whether a loaded calendar has no day the booker can pick: true only once
   `availability_status` is `:loaded`, so the claim never flashes up while a
   month or week is still loading, nor stands beside a failed load as if it
-  were known. `days` are a month grid's (`get_calendar_days/7`, whose padding
+  were known. `days` are a month grid's (`get_calendar_days/8`, whose padding
   days of the neighbouring months do not count) or a week strip's
-  (`get_week_days/5`).
+  (`get_week_days/6`).
   """
   @spec nothing_free?([map()], atom()) :: boolean()
   def nothing_free?(days, :loaded), do: none_free?(days)
@@ -133,13 +140,21 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
   @doc """
   Gets calendar days for a week view.
   """
-  @spec get_week_days(Date.t(), map(), map() | atom() | nil, String.t(), map() | nil) :: [map()]
+  @spec get_week_days(
+          Date.t(),
+          map(),
+          map() | atom() | nil,
+          String.t(),
+          map() | nil,
+          pos_integer() | nil
+        ) :: [map()]
   def get_week_days(
         week_start,
         organizer_profile,
         availability_map,
         user_timezone,
-        meeting_type \\ nil
+        meeting_type \\ nil,
+        booking_window_days \\ nil
       ) do
     if organizer_profile do
       today = CalendarHelpers.visitor_today(user_timezone)
@@ -150,7 +165,8 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
           organizer_profile,
           availability_map,
           user_timezone,
-          meeting_type
+          meeting_type,
+          booking_window_days
         )
 
       Enum.map(0..6, fn day_offset ->
@@ -182,7 +198,8 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
          organizer_profile,
          availability_map,
          user_timezone,
-         meeting_type
+         meeting_type,
+         booking_window_days
        ) do
     cond do
       availability_map == :loading ->
@@ -195,7 +212,8 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
             organizer_profile,
             availability_map,
             user_timezone,
-            meeting_type
+            meeting_type,
+            booking_window_days
           )
 
         fn date, date_string ->
@@ -213,7 +231,8 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
               organizer_profile,
               availability_map,
               meeting_type,
-              user_timezone
+              user_timezone,
+              booking_window_days
             )
 
           available? ->
@@ -249,12 +268,20 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
          organizer_profile,
          availability_map,
          user_timezone,
-         meeting_type
+         meeting_type,
+         booking_window_days
        ) do
     if week_covered?(week_start, availability_map) do
       fn _date, _date_string -> {false, false} end
     else
-      day_availability_lookup(week_start, organizer_profile, nil, user_timezone, meeting_type)
+      day_availability_lookup(
+        week_start,
+        organizer_profile,
+        nil,
+        user_timezone,
+        meeting_type,
+        booking_window_days
+      )
     end
   end
 
@@ -269,10 +296,15 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
          organizer_profile,
          availability_map,
          meeting_type,
-         user_timezone
+         user_timezone,
+         booking_window_days
        ) do
     schedule = fallback_schedule(organizer_profile, availability_map, meeting_type)
-    fallback_config = fallback_config(schedule, organizer_profile, week_start, meeting_type)
+
+    fallback_config =
+      schedule
+      |> availability_config(organizer_profile, meeting_type, booking_window_days)
+      |> prefetch_week(week_start)
 
     fn date, _date_string ->
       {Calculate.day_bookable_by_business_hours?(date, user_timezone, fallback_config), false}
@@ -302,17 +334,12 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
     end
   end
 
-  # The same config the month grid builds, so the week strip answers the
-  # availability question with the domain's rule rather than a second copy of
-  # it. Prefetched because this runs inside the template render of a public
-  # page: without it the seven per-day business-hours lookups each hit the
-  # database.
-  defp fallback_config(schedule, organizer_profile, week_start, meeting_type) do
-    config = availability_config(schedule, organizer_profile, meeting_type)
-
+  # Prefetched because this runs inside the template render of a public page:
+  # without it the seven per-day business-hours lookups each hit the database.
+  defp prefetch_week(config, week_start) do
     Calculate.prefetch_schedule_data(
       config,
-      schedule && schedule.id,
+      config.schedule_id,
       Date.add(week_start, -1),
       Date.add(week_start, 7)
     )
@@ -326,7 +353,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
   # `owner_timezone` is read through `Profiles.timezone/1`, as everywhere an
   # owner's clock is read, so a nil profile timezone resolves to the same zone
   # here as on the real availability path.
-  @spec availability_config(map() | nil, map(), map() | nil) :: %{
+  @spec availability_config(map() | nil, map(), map() | nil, pos_integer() | nil) :: %{
           required(:schedule_id) => integer() | nil,
           required(:max_advance_booking_days) => pos_integer(),
           required(:min_advance_hours) => non_neg_integer(),
@@ -337,12 +364,13 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
           required(:duration_minutes) => pos_integer(),
           required(:owner_timezone) => String.t()
         }
-  defp availability_config(schedule, organizer_profile, meeting_type) do
+  defp availability_config(schedule, organizer_profile, meeting_type, booking_window_days) do
     schedule
     |> Schedules.config(meeting_type)
     |> Map.merge(%{
       duration_minutes: Offer.duration_minutes(meeting_type, nil),
       owner_timezone: Profiles.timezone(organizer_profile)
     })
+    |> Map.update!(:max_advance_booking_days, &max(&1, booking_window_days || &1))
   end
 end

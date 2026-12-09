@@ -9,7 +9,7 @@ defmodule TymeslotWeb.AccountLive.Helpers do
   import Phoenix.Component, only: [assign: 3]
 
   alias Tymeslot.Auth.AccountDeletion
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Hooks.ModalHook
 
   # Provider constants

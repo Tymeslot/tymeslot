@@ -453,6 +453,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsTest do
                )
     end
 
+    test "answers :not_found for a missing event when asked to" do
+      ReqTest.stub(:tymeslot_http, fn conn -> Conn.send_resp(conn, 404, "") end)
+
+      assert {:error, :not_found} =
+               Events.delete_calendar_event(@caldav_client, "/calendars/user/personal/", "gone",
+                 skip_breaker: true,
+                 missing: :error
+               )
+    end
+
     test "routes DELETE via opts[:provider_event_id] when the event lives on a non-primary calendar" do
       # Regression: a multi-calendar CalDAV integration would previously send
       # DELETE to the FIRST calendar path with the event's UID appended,

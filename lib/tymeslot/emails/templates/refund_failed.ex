@@ -82,7 +82,7 @@ defmodule Tymeslot.Emails.Templates.RefundFailed do
 
       intro = intro(context.series_cancellation?, amount, attendee)
       details = details(context, amount)
-      payments_url = UrlBuilder.build_url("/dashboard/payments")
+      payments_url = UrlBuilder.dashboard_url(:payments)
 
       MjmlEmail.base_email()
       |> to(recipient(context.host_name, context.host_email))

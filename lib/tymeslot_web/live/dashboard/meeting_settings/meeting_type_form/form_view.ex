@@ -84,6 +84,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
       assign(assigns,
         tabs_id: @tabs_id,
         create_hint_id: "meeting-type-form-#{assigns.id}-create-hint",
+        series_conflicts: SeriesHandlers.setting_conflicts(assigns),
         translation_status:
           if(assigns.is_edit,
             do:
@@ -199,6 +200,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
             charges_enabled={@payments_charges_enabled}
             group_bookings_enabled={@group_bookings_enabled}
             requires_email_verification={@requires_email_verification}
+            series_conflict={@series_conflicts.payment_required}
             payment_required={@payment_required}
             payment_price={@payment_price}
             currency={@payment_currency}
@@ -221,6 +223,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
                 group_bookings_allowed: @group_bookings_allowed,
                 requires_approval: @requires_approval,
                 requires_email_verification: @requires_email_verification,
+                payment_required: @payment_required,
+                series: @series,
                 extra_lengths: Map.get(@form_data, "extra_lengths", []),
                 locations: @locations,
                 fixed_dates: @fixed_dates,
@@ -268,6 +272,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
           <.fixed_dates_section
             fixed_dates={@fixed_dates}
             group={@group_bookings_enabled}
+            series_conflict={@series_conflicts.fixed_dates}
             is_edit={@is_edit}
             sessions={@session_rows}
             offered_times={@offered_time_rows}
@@ -308,7 +313,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
           <.email_verification_section
             requires_email_verification={@requires_email_verification}
             payment_required={@payment_required}
-            series_enabled={@series.series_mode != nil}
+            series_conflict={@series_conflicts.requires_email_verification}
             errors={
               @form_errors
               |> FormValidationHelpers.field_errors(:requires_email_verification)
@@ -348,6 +353,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
             type={@type}
             parent={@parent_myself}
             group={@group_bookings_enabled}
+            series_conflict={@series_conflicts.invitation_only}
             username={@username}
             pages={PageVisibility.rows(@username, @booking_pages, @page_memberships, @type)}
             pages_editable={@pages_editable}

@@ -63,7 +63,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.WeekGrid do
 
   alias Phoenix.LiveView.JS
   alias TymeslotWeb.Components.MeetingUtils
-  alias TymeslotWeb.Live.Scheduling.{CalendarHelpers, CalendarNavigation}
+  alias TymeslotWeb.Live.Scheduling.CalendarNavigation
   alias TymeslotWeb.Themes.Shared.Components.SeatBadge
   alias TymeslotWeb.Themes.Shared.Components.SlotList
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
@@ -248,7 +248,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.WeekGrid do
       disabled={@loading}
       aria-pressed={to_string(@selected)}
     >
-      {LocalizationHelpers.format_time_by_locale(CalendarHelpers.parse_slot_time(@slot.time))}
+      {LocalizationHelpers.format_slot_label(@slot.time)}
       <SeatBadge.seat_badge display={@seat_display} />
     </button>
     """

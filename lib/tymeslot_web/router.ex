@@ -196,9 +196,10 @@ defmodule TymeslotWeb.Router do
     # LiveView authentication routes with route bundle loading. A signed-in
     # user is sent on from the login and sign-up screens; the emailed-link
     # screens (password reset, email verification) stay reachable. A page a
-    # guarded route sent the visitor from is kept for after sign-in.
+    # guarded route sent the visitor from is kept for after sign-in. When SSO
+    # is the only way in, the login page starts it straight away.
     scope "/" do
-      pipe_through TymeslotWeb.Plugs.ReturnTo
+      pipe_through [TymeslotWeb.Plugs.ReturnTo, TymeslotWeb.Plugs.AutoOAuthRedirect]
 
       live_session :auth,
         session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},

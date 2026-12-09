@@ -81,7 +81,11 @@ defmodule Tymeslot.CalendarGrid.EventDeletionTest do
 
       assert {uid, context, opts} ==
                {event.uid, {caldav.id, user.id},
-                [provider_event_id: "/cal/design-review.ics", calendar_id: "/cal/"]}
+                [
+                  missing: :error,
+                  provider_event_id: "/cal/design-review.ics",
+                  calendar_id: "/cal/"
+                ]}
 
       assert {:error, :not_found} = ProviderCalendarEventQueries.get_by_uid(caldav.id, event.uid)
     end
@@ -104,7 +108,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletionTest do
       assert {:ok, _result} = Changes.delete_event(user.id, event)
       # No href to address the event by, but the calendar it is on is still
       # known and still narrows the delete.
-      assert_received {:deleted, _uid, _context, [calendar_id: "/cal/"]}
+      assert_received {:deleted, _uid, _context, [missing: :error, calendar_id: "/cal/"]}
     end
 
     test "leaves a meeting that is no longer live alone, and says it cancelled nothing", %{
@@ -319,7 +323,12 @@ defmodule Tymeslot.CalendarGrid.EventDeletionTest do
                  Changes.delete_event(user.id, first, :occurrence)
 
         assert_received {:deleted, _uid, _context, opts}
-        assert opts == [provider_event_id: "series-1_20260601T090000Z", calendar_id: "primary"]
+
+        assert opts == [
+                 missing: :error,
+                 provider_event_id: "series-1_20260601T090000Z",
+                 calendar_id: "primary"
+               ]
 
         assert cached_uids(integration) == Enum.sort([second.uid, unrelated.uid])
       end
@@ -342,7 +351,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletionTest do
 
         assert uid == first.uid
         assert_received {:deleted, _uid, _context, opts}
-        assert opts == [provider_event_id: "series-1", calendar_id: "primary"]
+        assert opts == [missing: :error, provider_event_id: "series-1", calendar_id: "primary"]
         assert cached_uids(integration) == [unrelated.uid]
       end
 
@@ -360,7 +369,10 @@ defmodule Tymeslot.CalendarGrid.EventDeletionTest do
         expect_delete(:ok)
 
         assert {:ok, _deleted} = Changes.delete_event(user.id, master, :series)
-        assert_received {:deleted, _uid, _context, [provider_event_id: "series-1"] ++ _rest}
+
+        assert_received {:deleted, _uid, _context,
+                         [missing: :error, provider_event_id: "series-1"] ++ _rest}
+
         assert cached_uids(integration) == [unrelated.uid]
       end
 

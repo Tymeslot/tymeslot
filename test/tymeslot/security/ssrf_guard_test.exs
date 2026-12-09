@@ -1,3 +1,56 @@
+# Defined above the test module: an async module starts running as soon as it
+# is compiled, before the rest of its file.
+defmodule SsrfGuardOkResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts), do: :ok
+end
+
+defmodule SsrfGuardPrivateResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts),
+    do: {:error, "URL resolves to a private or local network address"}
+end
+
+defmodule SsrfGuardResolvingResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts), do: :ok
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def resolve_public(_url, _opts), do: {:ok, [{93, 184, 216, 34}]}
+end
+
+defmodule SsrfGuardInternalResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts), do: :ok
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def resolve_internal(_url, _opts), do: {:ok, [{172, 18, 0, 5}]}
+end
+
+defmodule SsrfGuardPublicInternalResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts), do: :ok
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def resolve_internal(_url, _opts),
+    do: {:error, "Plain http to an internal name must resolve to a private network address"}
+end
+
 defmodule Tymeslot.Security.SsrfGuardTest do
   @moduledoc """
   Tests `Tymeslot.Security.SsrfGuard` — the request-time SSRF gate applied to
@@ -164,55 +217,4 @@ defmodule Tymeslot.Security.SsrfGuardTest do
       assert :ok = SsrfGuard.validate("http://10.0.0.1/dav.php", allow_private: true)
     end
   end
-end
-
-defmodule SsrfGuardOkResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts), do: :ok
-end
-
-defmodule SsrfGuardPrivateResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts),
-    do: {:error, "URL resolves to a private or local network address"}
-end
-
-defmodule SsrfGuardResolvingResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts), do: :ok
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def resolve_public(_url, _opts), do: {:ok, [{93, 184, 216, 34}]}
-end
-
-defmodule SsrfGuardInternalResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts), do: :ok
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def resolve_internal(_url, _opts), do: {:ok, [{172, 18, 0, 5}]}
-end
-
-defmodule SsrfGuardPublicInternalResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts), do: :ok
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def resolve_internal(_url, _opts),
-    do: {:error, "Plain http to an internal name must resolve to a private network address"}
 end

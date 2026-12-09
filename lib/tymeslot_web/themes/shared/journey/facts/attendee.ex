@@ -68,6 +68,9 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
   end
 
   @impl Fact
+  def may_require, do: [:series, :answers]
+
+  @impl Fact
   def required?(_assigns), do: true
 
   # A booking was made: its meeting's uid, or, for a seat on a group

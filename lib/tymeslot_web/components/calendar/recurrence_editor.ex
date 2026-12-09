@@ -46,7 +46,7 @@ defmodule TymeslotWeb.Components.Calendar.RecurrenceEditor do
   alias Phoenix.LiveView.JS
   alias Tymeslot.Integrations.Calendar.Recurrence.Pattern
   alias Tymeslot.Integrations.Calendar.Recurrence.Summary, as: RecurrenceSummary
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   attr :recurrence_rule, :string, default: nil
   attr :timezone, :string, default: nil

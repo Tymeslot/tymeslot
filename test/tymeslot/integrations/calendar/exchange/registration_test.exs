@@ -27,13 +27,6 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.RegistrationTest do
   end
 
   describe "the connection UI pairing" do
-    test "setup_component/0 names a module that exists" do
-      # A bare module reference as a value produces no compile warning, so a
-      # rename on either side would hand the LiveView a missing module at
-      # runtime rather than failing the build.
-      assert Code.ensure_loaded?(Provider.setup_component())
-    end
-
     test "the picker's form gate admits exchange" do
       # Without this the Connect button falls through to the catch-all and
       # flashes "Unsupported provider": the provider renders a card that

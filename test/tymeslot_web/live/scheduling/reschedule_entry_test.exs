@@ -27,6 +27,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleEntryTest do
   alias Ecto.Changeset
   alias Tymeslot.Repo
   alias Tymeslot.RescheduleTestSetup
+  alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Paged
   alias TymeslotWeb.Themes.Shared.Journey.Progress
   alias TymeslotWeb.ThemeTestMatrix
@@ -131,15 +132,8 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleEntryTest do
       pinned_type
     end
 
-    @tag :capture_log
-    test "a later session of a series reaches a year past its first", %{
-      conn: conn,
-      user: user,
-      profile: profile,
-      meeting: meeting,
-      original_start: original_start
-    } do
-      first = DateTime.add(original_start, -6, :day)
+    # Makes `meeting` the second session of a series whose first is at `first`.
+    defp make_second_of_series(user, meeting, first) do
       series = insert(:booking_series, organizer_user: user, first_start_at: first)
 
       insert(:meeting,
@@ -154,6 +148,18 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleEntryTest do
       )
 
       meeting |> Changeset.change(series_id: series.id, series_position: 2) |> Repo.update!()
+    end
+
+    @tag :capture_log
+    test "a later session of a series reaches a year past its first", %{
+      conn: conn,
+      user: user,
+      profile: profile,
+      meeting: meeting,
+      original_start: original_start
+    } do
+      first = DateTime.add(original_start, -6, :day)
+      make_second_of_series(user, meeting, first)
 
       {:ok, view, _html} =
         live(conn, "/#{profile.username}?timezone=UTC&reschedule_meeting_uid=#{meeting.uid}")
@@ -165,6 +171,40 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleEntryTest do
       # day 365 after its first session, tomorrow.
       assert :sys.get_state(view.pid).socket.assigns.booking_window_days ==
                Date.diff(Date.add(DateTime.to_date(first), 365), Date.utc_today()) + 1
+    end
+
+    # The shipped themes, and the fixture that draws the shared month calendar.
+    for %{id: theme, name: name} <- ThemeTestMatrix.all() ++ [ThemeTestMatrix.fetch!("96")] do
+      @tag :capture_log
+      @tag theme: theme
+      test "#{name} keeps a series session's later days open when the calendar fails", %{
+        conn: conn,
+        user: user,
+        profile: profile,
+        meeting: meeting,
+        original_start: original_start
+      } do
+        make_second_of_series(user, meeting, DateTime.add(original_start, -6, :day))
+
+        stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
+          {:error, :all_calendars_unavailable}
+        end)
+
+        {:ok, view, _html} =
+          live(conn, "/#{profile.username}?timezone=UTC&reschedule_meeting_uid=#{meeting.uid}")
+
+        BookingDriver.choose_meeting_type(view, hd(BookingDriver.meeting_types(view)))
+
+        # Past the schedule's 30 days, within the series' year.
+        day = Date.utc_today() |> Date.add(40) |> Date.to_iso8601()
+        BookingDriver.show_date(view, day)
+
+        wait_until(fn ->
+          :sys.get_state(view.pid).socket.assigns.availability_status == :error
+        end)
+
+        assert has_element?(view, "[data-fact='date'][data-value='#{day}']:not([disabled])")
+      end
     end
 
     @tag :capture_log

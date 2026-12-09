@@ -1,9 +1,11 @@
 defmodule TymeslotWeb.Gettext.CompletenessBookingOnlyTest do
   @moduledoc """
   A booking-only locale is held to the guest domains for completeness and to every
-  other gate in full, as `Tymeslot.GettextCompletenessCase` enforces. Runs the case's
-  `Catalogue` checks over a fixture directory with two domains (`guest_a`, `host_b`)
-  and one admin locale (`en`) beside one booking-only locale (`xx`).
+  other gate in full, as `Tymeslot.GettextCompletenessCase` enforces, and a partial
+  locale to the domains named for it in the same way. Runs the case's `Catalogue`
+  checks over a fixture directory with two domains (`guest_a`, `host_b`) and one
+  admin locale (`en`) beside one other (`xx`), loaded as booking-only or as a partial
+  admin locale.
   """
   use ExUnit.Case, async: true
 
@@ -45,7 +47,7 @@ defmodule TymeslotWeb.Gettext.CompletenessBookingOnlyTest do
     assert Catalogue.plural_count_mismatches(catalogues) == []
     assert Catalogue.missing_catalogues(catalogues) == []
     assert Catalogue.header_problems(catalogues) == []
-    assert Catalogue.unknown_guest_domains(catalogues) == []
+    assert Catalogue.unknown_required_domains(catalogues) == []
     assert {[], []} = Catalogue.template_drift(catalogues, "xx", "host_b")
   end
 
@@ -114,6 +116,46 @@ defmodule TymeslotWeb.Gettext.CompletenessBookingOnlyTest do
   test "a guest domain with no template is reported", %{path: path} do
     catalogues = load(path, booking_only_domains: ["guest_a", "guest_typo"])
 
-    assert Catalogue.unknown_guest_domains(catalogues) == ["guest_typo"]
+    assert Catalogue.unknown_required_domains(catalogues) == ["guest_typo"]
+  end
+
+  describe "a partial admin locale" do
+    defp load_partial(path, required) do
+      load(path,
+        admin_locales: ["en", "xx"],
+        booking_only_locales: [],
+        partial_locales: %{"xx" => required}
+      )
+    end
+
+    test "passes with its named domains complete and the others empty", %{path: path} do
+      catalogues = load_partial(path, ["guest_a"])
+
+      assert Catalogue.untranslated(catalogues) == []
+      assert Catalogue.unknown_required_domains(catalogues) == []
+    end
+
+    test "fails on an untranslated message in a named domain", %{path: path} do
+      guest = po(path, "xx", "guest_a")
+      File.write!(guest, guest |> File.read!() |> String.replace("Xx boek", ""))
+
+      assert Catalogue.untranslated(load_partial(path, ["guest_a"])) == [
+               "xx (partial)/guest_a: Book a slot"
+             ]
+    end
+
+    test "still needs every catalogue file", %{path: path} do
+      File.rm!(po(path, "xx", "host_b"))
+
+      assert Catalogue.missing_catalogues(load_partial(path, ["guest_a"])) == [
+               "xx (partial)/host_b.po"
+             ]
+    end
+
+    test "a named domain with no template is reported", %{path: path} do
+      catalogues = load_partial(path, ["guest_a", "partial_typo"])
+
+      assert Catalogue.unknown_required_domains(catalogues) == ["partial_typo"]
+    end
   end
 end

@@ -225,7 +225,15 @@ defmodule TymeslotWeb.Dashboard.EmbedMeetingTypesTest do
         |> form("#embed-link-prefill-form")
         |> render_change(%{"prefill" => %{"name" => "Ann Lee", "email" => "ann@example.com"}})
 
-      assert [_only_the_link] = Regex.scan(~r/#name=/, html)
+      doc = Floki.parse_document!(html)
+
+      for type <- ~w(inline popup floating) do
+        [text] = Floki.attribute(doc, "#embed-copy-#{type}", "data-copy-text")
+        refute text =~ "#name="
+      end
+
+      [link] = Floki.attribute(doc, "#embed-copy-link", "data-copy-text")
+      assert link =~ "#name=Ann%20Lee"
       assert inline_address(html) == "joern-5"
     end
 
@@ -236,9 +244,13 @@ defmodule TymeslotWeb.Dashboard.EmbedMeetingTypesTest do
       |> form("#embed-link-prefill-form")
       |> render_change(%{"prefill" => %{"name" => "Ann", "email" => "ann@example.com"}})
 
-      view |> element("button[phx-value-type='link']", "Copy") |> render_click()
+      [text] =
+        view
+        |> element("#embed-copy-link")
+        |> render()
+        |> Floki.parse_fragment!()
+        |> Floki.attribute("data-copy-text")
 
-      assert_push_event(view, "copy-to-clipboard", %{text: text})
       assert text =~ ~s(/joern-5?layout=column#name=Ann&email=ann%40example.com">)
     end
   end

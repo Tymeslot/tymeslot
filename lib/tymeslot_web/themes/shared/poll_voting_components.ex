@@ -22,7 +22,7 @@ defmodule TymeslotWeb.Themes.Shared.PollVotingComponents do
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Polls.PollParticipantSchema
   alias Tymeslot.Timezones
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
   alias TymeslotWeb.Themes.Shared.PollVotingLocation
   alias TymeslotWeb.Themes.Shared.SecurityFields

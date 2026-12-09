@@ -29,7 +29,7 @@ defmodule Tymeslot.Emails.Templates.SignupAttemptNotice do
     Text
   }
 
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   # Account security information about an attempt the owner may not have made.
   @intent :alert

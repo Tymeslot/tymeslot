@@ -15,7 +15,7 @@ defmodule Tymeslot.Availability.TimeSlotsOwnerAnchorTest do
 
   import Tymeslot.Test.SlotGridHelpers
 
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.AvailabilityTestHelpers
   alias Tymeslot.Utils.DateTimeUtils
 
   @owner_timezone "Europe/Berlin"
@@ -137,7 +137,7 @@ defmodule Tymeslot.Availability.TimeSlotsOwnerAnchorTest do
     |> hourly_slots(date)
     |> Enum.map(fn slot ->
       date
-      |> DateTime.new!(TimeSlots.parse_time_slot(slot), booker_timezone)
+      |> DateTime.new!(AvailabilityTestHelpers.slot_time(slot), booker_timezone)
       |> DateTimeUtils.convert_to_timezone(@owner_timezone)
       |> DateTime.to_time()
     end)

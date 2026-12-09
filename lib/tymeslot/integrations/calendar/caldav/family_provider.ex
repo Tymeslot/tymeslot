@@ -61,11 +61,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FamilyProvider do
       @impl Provider
       def connection_test_bucket, do: :caldav
 
-      @doc "Returns the component module that renders the CalDAV-family configuration form"
-      @spec setup_component() :: module()
-      def setup_component,
-        do: TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavFamilyConfig
-
       @impl Provider
       def config_schema, do: Callbacks.config_schema(unquote(member), unquote(descriptions))
 

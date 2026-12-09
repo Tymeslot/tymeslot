@@ -56,6 +56,8 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     max_attempts: 5,
     priority: 2
 
+  import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
+
   alias Tymeslot.CalendarGrid
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -72,12 +74,6 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   alias Tymeslot.Workers.VideoSync.Discards
 
   require Logger
-
-  # A rate-limited sync snoozes on `ErrorPolicy`'s growing interval for this
-  # many executions, about half an hour in all. A server still throttling after
-  # that falls through to the ordinary retries, which end the job, so a server
-  # that throttles for good cannot keep it snoozing for ever.
-  @max_rate_limit_snoozes 10
 
   # How long a released room waits for an integration that can reach it.
   @release_snooze_seconds 86_400
@@ -164,8 +160,8 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   # meeting again before writing (`CalendarEventSync.replace/3`,
   # `Tymeslot.Meetings.VideoRoomAttachment.persist/2`), so whichever writes
   # first, the other gives way.
-  def release(%{id: meeting_id, video_room_id: event_id, provider_event_id: event_id})
-      when is_binary(meeting_id) and is_binary(event_id) do
+  def release(%{id: meeting_id, video_room_id: room_id, provider_event_id: event_id})
+      when is_binary(meeting_id) and is_event_room(room_id, event_id) do
     case CalendarEventScheduler.schedule_calendar_replacement(meeting_id, event_id) do
       {:ok, _job} -> {:ok, :calendar_event}
       {:error, reason} -> {:error, reason}
@@ -399,8 +395,13 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
   # A grid event's own calendar event (an attached Teams meeting) is never
   # recorded; should one be, it goes with the event, as a booking's does.
-  defp dispatch_event_room(action, %{room_id: id, provider_event_id: id} = room, executions),
-    do: handle_result(:ok, action, event_room_target(room), executions)
+  defp dispatch_event_room(
+         action,
+         %{room_id: room_id, provider_event_id: event_id} = room,
+         executions
+       )
+       when is_event_room(room_id, event_id),
+       do: handle_result(:ok, action, event_room_target(room), executions)
 
   defp dispatch_event_room(action, room, executions) do
     resolvable = %{
@@ -438,9 +439,10 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   # provider is left alone and only the local record converges.
   defp dispatch(
          action,
-         %{video_room_id: event_id, provider_event_id: event_id} = meeting,
+         %{video_room_id: room_id, provider_event_id: event_id} = meeting,
          executions
-       ),
+       )
+       when is_event_room(room_id, event_id),
        do: handle_result(:ok, action, meeting_target(meeting), executions)
 
   defp dispatch(action, meeting, executions) do
@@ -496,7 +498,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   #
   # Clearing the room id after a delete is what makes "still holding a room id"
   # mean "cleanup has not happened yet", which both
-  # `Tymeslot.Workers.OrphanedVideoRoomScanWorker` (cancelled meetings) and
+  # `Tymeslot.Workers.OrphanedVideoRoomScanWorker` (released meetings) and
   # `Tymeslot.Workers.ExpiredVideoRoomCleanupWorker` (meetings that ended a while
   # ago) rely on to converge instead of re-deleting the same rooms nightly.
   defp handle_result(:ok, action, target, _executions) when action in @removals,
@@ -559,14 +561,6 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     {:discard, ErrorPolicy.discard_reason(categorized)}
   end
 
-  # The provider is throttling Tymeslot. Retrying at once would only extend the
-  # throttle, so the job snoozes on the growing interval room creation uses,
-  # which costs no attempt, until the snooze budget is spent.
-  defp handle_result({:error, :rate_limited}, _action, _target, executions)
-       when executions < @max_rate_limit_snoozes do
-    ErrorPolicy.to_result(:rate_limited, executions)
-  end
-
   # The provider's circuit breaker is open: every attempt made before it
   # recovers is refused instantly. Snooze past the recovery window, the same
   # policy `VideoRoomWorker` already applies, rather than burning one of this
@@ -575,13 +569,23 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     ErrorPolicy.to_result(:circuit_open, executions, target.provider)
   end
 
-  defp handle_result({:error, reason}, action, target, _executions) do
-    Logger.warning(
-      "Provider video sync failed, will retry",
-      target.log ++ [action: action, reason: LogFormat.reason(reason)]
-    )
+  defp handle_result({:error, reason}, action, target, executions) do
+    case ErrorPolicy.categorize(reason) do
+      # The provider is throttling Tymeslot. Retrying at once would only extend
+      # the throttle, so the job snoozes on the growing interval room creation
+      # uses, which costs no attempt, until the snooze budget is spent.
+      # `categorize/1` recognises each shape providers report a 429 in.
+      {:error, :rate_limited} ->
+        ErrorPolicy.to_result(:rate_limited, executions)
 
-    {:error, reason}
+      _other ->
+        Logger.warning(
+          "Provider video sync failed, will retry",
+          target.log ++ [action: action, reason: LogFormat.reason(reason)]
+        )
+
+        {:error, reason}
+    end
   end
 
   # The booking's join links are dead and go with the room. Its calendar event

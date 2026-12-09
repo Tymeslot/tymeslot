@@ -127,6 +127,7 @@ defmodule TymeslotWeb.Components.FlagHelpers do
     "cs" => :cze,
     "pl" => :pol,
     "pt" => :bra,
+    "pt_PT" => :prt,
     "es" => :esp,
     "nl" => :nld
   }

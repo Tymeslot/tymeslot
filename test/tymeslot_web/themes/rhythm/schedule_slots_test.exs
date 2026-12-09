@@ -31,7 +31,7 @@ defmodule TymeslotWeb.Themes.Rhythm.ScheduleSlotsTest do
   import Tymeslot.Factory
   import Tymeslot.SlotPickerTestHelpers
 
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.AvailabilityTestHelpers
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -70,7 +70,7 @@ defmodule TymeslotWeb.Themes.Rhythm.ScheduleSlotsTest do
       times = rendered_times(view)
       assert times != []
 
-      assert Enum.all?(times, &(TimeSlots.parse_time_slot(&1).hour == open)),
+      assert Enum.all?(times, &(AvailabilityTestHelpers.slot_time(&1).hour == open)),
              "expected only the open hour's minutes to render, got: #{inspect(times)}"
 
       # The same minute offset in a closed hour is certainly on offer, and must
@@ -94,7 +94,7 @@ defmodule TymeslotWeb.Themes.Rhythm.ScheduleSlotsTest do
 
       times = rendered_times(view)
       assert times != []
-      assert Enum.all?(times, &(TimeSlots.parse_time_slot(&1).hour == earliest))
+      assert Enum.all?(times, &(AvailabilityTestHelpers.slot_time(&1).hour == earliest))
       assert has_element?(view, slot_selector(List.first(times)))
     end
 
@@ -112,7 +112,11 @@ defmodule TymeslotWeb.Themes.Rhythm.ScheduleSlotsTest do
       view |> element("[data-testid='slot-hour'][phx-value-hour='#{later}']") |> render_click()
 
       assert has_element?(view, slot_selector(expected))
-      assert Enum.all?(rendered_times(view), &(TimeSlots.parse_time_slot(&1).hour == later))
+
+      assert Enum.all?(
+               rendered_times(view),
+               &(AvailabilityTestHelpers.slot_time(&1).hour == later)
+             )
     end
 
     @tag :capture_log
@@ -214,7 +218,10 @@ defmodule TymeslotWeb.Themes.Rhythm.ScheduleSlotsTest do
       times = rendered_times(view)
       assert times != []
 
-      assert times |> Enum.map(&TimeSlots.parse_time_slot(&1).hour) |> Enum.uniq() |> length() > 1,
+      assert times
+             |> Enum.map(&AvailabilityTestHelpers.slot_time(&1).hour)
+             |> Enum.uniq()
+             |> length() > 1,
              "expected the flat grid to show every hour's slots at once"
     end
 

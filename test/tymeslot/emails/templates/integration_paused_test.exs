@@ -34,11 +34,18 @@ defmodule Tymeslot.Emails.Templates.IntegrationPausedTest do
       assert email.html_body =~ "/dashboard/integrations?tab=video"
     end
 
-    test "renders the configured cutoff" do
+    test "states how many days it had been failing" do
       email = IntegrationPaused.render(@user, %{provider: :zoom}, :video, 21)
 
       assert email.text_body =~ "after 21 days of failed health checks"
-      assert email.text_body =~ "for 21+ days"
+      assert email.text_body =~ "for at least 21 days."
+    end
+
+    test "states a single day in the singular" do
+      email = IntegrationPaused.render(@user, %{provider: :zoom}, :video, 1)
+
+      assert email.text_body =~ "after 1 day of failed health checks"
+      assert email.text_body =~ "for at least 1 day."
     end
 
     test "lists the steps in both parts" do

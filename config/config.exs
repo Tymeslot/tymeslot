@@ -55,16 +55,6 @@ config :tymeslot,
 
   # Navigation: Where the logo/home link points to
   site_home_path: "/dashboard",
-  contact_url: nil,
-  about_url: nil,
-  features_url: nil,
-  pricing_url: nil,
-  # Optional "Enterprise" marketing page, surfaced as a footer link when set.
-  # nil by default so Core standalone omits it entirely; a deployment that ships
-  # an enterprise page overrides it with that route.
-  enterprise_url: nil,
-  privacy_policy_url: nil,
-  terms_and_conditions_url: nil,
   # Base URL for documentation articles. Self-hosted instances link to the public SaaS docs.
   docs_article_base_url: "https://tymeslot.app/docs",
 
@@ -353,7 +343,7 @@ config :tymeslot, TymeslotWeb.Gettext, default_locale: "en"
 #   1. A catalogue for every domain in priv/gettext/, plus a
 #      GLOSSARY.<code>.md settling register and terminology.
 #   2. The per-locale formatting code: month and weekday names, date order and
-#      number separators in `TymeslotWeb.Helpers.LocaleFormat`, the clock in
+#      number separators in `Tymeslot.Utils.LocaleFormat`, the clock in
 #      `Tymeslot.Utils.DateTimeUtils.TimeFormat`, the checkout language in
 #      `Tymeslot.MeetingPayments.CheckoutSessions.stripe_locale/1`, and the flag
 #      in `TymeslotWeb.Components.FlagHelpers`.
@@ -371,9 +361,16 @@ config :tymeslot, TymeslotWeb.Gettext, default_locale: "en"
 # application keeps per locale. It is listed under `booking_only:`, never under
 # `supported:` as well, and cannot be the `default:`.
 #
-# The code is a bare language subtag ("pt", never "pt_BR"): `LocalePlug` reduces
-# every request locale to its primary subtag, so a regional code would be listed
-# in the switcher and never selected. Name the variant in `name` instead, and see
+# The code is a bare language subtag ("pt", never "pt_BR"), except for a
+# regional variant written as a language of its own, listed as
+# `<language>_<REGION>` ("pt_PT"), the form Gettext's directories take. It is
+# an independent locale with a complete catalogue: nothing falls back from
+# "pt_PT" to "pt", or the other way. `LocalePlug` keeps a request tag's region
+# only when that exact pair is registered here (`pt-PT` selects "pt_PT"); any
+# other region is dropped (`de-AT` selects "de", `pt-BR` selects "pt"). Where a
+# code leaves Elixir (HTML `lang`, JavaScript, embed snippets, ICS) it is
+# written as a BCP 47 tag through `Tymeslot.Locales.bcp47/1`, and `embed.js`
+# keys its strings by that tag (`'pt-pt'`). Name the variant in `name`, and see
 # priv/gettext/TRANSLATING.md for the translator-facing side.
 config :tymeslot, :locales,
   supported: [
@@ -386,6 +383,7 @@ config :tymeslot, :locales,
     %{code: "it", name: "Italiano", country_code: :ita},
     %{code: "pl", name: "Polski", country_code: :pol},
     %{code: "pt", name: "Português (Brasil)", country_code: :bra},
+    %{code: "pt_PT", name: "Português (Portugal)", country_code: :prt},
     %{code: "uk", name: "Українська", country_code: :ukr}
   ],
   # Booking-only locales; see the comment above this block.

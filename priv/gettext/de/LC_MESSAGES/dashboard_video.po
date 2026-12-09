@@ -431,6 +431,7 @@ msgstr "Die Adresse, unter der Sie Nextcloud öffnen, einschließlich eines etwa
 msgid "The full URL where your MiroTalk P2P instance is hosted"
 msgstr "Die vollständige URL, unter der Ihre MiroTalk-P2P-Instanz gehostet wird"
 
+#: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #: lib/tymeslot_web/live/dashboard/video_settings/components.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting link placeholder is invalid, so all bookings currently share one room. Edit the integration to fix it."

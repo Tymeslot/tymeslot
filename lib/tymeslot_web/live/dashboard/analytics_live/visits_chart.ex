@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.VisitsChart do
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   @width 800
   @height 200

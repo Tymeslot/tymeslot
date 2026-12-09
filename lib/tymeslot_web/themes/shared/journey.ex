@@ -184,10 +184,10 @@ defmodule TymeslotWeb.Themes.Shared.Journey do
   @doc """
   The journey `opts` describe, checked while a theme compiles. Raises a
   `CompileError` at `caller` naming every problem: an unknown fact; a fact
-  collected before one it needs (its `requires/1` given `%{}`, and the answers
-  before the attendee when both are collected); a fact collected twice; the
-  meeting type, slot, answers or attendee collected by no moment (the answers
-  because any meeting type may have questions); a moment or outcome
+  collected before one it needs (its `requires/1` given `%{}`) or, where the
+  journey collects it, may need (its `may_require/0`); a fact collected
+  twice; the meeting type, slot, answers or attendee collected by no moment
+  (the answers because any meeting type may have questions); a moment or outcome
   component that is not a loaded LiveComponent; a default for a fact the
   moment does not collect, or with a strategy its fact does not take; a
   navigator that is not one; a moment key used twice or named like an
@@ -352,13 +352,13 @@ defmodule TymeslotWeb.Themes.Shared.Journey do
             "#{inspect(needed)} collected before it"
   end
 
-  # The answers come before the attendee whenever both are collected: the
-  # attendee needs them when the meeting type has questions, which only a
-  # booking can say.
-  defp static_requires(:attendee, facts, places) when is_map_key(places, :answers),
-    do: Enum.uniq(facts[:attendee].requires(%{}) ++ [:answers])
-
-  defp static_requires(key, facts, _places), do: facts[key].requires(%{})
+  # Only a booking can say whether it needs what a fact may require, so the
+  # order must hold for one that does. A journey that does not collect such a
+  # fact never asks it.
+  defp static_requires(key, facts, places) do
+    fact = facts[key]
+    Enum.uniq(fact.requires(%{}) ++ Enum.filter(fact.may_require(), &is_map_key(places, &1)))
+  end
 
   defp before?(nil, _place), do: false
   defp before?(needed_place, place), do: needed_place < place

@@ -496,3 +496,13 @@ msgstr "Strona rezerwacji nie jest już dostępna w tym języku. Wybierz inny."
 #, elixir-autogen, elixir-format
 msgid "This event already has notes in Exchange that Tymeslot doesn't show, so they were not replaced. Please change them in Outlook."
 msgstr "To wydarzenie ma już w Exchange notatki, których Tymeslot nie pokazuje, więc ich nie zastąpiono. Zmień je w Outlooku."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This event has moved to another calendar in your account. Please delete it there, in your calendar app."
+msgstr "To wydarzenie zostało przeniesione do innego kalendarza na tym samym koncie. Usuń je tam, w aplikacji kalendarza."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar couldn't confirm whether this event still exists, so it wasn't deleted. It is refreshing now; if the event is still there afterwards, try again."
+msgstr "Kalendarz nie mógł potwierdzić, czy to wydarzenie nadal istnieje, więc go nie usunięto. Właśnie się odświeża; jeśli po odświeżeniu wydarzenie nadal tam będzie, spróbuj ponownie."

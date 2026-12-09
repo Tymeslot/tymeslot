@@ -47,6 +47,7 @@ defmodule Tymeslot.Timezones do
   defdelegate format(timezone_id), to: Formatting
   defdelegate time_label(timezone_id), to: Formatting
   defdelegate time_label(timezone_id, at), to: Formatting
+  defdelegate offset_label(seconds), to: Formatting
   defdelegate utc_offset(timezone_id), to: Formatting
   defdelegate utc_offset(timezone_id, at), to: Formatting
 

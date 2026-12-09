@@ -193,7 +193,7 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.NextSlots do
             disabled={@loading}
             aria-pressed={to_string(selected?(@selected_date, @selected_time, @day.iso, slot))}
           >
-            {LocalizationHelpers.format_time_by_locale(CalendarHelpers.parse_slot_time(slot))}
+            {LocalizationHelpers.format_slot_label(slot)}
           </button>
         </li>
       </ul>

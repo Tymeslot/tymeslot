@@ -13,7 +13,6 @@ defmodule TymeslotWeb.Hooks.DashboardInitHook do
   alias Tymeslot.AppEnv
   alias Tymeslot.CalendarGrid
   alias Tymeslot.Dashboard.DashboardContext
-  alias Tymeslot.Dashboard.ExtensionSchema
   alias Tymeslot.Features
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Locales.WeekStart
@@ -21,6 +20,7 @@ defmodule TymeslotWeb.Hooks.DashboardInitHook do
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
   alias TymeslotWeb.Components.Shared.PickerPreferences
+  alias TymeslotWeb.Dashboard.ExtensionSchema
 
   @spec on_mount(:default, map(), map(), Phoenix.LiveView.Socket.t()) ::
           {:cont, Phoenix.LiveView.Socket.t()} | {:halt, Phoenix.LiveView.Socket.t()}

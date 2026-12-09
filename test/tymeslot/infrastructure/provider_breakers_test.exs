@@ -234,11 +234,36 @@ defmodule Tymeslot.Infrastructure.ProviderBreakersTest do
             {:calendar, :nextcloud, %{failure_threshold: 4, recovery_timeout: :timer.minutes(3)}},
             {:video, :google_meet, lenient},
             {:video, :teams, lenient},
+            {:video, :zoom, lenient},
             {:video, :mirotalk, default}
           ] do
         assert Map.take(ProviderBreakers.config(kind, provider), Map.keys(expected)) == expected,
                "#{kind} #{provider}"
       end
+    end
+
+    test "one Zoom account's rate limits leave the breaker every account shares closed" do
+      for _attempt <- 1..(ProviderBreakers.config(:video, :zoom).failure_threshold + 1) do
+        ProviderBreakers.call(:video, :zoom, fn -> {:error, {:http_error, 429, "Too many"}} end)
+      end
+
+      assert %{status: :closed} = ProviderBreakers.status(:video, :zoom)
+    end
+
+    test "rate limits still count against a provider whose limits are shared" do
+      for _attempt <- 1..ProviderBreakers.config(:video, :teams).failure_threshold do
+        ProviderBreakers.call(:video, :teams, fn -> {:error, {:http_error, 429, "Too many"}} end)
+      end
+
+      assert %{status: :open} = ProviderBreakers.status(:video, :teams)
+    end
+
+    test "a Zoom outage still opens its breaker" do
+      for _attempt <- 1..ProviderBreakers.config(:video, :zoom).failure_threshold do
+        ProviderBreakers.call(:video, :zoom, fn -> {:error, {:http_error, 503, "Down"}} end)
+      end
+
+      assert %{status: :open} = ProviderBreakers.status(:video, :zoom)
     end
 
     test "the supervisor starts each provider breaker with its configuration" do

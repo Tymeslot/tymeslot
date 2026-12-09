@@ -508,14 +508,6 @@ msgstr "Integracja wideo może wymagać uwagi"
 msgid "Our connection probes to your %{integration} integration have been failing intermittently for 48+ hours. The integration may already be working again. If it isn't, syncing and new bookings could be affected, so it's worth a quick check."
 msgstr "Od ponad 48 godzin nasze testy połączenia z integracją %{integration} co jakiś czas kończą się niepowodzeniem. Możliwe, że integracja już znowu działa, ale jeśli nie, może to wpłynąć na synchronizację i nowe rezerwacje, więc warto szybko to sprawdzić."
 
-#: lib/tymeslot/emails/templates/integration_paused.ex
-#, elixir-autogen, elixir-format
-msgid "Your %{integration} integration has been failing connection checks for %{count}+ day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgid_plural "Your %{integration} integration has been failing connection checks for %{count}+ days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgstr[0] "Od co najmniej %{count} dnia integracja %{integration} nie przechodzi testów połączenia. Wstrzymaliśmy ją, żeby przestała zużywać zasoby i generować zbędne powiadomienia. Nic nie zostało usunięte: ustawienia, wybrane kalendarze i historia pozostają bez zmian."
-msgstr[1] "Od co najmniej %{count} dni integracja %{integration} nie przechodzi testów połączenia. Wstrzymaliśmy ją, żeby przestała zużywać zasoby i generować zbędne powiadomienia. Nic nie zostało usunięte: ustawienia, wybrane kalendarze i historia pozostają bez zmian."
-msgstr[2] "Od co najmniej %{count} dni integracja %{integration} nie przechodzi testów połączenia. Wstrzymaliśmy ją, żeby przestała zużywać zasoby i generować zbędne powiadomienia. Nic nie zostało usunięte: ustawienia, wybrane kalendarze i historia pozostają bez zmian."
-
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
 #, elixir-autogen, elixir-format
 msgid "This is the only email you will get about this for now. If the same problem is still there in %{count} day, you will hear about it again. Your video settings show the notice for as long as it lasts."
@@ -553,3 +545,11 @@ msgstr "Tymeslot nie może już korzystać z integracji %{integration} i tak poz
 #, elixir-autogen, elixir-format
 msgid "Tymeslot can no longer use your %{integration} integration, and it will stay that way until you replace it. The reason is shown above. Until then your booking page may not offer times or take bookings, because Tymeslot will not offer a time it cannot check against this calendar or book one into it. Your existing bookings are not affected."
 msgstr "Tymeslot nie może już korzystać z integracji %{integration} i tak pozostanie, dopóki nie zastąpisz jej nową. Przyczynę podano powyżej. Do tego czasu strona rezerwacji może nie oferować terminów ani przyjmować rezerwacji, ponieważ Tymeslot nie zaproponuje terminu, którego nie może sprawdzić w tym kalendarzu ani w nim zapisać. Istniejące rezerwacje pozostają bez zmian."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration has been failing connection checks for at least %{count} day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgid_plural "Your %{integration} integration has been failing connection checks for at least %{count} days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgstr[0] "Od co najmniej %{count} dnia integracja %{integration} nie przechodzi testów połączenia. Wstrzymaliśmy ją, żeby przestała zużywać zasoby i generować zbędne powiadomienia. Nic nie zostało usunięte: ustawienia, wybrane kalendarze i historia pozostają bez zmian."
+msgstr[1] "Od co najmniej %{count} dni integracja %{integration} nie przechodzi testów połączenia. Wstrzymaliśmy ją, żeby przestała zużywać zasoby i generować zbędne powiadomienia. Nic nie zostało usunięte: ustawienia, wybrane kalendarze i historia pozostają bez zmian."
+msgstr[2] "Od co najmniej %{count} dni integracja %{integration} nie przechodzi testów połączenia. Wstrzymaliśmy ją, żeby przestała zużywać zasoby i generować zbędne powiadomienia. Nic nie zostało usunięte: ustawienia, wybrane kalendarze i historia pozostają bez zmian."

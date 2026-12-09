@@ -30,6 +30,10 @@ defmodule Tymeslot.CalendarGrid.BookingEvent do
   (`Tymeslot.Meetings.calendar_move_offers/1`), when the host moved that
   event in their own calendar, and nil otherwise.
 
+  `can_change_time` says whether the host may change its time from the
+  dashboard (`Tymeslot.Bookings.Policy.can_host_change_time?/1`), as of when
+  it was loaded.
+
   `guests` are the people invited to the meeting through Tymeslot whose
   invitation still stands, each with the answer they gave (`status`:
   `"pending"`, `"accepted"` or `"declined"`), read by the preview
@@ -56,6 +60,7 @@ defmodule Tymeslot.CalendarGrid.BookingEvent do
     guests: [],
     capacity: 1,
     planned: false,
+    can_change_time: false,
     seats_taken: 0,
     all_day: false,
     calendar_integration_id: nil,
@@ -89,6 +94,7 @@ defmodule Tymeslot.CalendarGrid.BookingEvent do
           guests: [%{name: String.t() | nil, email: String.t(), status: String.t()}],
           capacity: pos_integer(),
           planned: boolean(),
+          can_change_time: boolean(),
           seats_taken: non_neg_integer(),
           all_day: false,
           calendar_integration_id: nil,
