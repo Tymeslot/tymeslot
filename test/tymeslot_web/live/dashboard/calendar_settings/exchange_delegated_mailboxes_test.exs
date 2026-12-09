@@ -282,6 +282,35 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ExchangeDelegatedMailboxesTest 
       refute_push_event(view, "focus", %{id: "calendar-selection-mailboxes-address"})
     end
 
+    test "a removal a meeting type still books into is refused under the list, naming it",
+         %{conn: conn, user: user} do
+      integration = with_alex(user)
+
+      insert(:meeting_type,
+        user: user,
+        name: "Intro call",
+        calendar_integration_id: integration.id,
+        target_calendar_id: "alex-cal"
+      )
+
+      stub_exchange(%{})
+      view = open_manage_modal(conn, integration)
+
+      remove_alex(view)
+
+      assert view
+             |> element("#calendar-selection-mailboxes-remove-error")
+             |> render() =~
+               "Intro call books into this mailbox&#39;s calendar. Choose another calendar for it first."
+
+      assert has_element?(
+               view,
+               "#calendar-selection-mailboxes li[data-address='alex@example.com']"
+             )
+
+      assert stored(integration).delegated_mailboxes == ["alex@example.com"]
+    end
+
     test "a mailbox the login cannot open is named and nothing changes",
          %{conn: conn, user: user} do
       integration = exchange(user, [])

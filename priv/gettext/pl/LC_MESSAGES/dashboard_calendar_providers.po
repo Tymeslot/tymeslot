@@ -715,3 +715,11 @@ msgstr "Nie udało się zaktualizować skrzynek. Spróbuj ponownie."
 #, elixir-autogen, elixir-format
 msgid "The main calendar of each mailbox is listed below with its owner's address. Its owner must have shared that calendar with you in Outlook."
 msgstr "Poniżej znajdziesz kalendarz główny każdej skrzynki z adresem jej właściciela. Właściciel musi udostępnić ci ten kalendarz w programie Outlook."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "%{names} books into this mailbox's calendar. Choose another calendar for it first."
+msgid_plural "%{names} book into this mailbox's calendar. Choose another calendar for them first."
+msgstr[0] "Typ spotkania %{names} zapisuje rezerwacje w kalendarzu tej skrzynki. Najpierw wybierz dla niego inny kalendarz."
+msgstr[1] "Typy spotkań %{names} zapisują rezerwacje w kalendarzu tej skrzynki. Najpierw wybierz dla nich inny kalendarz."
+msgstr[2] "Typy spotkań %{names} zapisują rezerwacje w kalendarzu tej skrzynki. Najpierw wybierz dla nich inny kalendarz."

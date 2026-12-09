@@ -717,3 +717,10 @@ msgstr "No se pudieron actualizar los buzones. Inténtalo de nuevo."
 #, elixir-autogen, elixir-format
 msgid "The main calendar of each mailbox is listed below with its owner's address. Its owner must have shared that calendar with you in Outlook."
 msgstr "Abajo aparece el calendario principal de cada buzón junto con la dirección de su propietario. El propietario debe haber compartido ese calendario contigo en Outlook."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "%{names} books into this mailbox's calendar. Choose another calendar for it first."
+msgid_plural "%{names} book into this mailbox's calendar. Choose another calendar for them first."
+msgstr[0] "El tipo de reunión %{names} agrega sus reservas al calendario de este buzón. Elige primero otro calendario para él."
+msgstr[1] "Los tipos de reunión %{names} agregan sus reservas al calendario de este buzón. Elige primero otro calendario para ellos."

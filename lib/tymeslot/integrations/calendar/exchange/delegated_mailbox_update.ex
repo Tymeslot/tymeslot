@@ -14,8 +14,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate do
   The calendars of a mailbox taken off the list are dropped before that merge.
   The merge would otherwise read them as calendars the server stopped listing,
   record them for the dashboard notice and email the owner about a removal
-  they made themselves. A meeting type that booked into one of them is left
-  to the booking-calendar warning every missing calendar raises.
+  they made themselves.
+
+  The login usually keeps its rights to a mailbox taken off the list, so a
+  booking aimed at one of its calendars would still land there. A removal is
+  therefore refused while a meeting type books into one of them, naming the
+  meeting types, and the owner's default booking calendar is cleared when it
+  was one, so bookings fall back to the login's own calendar.
   """
 
   alias Ecto.Changeset
@@ -26,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate do
   alias Tymeslot.Integrations.Calendar.Discovery
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Selection
+  alias Tymeslot.MeetingTypes.BookingCalendar
   alias Tymeslot.Repo
 
   @doc """
@@ -33,12 +39,18 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate do
   and its calendars with those the new list discovers.
 
   `{:error, :not_exchange}` for an integration of any other provider,
-  `{:error, changeset}` for a list the changeset refuses, and the discovery's
-  own error, a message ready to show, for a list the server refuses.
+  `{:error, changeset}` for a list the changeset refuses,
+  `{:error, {:meeting_types_book_into_removed_mailbox, names}}` for a
+  removal the meeting types `names` still book into, and the discovery's own
+  error, a message ready to show, for a list the server refuses.
   """
   @spec update(CalendarIntegrationSchema.t(), [String.t()]) ::
           {:ok, CalendarIntegrationSchema.t()}
-          | {:error, :not_exchange | Changeset.t() | term()}
+          | {:error,
+             :not_exchange
+             | Changeset.t()
+             | {:meeting_types_book_into_removed_mailbox, [String.t()]}
+             | term()}
   def update(%CalendarIntegrationSchema{provider: "exchange"} = integration, addresses)
       when is_list(addresses) do
     with {:ok, candidate} <- with_mailboxes(integration, addresses),
@@ -77,14 +89,27 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate do
 
   defp store_mailboxes(id, mailboxes) do
     CalendarSelectionQueries.with_locked(id, fn fresh ->
-      listed = Enum.filter(fresh.calendar_list, &listed?(&1, mailboxes))
+      {listed, dropped} = Enum.split_with(fresh.calendar_list, &listed?(&1, mailboxes))
+      dropped_ids = Enum.map(dropped, &CalendarEntry.normalize(&1).id)
 
-      Management.update_calendar_integration(
-        fresh,
-        Map.put(Selection.calendar_list_attrs(listed), :delegated_mailboxes, mailboxes)
-      )
+      case BookingCalendar.meeting_types_booking_into(fresh.user_id, fresh.id, dropped_ids) do
+        [] ->
+          Management.update_calendar_integration(
+            fresh,
+            Map.merge(Selection.calendar_list_attrs(listed), %{
+              delegated_mailboxes: mailboxes,
+              default_booking_calendar_id: kept_default(fresh, dropped_ids)
+            })
+          )
+
+        names ->
+          {:error, {:meeting_types_book_into_removed_mailbox, names}}
+      end
     end)
   end
+
+  defp kept_default(%{default_booking_calendar_id: id}, dropped_ids),
+    do: if(id in dropped_ids, do: nil, else: id)
 
   defp listed?(calendar, mailboxes) do
     case CalendarEntry.normalize(calendar) do

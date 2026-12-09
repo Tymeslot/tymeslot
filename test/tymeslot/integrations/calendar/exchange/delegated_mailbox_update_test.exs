@@ -122,6 +122,91 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdateTest do
       assert row.removed_calendars == []
     end
 
+    # The login keeps its rights to the removed mailbox, so a nomination left
+    # in place would keep booking into that person's calendar.
+    test "clears the default booking calendar when it was a removed mailbox's", %{user: user} do
+      integration =
+        exchange(user,
+          delegated_mailboxes: ["alex@example.com"],
+          default_booking_calendar_id: "alex-cal",
+          calendar_list: [own_calendar(), alex_calendar(true)]
+        )
+
+      stub_discovery(%{})
+
+      assert {:ok, _updated} =
+               Calendar.update_exchange_delegated_mailboxes(user.id, integration.id, [])
+
+      assert stored(integration).default_booking_calendar_id == nil
+    end
+
+    test "keeps a default booking calendar the removal leaves listed", %{user: user} do
+      integration =
+        exchange(user,
+          delegated_mailboxes: ["alex@example.com"],
+          default_booking_calendar_id: "cal-1",
+          calendar_list: [own_calendar(), alex_calendar(true)]
+        )
+
+      stub_discovery(%{})
+
+      assert {:ok, _updated} =
+               Calendar.update_exchange_delegated_mailboxes(user.id, integration.id, [])
+
+      assert stored(integration).default_booking_calendar_id == "cal-1"
+    end
+
+    test "refuses to remove a mailbox a meeting type books into, naming it", %{user: user} do
+      integration =
+        exchange(user,
+          delegated_mailboxes: ["alex@example.com"],
+          default_booking_calendar_id: "alex-cal",
+          calendar_list: [own_calendar(), alex_calendar(true)]
+        )
+
+      insert(:meeting_type,
+        user: user,
+        name: "Intro call",
+        calendar_integration_id: integration.id,
+        target_calendar_id: "alex-cal"
+      )
+
+      before = stored(integration)
+      stub_discovery(%{})
+
+      assert {:error, {:meeting_types_book_into_removed_mailbox, ["Intro call"]}} =
+               Calendar.update_exchange_delegated_mailboxes(user.id, integration.id, [])
+
+      row = stored(integration)
+      assert row.delegated_mailboxes == ["alex@example.com"]
+      assert row.calendar_list == before.calendar_list
+      assert row.default_booking_calendar_id == "alex-cal"
+    end
+
+    test "an archived meeting type, which takes no bookings, does not hold a removal back", %{
+      user: user
+    } do
+      integration =
+        exchange(user,
+          delegated_mailboxes: ["alex@example.com"],
+          calendar_list: [own_calendar(), alex_calendar(true)]
+        )
+
+      insert(:meeting_type,
+        user: user,
+        is_archived: true,
+        calendar_integration_id: integration.id,
+        target_calendar_id: "alex-cal"
+      )
+
+      stub_discovery(%{})
+
+      assert {:ok, _updated} =
+               Calendar.update_exchange_delegated_mailboxes(user.id, integration.id, [])
+
+      assert stored(integration).delegated_mailboxes == []
+    end
+
     test "stores nothing when the server refuses a mailbox", %{user: user} do
       integration = exchange(user)
       before = stored(integration)

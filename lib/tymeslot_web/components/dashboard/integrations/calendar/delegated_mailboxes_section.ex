@@ -110,6 +110,16 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
         delegated_mailboxes: dgettext("dashboard_calendar_providers", "Other people's mailboxes")
       })
 
+  defp error_message({:meeting_types_book_into_removed_mailbox, names}),
+    do:
+      dngettext(
+        "dashboard_calendar_providers",
+        "%{names} books into this mailbox's calendar. Choose another calendar for it first.",
+        "%{names} book into this mailbox's calendar. Choose another calendar for them first.",
+        length(names),
+        names: Enum.join(names, ", ")
+      )
+
   defp error_message(:not_found),
     do:
       dgettext("dashboard_calendar_settings", "This calendar integration is no longer available.")

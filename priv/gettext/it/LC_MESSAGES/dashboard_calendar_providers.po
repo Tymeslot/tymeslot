@@ -718,3 +718,10 @@ msgstr "Impossibile aggiornare le caselle di posta. Riprova."
 #, elixir-autogen, elixir-format
 msgid "The main calendar of each mailbox is listed below with its owner's address. Its owner must have shared that calendar with you in Outlook."
 msgstr "Qui sotto trovi il calendario principale di ogni casella di posta, con l'indirizzo del titolare. Il titolare deve averti condiviso quel calendario in Outlook."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "%{names} books into this mailbox's calendar. Choose another calendar for it first."
+msgid_plural "%{names} book into this mailbox's calendar. Choose another calendar for them first."
+msgstr[0] "Il tipo di riunione %{names} aggiunge le prenotazioni al calendario di questa casella di posta. Scegli prima un altro calendario per le sue prenotazioni."
+msgstr[1] "I tipi di riunione %{names} aggiungono le prenotazioni al calendario di questa casella di posta. Scegli prima un altro calendario per le loro prenotazioni."

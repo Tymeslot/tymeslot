@@ -718,3 +718,10 @@ msgstr "Die Postfächer konnten nicht aktualisiert werden. Bitte versuchen Sie e
 #, elixir-autogen, elixir-format
 msgid "The main calendar of each mailbox is listed below with its owner's address. Its owner must have shared that calendar with you in Outlook."
 msgstr "Unten sehen Sie den Hauptkalender jedes Postfachs mit der Adresse seines Inhabers. Der Inhaber muss diesen Kalender in Outlook für Sie freigegeben haben."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "%{names} books into this mailbox's calendar. Choose another calendar for it first."
+msgid_plural "%{names} book into this mailbox's calendar. Choose another calendar for them first."
+msgstr[0] "Der Termintyp %{names} trägt Buchungen in den Kalender dieses Postfachs ein. Wählen Sie für ihn zuerst einen anderen Kalender."
+msgstr[1] "Die Termintypen %{names} tragen Buchungen in den Kalender dieses Postfachs ein. Wählen Sie für sie zuerst einen anderen Kalender."
