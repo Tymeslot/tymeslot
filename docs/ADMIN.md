@@ -143,7 +143,7 @@ The settings page at `/admin` controls sign-up, sign-in methods, bot protection,
 | Setting | Environment variable | What it controls |
 |---|---|---|
 | `registration_enabled` | `REGISTRATION_ENABLED` | Whether new user registration is open |
-| `password_auth_enabled` | `PASSWORD_AUTH_ENABLED` | Whether the email/password login form is available (SSO still works when disabled) |
+| `password_auth_enabled` | `PASSWORD_AUTH_ENABLED` | Whether the email/password login form is available (SSO still works when disabled). With this off and the generic OpenID Connect provider as the only sign-in method, the login page sends visitors straight to that provider |
 | `google_auth_enabled` | `ENABLE_GOOGLE_AUTH` | Sign-in with Google |
 | `github_auth_enabled` | `ENABLE_GITHUB_AUTH` | Sign-in with GitHub |
 | `oauth_auth_enabled` | `ENABLE_OAUTH_AUTH` | Sign-in with a generic OpenID Connect provider |
