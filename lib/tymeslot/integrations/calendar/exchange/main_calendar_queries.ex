@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.MainCalendarQueries do
 
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
   alias Tymeslot.Repo
 
   # How a row in the login's main calendar is filed when not by the folder's
@@ -42,14 +43,23 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.MainCalendarQueries do
     end
   end
 
-  @doc "Those of the integration's `rows` known to be in the login's main calendar."
-  @spec filter(pos_integer(), [row]) :: [row] when row: %{provider_calendar_id: String.t() | nil}
-  def filter(_integration_id, []), do: []
+  @doc """
+  Per `provider_calendar_id` a row in a mailbox's main calendar is filed
+  under, the one that mailbox's busy intervals are filed under
+  (`Exchange.IntervalNormaliser`): the placeholder for the login's own, and
+  the calendar's own id for another person's.
+  """
+  @spec interval_calendars(pos_integer()) :: %{(String.t() | nil) => String.t()}
+  def interval_calendars(integration_id) do
+    {own_id, delegated_ids} = main_folders(integration_id)
+    own = IntervalNormaliser.mailbox_calendar_id()
 
-  def filter(integration_id, rows) do
-    {own_id, _delegated_ids} = main_folders(integration_id)
-    ids = [own_id | @names]
-    Enum.filter(rows, &(&1.provider_calendar_id in ids))
+    own_ids = if own_id, do: [own_id | @names], else: @names
+
+    Map.merge(
+      Map.new(own_ids, &{&1, own}),
+      Map.new(delegated_ids, &{&1, &1})
+    )
   end
 
   # The id of the login's main calendar folder, `nil` when none is named, and
