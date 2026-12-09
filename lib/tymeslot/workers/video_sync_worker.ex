@@ -561,12 +561,6 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     {:discard, ErrorPolicy.discard_reason(categorized)}
   end
 
-  # The provider is throttling Tymeslot. Retrying at once would only extend the
-  # throttle, so the job snoozes on the growing interval room creation uses,
-  # which costs no attempt, until the snooze budget is spent.
-  defp handle_result({:error, :rate_limited}, _action, _target, executions),
-    do: ErrorPolicy.to_result(:rate_limited, executions)
-
   # The provider's circuit breaker is open: every attempt made before it
   # recovers is refused instantly. Snooze past the recovery window, the same
   # policy `VideoRoomWorker` already applies, rather than burning one of this
@@ -575,13 +569,23 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     ErrorPolicy.to_result(:circuit_open, executions, target.provider)
   end
 
-  defp handle_result({:error, reason}, action, target, _executions) do
-    Logger.warning(
-      "Provider video sync failed, will retry",
-      target.log ++ [action: action, reason: LogFormat.reason(reason)]
-    )
+  defp handle_result({:error, reason}, action, target, executions) do
+    case ErrorPolicy.categorize(reason) do
+      # The provider is throttling Tymeslot. Retrying at once would only extend
+      # the throttle, so the job snoozes on the growing interval room creation
+      # uses, which costs no attempt, until the snooze budget is spent.
+      # `categorize/1` recognises each shape providers report a 429 in.
+      {:error, :rate_limited} ->
+        ErrorPolicy.to_result(:rate_limited, executions)
 
-    {:error, reason}
+      _other ->
+        Logger.warning(
+          "Provider video sync failed, will retry",
+          target.log ++ [action: action, reason: LogFormat.reason(reason)]
+        )
+
+        {:error, reason}
+    end
   end
 
   # The booking's join links are dead and go with the room. Its calendar event

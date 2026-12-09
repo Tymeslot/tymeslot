@@ -99,6 +99,12 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
   def categorize({:configuration_error, _details}), do: {:error, :invalid_configuration}
   def categorize(:configuration_error), do: {:error, :invalid_configuration}
 
+  # The providers that report statuses through `ApiResponse.handle_tagged/2`
+  # (Zoom, Teams, Google Meet) report a 429 as a status like any other, so it
+  # is recognised here rather than in each of them.
+  def categorize({:http_error, 429}), do: {:error, :rate_limited}
+  def categorize({:http_error, 429, _message}), do: {:error, :rate_limited}
+
   def categorize({:http_error, status}) when status in 500..599,
     do: {:error, :service_unavailable}
 

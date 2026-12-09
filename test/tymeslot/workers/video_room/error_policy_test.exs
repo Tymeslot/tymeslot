@@ -35,6 +35,21 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicyTest do
       assert {:error, ^refused} = ErrorPolicy.categorize(refused)
     end
 
+    test "recognises a rate limit reported as a 429 in both shapes" do
+      assert {:error, :rate_limited} = ErrorPolicy.categorize({:http_error, 429})
+
+      assert {:error, :rate_limited} =
+               ErrorPolicy.categorize({:http_error, 429, "Zoom API error (429)"})
+
+      assert {:error, :rate_limited} = ErrorPolicy.categorize(:rate_limited)
+    end
+
+    test "snoozes a 429 instead of spending an attempt on it" do
+      {:error, reason} = ErrorPolicy.categorize({:http_error, 429, "Teams API error (429)"})
+
+      assert {:snooze, 60} = ErrorPolicy.to_result(reason, 1)
+    end
+
     test "passes an unrecognised reason through for an ordinary retry" do
       assert {:error, :some_new_provider_hiccup} =
                ErrorPolicy.categorize(:some_new_provider_hiccup)

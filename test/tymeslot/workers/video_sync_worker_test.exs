@@ -522,6 +522,26 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
       assert Repo.reload!(meeting).video_room_id == "abc123xy"
     end
 
+    test "snoozes a 429 from a provider that reports it as a status" do
+      %{user: user} = create_user_with_profile()
+      integration = insert(:zoom_video_integration, user: user)
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          video_integration_id: integration.id,
+          video_room_id: "666"
+        })
+
+      stub(ZoomOAuthHelperMock, :validate_token, fn _config -> {:ok, :valid} end)
+
+      expect(HTTPClientMock, :request, fn :patch, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 429, body: ~s({"code":429,"message":"Too many requests"})}}
+      end)
+
+      assert {:snooze, 60} =
+               perform_job(VideoSyncWorker, %{"meeting_id" => meeting.id, "action" => "update"})
+    end
+
     test "falls back to the ordinary retries once the snooze budget is spent" do
       %{meeting: meeting} = talk_meeting("still-throttled.example.com")
 
