@@ -497,5 +497,10 @@ msgstr "Este evento já tem notas no Exchange que o Tymeslot não mostra, então
 
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
-msgid "This event has moved to another calendar. Once your calendar refreshes, delete it there."
-msgstr "Este evento foi movido para outro calendário. Quando seu calendário for atualizado, exclua-o lá."
+msgid "This event has moved to another calendar in your account. Please delete it there, in your calendar app."
+msgstr "Este evento foi movido para outro calendário da sua conta. Exclua-o lá, no seu app de calendário."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar couldn't confirm whether this event still exists, so it wasn't deleted. It is refreshing now; if the event is still there afterwards, try again."
+msgstr "Seu calendário não conseguiu confirmar se este evento ainda existe, então ele não foi excluído. O calendário está sendo atualizado agora; se depois disso o evento ainda estiver lá, tente novamente."

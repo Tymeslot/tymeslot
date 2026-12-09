@@ -503,5 +503,10 @@ msgstr "Tato událost už má v Exchange poznámky, které Tymeslot nezobrazuje,
 
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
-msgid "This event has moved to another calendar. Once your calendar refreshes, delete it there."
-msgstr "Tato událost se přesunula do jiného kalendáře. Jakmile se váš kalendář obnoví, smažte ji tam."
+msgid "This event has moved to another calendar in your account. Please delete it there, in your calendar app."
+msgstr "Tato událost se přesunula do jiného kalendáře ve vašem účtu. Smažte ji prosím tam, ve své kalendářové aplikaci."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar couldn't confirm whether this event still exists, so it wasn't deleted. It is refreshing now; if the event is still there afterwards, try again."
+msgstr "Váš kalendář nedokázal potvrdit, zda tato událost ještě existuje, a proto nebyla smazána. Kalendář se právě obnovuje. Pokud tam událost i poté zůstane, zkuste to znovu."

@@ -503,5 +503,10 @@ msgstr "У цієї події вже є нотатки в Exchange, яких Ty
 
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
-msgid "This event has moved to another calendar. Once your calendar refreshes, delete it there."
-msgstr "Цю подію перенесено до іншого календаря. Щойно ваш календар оновиться, видаліть її там."
+msgid "This event has moved to another calendar in your account. Please delete it there, in your calendar app."
+msgstr "Цю подію перенесено в інший календар вашого облікового запису. Будь ласка, видаліть її там, у своєму календарному застосунку."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar couldn't confirm whether this event still exists, so it wasn't deleted. It is refreshing now; if the event is still there afterwards, try again."
+msgstr "Ваш календар не зміг підтвердити, чи ця подія ще існує, тому її не видалено. Зараз календар оновлюється; якщо подія й після цього залишиться, спробуйте ще раз."

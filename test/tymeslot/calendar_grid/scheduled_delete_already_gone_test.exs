@@ -131,6 +131,22 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
     )
   end
 
+  test "an event the calendar cannot confirm gone is kept, and a sync is asked for", %{
+    user: user,
+    google: google
+  } do
+    event = insert_event(google, @standup)
+    expect_lookup("standup", {:error, :unconfirmed})
+
+    assert run_delete(user, event, :occurrence) == {:failed, :unconfirmed}
+    assert cached?(event)
+
+    assert_enqueued(
+      worker: SyncGoogleCalendarWorker,
+      args: %{"calendar_integration_id" => google.id}
+    )
+  end
+
   for {scope, address, whole_series?, kept} <- [
         {:occurrence, "series-1_20260601T090000Z", false, [false, true]},
         {:series, "series-1", true, [false, false]}

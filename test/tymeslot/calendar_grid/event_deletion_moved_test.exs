@@ -117,6 +117,41 @@ defmodule Tymeslot.CalendarGrid.EventDeletionMovedTest do
     end
   end
 
+  # The occurrence's own iCalendar UID names only that occurrence, so a
+  # search by it would find nothing and pass a moved series off as gone.
+  describe "an Outlook series whose iCalendar UID is not cached" do
+    setup %{user: user} do
+      outlook = outlook(user)
+
+      {:ok, _rule} =
+        SeriesRuleQueries.put(outlook.id, "master", %{
+          rule: "FREQ=WEEKLY",
+          master_start: nil,
+          ical_uid: nil,
+          fetched_at: DateTime.utc_now(:second)
+        })
+
+      [clicked, other] =
+        for n <- 1..2 do
+          attrs = outlook_row("occurrence-#{n}", uid: "ical-#{n}", recurring_event_id: "master")
+          insert_event(outlook, @standup, attrs)
+        end
+
+      %{clicked: clicked, other: other}
+    end
+
+    for scope <- [:occurrence, :series] do
+      test "is not deleted when neither it nor its master is where it was (#{scope})", ctx do
+        mailbox(%{})
+
+        assert Changes.delete_event(ctx.user.id, ctx.clicked, unquote(scope)) ==
+                 refused(:unconfirmed)
+
+        assert cached?(ctx.clicked) and cached?(ctx.other)
+      end
+    end
+  end
+
   describe "a CalDAV series" do
     setup %{user: user} do
       caldav = caldav(user)

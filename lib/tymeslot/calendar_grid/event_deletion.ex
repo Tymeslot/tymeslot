@@ -51,7 +51,11 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   included (see `Calendar.Events.delete_confirmed/3`): the attendees are told
   and the local traces go as after any delete. An event found on another
   calendar of the account, moved there since the last sync, is still there,
-  so its delete fails with `:not_found` and nothing changes here.
+  so its delete fails with `:not_found` and nothing changes here. When the
+  calendar cannot tell whether the event is gone, the delete fails with
+  `:unconfirmed`, and nothing changes either: an Outlook series is looked for
+  by its iCalendar UID, so one whose UID is not cached cannot be found
+  anywhere, and the occurrence's own UID names only that occurrence.
 
   ## Failure
 
@@ -275,9 +279,10 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   Returns `{:ok, deleted}`, or `{:error, %{reason: reason, retry: :queued |
   :not_queued}}` where `:queued` means the delete will be replayed on the
   next sync. A series member is refused with `:recurring_event` when its
-  provider has no scoped delete, and with `:unaddressable_occurrence` or
+  provider has no scoped delete, with `:unaddressable_occurrence` or
   `:unaddressable_series` when its cached row does not say which occurrence
-  or series it is.
+  or series it is, and with `:unconfirmed` when the calendar answered 404
+  but could not say whether the event is gone (see the moduledoc).
   """
   @spec delete_event(pos_integer(), event(), scope(), [option()]) ::
           {:ok, deleted()} | {:error, failure()}
@@ -376,7 +381,9 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   end
 
   # A series moved to another calendar is found by its own UID, which an
-  # occurrence's row is not cached under.
+  # occurrence's row is not cached under. An unknown series UID stays nil in
+  # the lookup rather than falling back to the occurrence's, whose absence
+  # would pass for the series'; the provider then answers `:unconfirmed`.
   defp series_lookup(scope, stored) do
     master_id = Map.get(stored, :recurring_event_id)
     uid = SeriesIdentity.series_uid(stored) || if(master_id in [nil, ""], do: stored.uid)

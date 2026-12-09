@@ -31,9 +31,10 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   kinds of snooze count towards one cap of five snoozes, after which the
   delete is reported as failed. An event that is already gone counts as
   deleted; `EventDeletion` is what tells it from one moved to another
-  calendar, whose delete is `{:failed, :not_found}`. That failure asks for a
-  sync of the calendar it was cached under, so the grid shows the event where
-  it now is, which is where the organiser can delete it.
+  calendar, whose delete is `{:failed, :not_found}`, and from one the
+  calendar could not say either way about, `{:failed, :unconfirmed}`. Both
+  failures ask for a sync of the calendar the event was cached under, so the
+  grid shows the event where it now is, or drops it if it is gone.
   """
 
   require Logger
@@ -219,7 +220,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
       )
     end
 
-    if outcome == {:failed, :not_found},
+    if outcome in [{:failed, :not_found}, {:failed, :unconfirmed}],
       do: Freshness.request_sync(user_id, args["calendar_integration_id"])
 
     SyncBroadcast.broadcast_delete_result(user_id, token, outcome)
