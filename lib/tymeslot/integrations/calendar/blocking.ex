@@ -105,7 +105,10 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   #     off or blocking;
   #   * an Exchange mailbox's main calendar is shown and blocks apart (its
   #     busy time stands for the mailbox), and only it can be shown that
-  #     way; the mailbox's other folders cannot block.
+  #     way; the mailbox's other folders cannot block;
+  #   * a calendar of another person's mailbox an Exchange login lists
+  #     stands for that mailbox, and is used like any other calendar: off,
+  #     shown, or shown and blocking.
   defp change(%{id: id}, calendar_id, requested) do
     calendar_id = to_string(calendar_id)
 
@@ -145,6 +148,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   defp kind(integration, entry) do
     cond do
       not ProviderConfig.ews?(integration.provider) -> :other
+      not CalendarEntry.own?(entry) -> :exchange_delegated
       entry.primary -> :exchange_main
       true -> :exchange_folder
     end
@@ -169,13 +173,15 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   Whether `entry` of `integration` blocks the booking page, for a surface
   that says so. An Exchange mailbox blocks through its main calendar alone,
   shown or not, and through the whole mailbox when it lists none (see
-  `AvailabilityView`); any other calendar when it is used and set to block.
+  `AvailabilityView`); another person's mailbox an Exchange login lists, and
+  any other calendar, when it is used and set to block.
   """
   @spec blocks?(%{:provider => String.t() | atom(), optional(atom()) => any()}, CalendarEntry.t()) ::
           boolean()
   def blocks?(%{provider: provider} = integration, %CalendarEntry{} = entry) do
     cond do
       not ProviderConfig.ews?(provider) -> Selection.blocking?(entry)
+      not CalendarEntry.own?(entry) -> Selection.blocking?(entry)
       mailbox_without_main?(integration) -> true
       true -> entry.primary and entry.blocks_availability
     end
@@ -204,9 +210,9 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   Whether `calendar_id` is a booking calendar of `integration`: the calendar
   bookings on it go to, or one a meeting type of its owner names.
 
-  On an Exchange mailbox only the main calendar is held to the rule: busy
-  time is read for the mailbox through it, and another folder cannot block
-  whatever it is set to.
+  On an Exchange login only the main calendar and the calendars of other
+  people's mailboxes are held to the rule: busy time is read for a mailbox
+  through them, and another folder cannot block whatever it is set to.
   """
   @spec booking_calendar?(integration(), String.t()) :: boolean()
   def booking_calendar?(integration, calendar_id),
@@ -279,8 +285,12 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
 
   defp held_to_rule?(integration, calendar_id) do
     not ProviderConfig.ews?(integration.provider) or
-      match?(%CalendarEntry{primary: true}, find(integration.calendar_list, calendar_id))
+      stands_for_mailbox?(find(integration.calendar_list, calendar_id))
   end
+
+  defp stands_for_mailbox?(%CalendarEntry{primary: true}), do: true
+  defp stands_for_mailbox?(%CalendarEntry{} = entry), do: not CalendarEntry.own?(entry)
+  defp stands_for_mailbox?(_unlisted), do: false
 
   defp booking_calendar_ids(integration) do
     default_booking_ids(integration) ++

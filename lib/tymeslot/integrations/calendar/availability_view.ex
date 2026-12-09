@@ -85,11 +85,11 @@ defmodule Tymeslot.Integrations.Calendar.AvailabilityView do
   end
 
   defp mailbox_reading(entries) do
-    case Enum.split_with(entries, &(&1.owner_address not in [nil, ""])) do
-      {[], own} ->
+    case Enum.split_with(entries, &CalendarEntry.own?/1) do
+      {own, []} ->
         if own_blocks?(own), do: :whole, else: :none
 
-      {delegated, own} ->
+      {own, delegated} ->
         only(own_rows(own) ++ Selection.blocking_calendars(delegated))
     end
   end

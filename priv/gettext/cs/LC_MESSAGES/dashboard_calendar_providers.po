@@ -664,3 +664,8 @@ msgstr "V části Přihlášení a zabezpečení vyberte Hesla pro konkrétní
 #, elixir-autogen, elixir-format
 msgid "iCloud needs an app-specific password, not your Apple ID password."
 msgstr "iCloud vyžaduje heslo pro konkrétní aplikaci, ne heslo k účtu Apple."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Exchange reports busy times for %{owner}'s whole mailbox from this calendar."
+msgstr "Exchange hlásí obsazené časy celé poštovní schránky uživatele %{owner} prostřednictvím tohoto kalendáře."

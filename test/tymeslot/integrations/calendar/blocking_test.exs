@@ -192,6 +192,78 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
     end
   end
 
+  describe "a calendar of another person's Exchange mailbox" do
+    # It stands for that whole mailbox, as the login's main calendar stands
+    # for the login's own, but is used like any other calendar: its busy time
+    # is read only while it is shown and set to block.
+    setup %{user: user} do
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "exchange",
+          default_booking_calendar_id: "main",
+          calendar_list: [
+            %{id: "main", name: "Calendar", primary: true, selected: true},
+            %{id: "team", name: "Team", selected: true, blocks_availability: false},
+            %{id: "alex-cal", name: "Calendar", owner_address: "alex@example.com"}
+          ]
+        )
+
+      %{integration: integration}
+    end
+
+    test "moves between off, show only and show and block", %{
+      user: user,
+      integration: integration
+    } do
+      for state <- [:block, :show, :off, :block] do
+        assert {:ok, _updated} =
+                 OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", state)
+
+        assert state_of(integration, "alex-cal") == state
+      end
+    end
+
+    test "is not shown or hidden through the main calendar's switch", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:error, :not_exchange_main} =
+               OwnerActions.set_calendar_shown(user.id, integration.id, "alex-cal", true)
+
+      assert state_of(integration, "alex-cal") == :off
+    end
+
+    test "keeps showing and blocking while a meeting type books into it", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:ok, _updated} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", :block)
+
+      insert(:meeting_type,
+        user: user,
+        calendar_integration_id: integration.id,
+        target_calendar_id: "alex-cal"
+      )
+
+      for state <- [:off, :show] do
+        assert {:error, :booking_calendar} =
+                 OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", state)
+      end
+
+      assert state_of(integration, "alex-cal") == :block
+    end
+
+    test "leaves the login's own folders as they were: one cannot block", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:error, :cannot_block} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "team", :block)
+    end
+  end
+
   describe "a meeting type naming a booking calendar" do
     test "makes a show-only calendar block when created against it", %{user: user} do
       integration = google_integration(user, calendars(), default_booking_calendar_id: "work")

@@ -663,3 +663,8 @@ msgstr "Dans Connexion et sécurité, sélectionnez Mots de passe pour applicati
 #, elixir-autogen, elixir-format
 msgid "iCloud needs an app-specific password, not your Apple ID password."
 msgstr "iCloud demande un mot de passe pour application, et non le mot de passe de votre compte Apple."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Exchange reports busy times for %{owner}'s whole mailbox from this calendar."
+msgstr "Exchange communique via ce calendrier les périodes occupées de toute la boîte aux lettres appartenant à %{owner}."

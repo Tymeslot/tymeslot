@@ -200,6 +200,13 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
   end
 
   @doc """
+  Whether this is the account's own calendar rather than one another person
+  shared or delegated to it: it names no owner (`owner_label/1`).
+  """
+  @spec own?(t() | map()) :: boolean()
+  def own?(calendar), do: owner_label(calendar) == nil
+
+  @doc """
   Fills the fallbacks callers repeatedly re-derive by hand: `path` falls
   back to `id` (CalDAV discovery emits only `id`), `id` falls back to the
   resulting `path`, and a missing `name` becomes `"Calendar"`. Idempotent —

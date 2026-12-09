@@ -22,12 +22,15 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
       whole mailbox: whether it blocks is chosen apart from whether it is
       shown, so switching it off never hides that it still blocks;
     * another Exchange folder, which cannot block at all;
+    * a calendar of another person's mailbox an Exchange login lists, whose
+      busy time stands for that mailbox: off, show only, or show and block;
     * any other calendar: off, show only, or show and block.
   """
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Calendar.Blocking
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.DisplayHelpers
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Utils.UriUtils
@@ -60,10 +63,10 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
         total_count: length(calendar_list),
         used_count: Enum.count(calendar_list, & &1.selected),
         # A mailbox listing no main calendar blocks as one, however many
-        # folders it lists.
+        # folders it lists, beside any other person's mailbox that blocks.
         blocking_count:
           if(whole_mailbox?,
-            do: 1,
+            do: 1 + Enum.count(calendar_list, &delegated_blocking?(assigns.integration, &1)),
             else: Enum.count(calendar_list, &Blocking.blocks?(assigns.integration, &1))
           )
       )
@@ -213,8 +216,11 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
                 />
               </div>
 
-              <p :if={helper(kind, @whole_mailbox?)} class="text-token-xs text-tymeslot-500">
-                {helper(kind, @whole_mailbox?)}
+              <p
+                :if={helper(kind, calendar, @whole_mailbox?)}
+                class="text-token-xs text-tymeslot-500"
+              >
+                {helper(kind, calendar, @whole_mailbox?)}
               </p>
             </li>
           </ul>
@@ -355,50 +361,81 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
   defp booking_calendar?(calendar, booking_calendar_ids),
     do: Enum.any?(booking_calendar_ids, &UriUtils.uri_safe_match?(&1, calendar.id))
 
+  # Another person's calendar is held to the booking rule as the main one is,
+  # so one bookings go to shows as a booking calendar.
   defp kind(calendar, exchange?, booking_calendar_ids) do
     cond do
-      exchange? and calendar.primary -> :exchange_main
-      exchange? -> :exchange_folder
-      booking_calendar?(calendar, booking_calendar_ids) -> :booking
-      calendar.free_busy_only -> :free_busy_only
-      true -> :other
+      exchange? and calendar.primary ->
+        :exchange_main
+
+      exchange? and not CalendarEntry.own?(calendar) ->
+        delegated_kind(calendar, booking_calendar_ids)
+
+      exchange? ->
+        :exchange_folder
+
+      booking_calendar?(calendar, booking_calendar_ids) ->
+        :booking
+
+      calendar.free_busy_only ->
+        :free_busy_only
+
+      true ->
+        :other
     end
   end
 
-  defp helper(:booking, _whole_mailbox?),
+  defp delegated_kind(calendar, booking_calendar_ids) do
+    if booking_calendar?(calendar, booking_calendar_ids),
+      do: :booking,
+      else: :exchange_delegated
+  end
+
+  defp delegated_blocking?(integration, calendar),
+    do: not CalendarEntry.own?(calendar) and Blocking.blocks?(integration, calendar)
+
+  defp helper(:booking, _calendar, _whole_mailbox?),
     do:
       dgettext(
         "dashboard_calendar_providers",
         "Your booking calendar always blocks your availability."
       )
 
-  defp helper(:free_busy_only, _whole_mailbox?),
+  defp helper(:free_busy_only, _calendar, _whole_mailbox?),
     do:
       dgettext(
         "dashboard_calendar_providers",
         "Shared with you as busy times only. Tymeslot can block these times but cannot show the events."
       )
 
-  defp helper(:exchange_main, _whole_mailbox?),
+  defp helper(:exchange_main, _calendar, _whole_mailbox?),
     do:
       dgettext(
         "dashboard_calendar_providers",
         "Exchange reports busy times for your whole mailbox from your main calendar, so this choice works whether or not the calendar is shown."
       )
 
-  defp helper(:exchange_folder, true),
+  defp helper(:exchange_delegated, calendar, _whole_mailbox?),
+    do:
+      dgettext(
+        "dashboard_calendar_providers",
+        "Exchange reports busy times for %{owner}'s whole mailbox from this calendar.",
+        owner: CalendarEntry.owner_label(calendar)
+      )
+
+  defp helper(:exchange_folder, _calendar, true),
     do:
       dgettext(
         "dashboard_calendar_providers",
         "This folder's events are shown only; busy times come from your whole mailbox."
       )
 
-  defp helper(:exchange_folder, false),
+  defp helper(:exchange_folder, _calendar, false),
     do:
       dgettext(
         "dashboard_calendar_providers",
         "Exchange reports busy times for your main calendar only."
       )
 
-  defp helper(:other, _whole_mailbox?), do: nil
+  defp helper(:other, _calendar, _whole_mailbox?), do: nil
 end
