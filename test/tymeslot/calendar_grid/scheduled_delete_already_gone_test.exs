@@ -21,6 +21,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Workers.EmailWorker
+  alias Tymeslot.Workers.SyncGoogleCalendarWorker
 
   @standup %{
     summary: "Standup",
@@ -112,6 +113,22 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
     {:ok, kept} = MeetingQueries.get_meeting(meeting.id)
     assert kept.status == meeting.status
     refute_enqueued(worker: EmailWorker)
+  end
+
+  test "an event moved to another calendar asks for a sync, so the grid shows where it went", %{
+    user: user,
+    google: google
+  } do
+    event = insert_event(google, @standup)
+    refute_enqueued(worker: SyncGoogleCalendarWorker)
+    expect_lookup("standup", {:ok, [:found_on_another_calendar]})
+
+    assert run_delete(user, event, :occurrence) == {:failed, :not_found}
+
+    assert_enqueued(
+      worker: SyncGoogleCalendarWorker,
+      args: %{"calendar_integration_id" => google.id}
+    )
   end
 
   for {scope, address, whole_series?, kept} <- [
