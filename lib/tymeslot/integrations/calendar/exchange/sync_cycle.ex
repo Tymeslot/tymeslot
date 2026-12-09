@@ -11,22 +11,27 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
 
     * `GetUserAvailability` says **when the mailbox is busy**, with recurring
       series expanded server-side. Its intervals carry no identity at all, so
-      they are stored under a synthesised uid as `busy_only` rows and are the
-      only Exchange rows that block a slot.
+      they are stored under a synthesised uid as `busy_only` rows, the only
+      rows a sync writes that block a slot.
     * `FindItem` + a batched `GetItem` say **what each event is**: subject,
       location, change key. Those become `display_only` rows, which the
       dashboard grid renders and which block nothing, because a recurring
       master's dates describe only its own first occurrence and would free up
       every later one.
 
-  Both are reached through the provider's explicitly-named live reads,
+  Both reads go through the provider's explicitly-named live functions,
   `Provider.list_busy_intervals/2` and `Provider.list_calendar_items/2`. This
   cycle is their only caller: `Provider.list_events/2` is the availability
   callback and reads the cache these two write, so calling it from here would
   have a sync re-persist whatever the last sync left behind.
 
+  A third kind of row exists between two cycles: an event the dashboard
+  calendar has just created, moved here or given a new time blocks under the
+  `both` role until the next availability read covers it
+  (`Exchange.StandInQueries`).
+
   Both halves belong to the same integration, so each is replaced through
-  `Calendar.Sync.full_refresh_for_role/3` rather than the unscoped full
+  `Calendar.Sync.full_refresh_for_role/4` rather than the unscoped full
   refresh: that one deletes *every* row an integration holds, which would have
   each half wipe the other's on every cycle.
 
@@ -105,7 +110,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   real confirmed booking `"externally_deleted"`, notifying both parties.
   Every busy row written here carries a synthesised uid and no provider event
   id, which is exactly the shape that fallback resolves. The busy half never
-  computes a vanished set to hand it: `full_refresh_for_role/3` replaces a
+  computes a vanished set to hand it: `full_refresh_for_role/4` replaces a
   role's rows wholesale, so a disappeared interval is a silent cache deletion.
   Not calling it is the structural half of the defence; the other half is the
   namespace `Exchange.IntervalNormaliser` puts on those uids.
@@ -140,6 +145,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.ItemCache
   alias Tymeslot.Integrations.Calendar.Exchange.Provider
+  alias Tymeslot.Integrations.Calendar.Exchange.StandInQueries
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
 
@@ -178,12 +184,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   # --- The availability half ---
 
   defp refresh_busy_intervals(integration, from, to) do
-    context = %{calendar_integration_id: integration.id, synced_at: DateTime.utc_now()}
+    read_at = DateTime.utc_now()
+    context = %{calendar_integration_id: integration.id, synced_at: read_at}
 
     with {:ok, intervals} <-
            Provider.list_busy_intervals(integration, start_time: from, end_time: to),
-         {:ok, events} <- IntervalNormaliser.normalise_intervals(intervals, context) do
-      write(integration, @busy_only, events, from, to)
+         {:ok, events} <- IntervalNormaliser.normalise_intervals(intervals, context),
+         {:ok, uids} <- write(integration, @busy_only, events, {from, to}) do
+      StandInQueries.settle(integration.id, read_at)
+      {:ok, uids}
     end
   end
 
@@ -195,7 +204,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   #
   # Which of the two reads runs is decided per integration rather than per
   # folder, so a run is either a full replacement or a set of incremental
-  # edits, never a mix. A mix would have `full_refresh_for_role/3` delete the
+  # edits, never a mix. A mix would have `full_refresh_for_role/4` delete the
   # rows the incremental folders had just written: that call is scoped to the
   # role across the whole integration, not to one folder.
   #
@@ -232,8 +241,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   end
 
   defp full_refresh_items(integration, from, to, pending) do
+    read_at = DateTime.utc_now()
+
     with {:ok, events} <- fetch_all_calendars(integration, from, to),
-         {:ok, uids} <- write(integration, @display_only, events, from, to) do
+         {:ok, _adopted} <- StandInQueries.adopt(integration.id, events),
+         {:ok, uids} <- write(integration, @display_only, events, {from, to}, read_at: read_at) do
       ItemCache.bootstrap_sync_states(integration, pending)
       {:ok, uids, :full}
     end
@@ -269,10 +281,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   # Guarded per role. Asking whether the integration holds *any* rows would
   # have a populated grid half veto an honestly empty availability half, and
   # vice versa.
-  defp write(integration, role, events, from, to) do
+  defp write(integration, role, events, window, opts \\ []) do
     with {:guard, :ok} <-
-           {:guard, Sync.refuse_empty_over_populated(integration, role, events, {from, to})},
-         {:ok, _count} <- Sync.full_refresh_for_role(integration, role, events) do
+           {:guard, Sync.refuse_empty_over_populated(integration, role, events, window)},
+         {:ok, _count} <- Sync.full_refresh_for_role(integration, role, events, opts) do
       {:ok, Enum.map(events, & &1.uid)}
     else
       {:guard, {:error, reason}} -> {:error, {reason, role}}

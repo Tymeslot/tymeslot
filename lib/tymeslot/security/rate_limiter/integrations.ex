@@ -44,6 +44,7 @@ defmodule Tymeslot.Security.RateLimiter.Integrations do
           :caldav
           | :nextcloud
           | :mirotalk
+          | :whereby
           | :custom
           | :kmeet
           | :jitsi
@@ -111,6 +112,7 @@ defmodule Tymeslot.Security.RateLimiter.Integrations do
   defp bucket_info(:caldav), do: {"caldav_connection", "CalDAV connection test"}
   defp bucket_info(:nextcloud), do: {"nextcloud_connection", "Nextcloud connection test"}
   defp bucket_info(:mirotalk), do: {"mirotalk_connection", "MiroTalk connection test"}
+  defp bucket_info(:whereby), do: {"whereby_connection", "Whereby connection test"}
   defp bucket_info(:custom), do: {"custom_video_connection", "Custom video connection test"}
   defp bucket_info(:kmeet), do: {"kmeet_connection", "kMeet connection test"}
   defp bucket_info(:jitsi), do: {"jitsi_connection", "Jitsi connection test"}

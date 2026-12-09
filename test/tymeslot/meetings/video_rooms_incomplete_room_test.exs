@@ -10,12 +10,13 @@ defmodule Tymeslot.Meetings.VideoRoomsIncompleteRoomTest do
   booking looked like it had video when it did not.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :meetings
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Meetings.MeetingSchema
@@ -29,17 +30,7 @@ defmodule Tymeslot.Meetings.VideoRoomsIncompleteRoomTest do
   setup do
     TestMocks.setup_all_mocks()
 
-    original_video_module = Application.get_env(:tymeslot, :video_module)
-    Application.put_env(:tymeslot, :video_module, __MODULE__.RoomlessVideoModule)
-
-    on_exit(fn ->
-      case original_video_module do
-        nil -> Application.delete_env(:tymeslot, :video_module)
-        mod -> Application.put_env(:tymeslot, :video_module, mod)
-      end
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, :video_module, __MODULE__.RoomlessVideoModule)
   end
 
   describe "add_video_room_to_meeting/1 with an unidentifiable room" do

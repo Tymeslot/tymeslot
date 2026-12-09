@@ -8,18 +8,19 @@ defmodule Tymeslot.Meetings.VideoRoomsGroupJoinUrlTest do
   room URL.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meetings
   @moduletag :video
 
-  import ExUnit.CaptureLog
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.VideoRooms
   alias Tymeslot.Repo
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
 
   @room_url "https://video.example.com/join/a1b2c3d4e5f67890"
@@ -30,32 +31,23 @@ defmodule Tymeslot.Meetings.VideoRoomsGroupJoinUrlTest do
   setup do
     TestMocks.setup_all_mocks()
 
-    original_video_module = Application.get_env(:tymeslot, :video_module)
-    Application.put_env(:tymeslot, :video_module, __MODULE__.NamingVideoModule)
-
-    on_exit(fn ->
-      case original_video_module do
-        nil -> Application.delete_env(:tymeslot, :video_module)
-        mod -> Application.put_env(:tymeslot, :video_module, mod)
-      end
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, :video_module, __MODULE__.NamingVideoModule)
   end
 
   test "a group meeting's participant link is the shared one, and nothing is logged as failing" do
     meeting = build_scenario(:group_meeting)
 
-    log =
-      capture_log(fn ->
-        assert {:ok, %MeetingSchema{}} = VideoRooms.add_video_room_to_meeting(meeting.id)
-      end)
+    LogCapture.attach(scope: :test)
+
+    assert {:ok, %MeetingSchema{}} = VideoRooms.add_video_room_to_meeting(meeting.id)
+
+    logged = Enum.map(LogCapture.drain(), &LogCapture.message_text(&1.msg))
 
     attached = Repo.get(MeetingSchema, meeting.id)
 
     assert attached.attendee_video_url == @shared_url
     assert attached.organizer_video_url == @room_url <> "?name=" <> meeting.organizer_name
-    refute log =~ "Failed to create secure join URL"
+    assert Enum.filter(logged, &(&1 =~ "Failed to create secure join URL")) == []
   end
 
   test "a solo meeting's participant link still names its attendee" do

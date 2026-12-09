@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Dashboard.IcsImportFlow do
 
   alias Tymeslot.CalendarGrid
   alias Tymeslot.CalendarGrid.IcsImport
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   @upload :ics_file
 
@@ -205,6 +205,16 @@ defmodule TymeslotWeb.Dashboard.IcsImportFlow do
         summary.rules_refused > 0 && rules_refused_message(summary)
       ],
       &is_binary/1
+    )
+  end
+
+  defp rules_refused_message(%{series_refused: count}) when count > 0 do
+    dngettext(
+      "dashboard_calendar_import",
+      "1 repeating event was not imported, because Tymeslot can't add repeating events to an Exchange calendar.",
+      "%{number} repeating events were not imported, because Tymeslot can't add repeating events to an Exchange calendar.",
+      count,
+      number: number(count)
     )
   end
 

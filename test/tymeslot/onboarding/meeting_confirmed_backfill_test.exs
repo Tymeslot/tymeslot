@@ -14,6 +14,7 @@ defmodule Tymeslot.Onboarding.MeetingConfirmedBackfillTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :onboarding
+  @moduletag sync: :migrations
 
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Repo

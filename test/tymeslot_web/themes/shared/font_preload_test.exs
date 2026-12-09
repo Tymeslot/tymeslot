@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Themes.Shared.FontPreloadTest do
   shipped theme's page preloads exactly the families its stylesheet sets its
   text in, or the font its customisation chose.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
 

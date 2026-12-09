@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettingsAutosaveRateLimitLiveTest do
   lives in a shared ETS table that other tests clear in their setup.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live
@@ -16,11 +16,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettingsAutosaveRateLimitLiveTest do
 
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Security.RateLimiter
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   setup :setup_dashboard_user
 

@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSyncReconciliationTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :mox_global
 
   import Mox
   import Tymeslot.Factory

@@ -5,7 +5,7 @@ defmodule Tymeslot.Meetings.CancellationGroupSeatMoneyTest do
   email for a full refund or none.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments

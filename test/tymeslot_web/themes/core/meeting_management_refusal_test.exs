@@ -10,7 +10,7 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagementRefusalTest do
   handler here.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers

@@ -15,7 +15,7 @@ defmodule Tymeslot.Availability.BookableWindowsTest do
   day names exactly one instant.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use ExUnitProperties
 
   @moduletag :availability
@@ -28,7 +28,7 @@ defmodule Tymeslot.Availability.BookableWindowsTest do
   alias Tymeslot.Availability
   alias Tymeslot.Availability.Intervals
   alias Tymeslot.Availability.Offer
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.AvailabilityTestHelpers
   alias Tymeslot.CalendarMock
   alias Tymeslot.Test.ClockHelpers
   alias Tymeslot.TestMocks
@@ -352,7 +352,7 @@ defmodule Tymeslot.Availability.BookableWindowsTest do
       Enum.map(labels, fn label ->
         start =
           day
-          |> DateTime.new!(TimeSlots.parse_time_slot(label), timezone)
+          |> DateTime.new!(AvailabilityTestHelpers.slot_time(label), timezone)
           |> DateTime.shift_zone!("Etc/UTC")
 
         {start, DateTime.add(start, duration, :minute)}

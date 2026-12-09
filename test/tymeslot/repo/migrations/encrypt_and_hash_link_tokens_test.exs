@@ -9,6 +9,7 @@ defmodule Tymeslot.Repo.Migrations.EncryptAndHashLinkTokensTest do
 
   @moduletag :security
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.FreeBusy

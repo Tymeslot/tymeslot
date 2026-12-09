@@ -4,7 +4,7 @@ defmodule Tymeslot.Bookings.CreateUtmTest do
   `Tymeslot.Bookings.Create.execute/3`.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :bookings
 
   alias __MODULE__.MockCalendar
@@ -13,6 +13,7 @@ defmodule Tymeslot.Bookings.CreateUtmTest do
   alias Tymeslot.Repo
 
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
 
   defmodule MockCalendar do
     @moduledoc """
@@ -59,18 +60,9 @@ defmodule Tymeslot.Bookings.CreateUtmTest do
   setup do
     {:ok, _pid} = MockCalendar.start_link()
 
-    original_module = Application.get_env(:tymeslot, :calendar_module)
-    Application.put_env(:tymeslot, :calendar_module, MockCalendar)
+    with_scoped_config(:tymeslot, :calendar_module, MockCalendar)
 
-    on_exit(fn ->
-      MockCalendar.stop()
-
-      if original_module do
-        Application.put_env(:tymeslot, :calendar_module, original_module)
-      else
-        Application.delete_env(:tymeslot, :calendar_module)
-      end
-    end)
+    on_exit(fn -> MockCalendar.stop() end)
 
     {:ok, ctx: build_executable_booking_context()}
   end

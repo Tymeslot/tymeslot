@@ -675,3 +675,33 @@ msgid "For %{count} seat"
 msgid_plural "For %{count} seats"
 msgstr[0] "Por %{count} lugar"
 msgstr[1] "Por %{count} lugares"
+
+#: lib/tymeslot/emails/shared/meeting/calendar_links.ex
+#, elixir-autogen, elixir-format
+msgid "ADD IT TO YOUR CALENDAR:"
+msgstr "AGRÉGALA A TU CALENDARIO:"
+
+#: lib/tymeslot/emails/shared/meeting/calendar_links.ex
+#, elixir-autogen, elixir-format
+msgid "ADD THE NEW TIME TO YOUR CALENDAR:"
+msgstr "AGREGA EL NUEVO HORARIO A TU CALENDARIO:"
+
+#: lib/tymeslot/emails/shared/meeting/calendar_links.ex
+#, elixir-autogen, elixir-format
+msgid "Add it to your calendar"
+msgstr "Agrégala a tu calendario"
+
+#: lib/tymeslot/emails/shared/meeting/calendar_links.ex
+#, elixir-autogen, elixir-format
+msgid "Add the new time to your calendar"
+msgstr "Agrega el nuevo horario a tu calendario"
+
+#: lib/tymeslot/emails/shared/meeting/calendar_links.ex
+#, elixir-autogen, elixir-format
+msgid "Add to Google Calendar"
+msgstr "Agregar a Google Calendar"
+
+#: lib/tymeslot/emails/shared/meeting/calendar_links.ex
+#, elixir-autogen, elixir-format
+msgid "Add to calendar"
+msgstr "Agregar al calendario"

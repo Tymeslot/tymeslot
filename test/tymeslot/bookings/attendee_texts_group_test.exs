@@ -7,7 +7,7 @@ defmodule Tymeslot.Bookings.AttendeeTextsGroupTest do
   reads their own while the organiser reads the originals.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :i18n
@@ -17,6 +17,7 @@ defmodule Tymeslot.Bookings.AttendeeTextsGroupTest do
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers, only: [open_schedule_for: 1]
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -45,14 +46,7 @@ defmodule Tymeslot.Bookings.AttendeeTextsGroupTest do
       {:ok, []}
     end)
 
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    # Delivery runs behind the mail circuit breaker, in another process.
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     :ok
   end

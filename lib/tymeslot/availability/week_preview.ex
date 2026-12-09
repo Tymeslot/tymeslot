@@ -74,13 +74,10 @@ defmodule Tymeslot.Availability.WeekPreview do
         profile.user_id |> MeetingTypes.get_active_meeting_types() |> List.first()
       end)
 
-    # A preview may show a calendar as old as the booking page's own cached
-    # read, so reloading it costs no provider round trip.
     request = %{
       profile: profile,
       user_timezone: timezone,
       meeting_type: meeting_type,
-      cached_calendar: true,
       organiser_view: true
     }
 

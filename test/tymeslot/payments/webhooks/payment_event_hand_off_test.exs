@@ -6,11 +6,14 @@ defmodule Tymeslot.Payments.Webhooks.PaymentEventHandOffTest do
   it again.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :payments
   @moduletag :webhooks
 
+  import Tymeslot.ConfigTestHelpers
+
+  alias Tymeslot.AppEnv
   alias Tymeslot.Payments.PubSub
 
   alias Tymeslot.Payments.Webhooks.{
@@ -23,7 +26,7 @@ defmodule Tymeslot.Payments.Webhooks.PaymentEventHandOffTest do
   defmodule RecordingHandler do
     @spec handle_payment_event(map()) :: :ok
     def handle_payment_event(event) do
-      send(Application.fetch_env!(:tymeslot, :hand_off_test_pid), {:handed_off, event})
+      send(AppEnv.fetch_env!(:tymeslot, :hand_off_test_pid), {:handed_off, event})
       :ok
     end
   end
@@ -34,18 +37,7 @@ defmodule Tymeslot.Payments.Webhooks.PaymentEventHandOffTest do
   end
 
   setup do
-    original = Application.get_env(:tymeslot, :payment_event_handler)
-    Application.put_env(:tymeslot, :hand_off_test_pid, self())
-
-    on_exit(fn ->
-      Application.delete_env(:tymeslot, :hand_off_test_pid)
-
-      if original,
-        do: Application.put_env(:tymeslot, :payment_event_handler, original),
-        else: Application.delete_env(:tymeslot, :payment_event_handler)
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, :hand_off_test_pid, self())
   end
 
   defp subscription_updated_event(id) do
@@ -58,7 +50,7 @@ defmodule Tymeslot.Payments.Webhooks.PaymentEventHandOffTest do
 
   describe "with a handler configured" do
     test "the handler receives a webhook's subscription event" do
-      Application.put_env(:tymeslot, :payment_event_handler, RecordingHandler)
+      with_scoped_config(:tymeslot, :payment_event_handler, RecordingHandler)
 
       assert {:ok, :event_processed} =
                SubscriptionHandler.handle(subscription_updated_event("evt_hand_off"))
@@ -68,7 +60,7 @@ defmodule Tymeslot.Payments.Webhooks.PaymentEventHandOffTest do
     end
 
     test "a handler failure fails the delivery, so Stripe redelivers it" do
-      Application.put_env(:tymeslot, :payment_event_handler, FailingHandler)
+      with_scoped_config(:tymeslot, :payment_event_handler, FailingHandler)
 
       event_id = "evt_hand_off_fails_#{System.unique_integer([:positive])}"
 
@@ -84,7 +76,7 @@ defmodule Tymeslot.Payments.Webhooks.PaymentEventHandOffTest do
     end
 
     test "a trial-ending event the handler could not take fails the delivery" do
-      Application.put_env(:tymeslot, :payment_event_handler, FailingHandler)
+      with_scoped_config(:tymeslot, :payment_event_handler, FailingHandler)
 
       trial_end = DateTime.to_unix(DateTime.add(DateTime.utc_now(), 3, :day))
       subscription = %{"id" => "sub_trial_fails", "customer" => "cus_1", "trial_end" => trial_end}
@@ -100,7 +92,7 @@ defmodule Tymeslot.Payments.Webhooks.PaymentEventHandOffTest do
     end
 
     test "a dispute, refund or trial event is handed off with its Stripe event id" do
-      Application.put_env(:tymeslot, :payment_event_handler, RecordingHandler)
+      with_scoped_config(:tymeslot, :payment_event_handler, RecordingHandler)
 
       assert :ok = PubSub.hand_off_payment_event(:trial_will_end, %{event_id: "evt_trial"})
 
@@ -110,7 +102,7 @@ defmodule Tymeslot.Payments.Webhooks.PaymentEventHandOffTest do
 
   describe "without a handler" do
     test "the event is accepted and goes nowhere" do
-      Application.delete_env(:tymeslot, :payment_event_handler)
+      without_scoped_config(:tymeslot, :payment_event_handler)
 
       assert :ok = PubSub.hand_off_payment_event(:trial_will_end, %{event_id: "evt_plain"})
 

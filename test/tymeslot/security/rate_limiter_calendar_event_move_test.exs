@@ -1,14 +1,9 @@
 defmodule Tymeslot.Security.RateLimiterCalendarEventMoveTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
 
   alias Tymeslot.Security.RateLimiter
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   # ---------------------------------------------------------------------------
   # check(:calendar_event_move, _) — tiered: 3/1m, 5/5m, 15/1h, 30/1d

@@ -5,7 +5,7 @@ defmodule Tymeslot.Workers.CalendarSyncJobTest do
   the bound cuts short reaches the health streak as the failure it is.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar
@@ -19,7 +19,7 @@ defmodule Tymeslot.Workers.CalendarSyncJobTest do
   alias Tymeslot.Workers.CalendarSyncJob
 
   setup do
-    with_config(:tymeslot, :sync_failure_unhealthy_threshold, 3)
+    with_scoped_config(:tymeslot, :sync_failure_unhealthy_threshold, 3)
     :ok
   end
 

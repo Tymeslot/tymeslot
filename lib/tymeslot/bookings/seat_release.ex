@@ -62,10 +62,15 @@ defmodule Tymeslot.Bookings.SeatRelease do
   refuses. A pending reschedule request is cleared with the rest: it asked
   the confirmed guests, now gone, for a new time, and left standing it would
   void the slot's time, so that no held seat could be verified. The slot
-  keeps its `email_verified_at`, the record that the organiser knew of the
-  meeting: its status hides it while held, and should its last held seat
+  keeps its `email_verified_at`, or takes one if it was confirmed without a
+  verified seat (a first seat the meeting type did not gate, a hold's
+  payment), as the record that the organiser knew of the meeting and was
+  told it was cancelled: its status hides it while held, and should its last held seat
   lapse it ends as the cancelled meeting it was to them, in their history,
-  rather than as a hold nobody saw.
+  rather than as a hold nobody saw. The same holds when its last held seat
+  leaves it to seat holds alone (`:awaiting_payment` again) and the last of
+  those lapses: `settle_after_hold/1` ends it `:cancelled`, not `:expired`,
+  and nothing more is announced.
   """
 
   require Logger
@@ -98,6 +103,7 @@ defmodule Tymeslot.Bookings.SeatRelease do
           {:ok, :kept}
           | {:ok, :expired, Meeting.t()}
           | {:ok, :cancelled, Meeting.t()}
+          | {:ok, :voided, Meeting.t()}
           | {:ok, :held, Meeting.t()}
 
   @typedoc """
@@ -286,7 +292,10 @@ defmodule Tymeslot.Bookings.SeatRelease do
       planned: `{:ok, :kept}`;
     * nobody left on a meeting still awaiting payment (a slot only holds
       ever took): expired as an unpaid booking is, `{:ok, :expired, meeting}`,
-      for `announce_released/1` after commit;
+      for `announce_released/1` after commit; or, for one its organiser was
+      told of and then told was cancelled (it carries `email_verified_at`,
+      see the module doc), cancelled with nothing more to announce,
+      `{:ok, :voided, meeting}`;
     * nobody left on a confirmed meeting: cancelled as `cancel_if_emptied/1`
       cancels it, `{:ok, :cancelled, meeting}`, for
       `Cancel.finalise_cancellation/1` after commit, or, when seats awaiting
@@ -311,11 +320,20 @@ defmodule Tymeslot.Bookings.SeatRelease do
     cond do
       SeatHolds.seats_held(meeting.id) > 0 -> {:ok, :kept}
       ParticipantQueries.count_live_for_meeting(meeting.id) > 0 -> {:ok, :kept}
-      meeting.status == :awaiting_payment -> expire_held(meeting)
+      meeting.status == :awaiting_payment -> end_unpaid(meeting)
       meeting.status == :confirmed -> cancel_emptied(meeting)
       true -> {:ok, :kept}
     end
   end
+
+  defp end_unpaid(%Meeting{email_verified_at: %DateTime{}} = meeting) do
+    case flip_to_cancelled(meeting) do
+      {:ok, {:cancelled, cancelled}} -> {:ok, :voided, cancelled}
+      {:error, _changeset} = error -> error
+    end
+  end
+
+  defp end_unpaid(meeting), do: expire_held(meeting)
 
   defp expire_held(meeting) do
     case Checkout.expire_held_meeting(meeting.id) do
@@ -400,6 +418,8 @@ defmodule Tymeslot.Bookings.SeatRelease do
       # who hears on the hold's topic below; the slot is offered again by
       # `broadcast_and_invalidate/1`.
       {:ok, :expired, _expired} -> :ok
+      # Its organiser was told of the cancellation when it was held again.
+      {:ok, :voided, _cancelled} -> :ok
       {:ok, :cancelled, cancelled} -> Cancel.finalise_cancellation(cancelled)
       {:ok, :held, confirmed} -> finish_return_to_held(confirmed)
       {:ok, :kept} -> :ok
@@ -414,9 +434,11 @@ defmodule Tymeslot.Bookings.SeatRelease do
   # `calendar_uid` with no `provider_event_id` is what makes the next
   # activation's calendar job a create of a new event. The old event's
   # calendar (`calendar_integration_id`, `calendar_path`) stays, for the job
-  # deleting it, and `email_verified_at` stays as the module doc says.
+  # deleting it, and `email_verified_at` is kept or set as the module doc
+  # says.
   defp return_to_held(meeting, deadline) do
     changes = [
+      email_verified_at: meeting.email_verified_at || DateTime.truncate(Clock.utc_now(), :second),
       verification_deadline_at: deadline,
       reschedule_requested_at: nil,
       calendar_uid: UUID.generate(),

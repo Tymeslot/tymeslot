@@ -16,7 +16,7 @@ defmodule Tymeslot.Availability.Bookability do
 
   The slot engine applies the rule through `apply_to_window/2` (the booking
   page's cached booking-window read, which `bookable_windows` shares),
-  `apply_to_dates/3` (the guest week view's fresh read) and `apply_to_busy/3`
+  `apply_to_dates/3` (a series' read past the booking window) and `apply_to_busy/3`
   (the submit's own re-read and the poll conflict hint), so the page, the
   week view, the calendar and the submit agree; the free/busy feed reads the
   cache and asks `busy_for_bookings?/2` directly. The live fetch carries no
@@ -114,9 +114,9 @@ defmodule Tymeslot.Availability.Bookability do
   @doc """
   `apply_to_busy/3` over the booker dates `first..last` and the owner dates
   a slot listed under them can reach (`Reach.owner_days/0` either side): the
-  guest week view's fresh read, which covers a week rather than the whole
-  booking window. The cached rows are dated in the owner's zone, so the pad
-  is the owner reach rather than the UTC one.
+  read of a range past the booking window, where a series' later sessions lie.
+  The cached rows are dated in the owner's zone, so the pad is the owner reach
+  rather than the UTC one.
   """
   @spec apply_to_dates([map()], integer(), {Date.t(), Date.t()}) :: [map()]
   def apply_to_dates(events, user_id, {%Date{} = first, %Date{} = last}) do

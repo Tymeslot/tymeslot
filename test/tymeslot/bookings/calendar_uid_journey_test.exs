@@ -15,9 +15,7 @@ defmodule Tymeslot.Bookings.CalendarUidJourneyTest do
   so their events, already written under the uid, must keep matching.
   """
 
-  # Not async: the real email service delivers from the circuit breaker's
-  # process, which reaches this one only through the shared Swoosh setting.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
@@ -26,6 +24,7 @@ defmodule Tymeslot.Bookings.CalendarUidJourneyTest do
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
 
   alias Ecto.UUID
   alias Tymeslot.Bookings.Cancel
@@ -45,13 +44,7 @@ defmodule Tymeslot.Bookings.CalendarUidJourneyTest do
   setup do
     TestMocks.setup_calendar_mocks()
 
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     %{user: user} = create_always_bookable_profile()
     integration = insert(:calendar_integration, user: user, provider: "caldav")

@@ -19,6 +19,7 @@ defmodule Tymeslot.Migrations.EnqueueUploadMetadataSweepTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :security
+  @moduletag sync: [:migrations, :app_env, :file_system]
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MediaFixtures

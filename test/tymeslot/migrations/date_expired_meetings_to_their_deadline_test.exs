@@ -16,6 +16,7 @@ defmodule Tymeslot.Migrations.DateExpiredMeetingsToTheirDeadlineTest do
   @moduletag :database
   @moduletag :meetings
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.Repo

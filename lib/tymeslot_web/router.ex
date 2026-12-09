@@ -12,6 +12,10 @@ defmodule TymeslotWeb.Router do
     pipe_through :api
 
     get "/healthcheck", HealthcheckController, :index
+
+    # Proof-of-work challenges for the booking widget; the booking embed is
+    # same-origin, so no CORS and no session.
+    get "/altcha/challenge", AltchaChallengeController, :show
   end
 
   # Public free/busy feed — token-gated, declared early so it wins over the
@@ -84,10 +88,23 @@ defmodule TymeslotWeb.Router do
   # =============================================================================
 
   if Application.compile_env(:tymeslot, :dev_routes, false) do
+    pipeline :dev_local_api do
+      plug :accepts, ["json"]
+      plug TymeslotWeb.Plugs.EnsureLocalAccessPlug, error_view: TymeslotWeb.ErrorJSON
+    end
+
     scope "/dev", TymeslotWeb.Dev do
       pipe_through :browser
 
       get "/embed-test", EmbedTestController, :index
+    end
+
+    # Switches the bot-protection provider for the e2e browser matrix. A
+    # write on GET, so loopback only.
+    scope "/dev", TymeslotWeb.Dev do
+      pipe_through :dev_local_api
+
+      get "/captcha", CaptchaController, :update
     end
 
     scope "/dev", TymeslotWeb do
@@ -179,9 +196,10 @@ defmodule TymeslotWeb.Router do
     # LiveView authentication routes with route bundle loading. A signed-in
     # user is sent on from the login and sign-up screens; the emailed-link
     # screens (password reset, email verification) stay reachable. A page a
-    # guarded route sent the visitor from is kept for after sign-in.
+    # guarded route sent the visitor from is kept for after sign-in. When SSO
+    # is the only way in, the login page starts it straight away.
     scope "/" do
-      pipe_through TymeslotWeb.Plugs.ReturnTo
+      pipe_through [TymeslotWeb.Plugs.ReturnTo, TymeslotWeb.Plugs.AutoOAuthRedirect]
 
       live_session :auth,
         session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
@@ -481,6 +499,16 @@ defmodule TymeslotWeb.Router do
     # A group-booking seat's own calendar entry, under its management token
     # (the shared slot's uid is never handed to a participant).
     get "/seat/:token/calendar.ics", MeetingCalendarController, :seat
+  end
+
+  # The same entries opened in Google Calendar: a redirect to its prefilled
+  # new-event form, gated exactly as the downloads above are. A browser
+  # navigation asks for HTML, which `:public_feed` does not offer.
+  scope "/", TymeslotWeb do
+    pipe_through :public_redirect
+
+    get "/:username/meeting/:meeting_uid/google-calendar", MeetingCalendarController, :google
+    get "/seat/:token/google-calendar", MeetingCalendarController, :seat_google
   end
 
   # Public poll voting page. Declared before `:username_scheduling` so the

@@ -203,6 +203,21 @@ A host has one **main page** at `/<username>` and may add extra **booking pages*
 | draft (a booking page not public yet because it lists no meeting type) | **Entwurf** (same word as the poll draft) |
 | address (the URL path of a page, `/<username>/<page>`) | **Adresse** Nie *URL* oder *Pfad*; E-Mail-Adresse und die Adresse eines Ortes sind andere Dinge und haben eigene Übersetzungen |
 
+### Bot protection (ALTCHA, reCAPTCHA)
+
+An administrator turns **bot protection** on for the signup and booking forms and chooses which **bot check** runs: ALTCHA (a proof-of-work check served by Tymeslot itself) or Google reCAPTCHA. Visitors never see the words *bot* or *spam* when the check goes wrong; their error messages use a deliberately neutral **security check**. Keep the feature, the check and the visitor wording apart.
+
+| English | de |
+|---|---|
+| bot check (the check itself, as an admin chooses it: *Bot check*, *the bot check chosen above*, *choose another bot check*, *the optional bot check is issued and verified by your own server*) | **Bot-Prüfung** **[DECIDED]** (*Besucher müssen die oben gewählte Bot-Prüfung bestehen*, *wählen Sie eine andere Bot-Prüfung*). Where the English says a server *issues and verifies* the check, German says **ausstellen und verifizieren** (*die optionale Bot-Prüfung wird von Ihrem eigenen Server ausgestellt und verifiziert*, *eine Proof-of-Work-Prüfung, die unsere eigenen Server ausstellen und verifizieren*); never *läuft auf … Servern*, because the proof of work runs in the visitor's browser. A bare *check* in the same sense is **Prüfung** (*Welche Prüfung …*, *keine reCAPTCHA-Prüfung*, *gar keine Prüfung*). Never *Bot-Check* or *Captcha*, and never *Bot-Schutz* for the check itself |
+| bot protection (the feature and its toggles: *Bot protection*, *Bot protection on signup*, *Bot protection on booking forms turned on/off*) | **Bot-Schutz** **[DECIDED]** (*Bot-Schutz bei Buchungsformularen*, *Bot-Schutz bei der Registrierung aktiviert/deaktiviert*). The feature is switched on; the check is chosen and passed |
+| security verification / security check (the neutral wording visitors see in errors: *Security verification failed. Please try again.*, *The security check could not be completed …*) | **Sicherheitsprüfung** **[DECIDED]** for both English words (*Die Sicherheitsprüfung ist fehlgeschlagen. Bitte versuchen Sie es erneut.*). Never *Sicherheitsüberprüfung*. Never name bots, spam or the provider here |
+| the ALTCHA widget's own labels (*Verification required!*, *Verification expired …*, *Verifying…*, *Verified*) | **Prüfung** / **Wird geprüft…** / **Verifiziert** (*Prüfung erforderlich!*, *Die Prüfung ist abgelaufen.*, *Wird geprüft… bitte warten.*); never *Überprüfung*, never *Prüfung läuft*. *I'm not a robot* → **Ich bin kein Roboter** |
+| spam (only where the English says *spam*: *protected against spam*, *spam check*, *spam folder*) | **Spam** **[DECIDED]** (*schützt die Buchungsformulare vor Spam*, *Spam-Prüfung*, *Spam-Ordner*, *landen im Spam*). Never a stand-in for the bot check: where the English says *bot check*, German says *Bot-Prüfung*, not *Spam-Prüfung*, and the reverse |
+| proof of work / proof-of-work check | **Proof-of-Work** (loanword, hyphenated in compounds): *Proof-of-Work-Prüfung*, *Proof-of-Work-Aufgabe*, *Proof-of-Work-Spam-Prüfung* where the English says *proof-of-work spam check* |
+| site owner (whoever runs the Tymeslot instance or the website the page is on: *Please let the site owner know.*) | **Betreiber der Website** **[DECIDED]** (*Bitte informieren Sie den Betreiber der Website.*). Never *Gastgeber* or *Organisator*, who host the meeting, and never *Inhaber* or *Eigentümer*. Related: *whoever runs this Tymeslot service* → *der Betreiber dieses Tymeslot-Dienstes*; *server operator* → *Serverbetreiber* |
+| ALTCHA, reCAPTCHA | Verbatim, compounds hyphenated: *ALTCHA-Schwierigkeit*, *reCAPTCHA-Schlüssel*, *reCAPTCHA-v3-Score* |
+
 ### Third-party UI labels: never guess
 
 When a setup instruction tells the user to click something in another company's product, the label
@@ -246,7 +261,7 @@ Analytics→Analyse.
 ## 3. DO NOT TRANSLATE: keep verbatim
 
 **Tymeslot** (compounds hyphenate: "Tymeslot-Konto", "Tymeslot-Dashboard"), Stripe,
-Stripe Checkout, Stripe Connect, reCAPTCHA, Google, Google Calendar, Google Meet, GitHub,
+Stripe Checkout, Stripe Connect, reCAPTCHA, ALTCHA, Google, Google Calendar, Google Meet, GitHub,
 Outlook, Microsoft Teams, Zoom, CalDAV, Nextcloud, iCloud, Fastmail, Zimbra, Radicale,
 mailbox.org, MiroTalk, Keycloak, Authentik, Lemonldap, JavaScript, OAuth, OIDC, SSO,
 Oban, UTM, Cloudron.

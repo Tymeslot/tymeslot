@@ -7,7 +7,7 @@ defmodule Tymeslot.Availability.NilProfileTimezoneTest do
   on the default zone and the other two on UTC, hours apart. A blank stored
   zone, or one the time-zone database does not know, is no zone either.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
 
@@ -15,7 +15,6 @@ defmodule Tymeslot.Availability.NilProfileTimezoneTest do
 
   alias Tymeslot.Availability.TimeOff
   alias Tymeslot.FreeBusy
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.TestMocks
@@ -23,7 +22,6 @@ defmodule Tymeslot.Availability.NilProfileTimezoneTest do
   setup do
     TestMocks.setup_all_mocks()
     TestMocks.stub_no_calendar_events()
-    AvailabilityCache.clear_all()
 
     %{user: user, profile: profile} = create_bookable_profile(timezone: nil)
     date = next_bookable_weekday()

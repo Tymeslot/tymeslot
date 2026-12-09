@@ -12,7 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemSyncTest do
   fetched.
   """
 
-  use Tymeslot.ExchangeCase, async: false
+  use Tymeslot.ExchangeCase, async: true
 
   @moduletag :integrations
   @moduletag :calendar

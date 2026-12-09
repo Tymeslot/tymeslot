@@ -18,6 +18,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletionRecoveryTest do
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: :meck
 
   import Mox
 

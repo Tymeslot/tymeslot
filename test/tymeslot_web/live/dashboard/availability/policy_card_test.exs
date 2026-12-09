@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Live.Dashboard.Availability.PolicyCardTest do
   page.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :availability
   @moduletag :live

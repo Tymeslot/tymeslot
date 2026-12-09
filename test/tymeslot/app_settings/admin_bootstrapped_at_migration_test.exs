@@ -11,6 +11,7 @@ defmodule Tymeslot.AppSettings.AdminBootstrappedAtMigrationTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :auth
+  @moduletag sync: [:migrations, :global_state]
 
   import Ecto.Query, only: [from: 2]
 

@@ -13,6 +13,7 @@ defmodule Tymeslot.Emails.Templates.ExternalBookingChange do
   alias Tymeslot.MeetingTypes
 
   alias Tymeslot.Emails.Shared.{
+    BookingRequestLocation,
     Buttons,
     Callouts,
     Formatting,
@@ -110,14 +111,14 @@ defmodule Tymeslot.Emails.Templates.ExternalBookingChange do
         )
 
       told = told_line(meeting, notice)
-      view_url = view_url(meeting, UrlBuilder.build_url("/dashboard/meetings"))
+      view_url = view_url(meeting, UrlBuilder.dashboard_url(:meetings))
 
       mjml_content = """
       #{Callouts.alert_box(:confirmed, summary, title: dgettext("emails_host", "Meeting end updated from your calendar"))}
 
       #{Text.centered_text(Sanitise.sanitize_for_email(told), padding: "8px 0 16px 0")}
 
-      #{MeetingComponents.meeting_details_table(%{date: owner_time, start_time: owner_time, duration: meeting.duration, location: place(meeting), location_type: if(meeting.meeting_url, do: :video, else: :custom), meeting_type: meeting.meeting_type, time_format: time_format}, locale)}
+      #{MeetingComponents.meeting_details_table(%{date: owner_time, start_time: owner_time, duration: meeting.duration, location: place(meeting), location_type: BookingRequestLocation.type(meeting), meeting_type: meeting.meeting_type, time_format: time_format}, locale)}
 
       #{Buttons.action_button(:confirmed, dgettext("emails_host", "View Meeting Details"), view_url, full_width: true)}
 
@@ -230,7 +231,7 @@ defmodule Tymeslot.Emails.Templates.ExternalBookingChange do
   # ---------------------------------------------------------------------------
 
   defp render_html(meeting, {owner_time, time_format}, discrepancy, locale) do
-    dashboard_url = UrlBuilder.build_url("/dashboard/meetings")
+    dashboard_url = UrlBuilder.dashboard_url(:meetings)
     view_url = view_url(meeting, dashboard_url)
 
     {alert_intent, alert_message, alert_title} = alert_parts(discrepancy, meeting)
@@ -241,7 +242,7 @@ defmodule Tymeslot.Emails.Templates.ExternalBookingChange do
 
     #{Text.section_title(safe_title, padding: "24px 0 16px 0")}
 
-    #{MeetingComponents.meeting_details_table(%{date: owner_time, start_time: owner_time, duration: meeting.duration, location: place(meeting), location_type: if(meeting.meeting_url, do: :video, else: :custom), meeting_type: meeting.meeting_type, time_format: time_format},
+    #{MeetingComponents.meeting_details_table(%{date: owner_time, start_time: owner_time, duration: meeting.duration, location: place(meeting), location_type: BookingRequestLocation.type(meeting), meeting_type: meeting.meeting_type, time_format: time_format},
     locale)}
 
     #{MeetingComponents.custom_answers_section(meeting)}
@@ -361,7 +362,7 @@ defmodule Tymeslot.Emails.Templates.ExternalBookingChange do
   # ---------------------------------------------------------------------------
 
   defp render_text(meeting, {owner_time, time_format}, :deleted, locale) do
-    dashboard_url = UrlBuilder.build_url("/dashboard/meetings")
+    dashboard_url = UrlBuilder.dashboard_url(:meetings)
     view_url = view_url(meeting, dashboard_url)
     custom_answers = TextBodyHelper.format_custom_answers(meeting, locale)
 
@@ -386,7 +387,7 @@ defmodule Tymeslot.Emails.Templates.ExternalBookingChange do
   end
 
   defp render_text(meeting, {owner_time, time_format}, :modified, locale) do
-    dashboard_url = UrlBuilder.build_url("/dashboard/meetings")
+    dashboard_url = UrlBuilder.dashboard_url(:meetings)
     view_url = view_url(meeting, dashboard_url)
     custom_answers = TextBodyHelper.format_custom_answers(meeting, locale)
 

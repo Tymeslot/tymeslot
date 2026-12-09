@@ -421,7 +421,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
   end
 
   @doc """
-  Deletes an event from the calendar. Idempotent — succeeds if already gone.
+  Deletes an event from the calendar. Idempotent, succeeding if already gone,
+  unless `missing: :error` asks for `{:error, :not_found}` when the server has
+  nothing at the URL.
 
   When `opts[:provider_event_id]` is set (the event's href on the server),
   the DELETE is routed to that exact URL. This is required when the event
@@ -434,17 +436,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
   @spec delete_calendar_event(Base.client(), String.t(), String.t(), keyword()) ::
           :ok | {:error, Base.error_reason()}
   def delete_calendar_event(client, calendar_path, uid, opts) do
-    Breaker.run(client, opts, fn ->
-      with {:ok, url} <-
-             UrlBuilder.event_url(client, calendar_path, uid, opts[:provider_event_id]) do
-        delete_opts = Scheduling.write_opts(client, opts)
-
-        case Http.delete_event(url, client.username, client.password, delete_opts) do
-          {:ok, %Req.Response{}} -> :ok
-          {:error, reason} -> {:error, reason}
+    result =
+      Breaker.run(client, opts, fn ->
+        with {:ok, url} <-
+               UrlBuilder.event_url(client, calendar_path, uid, opts[:provider_event_id]) do
+          delete_opts = Scheduling.write_opts(client, opts)
+          Http.delete_event(url, client.username, client.password, delete_opts)
         end
-      end
-    end)
+      end)
+
+    # Told apart out here, so that a missing event is no failure to the breaker.
+    case {result, opts[:missing]} do
+      {{:ok, %Req.Response{status: 404}}, :error} -> {:error, :not_found}
+      {{:ok, %Req.Response{}}, _missing} -> :ok
+      {error, _missing} -> error
+    end
   end
 
   @typedoc "One occurrence of the series stored at `href`, keyed as the cache keys it."
@@ -460,8 +466,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
   server holds. A resource left with nothing in it is deleted.
 
   Returns `{:ok, %{document: String.t() | nil}}` with the document now on the
-  server (`nil` once the resource was deleted, or when it was already gone),
-  or `{:error, reason}`.
+  server (`nil` once the resource was deleted, or when it was already gone,
+  which `missing: :error` makes `{:error, :not_found}`), or `{:error, reason}`.
   """
   @spec delete_occurrence(Base.client(), String.t() | nil, occurrence(), keyword()) ::
           {:ok, %{document: String.t() | nil}} | {:error, term()}

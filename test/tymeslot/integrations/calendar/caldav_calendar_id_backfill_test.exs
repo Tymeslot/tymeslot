@@ -15,7 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAVCalendarIdBackfillTest do
   to say whether *that file* is correct.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :database

@@ -1,26 +1,13 @@
 defmodule TymeslotWeb.AnalyticsScriptsTest do
-  # async: false — mutates the global :analytics_providers app env.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers
 
   alias TymeslotWeb.Layouts
 
   @moduletag :components
   @moduletag :analytics
-
-  setup do
-    original = Application.get_env(:tymeslot, :analytics_providers)
-
-    on_exit(fn ->
-      case original do
-        nil -> Application.delete_env(:tymeslot, :analytics_providers)
-        value -> Application.put_env(:tymeslot, :analytics_providers, value)
-      end
-    end)
-
-    :ok
-  end
 
   defp render_scripts(assigns \\ %{}) do
     (&Layouts.analytics_scripts/1)
@@ -29,7 +16,7 @@ defmodule TymeslotWeb.AnalyticsScriptsTest do
   end
 
   defp configure_umami do
-    Application.put_env(:tymeslot, :analytics_providers, [
+    with_scoped_config(:tymeslot, :analytics_providers, [
       %{
         provider: :umami,
         script_url: "https://analytics.example.com/script.js",
@@ -84,15 +71,15 @@ defmodule TymeslotWeb.AnalyticsScriptsTest do
     end
 
     test "renders nothing when analytics is unconfigured" do
-      Application.put_env(:tymeslot, :analytics_providers, [])
+      with_scoped_config(:tymeslot, :analytics_providers, [])
       assert render_scripts() == ""
 
-      Application.delete_env(:tymeslot, :analytics_providers)
+      without_scoped_config(:tymeslot, :analytics_providers)
       assert render_scripts() == ""
     end
 
     test "renders nothing for a provider missing its website id" do
-      Application.put_env(:tymeslot, :analytics_providers, [
+      with_scoped_config(:tymeslot, :analytics_providers, [
         %{provider: :umami, script_url: "https://analytics.example.com/script.js", website_id: ""}
       ])
 

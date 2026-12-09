@@ -9,7 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeTest do
   The Google API client is mocked at its behaviour; everything from the sync
   worker down to the meetings table and the booking page is real.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
@@ -21,7 +21,6 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeTest do
 
   alias Ecto.Changeset
   alias Tymeslot.EmailServiceMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
@@ -38,7 +37,6 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeTest do
   setup do
     TestMocks.setup_all_mocks()
     TestMocks.stub_no_calendar_events()
-    AvailabilityCache.clear_all()
 
     %{user: user, profile: profile} = create_bookable_profile(timezone: "Etc/UTC")
     date = next_bookable_weekday()

@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.TokensConcurrencyTest do
   # async: false to avoid ETS table issues if not careful
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: [:mox_global, :telemetry, :global_state]
 
   import Mox
   import Tymeslot.Factory

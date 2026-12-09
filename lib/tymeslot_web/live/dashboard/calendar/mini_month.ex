@@ -11,8 +11,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.MiniMonth do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.CalendarGrid.Period
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.Calendar.Navigation
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   @day_sizes %{compact: "h-7 text-token-xs", touch: "h-11 text-token-sm"}
   @arrow_sizes %{compact: nil, touch: "h-11 w-11"}

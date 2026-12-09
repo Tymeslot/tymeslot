@@ -15,12 +15,12 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProviderSsrfTest do
   fails rather than quietly passing.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integrations
   @moduletag :security
 
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
@@ -30,11 +30,11 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProviderSsrfTest do
 
   setup do
     # The real HTTPClient, so the ssrf_protect option is actually evaluated.
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :environment, :prod)
-    with_config(:tymeslot, :allow_private_ips_for_calendar, false)
-    with_config(:tymeslot, :allow_private_ips_for_video, nil)
-    with_config(:tymeslot, :dns_resolver_module, CustomProviderSsrfPrivateResolver)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :environment, :prod)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_video, nil)
+    with_scoped_config(:tymeslot, :dns_resolver_module, CustomProviderSsrfPrivateResolver)
     :ok
   end
 
@@ -68,29 +68,29 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProviderSsrfTest do
 
   describe "perform_connection_test/1 with the video opt-out" do
     test "reaches a private host and reports the status it answered with" do
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
       respond(200)
 
       assert {:ok, "URL responded with HTTP 200"} = test_connection()
     end
 
     test "reports a non-2xx answer from a private host as a failure" do
-      with_config(:tymeslot, :allow_private_ips_for_video, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
       respond(503)
 
       assert {:error, "URL responded with HTTP 503"} = test_connection()
     end
 
     test "an unset ALLOW_PRIVATE_IPS_FOR_VIDEO leaves the calendar switch satisfying video" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
       respond(200)
 
       assert {:ok, "URL responded with HTTP 200"} = test_connection()
     end
 
     test "ALLOW_PRIVATE_IPS_FOR_VIDEO=false blocks the probe even with the calendar switch on" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
-      with_config(:tymeslot, :allow_private_ips_for_video, false)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, false)
       refuse_network("the probe must not reach a private host once video is switched off")
 
       assert {:error, message} = test_connection()
@@ -100,7 +100,7 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProviderSsrfTest do
 
   describe "perform_connection_test/1 outside production" do
     test "reaches a private host, so a local meeting server is testable in development" do
-      with_config(:tymeslot, :environment, :dev)
+      with_scoped_config(:tymeslot, :environment, :dev)
       respond(200)
 
       assert {:ok, "URL responded with HTTP 200"} = test_connection()

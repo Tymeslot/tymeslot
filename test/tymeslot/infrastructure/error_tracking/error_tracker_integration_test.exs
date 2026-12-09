@@ -4,6 +4,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ErrorTrackerIntegrationTest do
 
   @moduletag :infrastructure
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

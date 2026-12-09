@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Plugs.RequireAdminUiEnabled do
   """
 
   import Plug.Conn
+  alias Tymeslot.AppEnv
   alias TymeslotWeb.NotFound
 
   @spec init(Keyword.t()) :: Keyword.t()
@@ -13,7 +14,7 @@ defmodule TymeslotWeb.Plugs.RequireAdminUiEnabled do
 
   @spec call(Plug.Conn.t(), Keyword.t()) :: Plug.Conn.t()
   def call(conn, _opts) do
-    if Application.get_env(:tymeslot, :enable_admin_ui, true) do
+    if AppEnv.get_env(:tymeslot, :enable_admin_ui, true) do
       conn
     else
       conn

@@ -9,7 +9,7 @@ defmodule Tymeslot.Infrastructure.PinnedRequestPoolTest do
   hostname as a connection option, so this is the path all of that traffic
   takes.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :infrastructure
   @moduletag :integration
@@ -41,7 +41,7 @@ defmodule Tymeslot.Infrastructure.PinnedRequestPoolTest do
 
   setup do
     # The suite normally hands Req a plug, which opens no socket at all.
-    with_config(:tymeslot, :req_test_plug, nil)
+    with_scoped_config(:tymeslot, :req_test_plug, nil)
 
     port = free_port()
 

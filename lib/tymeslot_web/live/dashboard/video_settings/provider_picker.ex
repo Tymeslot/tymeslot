@@ -31,6 +31,7 @@ defmodule TymeslotWeb.Live.Dashboard.VideoSettings.ProviderPicker do
     mirotalk: :self_hosted,
     jitsi: :self_hosted,
     nextcloud_talk: :self_hosted,
+    whereby: :hosted,
     custom: :other
   }
 

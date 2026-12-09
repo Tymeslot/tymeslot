@@ -3,6 +3,7 @@ defmodule Tymeslot.Mailer.SmtpProbeTest do
   # risks port collisions and makes test output harder to read.
   use ExUnit.Case, async: false
   @moduletag :mailer
+  @moduletag sync: :logger
 
   import ExUnit.CaptureLog
 

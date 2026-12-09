@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
 
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :telemetry
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest

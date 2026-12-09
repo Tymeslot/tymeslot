@@ -7,7 +7,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesPendingWriteTest do
   is pending, nor when one completed after the read of the event began.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Ecto.Query

@@ -8,6 +8,7 @@ defmodule Tymeslot.Auth.PasswordChangeAuditTest do
 
   @moduletag :auth
   @moduletag :security
+  @moduletag sync: :logger
 
   alias Tymeslot.Auth
   alias Tymeslot.Auth.UserSchema

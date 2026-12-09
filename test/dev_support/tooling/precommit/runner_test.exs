@@ -182,7 +182,7 @@ defmodule Tymeslot.Precommit.RunnerTest do
         capture_plain(fn ->
           assert Runner.run(steps, false,
                    cmd: stub(%{["compile"] => 0}),
-                   capture: fn args, _env, [] ->
+                   capture: fn args, _env, _extra_env ->
                      {"", Map.fetch!(%{["test"] => 0, ["dialyzer.incremental"] => 0}, args)}
                    end
                  ) == :ok
@@ -404,7 +404,7 @@ defmodule Tymeslot.Precommit.RunnerTest do
   # would not fail anything, only oversubscribe the run again, so it is pinned
   # here on the environment each check is started with.
   describe "run/3 with the static checks beside the suite" do
-    test "caps each check's schedulers, leaving dialyzer its own cap" do
+    test "caps each check's schedulers, dialyzer's included" do
       test_pid = self()
 
       steps = [
@@ -424,111 +424,16 @@ defmodule Tymeslot.Precommit.RunnerTest do
                  :ok
       end)
 
+      cap = min(2, System.schedulers_online())
       assert_received {:env, "credo", %{"ERL_FLAGS" => credo_flags}}
-      assert credo_flags =~ ~r/\+S #{min(2, System.schedulers_online())}:\d+$/
-      assert_received {:env, "dialyzer.incremental", dialyzer_env}
-      assert dialyzer_env == %{}
+      assert credo_flags =~ ~r/\+S #{cap}:#{cap}$/
+      assert_received {:env, "dialyzer.incremental", %{"ERL_FLAGS" => dialyzer_flags}}
+      assert dialyzer_flags =~ ~r/\+S #{cap}:#{cap}$/
       assert_received {:env, "test", suite_env}
       assert suite_env == %{}
     end
   end
 
-  describe "run/3 with a partitioned suite" do
-    setup do
-      steps = [{"compile", ["compile"], :dev}, {"test", ["test"], :test}]
-      %{steps: steps, cmd: stub(%{["compile"] => 0})}
-    end
-
-    test "runs one mix test per partition, each numbered and capped, all at once",
-         %{steps: steps, cmd: cmd} do
-      test_pid = self()
-
-      # Each partition reports and blocks until released, and the test releases
-      # them only once all three have reported, so they must overlap.
-      capture_fun = fn ["test", "--partitions", "3"], :test, extra_env ->
-        env = Map.new(extra_env)
-        send(test_pid, {:partition, env["MIX_TEST_PARTITION"], env, self()})
-
-        receive do
-          :release -> {"partition #{env["MIX_TEST_PARTITION"]} ran\n", 0}
-        end
-      end
-
-      output =
-        capture_plain(fn ->
-          runner =
-            Task.async(fn ->
-              Runner.run(steps, false,
-                cmd: cmd,
-                capture: capture_fun,
-                suite_plan: fn -> %{partitions: 3, schedulers: 4} end
-              )
-            end)
-
-          partitions =
-            for _partition <- 1..3 do
-              assert_receive {:partition, number, env, pid}, 1_000
-              send(pid, :release)
-              {number, env}
-            end
-
-          assert partitions |> Enum.map(&elem(&1, 0)) |> Enum.sort() == ["1", "2", "3"]
-
-          for {_number, env} <- partitions do
-            assert env["ERL_FLAGS"] =~ ~r/\+S 4:4$/
-          end
-
-          assert Task.await(runner) == :ok
-        end)
-
-      assert output =~ "3 partitions of 4 schedulers each"
-      assert output =~ "--- partition 1 of 3 ---\npartition 1 ran"
-      assert output =~ "--- partition 3 of 3 ---\npartition 3 ran"
-      assert output =~ "ok      test"
-    end
-
-    test "one failing partition fails the suite", %{steps: steps, cmd: cmd} do
-      capture_fun = fn _args, :test, extra_env ->
-        case List.keyfind(extra_env, "MIX_TEST_PARTITION", 0) do
-          {_key, "2"} -> {"1 failure\n", 2}
-          _other -> {"", 0}
-        end
-      end
-
-      output =
-        capture_plain(fn ->
-          assert catch_exit(
-                   Runner.run(steps, false,
-                     cmd: cmd,
-                     capture: capture_fun,
-                     suite_plan: fn -> %{partitions: 3, schedulers: 2} end
-                   )
-                 ) == {:shutdown, 1}
-        end)
-
-      assert output =~ "--- partition 2 of 3 ---\n1 failure"
-      assert output =~ "failed  test (2)"
-    end
-
-    test "no plan runs the suite whole", %{steps: steps, cmd: cmd} do
-      output =
-        capture_plain(fn ->
-          assert Runner.run(steps, false,
-                   cmd: cmd,
-                   capture: fn ["test"], :test, [] -> {"whole\n", 0} end,
-                   suite_plan: fn -> nil end
-                 ) == :ok
-        end)
-
-      assert output =~ "whole"
-      refute output =~ "partition"
-    end
-  end
-
-  # The scheduler count is a measured speed setting (see `step_env/1` for the
-  # numbers), and losing it is the kind of regression nothing else in a `mix
-  # precommit` run would report: the gate would simply get slower, silently and
-  # by about a fifth. Hence a test on the flag itself.
   describe "run/3 reporting each step as it finishes" do
     test "prints a plain result line per step, at the start of its own line" do
       steps = [{"a", ["a"], :dev}, {"b", ["b"], :dev}]

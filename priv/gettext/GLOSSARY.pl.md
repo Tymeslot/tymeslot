@@ -33,7 +33,8 @@ Termbase for the Polish catalogues. Settle a term here before using a new one.
   "Pozdrawiamy".
 - Do not translate brand names: Tymeslot, Google, Google Calendar, Google Meet, Outlook,
   Microsoft, Microsoft Teams, Zoom, Stripe, Nextcloud, Radicale, Zimbra, Baikal, mailbox.org,
-  CalDAV, iCloud, Fastmail, Slack, Telegram, MiroTalk, Jitsi, OAuth, SSO, plan names (Cloud Free,
+  CalDAV, iCloud, Fastmail, Slack, Telegram, MiroTalk, Jitsi, ALTCHA, reCAPTCHA (Google reCAPTCHA),
+  OAuth, SSO, plan names (Cloud Free,
   Cloud Pro, Self-Hosted) and theme names (Quill, Rhythm). Environment variables stay verbatim.
 - "X via %{brand}" is "X · %{brand}"; "via" is not "przez".
 - After "przez" or "w", give a provider or calendar placeholder a declined head noun:
@@ -172,6 +173,12 @@ fragment: read how the code uses it.
 | payment of %{amount} | płatność w kwocie %{amount} |
 | request received (booker's side) | prośba wysłana |
 | security notification / alert | powiadomienie / ostrzeżenie dotyczące bezpieczeństwa |
+| bot check (the check an admin chooses, ALTCHA or reCAPTCHA: "Bot check", "the bot check chosen above", "the optional bot check is issued and verified by your own server") | weryfikacja antybotowa ("wybierz inną weryfikację antybotową"); the bare noun "check" for the same mechanism is weryfikacja, in admin and marketing copy alike ("Która weryfikacja chroni formularze…", "bez żadnej weryfikacji", "weryfikacja typu proof-of-work (ALTCHA)"); never "zabezpieczenie" or "test" |
+| bot protection (the feature and its admin toggles) | ochrona przed botami ("Ochrona przed botami przy rejestracji", "Ochrona przed botami w formularzach rezerwacji włączona / wyłączona") |
+| security verification / security check (the deliberately neutral wording visitors see in errors) | weryfikacja bezpieczeństwa, one term for both "verification" and "check" ("Weryfikacja bezpieczeństwa nie powiodła się", "Nie udało się ukończyć weryfikacji bezpieczeństwa"); never "weryfikacja zabezpieczeń", which reads as auditing the safeguards themselves, and never "potwierdzenie", which is for confirming an e-mail address |
+| spam | spam ("chroni przed spamem", "folder ze spamem"); "spam check" = weryfikacja antyspamowa. Only where the English says spam; never a stand-in for the bot check |
+| proof-of-work (ALTCHA's method) | proof-of-work, verbatim and hyphenated, with a head noun: "weryfikacja typu proof-of-work", "krótkie zadanie typu proof-of-work"; never "dowód pracy" |
+| site owner (whoever runs the Tymeslot instance or the website the page sits on, as visitors are told) | właściciel witryny ("Daj znać właścicielowi witryny."); never "właściciel strony", which on a booking page reads as the host (organizator) |
 | fingerprint (analytics) | odcisk cyfrowy |
 | referrer | strona odsyłająca |
 | preset (image, video) | z kolekcji |

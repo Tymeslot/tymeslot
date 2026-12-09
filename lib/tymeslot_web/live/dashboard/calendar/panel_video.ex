@@ -15,7 +15,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelVideo do
 
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EditGuard
-  alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.CalendarGrid.WriteQueue
   alias TymeslotWeb.Dashboard.Calendar.Manipulation
   alias TymeslotWeb.Dashboard.Calendar.PanelEdits
@@ -40,7 +39,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelVideo do
          {:ok, event} <- Map.fetch(socket.assigns.events_by_id, id),
          {:ok, video_id} <- parse(raw),
          false <- already_chosen?(event, video_id),
-         :ok <- idle(socket, event),
+         :ok <- Transfer.not_moving(socket, event),
          :ok <- owned(socket.assigns.video_integrations, video_id),
          :ok <- EditGuard.check(user.id, integrations, event),
          :ok <- Changes.ensure_video_changeable(event) do
@@ -170,10 +169,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelVideo do
 
   # No panel, an event no longer loaded, or a choice that changes nothing.
   defp refused(socket, _ignored), do: socket
-
-  # The panel's own event is not the one moving.
-  defp idle(socket, event),
-    do: if(Transfer.moving?(socket, EventPayload.id(event)), do: {:error, :moving}, else: :ok)
 
   # The select shows what the client chose; a new id for its wrapper draws it
   # again with the server's value (as the Calendar and Repeat selects do).

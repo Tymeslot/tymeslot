@@ -1,5 +1,5 @@
 defmodule Tymeslot.Workers.WebhookWorkerTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
 
@@ -24,7 +24,7 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       environment: :test
     )
@@ -171,7 +171,7 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
     end
 
     test "carries the booking page the meeting was booked through" do
-      profile = insert(:profile, username: "joern")
+      profile = insert(:profile, username: "joern-14")
       page = insert(:booking_page, profile: profile, name: "Einfach ISO", slug: "einfachiso")
       meeting = insert(:meeting, organizer_user_id: profile.user_id, booking_page_id: page.id)
       webhook = insert(:webhook)
@@ -182,7 +182,7 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
         assert booking_page == %{
                  "name" => "Einfach ISO",
                  "slug" => "einfachiso",
-                 "url" => Endpoint.url() <> "/joern/einfachiso"
+                 "url" => Endpoint.url() <> "/joern-14/einfachiso"
                }
 
         {:ok, %{status: 200, body: "ok"}}
@@ -397,7 +397,7 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
       webhook = insert(:webhook)
 
       # Simulate the user's plan being revoked after the job was scheduled
-      with_config(
+      with_scoped_config(
         :tymeslot,
         :feature_access_checker,
         Tymeslot.Workers.WebhookWorkerTest.DenyAccessChecker
@@ -424,7 +424,7 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
       meeting = insert(:meeting)
       webhook = insert(:webhook)
 
-      with_config(:tymeslot, :feature_access_checker, ProcessAccessChecker)
+      with_scoped_config(:tymeslot, :feature_access_checker, ProcessAccessChecker)
       ProcessAccessChecker.answer({:error, :feature_disabled})
 
       expect(Tymeslot.HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts -> :unused end)

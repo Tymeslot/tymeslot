@@ -24,6 +24,7 @@ defmodule Tymeslot.Auth.RegistrationVerificationRateLimitTest do
 
   @moduletag :auth
   @moduletag :security
+  @moduletag sync: :logger
 
   alias Tymeslot.Auth
   alias Tymeslot.Auth.{Registration, UserQueries}
@@ -39,7 +40,6 @@ defmodule Tymeslot.Auth.RegistrationVerificationRateLimitTest do
   @verification_hourly_limit 5
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 

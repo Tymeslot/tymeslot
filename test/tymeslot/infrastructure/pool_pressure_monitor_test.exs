@@ -4,6 +4,7 @@ defmodule Tymeslot.Infrastructure.PoolPressureMonitorTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
 

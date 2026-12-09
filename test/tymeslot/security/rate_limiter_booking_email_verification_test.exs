@@ -9,7 +9,7 @@ defmodule Tymeslot.Security.RateLimiterBookingEmailVerificationTest do
   harvested links would lock out every attendee on the instance instead.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :security
   @moduletag :bookings

@@ -21,7 +21,7 @@ defmodule TymeslotWeb.Themes.Shared.ConfirmationText do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.Themes.Catalog
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Themes.Shared.ApprovalDisplay
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
   alias TymeslotWeb.Themes.Shared.Voice

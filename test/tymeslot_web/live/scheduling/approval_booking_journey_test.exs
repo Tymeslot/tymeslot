@@ -15,23 +15,22 @@ defmodule TymeslotWeb.Live.Scheduling.ApprovalBookingJourneyTest do
   the real email service into Swoosh's test adapter.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :bookings
 
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
 
@@ -45,24 +44,14 @@ defmodule TymeslotWeb.Live.Scheduling.ApprovalBookingJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_subscription_mocks()
 
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
+    captcha = Application.get_env(:tymeslot, :captcha, [])
+    with_scoped_config(:tymeslot, :captcha, Keyword.put(captcha, :booking_enabled, false))
 
     # The real email service, so the emails the jobs send are the ones a
     # person would receive; Swoosh's test adapter hands them to this process.
-    email_service = Application.get_env(:tymeslot, :email_service_module)
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :recaptcha, recaptcha)
-      Application.put_env(:tymeslot, :email_service_module, email_service)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     Tymeslot.CalendarMock
     |> stub(:get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)

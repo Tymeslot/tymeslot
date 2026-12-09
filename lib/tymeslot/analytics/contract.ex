@@ -19,6 +19,8 @@ defmodule Tymeslot.Analytics.Contract do
   than crashing a live user flow.
   """
 
+  alias Tymeslot.AppEnv
+
   require Logger
 
   # Core client (Tier-1, pushed to the browser via TymeslotWeb.Analytics.push/3)
@@ -156,5 +158,5 @@ defmodule Tymeslot.Analytics.Contract do
   # `config :tymeslot, :analytics_strict, false` in prod so a contract bug logs
   # and drops rather than crashing a live user flow.
   @spec strict?() :: boolean()
-  defp strict?, do: Application.get_env(:tymeslot, :analytics_strict, true)
+  defp strict?, do: AppEnv.get_env(:tymeslot, :analytics_strict, true)
 end

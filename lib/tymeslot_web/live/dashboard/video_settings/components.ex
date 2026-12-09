@@ -5,11 +5,11 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.Components do
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Shared.Providers.Directory, as: ProviderDirectory
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.Providers.KmeetProvider
+  alias Tymeslot.Integrations.Video.Providers.WherebyProvider
   alias Tymeslot.Integrations.Video.RoomCreationError
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.IntegrationCard
@@ -155,6 +155,13 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.Components do
     ]
   end
 
+  defp summary_segments(%{provider: "whereby"}) do
+    [
+      host(WherebyProvider.api_host()),
+      dgettext("dashboard_video", "rooms created automatically")
+    ]
+  end
+
   defp summary_segments(%{provider: "jitsi"} = integration) do
     [Map.get(integration, :base_url), dgettext("dashboard_video", "Jitsi")]
   end
@@ -210,37 +217,26 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.Components do
     end
   end
 
-  # Status-first badge mapping. Precedence lives in the canonical
-  # `HealthCheck.attention_status/2` classifier; this just maps the atom to
-  # this row's badge variant/label. A connection that works but whose rooms
-  # the provider refuses still needs the owner, so it is not shown as healthy.
+  # Status-first badge mapping. Precedence lives in the
+  # `Video.attention_status/2` classifier, which the integrations hub's banner
+  # reads too; this just maps the atom to this row's badge variant/label.
   defp video_status(integration, health) do
-    case HealthCheck.attention_status(integration, health) do
+    case Video.attention_status(integration, health) do
       :paused -> {:neutral, dgettext("dashboard_video", "Paused")}
       :needs_reauth -> {:warning, dgettext("dashboard_video", "Reconnect")}
       :unhealthy -> {:warning, dgettext("dashboard_video", "Connection issues")}
-      :ok -> healthy_status(integration)
+      :rooms_refused -> {:warning, dgettext("dashboard_video", "No video links")}
+      :meeting_link_invalid -> {:warning, dgettext("dashboard_video", "Invalid meeting link")}
+      :ok -> {:success, dgettext("dashboard_video", "Healthy")}
     end
   end
-
-  defp healthy_status(%{room_creation_error: nil} = integration) do
-    if Video.meeting_link_template_invalid?(integration) do
-      {:warning, dgettext("dashboard_video", "Invalid meeting link")}
-    else
-      {:success, dgettext("dashboard_video", "Healthy")}
-    end
-  end
-
-  defp healthy_status(%{room_creation_error: _code}),
-    do: {:warning, dgettext("dashboard_video", "No video links")}
-
-  defp healthy_status(_integration), do: {:success, dgettext("dashboard_video", "Healthy")}
 
   defp type_tag("mirotalk"), do: dgettext("dashboard_video", "self-hosted")
   defp type_tag("custom"), do: dgettext("dashboard_video", "custom")
   defp type_tag("kmeet"), do: dgettext("dashboard_video", "hosted")
   defp type_tag("jitsi"), do: dgettext("dashboard_video", "self-hosted")
   defp type_tag("nextcloud_talk"), do: dgettext("dashboard_video", "self-hosted")
+  defp type_tag("whereby"), do: dgettext("dashboard_video", "hosted")
 
   defp type_tag(provider) do
     if ProviderConfig.oauth_provider?(provider) do

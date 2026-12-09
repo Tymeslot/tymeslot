@@ -24,6 +24,7 @@ defmodule TymeslotWeb.E2E.CalendarGesturesTest do
 
   @moduletag :e2e
   @moduletag :calendar
+  @moduletag sync: :browser
 
   import Tymeslot.TestHelpers.Eventually
 

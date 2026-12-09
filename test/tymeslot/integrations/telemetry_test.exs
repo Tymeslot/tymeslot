@@ -2,6 +2,7 @@ defmodule Tymeslot.Integrations.TelemetryTest do
   use ExUnit.Case, async: false
 
   @moduletag :integrations
+  @moduletag sync: :logger
 
   import ExUnit.CaptureLog
 

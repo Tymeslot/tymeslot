@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedCalendarTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: :mox_global
 
   import Mox
   import Tymeslot.Factory

@@ -8,16 +8,14 @@ defmodule TymeslotWeb.Live.Scheduling.PageViewTrackingTest do
   the database. We rely on shared sandbox ownership (async: false) so
   the spawned Task can see the test's DB connection.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   import Mox
   import Tymeslot.Factory
 
   alias Tymeslot.Analytics.EventSchema
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes.Slugs
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.Hooks.PageViewHook
   alias TymeslotWeb.UserAuth
@@ -29,9 +27,7 @@ defmodule TymeslotWeb.Live.Scheduling.PageViewTrackingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
-    RateLimiter.clear_all()
     Repo.delete_all(EventSchema)
 
     ctx = setup_public_meeting_type()

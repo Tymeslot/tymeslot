@@ -23,6 +23,7 @@ defmodule Tymeslot.Bookings.ConfirmationCommitsWithBookingTest do
 
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: [:meck, :mailbox, :app_env]
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Create

@@ -95,12 +95,31 @@ defmodule Tymeslot.Polls.Voting do
              | :recipient_rate_limited
              | Changeset.t()}
   def request_link(poll, attrs) do
-    # Every refusal is one clause here, run before anything is written or
-    # sent, so a new check (who may ask, how often) is one more clause.
+    with {:ok, request} <- check_request(poll, attrs), do: route_request(poll, request)
+  end
+
+  @doc """
+  Checks a link request as `request_link/2` does before it looks anything up,
+  writes or sends: the poll takes requests and is open, and `attrs` pass the
+  rules a new participant must meet. Lets a caller refuse a request it can
+  already see is wrong before running a costlier check of its own.
+
+  Returns `:ok`, or the error `request_link/2` would return for the same
+  request: `{:error, :invite_only}`, `{:error, :voting_closed}` or
+  `{:error, changeset}`.
+  """
+  @spec validate_link_request(PollSchema.t(), map()) ::
+          :ok | {:error, :invite_only | :voting_closed | Changeset.t()}
+  def validate_link_request(poll, attrs) do
+    with {:ok, _request} <- check_request(poll, attrs), do: :ok
+  end
+
+  # Every refusal is one clause here, run before anything is written or
+  # sent, so a new check (who may ask, how often) is one more clause.
+  defp check_request(poll, attrs) do
     with :ok <- ensure_requests_accepted(poll),
-         :ok <- ensure_open(poll),
-         {:ok, request} <- validate_request(poll, attrs) do
-      route_request(poll, request)
+         :ok <- ensure_open(poll) do
+      validate_request(poll, attrs)
     end
   end
 

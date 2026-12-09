@@ -11,18 +11,16 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionTestFlashTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :calendar
+  @moduletag sync: :mox_global
 
   import Mox
   import Tymeslot.Factory
-
-  alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Dashboard.CalendarSettingsComponent
 
   setup :set_mox_global
   setup :verify_on_exit!
 
   setup do
-    RateLimiter.clear_all()
     %{user: insert(:user)}
   end
 

@@ -4,6 +4,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompletedTest do
 
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: :meck
 
   # Every booking_payment is charged on this connected account, and every
   # event arrives from it, as Stripe delivers them for a genuine booking.
@@ -164,7 +165,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompletedTest do
         })
 
       assert :ok = CheckoutSessionCompleted.handle(event)
-      assert_receive :paid, 1_000
+      assert_receive :paid
     end
 
     test "returns :ok when no booking_payment matches (event for foreign meeting)" do

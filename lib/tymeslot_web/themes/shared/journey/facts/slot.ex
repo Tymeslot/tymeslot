@@ -49,6 +49,9 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
   end
 
   @impl Fact
+  def may_require, do: [:length]
+
+  @impl Fact
   def required?(_assigns), do: true
 
   @impl Fact

@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.CreationPrevalidationSkipTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: [:logger, :app_env]
 
   import Tymeslot.ConfigTestHelpers
 

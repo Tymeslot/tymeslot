@@ -121,6 +121,14 @@ defmodule TymeslotWeb.AdminLive do
     handle_event("save_setting", %{"key" => key, "value" => locale}, socket)
   end
 
+  # The choice rows' segmented control and "Use default" button, reshaped and
+  # delegated like `set_locale`. Their param is `choice` because a button's
+  # native `value` property would overwrite a `phx-value-value` with "".
+  def handle_event("set_choice", %{"key" => key, "choice" => choice}, socket) do
+    {:noreply, socket} = handle_event("save_setting", %{"key" => key, "value" => choice}, socket)
+    {:noreply, focus_after_reset(socket, key, choice)}
+  end
+
   # The accent picker is preview-only: picking a colour never writes to
   # `AppSettings` directly. It only updates `accent_draft`, which the hex
   # field mirrors, so the hex form's submit remains the single writer for
@@ -319,16 +327,38 @@ defmodule TymeslotWeb.AdminLive do
       :colour -> parse_colour(raw)
       :text -> parse_text(raw)
       :locale -> parse_locale(key, raw)
+      :choice -> parse_choice(key, raw)
       kind when kind in [:boolean, :logo] -> :invalid
     end
   end
 
   defp detect_change(socket, key, value) do
     case get_in(socket.assigns, [:effective_values, key]) do
-      %{value: ^value} -> :unchanged
-      _other -> :changed
+      nil -> :changed
+      entry -> if current_value(key, entry) == value, do: :unchanged, else: :changed
     end
   end
+
+  # A choice control always shows a value chosen, the computed default
+  # included, so clicking the option already shown must still store it: the
+  # comparison is with what is stored. Every other row compares with the
+  # value it shows.
+  defp current_value(key, entry) do
+    if Formatters.kind(key) == :choice, do: entry.db_value, else: entry.value
+  end
+
+  # "Use default" removes itself once the override is cleared, which would
+  # drop keyboard focus on the page; move it to the option now chosen.
+  defp focus_after_reset(socket, key, "") do
+    with {:ok, atom_key} <- parse_setting_key(key),
+         %{db_value: nil} <- socket.assigns.effective_values[atom_key] do
+      push_event(socket, "ts:focus-chosen", %{id: "admin-setting-#{key}"})
+    else
+      _other -> socket
+    end
+  end
+
+  defp focus_after_reset(socket, _key, _choice), do: socket
 
   # Empty string clears the override. Trim to avoid whitespace-only inputs
   # reaching the schema.
@@ -388,6 +418,18 @@ defmodule TymeslotWeb.AdminLive do
 
   defp parse_locale(_key, _other), do: :invalid
 
+  # Only the listed values, so a hand-crafted submission cannot reach the
+  # changeset. An empty string clears the override (the "Use default" button).
+  defp parse_choice(_key, ""), do: {:ok, nil}
+
+  defp parse_choice(key, value) when is_binary(value) do
+    if Enum.any?(Formatters.choices(key), fn {listed, _label} -> listed == value end),
+      do: {:ok, value},
+      else: :invalid
+  end
+
+  defp parse_choice(_key, _other), do: :invalid
+
   defp parse_text(value) when is_binary(value) do
     case String.trim(value) do
       "" -> {:ok, nil}
@@ -406,6 +448,7 @@ defmodule TymeslotWeb.AdminLive do
           :colour -> dgettext("dashboard_admin", "Enter a hex colour such as #14b8a6.")
           :text -> dgettext("dashboard_admin", "That value is too long.")
           :locale -> dgettext("dashboard_admin", "Choose one of the supported languages.")
+          :choice -> dgettext("dashboard_admin", "Choose one of the options shown.")
           _other -> dgettext("dashboard_admin", "Could not update setting.")
         end
 

@@ -41,7 +41,7 @@ defmodule Tymeslot.Emails.Templates.CalendarInvitation do
   }
 
   alias Tymeslot.Integrations.Calendar.IcsGenerator
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest

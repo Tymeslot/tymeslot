@@ -8,6 +8,7 @@ defmodule TymeslotWeb.HostManagedMeetingWebTest do
 
   @moduletag :meetings
   @moduletag :live
+  @moduletag sync: :mox_global
 
   import Mox
   import Tymeslot.AuthTestHelpers
@@ -279,9 +280,6 @@ defmodule TymeslotWeb.HostManagedMeetingWebTest do
   end
 
   test "the host's moves count against the dashboard reschedule limit", ctx do
-    RateLimiter.clear_all()
-    on_exit(&RateLimiter.clear_all/0)
-
     for _i <- 1..20 do
       assert :ok = RateLimiter.check(:dashboard_reschedule, ctx.user.id)
     end

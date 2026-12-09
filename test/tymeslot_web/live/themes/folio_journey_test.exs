@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Live.Themes.FolioJourneyTest do
   chosen; the confirmation below the masthead; a meeting type's own link
   showing that type alone.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :bookings
@@ -19,7 +19,6 @@ defmodule TymeslotWeb.Live.Themes.FolioJourneyTest do
 
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.Repo
@@ -41,7 +40,6 @@ defmodule TymeslotWeb.Live.Themes.FolioJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock
@@ -380,7 +378,7 @@ defmodule TymeslotWeb.Live.Themes.FolioJourneyTest do
 
     # A paid type is offered, and so priced, only while the organiser can
     # take payments (`Tymeslot.MeetingTypes.PaymentAccess`).
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )
@@ -453,7 +451,7 @@ defmodule TymeslotWeb.Live.Themes.FolioJourneyTest do
 
     # A paid type is offered, and so priced, only while the organiser can
     # take payments (`Tymeslot.MeetingTypes.PaymentAccess`).
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

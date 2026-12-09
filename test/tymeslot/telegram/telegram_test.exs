@@ -1,5 +1,5 @@
 defmodule Tymeslot.TelegramTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :telegram
   @moduletag :integration
@@ -15,7 +15,7 @@ defmodule Tymeslot.TelegramTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       telegram_notifications_allowed: true,
       telegram_shared_bot: false,
@@ -78,22 +78,22 @@ defmodule Tymeslot.TelegramTest do
 
   describe "form_bot_mode/2" do
     test "an edit follows the integration's own mode, whatever the installation's" do
-      setup_config(:tymeslot, telegram_shared_bot: true)
+      with_scoped_config(:tymeslot, telegram_shared_bot: true)
       assert Telegram.form_bot_mode(:edit, %TelegramIntegrationSchema{bot_mode: :own}) == :own
 
-      setup_config(:tymeslot, telegram_shared_bot: false)
+      with_scoped_config(:tymeslot, telegram_shared_bot: false)
 
       assert Telegram.form_bot_mode(:edit, %TelegramIntegrationSchema{bot_mode: :shared}) ==
                :shared
     end
 
     test "creating follows the installation's mode" do
-      setup_config(:tymeslot, telegram_shared_bot: true)
+      with_scoped_config(:tymeslot, telegram_shared_bot: true)
 
       assert Telegram.form_bot_mode(:create, %TelegramIntegrationSchema{bot_mode: :own}) ==
                :shared
 
-      setup_config(:tymeslot, telegram_shared_bot: false)
+      with_scoped_config(:tymeslot, telegram_shared_bot: false)
       assert Telegram.form_bot_mode(:create, nil) == :own
     end
   end
@@ -176,14 +176,14 @@ defmodule Tymeslot.TelegramTest do
     end
 
     test "resolves token for shared-bot mode from app config" do
-      setup_config(:tymeslot, telegram_bot_token: "shared_token_123")
+      with_scoped_config(:tymeslot, telegram_bot_token: "shared_token_123")
 
       integration = %TelegramIntegrationSchema{bot_mode: :shared}
       assert {:ok, "shared_token_123"} = Telegram.resolve_bot_token(integration)
     end
 
     test "returns error when shared token not configured" do
-      setup_config(:tymeslot, telegram_bot_token: nil)
+      with_scoped_config(:tymeslot, telegram_bot_token: nil)
 
       integration = %TelegramIntegrationSchema{bot_mode: :shared}
       assert {:error, :no_shared_token} = Telegram.resolve_bot_token(integration)
@@ -321,7 +321,7 @@ defmodule Tymeslot.TelegramTest do
     end
 
     test "reconnect_integration/1 clears chat_id and returns deep link for shared-bot" do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         telegram_bot_token: "shared_token",
         telegram_bot_username: "TestBot"
       )
@@ -356,7 +356,7 @@ defmodule Tymeslot.TelegramTest do
 
   describe "start_link_flow/1" do
     setup do
-      setup_config(:tymeslot, telegram_shared_bot: true, telegram_bot_username: "TestBot")
+      with_scoped_config(:tymeslot, telegram_shared_bot: true, telegram_bot_username: "TestBot")
       {:ok, user: insert(:user)}
     end
 
@@ -399,7 +399,7 @@ defmodule Tymeslot.TelegramTest do
     end
 
     test "deletes nothing when the plan does not allow automations", %{user: user} do
-      setup_config(:tymeslot, feature_access_checker: __MODULE__.InsufficientPlanChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: __MODULE__.InsufficientPlanChecker)
       stub = pending_stub(user)
 
       assert {:error, :insufficient_plan} = Telegram.start_link_flow(user.id)
@@ -408,7 +408,7 @@ defmodule Tymeslot.TelegramTest do
     end
 
     test "deletes nothing when Telegram is disabled", %{user: user} do
-      setup_config(:tymeslot, telegram_notifications_allowed: false)
+      with_scoped_config(:tymeslot, telegram_notifications_allowed: false)
       stub = pending_stub(user)
 
       assert {:error, :feature_disabled} = Telegram.start_link_flow(user.id)
@@ -417,7 +417,7 @@ defmodule Tymeslot.TelegramTest do
     end
 
     test "refuses to start in own-bot mode and deletes nothing", %{user: user} do
-      setup_config(:tymeslot, telegram_shared_bot: false)
+      with_scoped_config(:tymeslot, telegram_shared_bot: false)
       stub = pending_stub(user)
 
       assert {:error, :own_bot_mode} = Telegram.start_link_flow(user.id)
@@ -500,7 +500,7 @@ defmodule Tymeslot.TelegramTest do
 
   describe "create_integration/2 - feature flag enforcement" do
     test "returns error when telegram feature is disabled" do
-      setup_config(:tymeslot, telegram_notifications_allowed: false)
+      with_scoped_config(:tymeslot, telegram_notifications_allowed: false)
       user = insert(:user)
 
       assert {:error, :feature_disabled} =

@@ -215,6 +215,27 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
   @spec refundable_statuses() :: [status()]
   def refundable_statuses, do: @refundable_statuses
 
+  @doc """
+  What a payment was taken for: a group seat, through its hold (nil once the
+  hold is deleted), a booking series, or a meeting of its own (nil once the
+  meeting is deleted).
+
+  A seat payment names its group meeting too, which other seats share, so
+  whoever settles a payment asks this rather than reading `meeting_id`.
+  """
+  @spec subject(t()) ::
+          {:seat, Ecto.UUID.t() | nil}
+          | {:series, Ecto.UUID.t()}
+          | {:meeting, Ecto.UUID.t() | nil}
+  def subject(%__MODULE__{seat_payment: true, seat_hold_id: hold_id}), do: {:seat, hold_id}
+
+  def subject(%__MODULE__{seat_hold_id: hold_id}) when is_binary(hold_id), do: {:seat, hold_id}
+
+  def subject(%__MODULE__{series_id: series_id}) when is_binary(series_id),
+    do: {:series, series_id}
+
+  def subject(%__MODULE__{meeting_id: meeting_id}), do: {:meeting, meeting_id}
+
   # A participant is the seat one payment bought: a second seat payment
   # naming them is refused by the partial unique index.
   defp unique_participant(changeset),

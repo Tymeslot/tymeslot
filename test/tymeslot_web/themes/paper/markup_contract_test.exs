@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Themes.Paper.MarkupContractTest do
   the ways to earlier and later days. The screens are reached through their
   existing test ids, so this holds whatever the contract's own driver does.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :scheduling
@@ -17,7 +17,6 @@ defmodule TymeslotWeb.Themes.Paper.MarkupContractTest do
   import Tymeslot.BookingTestHelpers,
     only: [navigate_to_booking_form: 3, seed_booking_account: 3]
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
@@ -30,7 +29,6 @@ defmodule TymeslotWeb.Themes.Paper.MarkupContractTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_email_mocks()
     TestMocks.setup_subscription_mocks()
 

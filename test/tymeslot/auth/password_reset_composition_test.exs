@@ -16,7 +16,7 @@ defmodule Tymeslot.Auth.PasswordResetCompositionTest do
       for a replay.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
@@ -29,13 +29,11 @@ defmodule Tymeslot.Auth.PasswordResetCompositionTest do
   alias Tymeslot.Auth.{UserQueries, UserSchema, UserSessionSchema}
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Repo
-  alias Tymeslot.Security.{Password, RateLimiter}
+  alias Tymeslot.Security.Password
   alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.Helpers.ClientIP
 
   setup do
-    RateLimiter.clear_all()
-    on_exit(fn -> RateLimiter.clear_all() end)
     :ok
   end
 

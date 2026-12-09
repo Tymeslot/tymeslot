@@ -8,6 +8,7 @@ defmodule Tymeslot.Application do
 
   alias Phoenix.PubSub
   alias Tymeslot.Analytics.Telemetry, as: AnalyticsTelemetry
+  alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings
   alias Tymeslot.Auth.AdminBootstrap
   alias Tymeslot.CalendarGrid.WriteGuardianSupervisor
@@ -43,6 +44,7 @@ defmodule Tymeslot.Application do
   alias Tymeslot.Locales
   alias Tymeslot.Mailer.HealthCheck, as: MailerHealthCheck
   alias Tymeslot.Payments.Webhooks.SecretCheck
+  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.CredentialReencryption.KeyReport
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Telegram.BotSetup
@@ -102,7 +104,7 @@ defmodule Tymeslot.Application do
     # Surface dropped/failed booking-analytics page-view writes in the logs.
     AnalyticsTelemetry.attach_default_handler()
 
-    test? = Application.get_env(:tymeslot, :environment) == :test
+    test? = AppEnv.get_env(:tymeslot, :environment) == :test
 
     # Base children that are always started
     base_children = [
@@ -126,7 +128,7 @@ defmodule Tymeslot.Application do
       # Bounded, so a crash storm cannot spawn one database writer per crash
       {Task.Supervisor,
        name: ErrorTracking.task_supervisor(),
-       max_children: Application.get_env(:tymeslot, :error_tracking_max_concurrent_reports, 10)}
+       max_children: AppEnv.get_env(:tymeslot, :error_tracking_max_concurrent_reports, 10)}
     ]
 
     # Services the request path and background jobs both rely on. One list
@@ -185,7 +187,7 @@ defmodule Tymeslot.Application do
       {:ok, pid} ->
         Logger.info("Tymeslot application started successfully", pid: LogFormat.reason(pid))
 
-        if Application.get_env(:tymeslot, :environment) != :test do
+        if AppEnv.get_env(:tymeslot, :environment) != :test do
           check_deployment_config()
           schedule_periodic_jobs()
           AdminBootstrap.warn_if_orphaned_install()
@@ -218,7 +220,7 @@ defmodule Tymeslot.Application do
     # Both skipped in test, where deliberately crashed processes and jobs
     # that discard on purpose would otherwise be recorded; tests attach them
     # explicitly.
-    if Application.get_env(:tymeslot, :environment) != :test do
+    if AppEnv.get_env(:tymeslot, :environment) != :test do
       # Record every process crash ErrorTracker's integrations do not see
       # (GenServers, Tasks, bare processes). Attached before the supervision
       # tree starts, so a child crashing on boot is recorded. The handler
@@ -247,6 +249,10 @@ defmodule Tymeslot.Application do
 
     # A variable set to a value it does not recognise fixes nothing.
     AppSettings.warn_unrecognised_env_values()
+    AppSettings.warn_deprecated_env_vars()
+
+    # An upgraded toggle without reCAPTCHA keys keeps bot protection off.
+    Captcha.warn_if_legacy_toggle_keeps_protection_off()
 
     # A variable outranks what an admin saved, so an old `.env` line can
     # silently undo it.
@@ -263,9 +269,9 @@ defmodule Tymeslot.Application do
     # has run.
 
     # Validate legal agreements configuration
-    if Application.get_env(:tymeslot, :enforce_legal_agreements, false) do
-      terms = Application.get_env(:tymeslot, :legal_terms_url)
-      privacy = Application.get_env(:tymeslot, :legal_privacy_url)
+    if AppEnv.get_env(:tymeslot, :enforce_legal_agreements, false) do
+      terms = AppEnv.get_env(:tymeslot, :legal_terms_url)
+      privacy = AppEnv.get_env(:tymeslot, :legal_privacy_url)
 
       if is_nil(terms) or is_nil(privacy) do
         Logger.warning("""
@@ -281,8 +287,8 @@ defmodule Tymeslot.Application do
 
     # Validate the Oban configuration: the critical cron workers are scheduled,
     # and an abandoned job can still be rescued (skip in test)
-    if Application.get_env(:tymeslot, :environment) != :test do
-      oban_config = Application.get_env(:tymeslot, Oban, [])
+    if AppEnv.get_env(:tymeslot, :environment) != :test do
+      oban_config = AppEnv.get_env(:tymeslot, Oban, [])
 
       # Checked as Oban will run it, with the crontab filled in.
       oban_config |> ObanCron.extend() |> ObanCron.warn_on_missing_workers()
@@ -316,7 +322,7 @@ defmodule Tymeslot.Application do
   # builds; tests that need it start it themselves.
   @spec dev_children() :: [module()]
   defp dev_children do
-    if Application.get_env(:tymeslot, :environment) == :dev,
+    if AppEnv.get_env(:tymeslot, :environment) == :dev,
       do: [Tymeslot.Integrations.Calendar.DebugStore],
       else: []
   end
@@ -339,7 +345,7 @@ defmodule Tymeslot.Application do
   # task once it exits normally; HealthCheck never raises, so it always does.
   @spec mailer_health_check_children() :: [Supervisor.child_spec()]
   defp mailer_health_check_children do
-    if Application.get_env(:tymeslot, :environment) != :test do
+    if AppEnv.get_env(:tymeslot, :environment) != :test do
       [
         Supervisor.child_spec(
           {Task, &validate_mailer_config!/0},
@@ -365,7 +371,7 @@ defmodule Tymeslot.Application do
   # `IndexHealth.check/0` directly.
   @spec index_health_children() :: [Supervisor.child_spec()]
   defp index_health_children do
-    if Application.get_env(:tymeslot, :environment) != :test do
+    if AppEnv.get_env(:tymeslot, :environment) != :test do
       [
         Supervisor.child_spec(
           {Task, &IndexHealth.check/0},
@@ -386,7 +392,7 @@ defmodule Tymeslot.Application do
   # which drives the check directly.
   @spec key_check_children() :: [Supervisor.child_spec()]
   defp key_check_children do
-    if Application.get_env(:tymeslot, :environment) != :test do
+    if AppEnv.get_env(:tymeslot, :environment) != :test do
       [
         Supervisor.child_spec(
           {Task, &KeyReport.warn_about_unreadable_values/0},
@@ -401,7 +407,7 @@ defmodule Tymeslot.Application do
 
   @spec validate_mailer_config!() :: :ok
   defp validate_mailer_config! do
-    mailer_config = Application.get_env(:tymeslot, Tymeslot.Mailer)
+    mailer_config = AppEnv.get_env(:tymeslot, Tymeslot.Mailer)
     MailerHealthCheck.validate_startup_config(mailer_config)
   end
 
@@ -449,12 +455,12 @@ defmodule Tymeslot.Application do
 
   # Validates database connection pool size against database max_connections
   defp validate_db_pool_config! do
-    repo_config = Application.get_env(:tymeslot, Tymeslot.Repo, [])
+    repo_config = AppEnv.get_env(:tymeslot, Tymeslot.Repo, [])
     pool_size = Keyword.get(repo_config, :pool_size, 10)
 
     # Calculate theoretical max connections from Oban queues
-    base_queues = Application.get_env(:tymeslot, :oban_queues, [])
-    additional_queues = Application.get_env(:tymeslot, :oban_additional_queues, [])
+    base_queues = AppEnv.get_env(:tymeslot, :oban_queues, [])
+    additional_queues = AppEnv.get_env(:tymeslot, :oban_additional_queues, [])
     merged_queues = Keyword.merge(base_queues, additional_queues)
 
     max_oban_concurrency =
@@ -493,7 +499,7 @@ defmodule Tymeslot.Application do
   # they can't be resolved at config time.
   @spec oban_config() :: keyword()
   defp oban_config do
-    base_config = Application.get_env(:tymeslot, Oban) || [repo: Tymeslot.Repo]
+    base_config = AppEnv.get_env(:tymeslot, Oban) || [repo: Tymeslot.Repo]
 
     # Every environment runs the engine that carries the enqueuer's
     # correlation id into each job.
@@ -514,8 +520,8 @@ defmodule Tymeslot.Application do
 
     # Register Telegram webhook if shared bot mode is enabled (production only —
     # localhost is not reachable by Telegram's servers in dev/test)
-    if Application.get_env(:tymeslot, :telegram_shared_bot, false) and
-         Application.get_env(:tymeslot, :environment) == :prod do
+    if AppEnv.get_env(:tymeslot, :telegram_shared_bot, false) and
+         AppEnv.get_env(:tymeslot, :environment) == :prod do
       schedule_supervised("Telegram webhook registration", fn ->
         BotSetup.register_webhook()
       end)

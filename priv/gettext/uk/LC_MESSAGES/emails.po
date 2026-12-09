@@ -81,12 +81,13 @@ msgstr "ДЕТАЛІ ЗУСТРІЧІ:"
 msgid "MESSAGE FROM ATTENDEE:"
 msgstr "ПОВІДОМЛЕННЯ ВІД УЧАСНИКА:"
 
+#: lib/tymeslot/integrations/calendar/utils/google_calendar_link.ex
 #: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting"
 msgstr "Зустріч"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Message from %{name}:"
 msgstr "Повідомлення від %{name}:"
@@ -134,17 +135,17 @@ msgstr "Тип:"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #: lib/tymeslot/emails/shared/series_sessions.ex
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Video Call"
 msgstr "Відеодзвінок"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Video meeting:"
 msgstr "Відеозустріч:"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "attendee"
 msgstr "учасник"
@@ -490,7 +491,7 @@ msgstr "завершення: %{date}, %{time}"
 msgid "Duration:"
 msgstr "Тривалість:"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Scheduled with %{brand}: %{url}"
 msgstr "Заплановано через %{brand}: %{url}"

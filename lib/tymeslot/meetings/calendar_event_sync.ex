@@ -494,7 +494,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
       {:error, :not_found} ->
         # A missing event is already the state a delete asks for.
         Logger.info("Calendar event already deleted", meeting_id: meeting_id)
-        :ok
+        CalendarEventCache.free_old_time(meeting)
 
       {:error, _reason} = error ->
         error
@@ -502,7 +502,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
       # `:ok`; the `{:ok, _}` form only answers a single-occurrence delete.
       _deleted ->
         Logger.info("Calendar event deleted successfully", meeting_id: meeting_id)
-        :ok
+        CalendarEventCache.free_old_time(meeting)
     end
   end
 

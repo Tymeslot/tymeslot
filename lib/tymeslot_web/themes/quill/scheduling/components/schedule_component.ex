@@ -82,10 +82,24 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
 
   @impl Phoenix.LiveComponent
   def render(assigns) do
+    month_days =
+      CalendarDays.get_calendar_days(
+        assigns.user_timezone,
+        assigns.current_year,
+        assigns.current_month,
+        assigns.week_start,
+        assigns.organizer_profile,
+        assigns.month_availability_map,
+        ChosenLength.meeting_type(assigns),
+        assigns.booking_window_days
+      )
+
     assigns =
       assign(assigns,
         navigable_steps: Runtime.navigable_steps(assigns),
-        step_numbers: Runtime.step_numbers(assigns)
+        step_numbers: Runtime.step_numbers(assigns),
+        month_days: month_days,
+        month_empty: CalendarDays.nothing_free?(month_days, assigns.availability_status)
       )
 
     ~H"""
@@ -237,7 +251,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                             </button>
                           </div>
                           <div class="week-day-strip">
-                            <%= for day <- CalendarDays.get_week_days(@current_week_start, @organizer_profile, @month_availability_map, @user_timezone, ChosenLength.meeting_type(assigns)) do %>
+                            <%= for day <- CalendarDays.get_week_days(@current_week_start, @organizer_profile, @month_availability_map, @user_timezone, ChosenLength.meeting_type(assigns), @booking_window_days) do %>
                               <button
                                 class={[
                                   "week-day-cell",
@@ -332,7 +346,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                               </div>
                             </div>
                             <div class="calendar-month-grid grid grid-cols-7 gap-0.5">
-                              <%= for day <- CalendarDays.get_calendar_days(@user_timezone, @current_year, @current_month, @week_start, @organizer_profile, @month_availability_map, ChosenLength.meeting_type(assigns)) do %>
+                              <%= for day <- @month_days do %>
                                 <.calendar_day
                                   phx-click="select_date"
                                   phx-target={@myself}
@@ -360,6 +374,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                         expanded_hour={@expanded_hour}
                         meeting_type={@meeting_type}
                         target={@myself}
+                        nothing_free={if(@month_empty, do: :month)}
                       >
                         <:loading>
                           <div class="h-full flex items-center justify-center">

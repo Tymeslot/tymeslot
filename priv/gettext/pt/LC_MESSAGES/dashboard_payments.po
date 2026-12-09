@@ -93,11 +93,6 @@ msgstr "Moeda não suportada."
 msgid "Currency updated."
 msgstr "Moeda atualizada."
 
-#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
-#, elixir-autogen, elixir-format
-msgid "Currency updated. Paid event-type prices have been reset."
-msgstr "Moeda atualizada. Os preços dos tipos de reunião pagos foram zerados."
-
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #: lib/tymeslot_web/live/dashboard/payments_settings/payments_table.ex
 #, elixir-autogen, elixir-format
@@ -161,12 +156,12 @@ msgstr "Reembolso total"
 msgid "Issue refund"
 msgstr "Fazer o reembolso"
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments are not enabled for this account."
 msgstr "Os pagamentos em reuniões não estão ativados nesta conta."
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments require an upgraded plan."
 msgstr "Pagamentos em reuniões exigem um plano superior."
@@ -354,11 +349,6 @@ msgstr "Sua conta do Stripe está desconectada. Reconecte para voltar a aceitar 
 #, elixir-autogen, elixir-format
 msgid "Refund %{attendee} for %{meeting_type}."
 msgstr "Reembolsar %{attendee} por %{meeting_type}."
-
-#: lib/tymeslot_web/live/dashboard/payments_settings/currency_selector.ex
-#, elixir-autogen, elixir-format
-msgid "Changing the currency will reset every paid event type to free - existing prices are recorded in the previous currency and would otherwise be charged at the new one."
-msgstr "Trocar a moeda torna gratuitos todos os tipos de reunião pagos, porque os preços existentes estão registrados na moeda anterior e, do contrário, seriam cobrados na nova."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
@@ -615,3 +605,18 @@ msgstr "Saiu em %{on_date}"
 #, elixir-autogen, elixir-format
 msgid "Not booked, paid %{on_date}"
 msgstr "Não agendado, pago em %{on_date}"
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/currency_selector.ex
+#, elixir-autogen, elixir-format
+msgid "Changing the currency will reset every paid meeting type to free - existing prices are recorded in the previous currency and would otherwise be charged at the new one."
+msgstr "Trocar a moeda torna gratuitos todos os tipos de reunião pagos, porque os preços existentes estão registrados na moeda anterior e, do contrário, seriam cobrados na nova."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Currency updated. Paid meeting-type prices have been reset."
+msgstr "Moeda atualizada. Os preços dos tipos de reunião pagos foram zerados."
+
+#: lib/tymeslot_web/helpers/payments_access_message.ex
+#, elixir-autogen, elixir-format
+msgid "Unable to verify subscription status. Please try again."
+msgstr "Não foi possível verificar o status da assinatura. Tente novamente."

@@ -14,6 +14,7 @@ defmodule Tymeslot.Bookings.GroupBookingLimitsTest do
   @moduletag :bookings
   @moduletag :availability
   @moduletag :integration
+  @moduletag sync: :meck
 
   import Ecto.Query
   import Tymeslot.AvailabilityTestHelpers

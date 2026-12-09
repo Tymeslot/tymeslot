@@ -1,202 +1,112 @@
 defmodule Tymeslot.TestHelpers.Eventually do
   @moduledoc """
-  Helper for deterministic polling in tests to replace brittle `Process.sleep` calls.
+  Polls a condition until it holds, for a test waiting on work another process
+  does: a LiveView handling a message, a supervised task writing a row, a
+  GenServer reaching a state. It replaces `Process.sleep/1`, which is either
+  too short on a loaded machine or wastes time on an idle one.
 
-  This module provides utilities to wait for asynchronous operations to complete
-  by repeatedly checking a condition until it becomes true or a timeout occurs.
+      trigger_update()
+      eventually(fn -> assert render(view) =~ "Successfully saved" end)
 
-  ## Why Use This?
+  The budget is a ceiling, not a wait: a condition that already holds returns
+  on the first attempt, so a generous default costs a passing test nothing.
+  It is generous because the suite runs partitioned, one scheduler to a
+  partition, on a CPU quota the gate can oversubscribe. There a single
+  `render/1` or database read can take hundreds of milliseconds, and the
+  whole node can be descheduled for 100 ms at a time.
 
-  Instead of using fixed sleep times (which are unreliable and slow):
+  An attempt fails by returning `nil` or `false`, raising any exception, or
+  exiting (`:sys.get_state/1` on a process that is restarting). A condition
+  that is not there yet often fails with a `MatchError`, `KeyError` or
+  `Ecto.NoResultsError` rather than an assertion, so all of these are
+  retried. However long an attempt takes, at least three are made before
+  giving up, so one slow attempt cannot use up the budget on its own.
 
-      test "updates state" do
-        trigger_update()
-        Process.sleep(100)  # ❌ Brittle: might be too short or too long
-        assert updated?()
-      end
+  ## Options
 
-  You can write:
-
-      test "updates state" do
-        trigger_update()
-        eventually(fn -> assert updated?() end)  # ✅ Polls until true
-      end
-
-  ## Common Use Cases
-
-  ### Waiting for LiveView Updates
-
-      test "shows success message after save" do
-        view |> element("form") |> render_submit(%{name: "New Name"})
-
-        eventually(fn ->
-          assert render(view) =~ "Successfully saved"
-        end)
-      end
-
-  ### Waiting for Background Jobs
-
-      test "processes Oban job" do
-        insert_job()
-
-        eventually(fn ->
-          assert Repo.all(Job) == []  # Job was processed and deleted
-        end, timeout: 5000)
-      end
-
-  ### Waiting for Cache Updates
-
-      test "clears cache after update" do
-        update_user(user)
-
-        eventually(fn ->
-          refute AvailabilityCache.get(user.id)
-        end)
-      end
-
-  ### Custom Error Messages
-
-      test "meeting appears in list" do
-        create_meeting()
-
-        eventually(
-          fn ->
-            meetings = list_meetings()
-            assert length(meetings) == 1
-          end,
-          timeout: 2000,
-          message: "Expected meeting to appear in list within 2 seconds"
-        )
-      end
-
-  ## Configuration Options
-
-  - `:timeout` - Maximum time to wait in milliseconds (default: 1000ms)
-  - `:interval` - How often to retry in milliseconds (default: 50ms)
-  - `:message` - Custom error message when timeout occurs
-
-  ## Important Notes
-
-  - The function will be called repeatedly until it returns a truthy value
-  - If it raises an `ExUnit.AssertionError`, it will retry until timeout
-  - On timeout, the function is called one final time and any error is propagated
-  - The default timeout of 1000ms is suitable for most in-memory operations
-  - For external services or Oban jobs, consider longer timeouts (2000-5000ms)
+    * `:timeout` - how long to keep trying, in milliseconds (default 5000)
+    * `:interval` - pause between attempts, in milliseconds (default 50)
+    * `:message` - explains what was being waited for; the failure message
+      gives it ahead of the last attempt's own failure
   """
+
+  @default_timeout 5_000
+  @default_interval 50
+  @min_attempts 3
 
   @doc """
-  Repeatedly executes the given function until it returns truthy or times out.
+  Calls `func` until it returns a truthy value, and returns that value.
 
-  ## Parameters
-
-  - `func` - A zero-arity function that performs the check/assertion
-  - `opts` - Keyword list of options:
-    - `:timeout` - Maximum wait time in milliseconds (default: 1000)
-    - `:interval` - Polling interval in milliseconds (default: 50)
-    - `:message` - Custom error message for timeout failures
-
-  ## Examples
-
-      # Basic usage with defaults (1000ms timeout, 50ms interval)
-      eventually(fn -> assert render(view) =~ "loaded" end)
-
-      # Custom timeout for slow operations
-      eventually(fn ->
-        assert Repo.get(Meeting, id).status == :confirmed
-      end, timeout: 5000)
-
-      # Custom interval for very fast operations
-      eventually(fn ->
-        assert GenServer.call(MyServer, :get_state) == :ready
-      end, interval: 10)
-
-      # Custom error message
-      eventually(
-        fn -> assert page_loaded?(view) end,
-        timeout: 3000,
-        message: "Expected page to finish loading within 3 seconds"
-      )
-
-  ## Returns
-
-  Returns the truthy value from the function on success, or raises an
-  `ExUnit.AssertionError` with context about the timeout on failure.
+  Raises `ExUnit.AssertionError` once `:timeout` has passed and at least
+  #{@min_attempts} attempts have failed, reporting the last failure.
   """
   @spec eventually((-> any()), keyword()) :: any()
-  def eventually(func, opts \\ []) do
-    timeout = Keyword.get(opts, :timeout, 1000)
-    interval = Keyword.get(opts, :interval, 50)
-    message = Keyword.get(opts, :message)
-    start_time = System.monotonic_time(:millisecond)
+  def eventually(func, opts \\ []) when is_function(func, 0) do
+    timeout = Keyword.get(opts, :timeout, @default_timeout)
+    started = now()
 
-    do_eventually(func, timeout, interval, start_time, message)
+    poll(func, %{
+      deadline: started + timeout,
+      started: started,
+      interval: Keyword.get(opts, :interval, @default_interval),
+      message: Keyword.get(opts, :message),
+      attempts: 1
+    })
   end
 
-  defp do_eventually(func, timeout, interval, start_time, message) do
-    if result = func.() do
-      result
-    else
-      retry_or_fail(func, timeout, interval, start_time, message, nil)
+  defp poll(func, state) do
+    case attempt(func) do
+      {:ok, result} ->
+        result
+
+      {:retry, failure} ->
+        if state.attempts < @min_attempts or now() < state.deadline do
+          Process.sleep(state.interval)
+          poll(func, %{state | attempts: state.attempts + 1})
+        else
+          fail(failure, state)
+        end
+    end
+  end
+
+  defp attempt(func) do
+    case func.() do
+      falsy when falsy in [nil, false] -> {:retry, :falsy}
+      result -> {:ok, result}
     end
   rescue
-    e in [ExUnit.AssertionError] ->
-      retry_or_fail(func, timeout, interval, start_time, message, e)
+    exception -> {:retry, {:raised, exception, __STACKTRACE__}}
+  catch
+    :exit, reason -> {:retry, {:exited, reason, __STACKTRACE__}}
   end
 
-  defp retry_or_fail(func, timeout, interval, start_time, message, last_error) do
-    now = System.monotonic_time(:millisecond)
-    elapsed = now - start_time
+  defp fail(failure, state) do
+    message = failure_message(failure, state)
 
-    if elapsed < timeout do
-      Process.sleep(interval)
-      do_eventually(func, timeout, interval, start_time, message)
-    else
-      # Timeout reached - make final attempt and provide helpful error
-      try do
-        result = func.()
+    case failure do
+      {_kind, _reason, stacktrace} ->
+        reraise ExUnit.AssertionError, [message: message], stacktrace
 
-        if result do
-          result
-        else
-          error_message =
-            build_timeout_message(message, elapsed, "Condition returned falsy value")
-
-          raise ExUnit.AssertionError, message: error_message
-        end
-      rescue
-        e in [ExUnit.AssertionError] ->
-          error_message = build_timeout_message(message, elapsed, last_error || e)
-          reraise ExUnit.AssertionError, [message: error_message], __STACKTRACE__
-      end
+      :falsy ->
+        raise ExUnit.AssertionError, message: message
     end
   end
 
-  defp build_timeout_message(nil, elapsed, error) do
-    error_text =
-      if is_binary(error) do
-        error
-      else
-        Exception.message(error)
-      end
+  defp failure_message(failure, state) do
+    header =
+      "eventually/2 gave up after #{now() - state.started}ms and #{state.attempts} attempts"
 
-    """
-    eventually/2 timed out after #{elapsed}ms
+    last = "Last failure:\n#{describe(failure)}"
 
-    The condition was checked repeatedly but never became true.
-
-    Last error:
-    #{error_text}
-
-    Tip: Consider increasing the timeout if the operation legitimately needs more time,
-    or check if the condition can ever become true.
-    """
+    case state.message do
+      nil -> "#{header}\n\n#{last}"
+      custom -> "#{header}\n\n#{custom}\n\n#{last}"
+    end
   end
 
-  defp build_timeout_message(custom_message, elapsed, _error) do
-    """
-    eventually/2 timed out after #{elapsed}ms
+  defp describe(:falsy), do: "the condition returned nil or false"
+  defp describe({:raised, exception, _stacktrace}), do: Exception.format_banner(:error, exception)
+  defp describe({:exited, reason, _stacktrace}), do: Exception.format_banner(:exit, reason)
 
-    #{custom_message}
-    """
-  end
+  defp now, do: System.monotonic_time(:millisecond)
 end

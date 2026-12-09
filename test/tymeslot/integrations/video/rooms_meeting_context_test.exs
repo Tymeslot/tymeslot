@@ -3,7 +3,7 @@ defmodule Tymeslot.Integrations.Video.RoomsMeetingContextTest do
   Tests for the operations that read an existing meeting context.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   import Mox

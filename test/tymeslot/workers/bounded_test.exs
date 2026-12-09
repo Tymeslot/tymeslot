@@ -20,7 +20,9 @@ defmodule Tymeslot.Workers.BoundedTest do
                  send(test_pid, {:worker, self()})
                  Process.sleep(:infinity)
                end,
-               50
+               # Long enough for the task to start and report itself on a
+               # loaded machine; it never returns, so the deadline decides.
+               1_000
              )
 
     assert_received {:worker, worker}

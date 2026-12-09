@@ -1,7 +1,5 @@
 defmodule Tymeslot.Payments.Webhooks.HandlersTest do
-  # async: false: :subscription_manager is read through Payments.Config by every payment path,
-  # not only by the webhook handlers under test here.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :payments
 
   alias Tymeslot.Payments.Webhooks.{
@@ -15,6 +13,7 @@ defmodule Tymeslot.Payments.Webhooks.HandlersTest do
   alias Tymeslot.Repo
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   setup :set_mox_from_context
   setup :verify_on_exit!
@@ -58,17 +57,15 @@ defmodule Tymeslot.Payments.Webhooks.HandlersTest do
         def handle_checkout_completed(_session), do: {:ok, %{}}
       end
 
-      Application.put_env(:tymeslot, :subscription_manager, MockSubManager)
+      with_scoped_config(:tymeslot, :subscription_manager, MockSubManager)
 
       assert {:ok, :subscription_processed} =
                CheckoutSessionHandler.handle(event("checkout.session.completed", session))
-
-      Application.delete_env(:tymeslot, :subscription_manager)
     end
 
     test "handle/1 returns error when subscription manager is missing" do
       session = %{"id" => "cs_123", "mode" => "subscription"}
-      Application.delete_env(:tymeslot, :subscription_manager)
+      without_scoped_config(:tymeslot, :subscription_manager)
 
       assert {:error, :permanent, :subscriptions_not_supported} =
                CheckoutSessionHandler.handle(event("checkout.session.completed", session))

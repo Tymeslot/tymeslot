@@ -10,13 +10,13 @@ defmodule Tymeslot.Integrations.Calendar.PrivateIpOptOutTest do
   default, accepted only when the operator has opted in.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :database
   @moduletag :security
 
   import Tymeslot.Factory
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CredentialFields
@@ -27,13 +27,13 @@ defmodule Tymeslot.Integrations.Calendar.PrivateIpOptOutTest do
 
   describe "SsrfGuard.allow_private_for_calendar?/0" do
     test "defaults to false" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
 
       refute SsrfGuard.allow_private_for_calendar?()
     end
 
     test "reflects the operator opt-in" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 
       assert SsrfGuard.allow_private_for_calendar?()
     end
@@ -41,20 +41,20 @@ defmodule Tymeslot.Integrations.Calendar.PrivateIpOptOutTest do
 
   describe "CredentialFields.validate_calendar_url/1" do
     test "rejects a private address while the opt-out is off" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
 
       assert {:error, message} = CredentialFields.validate_calendar_url(@private_url)
       assert message =~ "Private or local network"
     end
 
     test "accepts a private address once the operator opts in" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 
       assert :ok = CredentialFields.validate_calendar_url(@private_url)
     end
 
     test "still accepts a public HTTPS URL either way" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
 
       assert :ok = CredentialFields.validate_calendar_url(@public_url)
     end
@@ -62,7 +62,7 @@ defmodule Tymeslot.Integrations.Calendar.PrivateIpOptOutTest do
 
   describe "CalendarIntegrationSchema.changeset/2 :base_url" do
     test "rejects a private address while the opt-out is off" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
 
       changeset = changeset_for(@private_url)
 
@@ -71,13 +71,13 @@ defmodule Tymeslot.Integrations.Calendar.PrivateIpOptOutTest do
     end
 
     test "accepts a private address once the operator opts in" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 
       assert changeset_for(@private_url).valid?
     end
 
     test "still accepts a public HTTPS URL either way" do
-      with_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
 
       assert changeset_for(@public_url).valid?
     end
@@ -86,7 +86,7 @@ defmodule Tymeslot.Integrations.Calendar.PrivateIpOptOutTest do
   # The form and the changeset are separate gates on the same value, so an
   # opted-in operator must clear both for the switch to be usable at all.
   test "an opted-in operator can validate and persist a loopback CalDAV server" do
-    with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 
     assert :ok = CredentialFields.validate_calendar_url(@private_url)
     assert {:ok, integration} = Repo.insert(changeset_for(@private_url))

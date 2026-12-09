@@ -4,6 +4,7 @@ defmodule TymeslotWeb.CalendarOAuthReactivationTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: [:meck, :app_env]
 
   import Ecto.Query, only: [from: 2]
   import Mox

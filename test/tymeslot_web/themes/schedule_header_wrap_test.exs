@@ -19,7 +19,7 @@ defmodule TymeslotWeb.Themes.ScheduleHeaderWrapTest do
   # The CSS tests guard shipped stylesheets, not application code.
   # credo:disable-for-this-file Jump.CredoChecks.VacuousTest
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :live
@@ -28,8 +28,6 @@ defmodule TymeslotWeb.Themes.ScheduleHeaderWrapTest do
   import Tymeslot.Factory
   import Tymeslot.SlotPickerTestHelpers
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
 
@@ -40,8 +38,6 @@ defmodule TymeslotWeb.Themes.ScheduleHeaderWrapTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
     :ok
   end

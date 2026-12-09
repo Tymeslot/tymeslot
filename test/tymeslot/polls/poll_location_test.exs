@@ -4,7 +4,7 @@ defmodule Tymeslot.Polls.PollLocationTest do
   meeting type's while it has none of its own, and the meeting a confirmed
   poll creates there.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Tymeslot.Factory
 

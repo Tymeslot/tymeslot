@@ -16,6 +16,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerCreationTimeoutTest do
 
   @moduletag :workers
   @moduletag :video
+  @moduletag sync: :mox_global
 
   import Mox
 

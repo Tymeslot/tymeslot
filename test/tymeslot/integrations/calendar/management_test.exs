@@ -1,6 +1,7 @@
 defmodule Tymeslot.Integrations.Calendar.ManagementTest do
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: [:telemetry, :global_state, :migrations]
 
   use Oban.Testing, repo: Tymeslot.Repo
 

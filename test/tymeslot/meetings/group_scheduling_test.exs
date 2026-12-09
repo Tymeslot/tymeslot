@@ -1,7 +1,7 @@
 defmodule Tymeslot.Meetings.GroupSchedulingTest do
   @moduledoc false
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meetings
   @moduletag :integration

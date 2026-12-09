@@ -9,6 +9,7 @@ defmodule Tymeslot.MeetingPayments.StripeConnectOAuth do
   bounds how long a host may take to finish Stripe's form.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.SignedToken
   alias TymeslotWeb.Endpoint
 
@@ -18,7 +19,7 @@ defmodule Tymeslot.MeetingPayments.StripeConnectOAuth do
   @doc "Whether a Connect client ID is configured, so new connections can start."
   @spec configured?() :: boolean()
   def configured? do
-    case Application.get_env(:tymeslot, :stripe_connect_client_id) do
+    case AppEnv.get_env(:tymeslot, :stripe_connect_client_id) do
       id when is_binary(id) -> String.trim(id) != ""
       _unset -> false
     end
@@ -29,7 +30,7 @@ defmodule Tymeslot.MeetingPayments.StripeConnectOAuth do
   def authorize_url(user_id, nonce) do
     query =
       URI.encode_query(%{
-        client_id: Application.fetch_env!(:tymeslot, :stripe_connect_client_id),
+        client_id: AppEnv.fetch_env!(:tymeslot, :stripe_connect_client_id),
         response_type: "code",
         scope: "read_write",
         redirect_uri: redirect_uri(),

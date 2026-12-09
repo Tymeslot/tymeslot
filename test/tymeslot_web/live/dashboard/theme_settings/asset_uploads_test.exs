@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.Dashboard.ThemeSettings.AssetUploadsTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :utils
   @moduletag :themes
 
@@ -12,11 +12,6 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.AssetUploadsTest do
 
   @user_id 4_242
   @limit 5
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   defp socket_with(entries) do
     socket =

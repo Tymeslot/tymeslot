@@ -39,10 +39,14 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
        A refund carrying a `legacy_idempotency_key` replays that key, with
        the request first sent under it (which named no refund row), on
        every attempt until 24 hours after `legacy_since`, while Stripe may
-       keep it: steps 4 and the last attempt's rule do not apply then. From
-       then on it is attempted as any other, from its first attempt on, and
+       keep it: steps 4 and the last attempt's rule do not apply then. A
+       replay returns the answer Stripe stored when the key was first sent,
+       so the refund it names is read again for its state now. From then
+       on it is attempted as any other, from its first attempt on, and
        step 4 also adopts a refund of its payment and amount made since
-       `legacy_since` and recorded on no row.
+       `legacy_since` and recorded on no row. Such a refund names no row,
+       so one Stripe has ended is recorded as a failed legacy refund
+       (`Refunds.Settlement.fail_legacy/2`) before the row fails.
     6. Settles by the outcome (`RefundOutcome`): a refund Stripe accepted
        is recorded by `Refunds.Settlement.settle_succeeded/2`, as the
        webhooks record one, so whichever learns of it first sends the
@@ -61,6 +65,7 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
   alias Tymeslot.MeetingPayments.ChargeBackfill
   alias Tymeslot.MeetingPayments.RefundOutcome
   alias Tymeslot.MeetingPayments.RefundQueries
+  alias Tymeslot.MeetingPayments.RefundReconciliation
   alias Tymeslot.MeetingPayments.Refunds.FailureNotice
   alias Tymeslot.MeetingPayments.Refunds.Settlement
   alias Tymeslot.MeetingPayments.RefundSchema
@@ -69,12 +74,9 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
   # One page; a booking payment sees nowhere near this many refunds.
   @list_limit 100
 
-  # How long Stripe keeps an idempotency key, and the margin given for the
-  # gap between Stripe's clock and ours, taken in the safe direction: the
-  # key is trusted a little less long, and a refund counts as made since
-  # `legacy_since` a little earlier.
+  # How long Stripe keeps an idempotency key, trusted for a little less
+  # (`RefundReconciliation.clock_margin_seconds/0`).
   @legacy_key_kept_seconds 24 * 60 * 60
-  @clock_margin_seconds 5 * 60
 
   # How long Stripe is given to list a refund that a request it answered
   # with an error (a 5xx, say) may still have made, before the next attempt
@@ -218,7 +220,7 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
   defp outcome(refund, payment, opts) do
     cond do
       legacy_key_kept?(refund) ->
-        refund |> create(payment, opts) |> RefundOutcome.classify()
+        refund |> create(payment, opts) |> replayed(payment)
 
       opts[:last_attempt] ->
         adopt(refund, payment, fn -> {:failed, "retries_exhausted"} end)
@@ -234,14 +236,50 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
   defp legacy_key_kept?(%RefundSchema{legacy_since: %DateTime{} = since}),
     do:
       DateTime.diff(DateTime.utc_now(), since, :second) <
-        @legacy_key_kept_seconds - @clock_margin_seconds
+        @legacy_key_kept_seconds - RefundReconciliation.clock_margin_seconds()
 
   defp legacy_key_kept?(_refund), do: false
+
+  # Stripe answers a replayed key with the answer it stored when the key was
+  # first sent, which shows the refund as it stood then: one Stripe has
+  # ended since would read as made. The refund the answer names is read
+  # again for its state now. Stripe made it, so a failed read never fails
+  # the refund.
+  defp replayed({:ok, %{"id" => id}}, payment) when is_binary(id) do
+    case StripeRefunds.retrieve(id, %{expand: ["charge"]},
+           connect_account: payment.stripe_account_id
+         ) do
+      {:ok, made} -> made_outcome(made, payment)
+      {:error, reason} -> RefundOutcome.classify_list_error(reason)
+    end
+  end
+
+  defp replayed(answer, _payment), do: RefundOutcome.classify(answer)
+
+  # A refund made under a legacy key names its payment and no row, as one
+  # made before refunds were recorded does, and a `charge.refunded` total
+  # may have counted it with no row settled. Ended, it is recorded as a
+  # failed legacy refund (`Settlement.fail_legacy/2`), as reconciliation
+  # records it, so its amount comes off the payment once whichever learns of
+  # it first, and the row fails without it.
+  defp made_outcome(%{"metadata" => %{"tymeslot_refund_id" => _row_id}} = made, _payment),
+    do: RefundOutcome.classify({:ok, made})
+
+  defp made_outcome(%{"status" => status} = made, payment) do
+    if RefundReconciliation.ended?(made) do
+      case Settlement.fail_legacy(payment, made) do
+        {:ok, _recorded} -> {:failed, "refund_" <> status}
+        {:error, reason} -> {:retry, reason}
+      end
+    else
+      RefundOutcome.classify({:ok, made})
+    end
+  end
 
   defp adopt(refund, payment, when_not_made) do
     case made_earlier(refund, payment) do
       {:ok, nil} -> when_not_made.()
-      {:ok, made} -> RefundOutcome.classify({:ok, made})
+      {:ok, made} -> made_outcome(made, payment)
       {:error, reason} -> RefundOutcome.classify_list_error(reason)
     end
   end
@@ -266,27 +304,27 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
         )
       end
 
-      {:ok, Enum.find(refunds, &made_for?(&1, refund, payment))}
+      {:ok, Enum.find(refunds, &made_for?(&1, refund))}
     end
   end
 
   # A refund carries the id of the row it was made for, except one sent
-  # under a legacy key, which is known by its payment and amount instead:
-  # one made no earlier than the key could have been sent, and recorded on
-  # no row yet, since a payment can have many refunds of one amount (a
-  # series refunded session by session).
-  defp made_for?(%{"metadata" => %{"tymeslot_refund_id" => id}}, refund, _payment),
+  # under a legacy key (`RefundReconciliation.made_under_legacy_key?/2`),
+  # which must also be recorded on no row yet, since a payment can have
+  # many refunds of one amount (a series refunded session by session). A
+  # failed legacy record is no row's: reconciliation records one it cannot
+  # tell from a legacy-key row's refund.
+  defp made_for?(%{"metadata" => %{"tymeslot_refund_id" => id}}, refund),
     do: id == refund.id
 
-  defp made_for?(%{"metadata" => %{"booking_payment_id" => payment_id}} = made, refund, payment)
-       when is_binary(refund.legacy_idempotency_key) do
-    payment_id == payment.id and made["amount"] == refund.amount_cents and
-      is_integer(made["created"]) and
-      made["created"] >= DateTime.to_unix(refund.legacy_since) - @clock_margin_seconds and
-      is_nil(RefundQueries.by_stripe_refund_id(made["id"]))
-  end
+  defp made_for?(made, refund),
+    do:
+      RefundReconciliation.made_under_legacy_key?(refund, made) and
+        unowned?(RefundQueries.by_stripe_refund_id(made["id"]))
 
-  defp made_for?(_made, _refund, _payment), do: false
+  defp unowned?(nil), do: true
+  defp unowned?(%RefundSchema{source: :legacy}), do: true
+  defp unowned?(%RefundSchema{}), do: false
 
   defp create(refund, payment, opts) do
     {params, key} = request(refund, payment)

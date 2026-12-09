@@ -136,7 +136,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
           <div class="mb-3 flex items-center gap-2">
             <span
               id={"#{@id}-count"}
-              class="text-token-2xs font-black uppercase tracking-widest text-tymeslot-400"
+              class="text-token-2xs font-black uppercase tracking-widest text-tymeslot-500"
             >
               {dngettext(
                 "dashboard_calendar_providers",

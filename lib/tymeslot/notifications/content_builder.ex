@@ -9,6 +9,7 @@ defmodule Tymeslot.Notifications.ContentBuilder do
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Shared.BookingRequestLocation
   alias Tymeslot.EmailSending.Sender
+  alias Tymeslot.Meetings.MeetingLocation
   alias Tymeslot.Notifications.Recipients
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileQueries
@@ -90,10 +91,10 @@ defmodule Tymeslot.Notifications.ContentBuilder do
   # Private functions
 
   # A named place wins over a video room, as in the emails
-  # (`BookingRequestLocation.place/1`).
+  # (`MeetingLocation.place/1`).
   defp determine_location(meeting) do
     cond do
-      place = BookingRequestLocation.place(meeting) -> place
+      place = MeetingLocation.place(meeting) -> place
       meeting.meeting_url -> "Video Call"
       meeting.location -> meeting.location
       true -> "TBD"

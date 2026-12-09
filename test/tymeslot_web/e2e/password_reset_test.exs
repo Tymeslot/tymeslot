@@ -3,6 +3,7 @@ defmodule TymeslotWeb.E2E.PasswordResetTest do
 
   @moduletag :e2e
   @moduletag :auth
+  @moduletag sync: :browser
 
   import Mox, only: [verify_on_exit!: 1]
 

@@ -33,6 +33,9 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
     max_attempts: 5,
     priority: 2
 
+  import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
+
+  alias Tymeslot.AppEnv
   alias Tymeslot.CalendarGrid
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -214,7 +217,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
 
   defp drain_page_limit,
     do:
-      Application.get_env(
+      AppEnv.get_env(
         :tymeslot,
         :video_disconnect_drain_page_limit,
         @default_drain_page_limit
@@ -296,8 +299,9 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
   # listed for another pass.
   defp delete_meeting_room(
          _integration,
-         %{video_room_id: event_id, provider_event_id: event_id} = meeting
-       ) do
+         %{video_room_id: room_id, provider_event_id: event_id} = meeting
+       )
+       when is_event_room(room_id, event_id) do
     case Repo.transaction(fn -> release_attached_room(meeting) end) do
       {:ok, :ok} ->
         :ok

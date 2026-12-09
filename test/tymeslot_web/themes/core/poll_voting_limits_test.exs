@@ -4,9 +4,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingLimitsTest do
   away.
   """
 
-  # async: false: these tests fill shared rate-limit buckets, which another
-  # module's setup would otherwise clear mid-test.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :unit
   @moduletag :polls

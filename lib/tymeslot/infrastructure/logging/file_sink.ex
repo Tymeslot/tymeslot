@@ -21,6 +21,7 @@ defmodule Tymeslot.Infrastructure.Logging.FileSink do
   require Logger
 
   alias LoggerJSON.Formatters.Basic, as: BasicFormatter
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.DeploymentType
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
@@ -57,7 +58,7 @@ defmodule Tymeslot.Infrastructure.Logging.FileSink do
   def handler_id, do: @handler_id
 
   defp resolve_path do
-    case System.get_env("LOG_FILE_PATH") do
+    case AppEnv.get_system_env("LOG_FILE_PATH") do
       nil -> cloudron_default_path()
       "" -> nil
       path -> path
@@ -66,7 +67,7 @@ defmodule Tymeslot.Infrastructure.Logging.FileSink do
 
   defp cloudron_default_path do
     if DeploymentType.current() == "cloudron" do
-      Application.get_env(:tymeslot, :cloudron_log_file_path, "/app/data/logs/app.log")
+      AppEnv.get_env(:tymeslot, :cloudron_log_file_path, "/app/data/logs/app.log")
     end
   end
 
@@ -122,7 +123,7 @@ defmodule Tymeslot.Infrastructure.Logging.FileSink do
   end
 
   defp integer_env(var, default) do
-    case System.get_env(var) do
+    case AppEnv.get_system_env(var) do
       nil ->
         default
 

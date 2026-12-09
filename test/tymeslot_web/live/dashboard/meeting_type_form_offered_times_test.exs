@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormOfferedTimesTest do
   while times are offered. Driven through the form's own controls.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live

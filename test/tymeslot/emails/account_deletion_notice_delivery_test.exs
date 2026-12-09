@@ -1,5 +1,5 @@
 defmodule Tymeslot.Emails.AccountDeletionNoticeDeliveryTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :emails
@@ -16,12 +16,6 @@ defmodule Tymeslot.Emails.AccountDeletionNoticeDeliveryTest do
   setup :allow_direct_sends
 
   setup :verify_on_exit!
-
-  setup do
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-    :ok
-  end
 
   @details %{
     email: "ada@example.com",

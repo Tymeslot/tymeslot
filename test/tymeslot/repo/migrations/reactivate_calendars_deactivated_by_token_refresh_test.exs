@@ -11,6 +11,7 @@ defmodule Tymeslot.Repo.Migrations.ReactivateCalendarsDeactivatedByTokenRefreshT
   @moduletag :calendar
   @moduletag :integrations
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   import Mox
   import Tymeslot.Factory

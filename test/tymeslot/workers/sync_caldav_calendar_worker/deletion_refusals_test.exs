@@ -5,14 +5,13 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.DeletionRefusalsTest do
   collection, and a CTag that must not advance past an unapplied listing.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar
 
   use Oban.Testing, repo: Tymeslot.Repo
 
-  import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
 
@@ -24,11 +23,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.DeletionRefusalsTest do
 
   @path3 "/calendars/user/shared/"
 
-  setup :set_req_test_to_shared
-
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
     :ok
   end
 

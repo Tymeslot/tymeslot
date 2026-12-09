@@ -21,6 +21,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Stripe.CheckoutSessions, as: StripeCheckoutSessions
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
+  alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
   alias Tymeslot.MeetingPayments.Currency
@@ -296,7 +297,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   defp cancel_pending_booking(payment, now) do
     case BookingPaymentQueries.cancel_if_pending(payment.id, now) do
       {:ok, :cancelled} ->
-        {:ok, expire_held(payment)}
+        {:ok, payment |> BookingPaymentSchema.subject() |> expire_held()}
 
       {:ok, :skipped} ->
         :skipped
@@ -318,7 +319,9 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   # group meeting is only settled as a hold's release settles it, never
   # expired outright, as other seats may share it. A payment whose hold is
   # gone has nothing left to release.
-  defp expire_held(%{seat_payment: true, seat_hold_id: hold_id}) when is_binary(hold_id) do
+  defp expire_held({:seat, nil}), do: nil
+
+  defp expire_held({:seat, hold_id}) do
     with %SeatHoldSchema{} = hold <- SeatHolds.get(hold_id),
          {:ok, release} <- SeatRelease.release_hold(hold, :failed) do
       {:seat, release}
@@ -328,9 +331,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
     end
   end
 
-  defp expire_held(%{seat_payment: true}), do: nil
-
-  defp expire_held(%{series_id: series_id}) when is_binary(series_id) do
+  defp expire_held({:series, series_id}) do
     case HeldMeetings.expire_series(series_id) do
       {:ok, :expired, first} -> first
       {:ok, :unchanged, _first_id} -> nil
@@ -338,7 +339,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
     end
   end
 
-  defp expire_held(%{meeting_id: meeting_id}) do
+  defp expire_held({:meeting, meeting_id}) do
     case HeldMeetings.expire(meeting_id) do
       {:ok, :expired, meeting} -> meeting
       {:ok, :unchanged} -> nil

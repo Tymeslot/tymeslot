@@ -5,6 +5,7 @@ defmodule Tymeslot.Payments.Webhooks.SecretCheckTest do
 
   @moduletag :payments
   @moduletag :webhooks
+  @moduletag sync: [:mox_global, :app_env]
 
   import Mox
   import Tymeslot.AdminAlertsCaptureHelpers

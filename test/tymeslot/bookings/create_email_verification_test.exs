@@ -22,6 +22,7 @@ defmodule Tymeslot.Bookings.CreateEmailVerificationTest do
 
   @moduletag :bookings
   @moduletag :integration
+  @moduletag sync: :meck
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Create

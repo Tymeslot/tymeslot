@@ -9,7 +9,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerHealthTest do
   badge and no alert. These tests drive the real worker against a server that
   answers 500 and assert the streak reaches the badge.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar
@@ -17,7 +17,6 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerHealthTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
 
-  import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
 
@@ -29,12 +28,10 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerHealthTest do
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
-  setup :set_req_test_to_shared
-
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
-    with_config(:tymeslot, :sync_failure_unhealthy_threshold, 3)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+    with_scoped_config(:tymeslot, :sync_failure_unhealthy_threshold, 3)
 
     integration =
       insert(:calendar_integration,

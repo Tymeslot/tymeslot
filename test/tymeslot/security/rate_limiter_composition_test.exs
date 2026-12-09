@@ -22,7 +22,7 @@ defmodule Tymeslot.Security.RateLimiterCompositionTest do
       allowed again" without waiting 10+ minutes.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :security
   @moduletag :integration

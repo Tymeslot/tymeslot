@@ -113,7 +113,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.PagesComponent do
       <p
         :if={not @can_create}
         id="booking-page-limit-hint"
-        class="text-token-sm text-tymeslot-400 font-medium"
+        class="text-token-sm text-tymeslot-500 font-medium"
       >
         {limit_message()}
       </p>

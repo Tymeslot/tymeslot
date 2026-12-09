@@ -1,16 +1,11 @@
 defmodule Tymeslot.Security.RateLimiterDashboardActionsTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
 
   import Tymeslot.RateLimiterTestHelpers
 
   alias Tymeslot.Security.RateLimiter
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   # ---------------------------------------------------------------------------
   # check(:meeting_type_write, _) — 60 per 30 minutes

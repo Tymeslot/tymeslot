@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsRateLimitingTest do
   Must run with `async: false` because rate-limit state lives in a shared ETS table.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :profiles
   @moduletag :live
   @moduletag :security
@@ -18,11 +18,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsRateLimitingTest do
   alias Tymeslot.Test.MediaFixtures
 
   setup :setup_dashboard_user
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   # ---------------------------------------------------------------------------
   # Avatar upload rate limiting

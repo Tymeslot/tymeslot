@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.Availability.OvernightHoursJourneyTest do
   on both dates.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :availability
   @moduletag :live

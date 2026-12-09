@@ -167,7 +167,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.Transfer do
   @spec moved(socket(), map()) :: socket()
   def moved(socket, %{new_event_uid: uid, new_event_integration_id: integration_id} = moved) do
     transfer = socket.assigns.transfer
-    socket = socket |> assign(:transfer, nil) |> SurfaceData.reload(:events)
+
+    # The event's colour override moved with it (`EventMove`).
+    socket =
+      socket
+      |> assign(:transfer, nil)
+      |> SurfaceData.assign_overrides()
+      |> SurfaceData.reload(:events)
+
     found = find(socket, integration_id, uid)
 
     socket
@@ -263,6 +270,15 @@ defmodule TymeslotWeb.Dashboard.Calendar.Transfer do
   @spec moving?(socket(), String.t()) :: boolean()
   def moving?(%{assigns: %{transfer: %{id: id}}}, id), do: true
   def moving?(_socket, _key), do: false
+
+  @doc """
+  The check every change to `event` passes first: `{:error, :moving}` while
+  its move is in flight, since a write would carry the destination's account
+  with the uid the event is leaving behind.
+  """
+  @spec not_moving(socket(), map()) :: :ok | {:error, :moving}
+  def not_moving(socket, event),
+    do: if(moving?(socket, EventPayload.id(event)), do: {:error, :moving}, else: :ok)
 
   # The calendar `key` names, when it is one the select offers: a writable
   # calendar of one of the organiser's writable accounts.

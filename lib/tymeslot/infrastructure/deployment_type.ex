@@ -10,6 +10,8 @@ defmodule Tymeslot.Infrastructure.DeploymentType do
   raw variable, which misses `"main"`.
   """
 
+  alias Tymeslot.AppEnv
+
   @type t :: String.t()
 
   @doc """
@@ -24,5 +26,5 @@ defmodule Tymeslot.Infrastructure.DeploymentType do
   Returns the normalised deployment type of the running instance.
   """
   @spec current() :: t()
-  def current, do: normalise(System.get_env("DEPLOYMENT_TYPE"))
+  def current, do: normalise(AppEnv.get_system_env("DEPLOYMENT_TYPE"))
 end

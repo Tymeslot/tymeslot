@@ -18,6 +18,7 @@ defmodule Tymeslot.Migrations.AddConfirmationToPollParticipantsTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :polls
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.Repo

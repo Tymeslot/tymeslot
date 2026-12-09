@@ -298,7 +298,7 @@ defmodule TymeslotWeb.Themes.ConfirmationVerificationTest do
       meeting_type: gated_type(),
       meeting_status: :awaiting_verification,
       meeting_uid: nil,
-      seat_calendar_url: nil,
+      seat_token: nil,
       custom_fields_snapshot: [],
       custom_field_answers: %{},
       is_rescheduling: false,

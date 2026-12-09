@@ -4,6 +4,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.RuntimeSwitchTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: [:system_env, :app_env]
 
   import Tymeslot.ConfigTestHelpers
 

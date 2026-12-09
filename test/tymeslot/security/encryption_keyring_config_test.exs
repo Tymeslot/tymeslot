@@ -3,6 +3,7 @@ defmodule Tymeslot.Security.EncryptionKeyringConfigTest do
   # cached keyring in :persistent_term, so they must not run alongside other tests.
   use ExUnit.Case, async: false
   @moduletag :security
+  @moduletag sync: [:app_env, :global_state]
 
   import ExUnit.CaptureLog
 

@@ -11,6 +11,7 @@ defmodule Tymeslot.CalendarGrid.DebugSeriesDomainTest do
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: [:app_env, :global_state]
 
   import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 

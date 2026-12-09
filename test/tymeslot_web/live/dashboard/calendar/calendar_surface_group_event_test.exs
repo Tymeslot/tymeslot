@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGroupEventTest do
   is created.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :calendar
   @moduletag :live
@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGroupEventTest do
   import TymeslotWeb.CalendarSurfaceHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.PlannedSessions
@@ -152,9 +153,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGroupEventTest do
     conn: conn,
     integration: integration
   } do
-    assigns = Application.get_env(:tymeslot, :feature_assigns, [])
+    assigns = AppEnv.get_env(:tymeslot, :feature_assigns, [])
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: DenyGroupBookingsChecker,
       feature_assigns: Keyword.put(assigns, :group_bookings_allowed, false)
     )
@@ -200,6 +201,28 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGroupEventTest do
     assert [session] = PlannedSessions.list(type)
     assert session.start_time == ~U[2026-10-24 18:00:00Z]
     assert session.registration_closes_at == ~U[2026-10-23 12:00:00Z]
+  end
+
+  test "creates an event whose title matches one of the host's booking pages", %{
+    conn: conn,
+    user: user,
+    integration: integration,
+    venue: venue
+  } do
+    insert(:booking_page,
+      profile: Repo.get_by!(ProfileSchema, user_id: user.id),
+      slug: "workshops"
+    )
+
+    lv = open(conn, integration, %{"title" => "Workshops"})
+    as_group_event(lv)
+
+    html = create(lv, %{"max_participants" => "12", "group_location" => "venue:#{venue.id}"})
+
+    assert [%{name: "Workshops", slug: slug}] = Repo.all(MeetingTypeSchema)
+    assert slug != "workshops"
+    assert html =~ "Event created. Its booking link:"
+    assert html =~ "/trainer/#{slug}"
   end
 
   # A booking still awaiting its attendee's email verification holds its

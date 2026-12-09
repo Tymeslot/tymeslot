@@ -390,7 +390,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerTest do
       pid = GenServer.whereis(name)
 
       ref = Process.monitor(pid)
-      assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 1_000
+      assert_receive {:DOWN, ^ref, :process, ^pid, :normal}
     end
   end
 
@@ -421,7 +421,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerTest do
 
       ref = Process.monitor(pid)
       Process.exit(pid, :kill)
-      assert_receive {:DOWN, ^ref, :process, ^pid, _}, 1_000
+      assert_receive {:DOWN, ^ref, :process, ^pid, _}
 
       wait_for_new_pid(breaker_name, pid, 100)
     end
@@ -565,7 +565,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerTest do
 
       arrivals =
         for _arrival <- 1..concurrency do
-          assert_receive {:inside, i, pid}, 1_000
+          assert_receive {:inside, i, pid}
           {i, pid}
         end
 

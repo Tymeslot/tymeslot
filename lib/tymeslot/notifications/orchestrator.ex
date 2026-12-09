@@ -6,6 +6,7 @@ defmodule Tymeslot.Notifications.Orchestrator do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.ApprovalJobs
@@ -445,7 +446,7 @@ defmodule Tymeslot.Notifications.Orchestrator do
 
   # Module getters for dependency injection in tests
   defp get_email_worker_module do
-    Application.get_env(:tymeslot, :email_worker_module, Tymeslot.Emails.EmailScheduler)
+    AppEnv.get_env(:tymeslot, :email_worker_module, Tymeslot.Emails.EmailScheduler)
   end
 
   defp schedule_reminders(meeting, reminders) do

@@ -4,6 +4,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ReportErrorTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: [:telemetry, :app_env]
 
   import Ecto.Query
   import Tymeslot.ConfigTestHelpers

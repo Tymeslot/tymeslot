@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Live.Themes.TalkJourneyTest do
   chosen for the visitor by the opening moment's default, and Edit forgets an
   answer and every answer depending on it.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :themes
@@ -16,7 +16,6 @@ defmodule TymeslotWeb.Live.Themes.TalkJourneyTest do
   import Tymeslot.JourneyFixtureHelpers
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
@@ -36,7 +35,6 @@ defmodule TymeslotWeb.Live.Themes.TalkJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock

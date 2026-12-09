@@ -7,7 +7,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompletedCancelledTes
   refunded, and the booking stays cancelled, after a won dispute too.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
@@ -64,7 +64,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompletedCancelledTes
       {:ok, reloaded} = MeetingQueries.get_meeting(meeting.id)
       assert reloaded.status == :cancelled
 
-      assert_receive :expired, 1_000
+      assert_receive :expired
       refute_enqueued(worker: CalendarEventWorker)
       refute_enqueued(worker: EmailWorker)
 

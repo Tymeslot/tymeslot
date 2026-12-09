@@ -10,6 +10,7 @@ defmodule Tymeslot.Migrations.AddBotModeCheckToTelegramIntegrationsTest do
   @moduletag :telegram
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

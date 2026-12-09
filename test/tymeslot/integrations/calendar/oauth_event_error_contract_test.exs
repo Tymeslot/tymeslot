@@ -11,12 +11,13 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
   attempts (issue #63).
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :integration
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -84,16 +85,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
     setup %{user: user, integration: integration} do
       # CalendarEventSync normally talks to the mock; here the point is the real
       # path from the sync down to the provider, so swap in the runtime module.
-      original_module = Application.get_env(:tymeslot, :calendar_module)
-      Application.put_env(:tymeslot, :calendar_module, Operations)
-
-      on_exit(fn ->
-        if original_module do
-          Application.put_env(:tymeslot, :calendar_module, original_module)
-        else
-          Application.delete_env(:tymeslot, :calendar_module)
-        end
-      end)
+      with_scoped_config(:tymeslot, :calendar_module, Operations)
 
       meeting =
         insert(:meeting,

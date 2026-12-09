@@ -55,7 +55,11 @@ defmodule TymeslotWeb.Hooks.EmbedAuthHookTest do
       user = insert(:user)
 
       profile =
-        insert(:profile, user: user, username: "sarah", allowed_embed_domains: ["example.com"])
+        insert(:profile,
+          user: user,
+          username: "hook-sarah",
+          allowed_embed_domains: ["example.com"]
+        )
 
       socket = build_socket(%{}, connected: true)
       token = Token.sign(profile.username, "https://example.com")
@@ -74,7 +78,11 @@ defmodule TymeslotWeb.Hooks.EmbedAuthHookTest do
       user = insert(:user)
 
       profile =
-        insert(:profile, user: user, username: "sarah", allowed_embed_domains: ["example.com"])
+        insert(:profile,
+          user: user,
+          username: "hook-sarah",
+          allowed_embed_domains: ["example.com"]
+        )
 
       socket = build_socket(%{}, connected: true)
       token = Token.sign(profile.username, "https://evil.com")
@@ -85,6 +93,23 @@ defmodule TymeslotWeb.Hooks.EmbedAuthHookTest do
       assert updated_socket.redirected ==
                {:redirect,
                 %{to: "/embed-unavailable?parent-origin=https%3A%2F%2Fevil.com", status: 302}}
+    end
+
+    test "carries a regional locale written as a BCP 47 tag to the notice" do
+      profile = insert(:profile, username: "hook-ines", allowed_embed_domains: ["example.com"])
+      socket = build_socket(%{}, connected: true)
+      token = Token.sign(profile.username, "https://evil.com")
+
+      assert {:halt, updated_socket} =
+               EmbedAuthHook.on_mount(
+                 :default,
+                 %{"locale" => "pt-PT"},
+                 %{"embed_token" => token},
+                 socket
+               )
+
+      assert {:redirect, %{to: to}} = updated_socket.redirected
+      assert URI.decode_query(URI.parse(to).query)["locale"] == "pt_PT"
     end
 
     test "halts with redirect for expired token" do

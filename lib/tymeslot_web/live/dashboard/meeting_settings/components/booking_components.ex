@@ -32,12 +32,12 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Components.BookingComponents do
     <section class="space-y-2">
       <.subsection_header icon="hero-face-smile" title={dgettext("dashboard_meeting_form", "Icon")} />
       <div class="grid grid-cols-8 sm:grid-cols-10 md:grid-cols-14 lg:grid-cols-16 gap-1">
-        <%= for {icon_value, icon_name} <- MeetingTypeSchema.valid_icons_with_names() do %>
-          <.tooltip text={icon_name}>
+        <%= for icon_value <- MeetingTypeSchema.valid_icons() do %>
+          <.tooltip text={icon_name(icon_value)}>
             <button
               type="button"
               phx-click={JS.push("select_icon", value: %{icon: icon_value}, target: @myself)}
-              aria-label={icon_name}
+              aria-label={icon_name(icon_value)}
               class={[
                 "relative rounded-token-md border-2 transition-colors duration-200 group",
                 "w-10 h-10 flex items-center justify-center overflow-hidden",
@@ -80,6 +80,57 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Components.BookingComponents do
     </section>
     """
   end
+
+  defp icon_name("none"),
+    do: dgettext("dashboard_meeting_form", "No Icon")
+
+  defp icon_name("hero-bolt"),
+    do: dgettext("dashboard_meeting_form", "Lightning - Quick meetings")
+
+  defp icon_name("hero-chat-bubble-left-right"),
+    do: dgettext("dashboard_meeting_form", "Chat - Discussion meetings")
+
+  defp icon_name("hero-hand-raised"),
+    do: dgettext("dashboard_meeting_form", "Hand - Business meetings")
+
+  defp icon_name("hero-chart-bar"),
+    do: dgettext("dashboard_meeting_form", "Chart - Analysis meetings")
+
+  defp icon_name("hero-flag"),
+    do: dgettext("dashboard_meeting_form", "Flag - Strategic meetings")
+
+  defp icon_name("hero-clock"),
+    do: dgettext("dashboard_meeting_form", "Clock - Scheduled meetings")
+
+  defp icon_name("hero-phone"),
+    do: dgettext("dashboard_meeting_form", "Phone - Call meetings")
+
+  defp icon_name("hero-light-bulb"),
+    do: dgettext("dashboard_meeting_form", "Light Bulb - Brainstorming")
+
+  defp icon_name("hero-wrench-screwdriver"),
+    do: dgettext("dashboard_meeting_form", "Wrench - Technical meetings")
+
+  defp icon_name("hero-book-open"),
+    do: dgettext("dashboard_meeting_form", "Book - Learning meetings")
+
+  defp icon_name("hero-rocket-launch"),
+    do: dgettext("dashboard_meeting_form", "Rocket - Project meetings")
+
+  defp icon_name("hero-beaker"),
+    do: dgettext("dashboard_meeting_form", "Beaker - Casual meetings")
+
+  defp icon_name("hero-building-office-2"),
+    do: dgettext("dashboard_meeting_form", "Building - In-person meetings")
+
+  defp icon_name("hero-map-pin"),
+    do: dgettext("dashboard_meeting_form", "Map pin - On-location meetings")
+
+  defp icon_name("hero-video-camera"),
+    do: dgettext("dashboard_meeting_form", "Video camera - Online meetings")
+
+  defp icon_name("hero-globe-alt"),
+    do: dgettext("dashboard_meeting_form", "Globe - Remote meetings")
 
   @doc """
   Section for selecting the booking destination calendar.

@@ -39,6 +39,7 @@ defmodule Tymeslot.Security.SecurityLogger do
     every caller of `log_security_event/2` for the key first.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
@@ -180,7 +181,7 @@ defmodule Tymeslot.Security.SecurityLogger do
     # this key. While it is false, `additional_data` has no sink at all — by
     # design, see the moduledoc. Do not "fix" that by widening the Logger
     # allowlist above without reading the caveats there first.
-    if Application.get_env(:tymeslot, :security_monitoring_enabled, false) do
+    if AppEnv.get_env(:tymeslot, :security_monitoring_enabled, false) do
       send_to_monitoring_service(
         Map.merge(canonical, %{
           event_type: event_type,
@@ -426,7 +427,7 @@ defmodule Tymeslot.Security.SecurityLogger do
 
       Tasks.start_child(Tymeslot.TaskSupervisor, fn ->
         try do
-          case Application.get_env(:tymeslot, :security_monitoring_webhook) do
+          case AppEnv.get_env(:tymeslot, :security_monitoring_webhook) do
             nil ->
               Logger.debug("Security monitoring webhook not configured")
 

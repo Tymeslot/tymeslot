@@ -1,6 +1,7 @@
 defmodule Tymeslot.Infrastructure.ProxyConfigTest do
   use ExUnit.Case, async: false
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   alias Tymeslot.Infrastructure.{ProxyConfig, ProxyCredentials}
 

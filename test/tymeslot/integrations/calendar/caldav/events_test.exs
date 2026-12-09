@@ -1,5 +1,5 @@
 defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsTest do
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
   @moduletag :integrations
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
@@ -450,6 +450,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsTest do
                  "/calendars/user/personal/",
                  "gone-uid",
                  skip_breaker: true
+               )
+    end
+
+    test "answers :not_found for a missing event when asked to" do
+      ReqTest.stub(:tymeslot_http, fn conn -> Conn.send_resp(conn, 404, "") end)
+
+      assert {:error, :not_found} =
+               Events.delete_calendar_event(@caldav_client, "/calendars/user/personal/", "gone",
+                 skip_breaker: true,
+                 missing: :error
                )
     end
 

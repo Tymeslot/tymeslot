@@ -6,13 +6,12 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
   path, the idempotent already-gone path, and the no-room discard.
   """
 
-  # Not async: several tests here induce real Zoom video-breaker failures
-  # (VideoCircuitBreaker is an application-wide singleton keyed by provider),
-  # so this module needs the DataCase-wide breaker reset that only runs
-  # between non-async modules.
+  # Not async: a test here asserts that a log line is absent, and the capture
+  # sees every process's events.
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :workers
+  @moduletag sync: :logger
 
   import Mox
   import Tymeslot.MeetingTestHelpers
@@ -521,6 +520,26 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
       assert {:snooze, 60} = perform_job(VideoSyncWorker, args)
       assert {:snooze, 180} = perform_job(VideoSyncWorker, args, meta: %{"snoozed" => 2})
       assert Repo.reload!(meeting).video_room_id == "abc123xy"
+    end
+
+    test "snoozes a 429 from a provider that reports it as a status" do
+      %{user: user} = create_user_with_profile()
+      integration = insert(:zoom_video_integration, user: user)
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          video_integration_id: integration.id,
+          video_room_id: "666"
+        })
+
+      stub(ZoomOAuthHelperMock, :validate_token, fn _config -> {:ok, :valid} end)
+
+      expect(HTTPClientMock, :request, fn :patch, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 429, body: ~s({"code":429,"message":"Too many requests"})}}
+      end)
+
+      assert {:snooze, 60} =
+               perform_job(VideoSyncWorker, %{"meeting_id" => meeting.id, "action" => "update"})
     end
 
     test "falls back to the ordinary retries once the snooze budget is spent" do

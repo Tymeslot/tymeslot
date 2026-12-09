@@ -17,7 +17,7 @@ defmodule Tymeslot.ExchangeCase do
   ## Usage
 
       defmodule MyExchangeTest do
-        use Tymeslot.ExchangeCase
+        use Tymeslot.ExchangeCase, async: true
 
         test "…" do
           respond_with(200, ok_envelope())
@@ -58,26 +58,18 @@ defmodule Tymeslot.ExchangeCase do
       use Tymeslot.HttpTransportCase, async: unquote(async)
 
       import Tymeslot.ExchangeCase
-
-      setup do
-        reset_breaker()
-        :ok
-      end
     end
   end
 
   @doc """
   Clears the circuit breaker `Exchange.Client` keys by `url`'s host.
 
-  Every EWS request runs through it, so a test that stubs a run of transport
-  failures leaves that host's breaker open and the *next* test is answered
-  `{:error, :circuit_open}` instead of whatever it stubbed. Called for the
-  shared config host by this template's own `setup`; a test working against a
-  different base URL calls it again with that URL.
-
-  Scoped to one host rather than `ProviderBreakers.reset_all_hosts/0` so a concurrently running
-  test of another provider is left alone. The provider-level breaker is reset
-  too, since that is the one a base URL with no parseable host falls back to.
+  Every EWS request runs through it, so a run of stubbed transport failures
+  leaves that host's breaker open, and later requests in the same test are
+  answered `{:error, :circuit_open}` instead of whatever was stubbed. Each test
+  has breakers of its own (see `Tymeslot.Infrastructure.ProviderBreakers`), so
+  this is only needed within one test. The provider-level breaker is reset too,
+  since that is the one a base URL with no parseable host falls back to.
   """
   @spec reset_breaker(String.t()) :: :ok
   def reset_breaker(url \\ @config.base_url) do
@@ -106,6 +98,27 @@ defmodule Tymeslot.ExchangeCase do
       |> Conn.put_resp_content_type("text/xml")
       |> Conn.resp(status, body)
     end)
+  end
+
+  @doc """
+  Answers both requests an update of an item's notes makes, the write and the
+  read of the form the notes are held in: plain text.
+  """
+  @spec update_response() :: String.t()
+  def update_response do
+    soap_envelope("""
+    <m:UpdateItemResponse><m:ResponseMessages>
+      <m:UpdateItemResponseMessage ResponseClass="Success">
+        <m:ResponseCode>NoError</m:ResponseCode>
+      </m:UpdateItemResponseMessage>
+    </m:ResponseMessages></m:UpdateItemResponse>
+    <m:GetItemResponse><m:ResponseMessages>
+      <m:GetItemResponseMessage ResponseClass="Success">
+        <m:ResponseCode>NoError</m:ResponseCode>
+        <m:Items><t:CalendarItem><t:Body BodyType="Text"/></t:CalendarItem></m:Items>
+      </m:GetItemResponseMessage>
+    </m:ResponseMessages></m:GetItemResponse>
+    """)
   end
 
   @doc """

@@ -5,6 +5,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ExecuteRefundTest do
 
   @moduletag :payments
   @moduletag :capture_log
+  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.ConfigTestHelpers, only: [with_config: 2]

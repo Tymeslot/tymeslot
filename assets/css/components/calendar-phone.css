@@ -82,13 +82,6 @@
   }
 }
 
-@media (width < 40rem) {
-  /* The sheet's density control (a small segmented control) is a touch target too. */
-  #calendar-sheet-density button {
-    min-height: 2.75rem;
-  }
-}
-
 /* Sheets. On a phone the hook's overlays (the "+N" list, quick create, the
    band explainer) carry .is-sheet (assets/js/calendar/sheet.js), and the
    preview is drawn as a sheet here; each has a .cal-scrim just before it,

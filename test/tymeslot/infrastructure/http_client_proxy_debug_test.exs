@@ -4,6 +4,7 @@ defmodule Tymeslot.Infrastructure.HTTPClientProxyDebugTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: [:logger, :app_env]
 
   alias Req.Test, as: ReqTest
   alias Tymeslot.Infrastructure.HTTPClient

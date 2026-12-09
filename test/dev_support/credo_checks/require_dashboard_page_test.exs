@@ -4,7 +4,7 @@ Code.require_file(
 )
 
 defmodule CredoChecks.RequireDashboardPageTest do
-  use Credo.Test.Case, async: false
+  use Credo.Test.Case, async: true
 
   alias CredoChecks.RequireDashboardPage
 

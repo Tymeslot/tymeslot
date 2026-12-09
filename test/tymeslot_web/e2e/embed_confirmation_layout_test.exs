@@ -21,6 +21,7 @@ defmodule TymeslotWeb.E2E.EmbedConfirmationLayoutTest do
 
   @moduletag :e2e
   @moduletag :scheduling
+  @moduletag sync: :browser
 
   @height 800
 

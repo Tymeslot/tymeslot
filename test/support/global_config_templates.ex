@@ -10,22 +10,19 @@ defmodule Tymeslot.Test.GlobalConfigTemplates do
 
   This list is the source of truth for `CredoChecks.TestGlobalConfigRequiresSync`,
   which cannot see it any other way: Credo analyses one file at a time, so a test
-  module that inherits the mutation through `use` looks inert in its own source.
-  That is exactly how the fault reached the suite — `ClientConfigTest` was
-  written `async: true`, took the mocked HTTP client away from two unrelated
-  async modules, and failed them somewhere else entirely.
+  module that inherits the mutation through `use` looks inert in its own source,
+  and the tests it breaks are unrelated ones running beside it.
 
   ## Adding a template
 
   Add it here when its `setup` (or anything it calls) writes application env.
-  Prefer not needing to: a template that configures its subject through the
-  process rather than the node imposes nothing on its users and belongs
-  nowhere near this list.
+  Prefer not needing to: a template that configures its subject with
+  `ConfigTestHelpers.with_scoped_config/2,3`, as `Tymeslot.HttpTransportCase`
+  does, imposes nothing on its users.
   """
 
   @templates [
-    Tymeslot.HttpTransportCase,
-    Tymeslot.ExchangeCase
+    TymeslotWeb.BrowserCase
   ]
 
   @doc """

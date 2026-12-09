@@ -3,7 +3,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerSweepTest do
   # every secondary calendar on every run, and the booking calendar when it
   # bootstraps. The API client is mocked at its behaviour; everything from the
   # worker down to the cache is real.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar

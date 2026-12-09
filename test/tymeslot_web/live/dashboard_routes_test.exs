@@ -2,6 +2,7 @@ defmodule TymeslotWeb.DashboardRoutesTest do
   use TymeslotWeb.LiveCase, async: false
   @moduletag :live
   @moduletag :meetings
+  @moduletag sync: :global_state
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest

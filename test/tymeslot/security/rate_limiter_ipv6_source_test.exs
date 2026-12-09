@@ -13,6 +13,7 @@ defmodule Tymeslot.Security.RateLimiterIPv6SourceTest do
   """
 
   use ExUnit.Case,
+    async: true,
     async: false,
     parameterize:
       for(
@@ -55,8 +56,6 @@ defmodule Tymeslot.Security.RateLimiterIPv6SourceTest do
   alias Tymeslot.Security.RateLimiter
 
   setup do
-    RateLimiter.clear_all()
-    on_exit(fn -> RateLimiter.clear_all() end)
     :ok
   end
 

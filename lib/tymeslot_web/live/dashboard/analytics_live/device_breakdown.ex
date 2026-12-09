@@ -23,7 +23,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.DeviceBreakdown do
 
     ~H"""
     <.card>
-      <div class="mb-4 text-token-sm font-black uppercase tracking-widest text-tymeslot-400">
+      <div class="mb-4 text-token-sm font-black uppercase tracking-widest text-tymeslot-500">
         {dgettext("dashboard_analytics", "Devices")}
       </div>
       <div :if={@loading?} class="space-y-3" aria-hidden="true">

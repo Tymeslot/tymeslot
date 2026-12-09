@@ -10,9 +10,9 @@ defmodule Tymeslot.Test.GoogleMeetBooking do
 
   import ExUnit.Assertions
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
-  alias ExUnit.Callbacks
   alias Oban.Testing
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Emails.EmailService
@@ -211,37 +211,23 @@ defmodule Tymeslot.Test.GoogleMeetBooking do
   end
 
   @doc """
-  Swaps in the runtime calendar module and the real Google Calendar API
-  application-wide, until the test exits.
+  Swaps in the runtime calendar module and the real Google Calendar API for
+  the calling test.
   """
   @spec use_runtime_calendar() :: :ok
   def use_runtime_calendar do
-    calendar_module = Application.get_env(:tymeslot, :calendar_module)
-    google_api = Application.get_env(:tymeslot, :google_calendar_api_module)
-    Application.put_env(:tymeslot, :calendar_module, Operations)
-    Application.put_env(:tymeslot, :google_calendar_api_module, CalendarAPI)
-
-    Callbacks.on_exit(fn ->
-      Application.put_env(:tymeslot, :calendar_module, calendar_module)
-      Application.put_env(:tymeslot, :google_calendar_api_module, google_api)
-    end)
+    with_scoped_config(:tymeslot,
+      calendar_module: Operations,
+      google_calendar_api_module: CalendarAPI
+    )
   end
 
   @doc """
-  Sends emails through the real email service, delivered to the test
-  process, until the test exits; `received_emails/0` collects them.
+  Sends the calling test's emails through the real email service;
+  `received_emails/0` collects them.
   """
   @spec use_real_emails() :: :ok
-  def use_real_emails do
-    email_service = Application.get_env(:tymeslot, :email_service_module)
-    Application.put_env(:tymeslot, :email_service_module, EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    Callbacks.on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, email_service)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
-  end
+  def use_real_emails, do: with_scoped_config(:tymeslot, :email_service_module, EmailService)
 
   @doc "The emails delivered since the last call, oldest first, as `{:email, email}`."
   @spec received_emails() :: [{:email, Swoosh.Email.t()}]

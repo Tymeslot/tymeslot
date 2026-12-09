@@ -6,7 +6,7 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
   invitee's.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :bookings
   @moduletag :meetings
 
@@ -14,14 +14,15 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
 
   import Mox
   import Tymeslot.AuthTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Plug.Test
   alias Tymeslot.BookingPages
   alias Tymeslot.Emails.EmailService
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.ClockHelpers
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.BookingDriver
@@ -30,7 +31,6 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
     :ok
   end
@@ -38,10 +38,16 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
   @timezone "America/New_York"
 
   setup do
+    ClockHelpers.freeze_clock_unless_frozen()
     user = insert(:user, onboarding_completed_at: DateTime.utc_now())
 
     profile =
-      insert(:profile, user: user, username: "joern", booking_theme: "1", timezone: @timezone)
+      insert(:profile,
+        user: user,
+        username: "joern-attribution",
+        booking_theme: "1",
+        timezone: @timezone
+      )
 
     schedule =
       insert(:availability_schedule,
@@ -77,10 +83,10 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
     user: user,
     page: page
   } do
-    {:ok, view, _html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
+    {:ok, view, _html} = live(conn, ~p"/joern-attribution/einfachiso?timezone=#{@timezone}")
     BookingDriver.book(view, attendee: attendee("Page Booker", "page-booker@example.com"))
 
-    {:ok, view, _html} = live(conn, ~p"/joern?timezone=#{@timezone}")
+    {:ok, view, _html} = live(conn, ~p"/joern-attribution?timezone=#{@timezone}")
     BookingDriver.book(view, attendee: attendee("Main Booker", "main-booker@example.com"))
 
     page_meeting = meeting_for(user, "page-booker@example.com")
@@ -138,15 +144,9 @@ defmodule TymeslotWeb.BookingPageAttributionJourneyTest do
     conn: conn,
     user: user
   } do
-    Application.put_env(:tymeslot, :email_service_module, EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
+    with_scoped_config(:tymeslot, :email_service_module, EmailService)
 
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
-
-    {:ok, view, _html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
+    {:ok, view, _html} = live(conn, ~p"/joern-attribution/einfachiso?timezone=#{@timezone}")
     BookingDriver.book(view, attendee: attendee("Page Booker", "page-booker@example.com"))
     meeting = meeting_for(user, "page-booker@example.com")
 

@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Live.Scheduling.SlotHourToggleTest do
   comes off a `phx-value-hour` attribute, which a visitor controls.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :live
@@ -22,18 +22,14 @@ defmodule TymeslotWeb.Live.Scheduling.SlotHourToggleTest do
   import Mox
   import Tymeslot.Factory
 
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.AvailabilityTestHelpers
   alias Tymeslot.BookingTestHelpers
-  alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)
@@ -273,7 +269,7 @@ defmodule TymeslotWeb.Live.Scheduling.SlotHourToggleTest do
     from_minutes =
       document
       |> Floki.attribute("button[data-testid='time-slot']", "phx-value-time")
-      |> Enum.map(&TimeSlots.parse_time_slot(&1).hour)
+      |> Enum.map(&AvailabilityTestHelpers.slot_time(&1).hour)
 
     from_hours =
       document

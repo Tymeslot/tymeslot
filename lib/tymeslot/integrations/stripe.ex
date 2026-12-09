@@ -24,6 +24,7 @@ defmodule Tymeslot.Integrations.Stripe do
   runtime, so test and deployment config can override them.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Stripe.Error
 
   @typedoc "What every Stripe call returns: the string-keyed object, or why it failed."
@@ -35,7 +36,7 @@ defmodule Tymeslot.Integrations.Stripe do
   """
   @spec secret_key() :: String.t() | nil
   def secret_key do
-    case Application.get_env(:tymeslot, :stripe_secret_key) do
+    case AppEnv.get_env(:tymeslot, :stripe_secret_key) do
       key when is_binary(key) and key != "" -> key
       _unset -> nil
     end
@@ -60,5 +61,5 @@ defmodule Tymeslot.Integrations.Stripe do
 
   @doc false
   @spec settings() :: keyword()
-  def settings, do: Application.get_env(:tymeslot, __MODULE__, [])
+  def settings, do: AppEnv.get_env(:tymeslot, __MODULE__, [])
 end

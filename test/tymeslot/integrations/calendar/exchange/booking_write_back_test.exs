@@ -12,7 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
   without that every later update addresses an item Exchange never issued.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -36,7 +36,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
   @item_id "AAAAAHWP+wXiGGhNkiDQ+d65ZYgHAAEAAAM="
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     # The suite points `:calendar_module` at a Mox double, which is right for
     # every test that only cares that a sync was *asked for*. This one is about
@@ -47,7 +47,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
     # so pointing it at the `Events` facade makes it delegate to itself and
     # spin. `Operations` is what `Events` resolves to when the key is unset,
     # which is the production arrangement.
-    with_config(:tymeslot, :calendar_module, Tymeslot.Integrations.Calendar.Runtime.Operations)
+    with_scoped_config(
+      :tymeslot,
+      :calendar_module,
+      Tymeslot.Integrations.Calendar.Runtime.Operations
+    )
+
     ExchangeCase.reset_breaker(@base_url)
 
     user = insert(:user)
@@ -118,11 +123,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
       })
       |> Repo.update()
 
-    capture_bodies(ExchangeCase.response_envelope("UpdateItem", ""))
+    capture_bodies(ExchangeCase.update_response())
 
     assert :ok = CalendarEventSync.update(moved.id, 1)
 
-    body = sent_body()
+    body = sent_update()
     assert body =~ "<m:UpdateItem"
     assert body =~ ~s(<t:ItemId Id="#{@item_id}"/>)
     assert body =~ "<t:Start>2026-10-06T14:00:00Z</t:Start>"
@@ -186,5 +191,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
   defp sent_body do
     assert_received {:request_body, body}
     body
+  end
+
+  # An update that carries notes first reads which form the item holds them in.
+  defp sent_update do
+    assert sent_body() =~ "<m:GetItem"
+    sent_body()
   end
 end

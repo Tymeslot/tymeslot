@@ -375,12 +375,11 @@ defmodule Tymeslot.Bookings.ValidationTest do
     end
 
     # Europe/Berlin: clocks spring forward from CET to CEST at 02:00 -> 03:00
-    # on this date, so 02:30 never occurs.
-    test "resolves a spring DST gap time to the instant just after the gap" do
-      assert {:ok, {start_datetime, _end_datetime}} =
-               Validation.parse_meeting_times("2025-03-30", "02:30", 30, "Europe/Berlin")
-
-      assert DateTime.compare(start_datetime, ~U[2025-03-30 01:00:00Z]) == :eq
+    # on this date, so 02:30 never occurs and is never offered. Booking it
+    # at 03:00 instead would book a time the booker never picked.
+    test "refuses a spring DST gap time" do
+      assert Validation.parse_meeting_times("2025-03-30", "02:30", 30, "Europe/Berlin") ==
+               {:error, :invalid_datetime}
     end
 
     test "still succeeds for a normal, unambiguous time" do

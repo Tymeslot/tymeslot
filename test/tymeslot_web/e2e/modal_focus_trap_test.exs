@@ -20,6 +20,7 @@ defmodule TymeslotWeb.E2E.ModalFocusTrapTest do
 
   @moduletag :e2e
   @moduletag :ui
+  @moduletag sync: :browser
 
   @venue_modal "#venue-form-modal"
   @venue_name "#venue-form input[name='venue[name]']"

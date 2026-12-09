@@ -3,7 +3,7 @@ defmodule TymeslotWeb.Dashboard.PollParticipantListTest do
   The participant list in the poll editor as a disclosure: it opens and
   closes on the host's click, and stays open while the host works through it.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :polls

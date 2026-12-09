@@ -334,7 +334,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelEditTest do
     lv |> element("#calendar-canvas") |> render_hook("calendar:undo", %{})
 
     uid = review.uid
-    assert_receive {:written, ^uid, %{summary: "Design review"}}, 1_000
+    assert_receive {:written, ^uid, %{summary: "Design review"}}
     assert has_element?(lv, "#calendar-toast", "Change undone")
     # The panel, still open, shows the value the undo put back.
     assert has_element?(lv, "#calendar-panel-title[value='Design review']")
@@ -415,7 +415,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelEditTest do
       |> element("#calendar-panel-title")
       |> render_blur(%{"value" => "Design sync"})
 
-      assert_receive {:writing, writer}, 1_000
+      assert_receive {:writing, writer}
       on_exit(fn -> send(writer, :release) end)
       assert status(lv) =~ "Saving"
 
@@ -430,7 +430,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelEditTest do
       |> element("#calendar-panel-title")
       |> render_blur(%{"value" => "Design sync"})
 
-      assert_receive {:writing, writer}, 1_000
+      assert_receive {:writing, writer}
       on_exit(fn -> send(writer, :release) end)
 
       revive(lv)

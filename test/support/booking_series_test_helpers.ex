@@ -24,9 +24,9 @@ defmodule Tymeslot.BookingSeriesTestHelpers do
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
 
-  @doc "A host whose page is bookable at any time, in UTC."
+  @doc "A host whose page is bookable at any time, in UTC, with a username of its own."
   @spec host(String.t()) :: map()
-  def host(username \\ "grace-host") do
+  def host(username \\ "grace-host-#{System.unique_integer([:positive])}") do
     create_always_bookable_profile(
       timezone: "Etc/UTC",
       profile: %{username: username, full_name: "Grace Hopper"}

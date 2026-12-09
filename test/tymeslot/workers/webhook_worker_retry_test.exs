@@ -8,6 +8,7 @@ defmodule Tymeslot.Workers.WebhookWorkerRetryTest do
 
   @moduletag :workers
   @moduletag :webhooks
+  @moduletag sync: :migrations
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox
@@ -22,7 +23,7 @@ defmodule Tymeslot.Workers.WebhookWorkerRetryTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       environment: :test
     )

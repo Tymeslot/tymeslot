@@ -31,37 +31,34 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitCompositionTest do
   before a meaningful regression test can exist.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
   @moduletag :live
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
     # Disable reCAPTCHA so we don't have to wire a token through the
     # form — we're exercising availability/validation branches that run
     # regardless of the security gate.
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_cfg) end)
+    captcha = AppEnv.get_env(:tymeslot, :captcha, [])
+    with_scoped_config(:tymeslot, :captcha, Keyword.put(captcha, :booking_enabled, false))
 
     TestMocks.setup_all_mocks()
 
@@ -150,7 +147,17 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitCompositionTest do
     })
     |> render_submit()
 
-    drained = :sys.get_state(view.pid)
+    # The bounce-back clears the lost time and queues the day's reload, which
+    # queues the fetch in turn. Wait for the fetch to land: read between the
+    # two hops, the list is empty whatever the reload is about to offer.
+    drained =
+      eventually(
+        fn ->
+          state = :sys.get_state(view.pid)
+          if state.socket.assigns.loading_slots, do: false, else: state
+        end,
+        timeout: 5_000
+      )
 
     rendered = render(view)
     assert rendered =~ "select a different time"
@@ -162,10 +169,10 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitCompositionTest do
     assert drained.socket.assigns.selected_time == nil
     refute has_element?(view, "form[phx-submit='submit']")
 
-    # The day's slots are reloaded on the bounce-back (the queued
-    # {:load_slots, date} was drained by :sys.get_state above); with the whole
-    # day blocked the just-taken time is gone, so the booker sees a fresh,
-    # empty slot list rather than the stale slot they lost the race on.
+    # The day's slots are reloaded on the bounce-back. The clash told us the
+    # cached events were stale, so the reload reads the calendar again: with
+    # the whole day blocked the just-taken time is gone, rather than offered
+    # back from the cache the booker lost the race on.
     assert drained.socket.assigns.available_slots == []
   end
 

@@ -15,7 +15,9 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
   describe "embed settings component" do
     setup do
       user = insert(:user, onboarding_completed_at: DateTime.utc_now())
-      profile = insert(:profile, user: user, username: "testuser", allowed_embed_domains: [])
+
+      profile =
+        insert(:profile, user: user, username: "embed-settings-user", allowed_embed_domains: [])
 
       conn = log_in_user(build_conn(), user)
 
@@ -293,15 +295,17 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
       assert updated_profile.allowed_embed_domains == ["none"]
     end
 
-    test "copies embed code to clipboard", %{conn: conn} do
+    test "each copy button carries the snippet shown on its card", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/dashboard/embed")
+      doc = view |> render() |> Floki.parse_document!()
 
-      # Click copy button for inline embed (default state — no customisations)
-      view
-      |> element("button[phx-click='copy_code'][phx-value-type='inline']")
-      |> render_click()
+      for type <- ~w(inline popup link floating) do
+        [button] = Floki.find(doc, "#embed-copy-#{type}[phx-hook='CopyOnClick']")
+        [shown] = Floki.find(doc, ~s([data-testid="embed-snippet-#{type}"] code))
 
-      assert render(view) =~ "Code copied to clipboard"
+        assert Floki.attribute(button, "data-copy-text") == [Floki.text(shown)]
+        assert Floki.text(shown) != ""
+      end
     end
 
     test "copies embed code with customisations applied", %{conn: conn} do
@@ -317,11 +321,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
       })
       |> render_change(%{"customise" => %{"layout" => "column"}})
 
-      view
-      |> element("button[phx-click='copy_code'][phx-value-type='inline']")
-      |> render_click()
-
-      assert_push_event(view, "copy-to-clipboard", %{text: text})
+      doc = view |> render() |> Floki.parse_document!()
+      [text] = Floki.attribute(doc, "#embed-copy-inline", "data-copy-text")
       assert text =~ ~s(data-layout="column")
       assert text =~ ~s(data-initial-height="500")
       assert text =~ ~s(data-max-width="900")
@@ -567,7 +568,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
   describe "embed preview" do
     setup do
       user = insert(:user, onboarding_completed_at: DateTime.utc_now())
-      profile = insert(:profile, user: user, username: "testuser")
+      profile = insert(:profile, user: user, username: "embed-settings-user")
       # Make sure profile is ready for scheduling
       insert(:meeting_type, user: user)
 

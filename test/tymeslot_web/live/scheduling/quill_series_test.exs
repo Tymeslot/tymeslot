@@ -12,7 +12,7 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
   flow. Mocked are the boundaries only: the calendar provider and Stripe.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
@@ -28,7 +28,6 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.TestMocks
@@ -67,18 +66,12 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50
     )
-
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, recaptcha) end)
 
     TestMocks.setup_all_mocks()
 
@@ -360,8 +353,8 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
     assert has_element?(view, "form[data-fact='attendee']")
 
     clash(user, at_nine(day, 2))
-    AvailabilityCache.clear_all()
 
+    AvailabilityCache.invalidate_for_user(user.id)
     BookingDriver.submit(view, %{name: "Late", email: "late@example.com"})
     render_async(view)
 
@@ -416,7 +409,7 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
 
   @tag :capture_log
   test "a host without access shows the single-session flow", %{conn: conn, day: day} do
-    setup_config(:tymeslot, feature_access_checker: DenyChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: DenyChecker)
     %{user: user, profile: profile} = organiser("series-denied", @weekly)
 
     {:ok, view, _html} = live(conn, "/#{profile.username}?timezone=Etc/UTC")
@@ -480,7 +473,7 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
       {_iso, _time} = BookingDriver.pick_first_slot(view, on: Date.to_iso8601(day))
 
       Agent.update(calendar, fn _state -> :down end)
-      AvailabilityCache.clear_all()
+      AvailabilityCache.invalidate_for_user(profile.user_id)
       BookingDriver.continue(view)
       render_async(view)
 

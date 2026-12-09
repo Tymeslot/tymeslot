@@ -14,6 +14,7 @@ defmodule Tymeslot.Auth.HashUserSessionTokensBackfillTest do
 
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Auth.UserSessionQueries
   alias Tymeslot.Repo

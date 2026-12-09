@@ -45,7 +45,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormCompositionTest do
       layer (`Tymeslot.MeetingTypes.InputValidation`).
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :meeting_types

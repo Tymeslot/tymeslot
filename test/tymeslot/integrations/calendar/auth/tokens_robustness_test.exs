@@ -13,8 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.Auth.TokensRobustnessTest do
   for the release rather than waiting a fixed time.
   """
 
-  # async: false to control ETS table state
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   alias Tymeslot.Integrations.Shared.Lock
@@ -27,7 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.Auth.TokensRobustnessTest do
         start_supervised!({Lock, []})
       end
 
-      assert :ok = Lock.with_lock(:google, 999, fn -> :ok end)
+      assert :ok = Lock.with_lock(:google, unique_id(), fn -> :ok end)
     end
 
     test "releases lock automatically if process crashes" do
@@ -37,10 +36,11 @@ defmodule Tymeslot.Integrations.Calendar.Auth.TokensRobustnessTest do
       end
 
       parent = self()
+      id = unique_id()
 
       {pid, ref} =
         spawn_monitor(fn ->
-          Lock.with_lock(:google, 123, fn ->
+          Lock.with_lock(:google, id, fn ->
             send(parent, :locked)
             # Intentional sleep: Hold lock indefinitely to test cleanup
             # when the process is killed - verifies that monitor-based
@@ -57,7 +57,7 @@ defmodule Tymeslot.Integrations.Calendar.Auth.TokensRobustnessTest do
 
       # Verify it's locked
       assert {:error, :refresh_in_progress} =
-               Lock.with_lock(:google, 123, fn -> :ok end)
+               Lock.with_lock(:google, id, fn -> :ok end)
 
       # Kill the process
       Process.exit(pid, :kill)
@@ -67,7 +67,11 @@ defmodule Tymeslot.Integrations.Calendar.Auth.TokensRobustnessTest do
       end
 
       # A refused acquire changes nothing, so polling it is safe.
-      Eventually.eventually(fn -> assert :ok = Lock.with_lock(:google, 123, fn -> :ok end) end)
+      Eventually.eventually(fn -> assert :ok = Lock.with_lock(:google, id, fn -> :ok end) end)
     end
   end
+
+  # The lock table is shared by the whole node, so each test takes a key no
+  # other test's integration can hold.
+  defp unique_id, do: -System.unique_integer([:positive])
 end

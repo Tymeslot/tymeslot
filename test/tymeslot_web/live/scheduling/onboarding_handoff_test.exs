@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Live.Scheduling.OnboardingHandoffTest do
   without it, and a forged token never counts.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :onboarding
   @moduletag :scheduling

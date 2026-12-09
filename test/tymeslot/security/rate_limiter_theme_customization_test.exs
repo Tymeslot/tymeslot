@@ -1,5 +1,5 @@
 defmodule Tymeslot.Security.RateLimiterThemeCustomizationTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :security
 
   import Tymeslot.RateLimiterTestHelpers
@@ -8,7 +8,6 @@ defmodule Tymeslot.Security.RateLimiterThemeCustomizationTest do
 
   setup do
     # Clear all rate limit data before each test
-    RateLimiter.clear_all()
     :ok
   end
 

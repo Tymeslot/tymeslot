@@ -1,8 +1,9 @@
 defmodule Tymeslot.Integrations.Video.Zoom.ZoomOAuthHelperTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias ExUnit.CaptureLog
   alias Tymeslot.Integrations.Shared.OAuth.State
@@ -11,23 +12,11 @@ defmodule Tymeslot.Integrations.Video.Zoom.ZoomOAuthHelperTest do
   setup :verify_on_exit!
 
   setup do
-    original = Application.get_env(:tymeslot, :zoom_oauth)
-
-    Application.put_env(:tymeslot, :zoom_oauth,
+    with_scoped_config(:tymeslot, :zoom_oauth,
       client_id: "zoom-client-id",
       client_secret: "zoom-client-secret",
       state_secret: "zoom-state-secret"
     )
-
-    on_exit(fn ->
-      if is_nil(original) do
-        Application.delete_env(:tymeslot, :zoom_oauth)
-      else
-        Application.put_env(:tymeslot, :zoom_oauth, original)
-      end
-    end)
-
-    :ok
   end
 
   describe "authorization_url/2" do

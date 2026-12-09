@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsComponent do
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.EmailSending
   alias TymeslotWeb.Components.Dashboard.Profile.DeleteAvatarModal
 
@@ -30,7 +31,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsComponent do
      assign(socket,
        saving: false,
        shared_data: %{},
-       section_components: Application.get_env(:tymeslot, :profile_section_components, [])
+       section_components: AppEnv.get_env(:tymeslot, :profile_section_components, [])
      )}
   end
 

@@ -6,6 +6,7 @@ defmodule Tymeslot.Infrastructure.ObanCronTest do
 
   @moduletag :infrastructure
   @moduletag :unit
+  @moduletag sync: :logger
 
   import ExUnit.CaptureLog
 

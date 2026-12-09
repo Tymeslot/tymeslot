@@ -16,7 +16,9 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsLanguageTest do
 
   setup do
     user = insert(:user, onboarding_completed_at: DateTime.utc_now())
-    profile = insert(:profile, user: user, username: "testuser", allowed_embed_domains: [])
+
+    profile =
+      insert(:profile, user: user, username: "embed-language-user", allowed_embed_domains: [])
 
     conn = build_conn() |> init_test_session(%{}) |> log_in_user(user)
     {:ok, conn: conn, profile: profile}

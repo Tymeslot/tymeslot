@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Video.OAuth do
   rather than being forced into a shared shape.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.Integrations.Shared.OAuthConfig
@@ -104,14 +105,14 @@ defmodule Tymeslot.Integrations.Video.OAuth do
   end
 
   defp google_helper do
-    Application.get_env(:tymeslot, :google_calendar_oauth_helper, GoogleOAuthHelper)
+    AppEnv.get_env(:tymeslot, :google_calendar_oauth_helper, GoogleOAuthHelper)
   end
 
   defp teams_helper do
-    Application.get_env(:tymeslot, :teams_oauth_helper, TeamsOAuthHelper)
+    AppEnv.get_env(:tymeslot, :teams_oauth_helper, TeamsOAuthHelper)
   end
 
   defp zoom_helper do
-    Application.get_env(:tymeslot, :zoom_oauth_helper, ZoomOAuthHelper)
+    AppEnv.get_env(:tymeslot, :zoom_oauth_helper, ZoomOAuthHelper)
   end
 end

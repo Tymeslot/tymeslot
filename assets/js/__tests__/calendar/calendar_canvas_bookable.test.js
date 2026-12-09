@@ -12,6 +12,9 @@ const press = (target, key, extra = {}) => target.dispatchEvent(new KeyboardEven
 afterEach(() => {
   unmountAll();
   vi.useRealTimers();
+  // The copy tests give the page a clipboard and a copy command of their own.
+  delete navigator.clipboard;
+  delete document.execCommand;
 });
 
 test("B asks the server to switch the bookable layer", () => {

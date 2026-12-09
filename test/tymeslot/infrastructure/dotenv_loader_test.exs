@@ -1,6 +1,7 @@
 defmodule Tymeslot.Infrastructure.DotenvLoaderTest do
   use ExUnit.Case, async: false
   @moduletag :infrastructure
+  @moduletag sync: [:system_env, :file_system]
 
   import ExUnit.CaptureLog, only: [capture_log: 1]
 

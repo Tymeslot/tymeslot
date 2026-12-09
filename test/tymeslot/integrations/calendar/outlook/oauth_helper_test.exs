@@ -1,25 +1,25 @@
 defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper
   alias Tymeslot.Workers.RefreshOutlookCalendarWorker
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Mox
 
   setup :verify_on_exit!
 
   setup do
-    Application.put_env(:tymeslot, :outlook_oauth,
+    with_scoped_config(:tymeslot, :outlook_oauth,
       client_id: "outlook-id",
       client_secret: "outlook-secret",
       state_secret: "outlook-state"
     )
-
-    :ok
   end
 
   describe "authorization_url/2 and /3" do
@@ -67,6 +67,39 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
         CalendarIntegrationSchema.decrypt_credentials(integration)
 
       assert integration.access_token == "at-123"
+    end
+
+    # The sync failed on the tokens the reconnect replaced, so its backoff has
+    # nothing left to wait for.
+    test "brings a sync waiting to retry forward" do
+      user = insert(:user)
+      insert(:profile, user: user)
+
+      existing =
+        insert(:calendar_integration,
+          user: user,
+          provider: "outlook",
+          provider_account_id: "outlook-retrying",
+          calendar_list: [%{"id" => "cal1", "name" => "Primary", "selected" => true}]
+        )
+
+      retrying =
+        %{"calendar_integration_id" => existing.id}
+        |> RefreshOutlookCalendarWorker.new()
+        |> Changeset.change(
+          state: "retryable",
+          attempt: 1,
+          scheduled_at: DateTime.add(DateTime.utc_now(), 240, :second)
+        )
+        |> Repo.insert!()
+
+      state = %{user_id: user.id, integration_id: existing.id}
+      expect_token_response("new-at", "new-rt", id_token("outlook-retrying"))
+
+      assert {:ok, _reconnected} = OAuthHelper.handle_callback("code", "http://uri", state)
+
+      %{scheduled_at: scheduled_at} = Repo.reload!(retrying)
+      assert DateTime.before?(scheduled_at, DateTime.add(DateTime.utc_now(), 5, :second))
     end
 
     test "handles 3-tuple error from discovery without crashing" do

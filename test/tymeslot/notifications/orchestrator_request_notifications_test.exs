@@ -15,6 +15,7 @@ defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
 
   @moduletag :notifications
   @moduletag :bookings
+  @moduletag sync: [:meck, :app_env]
 
   alias Ecto.Changeset
   alias Tymeslot.Meetings.Workers.ApprovalExpiryWorker

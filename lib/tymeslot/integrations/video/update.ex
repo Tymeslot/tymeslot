@@ -17,6 +17,14 @@ defmodule Tymeslot.Integrations.Video.Update do
   reconnected by entering its new address together with the app password. A
   new subfolder on the same server keeps the stored one.
 
+  A Whereby API key is proven the same way whenever one is entered, so
+  entering the stored key again is a reconnect too, once Whereby accepts it.
+
+  A MiroTalk API key or address is proven when it changes. The edit form asks
+  for the key every time, so one left as it was is not tried again, and a
+  rename works while the server is down; on an integration that needs
+  reconnecting it is, since entering the key again is then the reconnect.
+
   MiroTalk, Jitsi and the custom video link are keyed on their address
   (`Tymeslot.Integrations.Video.AccountKey`), so a new address moves the key
   with it and is refused when another of the owner's integrations, active or
@@ -186,6 +194,20 @@ defmodule Tymeslot.Integrations.Video.Update do
     end
   end
 
+  defp save_update(%VideoIntegrationSchema{provider: "whereby"} = integration, attrs) do
+    if blank?(attrs[:api_key]) do
+      VideoIntegrationQueries.update(integration, attrs)
+    else
+      Reconnect.save(integration, attrs)
+    end
+  end
+
+  defp save_update(%VideoIntegrationSchema{provider: "mirotalk"} = integration, attrs) do
+    if mirotalk_proof_needed?(integration, attrs),
+      do: Reconnect.save(integration, attrs),
+      else: VideoIntegrationQueries.update(integration, attrs)
+  end
+
   defp save_update(integration, attrs) do
     if credentials_changed?(integration, attrs) do
       update_with_credentials(integration, attrs)
@@ -253,18 +275,55 @@ defmodule Tymeslot.Integrations.Video.Update do
 
   # A new MiroTalk address is checked as a create checks it. The one stored
   # is not, so a rename resubmitting it is never refused over a rule added
-  # after it was saved.
+  # after it was saved. The probe then runs with the configuration the row
+  # will hold, and carries no integration id.
   defp validate_update(%VideoIntegrationSchema{provider: "mirotalk"} = integration, attrs) do
-    case Map.fetch(attrs, :base_url) do
-      {:ok, base_url} when base_url != integration.base_url ->
-        MiroTalkProvider.validate_config_for_save(%{base_url: base_url})
+    with :ok <- validate_mirotalk_address(integration, attrs),
+         true <- mirotalk_proof_needed?(integration, attrs),
+         config = mirotalk_config_after_update(integration, attrs),
+         {:ok, _message} <- Connection.probe(:mirotalk, config, {:user, integration.user_id}) do
+      :ok
+    else
+      false -> :ok
+      {:error, _reason} = error -> error
+    end
+  end
 
-      _unchanged ->
-        :ok
+  # As for Nextcloud Talk, the probe carries no integration id, so a refused
+  # new key does not flag the row.
+  defp validate_update(%VideoIntegrationSchema{provider: "whereby"} = integration, attrs) do
+    if blank?(attrs[:api_key]) do
+      :ok
+    else
+      config = %{api_key: String.trim(attrs.api_key)}
+
+      with {:ok, _message} <- Connection.probe(:whereby, config, {:user, integration.user_id}),
+           do: :ok
     end
   end
 
   defp validate_update(_integration, _attrs), do: :ok
+
+  defp validate_mirotalk_address(integration, attrs) do
+    if mirotalk_address_changed?(integration, attrs),
+      do: MiroTalkProvider.validate_config_for_save(%{base_url: attrs.base_url}),
+      else: :ok
+  end
+
+  defp mirotalk_proof_needed?(integration, attrs) do
+    mirotalk_address_changed?(integration, attrs) or credentials_changed?(integration, attrs) or
+      (integration.needs_reauth and not blank?(attrs[:api_key]))
+  end
+
+  defp mirotalk_address_changed?(integration, attrs),
+    do: Map.get(attrs, :base_url, integration.base_url) != integration.base_url
+
+  defp mirotalk_config_after_update(integration, attrs) do
+    api_key =
+      if blank?(attrs[:api_key]), do: integration.api_key, else: String.trim(attrs.api_key)
+
+    %{api_key: api_key, base_url: Map.get(attrs, :base_url, integration.base_url)}
+  end
 
   defp talk_connection_changed?(attrs),
     do: Enum.any?(@server_config_fields, &Map.has_key?(attrs, &1))

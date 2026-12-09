@@ -5,7 +5,7 @@ defmodule TymeslotWeb.AuthLive.SignedInVisitorTest do
   on, the emailed-link screens stay usable, and a second sign-in on the same
   browser replaces the first session rather than adding to it.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :auth
   @moduletag :live

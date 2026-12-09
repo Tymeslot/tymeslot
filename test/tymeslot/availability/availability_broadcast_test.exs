@@ -8,7 +8,7 @@ defmodule Tymeslot.Availability.AvailabilityBroadcastTest do
   cancellation, and opening a slot for booking.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :availability

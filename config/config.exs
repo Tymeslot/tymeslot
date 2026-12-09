@@ -20,6 +20,10 @@ config :tymeslot,
   # as `%{var:, value:, accepted:}` maps. Filled by config/runtime.exs and
   # logged as warnings at boot.
   env_unrecognised_settings: [],
+  # Deprecated environment variables that are in effect, as
+  # `%{var:, replacement:}` maps. Filled by config/runtime.exs and logged as
+  # warnings at boot.
+  env_deprecated_vars: [],
   # Controls whether the self-host admin UI is mounted. SaaS overrides this
   # to false so the /admin scope 404s in the cloud deployment.
   enable_admin_ui: true,
@@ -30,6 +34,9 @@ config :tymeslot,
   # matching any one, matched as a prefix; `false` keeps the request out of the
   # log entirely (routes carrying a capability token in the path).
   extra_request_log_suppressed_paths: [],
+  # Usernames nobody may choose beyond the built-in ones, for routes an overlay
+  # adds: a username is the first segment of its host's booking links.
+  extra_reserved_usernames: [],
   # Whether meeting payments (booker pays at booking time) is enabled.
   # Self-hosters opt in by setting :meeting_payments_enabled to true.
   # A downstream overlay may override this in its own config.
@@ -51,16 +58,6 @@ config :tymeslot,
 
   # Navigation: Where the logo/home link points to
   site_home_path: "/dashboard",
-  contact_url: nil,
-  about_url: nil,
-  features_url: nil,
-  pricing_url: nil,
-  # Optional "Enterprise" marketing page, surfaced as a footer link when set.
-  # nil by default so Core standalone omits it entirely; a deployment that ships
-  # an enterprise page overrides it with that route.
-  enterprise_url: nil,
-  privacy_policy_url: nil,
-  terms_and_conditions_url: nil,
   # Base URL for documentation articles. Self-hosted instances link to the public SaaS docs.
   docs_article_base_url: "https://tymeslot.app/docs",
 
@@ -188,7 +185,10 @@ config :tymeslot,
     {"0 7 * * *", Tymeslot.Workers.AdminAlertDigestWorker},
     # Run daily at 04:20 UTC to queue any account deletion that is overdue
     # because its own job was lost or gave up
-    {"20 4 * * *", Tymeslot.Workers.AccountDeletionSweepWorker}
+    {"20 4 * * *", Tymeslot.Workers.AccountDeletionSweepWorker},
+    # Hourly: delete expired spent ALTCHA challenges (a missed run only
+    # lets a small table grow)
+    {"17 * * * *", Tymeslot.Workers.AltchaSpentChallengePurgeWorker}
   ],
 
   # Additional Oban crontab entries - none by default. An external layer adds
@@ -346,7 +346,7 @@ config :tymeslot, TymeslotWeb.Gettext, default_locale: "en"
 #   1. A catalogue for every domain in priv/gettext/, plus a
 #      GLOSSARY.<code>.md settling register and terminology.
 #   2. The per-locale formatting code: month and weekday names, date order and
-#      number separators in `TymeslotWeb.Helpers.LocaleFormat`, the clock in
+#      number separators in `Tymeslot.Utils.LocaleFormat`, the clock in
 #      `Tymeslot.Utils.DateTimeUtils.TimeFormat`, the checkout language in
 #      `Tymeslot.MeetingPayments.CheckoutSessions.stripe_locale/1`, and the flag
 #      in `TymeslotWeb.Components.FlagHelpers`.
@@ -364,9 +364,16 @@ config :tymeslot, TymeslotWeb.Gettext, default_locale: "en"
 # application keeps per locale. It is listed under `booking_only:`, never under
 # `supported:` as well, and cannot be the `default:`.
 #
-# The code is a bare language subtag ("pt", never "pt_BR"): `LocalePlug` reduces
-# every request locale to its primary subtag, so a regional code would be listed
-# in the switcher and never selected. Name the variant in `name` instead, and see
+# The code is a bare language subtag ("pt", never "pt_BR"), except for a
+# regional variant written as a language of its own, listed as
+# `<language>_<REGION>` ("pt_PT"), the form Gettext's directories take. It is
+# an independent locale with a complete catalogue: nothing falls back from
+# "pt_PT" to "pt", or the other way. `LocalePlug` keeps a request tag's region
+# only when that exact pair is registered here (`pt-PT` selects "pt_PT"); any
+# other region is dropped (`de-AT` selects "de", `pt-BR` selects "pt"). Where a
+# code leaves Elixir (HTML `lang`, JavaScript, embed snippets, ICS) it is
+# written as a BCP 47 tag through `Tymeslot.Locales.bcp47/1`, and `embed.js`
+# keys its strings by that tag (`'pt-pt'`). Name the variant in `name`, and see
 # priv/gettext/TRANSLATING.md for the translator-facing side.
 config :tymeslot, :locales,
   supported: [
@@ -379,6 +386,7 @@ config :tymeslot, :locales,
     %{code: "it", name: "Italiano", country_code: :ita},
     %{code: "pl", name: "Polski", country_code: :pol},
     %{code: "pt", name: "Português (Brasil)", country_code: :bra},
+    %{code: "pt_PT", name: "Português (Portugal)", country_code: :prt},
     %{code: "uk", name: "Українська", country_code: :ukr}
   ],
   # Booking-only locales; see the comment above this block.
@@ -437,6 +445,16 @@ config :esbuild,
   iframe_embed: [
     args:
       ~w(js/iframe_embed.js --bundle --target=es2017 --outfile=../priv/static/assets/iframe_embed.js),
+    cd: Path.expand("../assets", __DIR__),
+    env: %{"NODE_PATH" => esbuild_node_path}
+  ],
+  # The vendored ALTCHA widget, its stylesheet and its proof-of-work worker,
+  # loaded on demand by the Altcha hook (never part of a page bundle). The
+  # worker is a file of its own on this origin, which `script-src 'self'`
+  # already allows.
+  altcha: [
+    args:
+      ~w(altcha=js/altcha.js altcha=vendor/altcha/altcha.css altcha-pbkdf2-worker=vendor/altcha/pbkdf2-worker.js --bundle --target=es2017 --outdir=../priv/static/assets),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => esbuild_node_path}
   ]
@@ -582,12 +600,13 @@ config :tymeslot, :video_providers, %{
   kmeet: [enabled: true],
   jitsi: [enabled: true],
   nextcloud_talk: [enabled: true],
+  whereby: [enabled: true],
   custom: [enabled: true]
 }
 
 # Days after a meeting ends before Tymeslot deletes its video room, for
-# providers whose rooms otherwise stay on the organiser's server (Nextcloud
-# Talk). Overridden by VIDEO_ROOM_RETENTION_DAYS in config/runtime.exs.
+# providers that otherwise keep the room (Nextcloud Talk, Whereby). Overridden
+# by VIDEO_ROOM_RETENTION_DAYS in config/runtime.exs.
 config :tymeslot, :video_room_retention_days, 7
 
 # Whether this deployment's Zoom Marketplace app is configured for

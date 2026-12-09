@@ -15,6 +15,7 @@ defmodule TymeslotWeb.E2E.ReorderTest do
   @moduletag :e2e
   @moduletag :meeting_types
   @moduletag :custom_fields
+  @moduletag sync: :browser
 
   import Tymeslot.TestHelpers.Eventually
 

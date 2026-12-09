@@ -4,13 +4,13 @@ defmodule Tymeslot.Availability.BookableWindows do
   type, and the first of them ahead.
 
   A window is the union of the meetings the booking page offers: every start
-  `Tymeslot.Availability.Offer.starts_in_range/5` lists, held for the meeting
+  `Tymeslot.Availability.Offer.starts_in_range/4` lists, held for the meeting
   type's duration, merged where they touch or overlap. The booking page labels
   the same starts, so a time inside a window is a time a guest can book, and
   nothing a guest can book lies outside one. A free stretch too short for the
   meeting, or off the slot grid, is in no window. The starts are read with
-  the cached booking-window events (`events: :cached`), the read the booking
-  page's day and month views share, so a window is never fresher or staler
+  the cached booking-window events (`Offer.HostCalendar`), the read every
+  view of the booking page shares, so a window is never fresher or staler
   than the page.
 
   Dates are the organiser's (their profile's timezone); windows come back in
@@ -25,7 +25,7 @@ defmodule Tymeslot.Availability.BookableWindows do
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.DateTimeUtils
 
-  # The longest range `Offer.starts_in_range/5` answers, which is also the
+  # The longest range `Offer.starts_in_range/4` answers, which is also the
   # step `next/3` searches in.
   @step_days 42
   @utc "Etc/UTC"
@@ -47,7 +47,7 @@ defmodule Tymeslot.Availability.BookableWindows do
   def windows(user_id, meeting_type_id, %Date{} = from, %Date{} = to) do
     with {:ok, request} <- request(user_id, meeting_type_id),
          {:ok, starts} <-
-           Offer.starts_in_range(request, from, to, duration(request), events: :cached) do
+           Offer.starts_in_range(request, from, to, duration(request)) do
       {:ok, merge(starts, duration(request))}
     end
   end
@@ -81,7 +81,7 @@ defmodule Tymeslot.Availability.BookableWindows do
       chunk_end = Enum.min([Date.add(first, @step_days - 1), last], Date)
 
       with {:ok, starts} <-
-             Offer.starts_in_range(request, first, chunk_end, duration(request), events: :cached) do
+             Offer.starts_in_range(request, first, chunk_end, duration(request)) do
         case first_from(starts, after_at) do
           nil -> search(request, Date.add(chunk_end, 1), last, after_at)
           start -> {:ok, DateTime.shift_zone!(start, @utc)}

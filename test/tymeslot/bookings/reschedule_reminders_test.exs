@@ -7,12 +7,12 @@ defmodule Tymeslot.Bookings.RescheduleRemindersTest do
   itself as overtaken, leaving the booking with none.
   """
 
-  # async: false: the email scheduler is swapped through application config.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.MeetingTestHelpers
 
   @moduletag :bookings
@@ -66,11 +66,6 @@ defmodule Tymeslot.Bookings.RescheduleRemindersTest do
       do: {:error, :insert_failed}
   end
 
-  defp restore_email_worker(nil), do: Application.delete_env(:tymeslot, :email_worker_module)
-
-  defp restore_email_worker(worker),
-    do: Application.put_env(:tymeslot, :email_worker_module, worker)
-
   defp gated_booking(requires_approval) do
     %{user: user} = create_always_bookable_profile()
 
@@ -105,14 +100,13 @@ defmodule Tymeslot.Bookings.RescheduleRemindersTest do
       %{meeting: meeting, params: params} = gated_booking(true)
       :ok = EmailScheduler.schedule_reminder_emails(meeting.id, 30, "minutes")
 
-      original_worker = Application.get_env(:tymeslot, :email_worker_module)
-      Application.put_env(:tymeslot, :email_worker_module, UnclearableReminders)
+      with_scoped_config(:tymeslot, :email_worker_module, UnclearableReminders)
 
       try do
         assert {:error, :failed_to_update_meeting} =
                  Reschedule.execute(meeting.uid, params, meeting.organizer_user_id)
       after
-        restore_email_worker(original_worker)
+        without_scoped_config(:tymeslot, :email_worker_module)
       end
 
       assert %{status: :confirmed} = reload(meeting)
@@ -134,14 +128,13 @@ defmodule Tymeslot.Bookings.RescheduleRemindersTest do
       :ok = EmailScheduler.schedule_reminder_emails(meeting.id, 30, "minutes")
       [old] = all_enqueued(worker: EmailWorker, args: %{"action" => "send_reminder_emails"})
 
-      original_worker = Application.get_env(:tymeslot, :email_worker_module)
-      Application.put_env(:tymeslot, :email_worker_module, UnpinnableReminders)
+      with_scoped_config(:tymeslot, :email_worker_module, UnpinnableReminders)
 
       try do
         assert {:error, :failed_to_update_meeting} =
                  Reschedule.execute(meeting.uid, params, meeting.organizer_user_id)
       after
-        restore_email_worker(original_worker)
+        without_scoped_config(:tymeslot, :email_worker_module)
       end
 
       assert DateTime.compare(reload(meeting).start_time, meeting.start_time) == :eq
@@ -166,14 +159,13 @@ defmodule Tymeslot.Bookings.RescheduleRemindersTest do
       :ok = EmailScheduler.schedule_reminder_emails(meeting.id, 30, "minutes")
       [old] = all_enqueued(worker: EmailWorker, args: %{"action" => "send_reminder_emails"})
 
-      original_worker = Application.get_env(:tymeslot, :email_worker_module)
-      Application.put_env(:tymeslot, :email_worker_module, RefusingReminders)
+      with_scoped_config(:tymeslot, :email_worker_module, RefusingReminders)
 
       try do
         assert {:error, :failed_to_update_meeting} =
                  Reschedule.execute(meeting.uid, params, meeting.organizer_user_id)
       after
-        restore_email_worker(original_worker)
+        without_scoped_config(:tymeslot, :email_worker_module)
       end
 
       assert DateTime.compare(reload(meeting).start_time, meeting.start_time) == :eq

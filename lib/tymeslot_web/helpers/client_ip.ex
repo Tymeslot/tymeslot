@@ -44,6 +44,7 @@ defmodule TymeslotWeb.Helpers.ClientIP do
 
   alias Phoenix.LiveView
   alias Plug.Conn
+  alias Tymeslot.AppEnv
   alias Tymeslot.Security.PrivateIPv6
   alias Tymeslot.Security.TrustedProxies
 
@@ -307,7 +308,7 @@ defmodule TymeslotWeb.Helpers.ClientIP do
   # To keep production semantics intact, we only synthesize a deterministic per-process
   # IP in the test environment.
   defp fallback_unknown_conn_ip do
-    case Application.get_env(:tymeslot, :environment) do
+    case AppEnv.get_env(:tymeslot, :environment) do
       :test ->
         # Each ExUnit test runs in its own process, so this avoids cross-test collisions
         # while staying stable within a single test.
@@ -532,7 +533,7 @@ defmodule TymeslotWeb.Helpers.ClientIP do
   # `remote_ip_proxies/0` for the conn path, so the two cannot be configured
   # apart.
   defp configured_trusted_proxies do
-    Application.get_env(:tymeslot, :trusted_proxies, [])
+    AppEnv.get_env(:tymeslot, :trusted_proxies, [])
   end
 
   # Whether forwarded addresses in loopback/RFC-1918/4193 ranges name visitors.
@@ -544,7 +545,7 @@ defmodule TymeslotWeb.Helpers.ClientIP do
   # key. The socket path reads it here and the conn path through
   # `remote_ip_clients/0`, so the two cannot be configured apart.
   defp trust_private_clients? do
-    Application.get_env(:tymeslot, :trust_private_client_ips, false)
+    AppEnv.get_env(:tymeslot, :trust_private_client_ips, false)
   end
 
   # Some proxies write the source port into the header: `[2001:db8::1]:8080`

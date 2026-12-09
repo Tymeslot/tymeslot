@@ -70,10 +70,6 @@ defmodule Tymeslot.BookingSeries.Create do
   alias Tymeslot.Repo
   alias Tymeslot.Timezones
 
-  @type series_request ::
-          %{mode: :recurring, first_start: DateTime.t(), count: pos_integer()}
-          | %{mode: :flexible, starts: [DateTime.t()]}
-
   @type result ::
           {:ok,
            %{
@@ -102,7 +98,7 @@ defmodule Tymeslot.BookingSeries.Create do
   }
 
   @doc """
-  Books the series `meeting_params.series` asks for (`t:series_request/0`),
+  Books the series `meeting_params.series` asks for (`t:Plan.request/0`),
   with the rest of `meeting_params` and `form_data` as a single booking
   takes them.
 
@@ -163,7 +159,7 @@ defmodule Tymeslot.BookingSeries.Create do
         config: Schedules.booking_config(booking_data.organizer_user_id, type)
       ]
 
-      plan_for(type.series_mode, request, type, opts)
+      Plan.for_request(type, request, opts)
     end
   end
 
@@ -172,24 +168,6 @@ defmodule Tymeslot.BookingSeries.Create do
   defp booker_tz(timezone) do
     if Timezones.valid?(timezone), do: {:ok, timezone}, else: {:error, :invalid_datetime}
   end
-
-  defp plan_for(
-         :recurring,
-         %{mode: :recurring, first_start: %DateTime{} = first, count: count},
-         type,
-         opts
-       ),
-       do: Plan.recurring(type, first, count, opts)
-
-  defp plan_for(:flexible, %{mode: :flexible, starts: starts}, type, opts)
-       when is_list(starts) do
-    if Enum.all?(starts, &match?(%DateTime{}, &1)),
-      do: Plan.flexible(type, starts, opts),
-      else: {:error, :invalid_datetime}
-  end
-
-  # A request in the other mode than the type's, or a malformed one.
-  defp plan_for(_mode, _request, _type, _opts), do: {:error, :series_not_offered}
 
   # Every session is judged; the host's calendars are read strictly. A
   # series brings no guests (`refuse_guests/1`), so each seat is the

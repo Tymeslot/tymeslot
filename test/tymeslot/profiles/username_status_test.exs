@@ -15,13 +15,13 @@ defmodule Tymeslot.Profiles.UsernameStatusTest do
 
   describe "username_status/2" do
     setup do
-      %{profile: insert(:profile, username: "sarah")}
+      %{profile: insert(:profile, username: "status-sarah")}
     end
 
     test "is :unchanged for the profile's own username, surrounding spaces included",
          %{profile: profile} do
-      assert Profiles.username_status(profile, "sarah") == :unchanged
-      assert Profiles.username_status(profile, "  sarah ") == :unchanged
+      assert Profiles.username_status(profile, "status-sarah") == :unchanged
+      assert Profiles.username_status(profile, "  status-sarah ") == :unchanged
     end
 
     test "is :unchanged for a legacy username that has since become reserved" do
@@ -32,8 +32,8 @@ defmodule Tymeslot.Profiles.UsernameStatusTest do
     end
 
     test "is :ok for a free, well-formed username", %{profile: profile} do
-      assert Profiles.username_status(profile, "sarah-r") == :ok
-      assert Profiles.username_status(nil, "  sarah-r ") == :ok
+      assert Profiles.username_status(profile, "status-sarah-r") == :ok
+      assert Profiles.username_status(nil, "  status-sarah-r ") == :ok
     end
 
     test "is :invalid with the reason for a malformed username", %{profile: profile} do
@@ -71,7 +71,7 @@ defmodule Tymeslot.Profiles.UsernameStatusTest do
   describe "username_error/1" do
     test "is :taken when the database refused a duplicate username" do
       insert(:profile, username: "taken-name")
-      profile = insert(:profile, username: "sarah")
+      profile = insert(:profile, username: "status-sarah")
 
       assert {:error, changeset} = ProfileQueries.update_username(profile, "taken-name")
       assert Profiles.username_error(changeset) == :taken

@@ -6,9 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPITransactionIdTest do
   `Tymeslot.Bookings.OutlookCreateTimeoutTest`.
   """
 
-  # async: false, as `CalendarAPITest`: the OAuth helpers read the
-  # application-wide :outlook_oauth config.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
   @moduletag :calendar
 

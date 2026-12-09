@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
 
   # Answers run in a task off the LiveView, and the Stripe mock is reached
   # from the LiveView's process, as in `CalendarSurfaceBookingsTest`.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
@@ -36,8 +36,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.Workers.CalendarEventDeleteWorker
   alias Tymeslot.Workers.EmailWorker
-
-  @async_timeout 1_000
 
   setup %{conn: conn}, do: owner(conn)
 
@@ -143,7 +141,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
       lv |> element("#calendar-preview-decline") |> render_click()
 
       lv |> form("#decline-request-form", %{"reason" => "Away"}) |> render_submit()
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert reload(meeting).status == :cancelled
 
@@ -201,7 +199,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
       {:ok, _approved} = Approval.approve(meeting)
 
       lv |> form("#decline-request-form", %{"reason" => "Away"}) |> render_submit()
-      render_async(lv, @async_timeout)
+      render_async(lv)
 
       assert render(lv) =~ "That request had already been answered."
       assert reload(meeting).status == :confirmed
@@ -210,6 +208,52 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingDialogsTest do
         worker: EmailWorker,
         args: %{"action" => "send_booking_request_outcome", "meeting_id" => meeting.id}
       )
+    end
+  end
+
+  describe "Reschedule on a meeting nobody can be asked to move" do
+    test "a meeting the host manages opens their own move, and moves", %{conn: conn, user: user} do
+      meeting = booking(user, ~U[2026-10-15 13:00:00Z], managed_by_host: true)
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+
+      open(lv, meeting)
+      lv |> element("#calendar-preview-reschedule") |> render_click()
+      refute has_element?(lv, "#calendar-preview")
+      refute has_element?(lv, "#calendar-reschedule-booking")
+
+      lv |> element("#calendar-host-move button", "Cancel") |> render_click()
+      refute has_element?(lv, "[data-testid='host-move-form']")
+      assert_push_event(lv, "calendar:preview-closed", %{})
+
+      open(lv, meeting)
+      lv |> element("#calendar-preview-reschedule") |> render_click()
+
+      # The organiser's calendar is in London, an hour ahead of UTC.
+      lv
+      |> form("[data-testid='host-move-form']", %{})
+      |> render_submit(%{"move" => %{"start" => "2026-10-16T11:00"}})
+
+      refute has_element?(lv, "[data-testid='host-move-form']")
+      assert DateTime.compare(reload(meeting).start_time, ~U[2026-10-16 10:00:00Z]) == :eq
+
+      open(lv, meeting)
+      assert has_element?(lv, "#calendar-preview", "11:00")
+    end
+
+    test "a fixed date offers Cancel only, and a forged Reschedule opens nothing", %{
+      conn: conn,
+      user: user
+    } do
+      meeting = booking(user, ~U[2026-10-15 13:00:00Z], planned: true)
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+
+      open(lv, meeting)
+      assert has_element?(lv, "#calendar-preview-cancel")
+      refute has_element?(lv, "#calendar-preview-reschedule")
+
+      hook(lv, "booking:reschedule", %{"id" => meeting.id})
+      refute has_element?(lv, "#calendar-reschedule-booking")
+      refute has_element?(lv, "[data-testid='host-move-form']")
     end
   end
 

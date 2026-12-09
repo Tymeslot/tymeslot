@@ -6,7 +6,7 @@ defmodule Tymeslot.MeetingTypes.PaymentAccessTest do
   either way.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meeting_types
   @moduletag :payments
@@ -25,7 +25,7 @@ defmodule Tymeslot.MeetingTypes.PaymentAccessTest do
   end
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )
@@ -57,7 +57,7 @@ defmodule Tymeslot.MeetingTypes.PaymentAccessTest do
 
   test "leaves the paid type out once the host's plan stops including payments",
        %{user: user, free: free} do
-    setup_config(:tymeslot, :feature_access_checker, DenyPaymentsChecker)
+    with_scoped_config(:tymeslot, :feature_access_checker, DenyPaymentsChecker)
 
     assert public_ids(user) == [free.id]
     assert MeetingTypes.find_by_slug(user.id, "paid-consult") == nil

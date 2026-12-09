@@ -7,7 +7,7 @@ defmodule Tymeslot.Bookings.GroupBookingsPausedTest do
   lifts the pause. Core's own default checker never pauses anything.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :meeting_types
@@ -129,7 +129,7 @@ defmodule Tymeslot.Bookings.GroupBookingsPausedTest do
 
   describe "once the host has lost access to group bookings" do
     setup do
-      setup_config(:tymeslot, :feature_access_checker, DenyGroupBookingsChecker)
+      with_scoped_config(:tymeslot, :feature_access_checker, DenyGroupBookingsChecker)
     end
 
     test "the existing booking is left intact", ctx do
@@ -180,7 +180,11 @@ defmodule Tymeslot.Bookings.GroupBookingsPausedTest do
     end
 
     test "regaining access lifts the pause", ctx do
-      setup_config(:tymeslot, :feature_access_checker, Tymeslot.Features.DefaultAccessChecker)
+      with_scoped_config(
+        :tymeslot,
+        :feature_access_checker,
+        Tymeslot.Features.DefaultAccessChecker
+      )
 
       assert {:ok, joined} = book(ctx.params, "second@example.com")
       assert joined.id == ctx.existing.id
@@ -211,7 +215,7 @@ defmodule Tymeslot.Bookings.GroupBookingsPausedTest do
 
   @tag :capture_log
   test "a checker that fails counts as no access", ctx do
-    setup_config(:tymeslot, :feature_access_checker, FailingChecker)
+    with_scoped_config(:tymeslot, :feature_access_checker, FailingChecker)
 
     assert {:error, :meeting_type_inactive} = book(ctx.params, "second@example.com")
     assert MeetingTypes.find_by_slug(ctx.user.id, "workshop") == nil

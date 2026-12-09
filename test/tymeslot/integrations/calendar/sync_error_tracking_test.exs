@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncErrorTrackingTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: [:telemetry, :app_env, :migrations]
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

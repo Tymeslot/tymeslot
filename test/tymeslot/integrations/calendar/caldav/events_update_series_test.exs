@@ -4,7 +4,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsUpdateSeriesTest do
   from one of them: the series' resource, its master moved or renamed, put
   back under `If-Match`, and never over a copy that has moved on.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :calendar
   @moduletag :integrations

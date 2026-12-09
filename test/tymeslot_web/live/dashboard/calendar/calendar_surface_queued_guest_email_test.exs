@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceQueuedGuestEmailTest do
   and the replay goes through the shared HTTP stub.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
@@ -48,7 +48,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceQueuedGuestEmailTest do
   setup %{conn: conn} do
     context = owner(conn)
     hold_writes()
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     integration =
       context.integration

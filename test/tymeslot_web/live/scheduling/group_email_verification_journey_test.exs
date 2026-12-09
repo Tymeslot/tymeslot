@@ -21,7 +21,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
   journeys (`TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest`).
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration
@@ -29,6 +29,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
 
   import Mox
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [first_value: 3, seed_organiser: 3]
   import Tymeslot.Test.ClockHelpers
@@ -36,14 +37,12 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
 
   alias Ecto.Changeset
   alias Plug.Test
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.Workers.EmailVerificationExpiryWorker
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.WebhookWorker
   alias TymeslotWeb.BookingDriver
@@ -64,22 +63,9 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_subscription_mocks()
 
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
-
-    email_service = Application.get_env(:tymeslot, :email_service_module)
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :recaptcha, recaptcha)
-      Application.put_env(:tymeslot, :email_service_module, email_service)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     test_pid = self()
 

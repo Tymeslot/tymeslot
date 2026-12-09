@@ -240,3 +240,8 @@ msgstr "Se canceló la reunión acordada mediante esta votación."
 #, elixir-autogen, elixir-format
 msgid "Video call. The link follows once a time is confirmed."
 msgstr "Videollamada. El enlace llegará en cuanto se confirme un horario."
+
+#: lib/tymeslot_web/themes/core/poll_voting.ex
+#, elixir-autogen, elixir-format
+msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+msgstr "La verificación de seguridad requiere una conexión segura (HTTPS), pero esta página no se cargó con una, así que no se puede enviar el formulario. Avisa a la persona responsable del sitio."

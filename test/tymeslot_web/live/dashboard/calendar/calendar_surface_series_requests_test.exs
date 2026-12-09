@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSeriesRequestsTest do
 
   # Answers run in a task off the LiveView, as in
   # `CalendarSurfaceBookingsTest`.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :calendar
   @moduletag :bookings
@@ -20,8 +20,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSeriesRequestsTest do
 
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-
-  @async_timeout 1_000
 
   setup %{conn: conn}, do: owner(conn)
 
@@ -66,7 +64,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSeriesRequestsTest do
     open(lv, Enum.at(sessions, 1))
 
     lv |> element("#calendar-preview-accept") |> render_click()
-    render_async(lv, @async_timeout)
+    render_async(lv)
 
     assert statuses(sessions) == [:confirmed, :confirmed, :confirmed]
 
@@ -82,7 +80,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSeriesRequestsTest do
 
     lv |> element("#calendar-preview-decline") |> render_click()
     lv |> form("#decline-request-form", %{"reason" => ""}) |> render_submit()
-    render_async(lv, @async_timeout)
+    render_async(lv)
 
     assert statuses(sessions) == [:cancelled, :cancelled, :cancelled]
 

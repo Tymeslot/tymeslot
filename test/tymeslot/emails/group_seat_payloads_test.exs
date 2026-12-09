@@ -5,21 +5,23 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
   slot, and the organiser's seat email rendered from them.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :emails
   @moduletag :bookings
 
-  import ExUnit.CaptureLog
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.Templates.AppointmentCancellation
   alias Tymeslot.Emails.Templates.AppointmentReminder
   alias Tymeslot.Emails.Templates.SeatUpdateForOrganizer
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Notifications.ContentBuilder
+  alias Tymeslot.Test.LogCapture
+  alias TymeslotWeb.Endpoint
 
   setup do
     organizer = insert(:user, locale: "uk", name: "Host")
@@ -75,6 +77,19 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
       assert details.uid == participant.id
       assert details.ical_sequence == 0
     end
+
+    test "links to the participant's own calendar entry, never the slot's", %{
+      meeting: meeting,
+      participant: participant,
+      seat: seat
+    } do
+      details = AppointmentBuilder.from_meeting(meeting, seat, nil)
+      seat_entry = "#{Endpoint.url()}/seat/#{participant.management_token}"
+
+      assert details.calendar_ics_url == seat_entry <> "/calendar.ics"
+      assert details.google_calendar_url == seat_entry <> "/google-calendar"
+      refute inspect(Map.take(details, [:calendar_ics_url, :google_calendar_url])) =~ meeting.uid
+    end
   end
 
   describe "the organiser's view of one seat" do
@@ -93,6 +108,8 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
       assert details.capacity == 4
       assert details.cancel_url == nil
       assert details.reschedule_url == nil
+      assert details.calendar_ics_url == nil
+      assert details.google_calendar_url == nil
       assert details.dashboard_url =~ "/dashboard/meetings"
       refute inspect(details) =~ participant.management_token
     end
@@ -113,13 +130,13 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
     test "logs no missing-timezone warning: a group slot has no attendee of its own", %{
       meeting: meeting
     } do
-      log =
-        capture_log(fn ->
-          AppointmentBuilder.for_organizer_of_group(meeting, 2)
-          ContentBuilder.build_appointment_details(meeting)
-        end)
+      LogCapture.attach(scope: :test)
 
-      refute log =~ "Missing attendee_timezone"
+      AppointmentBuilder.for_organizer_of_group(meeting, 2)
+      ContentBuilder.build_appointment_details(meeting)
+
+      logged = Enum.map(LogCapture.drain(), &LogCapture.message_text(&1.msg))
+      assert Enum.filter(logged, &(&1 =~ "Missing attendee_timezone")) == []
     end
   end
 
@@ -213,7 +230,7 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
 
       assert email.reply_to == {"Ada", "ada@example.com"}
       assert {_name, address} = email.from
-      assert address == Application.get_env(:tymeslot, :email)[:from_email]
+      assert address == AppEnv.get_env(:tymeslot, :email)[:from_email]
     end
   end
 
@@ -249,7 +266,7 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
     test "is the booking pages' default when the participant has none", %{
       participant: participant
     } do
-      with_config(:tymeslot, :booking_default_locale, "it")
+      with_scoped_config(:tymeslot, :booking_default_locale, "it")
 
       assert Recipient.from_participant(%{participant | locale: nil}).locale == "it"
       assert Recipient.from_participant(%{participant | locale: "zz"}).locale == "it"

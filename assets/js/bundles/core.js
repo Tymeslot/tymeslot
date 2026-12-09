@@ -14,8 +14,8 @@ import topbar from "../../vendor/topbar.cjs"
 import { initializeBundle } from "./bundle_utils"
 import { PageReload, VideoHoverPreview, ModalFocusTrap, SidebarEscape } from "../ui_interaction_hooks"
 import { Flash, ConnectionStatus, AutoFocus, ScrollReset, CopyOnClick, scrollPageToTop, shouldScrollToTopOnNavigate } from "../utility_hooks"
-import { ClipboardCopy } from "../clipboard_hook"
 import { RecaptchaV3Hook } from "../hooks/recaptcha_v3_hook"
+import { AltchaHook } from "../hooks/altcha_hook"
 import { EmailLogoUpload } from "../hooks/email_logo_upload"
 import { CustomColourPicker } from "../hooks/custom_colour_picker"
 import { ScrollStrip } from "../hooks/scroll_strip"
@@ -27,6 +27,7 @@ import { ShareLink, StageIframe } from "../hooks/share_link"
 import { installAnalytics, installEventBridge, installClickTracking, AnalyticsView } from "../analytics"
 import { installImageFallback } from "../image_fallback"
 import { installClipboardCopy } from "../clipboard_copy"
+import { installCopyToast } from "../copy_toast"
 import { installTooltips } from "../tooltip"
 import { liveSocketPath } from "../live_socket_path"
 import { takeAttendeePrefill } from "../attendee_prefill"
@@ -39,6 +40,7 @@ installImageFallback()
 
 // Copy [data-clipboard-text] elements on click (replaces inline clipboard handlers).
 installClipboardCopy()
+installCopyToast()
 installTooltips()
 
 // CSRF token
@@ -67,12 +69,13 @@ const CoreHooks = {
   AutoFocus,
   ScrollReset,
   CopyOnClick,
-  ClipboardCopy,
 
   // Spam protection — mounts only on forms that carry the RecaptchaV3 hook
   // (auth signup, public booking, contact forms), so registering it globally is
   // free on pages without such a form.
   RecaptchaV3: RecaptchaV3Hook,
+  // ALTCHA: on the wrapper around the widget, loading it on first use
+  Altcha: AltchaHook,
 
   // Analytics (view-on-mount beacon; click tracking is delegated, not a hook)
   AnalyticsView,
@@ -197,55 +200,13 @@ window.addEventListener("phx:ts:setting-saved", (e) => {
   }, 1200);
 });
 
-window.addEventListener("tymeslot:clip-copy", (e) => {
-  const message = e.detail.message || "Copied to clipboard!";
-  const kind = e.detail.kind || "info";
-
-  const container = document.getElementById("flash-group") || document.body;
-  const toast = document.createElement("div");
-
-  const isError = kind === "error" || message.toLowerCase().includes("fail") || message.toLowerCase().includes("unavailable");
-
-  toast.className = `fixed top-4 right-4 z-[10060] w-80 sm:w-96 rounded-2xl p-5 shadow-2xl border-2 transition-all duration-500 transform translate-y-4 opacity-0 scale-95 cursor-pointer ${
-    isError
-      ? "bg-red-50 border-red-100 text-red-900 shadow-red-500/10"
-      : "bg-white border-turquoise-100 text-slate-900 shadow-turquoise-500/10"
-  }`;
-
-  toast.innerHTML = `
-    <div class="relative z-10 flex items-start gap-4">
-      <div class="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center shadow-sm border ${
-        isError ? "bg-white border-red-100 text-red-500" : "bg-turquoise-50 border-turquoise-100 text-turquoise-600"
-      }">
-        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="${
-            isError
-              ? "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
-              : "M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-          }" />
-        </svg>
-      </div>
-      <div class="flex-1 min-w-0">
-        <p class="text-sm font-bold leading-relaxed">${message}</p>
-      </div>
-    </div>
-  `;
-
-  container.appendChild(toast);
-
-  setTimeout(() => {
-    toast.classList.remove("translate-y-4", "opacity-0", "scale-95");
-    toast.classList.add("translate-y-0", "opacity-100", "scale-100");
-  }, 20);
-
-  const removeToast = () => {
-    toast.classList.add("opacity-0", "translate-y-4", "scale-95");
-    toast.classList.remove("opacity-100", "translate-y-0", "scale-100");
-    setTimeout(() => toast.remove(), 500);
-  };
-
-  toast.addEventListener("click", removeToast);
-  setTimeout(removeToast, 5000);
+// "Use default" on an admin choice row removes itself once the override is
+// cleared. Keyboard focus moves to the option now chosen instead of being
+// dropped on the page.
+window.addEventListener("phx:ts:focus-chosen", (e) => {
+  const group = document.getElementById(e.detail.id);
+  const chosen = group && group.querySelector('[aria-pressed="true"]');
+  if (chosen) chosen.focus();
 });
 
 // Loading state for plain (non-LiveView) form submits that navigate away —

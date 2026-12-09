@@ -33,8 +33,9 @@ defmodule TymeslotWeb.AdminLive.Components.Layout do
               variant={:secondary}
               size={:sm}
               icon="hero-arrow-left"
+              aria-label={dgettext("dashboard_admin", "Back to Dashboard")}
             >
-              {dgettext("dashboard_admin", "Back to Dashboard")}
+              <span class="hidden sm:inline">{dgettext("dashboard_admin", "Back to Dashboard")}</span>
             </.action_link>
 
             <div class="relative">

@@ -12,7 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.Discovery do
   (`discover_calendars_for_credentials/5`), and the CalDAV/Radicale
   pre-discovery that resolves what a new integration will sync
   (`maybe_discover_calendars/1`) — funnels through here. CalDAV-family
-  providers are metered and cached under the `:discovery`
+  providers and Exchange are metered and cached under the `:discovery`
   `Tymeslot.Integrations.Shared.ConnectionProbe` bucket; OAuth providers
   (Google, Outlook) are deliberately not, since their discovery is a single
   call to a fixed vendor endpoint rather than a server-side fetch of a
@@ -52,8 +52,8 @@ defmodule Tymeslot.Integrations.Calendar.Discovery do
   Discover calendars for an existing integration using provider-specific logic.
   Returns {:ok, calendars} with standardized entries.
 
-  CalDAV-family providers are metered and cached here, charged to the
-  integration's owner — every caller (dashboard "refresh calendar list", the
+  CalDAV-family providers and Exchange are metered and cached here, charged to
+  the integration's owner — every caller (dashboard "refresh calendar list", the
   post-OAuth auto-select) already sits behind the per-user
   `calendar_refresh` rate limit, so this is always a real, resolvable actor.
   OAuth providers dispatch straight to the callback, unmetered (see
@@ -68,7 +68,7 @@ defmodule Tymeslot.Integrations.Calendar.Discovery do
         not exports_discovery?(provider_module) ->
           {:error, :discovery_unsupported}
 
-        ProviderConfig.caldav_based?(provider_atom) ->
+        ProviderConfig.caldav_based?(provider_atom) or ProviderConfig.ews?(provider_atom) ->
           metered_integration_discovery(provider_atom, provider_module, integration)
 
         true ->
@@ -386,7 +386,7 @@ defmodule Tymeslot.Integrations.Calendar.Discovery do
     end
   end
 
-  # Wraps an already-persisted CalDAV integration's
+  # Wraps an already-persisted CalDAV or Exchange integration's
   # `discover_calendars_for_integration/1` callback in the same
   # rate-limit/cache funnel `discover_calendars/3` uses for raw credentials.
   # The provider callback itself stays pure I/O (decrypts credentials, builds

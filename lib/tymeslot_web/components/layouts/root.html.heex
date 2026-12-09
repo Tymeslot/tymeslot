@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang={assigns[:locale] || "en"}>
+<html lang={Tymeslot.Locales.bcp47(assigns[:locale] || "en")}>
   <head>
     <meta charset="utf-8" />
     <%!-- Dashboard pages pad their own safe areas, so only they run under the

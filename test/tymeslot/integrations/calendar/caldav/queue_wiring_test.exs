@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiringTest do
   needs to be replayed by `OfflineQueue` on the next sync cycle.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :unit

@@ -6,7 +6,7 @@ defmodule Tymeslot.Emails.GroupSeatPaymentEmailsTest do
   and never the seats held for bookers still paying.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :emails
   @moduletag :payments

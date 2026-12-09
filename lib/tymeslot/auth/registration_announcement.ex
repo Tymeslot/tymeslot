@@ -13,6 +13,7 @@ defmodule Tymeslot.Auth.RegistrationAnnouncement do
   With no hook configured, only the broadcast happens.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.PubSub
   alias Tymeslot.Workers.UserRegisteredHookWorker
 
@@ -24,7 +25,7 @@ defmodule Tymeslot.Auth.RegistrationAnnouncement do
   """
   @spec enqueue_hook(pos_integer(), map()) :: :ok | {:error, {:registration_hook, term()}}
   def enqueue_hook(user_id, metadata) do
-    if Application.get_env(:tymeslot, :user_registered_hook) do
+    if AppEnv.get_env(:tymeslot, :user_registered_hook) do
       case user_id |> UserRegisteredHookWorker.new_job(metadata) |> Oban.insert() do
         {:ok, _job} -> :ok
         {:error, reason} -> {:error, {:registration_hook, reason}}

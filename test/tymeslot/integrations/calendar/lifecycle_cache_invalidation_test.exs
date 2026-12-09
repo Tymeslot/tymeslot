@@ -6,7 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.LifecycleCacheInvalidationTest do
   serving what the calendars said before.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :calendar
@@ -19,7 +19,6 @@ defmodule Tymeslot.Integrations.Calendar.LifecycleCacheInvalidationTest do
   alias Tymeslot.Security.Encryption
 
   setup do
-    AvailabilityCache.clear_all()
     user = insert(:user)
     insert(:profile, user: user)
     %{user: user}
@@ -28,7 +27,7 @@ defmodule Tymeslot.Integrations.Calendar.LifecycleCacheInvalidationTest do
   # Caches a read of the host's events, as a booking page or the preview
   # does, and returns a check of whether the next read still gets it.
   defp warm(user_id) do
-    AvailabilityCache.clear_all()
+    AvailabilityCache.invalidate_for_user(user_id)
     key = AvailabilityCache.booking_window_events_key(user_id)
     {:ok, [:before]} = AvailabilityCache.get_or_compute_events(key, fn -> {:ok, [:before]} end)
 

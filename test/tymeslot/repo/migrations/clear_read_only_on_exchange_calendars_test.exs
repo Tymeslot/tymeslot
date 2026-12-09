@@ -9,6 +9,7 @@ defmodule Tymeslot.Repo.Migrations.ClearReadOnlyOnExchangeCalendarsTest do
 
   @moduletag :calendar
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   import Tymeslot.Factory
 

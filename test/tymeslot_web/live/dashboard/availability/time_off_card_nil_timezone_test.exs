@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.Availability.TimeOffCardNilTimezoneTest do
   booking inside the time off is found, and shown, on that clock.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :availability
   @moduletag :live
@@ -15,12 +15,10 @@ defmodule TymeslotWeb.Dashboard.Availability.TimeOffCardNilTimezoneTest do
 
   alias Ecto.Changeset
   alias Tymeslot.Availability.Schedules
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
 
   setup %{conn: conn} do
-    AvailabilityCache.clear_all()
     {:ok, ctx} = setup_dashboard_user(%{conn: conn})
     {:ok, _schedule} = Schedules.create_default(ctx[:profile].id)
 

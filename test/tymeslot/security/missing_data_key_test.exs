@@ -14,6 +14,7 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
   @moduletag :security
   @moduletag :integration
   @moduletag :capture_log
+  @moduletag sync: [:logger, :app_env, :global_state]
 
   import ExUnit.CaptureIO
 

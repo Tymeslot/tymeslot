@@ -5,6 +5,7 @@ defmodule Tymeslot.Availability.TimezoneFuzzingTest do
   use ExUnit.Case, async: false
 
   @moduletag :availability
+  @moduletag sync: :sandbox
 
   use ExUnitProperties
 
@@ -13,7 +14,7 @@ defmodule Tymeslot.Availability.TimezoneFuzzingTest do
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Tymeslot.Availability.Calculate
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.AvailabilityTestHelpers
   alias Tymeslot.Repo
   alias Tymeslot.Timezones
   alias Tymeslot.Utils.DateTimeUtils
@@ -147,7 +148,7 @@ defmodule Tymeslot.Availability.TimezoneFuzzingTest do
         assert is_binary(slot), "Expected string slot, got: #{inspect(slot)}"
       end
 
-      assert slots == Enum.sort_by(slots, &TimeSlots.parse_time_slot/1, Time),
+      assert slots == Enum.sort_by(slots, &AvailabilityTestHelpers.slot_time/1, Time),
              "Slots not in chronological order for #{owner_tz} -> #{user_tz}: #{inspect(slots)}"
 
       assert slots == Enum.uniq(slots),
@@ -184,7 +185,7 @@ defmodule Tymeslot.Availability.TimezoneFuzzingTest do
       assert gap_day_slots == Enum.uniq(gap_day_slots)
 
       assert gap_day_slots ==
-               Enum.sort_by(gap_day_slots, &TimeSlots.parse_time_slot/1, Time)
+               Enum.sort_by(gap_day_slots, &AvailabilityTestHelpers.slot_time/1, Time)
 
       # The following week has no gap, so midnight is offered as normal.
       assert {:ok, normal_day_slots} =

@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSlotDisplayTest do
   (`BookingDriver.pick_date/2`), so no theme's own calendar classes are read.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
@@ -16,7 +16,6 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSlotDisplayTest do
   import Mox
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
@@ -25,7 +24,6 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSlotDisplayTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     %{user: insert(:user)}

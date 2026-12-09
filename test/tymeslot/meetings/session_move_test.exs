@@ -6,7 +6,7 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
   and the host reschedule request a planned session no longer takes.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
@@ -18,7 +18,6 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Policy
   alias Tymeslot.Emails.Templates.AppointmentRescheduled
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.EmailVerificationJobs
   alias Tymeslot.Meetings.GuestQueries
@@ -39,13 +38,12 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
 
   setup do
     TestMocks.setup_calendar_mocks()
-    AvailabilityCache.clear_all()
 
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
       {:ok, []}
     end)
 
-    user = insert(:user, email: "host@example.com", name: "Host")
+    user = insert(:user, email: "host-session-move@example.com", name: "Host")
     insert(:profile, user: user, timezone: "Etc/UTC")
     venue = insert(:venue, user: user, name: "Main Hall")
 

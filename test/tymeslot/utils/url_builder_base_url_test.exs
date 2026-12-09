@@ -10,14 +10,13 @@ defmodule Tymeslot.Utils.UrlBuilderBaseUrlTest do
 
   @moduletag :utils
 
-  alias Tymeslot.Utils.UrlBuilder
+  import Tymeslot.Test.AppUrl
 
-  # config/test.exs serves the endpoint on TEST_PORT, defaulting to 4002.
-  @app_url "http://localhost:#{System.get_env("TEST_PORT") || "4002"}"
+  alias Tymeslot.Utils.UrlBuilder
 
   describe "base_url/0" do
     test "is the configured scheme, host and port, with no trailing slash" do
-      assert UrlBuilder.base_url() == @app_url
+      assert UrlBuilder.base_url() == app_url()
     end
   end
 end

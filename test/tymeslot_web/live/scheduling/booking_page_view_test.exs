@@ -3,20 +3,18 @@ defmodule TymeslotWeb.Live.Scheduling.BookingPageViewTest do
   A visit to a booking page's address is logged as a page view for the owner,
   exactly like a visit to `/<username>`.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   import Tymeslot.Factory
 
   alias Tymeslot.Analytics.EventSchema
   alias Tymeslot.BookingPages
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
 
   @moduletag :scheduling
   @moduletag :live
 
   setup do
-    RateLimiter.clear_all()
     Repo.delete_all(EventSchema)
     :ok
   end

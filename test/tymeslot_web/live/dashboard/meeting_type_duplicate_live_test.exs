@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.Dashboard.MeetingTypeDuplicateLiveTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live
@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeDuplicateLiveTest do
   setup :setup_dashboard_user
 
   setup do
-    setup_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
     :ok
   end
 
@@ -55,7 +55,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeDuplicateLiveTest do
   end
 
   test "a refused copy says why and adds nothing", %{conn: conn, user: user} do
-    setup_config(:tymeslot, feature_access_checker: __MODULE__.DenyQuestionsChecker)
+    with_scoped_config(:tymeslot, feature_access_checker: __MODULE__.DenyQuestionsChecker)
 
     source =
       insert(:meeting_type,

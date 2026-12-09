@@ -18,6 +18,7 @@ defmodule Tymeslot.Utils.DateTimeUtilsEnsureUtcTest do
   use ExUnit.Case, async: false
 
   @moduletag :utils
+  @moduletag sync: :global_state
 
   alias Tymeslot.Utils.DateTimeUtils
 

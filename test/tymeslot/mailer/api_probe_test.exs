@@ -3,6 +3,7 @@ defmodule Tymeslot.Mailer.ApiProbeTest do
   # each test, which is incompatible with concurrent test execution.
   use ExUnit.Case, async: false
   @moduletag :mailer
+  @moduletag sync: :meck
 
   import ExUnit.CaptureLog
 

@@ -49,3 +49,18 @@
   outline-offset: 2px;
   border-radius: var(--radius-control);
 }
+
+/* On touch screens each link is a full-height tap target rather than an
+   18px line of text, so a thumb cannot land between the two. The pill
+   drops its own vertical padding to stay about as tall as the links. */
+@media (pointer: coarse) {
+  .legal-links {
+    padding-block: 0;
+  }
+
+  .legal-links__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--min-touch-target);
+  }
+}

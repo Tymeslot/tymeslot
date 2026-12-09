@@ -1,7 +1,7 @@
 defmodule Tymeslot.Workers.AnalyticsReconciliationWorkerTest do
-  # async: false: :booking_analytics_enabled gates event emission on the public scheduling
-  # routes, which the booking tests exercise throughout.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
+
+  import Tymeslot.ConfigTestHelpers
 
   @moduletag :analytics
   @moduletag :database
@@ -14,22 +14,12 @@ defmodule Tymeslot.Workers.AnalyticsReconciliationWorkerTest do
     # The worker intentionally ignores the return value of Reconciliation.run/0
     # (fire-and-forget on the result).  Both the disabled path ({:ok, :disabled})
     # and the enabled path ({:ok, %{...}}) must yield :ok from perform/1.
-    original_flag = Application.get_env(:tymeslot, :booking_analytics_enabled)
-
-    on_exit(fn ->
-      if original_flag != nil do
-        Application.put_env(:tymeslot, :booking_analytics_enabled, original_flag)
-      else
-        Application.delete_env(:tymeslot, :booking_analytics_enabled)
-      end
-    end)
-
     # Disabled path
-    Application.put_env(:tymeslot, :booking_analytics_enabled, false)
+    with_scoped_config(:tymeslot, :booking_analytics_enabled, false)
     assert :ok = AnalyticsReconciliationWorker.perform(%Oban.Job{args: %{}})
 
     # Enabled path — with an empty DB, reconciliation completes successfully
-    Application.put_env(:tymeslot, :booking_analytics_enabled, true)
+    with_scoped_config(:tymeslot, :booking_analytics_enabled, true)
     assert :ok = AnalyticsReconciliationWorker.perform(%Oban.Job{args: %{}})
   end
 

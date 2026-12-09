@@ -10,7 +10,7 @@ defmodule TymeslotWeb.Live.Scheduling.SlotTimeLocaleTest do
   must stay untouched and be formatted only where it is rendered.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :i18n
@@ -19,8 +19,6 @@ defmodule TymeslotWeb.Live.Scheduling.SlotTimeLocaleTest do
   import Mox
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
@@ -29,8 +27,6 @@ defmodule TymeslotWeb.Live.Scheduling.SlotTimeLocaleTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
     :ok
   end

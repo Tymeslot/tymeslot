@@ -10,7 +10,7 @@ defmodule TymeslotWeb.Dashboard.UnsupportedCurrencyJourneyTest do
   and the payments page says that instead of "ready".
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :payments
   @moduletag :meeting_types
@@ -29,7 +29,7 @@ defmodule TymeslotWeb.Dashboard.UnsupportedCurrencyJourneyTest do
   setup :setup_dashboard_user
 
   setup do
-    with_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

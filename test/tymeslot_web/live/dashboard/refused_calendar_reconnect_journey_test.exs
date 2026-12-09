@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Dashboard.RefusedCalendarReconnectJourneyTest do
   flow and every one of those warnings goes away again.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   import Mox
   import Tymeslot.AuthTestHelpers
@@ -16,11 +16,9 @@ defmodule TymeslotWeb.Dashboard.RefusedCalendarReconnectJourneyTest do
   @moduletag :calendar
 
   alias Tymeslot.BookingTestHelpers
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Onboarding
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.TestMocks
 
@@ -35,8 +33,6 @@ defmodule TymeslotWeb.Dashboard.RefusedCalendarReconnectJourneyTest do
   setup :verify_on_exit!
 
   setup %{conn: conn} do
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     %{user: user, profile: profile} =

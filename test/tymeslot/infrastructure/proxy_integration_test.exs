@@ -67,6 +67,7 @@ defmodule Tymeslot.Infrastructure.ProxyIntegrationTest do
   @moduletag :integration
   @moduletag timeout: 30_000
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   @origin_url "https://httpbin.org/ip"
 

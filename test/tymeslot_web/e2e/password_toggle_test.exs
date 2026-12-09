@@ -11,6 +11,7 @@ defmodule TymeslotWeb.E2E.PasswordToggleTest do
 
   @moduletag :e2e
   @moduletag :auth
+  @moduletag sync: :browser
 
   @password "#password-input"
   @toggle "#password-toggle"

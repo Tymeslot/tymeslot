@@ -10,6 +10,7 @@ defmodule Tymeslot.Workers.RefreshOutlookCalendarWorkerSeriesTest do
 
   @moduletag :workers
   @moduletag :calendar
+  @moduletag sync: :mox_global
 
   import Mox
   import Tymeslot.Factory

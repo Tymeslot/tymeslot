@@ -8,7 +8,7 @@ defmodule Tymeslot.Bookings.AttendeeTextsLifecycleTest do
   which moves the attendee's copy of the location with the original.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :i18n
@@ -18,6 +18,7 @@ defmodule Tymeslot.Bookings.AttendeeTextsLifecycleTest do
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -41,14 +42,7 @@ defmodule Tymeslot.Bookings.AttendeeTextsLifecycleTest do
       {:ok, []}
     end)
 
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    # Delivery runs behind the mail circuit breaker, in another process.
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     user = insert(:user, email: @organizer, name: "Olivia Host")
 

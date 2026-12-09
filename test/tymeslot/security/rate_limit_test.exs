@@ -8,6 +8,7 @@ defmodule Tymeslot.Security.RateLimitTest do
   alias Tymeslot.Security.RateLimit
 
   @moduletag :security
+  @moduletag sync: :global_state
 
   @second 1_000_000
 
@@ -137,6 +138,51 @@ defmodule Tymeslot.Security.RateLimitTest do
     end
   end
 
+  describe "scopes" do
+    # A process with no `$callers` belongs to a scope of its own, as an
+    # application process does; another test's process looks the same.
+    defp in_another_scope(fun) do
+      parent = self()
+      spawn(fn -> send(parent, {:other_scope, fun.()}) end)
+      assert_receive {:other_scope, result}
+      result
+    end
+
+    test "a bucket is shared by the test and the processes it starts", %{key: key, t0: t0} do
+      assert RateLimit.hit(key, 60_000, 1, t0) == {:allow, 1}
+      assert {:deny, _wait} = Task.await(Task.async(fn -> RateLimit.hit(key, 60_000, 1, t0) end))
+    end
+
+    test "another scope's hits on the same key are its own", %{key: key, t0: t0} do
+      assert RateLimit.hit(key, 60_000, 1, t0) == {:allow, 1}
+      assert in_another_scope(fn -> RateLimit.hit(key, 60_000, 1, t0) end) == {:allow, 1}
+      assert RateLimit.get(key, 60_000) == 1
+    end
+
+    test "clear_all/0 clears the calling scope's buckets only", %{key: key, t0: t0} do
+      test_pid = self()
+
+      other =
+        spawn(fn ->
+          RateLimit.hit(key, 60_000, 5, t0)
+          send(test_pid, :hit)
+
+          receive do
+            :read -> send(test_pid, {:entries, RateLimit.entries(key)})
+          end
+        end)
+
+      assert_receive :hit
+      RateLimit.hit(key, 60_000, 5, t0)
+
+      assert RateLimit.clear_all() == :ok
+
+      assert RateLimit.entries(key) == []
+      send(other, :read)
+      assert_receive {:entries, [{^t0, _expires_at}]}
+    end
+  end
+
   describe "when the table's owner restarts" do
     test "checks and clears succeed in the gap and buckets work again after it", %{key: key} do
       supervisor = Process.whereis(Tymeslot.Supervisor)
@@ -249,24 +295,19 @@ defmodule Tymeslot.Security.RateLimitTest do
     test "takers racing for the last unit never overfill the bucket", %{key: key, t0: t0} do
       for round <- 1..25 do
         bucket = {"#{key}:#{round}", 60_000, 1}
-        test_pid = self()
 
+        # Tasks, so the racers share the test's scope (Tymeslot.ProcessScope).
         racers =
           for _racer <- 1..8 do
-            spawn_link(fn ->
+            Task.async(fn ->
               receive do
-                :go -> send(test_pid, {:took, self(), RateLimit.take([bucket], 1, t0)})
+                :go -> RateLimit.take([bucket], 1, t0)
               end
             end)
           end
 
-        Enum.each(racers, &send(&1, :go))
-
-        results =
-          for racer <- racers do
-            assert_receive {:took, ^racer, result}, 1_000
-            result
-          end
+        Enum.each(racers, &send(&1.pid, :go))
+        results = Task.await_many(racers)
 
         assert Enum.count(results, &(&1 == :ok)) <= 1
         assert Enum.reject(results, &(&1 in [:ok, {:deny, 0}])) == []

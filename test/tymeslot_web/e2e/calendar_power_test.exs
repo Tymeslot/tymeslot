@@ -17,6 +17,7 @@ defmodule TymeslotWeb.E2E.CalendarPowerTest do
 
   @moduletag :e2e
   @moduletag :calendar
+  @moduletag sync: :browser
 
   alias Tymeslot.CalendarGrid.CalendarSets
   alias Tymeslot.CalendarMock

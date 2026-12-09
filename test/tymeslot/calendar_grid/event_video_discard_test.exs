@@ -19,6 +19,7 @@ defmodule Tymeslot.CalendarGrid.EventVideoDiscardTest do
   @moduletag :calendar
   @moduletag :video
   @moduletag :integration
+  @moduletag sync: :logger
 
   import Mox
   import Tymeslot.Test.CalendarGridHelpers

@@ -19,6 +19,7 @@ defmodule Tymeslot.Meetings.ApprovalSweepTest do
 
   @moduletag :bookings
   @moduletag :meetings
+  @moduletag sync: [:meck, :app_env]
 
   alias ErrorTracker.Error
   alias Tymeslot.Meetings.Approval

@@ -6,7 +6,7 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
   adds on top (availability dropped, the calendar synced).
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
@@ -566,7 +566,6 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
     end
 
     test "drops the user's cached availability and syncs the calendar", ctx do
-      AvailabilityCache.clear_all()
       key = AvailabilityCache.booking_window_events_key(ctx.user.id)
       :ok = AvailabilityCache.put(key, :cached)
 

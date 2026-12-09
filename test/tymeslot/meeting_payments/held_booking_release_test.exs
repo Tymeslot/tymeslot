@@ -10,7 +10,7 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
   day on the month view, which the page caches per host.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
@@ -23,12 +23,10 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
 
   alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Availability.Offer
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.Meetings.MeetingQueries
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.TestMocks
@@ -41,10 +39,7 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
   setup do
     TestMocks.setup_all_mocks()
     TestMocks.stub_no_calendar_events()
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
-    on_exit(&AvailabilityCache.clear_all/0)
-    with_config(:tymeslot, account_deletion_grace_days: 14, account_deletion_hook: nil)
+    with_scoped_config(:tymeslot, account_deletion_grace_days: 14, account_deletion_hook: nil)
 
     StripeStub.stub(:expire_checkout_session, StripeFixtures.object("checkout_session_expired"))
 
@@ -90,7 +85,7 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
 
   defp assert_released(%{meeting: meeting, profile: profile, date: date}) do
     assert {:ok, %{status: :expired}} = MeetingQueries.get_meeting(meeting.id)
-    assert_receive :expired, 1_000
+    assert_receive :expired
     assert bookable?(profile, date)
   end
 

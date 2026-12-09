@@ -12,6 +12,7 @@ defmodule Tymeslot.Slack do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Features
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
@@ -406,7 +407,7 @@ defmodule Tymeslot.Slack do
 
   @spec slack_enabled?() :: boolean()
   def slack_enabled? do
-    Application.get_env(:tymeslot, :slack_notifications_allowed, false)
+    AppEnv.get_env(:tymeslot, :slack_notifications_allowed, false)
   end
 
   @doc """
@@ -420,8 +421,8 @@ defmodule Tymeslot.Slack do
   @spec oauth_mode_available?() :: boolean()
   def oauth_mode_available? do
     slack_enabled?() and
-      Application.get_env(:tymeslot, :slack_oauth_available, false) == true and
-      not is_nil(Application.get_env(:tymeslot, :slack_client_id))
+      AppEnv.get_env(:tymeslot, :slack_oauth_available, false) == true and
+      not is_nil(AppEnv.get_env(:tymeslot, :slack_client_id))
   end
 
   @spec max_failure_count() :: integer()

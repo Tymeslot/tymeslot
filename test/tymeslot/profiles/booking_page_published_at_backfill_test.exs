@@ -12,6 +12,7 @@ defmodule Tymeslot.Profiles.BookingPagePublishedAtBackfillTest do
   @moduletag :profiles
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Repo

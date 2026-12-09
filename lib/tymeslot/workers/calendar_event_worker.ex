@@ -21,6 +21,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     # High priority for calendar sync
     priority: 1
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Availability
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -238,7 +239,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   """
   @spec attempt_timeout_ms() :: pos_integer()
   def attempt_timeout_ms do
-    Application.get_env(:tymeslot, :calendar_timeout_ms, @default_calendar_timeout_ms)
+    AppEnv.get_env(:tymeslot, :calendar_timeout_ms, @default_calendar_timeout_ms)
   end
 
   # Private functions

@@ -14,6 +14,7 @@ defmodule Tymeslot.Migrations.MakeSeatPaymentParticipantUniqueTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :payments
+  @moduletag sync: :migrations
 
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Repo

@@ -2,6 +2,7 @@ defmodule TymeslotWeb.AuthLive.RateLimitingTest do
   use TymeslotWeb.LiveCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :auth
+  @moduletag sync: :logger
 
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.LogCapture
@@ -11,7 +12,6 @@ defmodule TymeslotWeb.AuthLive.RateLimitingTest do
 
   describe "rate limiting — password reset" do
     setup do
-      on_exit(fn -> RateLimiter.clear_all() end)
       :ok
     end
 
@@ -121,7 +121,6 @@ defmodule TymeslotWeb.AuthLive.RateLimitingTest do
 
   describe "rate limiting — verification resend" do
     setup do
-      on_exit(fn -> RateLimiter.clear_all() end)
       :ok
     end
 
@@ -231,7 +230,6 @@ defmodule TymeslotWeb.AuthLive.RateLimitingTest do
 
   describe "resend verification can't probe or spam an address" do
     setup do
-      on_exit(fn -> RateLimiter.clear_all() end)
       :ok
     end
 

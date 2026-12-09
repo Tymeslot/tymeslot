@@ -3,7 +3,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingInviteOnlyTest do
   LiveView tests for the public poll voting page of an invite-only poll,
   mounted through the theme dispatcher at `/:username/poll/:token`.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :utils
   @moduletag :polls
 

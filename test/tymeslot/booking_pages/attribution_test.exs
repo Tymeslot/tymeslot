@@ -28,14 +28,14 @@ defmodule Tymeslot.BookingPages.AttributionTest do
   end
 
   test "choosing a new time returns to the page the booking belongs to" do
-    profile = insert(:profile, username: "joern")
+    profile = insert(:profile, username: "joern-11")
     page = insert(:booking_page, profile: profile, slug: "einfachiso")
 
-    assert PathHandlers.organizer_scheduling_path(%{organizer_profile: profile}) == "/joern"
+    assert PathHandlers.organizer_scheduling_path(%{organizer_profile: profile}) == "/joern-11"
 
     assert PathHandlers.organizer_scheduling_path(%{
              organizer_profile: BookingPages.apply_to_profile(profile, page),
              meeting_uid: "abc"
-           }) == "/joern/einfachiso?reschedule_meeting_uid=abc"
+           }) == "/joern-11/einfachiso?reschedule_meeting_uid=abc"
   end
 end

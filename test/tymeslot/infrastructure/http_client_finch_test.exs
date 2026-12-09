@@ -1,9 +1,8 @@
 defmodule Tymeslot.Infrastructure.HTTPClientFinchTest do
-  # Mutates the :req_test_plug application env, so it must not run alongside
-  # the other HTTP client tests.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
+  import Tymeslot.ConfigTestHelpers
 
   @moduletag :infrastructure
 
@@ -15,12 +14,7 @@ defmodule Tymeslot.Infrastructure.HTTPClientFinchTest do
   # all, which is how a malformed or deprecated Req adapter option could ship
   # green. Clearing the plug here exercises the real transport.
   setup do
-    previous = Application.get_env(:tymeslot, :req_test_plug)
-    Application.delete_env(:tymeslot, :req_test_plug)
-
-    on_exit(fn -> Application.put_env(:tymeslot, :req_test_plug, previous) end)
-
-    :ok
+    without_scoped_config(:tymeslot, :req_test_plug)
   end
 
   # Nothing listens on port 1, so the connection is refused. Getting as far as a

@@ -1,25 +1,26 @@
 defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelperTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :integrations
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Google.OAuthHelper
   alias Tymeslot.Repo
   alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Workers.SyncGoogleCalendarWorker
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Mox
 
   setup :verify_on_exit!
 
   setup do
-    Application.put_env(:tymeslot, :google_oauth,
+    with_scoped_config(:tymeslot, :google_oauth,
       client_id: "test-id",
       client_secret: "test-secret",
       state_secret: "test-state"
     )
-
-    :ok
   end
 
   describe "authorization_url/2 and /3" do
@@ -84,7 +85,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelperTest do
       assert integration.provider == "google"
 
       assert_enqueued(
-        worker: Tymeslot.Workers.SyncGoogleCalendarWorker,
+        worker: SyncGoogleCalendarWorker,
         args: %{"calendar_integration_id" => integration.id}
       )
 
@@ -122,6 +123,39 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelperTest do
       # Decrypt to check virtual fields
       updated = CalendarIntegrationSchema.decrypt_credentials(updated)
       assert updated.access_token == "new-at"
+    end
+
+    # The sync failed on the tokens the reconnect replaced, so its backoff has
+    # nothing left to wait for.
+    test "brings a sync waiting to retry forward" do
+      user = insert(:user)
+      insert(:profile, user: user)
+
+      existing =
+        insert(:calendar_integration,
+          user: user,
+          provider: "google",
+          provider_account_id: "google-retrying",
+          calendar_list: [%{"id" => "cal1", "name" => "Primary", "selected" => true}]
+        )
+
+      retrying =
+        %{"calendar_integration_id" => existing.id}
+        |> SyncGoogleCalendarWorker.new()
+        |> Changeset.change(
+          state: "retryable",
+          attempt: 1,
+          scheduled_at: DateTime.add(DateTime.utc_now(), 240, :second)
+        )
+        |> Repo.insert!()
+
+      state = %{user_id: user.id, integration_id: existing.id}
+      expect_token_response("new-at", "new-rt", id_token: fake_id_token("google-retrying"))
+
+      assert {:ok, _reconnected} = OAuthHelper.handle_callback("code", "http://uri", state)
+
+      %{scheduled_at: scheduled_at} = Repo.reload!(retrying)
+      assert DateTime.before?(scheduled_at, DateTime.add(DateTime.utc_now(), 5, :second))
     end
 
     # A paused calendar gives up its place as the primary; reconnecting it
@@ -172,9 +206,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelperTest do
     end
 
     test "logs a 3-tuple push channel registration error instead of crashing the task" do
-      previous = Application.get_env(:tymeslot, :webhook_base_url)
-      Application.put_env(:tymeslot, :webhook_base_url, "https://example.test")
-      on_exit(fn -> Application.put_env(:tymeslot, :webhook_base_url, previous) end)
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://example.test")
 
       LogCapture.attach()
 
@@ -219,7 +251,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelperTest do
              )
 
       # No sync job should be enqueued.
-      refute_enqueued(worker: Tymeslot.Workers.SyncGoogleCalendarWorker)
+      refute_enqueued(worker: SyncGoogleCalendarWorker)
     end
 
     test "rejects callback when only calendar.readonly was granted" do

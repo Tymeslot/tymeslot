@@ -20,6 +20,7 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
 
   @moduletag :live
   @moduletag :bookings
+  @moduletag sync: :meck
 
   alias Ecto.Changeset
   alias Tymeslot.Invitations
@@ -39,7 +40,6 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
   setup do
     # Every mount here resolves the same loopback client_ip, so a test that
     # saturates the bucket must not bleed into the next.
-    RateLimiter.clear_all()
     TestMocks.stub_no_calendar_events()
 
     user = insert(:user)
@@ -154,6 +154,19 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
       # Screen readers take the language from the markup, and the root
       # layout's <html lang> is fixed before the token is read.
       assert has_element?(view, "div[lang='de']")
+    end
+
+    test "declares a regional booking language as a BCP 47 tag", %{
+      conn: conn,
+      user: user,
+      type: type
+    } do
+      meeting = held(user, type, attendee_locale: "pt_PT")
+
+      {:ok, view, _html} = live(conn, path(meeting))
+
+      assert has_element?(view, "div[lang='pt-PT']")
+      refute has_element?(view, "div[lang='pt_PT']")
     end
 
     test "a tampered or stale token is invalid", %{conn: conn, user: user, type: type} do

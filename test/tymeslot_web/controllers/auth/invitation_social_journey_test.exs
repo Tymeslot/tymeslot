@@ -7,19 +7,21 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   are all real.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
   @moduletag :controllers
   @moduletag :integration
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.RateLimiterTestHelpers, only: [exhaust_limit!: 2]
   import Tymeslot.Test.OAuthProviderStub
 
   alias Ecto.Changeset
   alias Phoenix.Flash
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.{Invitations, UserSchema}
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Infrastructure.Config
@@ -29,7 +31,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   setup :setup_providers
 
   setup do
-    Application.put_env(:tymeslot, :enable_admin_ui, true)
+    with_scoped_config(:tymeslot, :enable_admin_ui, true)
     admin = insert(:user, is_admin: true)
     {:ok, invitee} = Invitations.invite(admin, "invitee@example.com")
     {:ok, invitee: invitee, path: invitation_path(invitee)}
@@ -76,9 +78,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
     invitee: invitee,
     path: path
   } do
-    original = Application.get_env(:tymeslot, :registration_enabled, true)
-    Application.put_env(:tymeslot, :registration_enabled, false)
-    on_exit(fn -> Application.put_env(:tymeslot, :registration_enabled, original) end)
+    with_scoped_config(:tymeslot, :registration_enabled, false)
 
     stub_github(%{"id" => 7101, "email" => "closed@example.com"}, [
       %{"email" => "closed@example.com", "primary" => true, "verified" => true}
@@ -118,7 +118,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   test "an expired invitation is refused at the callback", %{invitee: invitee, path: path} do
     stub_sso(%{"sub" => "sub-late", "email" => "late@example.com", "email_verified" => true})
     start = post(build_conn(), path <> "/oauth")
-    %{"state" => state} = start |> redirected_to(302) |> authorise_params()
+    %{"state" => state} = start |> provider_url() |> authorise_params()
 
     eight_days_ago = DateTime.add(DateTime.utc_now(:second), -8, :day)
 
@@ -145,7 +145,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
     # The flow starts while the invitation is still live: the raw token now
     # waits in the session for the callback.
     start = post(build_conn(), path <> "/github")
-    %{"state" => state} = start |> redirected_to(302) |> authorise_params()
+    %{"state" => state} = start |> provider_url() |> authorise_params()
 
     {:ok, _revoked} = Invitations.revoke(insert(:user, is_admin: true), invitee.id)
 
@@ -172,7 +172,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
     ])
 
     abandoned = post(build_conn(), path <> "/github")
-    assert redirected_to(abandoned, 302) =~ "github.com"
+    assert provider_url(abandoned) =~ "https://github.com/"
 
     conn = abandoned |> recycle() |> sign_in("github")
 
@@ -189,7 +189,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
 
     conn = sign_in(build_conn(), "github")
 
-    assert redirected_to(conn) == ~p"/?auth=login"
+    assert redirected_to(conn) == ~p"/auth/login?error=oauth"
     assert Flash.get(conn.assigns.flash, :info) =~ "Open the invitation link we emailed you"
     refute get_session(conn, :user_token)
 
@@ -208,7 +208,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
 
     conn = %{build_conn() | remote_ip: {10, 77, 0, 4}}
     start = post(conn, path <> "/github")
-    %{"state" => state} = start |> redirected_to(302) |> authorise_params()
+    %{"state" => state} = start |> provider_url() |> authorise_params()
 
     exhaust_limit!(:invitation_accept, "10.77.0.4")
 
@@ -228,9 +228,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   end
 
   test "with password sign-in off, the page offers the providers alone", %{path: path} do
-    original = Application.get_env(:tymeslot, :password_auth_enabled)
-    Application.put_env(:tymeslot, :password_auth_enabled, false)
-    on_exit(fn -> Application.put_env(:tymeslot, :password_auth_enabled, original) end)
+    with_scoped_config(:tymeslot, :password_auth_enabled, false)
 
     page = build_conn() |> get(path) |> html_response(200)
 
@@ -239,8 +237,8 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   end
 
   test "a disabled provider is not started", %{path: path} do
-    social_auth = Application.get_env(:tymeslot, :social_auth)
-    Application.put_env(:tymeslot, :social_auth, Keyword.put(social_auth, :github_enabled, false))
+    social_auth = AppEnv.get_env(:tymeslot, :social_auth)
+    with_scoped_config(:tymeslot, :social_auth, Keyword.put(social_auth, :github_enabled, false))
 
     conn = post(build_conn(), path <> "/github")
 
@@ -248,11 +246,43 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
     assert Flash.get(conn.assigns.flash, :error) =~ "not available"
   end
 
-  # Follows the invitation page's provider button through the provider's
-  # authorise redirect and back to its callback.
+  test "every provider is reached by a refresh, never a redirect form-action would check", %{
+    path: path
+  } do
+    for {provider, authorise_prefix} <- [
+          {"github", "https://github.com/login/oauth/authorize?"},
+          {"google", "https://accounts.google.com/o/oauth2/v2/auth?"},
+          {"oauth", "https://sso.example.com/authorize?"}
+        ] do
+      start = post(build_conn(), path <> "/" <> provider)
+
+      assert get_resp_header(start, "location") == [], provider
+      assert String.starts_with?(provider_url(start), authorise_prefix), provider
+    end
+  end
+
+  # The page the provider button's post answers with: a refresh to the
+  # provider's authorise URL, and a link to it for a browser that ignores the
+  # refresh. Returns the URL.
+  defp provider_url(start) do
+    page = html_response(start, 200)
+    assert ["0;url=" <> url] = get_resp_header(start, "refresh")
+
+    link =
+      page
+      |> LazyHTML.from_document()
+      |> LazyHTML.query(~s|[data-testid="invitation-continue-to-provider"]|)
+      |> LazyHTML.attribute("href")
+
+    assert link == [url]
+    url
+  end
+
+  # Follows the invitation page's provider button through the page that
+  # passes the invitee to the provider, and back to its callback.
   defp accept_with(conn, path, provider) do
     start = post(conn, path <> "/" <> provider)
-    %{"state" => state} = start |> redirected_to(302) |> authorise_params()
+    %{"state" => state} = start |> provider_url() |> authorise_params()
 
     start
     |> recycle()

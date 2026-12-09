@@ -1,5 +1,5 @@
 defmodule Tymeslot.Integrations.VideoTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   use Oban.Testing, repo: Tymeslot.Repo
@@ -309,6 +309,10 @@ defmodule Tymeslot.Integrations.VideoTest do
         backoff_ms: :timer.hours(1)
       })
       |> Repo.insert!()
+
+      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 200, body: "{}"}}
+      end)
 
       assert {:ok, _updated} =
                Video.update_integration(user.id, integration.id, %{

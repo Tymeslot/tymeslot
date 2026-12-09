@@ -21,9 +21,15 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.DateTimeUtils
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Components.CoreComponents.DateTimePicker.Value
-  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.{Autosave, OfferedTimeHandlers}
-  alias TymeslotWeb.Helpers.LocaleFormat
+
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.{
+    Autosave,
+    OfferedTimeHandlers,
+    SeriesHandlers
+  }
+
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
@@ -122,11 +128,14 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
 
   @spec toggle_fixed_dates(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def toggle_fixed_dates(socket) do
-    if dates_planned?(socket.assigns) do
+    %{fixed_dates: on?} = assigns = socket.assigns
+
+    if dates_planned?(assigns) or
+         (not on? and SeriesHandlers.setting_conflict(assigns, :fixed_dates) != nil) do
       socket
     else
       socket
-      |> Component.assign(:fixed_dates, not socket.assigns.fixed_dates)
+      |> Component.assign(:fixed_dates, not on?)
       |> Autosave.maybe_run()
     end
   end

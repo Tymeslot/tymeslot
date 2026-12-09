@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Video.AccountCleanupTest do
 
   @moduletag :integrations
   @moduletag :video
+  @moduletag sync: [:logger, :app_env]
 
   import Mox
   import Tymeslot.ConfigTestHelpers

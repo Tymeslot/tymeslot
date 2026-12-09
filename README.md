@@ -60,7 +60,8 @@
   <img src="./priv/static/icons/providers/video/medium/jitsi.webp" alt="Jitsi Meet" title="Jitsi Meet" height="32" />&nbsp;
   <img src="./priv/static/icons/providers/video/medium/mirotalk.webp" alt="MiroTalk P2P" title="MiroTalk P2P" height="32" />&nbsp;
   <img src="./priv/static/icons/providers/video/kmeet.svg" alt="kMeet" title="kMeet" height="32" />&nbsp;
-  <img src="./priv/static/icons/providers/video/generic.svg" alt="Nextcloud Talk" title="Nextcloud Talk" height="32" />
+  <img src="./priv/static/icons/providers/video/generic.svg" alt="Nextcloud Talk" title="Nextcloud Talk" height="32" />&nbsp;
+  <img src="./priv/static/icons/providers/video/whereby.svg" alt="Whereby" title="Whereby" height="32" />
 </p>
 
 <br />
@@ -130,14 +131,14 @@ No add-ons and no per-feature upsells: self-hosted gets all of it.
 | **Meeting types** | Durations, custom questions, booking limits, approval before confirming, several locations per type for the guest to pick from. |
 | **Availability** | Named schedules with hours, breaks and date overrides; buffers, minimum notice and booking window per type. |
 | **Calendars** | Two-way sync with Google, Outlook, iCloud and any CalDAV server (Nextcloud, Radicale, Zimbra, Baikal, mailbox.org). A conflict anywhere blocks the slot everywhere. Full in-app calendar. |
-| **Video & location** | Rooms created automatically on Google Meet, Teams, Zoom, Jitsi, MiroTalk, kMeet or Nextcloud Talk; in person, phone or a custom link. |
-| **Emails** | Branded, responsive templates with an `.ics` invite, configurable reminders, login-free cancellation and rescheduling, and optional custom email senders for scheduling email. [Setup →](docs/CUSTOM_SENDER.md) |
+| **Video & location** | Rooms created automatically on Google Meet, Teams, Zoom, Jitsi, MiroTalk, kMeet, Whereby or Nextcloud Talk; in person, phone or a custom link. |
+| **Emails** | Branded, responsive templates with an `.ics` invite, configurable reminders, cancel or reschedule links that need no login, and optional custom email senders for scheduling email. [Setup →](docs/CUSTOM_SENDER.md) |
 | **Automation** | `meeting_created`, `meeting_cancelled` and `meeting_rescheduled` webhooks (HMAC-signed) for n8n, Zapier, Make or your backend; Slack and Telegram notifications. |
 | **Embed** | Inline, popup or floating button. Tokens are signed and domain-locked. |
 | **Payments** | Optional paid bookings through Stripe Connect, off by default and fee-free for self-hosters. [Setup →](https://tymeslot.app/docs/stripe-self-hosting?utm_source=github&utm_medium=readme&utm_campaign=core) |
 | **Sign-in & admin** | Email and password, Google, GitHub, generic OAuth/OIDC (Keycloak, Authentik, Okta, Azure AD). Toggle registration and password sign-in from `/admin` without a redeploy. |
 | **Privacy & security** | No third-party trackers or pixels, credentials encrypted at rest, rate-limited public endpoints, CSRF protection and signed tokens. |
-| **Languages** | English, German, French, Italian, Czech, Polish, Ukrainian, Brazilian Portuguese and Spanish, across the dashboard, booking pages and every email; Dutch on booking pages and in the emails your guests receive. |
+| **Languages** | English, German, French, Italian, Czech, Polish, Ukrainian, Brazilian and European Portuguese, and Spanish, across the dashboard, booking pages and every email; Dutch on booking pages and in the emails your guests receive. |
 | **Under the hood** | Elixir/OTP, Phoenix LiveView, PostgreSQL 14+, Oban. Supervised processes restart a failing sync instead of taking your booking page down. |
 
 <a id="self-host"></a>

@@ -41,7 +41,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequest do
   }
 
   alias Tymeslot.Utils.DateTimeUtils
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest

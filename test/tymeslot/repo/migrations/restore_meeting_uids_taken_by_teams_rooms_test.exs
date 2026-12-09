@@ -11,6 +11,7 @@ defmodule Tymeslot.Repo.Migrations.RestoreMeetingUidsTakenByTeamsRoomsTest do
   @moduletag :meetings
   @moduletag :video
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   import Tymeslot.Factory
 

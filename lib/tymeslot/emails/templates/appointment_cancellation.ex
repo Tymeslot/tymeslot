@@ -29,7 +29,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
     Urls
   }
 
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest

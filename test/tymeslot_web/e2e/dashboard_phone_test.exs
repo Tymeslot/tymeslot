@@ -19,10 +19,12 @@ defmodule TymeslotWeb.E2E.DashboardPhoneTest do
   """
   use TymeslotWeb.BrowserCase, async: false
 
+  alias Tymeslot.Profiles
   alias Tymeslot.TestHelpers.Eventually
 
   @moduletag :e2e
   @moduletag :dashboard
+  @moduletag sync: :browser
 
   @width 320
   @height 844
@@ -65,6 +67,22 @@ defmodule TymeslotWeb.E2E.DashboardPhoneTest do
 
     assert overflowing == [],
            "Horizontal overflow at #{@width}px:\n\n  " <> Enum.join(overflowing, "\n  ")
+  end
+
+  test "the embed page's security tab, with a domain allowed, fits a 320px screen",
+       %{conn: conn} do
+    {conn, user} = log_in_at_phone_width(conn)
+
+    # One allowed domain draws "Disable All Embedding" beside "Add Domain".
+    {:ok, _profile} =
+      user.id |> Profiles.get_profile() |> Profiles.update_allowed_embed_domains(["example.com"])
+
+    conn
+    |> visit("/dashboard/embed")
+    |> wait_for_dashboard()
+    |> click("#embed-settings-tabs-tab-security")
+    |> assert_has("button", text: "Disable All Embedding")
+    |> assert_no_horizontal_overflow("the embed security tab at #{@width}px")
   end
 
   test "the mobile sidebar opens, navigates to a section and closes", %{conn: conn} do

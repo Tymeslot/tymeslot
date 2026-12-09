@@ -16,6 +16,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.HostManaged
+  alias Tymeslot.Meetings.MeetingLocation
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Meetings.Seats
@@ -51,6 +52,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
     |> Recipient.as_seen_by(recipient)
     |> build(reminder_interval)
     |> with_seat_payment(recipient)
+    |> with_seat_calendar(recipient)
   end
 
   @doc """
@@ -187,7 +189,9 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       cancel_url: nil,
       reschedule_url: nil,
       view_url: nil,
-      dashboard_url: UrlBuilder.build_url("/dashboard/meetings")
+      calendar_ics_url: nil,
+      google_calendar_url: nil,
+      dashboard_url: UrlBuilder.dashboard_url(:meetings)
     }
   end
 
@@ -230,6 +234,19 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
     do: Map.put(details, :booking_payment, BookingPayments.payment_for_participant(id))
 
   defp with_seat_payment(details, _recipient), do: details
+
+  # The slot's uid is never a participant's to add, so their calendar links
+  # are their seat's own, under its management token. Moving the seat gives
+  # it a new token, so an older email's links add nothing after a move.
+  defp with_seat_calendar(details, %Recipient{kind: :participant, management_token: token})
+       when is_binary(token) do
+    Map.merge(details, %{
+      calendar_ics_url: Recipient.seat_calendar_url(token),
+      google_calendar_url: Recipient.seat_google_calendar_url(token)
+    })
+  end
+
+  defp with_seat_calendar(details, _recipient), do: details
 
   # The organiser's chosen clock, resolved once per payload rather than per
   # template. Deliberately namespaced away from the plain `:time_format` key the
@@ -390,6 +407,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
 
   defp url_details(meeting, organizer_profile) do
     links = MeetingLinks.for_meeting(meeting, organizer_profile)
+    calendar_urls = MeetingLinks.calendar_urls(meeting, organizer_profile)
 
     %{
       # nil when the meeting has no such link: the templates leave an action
@@ -397,6 +415,11 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       view_url: links.view_url,
       reschedule_url: links.reschedule_url,
       cancel_url: links.cancel_url,
+      # Built at send time like the links above. The entries they serve are
+      # decided at each visit, so an older email adds the meeting's current
+      # time. A group seat's links are its own instead (`with_seat_calendar/2`).
+      calendar_ics_url: calendar_urls.calendar_ics_url,
+      google_calendar_url: calendar_urls.google_calendar_url,
       # The host's public booking page, resolved at send time rather than read
       # from the meeting row: the booking page the meeting came through while
       # that page exists, else the host's current username.
@@ -561,7 +584,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   end
 
   # Derive a display location from the meeting's fields. A meeting held at a
-  # named place keeps it even with a video room (`BookingRequestLocation.place/1`);
+  # named place keeps it even with a video room (`Meetings.MeetingLocation.place/1`);
   # otherwise, when a video URL is present, the location is "Video Call".
   # When nothing is set, return nil so the rendering layer
   # (`Formatting.format_location/1`) substitutes the localised "TBD".
@@ -569,7 +592,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   # treat it as nil here so they also render translated.
   defp format_location(meeting) do
     cond do
-      place = BookingRequestLocation.place(meeting) -> place
+      place = MeetingLocation.place(meeting) -> place
       meeting.meeting_url -> "Video Call"
       meeting.location in [nil, ""] -> nil
       BookingRequestLocation.legacy_placeholder(meeting.location) == :to_be_determined -> nil

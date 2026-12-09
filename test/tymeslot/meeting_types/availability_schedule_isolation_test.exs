@@ -8,7 +8,7 @@ defmodule Tymeslot.MeetingTypes.AvailabilityScheduleIsolationTest do
   public booking page offers.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :meeting_types
 
   alias Tymeslot.MeetingTypes

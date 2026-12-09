@@ -22,8 +22,10 @@ defmodule Tymeslot.Auth.RegistrationCompositionTest do
   missing.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
+
+  import Tymeslot.ConfigTestHelpers
 
   @moduletag :auth
   @moduletag :integration
@@ -49,20 +51,7 @@ defmodule Tymeslot.Auth.RegistrationCompositionTest do
   setup do
     :ok = Auth.subscribe_to_user_registrations()
 
-    original_hook = Application.get_env(:tymeslot, :user_registered_hook)
-    Application.put_env(:tymeslot, :user_registered_hook, NoopHook)
-
-    on_exit(fn ->
-      if original_hook,
-        do: Application.put_env(:tymeslot, :user_registered_hook, original_hook),
-        else: Application.delete_env(:tymeslot, :user_registered_hook)
-    end)
-
-    RateLimiter.clear_all()
-
-    on_exit(fn -> RateLimiter.clear_all() end)
-
-    :ok
+    with_scoped_config(:tymeslot, :user_registered_hook, NoopHook)
   end
 
   describe "register_user/2 — full pipeline" do
@@ -141,9 +130,10 @@ defmodule Tymeslot.Auth.RegistrationCompositionTest do
 
       # The PubSub event, delivered to every subscriber in the node, names
       # the account and its provider and carries nothing else: no password
-      # hash, email or request data.
+      # hash, email or request data. Matching on the id skips the events of
+      # tests registering users at the same time.
       user_id = user.id
-      assert_received {:user_registered, payload}
+      assert_received {:user_registered, %{user_id: ^user_id} = payload}
       assert payload == %{user_id: user_id, provider: user.provider}
     end
   end
@@ -193,7 +183,7 @@ defmodule Tymeslot.Auth.RegistrationCompositionTest do
 
       # No user row was created despite the matching password and terms.
       refute Repo.get_by(UserSchema, email: email)
-      refute_received {:user_registered, _payload}
+      refute_enqueued(worker: UserRegisteredHookWorker)
     end
   end
 end

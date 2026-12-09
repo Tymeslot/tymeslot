@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.Utils.SafeXmlAtomTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: :global_state
 
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport
   alias Tymeslot.Integrations.Calendar.CalDAV.XmlHandler

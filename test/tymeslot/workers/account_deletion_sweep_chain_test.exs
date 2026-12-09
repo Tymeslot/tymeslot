@@ -7,7 +7,7 @@ defmodule Tymeslot.Workers.AccountDeletionSweepChainTest do
   `AccountDeletionWorkerTest`.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration
@@ -21,7 +21,7 @@ defmodule Tymeslot.Workers.AccountDeletionSweepChainTest do
   alias Tymeslot.Workers.{AccountDeletionSweepWorker, AccountDeletionWorker}
 
   setup do
-    with_config(:tymeslot, :account_deletion_hook, nil)
+    with_scoped_config(:tymeslot, :account_deletion_hook, nil)
     :ok
   end
 

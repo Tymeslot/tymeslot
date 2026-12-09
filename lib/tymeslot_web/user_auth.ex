@@ -50,8 +50,12 @@ defmodule TymeslotWeb.UserAuth do
   end
 
   @doc """
-  Signs the connection out: ends the session its token names and drops the
-  whole Plug session.
+  Signs the connection out: ends the session its token names, clears every
+  key from the Plug session and renews its id.
+
+  The session is cleared and renewed rather than dropped so that a flash put
+  after this call still reaches the page the response redirects to; a dropped
+  session discards it.
   """
   @spec delete_session(Plug.Conn.t()) :: Plug.Conn.t()
   def delete_session(conn) do
@@ -60,7 +64,7 @@ defmodule TymeslotWeb.UserAuth do
     |> Session.delete_session(ClientIP.request_opts(conn))
 
     conn
-    |> configure_session(drop: true)
+    |> configure_session(renew: true)
     |> clear_session()
   end
 

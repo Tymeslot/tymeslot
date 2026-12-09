@@ -17,7 +17,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderSsrfTest do
     site in `join_url_builder.ex`)
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integrations
   @moduletag :security
@@ -31,10 +31,10 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderSsrfTest do
 
   setup do
     # Use the real HTTPClient so the ssrf_protect option is evaluated.
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :environment, :prod)
-    with_config(:tymeslot, :allow_private_ips_for_calendar, false)
-    with_config(:tymeslot, :dns_resolver_module, MiroTalkSsrfPrivateResolver)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :environment, :prod)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+    with_scoped_config(:tymeslot, :dns_resolver_module, MiroTalkSsrfPrivateResolver)
     :ok
   end
 

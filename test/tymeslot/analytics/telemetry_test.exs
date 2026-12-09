@@ -6,6 +6,7 @@ defmodule Tymeslot.Analytics.TelemetryTest do
 
   @moduletag :unit
   @moduletag :analytics
+  @moduletag sync: :telemetry
 
   alias Tymeslot.Analytics.Telemetry
 

@@ -8,12 +8,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsDeleteOccurrenceTest do
   slot goes. The rewrite has to land on the copy the server holds, never on a
   stale one, or it would revert whatever changed there in the meantime.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integrations
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Client
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
@@ -197,6 +198,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsDeleteOccurrenceTest do
       assert {:ok, %{document: nil}} = delete_occurrence(occurrence(only_override))
       assert_received {:delete, @url}
     end
+
+    # A resource moved to another calendar leaves the same 404 behind.
+    test "a resource that is not there is deleted, or :not_found when asked to say" do
+      stub(Tymeslot.HTTPClientMock, :delete, fn _url, _headers, _opts ->
+        {:ok, %Req.Response{status: 404, body: ""}}
+      end)
+
+      occurrence = occurrence(%{document: calendar(@override), key: "20260112T100000"})
+      assert {:ok, %{document: nil}} = delete_occurrence(occurrence)
+
+      assert Events.delete_occurrence(@client, "/cal/", occurrence,
+               skip_breaker: true,
+               missing: :error
+             ) == {:error, :not_found}
+    end
   end
 
   describe "deleting an occurrence through the provider" do
@@ -235,16 +251,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsDeleteOccurrenceTest do
 
   describe "deleting an occurrence through the calendar context" do
     setup do
-      previous_module = Application.get_env(:tymeslot, :calendar_module)
-      Application.put_env(:tymeslot, :calendar_module, Operations)
-
-      on_exit(fn ->
-        if previous_module do
-          Application.put_env(:tymeslot, :calendar_module, previous_module)
-        else
-          Application.delete_env(:tymeslot, :calendar_module)
-        end
-      end)
+      with_scoped_config(:tymeslot, :calendar_module, Operations)
 
       user = insert(:user)
 

@@ -1,5 +1,5 @@
 defmodule Tymeslot.Workers.WebhookWorkerSecurityTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
 
@@ -17,7 +17,7 @@ defmodule Tymeslot.Workers.WebhookWorkerSecurityTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       environment: :test
     )
@@ -130,7 +130,7 @@ defmodule Tymeslot.Workers.WebhookWorkerSecurityTest do
     end
 
     test "blocks delivery and logs the attempt when the URL targets a private network in production" do
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
 
       meeting = insert(:meeting)
       # AWS metadata endpoint (common SSRF target)
@@ -157,7 +157,7 @@ defmodule Tymeslot.Workers.WebhookWorkerSecurityTest do
     end
 
     test "allows private-range URLs in non-production environments" do
-      with_config(:tymeslot, environment: :test)
+      with_scoped_config(:tymeslot, environment: :test)
 
       meeting = insert(:meeting)
       webhook = insert(:webhook, url: "http://169.254.169.254/test")
@@ -177,7 +177,7 @@ defmodule Tymeslot.Workers.WebhookWorkerSecurityTest do
     # The second HTTP call must never happen, because the redirect target
     # is re-validated by check_ssrf/1 before the re-POST.
     test "refuses to follow a redirect that points at loopback" do
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
       resolve_every_host_publicly()
 
       meeting = insert(:meeting)
@@ -209,7 +209,7 @@ defmodule Tymeslot.Workers.WebhookWorkerSecurityTest do
     end
 
     test "refuses to follow a redirect that points at the link-local range" do
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
       resolve_every_host_publicly()
 
       meeting = insert(:meeting)
@@ -243,7 +243,7 @@ defmodule Tymeslot.Workers.WebhookWorkerSecurityTest do
       # Use :test env so the initial and redirected URL only need to pass URL-
       # structure validation — the goal here is to prove the redirect loop
       # delivers the final response, not to re-test DNS filtering.
-      with_config(:tymeslot, environment: :test)
+      with_scoped_config(:tymeslot, environment: :test)
 
       meeting = insert(:meeting)
       webhook = insert(:webhook, url: "https://example.com/webhook")
@@ -281,10 +281,10 @@ defmodule Tymeslot.Workers.WebhookWorkerSecurityTest do
   describe "perform/1 - DNS-rebinding protection on redirect targets" do
     test "blocks a redirect to a hostname that DNS-resolves to a private IP" do
       # Run in production mode so both UrlValidation AND DnsResolution run.
-      with_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, environment: :prod)
       # Substitute the DNS resolver so we can simulate a rebinding response
       # without actually controlling DNS.
-      with_config(:tymeslot, :dns_resolver_module, Tymeslot.DnsResolverMock)
+      with_scoped_config(:tymeslot, :dns_resolver_module, Tymeslot.DnsResolverMock)
 
       meeting = insert(:meeting)
       webhook = insert(:webhook, url: "https://example.com/webhook")
@@ -325,8 +325,8 @@ defmodule Tymeslot.Workers.WebhookWorkerSecurityTest do
   # retried, never the permanent SSRF discard a private address earns.
   describe "perform/1 when a host does not resolve" do
     setup do
-      with_config(:tymeslot, environment: :prod)
-      with_config(:tymeslot, :dns_resolver_module, Tymeslot.DnsResolverMock)
+      with_scoped_config(:tymeslot, environment: :prod)
+      with_scoped_config(:tymeslot, :dns_resolver_module, Tymeslot.DnsResolverMock)
       %{meeting: insert(:meeting), webhook: insert(:webhook, url: "https://example.com/webhook")}
     end
 
@@ -382,7 +382,7 @@ defmodule Tymeslot.Workers.WebhookWorkerSecurityTest do
   # host keeps the redirect refusal honest: the IP-literal targets must still be
   # rejected by URL validation, which runs before the resolver is consulted.
   defp resolve_every_host_publicly do
-    with_config(:tymeslot, :dns_resolver_module, Tymeslot.DnsResolverMock)
+    with_scoped_config(:tymeslot, :dns_resolver_module, Tymeslot.DnsResolverMock)
 
     stub(Tymeslot.DnsResolverMock, :resolve_public, fn _url, _opts ->
       {:ok, [{93, 184, 216, 34}]}

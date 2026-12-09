@@ -484,3 +484,23 @@ msgstr "Evento eliminato, ma non è stato possibile avvisare i partecipanti."
 #, elixir-autogen, elixir-format
 msgid "Syncing with your calendar. Open the event to change the whole series."
 msgstr "Sincronizzazione con il tuo calendario in corso. Apri l'evento per modificare l'intera serie."
+
+#: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking page is no longer offered in that language. Please choose another one."
+msgstr "La tua pagina di prenotazione non è più disponibile in questa lingua. Scegline un'altra."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This event already has notes in Exchange that Tymeslot doesn't show, so they were not replaced. Please change them in Outlook."
+msgstr "Questo evento ha già in Exchange delle note che Tymeslot non mostra, quindi non sono state sostituite. Modificale in Outlook."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This event has moved to another calendar in your account. Please delete it there, in your calendar app."
+msgstr "Questo evento è stato spostato in un altro calendario del tuo account. Eliminalo da lì, nella tua app di calendario."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar couldn't confirm whether this event still exists, so it wasn't deleted. It is refreshing now; if the event is still there afterwards, try again."
+msgstr "Il tuo calendario non è riuscito a confermare se questo evento esiste ancora, quindi non è stato eliminato. Il calendario si sta aggiornando: se al termine l'evento è ancora presente, riprova."

@@ -23,6 +23,7 @@ defmodule Tymeslot.Repo.Migrations.SplitAvailabilityScheduleBuffersTest do
   @moduletag :database
   @moduletag :availability
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

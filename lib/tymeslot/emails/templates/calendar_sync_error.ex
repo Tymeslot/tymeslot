@@ -8,6 +8,7 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
   """
 
   alias Swoosh.Email
+  alias Tymeslot.AppEnv
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.MeetingTypes
 
@@ -92,7 +93,7 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
   """
   @spec recipient_email(meeting_map()) :: String.t()
   def recipient_email(meeting),
-    do: meeting.organizer_email || Application.get_env(:tymeslot, :email)[:from_email]
+    do: meeting.organizer_email || AppEnv.get_env(:tymeslot, :email)[:from_email]
 
   defp recipient(meeting) do
     {meeting.organizer_name || dgettext("emails_integrations", "Calendar Owner"),

@@ -12,7 +12,7 @@ defmodule Tymeslot.Notifications.RequestEventDeliveryTest do
   other event types.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   use Oban.Testing, repo: Tymeslot.Repo
 

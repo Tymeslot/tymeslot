@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.HealthCheck.Monitor do
   that tracking survives process restarts.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
 
@@ -169,7 +170,7 @@ defmodule Tymeslot.Integrations.HealthCheck.Monitor do
   """
   @spec sync_failure_threshold() :: pos_integer()
   def sync_failure_threshold do
-    Application.get_env(
+    AppEnv.get_env(
       :tymeslot,
       :sync_failure_unhealthy_threshold,
       @default_sync_failure_threshold

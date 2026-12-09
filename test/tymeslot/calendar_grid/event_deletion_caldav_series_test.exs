@@ -10,13 +10,14 @@ defmodule Tymeslot.CalendarGrid.EventDeletionCalDAVSeriesTest do
   scope decides between two very different requests: a rewrite of the
   resource without one occurrence, or a DELETE of the resource.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration
 
   import Ecto.Query, only: [select: 3, where: 3]
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
@@ -54,16 +55,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletionCalDAVSeriesTest do
   """
 
   setup do
-    previous_module = Application.get_env(:tymeslot, :calendar_module)
-    Application.put_env(:tymeslot, :calendar_module, Operations)
-
-    on_exit(fn ->
-      if previous_module do
-        Application.put_env(:tymeslot, :calendar_module, previous_module)
-      else
-        Application.delete_env(:tymeslot, :calendar_module)
-      end
-    end)
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
 
     user = insert(:user)
 

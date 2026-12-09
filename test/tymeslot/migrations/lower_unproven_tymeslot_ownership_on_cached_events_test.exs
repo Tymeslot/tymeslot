@@ -18,6 +18,7 @@ defmodule Tymeslot.Migrations.LowerUnprovenTymeslotOwnershipOnCachedEventsTest d
   @moduletag :database
   @moduletag :migrations
   @moduletag :calendar
+  @moduletag sync: :migrations
 
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo

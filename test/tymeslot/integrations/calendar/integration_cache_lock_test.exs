@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheLockTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: :sandbox
 
   import Tymeslot.Test.RaceConductor, only: [race: 1, unboxed: 1]
 

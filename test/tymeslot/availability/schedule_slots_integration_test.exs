@@ -18,8 +18,8 @@ defmodule Tymeslot.Availability.ScheduleSlotsIntegrationTest do
   alias Tymeslot.Availability.Breaks
   alias Tymeslot.Availability.Calculate
   alias Tymeslot.Availability.Schedules
-  alias Tymeslot.Availability.TimeSlots
   alias Tymeslot.Availability.WeeklySchedule
+  alias Tymeslot.AvailabilityTestHelpers
   alias Tymeslot.Bookings.Validation
 
   # A Wednesday, far enough ahead of `@now` that minimum notice never trims the
@@ -92,7 +92,7 @@ defmodule Tymeslot.Availability.ScheduleSlotsIntegrationTest do
     slots
   end
 
-  defp slot_times(slots), do: Enum.map(slots, &TimeSlots.parse_time_slot/1)
+  defp slot_times(slots), do: Enum.map(slots, &AvailabilityTestHelpers.slot_time/1)
 
   test "each meeting type offers slots from its own schedule", %{
     mornings: mornings,

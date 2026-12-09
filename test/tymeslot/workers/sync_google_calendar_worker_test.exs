@@ -1,5 +1,5 @@
 defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar
@@ -132,7 +132,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerTest do
     end
 
     test "a streak of cap hits eventually forces the integration unhealthy" do
-      with_config(:tymeslot, :sync_failure_unhealthy_threshold, 2)
+      with_scoped_config(:tymeslot, :sync_failure_unhealthy_threshold, 2)
 
       integration =
         insert(:calendar_integration,

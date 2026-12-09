@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.AppearanceTest do
   actions draw on the shared integration-write rate limiter.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :live
   @moduletag :calendar
@@ -21,11 +21,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.AppearanceTest do
   alias Tymeslot.Security.RateLimiter
 
   setup :setup_dashboard_user
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   defp open_manage_modal(conn, integration) do
     {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")

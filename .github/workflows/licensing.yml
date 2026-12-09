@@ -131,9 +131,15 @@ jobs:
     # fails the run. github.event.issue.pull_request is present only on pull request
     # comments, so it keeps this job off plain issues rather than letting them fail
     # loudly in front of whoever just commented.
+    #
+    # 'closed' is here only so the action can lock a merged pull request. It locks on
+    # any close, so an unmerged close is skipped: closing and reopening to retrigger
+    # the gates would otherwise leave the pull request locked and the reopen run
+    # unable to comment.
     if: >-
       github.server_url == 'https://github.com' &&
-      (github.event_name == 'pull_request_target' ||
+      ((github.event_name == 'pull_request_target' &&
+        (github.event.action != 'closed' || github.event.pull_request.merged)) ||
        (github.event.issue.pull_request &&
         (github.event.comment.body == 'recheck' ||
          contains(github.event.comment.body, 'I have read the Tymeslot Contributor Licence Agreement and I hereby sign it'))))

@@ -38,13 +38,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.Preview do
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.Calendar.BookingPreview
   alias TymeslotWeb.Dashboard.Calendar.LinkedText
   alias TymeslotWeb.Dashboard.Calendar.PreviewGuests
   alias TymeslotWeb.Dashboard.Calendar.TreatAs
   alias TymeslotWeb.Dashboard.Calendar.UndeliveredNotice
   alias TymeslotWeb.Dashboard.CalendarEditMessages
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   @doc "What `build/2` needs from the surface's assigns."
   @spec context(map()) :: map()
@@ -100,6 +100,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Preview do
       treat_as: TreatAs.state(event, blocking?(integration, entry), context),
       meeting_id: Map.get(event, :meeting_id),
       booking: BookingPreview.state(event, context.now),
+      can_change_time: Map.get(event, :can_change_time, false),
       move_to: move_to(event, context),
       undelivered: UndeliveredNotice.for_event(event, context.user_id)
     }

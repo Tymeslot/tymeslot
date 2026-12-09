@@ -6,7 +6,7 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
   whole, and the link resolved however it was addressed.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
@@ -364,14 +364,14 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
 
   describe "a paid series" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
         meeting_payments_enabled: true
       )
 
       Paid.stub_charge_backfill()
 
-      host = Paid.paid_host()
+      host = Paid.paid_host("grace-host")
       Paid.expect_checkout()
 
       assert {:ok, :payment_required, %{series: series}} =

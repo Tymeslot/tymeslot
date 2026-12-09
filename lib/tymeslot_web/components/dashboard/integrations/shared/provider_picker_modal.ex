@@ -97,7 +97,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ProviderPickerMod
           <div :for={group <- @groups} :if={group.providers != []} class="space-y-3">
             <h3
               :if={group.label}
-              class="text-token-2xs font-black uppercase tracking-widest text-tymeslot-400"
+              class="text-token-2xs font-black uppercase tracking-widest text-tymeslot-500"
             >
               {group.label}
             </h3>

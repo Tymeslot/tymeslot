@@ -1,18 +1,16 @@
 defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerCircuitBreakerTest do
   @moduledoc """
   Drives the disconnect worker against a genuinely open circuit breaker and a
-  full drain page. Both trip global, VM-wide state (the video circuit
-  breakers, and — for the pagination cases — the drain page size read from
-  application env), so this module runs `async: false`, mirroring
-  `calendar_api_circuit_breaker_test.exs`.
+  full drain page.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.MeetingTestHelpers
 
   alias Tymeslot.HTTPClientMock
@@ -24,11 +22,6 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerCircuitBreakerTest do
   alias Tymeslot.ZoomOAuthHelperMock
 
   setup :verify_on_exit!
-
-  setup do
-    VideoCircuitBreaker.reset(:zoom)
-    on_exit(fn -> VideoCircuitBreaker.reset(:zoom) end)
-  end
 
   # A grant without the update scope; the factory's Zoom holds all three.
   @zoom_scope "meeting:write:meeting meeting:delete:meeting"
@@ -139,11 +132,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerCircuitBreakerTest do
 
   describe "draining more meetings than one page covers" do
     setup do
-      Application.put_env(:tymeslot, :video_disconnect_drain_page_limit, 1)
-
-      on_exit(fn ->
-        Application.delete_env(:tymeslot, :video_disconnect_drain_page_limit)
-      end)
+      with_scoped_config(:tymeslot, :video_disconnect_drain_page_limit, 1)
     end
 
     test "drains every page in one run, then purges" do
@@ -256,12 +245,12 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerCircuitBreakerTest do
   end
 
   defp trip_zoom_breaker do
-    # `failure_threshold` for zoom (via `VideoCircuitBreaker`'s
-    # `@default_config`, since zoom has no per-provider override) is 3.
     # `{:provider_error, _}` is the tag `BreakerOutcome.classify/1` treats as
     # unconditional evidence of an outage; a bare `{:error, atom}` with an
     # unrecognised reason classifies as `:ignore` and would not trip it.
-    Enum.each(1..3, fn _i ->
+    threshold = VideoCircuitBreaker.get_config(:zoom).failure_threshold
+
+    Enum.each(1..threshold, fn _i ->
       VideoCircuitBreaker.call(:zoom, fn -> {:provider_error, :simulated_outage} end)
     end)
 

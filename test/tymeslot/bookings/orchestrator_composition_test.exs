@@ -19,7 +19,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
   coverage blind spot.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
@@ -41,7 +41,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
   alias Tymeslot.Workers.VideoRoomWorker
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       telegram_notifications_allowed: true,
       telegram_shared_bot: false
@@ -54,7 +54,9 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "organiser@example.com", name: "Organiser")
+    user =
+      insert(:user, email: "organiser-orchestrator-composition@example.com", name: "Organiser")
+
     profile = insert(:profile, user: user, timezone: "Europe/Berlin")
     # Booking composition is the subject here, so the host offers every hour
     # of every day and the schedule never refuses the bookings these tests make.
@@ -268,7 +270,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
         insert(:meeting,
           uid: UUID.generate(),
           organizer_user_id: user.id,
-          organizer_email: "organiser@example.com",
+          organizer_email: "organiser-orchestrator-composition@example.com",
           status: :cancelled,
           start_time: future_datetime(3, :day),
           end_time: DateTime.add(future_datetime(3, :day), 30, :minute)
@@ -303,7 +305,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
     insert(:meeting,
       uid: UUID.generate(),
       organizer_user_id: user.id,
-      organizer_email: "organiser@example.com",
+      organizer_email: "organiser-orchestrator-composition@example.com",
       start_time: start_time,
       end_time: DateTime.add(start_time, 30, :minute),
       duration: 30,
@@ -317,7 +319,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
     insert(:meeting,
       uid: UUID.generate(),
       organizer_user_id: user.id,
-      organizer_email: "organiser@example.com",
+      organizer_email: "organiser-orchestrator-composition@example.com",
       meeting_type_id: meeting_type.id,
       start_time: start_time,
       end_time: DateTime.add(start_time, 30, :minute),

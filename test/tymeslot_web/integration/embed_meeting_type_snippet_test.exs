@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Integration.EmbedMeetingTypeSnippetTest do
   `embed.js` puts in the iframe's fragment reach the LiveView as its
   `attendee_prefill` connect params, which is what the browser sends.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :embed
@@ -22,9 +22,7 @@ defmodule TymeslotWeb.Integration.EmbedMeetingTypeSnippetTest do
 
   alias Ecto.Changeset
   alias Tymeslot.BookingTestHelpers
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver.Page
 
@@ -32,8 +30,6 @@ defmodule TymeslotWeb.Integration.EmbedMeetingTypeSnippetTest do
   @iframe_query "embed=1&parent-origin=https%3A%2F%2Fembedder.test&layout=column&timezone=#{@timezone}"
 
   setup do
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     %{user: user, profile: profile} =

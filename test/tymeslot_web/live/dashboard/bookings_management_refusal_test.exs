@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementRefusalTest do
   went through the translated refusal rather than an English string.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   import Mox
   import Phoenix.LiveViewTest

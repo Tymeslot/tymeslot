@@ -7,6 +7,7 @@ defmodule Tymeslot.Slack.OAuth do
   - Exchanges the code for a bot token via `Tymeslot.Slack.API`.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.SignedToken
   alias Tymeslot.Slack.API
 
@@ -95,7 +96,7 @@ defmodule Tymeslot.Slack.OAuth do
   end
 
   defp require_config!(key) do
-    case Application.get_env(:tymeslot, key) do
+    case AppEnv.get_env(:tymeslot, key) do
       nil -> raise "Slack OAuth not configured: missing #{key}"
       value -> value
     end

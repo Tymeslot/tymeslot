@@ -3,6 +3,7 @@ defmodule TymeslotWeb.AdminLiveTest do
 
   @moduletag :live
   @moduletag :auth
+  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory
@@ -63,7 +64,7 @@ defmodule TymeslotWeb.AdminLiveTest do
       assert html =~ "Admin"
       # The first tab's own sections, not another tab's.
       assert html =~ "Password authentication"
-      assert html =~ "reCAPTCHA on signup"
+      assert html =~ "Bot protection on signup"
       refute html =~ "Booking analytics"
     end
 
@@ -267,7 +268,7 @@ defmodule TymeslotWeb.AdminLiveTest do
       assert html =~ "Cannot disable password authentication"
     end
 
-    test "reCAPTCHA toggle descriptions mention the key requirement",
+    test "the bot-protection provider description names the reCAPTCHA keys",
          %{conn: conn} do
       {:ok, _lv, html} = live(conn, ~p"/admin/settings")
 
@@ -427,7 +428,10 @@ defmodule TymeslotWeb.AdminLiveTest do
 
       Application.put_env(:tymeslot, :oauth_provider,
         client_id: "oidc-id",
-        client_secret: "oidc-secret"
+        client_secret: "oidc-secret",
+        authorize_url: "https://idp.example.com/authorize",
+        token_url: "https://idp.example.com/token",
+        userinfo_url: "https://idp.example.com/userinfo"
       )
 
       Application.put_env(:tymeslot, :password_auth_enabled, false)

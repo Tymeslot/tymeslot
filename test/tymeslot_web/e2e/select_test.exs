@@ -19,6 +19,7 @@ defmodule TymeslotWeb.E2E.SelectTest do
 
   @moduletag :e2e
   @moduletag :ui
+  @moduletag sync: :browser
 
   @question "cf-region"
 

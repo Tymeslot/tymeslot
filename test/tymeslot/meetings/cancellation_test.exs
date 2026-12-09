@@ -10,7 +10,7 @@ defmodule Tymeslot.Meetings.CancellationTest do
   request.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :meetings

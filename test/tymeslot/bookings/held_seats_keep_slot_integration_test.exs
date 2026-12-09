@@ -8,9 +8,7 @@ defmodule Tymeslot.Bookings.HeldSeatsKeepSlotIntegrationTest do
   slot back to life with a new calendar event.
   """
 
-  # async: false: the seat broadcast and the calendar mock's stubs are shared
-  # with the jobs performed here.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox
@@ -424,6 +422,43 @@ defmodule Tymeslot.Bookings.HeldSeatsKeepSlotIntegrationTest do
     assert %{status: :cancelled} = reload(ctx.slot)
     assert %{cancelled_at: %DateTime{}} = reload(ctx.confirmed)
     refute Repo.get(ParticipantSchema, ctx.held.id)
+  end
+
+  # A slot confirmed by a seat nobody verified (a first seat its meeting type
+  # did not gate, before the host turned verification on) carries no stamp
+  # from its first life. Held again, it takes one, so that its organiser,
+  # told it was cancelled, hears it is back on, or keeps it in their history.
+  describe "a slot first confirmed without a verified seat is held again" do
+    setup ctx do
+      Repo.update_all(where(MeetingSchema, id: ^ctx.slot.id), set: [email_verified_at: nil])
+      :ok
+    end
+
+    test "its held seat lapsing leaves it cancelled in the organiser's history", ctx do
+      assert {:ok, :meeting_cancelled} = CancelSeat.execute(ctx.confirmed.management_token)
+
+      assert %{status: :awaiting_verification, email_verified_at: %DateTime{}} =
+               reload(ctx.slot)
+
+      {:ok, _released} = EmailVerification.expire_seat(ctx.held)
+
+      assert %{status: :cancelled} = reload(ctx.slot)
+      assert ctx.slot.id in organiser_meeting_ids(ctx)
+    end
+
+    test "its held seat verifying tells the organiser it is back on", ctx do
+      assert {:ok, :meeting_cancelled} = CancelSeat.execute(ctx.confirmed.management_token)
+      assert {:ok, :verified, _slot} = EmailVerification.verify_seat(ctx.held)
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{
+          "action" => "send_seat_slot_revived",
+          "meeting_id" => ctx.slot.id,
+          "participant_id" => ctx.held.id
+        }
+      )
+    end
   end
 
   # The host's request asked the confirmed guest, now gone, for a new time.

@@ -37,6 +37,7 @@ defmodule TymeslotWeb.Test.FixtureTheme.Scheduling.BookingStep do
         payment_required={@meeting_type.payment_required}
         stage={:before}
       />
+      <BookingForm.bot_check />
       <button type="submit" form="booking-form" data-testid="submit-booking" data-intent="submit">
         {BookingLabels.submit_label(
           assigns[:is_rescheduling] || false,

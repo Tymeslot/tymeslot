@@ -6,8 +6,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
   once Stripe has stored an answer a resend would only replay.
   """
 
-  # async: false: admin alerts are captured through application env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
@@ -27,7 +26,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.Workers.SendRefundFailed
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   setup do
     host = insert(:user)
@@ -48,7 +47,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
 
     StripeStub.stub(:create_refund, fn request ->
       if request.headers["idempotency-key"] == first_key,
-        do: StripeStubResponses.refund(request, "re_MADE"),
+        do: StripeStubResponses.refund(request, "re_RETRY_MADE"),
         else: other_key.(request)
     end)
   end
@@ -78,7 +77,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
       assert Enum.uniq(create_keys()) == ["tymeslot:refund:#{refund.id}:1"]
       assert [_listed] = StripeStub.requests(:list_refunds)
 
-      assert %{status: :succeeded, stripe_refund_id: "re_MADE", failure_code: nil} =
+      assert %{status: :succeeded, stripe_refund_id: "re_RETRY_MADE", failure_code: nil} =
                RefundQueries.get(refund.id)
 
       assert %{refunded_amount_cents: 5_000, status: :refunded} = Repo.reload!(payment)
@@ -91,12 +90,15 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
       StripeStub.stub(:create_refund, {:transport_error, :timeout})
       assert {:pending, refund} = Refunds.refund_now(payment, 2_000, :host, [])
 
-      made_under_first_key(refund, &StripeStubResponses.refund(&1, "re_SECOND"))
+      made_under_first_key(refund, &StripeStubResponses.refund(&1, "re_RETRY_SECOND"))
 
       assert :ok = perform_job(ExecuteRefund, %{refund_id: refund.id})
 
       assert Enum.uniq(create_keys()) == ["tymeslot:refund:#{refund.id}:1"]
-      assert %{status: :succeeded, stripe_refund_id: "re_MADE"} = RefundQueries.get(refund.id)
+
+      assert %{status: :succeeded, stripe_refund_id: "re_RETRY_MADE"} =
+               RefundQueries.get(refund.id)
+
       assert %{refunded_amount_cents: 2_000} = Repo.reload!(payment)
     end
 
@@ -113,7 +115,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
         {409, %{"error" => %{"type" => "idempotency_error", "message" => "in progress"}}}
       )
 
-      StripeStub.expect(:create_refund, StripeStubResponses.refund("re_MADE"))
+      StripeStub.expect(:create_refund, StripeStubResponses.refund("re_RETRY_MADE"))
 
       assert {:pending, _refund} = Refunds.execute(refund, from_job: true)
       assert {:pending, _refund} = Refunds.execute(refund, from_job: true)
@@ -202,7 +204,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
 
       made =
         StripeFixtures.object("refund_with_charge", %{
-          "id" => "re_MADE",
+          "id" => "re_RETRY_MADE",
           "amount" => 5_000,
           "metadata" => %{"tymeslot_refund_id" => refund.id},
           "charge" => %{"amount_refunded" => 5_000}
@@ -213,7 +215,10 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
       assert :ok = perform_job(ExecuteRefund, %{refund_id: refund.id})
 
       assert create_keys() == ["tymeslot:refund:#{refund.id}:1", "tymeslot:refund:#{refund.id}:2"]
-      assert %{status: :succeeded, stripe_refund_id: "re_MADE"} = RefundQueries.get(refund.id)
+
+      assert %{status: :succeeded, stripe_refund_id: "re_RETRY_MADE"} =
+               RefundQueries.get(refund.id)
+
       refute_enqueued(worker: SendRefundFailed)
     end
   end

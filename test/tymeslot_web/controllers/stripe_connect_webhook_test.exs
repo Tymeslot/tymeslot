@@ -1,9 +1,10 @@
 defmodule TymeslotWeb.StripeConnectWebhookTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :payments
   @moduletag :controllers
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.MeetingTypes
@@ -18,13 +19,7 @@ defmodule TymeslotWeb.StripeConnectWebhookTest do
   @secret "whsec_test_connect"
 
   setup do
-    Application.put_env(:tymeslot, :stripe_connect_webhook_secret, @secret)
-
-    on_exit(fn ->
-      Application.delete_env(:tymeslot, :stripe_connect_webhook_secret)
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, :stripe_connect_webhook_secret, @secret)
   end
 
   defp post_connect(conn, payload, signature \\ nil) do
@@ -153,7 +148,7 @@ defmodule TymeslotWeb.StripeConnectWebhookTest do
     test "returns an empty 503 when the webhook secret is not configured (so Stripe retries)", %{
       conn: conn
     } do
-      Application.delete_env(:tymeslot, :stripe_connect_webhook_secret)
+      without_scoped_config(:tymeslot, :stripe_connect_webhook_secret)
 
       payload = ~s({"id":"evt_X","type":"account.updated"})
 
@@ -212,23 +207,10 @@ defmodule TymeslotWeb.StripeConnectWebhookTest do
 
   describe "account.application.deauthorized" do
     setup do
-      previous_checker = Application.get_env(:tymeslot, :feature_access_checker)
-      previous_payments = Application.get_env(:tymeslot, :meeting_payments_enabled)
-
-      Application.put_env(
-        :tymeslot,
-        :feature_access_checker,
-        Tymeslot.Features.DefaultAccessChecker
+      with_scoped_config(:tymeslot,
+        feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+        meeting_payments_enabled: true
       )
-
-      Application.put_env(:tymeslot, :meeting_payments_enabled, true)
-
-      on_exit(fn ->
-        Application.put_env(:tymeslot, :meeting_payments_enabled, previous_payments)
-        Application.put_env(:tymeslot, :feature_access_checker, previous_checker)
-      end)
-
-      :ok
     end
 
     test "a host removing Tymeslot at Stripe stops being offered paid types", %{conn: conn} do

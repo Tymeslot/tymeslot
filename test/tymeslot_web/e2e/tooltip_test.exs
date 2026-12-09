@@ -3,6 +3,7 @@ defmodule TymeslotWeb.E2E.TooltipTest do
 
   @moduletag :e2e
   @moduletag :profiles
+  @moduletag sync: :browser
 
   @tip "#language-automatic-tip"
 

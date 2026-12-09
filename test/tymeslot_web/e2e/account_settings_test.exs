@@ -3,6 +3,7 @@ defmodule TymeslotWeb.E2E.AccountSettingsTest do
 
   @moduletag :e2e
   @moduletag :profiles
+  @moduletag sync: :browser
 
   test "user changes password from account settings", %{conn: conn} do
     # A realistic address, longer than the factory's `user<n>@example.com`. An

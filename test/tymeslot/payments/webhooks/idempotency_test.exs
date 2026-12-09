@@ -1,5 +1,5 @@
 defmodule Tymeslot.Payments.Webhooks.IdempotencyTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :payments
   @moduletag :webhooks

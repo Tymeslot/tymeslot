@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.Live.Themes.RhythmMeetingTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :utils
 
   import Phoenix.LiveViewTest

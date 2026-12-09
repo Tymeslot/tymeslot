@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Video.TokenRefreshConcurrencyTest do
   # timing windows for concurrency testing, which would slow down async test workers.
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: :mox_global
 
   import Mox
   import Tymeslot.Factory

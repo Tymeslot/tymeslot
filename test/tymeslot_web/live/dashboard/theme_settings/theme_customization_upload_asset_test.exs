@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationUploadAssetTest 
 
   @moduletag :themes
   @moduletag :live
+  @moduletag sync: [:app_env, :file_system]
 
   import Tymeslot.DashboardTestHelpers
 

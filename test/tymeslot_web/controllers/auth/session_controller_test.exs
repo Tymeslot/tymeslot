@@ -1,6 +1,8 @@
 defmodule TymeslotWeb.SessionControllerTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :auth
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Phoenix.Flash
   alias Tymeslot.Auth.UserSessionQueries
@@ -9,7 +11,7 @@ defmodule TymeslotWeb.SessionControllerTest do
   alias Tymeslot.Factory
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Repo
-  alias Tymeslot.Security.{Password, RateLimiter}
+  alias Tymeslot.Security.Password
 
   describe "POST /auth/session" do
     setup do
@@ -189,9 +191,7 @@ defmodule TymeslotWeb.SessionControllerTest do
 
   describe "POST /auth/session — password auth disabled" do
     setup do
-      original = Application.get_env(:tymeslot, :password_auth_enabled)
-      Application.put_env(:tymeslot, :password_auth_enabled, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :password_auth_enabled, original) end)
+      with_scoped_config(:tymeslot, :password_auth_enabled, false)
 
       password = "Password1234!"
 
@@ -227,8 +227,6 @@ defmodule TymeslotWeb.SessionControllerTest do
 
   describe "rate limiting — POST /auth/session" do
     setup do
-      on_exit(fn -> RateLimiter.clear_all() end)
-
       password = "Password1234!"
 
       user =
@@ -331,9 +329,19 @@ defmodule TymeslotWeb.SessionControllerTest do
       user = Factory.insert(:user)
       conn = conn |> AuthTestHelpers.log_in_user(user) |> delete(~p"/auth/logout")
 
-      assert redirected_to(conn) == "/"
+      assert redirected_to(conn) == "/auth/login?signed_out=1"
       assert Flash.get(conn.assigns.flash, :info) =~ "Logged out successfully"
       refute get_session(conn, :user_token)
+    end
+
+    test "shows the signed-out message on the page it redirects to", %{conn: conn} do
+      user = Factory.insert(:user)
+      conn = conn |> AuthTestHelpers.log_in_user(user) |> delete(~p"/auth/logout")
+      redirect_path = redirected_to(conn)
+
+      html = conn |> recycle() |> get(redirect_path) |> html_response(200)
+
+      assert html =~ "Logged out successfully."
     end
 
     # A Sign Out link left open while the session changed (signed out in
@@ -349,7 +357,7 @@ defmodule TymeslotWeb.SessionControllerTest do
         |> put_private(:plug_skip_csrf_protection, false)
         |> delete(~p"/auth/logout", %{"_csrf_token" => "stale-token"})
 
-      assert redirected_to(conn) == "/"
+      assert redirected_to(conn) == "/auth/login?signed_out=1"
       assert Flash.get(conn.assigns.flash, :info) =~ "Logged out successfully"
       refute get_session(conn, :user_token)
       refute UserSessionQueries.get_user_by_session_token(token)

@@ -9,10 +9,12 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ReadPageSize do
   never needs a second page. Unset, the defaults apply.
   """
 
+  alias Tymeslot.AppEnv
+
   @doc "The page size for a read whose own default is `default`."
   @spec get(pos_integer()) :: pos_integer()
   def get(default) when is_integer(default) and default > 0 do
-    case Application.get_env(:tymeslot, :calendar_read_page_size) do
+    case AppEnv.get_env(:tymeslot, :calendar_read_page_size) do
       size when is_integer(size) and size > 0 -> size
       _unset -> default
     end

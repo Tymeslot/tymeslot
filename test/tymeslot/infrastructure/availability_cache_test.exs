@@ -20,6 +20,7 @@ defmodule Tymeslot.Infrastructure.AvailabilityCacheTest do
   alias Tymeslot.Infrastructure.AvailabilityCache
 
   @moduletag :availability
+  @moduletag sync: :global_state
 
   setup do
     user_id = System.unique_integer([:positive])

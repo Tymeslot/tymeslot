@@ -4,9 +4,7 @@ defmodule Tymeslot.Security.RateLimiterConsumeTest do
   email limits' configuration.
   """
 
-  # async: false: the buckets are global, and another module's setup clears
-  # them all.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 
@@ -21,8 +19,6 @@ defmodule Tymeslot.Security.RateLimiterConsumeTest do
   @day 86_400_000
 
   setup do
-    RateLimiter.clear_all()
-    on_exit(&RateLimiter.clear_all/0)
     :ok
   end
 

@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Live.Themes.PaperDetailsRemountTest do
   unchanged (the heading's), so the hook has to sit on the wrapper whose id
   changes with every pick, not on anything inside it.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :live

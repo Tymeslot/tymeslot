@@ -56,6 +56,27 @@ defmodule Tymeslot.Factory.VideoIntegrationFactories do
       end
 
       @doc """
+      A Whereby integration holding the API key `whereby-key-123456` and no
+      other credential.
+      """
+      @spec whereby_video_integration_factory() :: VideoIntegrationSchema.t()
+      def whereby_video_integration_factory do
+        struct!(video_integration_factory(),
+          name: "Whereby",
+          provider: "whereby",
+          base_url: nil,
+          api_key_encrypted: Encryption.encrypt("whereby-key-123456"),
+          tenant_id_encrypted: nil,
+          client_id_encrypted: nil,
+          client_secret_encrypted: nil,
+          teams_user_id_encrypted: nil,
+          access_token_encrypted: nil,
+          refresh_token_encrypted: nil,
+          provider_account_id: nil
+        )
+      end
+
+      @doc """
       A Nextcloud Talk integration on `https://cloud.example.com`, signed in
       as `organiser` with the app password `Abcde-Fghij-Klmno-Pqrst-Uvwxy`.
 

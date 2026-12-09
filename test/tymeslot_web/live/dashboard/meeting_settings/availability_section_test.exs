@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.AvailabilitySectionTest do
   happened to be default at the time.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live

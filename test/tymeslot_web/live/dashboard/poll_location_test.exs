@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.PollLocationTest do
   location named while the poll has none of its own, and the editor of an
   open poll.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

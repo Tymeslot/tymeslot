@@ -1,5 +1,5 @@
 defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscoveryTest do
-  use Tymeslot.ExchangeCase, async: false
+  use Tymeslot.ExchangeCase, async: true
 
   @moduletag :integrations
   @moduletag :calendar

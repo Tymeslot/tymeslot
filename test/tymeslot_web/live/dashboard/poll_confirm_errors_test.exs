@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.PollConfirmErrorsTest do
   confirmed for a reason they can act on, rather than asking them to try
   again.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

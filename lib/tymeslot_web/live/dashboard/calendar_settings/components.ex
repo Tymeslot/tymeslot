@@ -200,7 +200,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
             <div class="w-2 h-2 rounded-token-full bg-tymeslot-300"></div>
             {dgettext("dashboard_calendar_settings", "Paused Calendars")}
           </h2>
-          <p class="text-tymeslot-400 font-medium mt-1 ml-5">
+          <p class="text-tymeslot-500 font-medium mt-1 ml-5">
             {dgettext(
               "dashboard_calendar_settings",
               "These calendars are currently ignored during conflict checking."

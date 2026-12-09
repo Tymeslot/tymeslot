@@ -40,6 +40,7 @@ defmodule TymeslotWeb.DashboardPubsubCompositionTest do
   @moduletag :integration
   @moduletag :meetings
   @moduletag :live
+  @moduletag sync: :global_state
 
   import Mox
   import Phoenix.LiveViewTest

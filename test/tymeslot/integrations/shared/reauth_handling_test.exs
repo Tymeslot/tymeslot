@@ -8,6 +8,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
 
   @moduletag :integrations
   @moduletag :security
+  @moduletag sync: :migrations
 
   use Oban.Testing, repo: Tymeslot.Repo
 

@@ -2,7 +2,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingNewTimesTest do
   @moduledoc """
   Which times the public voting page labels as new to a returning voter.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :utils
   @moduletag :polls
 

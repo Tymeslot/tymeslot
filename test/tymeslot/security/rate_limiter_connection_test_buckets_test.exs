@@ -13,10 +13,7 @@ defmodule Tymeslot.Security.RateLimiterConnectionTestBucketsTest do
   this file covers the ones the others leave untouched.
   """
 
-  # Synchronous like the other rate-limiter suites: several tests call
-  # `RateLimiter.clear_all/0`, which wipes the shared ETS table these counts
-  # depend on.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :security
@@ -24,6 +21,7 @@ defmodule Tymeslot.Security.RateLimiterConnectionTestBucketsTest do
   alias Tymeslot.Integrations.Video.Providers.JitsiProvider
   alias Tymeslot.Integrations.Video.Providers.KmeetProvider
   alias Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider
+  alias Tymeslot.Integrations.Video.Providers.WherebyProvider
   alias Tymeslot.Security.RateLimiter
 
   # The custom video provider's bucket is deliberately tighter than every
@@ -134,6 +132,23 @@ defmodule Tymeslot.Security.RateLimiterConnectionTestBucketsTest do
 
       # Exhausting :nextcloud must not have drawn from :caldav's own budget.
       assert :ok = RateLimiter.check_connection_test_rate_limit(:caldav, {:user, user.id})
+    end
+  end
+
+  describe ":whereby bucket" do
+    test "declared by the provider, on the default budget, independent of :kmeet" do
+      user = insert(:user)
+      bucket = WherebyProvider.connection_test_bucket()
+      assert bucket == :whereby
+
+      for _i <- 1..@default_limit do
+        assert :ok = RateLimiter.check_connection_test_rate_limit(bucket, {:user, user.id})
+      end
+
+      assert {:error, :rate_limited, _message} =
+               RateLimiter.check_connection_test_rate_limit(bucket, {:user, user.id})
+
+      assert :ok = RateLimiter.check_connection_test_rate_limit(:kmeet, {:user, user.id})
     end
   end
 end

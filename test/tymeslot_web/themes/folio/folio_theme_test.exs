@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Themes.Folio.FolioThemeTest do
   scheme, and the default pages inside Folio's card. The shared suites
   (`ThemeTestMatrix`) cover the booking flow itself.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :integration

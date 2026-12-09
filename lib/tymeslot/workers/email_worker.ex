@@ -22,6 +22,7 @@ defmodule Tymeslot.Workers.EmailWorker do
     # Higher priority (0-3, lower number = higher priority)
     priority: 1
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Clock
   alias Tymeslot.Emails.Delivery
   alias Tymeslot.Emails.EmailActions
@@ -295,7 +296,7 @@ defmodule Tymeslot.Workers.EmailWorker do
   """
   @spec email_timeout_ms(map()) :: pos_integer()
   def email_timeout_ms(args \\ %{}) when is_map(args) do
-    Application.get_env(:tymeslot, :email_timeout_ms) ||
+    AppEnv.get_env(:tymeslot, :email_timeout_ms) ||
       (max(max_recipients() + @sends_beyond_guests, calendar_recipients(args)) +
          @headroom_deadlines) * Delivery.send_budget_ms()
   end

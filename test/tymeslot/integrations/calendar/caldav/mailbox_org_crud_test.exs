@@ -1,5 +1,5 @@
 defmodule Tymeslot.Integrations.Calendar.CalDAV.MailboxOrgCrudTest do
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
   @moduletag :integrations
 
   alias Tymeslot.Integrations.Calendar.CalDAV.{

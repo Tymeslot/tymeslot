@@ -14,6 +14,7 @@ defmodule Tymeslot.Notifications.SeriesEventsSubscriptionMigrationTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :automation
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Slack.SlackIntegrationSchema

@@ -56,6 +56,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Themes.Shared.BookingLocation
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
+  alias TymeslotWeb.Themes.Shared.SecurityFields
   alias TymeslotWeb.Themes.Shared.VerificationResend
 
   require Logger
@@ -122,6 +123,25 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   def submit_booking(socket, booking_params) do
     Logger.info("Submit event triggered for booking form")
 
+    socket
+    |> SecurityFields.captcha_reached(false)
+    |> attempt_booking(booking_params)
+    |> reset_captcha_on_failure()
+  end
+
+  # A submit that ends here, on the form, back on the schedule or back on the
+  # series moment, after the bot check ran (`BookingGuards`) with a payload
+  # has spent it, and it is accepted once: the widget starts again, so the
+  # visitor's next submit carries a fresh one. A refusal before the check (a
+  # field the form rejects), or one that carried no payload, leaves the widget
+  # as it is.
+  defp reset_captcha_on_failure({outcome, socket})
+       when outcome in [:error, :slot_taken, :series_unavailable],
+       do: {outcome, SecurityFields.push_captcha_reset_if_reached(socket, :booking)}
+
+  defp reset_captcha_on_failure(result), do: result
+
+  defp attempt_booking(socket, booking_params) do
     # The cheapest gate, checked before validation: a tripped honeypot means
     # nothing else about the submission is worth processing.
     if Honeypot.tripped?(booking_params) do
@@ -207,20 +227,20 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   defp assign_booked_identity(socket, _meeting, DemoOrchestrator) do
     socket
     |> assign(:meeting_uid, nil)
-    |> assign(:seat_calendar_url, nil)
+    |> assign(:seat_token, nil)
   end
 
   defp assign_booked_identity(socket, meeting, _orchestrator) do
-    {meeting_uid, seat_calendar_url} =
+    {meeting_uid, seat_token} =
       case Meetings.booker_calendar(meeting) do
         {:meeting, uid} -> {uid, nil}
-        {:seat, url} -> {nil, url}
+        {:seat, token} -> {nil, token}
         :none -> {nil, nil}
       end
 
     socket
     |> assign(:meeting_uid, meeting_uid)
-    |> assign(:seat_calendar_url, seat_calendar_url)
+    |> assign(:seat_token, seat_token)
   end
 
   # Handles booking submission errors: updates the socket with the
@@ -339,6 +359,8 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   end
 
   defp handle_submit_result(socket, result, sanitized_params, orchestrator) do
+    if accepted?(result), do: BookingGuards.charge_host_cap(socket)
+
     case result do
       {:ok, :payment_required, %{meeting: meeting, seat_hold: hold, checkout_url: url}} ->
         handle_seat_payment_required(socket, meeting, hold, url, sanitized_params)
@@ -367,6 +389,10 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
         handle_booking_error(socket, reason)
     end
   end
+
+  defp accepted?({:ok, _booked}), do: true
+  defp accepted?({:ok, :payment_required, _held}), do: true
+  defp accepted?(_refused), do: false
 
   # A booked series is confirmed through its first session, as the booker
   # holds it: their seat on a group type's session. The confirmation lists

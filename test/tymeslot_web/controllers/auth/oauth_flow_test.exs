@@ -13,6 +13,7 @@ defmodule TymeslotWeb.OAuthFlowTest do
 
   @moduletag :auth
   @moduletag :integration
+  @moduletag sync: [:meck, :logger, :telemetry, :app_env]
 
   import Ecto.Query
   import Tymeslot.Test.OAuthProviderStub

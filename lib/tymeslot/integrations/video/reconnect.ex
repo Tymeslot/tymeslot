@@ -1,7 +1,8 @@
 defmodule Tymeslot.Integrations.Video.Reconnect do
   @moduledoc """
-  Saves credentials proven to work, declares the integration recovered, and
-  catches its rooms up on what they missed while it needed reconnecting.
+  Saves credentials proven to work, declares the integration recovered,
+  catches its rooms up on what they missed while it needed reconnecting, and
+  creates the rooms its upcoming bookings are still missing.
 
   A proof is the owner's own evidence that the integration works again, so the
   health row is reset at once (`HealthCheck.mark_user_recovered/2`) rather than
@@ -23,7 +24,13 @@ defmodule Tymeslot.Integrations.Video.Reconnect do
   self-hosted server each refusal counts against its brute-force protection.
   Only providers whose rooms hold the booking's time or name are caught up
   (`ProviderConfig.rooms_updated_on_reschedule?/1`); every other provider's
-  room is a link with nothing to update or delete.
+  room has nothing to update, and `Tymeslot.Workers.OrphanedVideoRoomScanWorker`
+  deletes those that outlived a released booking.
+
+  A booking made while the integration was flagged or switched off has no room
+  at all, whatever the provider: its creation job was discarded. Every proven
+  reconnect queues creation for such bookings, so a meeting does not have to
+  wait for the nightly `Tymeslot.Workers.VideoRoomRecoveryScanWorker`.
   """
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -33,6 +40,7 @@ defmodule Tymeslot.Integrations.Video.Reconnect do
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Meetings.MeetingListQueries
   alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Workers.VideoRoomWorker
   alias Tymeslot.Workers.VideoSyncWorker
 
   require Logger
@@ -43,8 +51,8 @@ defmodule Tymeslot.Integrations.Video.Reconnect do
 
   @doc """
   Saves `attrs` on `integration` as credentials proven to work, clearing its
-  reconnect flag and resetting its health row, and catches its rooms up when
-  the row was flagged as it was written.
+  reconnect flag and resetting its health row, catches its rooms up when the
+  row was flagged as it was written, and queues the rooms still missing.
   """
   @spec save(VideoIntegrationSchema.t(), map()) ::
           {:ok, VideoIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
@@ -53,6 +61,7 @@ defmodule Tymeslot.Integrations.Video.Reconnect do
       {:ok, updated, was_flagged?} ->
         HealthCheck.mark_user_recovered(:video, updated.id)
         if was_flagged?, do: catch_up_rooms(updated)
+        create_missing_rooms(updated)
         {:ok, updated}
 
       {:error, _changeset} = error ->
@@ -76,6 +85,19 @@ defmodule Tymeslot.Integrations.Video.Reconnect do
     end
 
     :ok
+  end
+
+  # A failed insert is logged by the worker; the nightly scan tries it again.
+  defp create_missing_rooms(%VideoIntegrationSchema{id: id}) do
+    meeting_ids =
+      MeetingListQueries.list_ids_missing_video_room_for_integration(
+        id,
+        DateTime.utc_now(),
+        @room_limit
+      )
+
+    warn_when_capped(meeting_ids, id)
+    Enum.each(meeting_ids, &VideoRoomWorker.schedule_video_room_creation/1)
   end
 
   defp warn_when_capped(rooms, integration_id) when length(rooms) >= @room_limit do

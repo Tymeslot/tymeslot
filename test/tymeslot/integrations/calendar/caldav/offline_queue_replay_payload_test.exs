@@ -4,7 +4,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueReplayPayloadTest do
   for a create, and a synced document's stored alarms left untouched.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Tymeslot.ConfigTestHelpers
 
@@ -43,7 +43,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueReplayPayloadTest do
   end
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     integration =
       insert(:calendar_integration,

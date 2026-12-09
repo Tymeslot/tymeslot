@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubsSyncTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: [:mox_global, :app_env]
 
   import ExUnit.CaptureLog
   import Mox

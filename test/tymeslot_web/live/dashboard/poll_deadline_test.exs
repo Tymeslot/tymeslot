@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Dashboard.PollDeadlineTest do
   cancelled when the host leaves the Polls section. Times cannot be added
   to a poll whose voting has closed without moving the deadline.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

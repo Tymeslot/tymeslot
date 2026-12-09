@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesLoadTest do
 
   @moduletag :i18n
   @moduletag :live
+  @moduletag sync: :telemetry
 
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory

@@ -9,6 +9,7 @@ defmodule Tymeslot.Migrations.AddStripeRefundedCentsToBookingPaymentsTest do
   @moduletag :payments
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.Repo

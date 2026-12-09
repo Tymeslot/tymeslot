@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html
-  lang={assigns[:locale] || "en"}
+  lang={Tymeslot.Locales.bcp47(assigns[:locale] || "en")}
   class={"scheduling-app #{theme_class(assigns[:theme_id])}"}
   data-embed-layout={to_string(assigns[:embed_layout] || :default)}
   data-embed-served={!!assigns[:embed_token]}
@@ -40,7 +40,7 @@
     {render_font_preloads(assigns)}
 
     <%!-- Additional CSS from external layers (e.g., SaaS branding) --%>
-    <%= for css_path <- Application.get_env(:tymeslot, :scheduling_additional_css, []) do %>
+    <%= for css_path <- AppEnv.get_env(:tymeslot, :scheduling_additional_css, []) do %>
       <link phx-track-static rel="stylesheet" href={css_path} />
     <% end %>
 

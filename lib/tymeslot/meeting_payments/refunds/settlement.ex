@@ -31,7 +31,8 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
     approval_release: :approval_release_refund,
     late_payment: :late_payment_refund,
     series_host: :series_host_refund,
-    external: :external_refund
+    external: :external_refund,
+    legacy: :legacy_refund
   }
 
   # The failure code of a refund an operator settled failed
@@ -203,7 +204,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
     with {:ok, charge_total} <- charge_total(stripe_refund, payment_id) do
       Repo.transaction(fn ->
         with {:ok, locked} <- BookingPaymentQueries.get_for_update(payment_id),
-             {:ok, %RefundSchema{} = recorded} <- RefundQueries.insert_external(changeset),
+             {:ok, %RefundSchema{} = recorded} <- RefundQueries.insert_from_stripe(changeset),
              {:ok, _updated} <-
                record_refunded(locked, charge_total, recorded.amount_cents, :external_refund) do
           recorded
@@ -213,6 +214,98 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
         end
       end)
     end
+  end
+
+  @doc """
+  Records `stripe_refund`, a refund of `payment` Tymeslot made before
+  refunds were recorded one by one, as a failed `:legacy` refund, once
+  Stripe reports it `failed` or `canceled`: the money went back to the
+  host. In one transaction under the payment's row lock the refund is
+  recorded and its amount taken off the refunds made, down to Stripe's
+  total for the charge at most (`RefundedTotal.with_legacy_refund_failed/3`);
+  then the failure is reported (`FailureNotice.deliver/2`), with code
+  `"refund_<status>"`. The record is what makes the amount come off once:
+  a refund already recorded is `{:ok, nil}`, and so is one naming another
+  payment.
+
+  The charge's total bounds the fall, so `stripe_refund` without its charge
+  expanded (a refund Stripe will no longer read, settled from the event's
+  copy) is logged and left, `{:ok, nil}`.
+  """
+  @spec fail_legacy(BookingPaymentSchema.t(), map()) ::
+          {:ok, RefundSchema.t() | nil} | {:error, term()}
+  def fail_legacy(%BookingPaymentSchema{id: payment_id}, %{"status" => status} = stripe_refund) do
+    code = "refund_" <> status
+
+    changeset =
+      RefundSchema.legacy_failed_changeset(%RefundSchema{}, %{
+        booking_payment_id: payment_id,
+        amount_cents: stripe_refund["amount"],
+        stripe_refund_id: stripe_refund["id"],
+        failure_code: code,
+        settled_at: now()
+      })
+
+    with :ok <- names_payment(stripe_refund, payment_id),
+         {:ok, charge_total} <- legacy_charge_total(stripe_refund, payment_id),
+         {:ok, %RefundSchema{} = failed} <-
+           record_legacy_failed(payment_id, changeset, charge_total) do
+      Logger.warning("Refund made before refunds were recorded has failed; taken off",
+        refund_id: failed.id,
+        booking_payment_id: payment_id,
+        stripe_refund_id: failed.stripe_refund_id,
+        failure_code: code
+      )
+
+      FailureNotice.deliver(failed, code)
+      {:ok, failed}
+    else
+      :left -> {:ok, nil}
+      other -> other
+    end
+  end
+
+  defp record_legacy_failed(payment_id, changeset, charge_total) do
+    Repo.transaction(fn ->
+      with {:ok, locked} <- BookingPaymentQueries.get_for_update(payment_id),
+           {:ok, %RefundSchema{} = failed} <- RefundQueries.insert_from_stripe(changeset),
+           {:ok, _updated} <-
+             write_figures(
+               locked,
+               RefundedTotal.with_legacy_refund_failed(locked, charge_total, failed.amount_cents),
+               :webhook_refund_failed
+             ) do
+        failed
+      else
+        {:ok, nil} -> nil
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp names_payment(%{"metadata" => %{"booking_payment_id" => payment_id}}, payment_id),
+    do: :ok
+
+  defp names_payment(stripe_refund, payment_id) do
+    Logger.error("Refund made before refunds were recorded names another payment; left",
+      booking_payment_id: payment_id,
+      stripe_refund_id: stripe_refund["id"]
+    )
+
+    :left
+  end
+
+  defp legacy_charge_total(%{"charge" => %{"amount_refunded" => total}}, _payment_id)
+       when is_integer(total),
+       do: {:ok, total}
+
+  defp legacy_charge_total(stripe_refund, payment_id) do
+    Logger.warning("Ended refund made before refunds were recorded has no charge total; left",
+      booking_payment_id: payment_id,
+      stripe_refund_id: stripe_refund["id"]
+    )
+
+    :left
   end
 
   @doc """
@@ -346,6 +439,9 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
 
   defp carry_out(payment, {:record_external, stripe_refund}),
     do: record_external(payment, stripe_refund)
+
+  defp carry_out(payment, {:fail_legacy, stripe_refund}),
+    do: fail_legacy(payment, stripe_refund)
 
   defp carry_out(_payment, {:duplicate, refund, stripe_refund}) do
     FailureNotice.duplicated(refund, stripe_refund)

@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsSubscriptionRefreshTest do
   no-op discovery path (which never fetches a feed).
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration
@@ -19,14 +19,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsSubscriptionRefreshTest do
   import Tymeslot.TestHelpers.Eventually
 
   alias Tymeslot.Security.Encryption
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.SyncDebugCalendarWorker
   alias Tymeslot.Workers.SyncIcsCalendarWorker
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   setup :setup_dashboard_user
 

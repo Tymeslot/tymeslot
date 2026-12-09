@@ -216,6 +216,7 @@ defmodule Tymeslot.StripeStubSharedTest do
   alias Tymeslot.StripeStub
 
   @moduletag :payments
+  @moduletag sync: :mox_global
 
   setup {StripeStub, :shared!}
 

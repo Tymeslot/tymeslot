@@ -4,7 +4,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.ChargeRefunded do
 
   First reconciles the payment's recorded refunds with the charge's refunds
   (`Refunds.reconcile/2`): a refund an attempt left pending is settled, one
-  made in the Stripe dashboard is recorded. The refunds come embedded in the
+  made in the Stripe dashboard is recorded, and one Stripe has ended since
+  it was counted is taken off. The refunds come embedded in the
   charge at older API versions and are listed from Stripe otherwise; a list
   a redelivery may get past answers `:retry_later`, one Stripe refuses for
   good is logged and the reconcile skipped.
@@ -13,9 +14,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.ChargeRefunded do
   charge as the payment's refunds made (`stripe_refunded_cents`), and sets
   `refunded_amount_cents` and `status` from them: the charge counts
   refunds only, so what a lost dispute took is added (`RefundedTotal`).
-  The refunds are never lowered here, so a late or replayed event cannot
-  undo a refund recorded since; only `refund.updated` takes a failed
-  refund off.
+  The total never lowers the refunds, so a late or replayed event cannot
+  undo a refund recorded since; a failed refund comes off only as it is
+  settled failed (`Refunds.Settlement`), as the reconcile does.
   Nor may a late report put one back: refunds Stripe has since reported
   ended are taken off the reported total (`Refunds.stale_committed_cents/2`)
   under the payment's row lock, so a refund failed between the report's

@@ -5,7 +5,7 @@ defmodule Tymeslot.Meetings.CalendarMoveTest do
   otherwise movable meeting.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Tymeslot.Factory
 

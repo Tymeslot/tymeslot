@@ -10,6 +10,7 @@ defmodule Tymeslot.Migrations.AddStatusCheckToPaymentTransactionsTest do
   @moduletag :payments
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

@@ -5,17 +5,15 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectBookingCalendarTest do
   settings, and the save keeps it selected and blocking whatever the request
   names; any other calendar keeps the owner's choice as it stands when the
   form is saved, not as it was when the form opened. Discovery runs over the
-  real HTTP client against `Tymeslot.Test.CalDAVDiscoveryStub`, hence
-  `async: false`.
+  real HTTP client against `Tymeslot.Test.CalDAVDiscoveryStub`.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :live
   @moduletag :integrations
   @moduletag :calendar
 
-  import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
@@ -26,20 +24,16 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectBookingCalendarTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.CalDAVDiscoveryStub
 
   @base_url "http://localhost:65432"
 
-  setup :set_req_test_to_shared
-
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
-    with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
     CalendarCircuitBreaker.reset(:caldav)
     CalendarCircuitBreaker.reset(:caldav, ProviderBreakers.host_from_base_url(@base_url))
-    RateLimiter.clear_all()
     :ok
   end
 

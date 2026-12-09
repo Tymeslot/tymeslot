@@ -5,6 +5,7 @@ defmodule TymeslotWeb.EndpointRequestLogTest do
 
   @moduletag :infrastructure
   @moduletag :integration
+  @moduletag sync: :logger
 
   alias Tymeslot.Test.LogCapture
 

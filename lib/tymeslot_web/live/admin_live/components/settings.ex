@@ -6,8 +6,11 @@ defmodule TymeslotWeb.AdminLive.Components.Settings do
   short description, and a control on the right.
 
   Boolean settings use the two-tag Enabled/Disabled control with the active
-  tag rendered as disabled. Score, email, text, colour, and locale settings
-  use a small inline form so admins save one value at a time.
+  tag rendered as disabled. Choice settings use a segmented control that
+  always shows the effective value chosen, computed default included, with a
+  "Use default" button beside it while an admin override is stored. Score,
+  email, text, colour, and locale settings use a small inline form so admins
+  save one value at a time.
 
   A setting fixed by an environment variable (`effective.env_var` set) keeps
   its current value on screen but its control is disabled, and its header
@@ -190,7 +193,7 @@ defmodule TymeslotWeb.AdminLive.Components.Settings do
     # anything at the moment", which is worth saying in the description but
     # must never be said about a live control. A pinned setting is live, so
     # pinning alone does not mute it.
-    parent_off = parent_disabled?(assigns.key, assigns.effective_values)
+    parent_off = parent_inactive?(assigns.key, assigns.effective_values)
     disabled = parent_off or effective.env_var != nil
     muted = parent_off or own_value_off?(kind, effective)
 
@@ -203,7 +206,13 @@ defmodule TymeslotWeb.AdminLive.Components.Settings do
 
     ~H"""
     <div class="px-8 py-6 flex items-start justify-between gap-6 flex-wrap sm:flex-nowrap">
-      <SettingRow.row_header key={@key} muted={@muted} pinned_by={@effective.env_var} />
+      <SettingRow.row_header
+        key={@key}
+        muted={@muted}
+        pinned_by={@effective.env_var}
+        effective={@effective}
+        warning={Formatters.warning(@key, @effective)}
+      />
 
       <div class="flex flex-col items-end gap-1 shrink-0 max-w-full">
         <.setting_control
@@ -226,11 +235,12 @@ defmodule TymeslotWeb.AdminLive.Components.Settings do
     """
   end
 
-  # True when this setting depends on a parent setting that is currently `false`.
-  defp parent_disabled?(key, effective_values) do
+  # True when this setting depends on a parent whose effective value is not
+  # one of those that make it live.
+  defp parent_inactive?(key, effective_values) do
     case Formatters.depends_on(key) do
       nil -> false
-      parent -> Map.fetch!(effective_values, parent).value == false
+      {parent, live_values} -> Map.fetch!(effective_values, parent).value not in live_values
     end
   end
 
@@ -342,6 +352,55 @@ defmodule TymeslotWeb.AdminLive.Components.Settings do
         {dgettext("dashboard_admin", "Save")}
       </.action_button>
     </form>
+    """
+  end
+
+  # A segmented control always has one option chosen, so clearing a stored
+  # override back to the default is its own button, shown only while there is
+  # an override to clear. It sends an empty choice, which `save_setting` reads
+  # as "clear", as it does for the text rows. The param is `choice`, not
+  # `value`, for the reason given on `setting_tag/1`.
+  defp setting_control(%{kind: :choice} = assigns) do
+    assigns =
+      assigns
+      |> assign(:id, "admin-setting-#{assigns.key}")
+      |> assign(:choices, Formatters.choices(assigns.key))
+      |> assign(
+        :resettable,
+        assigns.effective.env_var == nil and assigns.effective.db_value != nil
+      )
+
+    ~H"""
+    <div class="flex flex-col items-end gap-2 max-w-full">
+      <.segmented_control
+        id={@id}
+        value={@effective.value}
+        on_change="set_choice"
+        param="choice"
+        values={%{key: @key}}
+        aria_label={Formatters.humanise(@key)}
+        disabled={@disabled}
+        overflow={:wrap}
+      >
+        <:option :for={{value, label} <- @choices} value={value} label={label} />
+      </.segmented_control>
+      <.action_button
+        :if={@resettable}
+        id={"#{@id}-reset"}
+        variant={:ghost}
+        size={:sm}
+        icon="hero-arrow-uturn-left-mini"
+        aria-label={
+          dgettext("dashboard_admin", "Use the default for %{name}", name: Formatters.humanise(@key))
+        }
+        disabled={@disabled}
+        phx-click="set_choice"
+        phx-value-key={@key}
+        phx-value-choice=""
+      >
+        {dgettext("dashboard_admin", "Use default")}
+      </.action_button>
+    </div>
     """
   end
 

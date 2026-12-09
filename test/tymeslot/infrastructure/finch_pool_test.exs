@@ -10,6 +10,7 @@ defmodule Tymeslot.Infrastructure.FinchPoolTest do
 
   @moduletag :infrastructure
   @moduletag :unit
+  @moduletag sync: :global_state
 
   alias Finch.Pool
   alias Tymeslot.Infrastructure.FinchPool

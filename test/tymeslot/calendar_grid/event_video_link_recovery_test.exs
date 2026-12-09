@@ -13,9 +13,7 @@ defmodule Tymeslot.CalendarGrid.EventVideoLinkRecoveryTest do
   `Tymeslot.CalendarMock`.
   """
 
-  # Not async: provider failures here are witnessed by the application-wide
-  # video circuit breakers, which DataCase only resets between non-async modules.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

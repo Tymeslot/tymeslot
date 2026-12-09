@@ -16,6 +16,18 @@ defmodule TymeslotWeb.BookingDriver.Page do
 
   @wait_ms 5_000
 
+  @selectors %{
+    meeting_type: "[data-fact='meeting_type']:not([data-alternate])",
+    length: "[data-fact='length']:not([data-alternate])",
+    answer: "[data-fact='answer']:not([data-alternate])",
+    attendee: "form[data-fact='attendee']:not([data-alternate])",
+    restart: "[data-intent='restart']:not([data-alternate])"
+  }
+
+  @doc "The selector the driver and its walk find the `name` control by, never a `data-alternate` copy."
+  @spec selector(:meeting_type | :length | :answer | :attendee | :restart) :: String.t()
+  def selector(name), do: Map.fetch!(@selectors, name)
+
   @doc "The values of attribute `name` on the elements matching `selector`, in page order."
   @spec attribute(View.t(), String.t(), String.t()) :: [String.t()]
   def attribute(view, selector, name),

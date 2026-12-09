@@ -5,9 +5,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarMeetingJourneyTest do
   with the note, by the organiser.
   """
 
-  # Not async: the real email service is swapped in for the mock, and Swoosh
-  # delivers to this process through a global setting.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Gettext, backend: TymeslotWeb.Gettext
 
   @moduletag :calendar
@@ -16,6 +14,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarMeetingJourneyTest do
   @moduletag :integration
   @moduletag :live
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.TestHelpers.Eventually
   import TymeslotWeb.CalendarSurfaceHelpers
 
@@ -26,13 +25,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarMeetingJourneyTest do
   alias Tymeslot.Repo
 
   setup %{conn: conn} do
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     context = owner(conn)
     Repo.update!(Changeset.change(context.user, name: "Olive Host"))

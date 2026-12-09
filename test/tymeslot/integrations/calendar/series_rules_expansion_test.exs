@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRulesExpansionTest do
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: :mox_global
 
   import Mox
 

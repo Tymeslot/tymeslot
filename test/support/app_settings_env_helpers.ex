@@ -13,6 +13,7 @@ defmodule Tymeslot.AppSettingsEnvHelpers do
   import ExUnit.Callbacks, only: [on_exit: 1]
 
   alias Tymeslot.AppSettings
+  alias Tymeslot.AppSettings.Env
 
   @doc """
   ExUnit `setup` callback that snapshots and restores the AppSettings-related
@@ -73,8 +74,8 @@ defmodule Tymeslot.AppSettingsEnvHelpers do
   end
 
   @doc """
-  Enables the generic OIDC provider and gives it client credentials, so it
-  counts as a usable sign-in path. `restore_app_settings_env/1` restores
+  Enables the generic OIDC provider, with client credentials and endpoints, so
+  it counts as a usable sign-in path. `restore_app_settings_env/1` restores
   `:social_auth`; `:oauth_provider` is not an AppSettings key, so this
   restores it itself.
   """
@@ -91,7 +92,10 @@ defmodule Tymeslot.AppSettingsEnvHelpers do
 
     Application.put_env(:tymeslot, :oauth_provider,
       client_id: "oidc-client-id",
-      client_secret: "oidc-client-secret"
+      client_secret: "oidc-client-secret",
+      authorize_url: "https://idp.example.com/authorize",
+      token_url: "https://idp.example.com/token",
+      userinfo_url: "https://idp.example.com/userinfo"
     )
 
     Application.put_env(:tymeslot, :social_auth,
@@ -122,5 +126,17 @@ defmodule Tymeslot.AppSettingsEnvHelpers do
   def unpin_setting(key) do
     pins = Application.get_env(:tymeslot, :env_pinned_settings, %{})
     Application.put_env(:tymeslot, :env_pinned_settings, Map.delete(pins, key))
+  end
+
+  @doc """
+  Makes `key`'s boot-time config snapshot empty for the current test, as on
+  an install whose config never set it, so clearing an admin override
+  removes the config value instead of restoring the test config's. Restores
+  the snapshot on exit.
+  """
+  @spec without_config_baseline(atom()) :: :ok
+  def without_config_baseline(key) do
+    original = Env.put_baseline(key, :error)
+    on_exit(fn -> Env.put_baseline(key, original) end)
   end
 end

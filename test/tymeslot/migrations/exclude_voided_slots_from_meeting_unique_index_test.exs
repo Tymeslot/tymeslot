@@ -24,6 +24,7 @@ defmodule Tymeslot.Migrations.ExcludeVoidedSlotsFromMeetingUniqueIndexTest do
 
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Ecto.Migrator

@@ -20,6 +20,7 @@ defmodule Tymeslot.Infrastructure.ProxyConfig do
   Matching ignores case and a trailing dot on either side.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.ProxyCredentials
 
   @type proxy_config :: %{
@@ -113,7 +114,7 @@ defmodule Tymeslot.Infrastructure.ProxyConfig do
   """
   @spec load() :: t() | nil
   def load do
-    case Application.get_env(:tymeslot, :http_proxy) do
+    case AppEnv.get_env(:tymeslot, :http_proxy) do
       nil -> nil
       config -> normalise_credentials(config)
     end

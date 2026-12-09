@@ -55,6 +55,7 @@ defmodule Tymeslot.Workers.IntegrationAutoPauseWorker do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -72,8 +73,8 @@ defmodule Tymeslot.Workers.IntegrationAutoPauseWorker do
     hard_failure_count = hard_failure_count()
     calendar_cutoff = DateTime.add(DateTime.utc_now(), -cutoff_days * 24 * 3600, :second)
 
-    paused_calendar = pause_type(:calendar, calendar_cutoff, hard_failure_count, cutoff_days)
-    paused_video = pause_type(:video, calendar_cutoff, hard_failure_count, cutoff_days)
+    paused_calendar = pause_type(:calendar, calendar_cutoff, hard_failure_count)
+    paused_video = pause_type(:video, calendar_cutoff, hard_failure_count)
 
     Logger.info("IntegrationAutoPauseWorker pass complete",
       cutoff_days: cutoff_days,
@@ -90,16 +91,14 @@ defmodule Tymeslot.Workers.IntegrationAutoPauseWorker do
   end
 
   # The ids of the integrations this run actually paused.
-  defp pause_type(type, calendar_cutoff, hard_failure_count, cutoff_days) do
+  defp pause_type(type, calendar_cutoff, hard_failure_count) do
     type
     |> IntegrationHealthStateQueries.list_pausable(calendar_cutoff, hard_failure_count)
-    |> Enum.filter(
-      &(pause_one(type, &1, calendar_cutoff, hard_failure_count, cutoff_days) == :ok)
-    )
+    |> Enum.filter(&(pause_one(type, &1, calendar_cutoff, hard_failure_count) == :ok))
     |> Enum.map(& &1.integration_id)
   end
 
-  defp pause_one(type, row, calendar_cutoff, hard_failure_count, cutoff_days) do
+  defp pause_one(type, row, calendar_cutoff, hard_failure_count) do
     case fetch_active_integration(type, row.integration_id) do
       {:ok, integration} ->
         # Re-read the health state immediately before deactivating to guard
@@ -117,7 +116,7 @@ defmodule Tymeslot.Workers.IntegrationAutoPauseWorker do
                   became_unhealthy_at: fresh_row.became_unhealthy_at
                 )
 
-                schedule_email(type, paused, row.user_id, cutoff_days)
+                schedule_email(type, paused, row.user_id, days_unhealthy(fresh_row))
                 :ok
 
               {:error, changeset} ->
@@ -165,6 +164,15 @@ defmodule Tymeslot.Workers.IntegrationAutoPauseWorker do
     end
   end
 
+  # The whole days the owner's email says the integration has been failing:
+  # the hard-failure trigger pauses well before the cutoff, so the cutoff
+  # would overstate it. That trigger does not need `became_unhealthy_at`
+  # either, and a streak that long has lasted at least a day.
+  defp days_unhealthy(%{became_unhealthy_at: nil}), do: 1
+
+  defp days_unhealthy(%{became_unhealthy_at: since}),
+    do: max(DateTime.diff(DateTime.utc_now(), since, :day), 1)
+
   defp fetch_active_integration(type, integration_id) do
     case IntegrationTypes.queries(type).get(integration_id) do
       {:ok, %{is_active: true} = integration} ->
@@ -190,14 +198,14 @@ defmodule Tymeslot.Workers.IntegrationAutoPauseWorker do
   defp deactivate(type, integration),
     do: IntegrationTypes.domain(type).pause_integration(integration)
 
-  defp schedule_email(type, integration, user_id, cutoff_days) do
+  defp schedule_email(type, integration, user_id, days_unhealthy) do
     case UserQueries.get_user(user_id) do
       {:ok, user} ->
         EmailScheduler.schedule_integration_paused_notification(
           user,
           integration,
           type,
-          cutoff_days
+          days_unhealthy
         )
 
       {:error, _reason} ->
@@ -211,10 +219,14 @@ defmodule Tymeslot.Workers.IntegrationAutoPauseWorker do
   end
 
   defp cutoff_days do
-    Application.get_env(:tymeslot, :auto_pause_cutoff_days, @default_cutoff_days)
+    AppEnv.get_env(:tymeslot, :auto_pause_cutoff_days, @default_cutoff_days)
   end
 
   defp hard_failure_count do
-    Application.get_env(:tymeslot, :auto_pause_hard_failure_count, @default_hard_failure_count)
+    AppEnv.get_env(
+      :tymeslot,
+      :auto_pause_hard_failure_count,
+      @default_hard_failure_count
+    )
   end
 end

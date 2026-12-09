@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.RemovedCalendarsRaceTest do
   alias Tymeslot.Test.RaceConductor
 
   @moduletag :capture_log
+  @moduletag sync: :sandbox
 
   setup do
     integration =

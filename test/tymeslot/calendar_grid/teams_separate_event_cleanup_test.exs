@@ -21,9 +21,7 @@ defmodule Tymeslot.CalendarGrid.TeamsSeparateEventCleanupTest do
   nothing in them names the event they live on.
   """
 
-  # Not async: room creation runs through the application-wide Teams circuit
-  # breaker, which DataCase resets only between non-async modules.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

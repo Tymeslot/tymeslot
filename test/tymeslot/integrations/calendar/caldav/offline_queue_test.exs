@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
   cycle.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Tymeslot.ConfigTestHelpers
 
@@ -48,7 +48,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
   end
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     integration =
       insert(:calendar_integration,

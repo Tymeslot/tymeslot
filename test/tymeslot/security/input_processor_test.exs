@@ -4,6 +4,7 @@ defmodule Tymeslot.Security.InputProcessorTest do
   # asserts on the *absence* of a log event. Both are global.
   use ExUnit.Case, async: false
   @moduletag :security
+  @moduletag sync: :logger
 
   alias Tymeslot.Security.InputProcessor
   alias Tymeslot.Test.LogCapture

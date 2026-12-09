@@ -31,6 +31,7 @@ defmodule Tymeslot.Security.InputProcessor do
   # by the field-specific `PasswordValidator`.
   @skip_sanitisation_keys [
     "g-recaptcha-response",
+    "altcha",
     "password",
     "password_confirmation",
     "current_password",

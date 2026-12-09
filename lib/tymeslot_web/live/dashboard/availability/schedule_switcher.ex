@@ -163,7 +163,7 @@ defmodule TymeslotWeb.Dashboard.Availability.ScheduleSwitcher do
         <p
           :if={not @can_create}
           id="schedule-limit-hint"
-          class="-mt-6 text-token-sm text-tymeslot-400 font-medium"
+          class="-mt-6 text-token-sm text-tymeslot-500 font-medium"
         >
           {limit_message(@max_schedules)}
         </p>

@@ -5,12 +5,11 @@ defmodule Tymeslot.Integrations.Video.StoredServerUrlTest do
   health probe checks the stored config again.
   """
 
-  # Not async: the private-address switch is application config.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   import Mox
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.Video.Rooms
@@ -19,7 +18,7 @@ defmodule Tymeslot.Integrations.Video.StoredServerUrlTest do
   setup :verify_on_exit!
 
   setup do
-    with_config(:tymeslot, :allow_private_ips_for_video, false)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_video, false)
     %{user: insert(:user)}
   end
 

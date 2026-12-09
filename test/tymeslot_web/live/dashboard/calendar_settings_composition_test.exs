@@ -60,7 +60,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
       would only exercise the handler directly, which is a unit test.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :integrations
@@ -78,7 +78,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
   alias Tymeslot.Integrations.Calendar.Primary
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
 
   # A 207 multistatus PROPFIND response describing two CalDAV calendars.
   # Stubbing `HTTPClientMock` with this lets the in-modal discovery step run
@@ -116,11 +115,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
   """
 
   setup :verify_on_exit!
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   setup :setup_dashboard_user
 

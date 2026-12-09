@@ -13,6 +13,7 @@ defmodule Tymeslot.Auth.OAuth.TransactionalUserCreationRaceTest do
 
   @moduletag :auth
   @moduletag :integration
+  @moduletag sync: :sandbox
 
   import Tymeslot.TestHelpers.Eventually
 

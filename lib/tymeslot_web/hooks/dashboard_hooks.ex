@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Hooks.DashboardHooks do
 
   alias Phoenix.Component
   alias Phoenix.LiveView.Socket
+  alias Tymeslot.AppEnv
   alias TymeslotWeb.Hooks.AnnouncementsHook
   alias TymeslotWeb.Hooks.AppLocaleHook
   alias TymeslotWeb.Hooks.AuthLiveSessionHook
@@ -67,7 +68,7 @@ defmodule TymeslotWeb.Hooks.DashboardHooks do
   @spec dashboard_additional_hooks() :: list()
   def dashboard_additional_hooks do
     :tymeslot
-    |> Application.get_env(:dashboard_additional_hooks, [])
+    |> AppEnv.get_env(:dashboard_additional_hooks, [])
     |> normalise_additional_hooks()
     |> Enum.map(&validate_additional_hook!/1)
   end

@@ -8,9 +8,7 @@ defmodule Tymeslot.Bookings.NextcloudTalkRestrictedServerTest do
   with the bodies a Talk 25.0.0 server sent, and records every request.
   """
 
-  # Not async: the room job calls the provider from a supervised task, which
-  # needs the global Mox mode, and the Talk circuit breakers are VM-wide.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings

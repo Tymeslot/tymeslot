@@ -2,6 +2,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorHandlerTest do
   use ExUnit.Case, async: false
 
   @moduletag :integrations
+  @moduletag sync: :logger
 
   alias Tymeslot.Integrations.Calendar.Shared.ErrorHandler
   alias Tymeslot.Test.LogCapture
@@ -69,6 +70,13 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorHandlerTest do
       assert {:config, message} = ErrorHandler.classify_and_format(:no_mailbox_address, :exchange)
 
       assert message =~ "configuration"
+    end
+
+    test "points a wrong Exchange address at EWS, not CalDAV" do
+      assert {:config, message} = ErrorHandler.classify_and_format(:not_found, :exchange)
+
+      assert message =~ "/EWS/Exchange.asmx"
+      refute message =~ "CalDAV"
     end
 
     test "leaves a code it has no advice for unknown" do

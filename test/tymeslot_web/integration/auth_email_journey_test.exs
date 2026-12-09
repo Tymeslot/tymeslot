@@ -12,9 +12,7 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
   inbox and do not run in CI.
   """
 
-  # async: false: `:shared_test_process` is global, and the emails are sent
-  # from the Oban jobs drained in this process.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :auth
@@ -25,20 +23,13 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
   alias Phoenix.Flash
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.{Password, RateLimiter}
+  alias Tymeslot.Security.Password
 
   @password "ValidPassword123!"
 
   setup do
     # The real emails, rendered and handed to the Swoosh test adapter.
     stub_with(Tymeslot.EmailServiceMock, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-    RateLimiter.clear_all()
-
-    on_exit(fn ->
-      Application.delete_env(:swoosh, :shared_test_process)
-      RateLimiter.clear_all()
-    end)
 
     :ok
   end

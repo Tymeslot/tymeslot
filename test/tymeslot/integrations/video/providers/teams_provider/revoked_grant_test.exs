@@ -6,7 +6,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider.RevokedGrantTest d
   would retry as an outage.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations

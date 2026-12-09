@@ -9,7 +9,7 @@ defmodule TymeslotWeb.OnboardingAnalyticsTest do
   for the first person they send their link to.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :onboarding
 
   import Ecto.Query
@@ -23,6 +23,7 @@ defmodule TymeslotWeb.OnboardingAnalyticsTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Onboarding
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
 
   setup :verify_on_exit!
 
@@ -149,7 +150,7 @@ defmodule TymeslotWeb.OnboardingAnalyticsTest do
     end
 
     test "a read outlasting the timer reports slow, and nothing when it lands", %{conn: conn} do
-      ConfigTestHelpers.setup_config(:tymeslot, :onboarding_week_slow_after_ms, 0)
+      ConfigTestHelpers.with_scoped_config(:tymeslot, :onboarding_week_slow_after_ms, 0)
 
       test_pid = self()
 
@@ -235,7 +236,7 @@ defmodule TymeslotWeb.OnboardingAnalyticsTest do
           {"#onboarding-copy-message", "first_person"}
         ] do
       test "a keep by #{method} emits link_kept telemetry and no client push", %{view: view} do
-        :telemetry_test.attach_event_handlers(self(), [[:tymeslot, :onboarding, :link_kept]])
+        TelemetryCapture.attach([[:tymeslot, :onboarding, :link_kept]])
 
         view |> element(unquote(selector)) |> render_click()
 
@@ -250,7 +251,7 @@ defmodule TymeslotWeb.OnboardingAnalyticsTest do
     end
 
     test "a keep by the phone handoff emits link_kept telemetry phone", %{view: view} do
-      :telemetry_test.attach_event_handlers(self(), [[:tymeslot, :onboarding, :link_kept]])
+      TelemetryCapture.attach([[:tymeslot, :onboarding, :link_kept]])
 
       send(view.pid, {:onboarding, :preview_opened})
       render(view)
@@ -260,7 +261,7 @@ defmodule TymeslotWeb.OnboardingAnalyticsTest do
     end
 
     test "a method the step does not offer emits no telemetry", %{view: view} do
-      :telemetry_test.attach_event_handlers(self(), [[:tymeslot, :onboarding, :link_kept]])
+      TelemetryCapture.attach([[:tymeslot, :onboarding, :link_kept]])
 
       render_hook(view, "keep_link", %{"method" => "user@example.com"})
 
@@ -285,7 +286,7 @@ defmodule TymeslotWeb.OnboardingAnalyticsTest do
     end
 
     test "props and link_kept metadata carry no PII", %{view: view, user: user} do
-      :telemetry_test.attach_event_handlers(self(), [[:tymeslot, :onboarding, :link_kept]])
+      TelemetryCapture.attach([[:tymeslot, :onboarding, :link_kept]])
 
       name = "Ada Lovelace"
       render_hook(view, "first_person_change", %{"name" => name, "email" => "ada@example.com"})

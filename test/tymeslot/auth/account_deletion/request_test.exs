@@ -1,5 +1,5 @@
 defmodule Tymeslot.Auth.AccountDeletion.RequestTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
@@ -13,7 +13,7 @@ defmodule Tymeslot.Auth.AccountDeletion.RequestTest do
   alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Auth.{UserSchema, UserSessionQueries}
   alias Tymeslot.Repo
-  alias Tymeslot.Security.{RateLimiter, Token}
+  alias Tymeslot.Security.Token
   alias Tymeslot.Workers.{AccountDeletionWorker, EmailWorker}
   alias TymeslotWeb.Endpoint
 
@@ -37,9 +37,7 @@ defmodule Tymeslot.Auth.AccountDeletion.RequestTest do
   end
 
   setup do
-    RateLimiter.clear_all()
-
-    with_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       account_deletion_grace_days: 14,
       collect_deletion_feedback: true,
       account_deletion_hook: RecordingHook
@@ -142,7 +140,7 @@ defmodule Tymeslot.Auth.AccountDeletion.RequestTest do
   end
 
   test "with no grace period the deletion is due at once and the notice offers no restore" do
-    with_config(:tymeslot, :account_deletion_grace_days, 0)
+    with_scoped_config(:tymeslot, :account_deletion_grace_days, 0)
     user = insert(:user)
 
     assert {:ok, pending} =
@@ -234,7 +232,7 @@ defmodule Tymeslot.Auth.AccountDeletion.RequestTest do
   end
 
   test "no feedback reaches the hook while collection is off" do
-    with_config(:tymeslot, :collect_deletion_feedback, false)
+    with_scoped_config(:tymeslot, :collect_deletion_feedback, false)
     user = insert(:user)
     user_id = user.id
 

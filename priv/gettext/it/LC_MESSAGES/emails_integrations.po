@@ -502,13 +502,6 @@ msgstr "La tua integrazione video potrebbe richiedere attenzione"
 msgid "Our connection probes to your %{integration} integration have been failing intermittently for 48+ hours. The integration may already be working again. If it isn't, syncing and new bookings could be affected, so it's worth a quick check."
 msgstr "Da oltre 48 ore i nostri test di connessione alla tua integrazione %{integration} falliscono a intermittenza. L'integrazione potrebbe già funzionare di nuovo, ma se così non fosse, la sincronizzazione e le nuove prenotazioni potrebbero risentirne: vale la pena dare una rapida occhiata."
 
-#: lib/tymeslot/emails/templates/integration_paused.ex
-#, elixir-autogen, elixir-format
-msgid "Your %{integration} integration has been failing connection checks for %{count}+ day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgid_plural "Your %{integration} integration has been failing connection checks for %{count}+ days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
-msgstr[0] "Da almeno %{count} giorno la tua integrazione %{integration} non supera i test di connessione. L'abbiamo messa in pausa perché smetta di consumare risorse e di generare segnalazioni inutili. Non è stato eliminato nulla: impostazioni, calendari selezionati e cronologia sono tutti conservati."
-msgstr[1] "Da almeno %{count} giorni la tua integrazione %{integration} non supera i test di connessione. L'abbiamo messa in pausa perché smetta di consumare risorse e di generare segnalazioni inutili. Non è stato eliminato nulla: impostazioni, calendari selezionati e cronologia sono tutti conservati."
-
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
 #, elixir-autogen, elixir-format
 msgid "This is the only email you will get about this for now. If the same problem is still there in %{count} day, you will hear about it again. Your video settings show the notice for as long as it lasts."
@@ -545,3 +538,10 @@ msgstr "Tymeslot non può più usare la tua integrazione %{integration} e non po
 #, elixir-autogen, elixir-format
 msgid "Tymeslot can no longer use your %{integration} integration, and it will stay that way until you replace it. The reason is shown above. Until then your booking page may not offer times or take bookings, because Tymeslot will not offer a time it cannot check against this calendar or book one into it. Your existing bookings are not affected."
 msgstr "Tymeslot non può più usare la tua integrazione %{integration} e non potrà farlo finché non la sostituirai. Il motivo è indicato sopra. Fino ad allora la tua pagina di prenotazione potrebbe non offrire fasce orarie né ricevere prenotazioni, perché Tymeslot non propone orari che non può verificare su questo calendario né registrare al suo interno. Le prenotazioni esistenti non ne risentono."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration has been failing connection checks for at least %{count} day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgid_plural "Your %{integration} integration has been failing connection checks for at least %{count} days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
+msgstr[0] "Da almeno %{count} giorno la tua integrazione %{integration} non supera i test di connessione. L'abbiamo messa in pausa perché smetta di consumare risorse e di generare segnalazioni inutili. Non è stato eliminato nulla: impostazioni, calendari selezionati e cronologia sono tutti conservati."
+msgstr[1] "Da almeno %{count} giorni la tua integrazione %{integration} non supera i test di connessione. L'abbiamo messa in pausa perché smetta di consumare risorse e di generare segnalazioni inutili. Non è stato eliminato nulla: impostazioni, calendari selezionati e cronologia sono tutti conservati."

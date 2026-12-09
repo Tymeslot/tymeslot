@@ -5,7 +5,7 @@ defmodule Tymeslot.Polls.HostUsernameTest do
   before any invitation is counted against their limits or queued.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :polls

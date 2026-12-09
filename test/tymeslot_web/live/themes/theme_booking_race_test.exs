@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeBookingRaceTest do
   concurrent double-booking edge case, which drives two live sessions against
   the same slot, on every registered theme.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :utils
 

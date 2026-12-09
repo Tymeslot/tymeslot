@@ -17,7 +17,7 @@ defmodule TymeslotWeb.Live.Scheduling.ScheduleInteractionTest do
       characters) directly.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :live
@@ -28,9 +28,7 @@ defmodule TymeslotWeb.Live.Scheduling.ScheduleInteractionTest do
   alias Ecto.Changeset
   alias Phoenix.LiveView.Socket
   alias Tymeslot.BookingTestHelpers
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.Themes.Shared.EventHandlers
 
@@ -39,8 +37,6 @@ defmodule TymeslotWeb.Live.Scheduling.ScheduleInteractionTest do
   describe "schedule step — LiveView interaction" do
     setup tags do
       Mox.set_mox_from_context(tags)
-      RateLimiter.clear_all()
-      AvailabilityCache.clear_all()
       TestMocks.setup_all_mocks()
 
       user = insert(:user)

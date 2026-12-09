@@ -10,6 +10,7 @@ defmodule Tymeslot.Repo.Migrations.EncryptIntegrationSecretsAtRestTest do
 
   @moduletag :security
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Integrations.Video.AccountKey
   alias Tymeslot.Security.Encryption

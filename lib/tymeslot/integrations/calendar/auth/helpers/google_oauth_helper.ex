@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelper do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -17,10 +18,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelper do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CallbackPersistence
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
+  alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
   alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Meetings.MeetingListQueries
-  alias Tymeslot.Workers.SyncGoogleCalendarWorker
   alias Tymeslot.Workers.VideoRoomWorker
 
   @doc """
@@ -155,7 +156,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelper do
     # worker detects the nil sync token and calls `bootstrap_sync/1`.
     enqueue_initial_sync(integration)
 
-    case Application.get_env(:tymeslot, :webhook_base_url) do
+    case AppEnv.get_env(:tymeslot, :webhook_base_url) do
       nil ->
         Logger.info(
           "Google push channel subscription skipped: WEBHOOK_BASE_URL not configured",
@@ -187,13 +188,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelper do
     )
   end
 
+  # A request rather than a plain enqueue: a sync that failed on the old
+  # tokens may be waiting out its backoff, and a reconnect brings it forward.
   defp enqueue_initial_sync(integration) do
-    result =
-      %{"calendar_integration_id" => integration.id}
-      |> SyncGoogleCalendarWorker.new()
-      |> Oban.insert()
-
-    case result do
+    case SyncSchedule.request_sync(integration) do
       {:ok, _job} ->
         :ok
 

@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Live.Themes.SubmitAlwaysReadyTest do
   lost. The button is pressable from the start on every theme, and an
   incomplete form is answered on submit with the fields' errors.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :themes
@@ -16,7 +16,6 @@ defmodule TymeslotWeb.Live.Themes.SubmitAlwaysReadyTest do
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
@@ -30,7 +29,6 @@ defmodule TymeslotWeb.Live.Themes.SubmitAlwaysReadyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->

@@ -50,18 +50,18 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.HostAddressesTest do
 
   describe "for_integration/1" do
     test "names the account's email and an email-shaped login, lowercased" do
-      user = insert(:user, email: "Host@Example.com")
+      user = insert(:user, email: "Host-Addresses@Example.com")
       integration = %{insert(:calendar_integration, user: user) | username: "login@example.org"}
 
       assert Enum.sort(HostAddresses.for_integration(integration)) ==
-               ["host@example.com", "login@example.org"]
+               ["host-addresses@example.com", "login@example.org"]
     end
 
     test "leaves out a login that is not an email address" do
-      user = insert(:user, email: "host@example.com")
+      user = insert(:user, email: "host-addresses-plain@example.com")
       integration = %{insert(:calendar_integration, user: user) | username: "host"}
 
-      assert HostAddresses.for_integration(integration) == ["host@example.com"]
+      assert HostAddresses.for_integration(integration) == ["host-addresses-plain@example.com"]
     end
   end
 

@@ -26,13 +26,13 @@ defmodule TymeslotWeb.Components.Icons.ProviderIcon do
   # A list of logo files rather than of the CalDAV provider family, so the
   # CalDAV-list check does not apply.
   # credo:disable-for-next-line CredoChecks.NoInlineCaldavList
-  @vector_logos ~w(caldav radicale baikal outlook teams kmeet)
+  @vector_logos ~w(caldav radicale baikal outlook teams kmeet whereby)
 
   @doc """
   Renders a provider icon for calendar, video, and OAuth providers.
 
   Supports different sizes (compact, medium, large) and all providers:
-  - Video: mirotalk, google_meet, teams, zoom, kmeet, jitsi, nextcloud_talk, custom, in_person, local, none
+  - Video: mirotalk, google_meet, teams, zoom, kmeet, jitsi, nextcloud_talk, whereby, custom, in_person, local, none
   - Calendar: google, google_calendar, outlook, outlook_calendar, nextcloud, nextcloud_calendar, caldav, radicale, zimbra, mailbox_org
   - OAuth: google, github
 

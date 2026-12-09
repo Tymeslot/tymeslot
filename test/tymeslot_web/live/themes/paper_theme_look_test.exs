@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Live.Themes.PaperThemeLookTest do
   Paper's place in the theme pickers. The journey itself is covered by
   `PaperThemeTest`.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :live

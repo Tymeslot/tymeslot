@@ -17,16 +17,17 @@ defmodule Tymeslot.Integrations.Calendar.ColourWriteBack do
 
   @doc """
   Whether events of `provider` carry a colour of their own to write back:
-  Microsoft Graph exposes no per-event colour, so Outlook's do not.
+  neither Microsoft Graph nor EWS exposes a per-event colour, so Outlook's and
+  Exchange's do not.
   """
   @spec host_colour?(String.t() | nil) :: boolean()
-  def host_colour?("outlook"), do: false
+  def host_colour?(provider) when provider in ["outlook", "exchange"], do: false
   def host_colour?(_provider), do: true
 
   @doc """
   Enqueues a colour write-back for one external event; `nil` clears it.
 
-  The worker patches only the provider's colour field; Outlook and read-only
+  The worker patches only the provider's colour field; Outlook, Exchange and read-only
   calendars are handled inside it. `replace: [:args]` ensures that when a user
   changes the colour again before the previous job has run, the pending job's
   args are replaced in place to carry the newest colour, a clearing included.

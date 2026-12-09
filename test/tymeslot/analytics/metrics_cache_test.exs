@@ -3,6 +3,7 @@ defmodule Tymeslot.Analytics.MetricsCacheTest do
   use ExUnit.Case, async: false
 
   @moduletag :analytics
+  @moduletag sync: :global_state
 
   alias Tymeslot.Analytics.MetricsCache
 

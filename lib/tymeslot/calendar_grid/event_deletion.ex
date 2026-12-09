@@ -44,6 +44,19 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   calendar, nor for a booking, whose cancelled meeting tells its attendee
   itself.
 
+  ## An event that is already gone
+
+  A delete the calendar answers with `:not_found` counts as done once no
+  writable calendar of the account has the event, series and occurrences
+  included (see `Calendar.Events.delete_confirmed/3`): the attendees are told
+  and the local traces go as after any delete. An event found on another
+  calendar of the account, moved there since the last sync, is still there,
+  so its delete fails with `:not_found` and nothing changes here. When the
+  calendar cannot tell whether the event is gone, the delete fails with
+  `:unconfirmed`, and nothing changes either: an Outlook series is looked for
+  by its iCalendar UID, so one whose UID is not cached cannot be found
+  anywhere, and the occurrence's own UID names only that occurrence.
+
   ## Failure
 
   A failed delete is queued for replay on the next sync under the rule
@@ -70,6 +83,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventVideoDiscard
   alias Tymeslot.CalendarGrid.EventVideoRooms
+  alias Tymeslot.CalendarGrid.ExchangeItem
   alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.UndeliveredUpdates
   alias Tymeslot.Infrastructure.ErrorTracking
@@ -82,6 +96,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.MeetingState
 
@@ -264,9 +279,10 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   Returns `{:ok, deleted}`, or `{:error, %{reason: reason, retry: :queued |
   :not_queued}}` where `:queued` means the delete will be replayed on the
   next sync. A series member is refused with `:recurring_event` when its
-  provider has no scoped delete, and with `:unaddressable_occurrence` or
+  provider has no scoped delete, with `:unaddressable_occurrence` or
   `:unaddressable_series` when its cached row does not say which occurrence
-  or series it is.
+  or series it is, and with `:unconfirmed` when the calendar answered 404
+  but could not say whether the event is gone (see the moduledoc).
   """
   @spec delete_event(pos_integer(), event(), scope(), [option()]) ::
           {:ok, deleted()} | {:error, failure()}
@@ -325,6 +341,10 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
            attendees_notified: notified
          }}
 
+      # Not queued: the replayed delete would take the same 404 for done.
+      {:error, {:unconfirmed, reason}} ->
+        {:error, %{reason: reason, retry: :not_queued}}
+
       {:error, reason} ->
         {:error, %{reason: reason, retry: queue_retry(event, reason)}}
     end
@@ -342,6 +362,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
          {scope, notify?}
        ) do
     with {:ok, opts, removal} <- series_delete(family, scope, stored),
+         opts = [lookup: series_lookup(scope, stored)] ++ opts,
          {:ok, removal} <- provider_delete(uid, {integration_id, user_id}, opts, removal) do
       notified = notify_attendees(notify?, stored, user_id, scope)
       purge_local_traces(user_id, event, stored, removal)
@@ -354,8 +375,21 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
          attendees_notified: notified
        }}
     else
+      {:error, {:unconfirmed, reason}} -> {:error, %{reason: reason, retry: :not_queued}}
       {:error, reason} -> {:error, %{reason: reason, retry: :not_queued}}
     end
+  end
+
+  # A series moved to another calendar is found by its own UID, which an
+  # occurrence's row is not cached under. An unknown series UID stays nil in
+  # the lookup rather than falling back to the occurrence's, whose absence
+  # would pass for the series'; the provider then answers `:unconfirmed`.
+  defp series_lookup(scope, stored) do
+    master_id = Map.get(stored, :recurring_event_id)
+    uid = SeriesIdentity.series_uid(stored) || if(master_id in [nil, ""], do: stored.uid)
+    lookup = %{uid: uid, ical_uid: uid}
+
+    if scope == :occurrence, do: Map.put(lookup, :series_master_id, master_id), else: lookup
   end
 
   defp series_delete(:provider_ids, :occurrence, %{recurring_event_id: master_id} = stored)
@@ -402,9 +436,9 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
       )
 
   defp provider_delete(uid, context, opts, removal) do
-    case CalendarEvents.delete_event(uid, context, opts) do
-      :ok -> {:ok, removal}
+    case CalendarEvents.delete_confirmed(uid, context, opts) do
       {:ok, %{document: document}} -> {:ok, with_document(removal, document)}
+      {:ok, _deleted_or_already_gone} -> {:ok, removal}
       {:error, reason} -> {:error, reason}
     end
   end
@@ -436,6 +470,10 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
          removal
        ) do
     context = %{user_id: user_id, calendar_integration_id: integration_id}
+
+    after_delete("ask for the sync that frees the event's time", context, fn ->
+      ExchangeItem.free_old_time(stored)
+    end)
 
     # Read before the rows go, which name the uids of a series' occurrences.
     after_delete("forget the event's undelivered update notices", context, fn ->

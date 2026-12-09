@@ -21,7 +21,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Pickers.VideoPi
     ~H"""
     <div class="space-y-10">
       <div>
-        <p class="text-token-sm font-black text-tymeslot-400 uppercase tracking-widest mb-6">
+        <p class="text-token-sm font-black text-tymeslot-500 uppercase tracking-widest mb-6">
           {dgettext("dashboard_appearance", "Choose from our collection")}
         </p>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -105,7 +105,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Pickers.VideoPi
           <div class="w-full border-t-2 border-tymeslot-100"></div>
         </div>
         <div class="relative flex justify-center text-token-sm font-black uppercase tracking-[0.2em]">
-          <span class="px-6 bg-white text-tymeslot-400">
+          <span class="px-6 bg-white text-tymeslot-500">
             {dgettext("dashboard_appearance", "Or upload your own")}
           </span>
         </div>
@@ -182,7 +182,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Pickers.VideoPi
             <% end %>
           </div>
 
-          <p class="text-token-2xs font-black text-tymeslot-400 uppercase tracking-[0.2em]">
+          <p class="text-token-2xs font-black text-tymeslot-500 uppercase tracking-[0.2em]">
             {dgettext("dashboard_appearance", "MP4 or WebM. Max %{size} MB.",
               size: Uploads.max_file_size_mb(:video)
             )}

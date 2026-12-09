@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Live.Themes.ScrollPaidReturnTest do
   as the moments before it; a paid one shows the confirmation. The setup is
   `embed_paid_booking_test.exs`'s.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :payments
@@ -20,8 +20,6 @@ defmodule TymeslotWeb.Live.Themes.ScrollPaidReturnTest do
   import Tymeslot.JourneyFixtureHelpers
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.TestMocks
@@ -33,10 +31,8 @@ defmodule TymeslotWeb.Live.Themes.ScrollPaidReturnTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50

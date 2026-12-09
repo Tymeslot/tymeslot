@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Live.Themes.ThemePaidDisclosureTest do
   submit that names the payment that follows. A free type shows neither.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :payments
   @moduletag :themes
@@ -17,9 +17,7 @@ defmodule TymeslotWeb.Live.Themes.ThemePaidDisclosureTest do
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingPayments
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Themes.Shared.BookingText
@@ -29,10 +27,8 @@ defmodule TymeslotWeb.Live.Themes.ThemePaidDisclosureTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

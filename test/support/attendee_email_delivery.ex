@@ -6,9 +6,9 @@ defmodule Tymeslot.Test.AttendeeEmailDelivery do
 
       Worker (or an immediate send) → EmailWorker job → template → Swoosh
 
-  The calling test sets `:email_service_module` to the real email service and
-  `:swoosh, :shared_test_process` to itself, so the emails arrive in its
-  mailbox.
+  The calling test sets `:email_service_module` to the real email service. The
+  Swoosh test adapter sends each email to the delivering process and its
+  `$callers`, so the emails arrive in the test's mailbox.
   """
 
   import ExUnit.Assertions

@@ -1,7 +1,7 @@
 defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypeProviderTest do
   # A deployment's own alert types reach `AlertTypes` through the providers
   # configured under `:admin_alert_type_providers`.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :infrastructure
@@ -62,7 +62,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypeProviderTest do
   end
 
   setup do
-    setup_config(:tymeslot, admin_alert_type_providers: [OverlayAlerts])
+    with_scoped_config(:tymeslot, admin_alert_type_providers: [OverlayAlerts])
   end
 
   describe "a configured provider's type" do
@@ -82,7 +82,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypeProviderTest do
     end
 
     test "is unknown once the provider is no longer configured" do
-      with_config(:tymeslot, admin_alert_type_providers: [])
+      with_scoped_config(:tymeslot, admin_alert_type_providers: [])
 
       assert AlertTypes.get(:overlay_stalled) == nil
       assert AlertTypes.format_message(:overlay_stalled, %{}) == "Alert: overlay_stalled"
@@ -98,7 +98,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypeProviderTest do
 
   describe "sending a provider's alert" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         admin_alerts_impl: Tymeslot.Infrastructure.AdminAlerts.EmailNotifier,
         admin_alerts_enabled: true,
         admin_alert_email: "ops@example.com"
@@ -131,7 +131,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypeProviderTest do
     end
 
     test "refuses a provider that redefines one of Core's types" do
-      with_config(:tymeslot, admin_alert_type_providers: [OverlayAlerts, ClashingAlerts])
+      with_scoped_config(:tymeslot, admin_alert_type_providers: [OverlayAlerts, ClashingAlerts])
 
       assert_raise ArgumentError, ~r/ClashingAlerts registers \[:dispute_created\]/, fn ->
         AlertTypes.validate_providers!()
@@ -139,7 +139,9 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypeProviderTest do
     end
 
     test "refuses a provider that redefines an earlier provider's type" do
-      with_config(:tymeslot, admin_alert_type_providers: [OverlayAlerts, DuplicateOverlayAlerts])
+      with_scoped_config(:tymeslot,
+        admin_alert_type_providers: [OverlayAlerts, DuplicateOverlayAlerts]
+      )
 
       assert_raise ArgumentError, ~r/DuplicateOverlayAlerts registers \[:overlay_stalled\]/, fn ->
         AlertTypes.validate_providers!()
@@ -147,7 +149,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypeProviderTest do
     end
 
     test "refuses a module that does not implement the behaviour" do
-      with_config(:tymeslot, admin_alert_type_providers: [String])
+      with_scoped_config(:tymeslot, admin_alert_type_providers: [String])
 
       assert_raise ArgumentError, ~r/String does not implement/, fn ->
         AlertTypes.validate_providers!()

@@ -1,25 +1,19 @@
 defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
   @moduledoc """
   End-to-end tests for the CalDAV reconnect flow that exercise a real HTTP
-  round-trip. The transport is stubbed with `Req.Test` — the project-wide
-  convention for HTTP fakes — so the test drives the LiveView through the
+  round-trip. The transport is stubbed with `Req.Test`, the project-wide
+  convention for HTTP fakes, so the test drives the LiveView through the
   modal, the form submit, and the full CalDAV discovery pipeline down to the
   `HTTPClient → Req → Req.Test` boundary.
-
-  These tests live in their own file because they require `async: false`:
-  they flip the global `:http_client_module` config and share a Req.Test
-  owner across process boundaries (the discovery work runs inside
-  `CalendarCircuitBreaker`, a separate GenServer).
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :live
   @moduletag :integrations
   @moduletag :calendar
 
-  import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
@@ -31,21 +25,19 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.CalDAVDiscoveryStub
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
   # Route CalDAV HTTP through the real HTTPClient so `Req.Test` can intercept
   # and assert on each request/response. The global test config wires
   # :http_client_module to a Mox mock by default.
-  setup :set_req_test_to_shared
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
     # The test server runs on localhost — allow the SSRF guard to pass for this
     # trusted in-process test while keeping the production default (false).
-    with_config(:tymeslot, :allow_private_ips_for_calendar, true)
+    with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 
     # A previous test may have tripped the breaker; reset both the named
     # breaker and the host-specific one so a prior 401 run doesn't
@@ -57,7 +49,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       ProviderBreakers.host_from_base_url("http://localhost:65432")
     )
 
-    RateLimiter.clear_all()
     :ok
   end
 

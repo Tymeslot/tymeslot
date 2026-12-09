@@ -1,9 +1,10 @@
 defmodule Tymeslot.Workers.IntegrationHealthWorkerTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :workers
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.HealthCheckMock
   alias Tymeslot.Workers.IntegrationHealthWorker
@@ -56,9 +57,7 @@ defmodule Tymeslot.Workers.IntegrationHealthWorkerTest do
     end
 
     test "returns :ok when perform_single_check exceeds timeout (task is killed)" do
-      Application.put_env(:tymeslot, :health_check_timeout_ms, 100)
-
-      on_exit(fn -> Application.delete_env(:tymeslot, :health_check_timeout_ms) end)
+      with_scoped_config(:tymeslot, :health_check_timeout_ms, 100)
 
       expect(HealthCheckMock, :perform_single_check, fn :calendar, 99 ->
         Process.sleep(:infinity)

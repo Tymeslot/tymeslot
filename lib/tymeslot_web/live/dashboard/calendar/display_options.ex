@@ -14,9 +14,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.DisplayOptions do
 
   alias Phoenix.LiveView.JS
   alias Tymeslot.CalendarGrid.Period
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Components.UI.StatusSwitch
   alias TymeslotWeb.Dashboard.Calendar.DesktopPermission
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   # Phones and coarse pointers get a 44px hit area on every row: the row is
   # at least 44px tall and segments stretch to it. A switch needs nothing

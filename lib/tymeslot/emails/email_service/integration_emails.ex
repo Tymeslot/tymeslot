@@ -68,9 +68,8 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
 
   @doc """
   Sends an integration paused notification to the integration owner.
-  Called by the auto-pause worker after the configured cutoff period of sustained
-  unhealthy status. `cutoff_days` is passed through to the template so it can
-  render the actual configured threshold rather than a hard-coded number.
+  `days_unhealthy` is how many whole days it had been failing when it was
+  paused, which the email states.
   """
   @spec send_integration_paused_notification(
           Tymeslot.Emails.EmailService.user_map(),
@@ -79,7 +78,7 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
           pos_integer()
         ) ::
           {:ok, any()} | {:error, any()}
-  def send_integration_paused_notification(user, integration, type, cutoff_days) do
+  def send_integration_paused_notification(user, integration, type, days_unhealthy) do
     Logger.info("Sending integration paused notification",
       user_id: user.id,
       integration_id: integration.id,
@@ -87,7 +86,7 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
     )
 
     user
-    |> IntegrationPaused.render(integration, type, cutoff_days)
+    |> IntegrationPaused.render(integration, type, days_unhealthy)
     |> Delivery.deliver()
   end
 

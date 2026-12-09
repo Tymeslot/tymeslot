@@ -30,6 +30,21 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.ComponentsTest do
       assert html =~ "Recommended"
     end
 
+    test "no card is labelled with a plan, as none is gated" do
+      assigns = Map.put(@base_grid_assigns, :selected_embed_type, "inline")
+
+      badges =
+        (&OptionsGrid.options_grid/1)
+        |> render_component(assigns)
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("h2")
+        |> LazyHTML.parent_node()
+        |> LazyHTML.parent_node()
+        |> Enum.map(&(&1 |> LazyHTML.query("span") |> LazyHTML.text() |> String.trim()))
+
+      assert Enum.reject(badges, &(&1 == "")) == ["Recommended", "Popular", "Easiest"]
+    end
+
     test "defaults to column layout when embed_layout is not supplied" do
       # Confirms the attr default matches the product default set in
       # EmbedSettingsComponent (assign_new :embed_layout → "column"). The link
@@ -42,6 +57,26 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.ComponentsTest do
       html = render_component(&OptionsGrid.options_grid/1, assigns)
 
       assert html =~ "?layout=column"
+    end
+
+    test "each snippet block is a named, focusable region a keyboard user can scroll" do
+      assigns = Map.put(@base_grid_assigns, :selected_embed_type, "inline")
+
+      doc =
+        LazyHTML.from_fragment(render_component(&OptionsGrid.options_grid/1, assigns))
+
+      for {type, title} <- [
+            {"inline", "Inline Embed"},
+            {"popup", "Popup Modal"},
+            {"link", "Direct Link"},
+            {"floating", "Floating Button"}
+          ] do
+        block = LazyHTML.query(doc, ~s(pre[data-testid="embed-snippet-#{type}"]))
+
+        assert LazyHTML.attribute(block, "tabindex") == ["0"]
+        assert LazyHTML.attribute(block, "role") == ["region"]
+        assert LazyHTML.attribute(block, "aria-label") == ["#{title} code"]
+      end
     end
 
     test "exactly one card carries the selection indicator at any time" do

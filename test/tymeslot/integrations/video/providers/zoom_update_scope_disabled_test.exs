@@ -9,14 +9,14 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomUpdateScopeDisabledTest do
   round a loop that cannot end. The gap belongs to the operator instead.
   """
 
-  # Not async: `:zoom_update_scope_enabled` is application-wide.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations
 
   import ExUnit.CaptureLog
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.HTTPClientMock
@@ -35,28 +35,14 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomUpdateScopeDisabledTest do
   setup :verify_on_exit!
 
   setup do
-    previous = Application.get_env(:tymeslot, :zoom_update_scope_enabled, true)
-    original_oauth = Application.get_env(:tymeslot, :zoom_oauth)
-
-    Application.put_env(:tymeslot, :zoom_update_scope_enabled, false)
-
-    Application.put_env(:tymeslot, :zoom_oauth,
-      client_id: "zoom-client-id",
-      client_secret: "zoom-client-secret",
-      state_secret: "zoom-state-secret"
+    with_scoped_config(:tymeslot,
+      zoom_update_scope_enabled: false,
+      zoom_oauth: [
+        client_id: "zoom-client-id",
+        client_secret: "zoom-client-secret",
+        state_secret: "zoom-state-secret"
+      ]
     )
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :zoom_update_scope_enabled, previous)
-
-      if is_nil(original_oauth) do
-        Application.delete_env(:tymeslot, :zoom_oauth)
-      else
-        Application.put_env(:tymeslot, :zoom_oauth, original_oauth)
-      end
-    end)
-
-    :ok
   end
 
   describe "with the update scope disabled" do

@@ -39,6 +39,7 @@ defmodule Tymeslot.MeetingPayments.Telemetry do
           | :late_payment_refund
           | :series_host_refund
           | :external_refund
+          | :legacy_refund
           | :webhook_refund_failed
           | :reconcile
 

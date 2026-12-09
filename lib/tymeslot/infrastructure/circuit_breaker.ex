@@ -98,7 +98,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
       :half_open_attempts,
       :half_open_successes,
       :half_open_started_at,
-      :idle_timeout
+      :idle_timeout,
+      :owner_ref
     ]
   end
 
@@ -114,14 +115,18 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
     breaker. Pass `default_idle_timeout/0` (or another finite value) only for
     a breaker started dynamically per host, where an idle stop is a
     deliberate reap rather than a failure.
+  - `:owner` - a process whose exit stops the breaker and drops its persisted
+    snapshot, for a breaker that only serves that process (a test's own, see
+    `Tymeslot.Infrastructure.ProviderBreakers`).
   """
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts) do
     name = Keyword.fetch!(opts, :name)
     config = Keyword.get(opts, :config, %{})
     idle_timeout = Keyword.get(opts, :idle_timeout, :infinity)
+    owner = Keyword.get(opts, :owner)
 
-    GenServer.start_link(__MODULE__, {name, config, idle_timeout}, name: name)
+    GenServer.start_link(__MODULE__, {name, config, idle_timeout, owner}, name: name)
   end
 
   @doc """
@@ -222,7 +227,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   # Server Callbacks
 
   @impl GenServer
-  def init({name, user_config, idle_timeout}) do
+  def init({name, user_config, idle_timeout, owner}) do
     config = Map.merge(@default_config, user_config)
 
     base_state = %State{
@@ -237,7 +242,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
       half_open_attempts: 0,
       half_open_successes: 0,
       half_open_started_at: nil,
-      idle_timeout: idle_timeout
+      idle_timeout: idle_timeout,
+      owner_ref: owner && Process.monitor(owner)
     }
 
     state = restore_state(name, base_state)
@@ -566,6 +572,11 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
     # in the shared ETS table forever.
     safe_ets_delete(@state_table, state.name)
 
+    {:stop, :normal, state}
+  end
+
+  def handle_info({:DOWN, ref, :process, _owner, _reason}, %State{owner_ref: ref} = state) do
+    safe_ets_delete(@state_table, state.name)
     {:stop, :normal, state}
   end
 

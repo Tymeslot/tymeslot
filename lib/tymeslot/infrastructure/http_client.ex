@@ -36,6 +36,7 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
 
   require Logger
   alias Req.{Request, Response}
+  alias Tymeslot.AppEnv
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
@@ -491,7 +492,7 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   # Req 0.7 moved the Finch adapter's settings under a keyword list; the bare
   # `finch: name` form still works but is deprecated and goes away in 0.8.
   defp req_transport_option do
-    case Application.get_env(:tymeslot, :req_test_plug) do
+    case AppEnv.get_env(:tymeslot, :req_test_plug) do
       nil -> {:finch, [name: Tymeslot.Finch]}
       plug -> {:plug, plug}
     end

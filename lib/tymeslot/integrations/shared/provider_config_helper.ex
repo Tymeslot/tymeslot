@@ -6,6 +6,8 @@ defmodule Tymeslot.Integrations.Shared.ProviderConfigHelper do
   development-only providers.
   """
 
+  alias Tymeslot.AppEnv
+
   use Gettext, backend: TymeslotWeb.Gettext
 
   @doc """
@@ -30,7 +32,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderConfigHelper do
     base = Enum.filter(providers, provider_enabled_fun)
 
     dev =
-      if include_dev and Application.get_env(:tymeslot, :environment) in [:dev, :test] do
+      if include_dev and AppEnv.get_env(:tymeslot, :environment) in [:dev, :test] do
         Enum.filter(dev_only_providers, provider_enabled_fun)
       else
         []

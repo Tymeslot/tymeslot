@@ -26,6 +26,7 @@ defmodule Tymeslot.Bookings.ActivationTest do
 
   @moduletag :bookings
   @moduletag :video
+  @moduletag sync: :meck
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Activation

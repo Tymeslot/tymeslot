@@ -5,6 +5,7 @@ defmodule Tymeslot.Infrastructure.Logging.FileSinkTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: [:system_env, :app_env, :file_system]
 
   require Logger
   alias Tymeslot.Infrastructure.Logging.FileSink

@@ -35,6 +35,8 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.Throttle do
   the record of an error.
   """
 
+  alias Tymeslot.AppEnv
+
   use GenServer
 
   require Logger
@@ -139,7 +141,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.Throttle do
   defp window(window_ms), do: div(System.os_time(:millisecond), window_ms)
 
   defp settings do
-    config = Application.get_env(:tymeslot, :error_tracking_throttle, [])
+    config = AppEnv.get_env(:tymeslot, :error_tracking_throttle, [])
 
     {Keyword.get(config, :max_per_window, @default_max_per_window),
      Keyword.get(config, :window_seconds, @default_window_seconds) * 1_000}

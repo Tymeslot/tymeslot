@@ -4,7 +4,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ExpireCheckoutSessionTest do
   it awaited payment, so its attendee cannot pay for it afterwards.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments

@@ -59,6 +59,7 @@ defmodule Tymeslot.Migrations.DirtySeedMigrationTest do
   # One full migration pass over a seeded database: minutes, not seconds, on a
   # loaded machine. A timeout here costs only this test (see the moduledoc).
   @moduletag timeout: 300_000
+  @moduletag sync: [:migrations, :app_env, :sandbox, :global_state]
 
   alias Ecto.Adapters.Postgres
   alias Ecto.Adapters.SQL

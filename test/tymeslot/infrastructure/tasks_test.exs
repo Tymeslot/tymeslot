@@ -6,6 +6,7 @@ defmodule Tymeslot.Infrastructure.TasksTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: [:telemetry, :app_env]
 
   import Tymeslot.ConfigTestHelpers
 
@@ -137,6 +138,30 @@ defmodule Tymeslot.Infrastructure.TasksTest do
         )
 
       assert message == "darf nicht leer sein"
+    end
+  end
+
+  describe "the task names its caller as its cause" do
+    test "with_context/1, run by a process the caller did not start" do
+      test_pid = self()
+      fun = Tasks.with_context(fn -> Process.get(:"$callers") end)
+
+      spawn(fn -> send(test_pid, {:callers, fun.()}) end)
+
+      assert_receive {:callers, [^test_pid]}
+    end
+
+    test "with_context/1 keeps the caller's own callers behind it" do
+      test_pid = self()
+
+      {fun, middle} =
+        Task.await(
+          Task.async(fn -> {Tasks.with_context(fn -> Process.get(:"$callers") end), self()} end)
+        )
+
+      spawn(fn -> send(test_pid, {:callers, fun.()}) end)
+
+      assert_receive {:callers, [^middle, ^test_pid]}
     end
   end
 

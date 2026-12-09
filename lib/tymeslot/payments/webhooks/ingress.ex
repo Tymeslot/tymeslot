@@ -42,6 +42,7 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -105,7 +106,7 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
   """
   @spec signing_secret(endpoint()) :: String.t() | nil
   def signing_secret(endpoint) when is_map_key(@endpoints, endpoint) do
-    case Application.get_env(:tymeslot, @endpoints[endpoint].secret_key) do
+    case AppEnv.get_env(:tymeslot, @endpoints[endpoint].secret_key) do
       secret when is_binary(secret) and secret != "" -> secret
       _unset -> nil
     end

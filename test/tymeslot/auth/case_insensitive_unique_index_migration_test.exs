@@ -19,6 +19,7 @@ defmodule Tymeslot.Auth.CaseInsensitiveUniqueIndexMigrationTest do
 
   @moduletag :auth
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

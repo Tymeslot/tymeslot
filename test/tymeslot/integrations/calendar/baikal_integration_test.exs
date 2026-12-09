@@ -8,7 +8,7 @@ defmodule Tymeslot.Integrations.Calendar.BaikalIntegrationTest do
   Run with:
     mix test test/tymeslot/integrations/calendar/baikal_integration_test.exs
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Tymeslot.ConfigTestHelpers
 
@@ -37,8 +37,8 @@ defmodule Tymeslot.Integrations.Calendar.BaikalIntegrationTest do
   setup do
     # Use the real HTTP client (not the Mox mock that's the default in test mode)
     # and route requests through Finch (not Req.Test plug)
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-    with_config(:tymeslot, :req_test_plug, nil)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, nil)
     :ok
   end
 

@@ -13,7 +13,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementCrossTenantTest do
   never reached the handler.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   import Mox
   import Phoenix.LiveViewTest

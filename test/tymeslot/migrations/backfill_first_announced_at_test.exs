@@ -18,6 +18,7 @@ defmodule Tymeslot.Migrations.BackfillFirstAnnouncedAtTest do
   @moduletag :database
   @moduletag :meetings
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.Repo

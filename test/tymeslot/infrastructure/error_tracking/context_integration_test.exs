@@ -12,6 +12,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ContextIntegrationTest do
 
   @moduletag :infrastructure
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query
   import Mox
@@ -22,7 +23,6 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ContextIntegrationTest do
   alias ErrorTracker.Error
   alias ErrorTracker.Occurrence
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.SignedToken
   alias Tymeslot.Workers.ColourWriteBackWorker
 
@@ -48,7 +48,6 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ContextIntegrationTest do
         http_client_module: Tymeslot.HTTPClientMock
       )
 
-      RateLimiter.clear_all()
       :ok
     end
 

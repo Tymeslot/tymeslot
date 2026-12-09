@@ -57,6 +57,7 @@ defmodule Tymeslot.Infrastructure.CrashReporterTest do
   use TymeslotWeb.ConnCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: [:logger, :telemetry, :app_env]
 
   import Ecto.Query
   import Phoenix.LiveViewTest

@@ -18,25 +18,38 @@ defmodule TymeslotWeb.AdminLive.Components.SettingRow do
   attr :key, :atom, required: true
   attr :muted, :boolean, default: false
   attr :pinned_by, :string, default: nil
+  attr :warning, :string, default: nil
 
-  # The pinned note sits outside the muted wrapper so it stays legible on a
-  # pinned setting whose value is off.
+  attr :effective, :map,
+    default: nil,
+    doc: "the setting's effective entry, for a description that depends on its value"
+
+  # The warning and the pinned note sit outside the muted wrapper so they
+  # stay legible on a setting whose value is off.
   @spec row_header(map()) :: Phoenix.LiveView.Rendered.t()
   def row_header(assigns) do
     ~H"""
     <div class="flex-1 basis-full sm:basis-0 min-w-0">
-      <div class={["transition-opacity", @muted && "opacity-60"]}>
+      <div class={["transition-opacity", @muted && "opacity-60"]} data-muted={@muted && "true"}>
         <h4 class="text-token-lg font-black text-tymeslot-900 tracking-tight">
           {Formatters.humanise(@key)}
         </h4>
         <p class="mt-1 text-token-sm text-tymeslot-600 font-medium leading-relaxed">
-          {Formatters.describe(@key)}
+          {Formatters.describe(@key, @effective)}
         </p>
         <.recommended_chip
           :if={Formatters.recommended(@key) != nil}
           value={Formatters.recommended(@key)}
         />
       </div>
+      <p
+        :if={@warning}
+        id={"setting-warning-#{@key}"}
+        class="mt-3 flex items-start gap-1.5 text-token-xs font-bold text-amber-700"
+      >
+        <.icon name="hero-exclamation-triangle-mini" class="w-4 h-4 mt-px shrink-0 text-amber-500" />
+        <span>{@warning}</span>
+      </p>
       <p
         :if={@pinned_by}
         id={"setting-pinned-#{@key}"}

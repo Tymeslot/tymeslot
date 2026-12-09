@@ -39,6 +39,7 @@ defmodule TymeslotWeb.E2E.DesktopRemindersTest do
   @moduletag :e2e
   @moduletag :calendar
   @moduletag browser_pool: false, browser_launch_opts: [channel: "chromium"]
+  @moduletag sync: :browser
 
   import Tymeslot.TestHelpers.Eventually
 

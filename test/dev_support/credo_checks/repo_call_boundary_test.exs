@@ -4,7 +4,7 @@ Code.require_file(
 )
 
 defmodule CredoChecks.RepoCallBoundaryTest do
-  use Credo.Test.Case, async: false
+  use Credo.Test.Case, async: true
 
   alias CredoChecks.RepoCallBoundary
 
@@ -51,13 +51,13 @@ defmodule CredoChecks.RepoCallBoundaryTest do
     # opted out of the boundary by filename with nothing to warn a reader.
     test "a *_schema.ex file that is not an Ecto schema is still checked" do
       """
-      defmodule Tymeslot.Dashboard.ExtensionSchema do
+      defmodule Tymeslot.Reports.ReportSchema do
         alias Tymeslot.Repo
 
         def list, do: Repo.all(Extension)
       end
       """
-      |> to_source_file("lib/tymeslot/dashboard/extension_schema.ex")
+      |> to_source_file("lib/tymeslot/reports/report_schema.ex")
       |> run_check(RepoCallBoundary)
       |> assert_issue()
     end
@@ -66,7 +66,7 @@ defmodule CredoChecks.RepoCallBoundaryTest do
     # exemption to a module that never actually uses it.
     test "a *_schema.ex file mentioning \"use Ecto.Schema\" only in its moduledoc is still checked" do
       source =
-        "defmodule Tymeslot.Dashboard.ExtensionSchema do\n" <>
+        "defmodule Tymeslot.Reports.ReportSchema do\n" <>
           "  @moduledoc \"\"\"\n" <>
           "  Not an Ecto schema. Historically this module looked like:\n" <>
           "\n" <>
@@ -81,7 +81,7 @@ defmodule CredoChecks.RepoCallBoundaryTest do
           "end\n"
 
       source
-      |> to_source_file("lib/tymeslot/dashboard/extension_schema.ex")
+      |> to_source_file("lib/tymeslot/reports/report_schema.ex")
       |> run_check(RepoCallBoundary)
       |> assert_issue()
     end

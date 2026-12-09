@@ -14,6 +14,7 @@ defmodule Tymeslot.Migrations.AddSeriesColumnsTest do
   @moduletag :bookings
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Ecto.UUID
   alias Tymeslot.Repo

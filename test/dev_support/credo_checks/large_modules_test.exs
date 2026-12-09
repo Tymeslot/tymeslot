@@ -4,7 +4,7 @@ Code.require_file(
 )
 
 defmodule CredoChecks.LargeModulesTest do
-  use Credo.Test.Case, async: false
+  use Credo.Test.Case, async: true
 
   alias CredoChecks.LargeModules
   alias Tymeslot.Precommit.Runner

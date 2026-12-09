@@ -8,7 +8,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
   checks.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
 
@@ -59,8 +59,10 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     oauth_completion: {@ip, ["oauth_completion:203.0.113.9"]},
     booking_submit: {@ipv6, ["booking_submit:2001:db8:1:2::/64"]},
     booking_series_check: {@ip, ["booking_series_check:203.0.113.9"]},
+    booking_slot_read: {@ip, ["booking_slot_read:203.0.113.9"]},
     booking_recipient:
       {@email, ["booking_recipient:ada@example.com:1h", "booking_recipient:ada@example.com:1d"]},
+    booking_host_page: {42, ["booking_host_page:42:1h", "booking_host_page:42:1d"]},
     meeting_cancel: {@ip, ["meeting_cancel:203.0.113.9"]},
     meeting_keep: {@ip, ["meeting_keep:203.0.113.9"]},
     meeting_approval: {@ip, ["meeting_approval:203.0.113.9"]},
@@ -86,6 +88,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     freebusy: {@ip, ["freebusy:203.0.113.9"]},
     meeting_ics: {@ip, ["meeting_ics:203.0.113.9"]},
     healthcheck: {@ip, ["healthcheck:203.0.113.9"]},
+    altcha_challenge: {@ip, ["altcha:challenge:203.0.113.9"]},
     analytics_visitor: {"abc123", ["analytics:visitor:abc123"]},
     analytics_ip: {@ip, ["analytics:ip:203.0.113.9"]},
     username_change: {"user:42", ["username_change:user:42"]},
@@ -130,8 +133,6 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
   }
 
   setup do
-    RateLimiter.clear_all()
-    on_exit(&RateLimiter.clear_all/0)
     :ok
   end
 

@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider.WritesTest do
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: [:app_env, :global_state]
 
   import Tymeslot.Factory
 

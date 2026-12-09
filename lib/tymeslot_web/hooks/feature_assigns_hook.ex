@@ -9,12 +9,14 @@ defmodule TymeslotWeb.Hooks.FeatureAssignsHook do
   based on subscription status or other business logic.
   """
 
+  alias Tymeslot.AppEnv
+
   import Phoenix.Component
 
   @spec on_mount(:set_feature_assigns, map(), map(), Phoenix.LiveView.Socket.t()) ::
           {:cont, Phoenix.LiveView.Socket.t()}
   def on_mount(:set_feature_assigns, _params, _session, socket) do
-    feature_assigns = Application.get_env(:tymeslot, :feature_assigns, [])
+    feature_assigns = AppEnv.get_env(:tymeslot, :feature_assigns, [])
 
     socket =
       Enum.reduce(feature_assigns, socket, fn {key, default_value}, acc ->

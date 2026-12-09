@@ -41,7 +41,7 @@ msgstr "Bereits freigegeben: %{domains}"
 msgid "Book a Meeting →"
 msgstr "Termin buchen →"
 
-#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
 #, elixir-autogen, elixir-format
 msgid "Code copied to clipboard!"
 msgstr "Code in die Zwischenablage kopiert!"
@@ -200,11 +200,6 @@ msgstr "Popup-Modal"
 #, elixir-autogen, elixir-format
 msgid "Previewing: %{type} Mode"
 msgstr "Vorschau: %{type}-Modus"
-
-#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
-#, elixir-autogen, elixir-format
-msgid "Pro"
-msgstr "Pro"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
 #, elixir-autogen, elixir-format
@@ -492,3 +487,13 @@ msgstr "%{name} (nicht gelistet)"
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
 msgstr "Nicht gelistet"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#, elixir-autogen, elixir-format
+msgid "%{title} code"
+msgstr "%{title}: Code"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
+#, elixir-autogen, elixir-format
+msgid "Embed only on websites that use HTTPS: on a page served over plain http://, the booking form's bot check cannot run, so bookings cannot be sent from it"
+msgstr "Nur auf Websites einbetten, die HTTPS verwenden: Auf einer Seite, die über reines http:// ausgeliefert wird, kann die Bot-Prüfung des Buchungsformulars nicht laufen, sodass darüber keine Buchungen abgesendet werden können"

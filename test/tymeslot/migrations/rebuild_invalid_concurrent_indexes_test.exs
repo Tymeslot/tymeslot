@@ -20,6 +20,7 @@ defmodule Tymeslot.Migrations.RebuildInvalidConcurrentIndexesTest do
 
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Tymeslot.Repo

@@ -10,8 +10,10 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerBatchingTest do
 
   @moduletag :workers
   @moduletag :calendar
+  @moduletag sync: :telemetry
 
   import Tymeslot.Factory
+  import Tymeslot.Test.ClockHelpers
 
   alias Tymeslot.Workers.FallbackSyncSweepWorker
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
@@ -23,6 +25,12 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerBatchingTest do
       integrations =
         for _n <- 1..51, do: insert(:calendar_integration, provider: "google", is_active: true)
 
+      # The sweep times its batches from the clock it read when it started.
+      # Frozen, the second batch's time is known exactly, however long the
+      # first batch takes to insert.
+      started = ~U[2026-11-04 09:00:00.000000Z]
+      freeze_clock(started)
+
       assert :ok = perform_job(FallbackSyncSweepWorker, %{})
 
       jobs = all_enqueued(worker: SyncGoogleCalendarWorker)
@@ -30,12 +38,10 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerBatchingTest do
       assert jobs |> Enum.map(& &1.args["calendar_integration_id"]) |> Enum.sort() ==
                integrations |> Enum.map(& &1.id) |> Enum.sort()
 
-      # The first batch is scheduled as inserted; the second, one integration,
-      # a second after the sweep started.
-      earliest = jobs |> Enum.map(& &1.scheduled_at) |> Enum.min(DateTime)
-
-      staggered =
-        Enum.filter(jobs, &(DateTime.diff(&1.scheduled_at, earliest, :millisecond) >= 900))
+      # The first batch is scheduled as inserted, at the real time; the
+      # second, one integration, a second after the sweep started.
+      second_batch_at = DateTime.add(started, 1, :second)
+      staggered = Enum.filter(jobs, &(DateTime.compare(&1.scheduled_at, second_batch_at) == :eq))
 
       assert [%{args: %{"calendar_integration_id" => last_id}}] = staggered
       assert last_id == integrations |> Enum.map(& &1.id) |> Enum.max()

@@ -16,6 +16,7 @@ defmodule Tymeslot.Meetings.VideoRoomsTransactionTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :meetings
+  @moduletag sync: [:app_env, :global_state]
 
   import Mox
   import Tymeslot.Factory

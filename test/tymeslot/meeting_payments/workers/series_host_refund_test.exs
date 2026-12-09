@@ -6,7 +6,7 @@ defmodule Tymeslot.MeetingPayments.Workers.SeriesHostRefundTest do
   and tells the host when it gives the refund up.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
@@ -22,16 +22,10 @@ defmodule Tymeslot.MeetingPayments.Workers.SeriesHostRefundTest do
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.MeetingPayments.Workers.SeriesHostRefund
   alias Tymeslot.Repo
+  alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.Workers.SendSeriesRefundFailed
-
-  # Swoosh's test adapter posts {:email, ...} to whichever process calls
-  # Mailer.deliver/1; pointing it here collects the delivered email.
-  setup do
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-  end
 
   setup do
     host = insert(:user)
@@ -82,6 +76,17 @@ defmodule Tymeslot.MeetingPayments.Workers.SeriesHostRefundTest do
     assert DateTime.compare(refund.legacy_since, job.inserted_at) == :eq
 
     StripeStub.expect(:create_refund, StripeStubResponses.refund("re_SERIES_OLD"))
+
+    # A replayed key's answer is read again for the refund's state now.
+    StripeStub.expect(
+      :retrieve_refund,
+      StripeFixtures.object("refund_with_charge", %{
+        "id" => "re_SERIES_OLD",
+        "amount" => 3000,
+        "charge" => %{"amount_refunded" => 3000}
+      })
+    )
+
     assert :ok = perform_job(ExecuteRefund, %{refund_id: refund.id})
 
     assert [%{form: %{"amount" => "3000"}, headers: headers}] =

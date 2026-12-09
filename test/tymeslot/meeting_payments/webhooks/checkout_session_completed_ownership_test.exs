@@ -3,7 +3,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompletedOwnershipTes
   # A `checkout.session.completed` event only confirms a booking when it is
   # that booking's own session: from the connected account the booking was
   # charged on, for the price and currency snapshotted on the row.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments

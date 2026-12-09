@@ -15,6 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
   alias Tymeslot.CustomFields.AnswerRenderer
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Meetings.AttendeeName
+  alias Tymeslot.Meetings.MeetingLocation
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.Reminders
@@ -58,7 +59,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
       in_organiser_locale(meeting, fn ->
         %{
           description: describe(meeting, opts),
-          location: meeting.meeting_url || organiser_location(meeting)
+          location: event_location(meeting)
         }
       end)
 
@@ -81,6 +82,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
       attendee_email: meeting.attendee_email,
       reminders: build_reminders(meeting)
     })
+  end
+
+  # A named place wins over a video room, as in the emails; the room's link
+  # is in the description and `conference_url`.
+  defp event_location(meeting) do
+    if MeetingLocation.place(meeting),
+      do: organiser_location(meeting),
+      else: meeting.meeting_url || organiser_location(meeting)
   end
 
   # A default location label ("In person") in the organiser's language, as
@@ -214,22 +223,13 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
   end
 
   defp custom_answers_section(meeting) do
-    snapshot = Map.get(meeting, :custom_fields_snapshot) || []
-    answers = Map.get(meeting, :custom_field_answers) || %{}
-
-    lines =
-      for field <- snapshot,
-          value = AnswerRenderer.render(field, Map.get(answers, field["id"])),
-          value != "" do
-        "#{field["label"]}: #{value}"
-      end
-
-    case lines do
+    case AnswerRenderer.labelled_answers(meeting) do
       [] ->
         nil
 
-      lines ->
-        "\n\n" <> dgettext("emails_host", "Additional details:") <> "\n" <> Enum.join(lines, "\n")
+      answers ->
+        lines = Enum.map_join(answers, "\n", fn {label, answer} -> "#{label}: #{answer}" end)
+        "\n\n" <> dgettext("emails_host", "Additional details:") <> "\n" <> lines
     end
   end
 

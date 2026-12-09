@@ -1,5 +1,5 @@
 defmodule Tymeslot.Security.RateLimiterMultiWindowTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :security
 
   alias Tymeslot.Security.RateLimit

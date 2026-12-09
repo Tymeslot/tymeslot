@@ -165,6 +165,26 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
   end
 
   @doc """
+  Fetches one item's notes, in the form the server holds them.
+
+  A request of its own because `get_item/1` leaves `t:Body` out: the sync has
+  no use for it. `t:BodyType` is left out for its default, `Best`: naming
+  `Best` makes grommunio add the item's whole MIME content to the answer.
+  """
+  @spec get_item_body(String.t()) :: String.t()
+  def get_item_body(item_id) when is_binary(item_id) do
+    """
+    <m:GetItem>
+      <m:ItemShape>
+        <t:BaseShape>IdOnly</t:BaseShape>
+        <t:AdditionalProperties><t:FieldURI FieldURI="item:Body"/></t:AdditionalProperties>
+      </m:ItemShape>
+      <m:ItemIds><t:ItemId Id="#{XmlEscape.escape(item_id)}"/></m:ItemIds>
+    </m:GetItem>
+    """
+  end
+
+  @doc """
   Asks for one mailbox's busy intervals over a window.
 
   `GetUserAvailability` is the only EWS operation that expands a recurring
@@ -246,8 +266,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
 
   `start_time`/`end_time` are `DateTime`s for a timed item and `Date`s for an
   all-day one, and both bounds must be the same shape. An all-day `end_time`
-  is **inclusive**: the exclusive boundary EWS wants is derived here, so a
-  one-day event is given the day it falls on rather than the next one.
+  is **exclusive**, as it is for every other provider and in EWS itself: a
+  one-day event ends on the day after the one it falls on.
 
   Every optional key is meaningful when absent and when `nil`, and the two mean
   different things on an update: a key the caller omitted is left alone on the
@@ -267,6 +287,20 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
             required(:interval) => pos_integer(),
             required(:count) => pos_integer()
           }
+        }
+
+  @typedoc """
+  The fields of an `t:item_spec/0` an update writes. Any may be left out, the
+  timing too, which is written only when both bounds are given.
+  """
+  @type item_changes :: %{
+          optional(:summary) => String.t() | nil,
+          optional(:start_time) => DateTime.t() | Date.t(),
+          optional(:end_time) => DateTime.t() | Date.t(),
+          optional(:description) => String.t() | nil,
+          optional(:location) => String.t() | nil,
+          optional(:transparency) => :opaque | :transparent,
+          optional(:reminder_minutes) => non_neg_integer() | nil
         }
 
   @doc """
@@ -318,15 +352,25 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
   The timing bounds are the exception: they are written as a pair or not at
   all, because an all-day item's `t:IsAllDayEvent` has to move with them.
   """
-  @spec update_item(String.t(), item_spec()) :: String.t()
-  def update_item(item_id, spec) when is_binary(item_id) and is_map(spec) do
+  @spec update_item(String.t(), item_spec() | item_changes()) :: String.t()
+  def update_item(item_id, spec) when is_binary(item_id) and is_map(spec),
+    do: update_request(item_id, updates(spec))
+
+  @doc "Replaces the HTML form of one item's notes; see `Exchange.Writes.update_item/3`."
+  @spec update_item_html(String.t(), String.t()) :: String.t()
+  def update_item_html(item_id, html) when is_binary(item_id) and is_binary(html) do
+    body = ~s(<t:Body BodyType="HTML">#{XmlEscape.escape(html)}</t:Body>)
+    update_request(item_id, set_item_field("item:Body", body))
+  end
+
+  defp update_request(item_id, updates) do
     """
     <m:UpdateItem ConflictResolution="AlwaysOverwrite"
                   SendMeetingInvitationsOrCancellations="SendToNone">
       <m:ItemChanges>
         <t:ItemChange>
           <t:ItemId Id="#{XmlEscape.escape(item_id)}"/>
-          <t:Updates>#{updates(spec)}</t:Updates>
+          <t:Updates>#{updates}</t:Updates>
         </t:ItemChange>
       </m:ItemChanges>
     </m:UpdateItem>
@@ -400,7 +444,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
     Enum.map_join(
       [
         field_update(spec, :summary, "item:Subject", &subject_value/1),
-        field_update(spec, :description, "item:Body", &body_value/1),
+        body_update(spec),
         field_update(spec, :location, "calendar:Location", &location_value/1),
         field_update(spec, :transparency, "calendar:LegacyFreeBusyStatus", &status_value/1),
         reminder_update(spec),
@@ -423,7 +467,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
 
   defp subject_value(value), do: element("t:Subject", value)
   defp location_value(value), do: element("t:Location", value)
-  defp body_value(value), do: body_element(value)
+
+  # Cleared by writing an empty body: grommunio answers `NoError` to a
+  # `t:DeleteItemField` of `item:Body` and keeps the notes.
+  defp body_update(%{description: description}),
+    do: set_item_field("item:Body", body_element(description || ""))
+
+  defp body_update(_spec), do: ""
 
   defp status_value(value),
     do: "<t:LegacyFreeBusyStatus>#{free_busy_status(value)}</t:LegacyFreeBusyStatus>"
@@ -508,12 +558,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
   end
 
   # An all-day item's bounds are still sent as instants, with the exclusive end
-  # EWS shares with iCalendar: a one-day event ends at the next midnight. The
-  # callers pass an inclusive end date, so the +1 is applied here rather than
-  # expected of them, matching what `Diagnostics.normalise_event_attrs/1` does
-  # for every other provider.
+  # EWS shares with iCalendar: a one-day event ends at the next midnight.
   defp timing_bounds(%{start_time: %Date{} = from, end_time: %Date{} = to}),
-    do: {midnight_utc(from), midnight_utc(Date.add(to, 1))}
+    do: {midnight_utc(from), midnight_utc(to)}
 
   defp timing_bounds(%{start_time: %DateTime{} = from, end_time: %DateTime{} = to}),
     do: {utc_instant(from), utc_instant(to)}

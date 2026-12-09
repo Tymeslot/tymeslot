@@ -5,7 +5,7 @@ defmodule Tymeslot.Availability.DateOverridesTest do
   gone, and seen by the booking page as soon as it is written.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :integration

@@ -71,8 +71,6 @@ defmodule Tymeslot.Availability.Offer do
       The notice still applies, and the host's calendar is read over the
       range itself. A reschedule of a series session reaches as far as its
       context says (`Offer.Moving.with_reach/1`) without naming it here.
-    * `:cached_calendar` - read a range's calendar through the cache
-      (`Offer.HostCalendar`), as a preview may; a booking page reads it fresh.
     * `:organiser_view` - the organiser's own view of their offer (the
       calendar's bookable layer, the setup preview), not a guest's page. A
       calendar that cannot be read refuses it all the same, but turns no
@@ -88,7 +86,6 @@ defmodule Tymeslot.Availability.Offer do
           optional(:reschedule_seat_token) => String.t() | nil,
           optional(:seat_move) => SeatMoveContext.t() | nil,
           optional(:demo_mode?) => boolean() | nil,
-          optional(:cached_calendar) => boolean(),
           optional(:organiser_view) => boolean(),
           optional(:window_until) => Date.t()
         }
@@ -148,9 +145,20 @@ defmodule Tymeslot.Availability.Offer do
   @spec slots_for_range(request(), Date.t(), Date.t(), String.t() | integer() | nil) ::
           {:ok, %{String.t() => [term()]}} | {:error, any()}
   def slots_for_range(request, %Date{} = start_date, %Date{} = end_date, duration) do
-    with {:ok, %{slots: slots}} <-
-           slots_and_busy_for_range(request, start_date, end_date, duration) do
-      {:ok, slots}
+    if FixedDates.sessions?(request[:meeting_type]) do
+      with :ok <- Range.check_range(start_date, end_date) do
+        {:ok,
+         SessionSlots.range_slots(
+           request.meeting_type,
+           start_date,
+           end_date,
+           request.user_timezone
+         )}
+      end
+    else
+      with {:ok, %{slots: slots}} <-
+             slots_and_busy_for_range(request, start_date, end_date, duration),
+           do: {:ok, slots}
     end
   end
 
@@ -167,8 +175,10 @@ defmodule Tymeslot.Availability.Offer do
   open on each date of the range: what `BusinessHours.owner_windows/4` resolves
   (overrides, extra windows and overnight hours included) with time off taken
   out, so a date wholly away has none and a part-day period can leave a window
-  in two pieces. A demo page has no starts, busy periods or windows. Fails
-  exactly as `slots_for_range/4` does.
+  in two pieces. A demo page has no starts, busy periods or windows. The
+  slots are the schedule's whatever the meeting type: a fixed-date type's
+  planned sessions are only in `slots_for_range/4`. Fails exactly as
+  `slots_for_range/4` does.
   """
   @spec slots_and_busy_for_range(
           request(),
@@ -206,21 +216,15 @@ defmodule Tymeslot.Availability.Offer do
   sessions are joined and never started, lists none. A demo request is
   answered from the real engine like any other.
 
-  `opts[:events]` picks where the host's calendar is read from: `:fresh`
-  (the default, what `slots_for_range/4` does) asks the calendar, `:cached`
-  reads the cached booking-window events `slots_for_date/3` uses, so the two
-  agree.
-
   Returns the errors `slots_for_range/4` does.
   """
   @spec starts_in_range(
           request(),
           Date.t(),
           Date.t(),
-          String.t() | integer() | nil,
-          [{:events, :fresh | :cached}]
+          String.t() | integer() | nil
         ) :: {:ok, %{Date.t() => [DateTime.t()]}} | {:error, any()}
-  defdelegate starts_in_range(request, start_date, end_date, duration, opts \\ []), to: Range
+  defdelegate starts_in_range(request, start_date, end_date, duration), to: Range
 
   @doc """
   Which days in `start_date..end_date` (inclusive) have at least one free

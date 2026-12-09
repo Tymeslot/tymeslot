@@ -6,7 +6,7 @@ defmodule Tymeslot.CalendarGrid.ChangesCreateTest do
   guests' invitations, and the organiser's availability.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

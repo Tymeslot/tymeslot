@@ -5,7 +5,7 @@ defmodule Tymeslot.MeetingTypes.FormProcessingAllowGuestsTest do
   project line-count limit.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :meeting_types
 
@@ -14,7 +14,7 @@ defmodule Tymeslot.MeetingTypes.FormProcessingAllowGuestsTest do
   alias Tymeslot.MeetingTypes
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true
     )

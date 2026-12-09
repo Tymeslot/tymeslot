@@ -9,6 +9,7 @@ defmodule Tymeslot.Repo.Migrations.HashTelegramLinkTokensTest do
 
   @moduletag :telegram
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Telegram
   alias Tymeslot.Test.MigrationRunner

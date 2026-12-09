@@ -334,6 +334,8 @@ msgid "Microsoft 365 and Outlook.com integration"
 msgstr "Integración con Microsoft 365 y Outlook.com"
 
 #: lib/tymeslot/workers/refresh_outlook_calendar_worker.ex
+#: lib/tymeslot/workers/renew_webhook_channels_worker.ex
+#: lib/tymeslot/workers/reregister_outlook_subscription_worker.ex
 #: lib/tymeslot/workers/sync_outlook_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "Microsoft rejected the stored credentials. Please reconnect the integration."
@@ -827,3 +829,8 @@ msgstr "iCloud rechazó la contraseña específica para la app guardada. Lo más
 #, elixir-autogen, elixir-format
 msgid "%{provider} did not respond in time. If the server is only reachable from your organisation's network or over a VPN, Tymeslot cannot connect to it: ask your administrator to make its calendar address reachable from the internet. Otherwise the server may be busy, so try again in a few minutes."
 msgstr "%{provider} no respondió a tiempo. Si el servidor solo es accesible desde la red de tu organización o a través de una VPN, Tymeslot no puede conectarse a él: pide a tu administrador que haga accesible desde internet la URL del calendario. En caso contrario, puede que el servidor esté ocupado; inténtalo de nuevo en unos minutos."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
+msgstr "Comprueba que la dirección del servidor sea correcta. Suele terminar en /EWS/Exchange.asmx"

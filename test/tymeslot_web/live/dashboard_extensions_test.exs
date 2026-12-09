@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.DashboardExtensionsTest do
   use TymeslotWeb.LiveCase, async: false
   @moduletag :utils
+  @moduletag sync: [:app_env, :global_state]
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest

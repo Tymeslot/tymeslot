@@ -3,16 +3,11 @@
 # anonymous-function invocation, so it flags them as false positives.
 # credo:disable-for-this-file Jump.CredoChecks.VacuousTest
 defmodule Tymeslot.Security.RateLimiterDashboardContractTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
 
   alias Tymeslot.Security.RateLimiter
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   # ---------------------------------------------------------------------------
   # Shared: invalid user_id validation (applies to all dashboard functions)

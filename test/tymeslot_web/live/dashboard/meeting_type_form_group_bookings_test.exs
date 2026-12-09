@@ -9,12 +9,13 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGroupBookingsTest do
   charge per seat (covered in the dedicated describe below).
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live
 
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
@@ -264,23 +265,13 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGroupBookingsTest do
   describe "Group bookings and payments" do
     setup %{user: user} do
       # Force the Core default checker so the runtime feature flag drives
-      # access regardless of any SaaS overlay, then restore afterwards.
-      previous_checker = Application.get_env(:tymeslot, :feature_access_checker)
-      previous_flag = Application.get_env(:tymeslot, :meeting_payments_enabled)
-
-      Application.put_env(
-        :tymeslot,
-        :feature_access_checker,
-        Tymeslot.Features.DefaultAccessChecker
+      # access regardless of any SaaS overlay.
+      with_scoped_config(:tymeslot,
+        feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+        meeting_payments_enabled: true
       )
 
-      Application.put_env(:tymeslot, :meeting_payments_enabled, true)
       insert(:connect_account, user: user, charges_enabled: true, default_currency: "usd")
-
-      on_exit(fn ->
-        restore_env(:feature_access_checker, previous_checker)
-        restore_env(:meeting_payments_enabled, previous_flag)
-      end)
 
       :ok
     end
@@ -375,77 +366,17 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGroupBookingsTest do
     end
   end
 
-  describe "Group bookings and payments on a series type" do
-    setup do
-      previous_checker = Application.get_env(:tymeslot, :feature_access_checker)
-      previous_flag = Application.get_env(:tymeslot, :meeting_payments_enabled)
-
-      Application.put_env(
-        :tymeslot,
-        :feature_access_checker,
-        Tymeslot.Features.DefaultAccessChecker
-      )
-
-      Application.put_env(:tymeslot, :meeting_payments_enabled, true)
-
-      on_exit(fn ->
-        restore_env(:feature_access_checker, previous_checker)
-        restore_env(:meeting_payments_enabled, previous_flag)
-      end)
-
-      :ok
-    end
-
-    test "requiring payment on a group series is refused and nothing is saved",
-         %{conn: conn, user: user} do
-      insert(:connect_account, user: user, charges_enabled: true, default_currency: "usd")
-
-      meeting_type =
-        insert_type(user,
-          max_participants: 5,
-          series_mode: :recurring,
-          series_frequency: :weekly,
-          series_interval: 1,
-          series_min_occurrences: 4,
-          series_max_occurrences: 4
-        )
-
-      view = edit(conn, meeting_type)
-
-      view
-      |> element("input[phx-click='toggle_payment_required']")
-      |> render_click()
-
-      assert render(view) =~ "Paid group meeting types cannot be booked as a series."
-
-      saved = reload_type(user, meeting_type.id)
-      refute saved.payment_required
-      assert saved.max_participants == 5
-      assert saved.series_mode == :recurring
-    end
-  end
-
   describe "Losing charge capability while payment is required" do
     setup %{user: user} do
-      previous_checker = Application.get_env(:tymeslot, :feature_access_checker)
-      previous_flag = Application.get_env(:tymeslot, :meeting_payments_enabled)
-
-      Application.put_env(
-        :tymeslot,
-        :feature_access_checker,
-        Tymeslot.Features.DefaultAccessChecker
+      with_scoped_config(:tymeslot,
+        feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+        meeting_payments_enabled: true
       )
 
-      Application.put_env(:tymeslot, :meeting_payments_enabled, true)
       # No charge-ready Connect account: the host has lost (or never
       # finished setting up) charge capability, so the payments toggle
       # itself renders disabled and is unreachable from the UI.
       insert_type(user, payment_required: true, price_cents: 1000)
-
-      on_exit(fn ->
-        restore_env(:feature_access_checker, previous_checker)
-        restore_env(:meeting_payments_enabled, previous_flag)
-      end)
 
       :ok
     end
@@ -531,7 +462,4 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGroupBookingsTest do
   defp reload_type(user, id) do
     Enum.find(MeetingTypes.get_all_meeting_types(user.id), &(&1.id == id))
   end
-
-  defp restore_env(key, nil), do: Application.delete_env(:tymeslot, key)
-  defp restore_env(key, value), do: Application.put_env(:tymeslot, key, value)
 end

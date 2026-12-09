@@ -1,6 +1,5 @@
 defmodule TymeslotWeb.EmailChangeControllerTest do
-  # Uses global ETS rate limiter state; must not run concurrently.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   @moduletag :utils
   @moduletag :auth
 
@@ -9,13 +8,7 @@ defmodule TymeslotWeb.EmailChangeControllerTest do
   alias Tymeslot.Auth.UserTokenQueries
   alias Tymeslot.Factory
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.Token
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   describe "GET /email-change/:token" do
     test "renders a confirmation page without changing the email", %{conn: conn} do

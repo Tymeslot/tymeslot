@@ -2,6 +2,7 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider.RoundTripTest do
   use ExUnit.Case, async: false
 
   @moduletag :calendar
+  @moduletag sync: :global_state
 
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.DebugCalendarProvider

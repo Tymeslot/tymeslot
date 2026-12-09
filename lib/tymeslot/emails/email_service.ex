@@ -54,6 +54,8 @@ defmodule Tymeslot.Emails.EmailService do
           optional(:guest_video_url) => String.t() | nil,
           optional(:reschedule_url) => String.t() | nil,
           optional(:cancel_url) => String.t() | nil,
+          optional(:calendar_ics_url) => String.t() | nil,
+          optional(:google_calendar_url) => String.t() | nil,
           optional(:booking_url) => String.t(),
           optional(:meeting_url) => String.t(),
           optional(atom()) => term()
@@ -168,9 +170,6 @@ defmodule Tymeslot.Emails.EmailService do
   defdelegate send_guest_reminder(guest_email, appointment_details), to: AppointmentEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
-  defdelegate send_appointment_confirmations(appointment_details), to: AppointmentEmails
-
-  @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_reschedule_email_to_organizer(organizer_email, appointment_details),
     to: AppointmentEmails
 
@@ -195,9 +194,6 @@ defmodule Tymeslot.Emails.EmailService do
   @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_appointment_reminder_to_attendee(attendee_email, appointment_details),
     to: AppointmentEmails
-
-  @impl Tymeslot.Emails.EmailServiceBehaviour
-  defdelegate send_appointment_reminders(appointment_details, time_until), to: AppointmentEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_cancellation_email_to_attendee(attendee_email, appointment_details),
@@ -289,7 +285,7 @@ defmodule Tymeslot.Emails.EmailService do
     to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
-  defdelegate send_integration_paused_notification(user, integration, type, cutoff_days),
+  defdelegate send_integration_paused_notification(user, integration, type, days_unhealthy),
     to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour

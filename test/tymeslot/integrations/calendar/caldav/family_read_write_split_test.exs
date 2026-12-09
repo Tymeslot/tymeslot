@@ -3,7 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FamilyReadWriteSplitTest do
   # selected and writes only to the writable ones. The split is made once, in
   # `ProviderCommon.caldav_build_client_configs/1`, and each member's `new/1`
   # must carry it through to the client it builds.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration

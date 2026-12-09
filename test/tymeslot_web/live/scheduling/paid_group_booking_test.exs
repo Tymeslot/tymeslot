@@ -12,7 +12,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
   booking form again when the hold lapses.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :payments
   @moduletag :scheduling
@@ -27,7 +27,6 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
   alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
@@ -39,7 +38,6 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeWebhookFixtures
@@ -55,24 +53,12 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       meeting_payments_enabled: true,
       payment_application_fee_bp: 50
     )
-
-    old_recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-
-    Application.put_env(
-      :tymeslot,
-      :recaptcha,
-      Keyword.put(old_recaptcha, :booking_enabled, false)
-    )
-
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_recaptcha) end)
 
     TestMocks.setup_all_mocks()
 
@@ -229,10 +215,10 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
         SeatHolds.get(hold.id)
 
       {:ok, seat} = SeatView.for_participant(participant_id)
-      {:seat, calendar_url} = Meetings.booker_calendar(seat)
+      {:seat, token} = Meetings.booker_calendar(seat)
 
       assert has_element?(view, "[data-testid='confirmation-heading']")
-      assert has_element?(view, "a[href='#{calendar_url}']")
+      assert has_element?(view, "a[href='/seat/#{token}/calendar.ics']")
       assert has_element?(view, "[data-testid='confirmation-paid']", "€40.00")
       assert has_element?(view, "[data-testid='confirmation-location']", "Main Hall")
       assert render(view) =~ "Pay Pat"

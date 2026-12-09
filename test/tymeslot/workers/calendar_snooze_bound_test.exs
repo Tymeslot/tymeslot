@@ -6,7 +6,7 @@ defmodule Tymeslot.Workers.CalendarSnoozeBoundTest do
   bounds those waits by the job's own execution count.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers

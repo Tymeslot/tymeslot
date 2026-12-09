@@ -19,6 +19,7 @@ defmodule Tymeslot.Availability.OpeningRaceTest do
 
   @moduletag :availability
   @moduletag :integration
+  @moduletag sync: :sandbox
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.Factory

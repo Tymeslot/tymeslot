@@ -4,7 +4,7 @@ defmodule Tymeslot.Integrations.Calendar.SubscriptionBlockingTest do
   was added from asked for it to be shown only.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

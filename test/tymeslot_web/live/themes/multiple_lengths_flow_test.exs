@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Live.Themes.MultipleLengthsFlowTest do
   Rhythm; a type with one length never shows that step.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :scheduling
 
   import Ecto.Query, only: [from: 2]
@@ -16,7 +16,6 @@ defmodule TymeslotWeb.Live.Themes.MultipleLengthsFlowTest do
   import Tymeslot.TestHelpers.Eventually
 
   alias Tymeslot.Availability.WeeklyAvailabilitySchema
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
@@ -27,7 +26,6 @@ defmodule TymeslotWeb.Live.Themes.MultipleLengthsFlowTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_email_mocks()
     TestMocks.setup_subscription_mocks()
 

@@ -6,8 +6,10 @@ defmodule TymeslotWeb.AnalyticsTest do
   In non-strict mode (prod) the event is dropped and only key NAMES are logged,
   never prop values.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :infrastructure
+
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Analytics
@@ -36,7 +38,7 @@ defmodule TymeslotWeb.AnalyticsTest do
     test "does not leak the offending prop VALUE when it raises" do
       # The validator interpolates inspect(value) for a non-categorical value.
       # Even so, the raise path must not log the value anywhere.
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       assert_raise ArgumentError, fn ->
         Analytics.push(socket(), "onboarding_step_completed", %{step: %{secret: "leak-123"}})
@@ -55,9 +57,7 @@ defmodule TymeslotWeb.AnalyticsTest do
 
   describe "non-strict mode (analytics_strict: false, prod)" do
     setup do
-      prior = Application.get_env(:tymeslot, :analytics_strict, true)
-      Application.put_env(:tymeslot, :analytics_strict, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :analytics_strict, prior) end)
+      with_scoped_config(:tymeslot, :analytics_strict, false)
     end
 
     test "drops the event (no push queued) instead of raising" do
@@ -67,7 +67,7 @@ defmodule TymeslotWeb.AnalyticsTest do
     end
 
     test "logs the dropped event but never the prop VALUE" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       Analytics.push(socket(), "onboarding_step_completed", %{user_id: "secret-value-123"})
 

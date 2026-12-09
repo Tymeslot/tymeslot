@@ -10,7 +10,7 @@ defmodule Tymeslot.Analytics.CountingAccuracyTest do
   approximation of cookieless fingerprinting (collisions, daily-salt rotation),
   which is a separate, statistical question.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :analytics
   @moduletag :database
@@ -20,12 +20,8 @@ defmodule Tymeslot.Analytics.CountingAccuracyTest do
   alias Tymeslot.Analytics
   alias Tymeslot.Analytics.EventSchema
   alias Tymeslot.Analytics.Fingerprint
-  alias Tymeslot.Security.RateLimiter
 
   setup do
-    RateLimiter.clear_all()
-    on_exit(&RateLimiter.clear_all/0)
-
     now = DateTime.utc_now()
 
     %{

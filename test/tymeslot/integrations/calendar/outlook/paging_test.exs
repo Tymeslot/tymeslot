@@ -4,7 +4,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.PagingTest do
   they came, reads every page or fails, and stops at one cap.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :calendar

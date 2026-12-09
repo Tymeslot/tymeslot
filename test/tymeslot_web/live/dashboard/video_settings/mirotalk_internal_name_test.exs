@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkInternalNameTest do
   @moduletag :video
   @moduletag :integrations
   @moduletag :live
+  @moduletag sync: [:mox_global, :app_env]
 
   import Mox
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
@@ -23,7 +24,6 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkInternalNameTest do
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Integrations.Video.InputValidation
-  alias Tymeslot.Security.RateLimiter
 
   @server "http://mirotalk"
   @refused "Please enter a valid server URL"
@@ -34,7 +34,6 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkInternalNameTest do
   setup do
     with_config(:tymeslot, :allow_private_ips_for_calendar, false)
     with_config(:tymeslot, :allow_private_ips_for_video, nil)
-    RateLimiter.clear_all()
     :ok
   end
 

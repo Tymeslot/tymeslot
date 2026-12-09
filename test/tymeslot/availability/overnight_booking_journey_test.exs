@@ -4,7 +4,7 @@ defmodule Tymeslot.Availability.OvernightBookingJourneyTest do
   on the instant offered and the booking page then stops offering it.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :availability

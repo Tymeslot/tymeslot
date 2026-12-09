@@ -15,7 +15,7 @@ defmodule Tymeslot.Auth.EmailChangeCompositionTest do
     confirmation email enqueued for the old and new addresses.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth

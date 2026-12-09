@@ -180,8 +180,11 @@ defmodule TymeslotWeb.UserAuthTest do
       }
     end
 
-    test "boundary: 1799 seconds is still valid" do
-      assert %{id: 123} = UserAuth.unverified_user_from_session(unverified_session(1799))
+    # Two seconds short of the limit rather than one: the session is aged
+    # from the wall clock here and read against it again inside, and a second
+    # boundary can pass between the two reads.
+    test "boundary: a session just under 1800 seconds old is still valid" do
+      assert %{id: 123} = UserAuth.unverified_user_from_session(unverified_session(1798))
     end
 
     test "boundary: exactly 1800 seconds is no longer valid" do

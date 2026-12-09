@@ -6,13 +6,13 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBrandingTest do
   the owner's preview, so a page-view count can leave it out.
   """
 
-  # The extensions are global application config.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
 
   import Mox
   import Tymeslot.BookingTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory, only: [insert: 1, insert: 2]
 
   alias Tymeslot.TestMocks
@@ -41,9 +41,7 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBrandingTest do
     Mox.set_mox_from_context(tags)
     TestMocks.setup_calendar_mocks()
 
-    previous = Application.get_env(:tymeslot, :theme_extensions)
-    Application.put_env(:tymeslot, :theme_extensions, [{BrandingProbe, :banner}])
-    on_exit(fn -> Application.put_env(:tymeslot, :theme_extensions, previous) end)
+    with_scoped_config(:tymeslot, :theme_extensions, [{BrandingProbe, :banner}])
 
     %{user: user} = seed_booking_account("quill", "brandinghost", "Europe/London")
     %{user: user}

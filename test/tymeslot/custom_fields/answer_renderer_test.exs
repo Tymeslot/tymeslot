@@ -10,9 +10,12 @@ defmodule Tymeslot.CustomFields.AnswerRendererTest do
       assert "Yes" = AnswerRenderer.render(%{"type" => "yes_no"}, true)
     end
 
-    test "yes_no anything-else → No" do
+    test "yes_no false → No" do
       assert "No" = AnswerRenderer.render(%{"type" => "yes_no"}, false)
-      assert "No" = AnswerRenderer.render(%{"type" => "yes_no"}, nil)
+    end
+
+    test "yes_no left unanswered returns empty string" do
+      assert "" = AnswerRenderer.render(%{"type" => "yes_no"}, nil)
     end
 
     test "single_select returns the label for the matched key" do

@@ -34,7 +34,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Pickers.Uploade
 
     ~H"""
     <div :if={@url} class="space-y-4" data-testid={"uploaded-#{@kind_name}"}>
-      <p class="text-token-sm font-black text-tymeslot-400 uppercase tracking-widest">
+      <p class="text-token-sm font-black text-tymeslot-500 uppercase tracking-widest">
         {dgettext("dashboard_appearance", "Your upload")}
       </p>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-start">

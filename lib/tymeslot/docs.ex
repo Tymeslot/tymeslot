@@ -9,6 +9,8 @@ defmodule Tymeslot.Docs do
   read and normalised.
   """
 
+  alias Tymeslot.AppEnv
+
   @default_base_url "https://tymeslot.app/docs"
 
   @doc "The full URL of the docs article `slug`."
@@ -23,7 +25,7 @@ defmodule Tymeslot.Docs do
   # operator-set base of either form joins the slug with exactly one `/`.
   defp base_url do
     :tymeslot
-    |> Application.get_env(:docs_article_base_url, @default_base_url)
+    |> AppEnv.get_env(:docs_article_base_url, @default_base_url)
     |> String.trim_trailing("/")
   end
 end

@@ -17,7 +17,6 @@ defmodule TymeslotWeb.E2E.EmbedPaidCheckoutTest do
   use TymeslotWeb.BrowserCase, async: false
 
   import Ecto.Query, only: [where: 2]
-  import Tymeslot.ConfigTestHelpers
   import TymeslotWeb.E2E.BookerSteps
 
   alias Ecto.Changeset
@@ -33,21 +32,20 @@ defmodule TymeslotWeb.E2E.EmbedPaidCheckoutTest do
   @moduletag :e2e
   @moduletag :payments
   @moduletag :themes
+  @moduletag sync: :browser
 
   # The booking page's LiveView is not one of the test's `$callers`.
   setup {StripeStub, :shared!}
 
-  setup do
-    # Core ships with meeting payments off; without these the paid branch
-    # stops at `:payments_unavailable` before reaching Stripe.
-    with_config(:tymeslot,
-      feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
-      meeting_payments_enabled: true,
-      payment_application_fee_bp: 50
-    )
-
-    :ok
-  end
+  # Core ships with meeting payments off; without these the paid branch
+  # stops at `:payments_unavailable` before reaching Stripe.
+  @moduletag app_config: [
+               tymeslot: [
+                 feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+                 meeting_payments_enabled: true,
+                 payment_application_fee_bp: 50
+               ]
+             ]
 
   test "a paid booking in an embed opens checkout in a new tab and the frame waits",
        %{conn: conn} do

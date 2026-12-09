@@ -1,12 +1,14 @@
 defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
+
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
+  import Tymeslot.Test.RecaptchaKeys
 
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Infrastructure.Security.Recaptcha
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.SuiteConfig
 
   @moduletag :recaptcha_signup_test
@@ -15,46 +17,23 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
   @moduletag :auth
   @moduletag :security
 
+  # The signup form only renders the terms checkbox when legal agreements are
+  # enforced, and every test here submits that field.
   setup do
-    RateLimiter.clear_all()
-
-    # Save original config and env vars
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    old_site_key = System.get_env("RECAPTCHA_SITE_KEY")
-    old_secret_key = System.get_env("RECAPTCHA_SECRET_KEY")
-
-    # The signup form only renders the terms checkbox when legal agreements are
-    # enforced, and every test here submits that field.
-    old_legal = Application.get_env(:tymeslot, :enforce_legal_agreements)
-    Application.put_env(:tymeslot, :enforce_legal_agreements, true)
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :recaptcha, old_cfg)
-      Application.put_env(:tymeslot, :enforce_legal_agreements, old_legal)
-
-      if old_site_key,
-        do: System.put_env("RECAPTCHA_SITE_KEY", old_site_key),
-        else: System.delete_env("RECAPTCHA_SITE_KEY")
-
-      if old_secret_key,
-        do: System.put_env("RECAPTCHA_SECRET_KEY", old_secret_key),
-        else: System.delete_env("RECAPTCHA_SECRET_KEY")
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, :enforce_legal_agreements, true)
   end
 
   # Helper to enable reCAPTCHA for tests
   defp enable_recaptcha do
-    Application.put_env(:tymeslot, :recaptcha,
-      signup_enabled: true,
+    with_scoped_config(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
+
+    with_scoped_config(:tymeslot, :recaptcha,
       signup_min_score: 0.3,
       signup_action: "signup_form",
       expected_hostnames: []
     )
 
-    System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
-    System.put_env("RECAPTCHA_SECRET_KEY", "test_secret_key")
+    put_recaptcha_keys()
   end
 
   test "signup is blocked when reCAPTCHA token is missing and reCAPTCHA is enabled", %{conn: conn} do
@@ -73,14 +52,14 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
     |> render_submit()
 
     # Should stay on signup (not proceed)
-    assert render(view) =~ "Security verification failed"
+    assert render(view) =~ "Security verification unavailable"
     # Should not create user
     assert Repo.aggregate(UserSchema, :count, :id) == 0
   end
 
   test "signup proceeds when reCAPTCHA is disabled", %{conn: conn} do
     # Disable reCAPTCHA for this test
-    Application.put_env(:tymeslot, :recaptcha, signup_enabled: false)
+    with_scoped_config(:tymeslot, :captcha, signup_enabled: false)
 
     {:ok, view, _html} = live(conn, ~p"/auth/signup")
 
@@ -101,16 +80,16 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
 
   test "signup proceeds when reCAPTCHA is enabled but keys are missing", %{conn: conn} do
     # Enable reCAPTCHA but don't set keys (should fail-open)
-    Application.put_env(:tymeslot, :recaptcha,
-      signup_enabled: true,
+    with_scoped_config(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
+
+    with_scoped_config(:tymeslot, :recaptcha,
       signup_min_score: 0.3,
       signup_action: "signup_form",
       expected_hostnames: []
     )
 
     # Ensure keys are not set
-    System.delete_env("RECAPTCHA_SITE_KEY")
-    System.delete_env("RECAPTCHA_SECRET_KEY")
+    delete_recaptcha_keys()
 
     {:ok, view, _html} = live(conn, ~p"/auth/signup")
 
@@ -262,15 +241,15 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
   describe "Edge cases - Token and data handling" do
     test "token at exactly 5KB boundary passes size check" do
       # Enable reCAPTCHA
-      Application.put_env(:tymeslot, :recaptcha,
-        signup_enabled: true,
+      with_scoped_config(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
+
+      with_scoped_config(:tymeslot, :recaptcha,
         signup_min_score: 0.3,
         signup_action: "signup_form",
         expected_hostnames: []
       )
 
-      System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
-      System.put_env("RECAPTCHA_SECRET_KEY", "test_secret_key")
+      put_recaptcha_keys()
 
       # Create a token exactly 5KB (at the boundary, should not be rejected by size check)
       max_token = String.duplicate("X", 5_000)
@@ -285,15 +264,15 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
     end
 
     test "empty token is properly rejected with clear error" do
-      Application.put_env(:tymeslot, :recaptcha,
-        signup_enabled: true,
+      with_scoped_config(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
+
+      with_scoped_config(:tymeslot, :recaptcha,
         signup_min_score: 0.3,
         signup_action: "signup_form",
         expected_hostnames: []
       )
 
-      System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
-      System.put_env("RECAPTCHA_SECRET_KEY", "test_secret_key")
+      put_recaptcha_keys()
 
       result =
         RecaptchaHelpers.verify(:signup, "", %{ip: "127.0.0.1", user_agent: "test"})
@@ -302,15 +281,15 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
     end
 
     test "signup with nil token is rejected safely" do
-      Application.put_env(:tymeslot, :recaptcha,
-        signup_enabled: true,
+      with_scoped_config(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
+
+      with_scoped_config(:tymeslot, :recaptcha,
         signup_min_score: 0.3,
         signup_action: "signup_form",
         expected_hostnames: []
       )
 
-      System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
-      System.put_env("RECAPTCHA_SECRET_KEY", "test_secret_key")
+      put_recaptcha_keys()
 
       result =
         RecaptchaHelpers.verify(:signup, nil, %{ip: "127.0.0.1", user_agent: "test"})

@@ -114,13 +114,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSeriesTest do
 
     lv |> element("#calendar-canvas") |> render_hook("calendar:undo", %{})
 
-    assert_receive {:written, ^uid, undone}, 1_000
+    assert_receive {:written, ^uid, undone}
     assert DateTime.compare(undone.start_time, ~U[2026-10-14 08:30:00Z]) == :eq
   end
 
   # Waits for the push that draws the event at `start` again.
   defp await_start(lv, id, start) do
-    assert_push_event(lv, "calendar:events", %{events: events}, 1_000)
+    assert_push_event(lv, "calendar:events", %{events: events})
 
     unless match?(%{start: ^start}, Enum.find(events, &(&1.id == id))),
       do: await_start(lv, id, start)

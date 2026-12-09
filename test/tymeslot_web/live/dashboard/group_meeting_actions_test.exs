@@ -10,7 +10,7 @@ defmodule TymeslotWeb.Dashboard.GroupMeetingActionsTest do
   per-seat email jobs it fans out to, since the participants are who it is for.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meetings
   @moduletag :live

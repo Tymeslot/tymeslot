@@ -22,6 +22,7 @@ defmodule TymeslotWeb.E2E.EmbedQuillPopupScheduleTest do
 
   @moduletag :e2e
   @moduletag :scheduling
+  @moduletag sync: :browser
 
   @quill_theme_id "1"
 

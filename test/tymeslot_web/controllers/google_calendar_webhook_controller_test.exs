@@ -3,6 +3,7 @@ defmodule TymeslotWeb.GoogleCalendarWebhookControllerTest do
 
   @moduletag :controllers
   @moduletag :calendar
+  @moduletag sync: :meck
 
   use Oban.Testing, repo: Tymeslot.Repo
 

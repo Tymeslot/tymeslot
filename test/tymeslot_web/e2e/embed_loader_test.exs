@@ -25,6 +25,7 @@ defmodule TymeslotWeb.E2E.EmbedLoaderTest do
 
   @moduletag :e2e
   @moduletag :themes
+  @moduletag sync: :browser
 
   @window {1280, 900}
 

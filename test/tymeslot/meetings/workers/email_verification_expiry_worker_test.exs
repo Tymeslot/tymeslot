@@ -13,6 +13,7 @@ defmodule Tymeslot.Meetings.Workers.EmailVerificationExpiryWorkerTest do
 
   @moduletag :bookings
   @moduletag :meetings
+  @moduletag sync: :meck
 
   alias Ecto.UUID
   alias Oban.Job

@@ -8,7 +8,6 @@ defmodule Tymeslot.Emails.BookingDeliveryTest do
 
   alias Swoosh.Email
   alias Tymeslot.Emails.BookingDelivery
-  alias Tymeslot.Emails.EmailService.AppointmentEmails
   alias Tymeslot.Emails.EmailService.CalendarEmails
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.Meetings.MeetingSchema
@@ -36,14 +35,6 @@ defmodule Tymeslot.Emails.BookingDeliveryTest do
              end)
 
     refute_received :rendered
-  end
-
-  test "aggregate confirmation and reminder errors preserve both recipient results" do
-    resource = %{organizer_user_id: 456, email_sender: Sender.platform(123)}
-    errors = {{:error, :invalid_sender}, {:error, :invalid_sender}}
-
-    assert AppointmentEmails.send_appointment_confirmations(resource) == errors
-    assert AppointmentEmails.send_appointment_reminders(resource, "1 hour") == errors
   end
 
   test "invalid booking details fail at the helper boundary" do

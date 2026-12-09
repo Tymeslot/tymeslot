@@ -2,6 +2,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: [:logger, :system_env, :app_env, :global_state]
 
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Infrastructure.Security.Recaptcha
@@ -179,49 +180,6 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaTest do
     end
   end
 
-  describe "RecaptchaHelpers.any_active?/0" do
-    setup do
-      original_config = Application.get_env(:tymeslot, :recaptcha)
-      original_site_key = System.get_env("RECAPTCHA_SITE_KEY")
-      System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
-
-      on_exit(fn ->
-        if original_config,
-          do: Application.put_env(:tymeslot, :recaptcha, original_config),
-          else: Application.delete_env(:tymeslot, :recaptcha)
-
-        if original_site_key,
-          do: System.put_env("RECAPTCHA_SITE_KEY", original_site_key),
-          else: System.delete_env("RECAPTCHA_SITE_KEY")
-      end)
-    end
-
-    test "is false when neither booking nor signup checks are enabled" do
-      Application.put_env(:tymeslot, :recaptcha, booking_enabled: false, signup_enabled: false)
-
-      refute RecaptchaHelpers.any_active?()
-    end
-
-    test "is true when only booking checks are enabled" do
-      Application.put_env(:tymeslot, :recaptcha, booking_enabled: true, signup_enabled: false)
-
-      assert RecaptchaHelpers.any_active?()
-    end
-
-    test "is true when only signup checks are enabled" do
-      Application.put_env(:tymeslot, :recaptcha, booking_enabled: false, signup_enabled: true)
-
-      assert RecaptchaHelpers.any_active?()
-    end
-
-    test "is false when a check is enabled but the keys are missing" do
-      Application.put_env(:tymeslot, :recaptcha, booking_enabled: true, signup_enabled: true)
-      System.delete_env("RECAPTCHA_SITE_KEY")
-
-      refute RecaptchaHelpers.any_active?()
-    end
-  end
-
   describe "RecaptchaHelpers.verify_failing_open/4" do
     test "accepts without a verdict when siteverify cannot be reached" do
       expect(HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
@@ -280,6 +238,47 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaTest do
       assert_received {:siteverify_body, body}
       assert URI.decode_query(body) == %{"secret" => "test_secret", "response" => "token"}
     end
+  end
+
+  describe "siteverify address" do
+    setup do
+      old_recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
+      on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_recaptcha) end)
+      %{old_recaptcha: old_recaptcha}
+    end
+
+    test "goes to Google when nothing overrides it", %{old_recaptcha: old_recaptcha} do
+      Application.put_env(:tymeslot, :recaptcha, Keyword.delete(old_recaptcha, :verify_url))
+      expect_siteverify_at()
+
+      assert {:ok, _details} = Recaptcha.verify("token")
+      assert_received {:siteverify_url, "https://www.google.com/recaptcha/api/siteverify"}
+    end
+
+    test "recaptcha verify_url can be overridden", %{old_recaptcha: old_recaptcha} do
+      stub_url = "http://127.0.0.1:4198/siteverify"
+
+      Application.put_env(
+        :tymeslot,
+        :recaptcha,
+        Keyword.put(old_recaptcha, :verify_url, stub_url)
+      )
+
+      expect_siteverify_at()
+
+      assert {:ok, _details} = Recaptcha.verify("token")
+      assert_received {:siteverify_url, ^stub_url}
+    end
+  end
+
+  defp expect_siteverify_at do
+    test_pid = self()
+
+    expect(HTTPClientMock, :post, fn url, _body, _headers, _opts ->
+      send(test_pid, {:siteverify_url, url})
+
+      {:ok, %Req.Response{status: 200, body: Jason.encode!(%{"success" => true, "score" => 0.9})}}
+    end)
   end
 
   describe "score logging" do
@@ -362,9 +361,9 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaTest do
 
   describe "RecaptchaHelpers.verify/3 with protection on but no keys" do
     setup do
-      old_cfg = Application.get_env(:tymeslot, :recaptcha)
+      old_cfg = Application.get_env(:tymeslot, :captcha)
       old_site_key = System.get_env("RECAPTCHA_SITE_KEY")
-      Application.put_env(:tymeslot, :recaptcha, signup_enabled: true)
+      Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "recaptcha")
       System.delete_env("RECAPTCHA_SITE_KEY")
       throttle = {RecaptchaHelpers, :missing_keys_logged_at, :signup}
       :persistent_term.erase(throttle)
@@ -373,8 +372,8 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaTest do
         :persistent_term.erase(throttle)
 
         if old_cfg,
-          do: Application.put_env(:tymeslot, :recaptcha, old_cfg),
-          else: Application.delete_env(:tymeslot, :recaptcha)
+          do: Application.put_env(:tymeslot, :captcha, old_cfg),
+          else: Application.delete_env(:tymeslot, :captcha)
 
         if old_site_key, do: System.put_env("RECAPTCHA_SITE_KEY", old_site_key)
       end)

@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
   merely unreachable still tells the guest to try again shortly.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   import Mox
   import Tymeslot.Factory
@@ -19,11 +19,9 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
 
   alias Tymeslot.AuthTestHelpers
   alias Tymeslot.BookingTestHelpers
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.HealthCheck.AvailabilityRefusalSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Live.Scheduling.PreviewToken
@@ -38,8 +36,6 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     # Every read of the organiser's calendars fails, as a refused credential

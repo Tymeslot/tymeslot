@@ -8,6 +8,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FolderDiscoveryTest do
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.Exchange.FolderDiscovery
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
+  alias Tymeslot.Test.LogCapture
 
   describe "parse_calendars/1" do
     test "returns one entry per calendar folder" do
@@ -114,7 +115,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FolderDiscoveryTest do
       # meeting missing from the diary, so the drop has to leave a trace. The
       # display name is the mailbox owner's data and must not be in it.
       log =
-        capture_log(fn ->
+        logged(fn ->
           assert {:ok, [_only]} =
                    FolderDiscovery.parse_calendars(
                      response(idless_folder() <> calendar_folder("cal-1", "Team"))
@@ -127,7 +128,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FolderDiscoveryTest do
 
     test "logs nothing when every folder carries an id" do
       log =
-        capture_log(fn ->
+        logged(fn ->
           assert {:ok, [_only]} =
                    FolderDiscovery.parse_calendars(response(calendar_folder("cal-1", "Team")))
         end)
@@ -276,5 +277,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FolderDiscoveryTest do
       """)
 
     doc
+  end
+
+  # Only this test's own processes: a node-wide capture also records what
+  # concurrent tests log.
+  defp logged(fun) do
+    LogCapture.with_capture([scope: :test], fun)
+    Enum.map_join(LogCapture.drain(), "\n", &LogCapture.dump/1)
   end
 end

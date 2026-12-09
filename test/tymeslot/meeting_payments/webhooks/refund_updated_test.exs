@@ -1,6 +1,5 @@
 defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
-  # async: false: admin alerts are captured through application env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
@@ -28,7 +27,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
 
   @account "acct_TEST_HOST"
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   defp refunded_payment(attrs \\ []) do
     insert(
@@ -65,6 +64,37 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
       "status" => status
     })
     |> Map.put("metadata", metadata || %{"tymeslot_refund_id" => refund.id})
+  end
+
+  # A refund Tymeslot made before refunds were recorded one by one: its
+  # metadata names the payment and no row.
+  defp legacy_refund(payment, status, attrs \\ %{}) do
+    "refund"
+    |> StripeFixtures.object(
+      Map.merge(
+        %{
+          "id" => "re_UPDATED_LEGACY",
+          "amount" => 2_000,
+          "charge" => "ch_UPDATED",
+          "status" => status
+        },
+        attrs
+      )
+    )
+    |> Map.put("metadata", %{"booking_payment_id" => payment.id})
+  end
+
+  defp charge_refunded(stripe_refunds, charge_refunded) do
+    "charge"
+    |> StripeFixtures.object(%{
+      "id" => "ch_UPDATED",
+      "amount" => 5_000,
+      "amount_refunded" => charge_refunded,
+      "refunds" => %{"object" => "list", "data" => stripe_refunds}
+    })
+    |> then(&StripeWebhookFixtures.connect_event("charge.refunded", &1, @account))
+    |> Jason.decode!()
+    |> ChargeRefunded.handle()
   end
 
   defp event_for(stripe_refund) do
@@ -261,7 +291,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
 
     second =
       StripeFixtures.object("refund", %{
-        "id" => "re_SECOND",
+        "id" => "re_UPDATED_SECOND",
         "amount" => 5_000,
         "charge" => "ch_UPDATED",
         "status" => "succeeded",
@@ -276,7 +306,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
                      %{
                        refund_id: ^refund_id,
                        stripe_refund_id: "re_UPDATED",
-                       duplicate_stripe_refund_id: "re_SECOND",
+                       duplicate_stripe_refund_id: "re_UPDATED_SECOND",
                        duplicate_amount_cents: 5_000
                      }}
 
@@ -378,6 +408,109 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
 
     assert %{stripe_refunded_cents: 1_000, refunded_amount_cents: 1_000} =
              Repo.reload!(payment)
+  end
+
+  describe "a refund made before refunds were recorded" do
+    setup do
+      payment =
+        refunded_payment(
+          refunded_amount_cents: 3_000,
+          stripe_refunded_cents: 3_000,
+          status: :partially_refunded
+        )
+
+      %{payment: payment}
+    end
+
+    for status <- ["failed", "canceled"] do
+      test "#{status} at Stripe is taken off the refunds and reported", %{payment: payment} do
+        assert :ok = deliver(legacy_refund(payment, unquote(status)), 1_000)
+
+        code = "refund_" <> unquote(status)
+
+        assert [
+                 %{
+                   id: refund_id,
+                   source: :legacy,
+                   status: :failed,
+                   amount_cents: 2_000,
+                   stripe_refund_id: "re_UPDATED_LEGACY",
+                   failure_code: ^code
+                 }
+               ] = RefundQueries.list_for_payment(payment.id)
+
+        assert %{
+                 stripe_refunded_cents: 1_000,
+                 refunded_amount_cents: 1_000,
+                 status: :partially_refunded
+               } = Repo.reload!(payment)
+
+        assert_received {:send_alert, :refund_failed,
+                         %{refund_id: ^refund_id, source: :legacy, failure_code: ^code}}
+
+        refute_enqueued(worker: SendRefundFailed)
+      end
+    end
+
+    test "replayed is taken off once", %{payment: payment} do
+      assert :ok = deliver(legacy_refund(payment, "failed"), 1_000)
+      assert :ok = deliver(legacy_refund(payment, "failed"), 1_000)
+
+      assert [%{source: :legacy}] = RefundQueries.list_for_payment(payment.id)
+      assert %{stripe_refunded_cents: 1_000} = Repo.reload!(payment)
+    end
+
+    test "reported by charge.refunded and then refund.updated is taken off once",
+         %{payment: payment} do
+      assert :ok = charge_refunded([legacy_refund(payment, "failed")], 1_000)
+      assert %{stripe_refunded_cents: 1_000} = Repo.reload!(payment)
+
+      assert :ok = deliver(legacy_refund(payment, "failed"), 1_000)
+
+      assert [%{source: :legacy, status: :failed}] = RefundQueries.list_for_payment(payment.id)
+      assert %{stripe_refunded_cents: 1_000, refunded_amount_cents: 1_000} = Repo.reload!(payment)
+    end
+
+    test "a later charge.refunded still counting it does not put it back", %{payment: payment} do
+      assert :ok = deliver(legacy_refund(payment, "failed"), 1_000)
+
+      assert :ok = charge_refunded([legacy_refund(payment, "succeeded")], 3_000)
+
+      assert %{stripe_refunded_cents: 1_000, refunded_amount_cents: 1_000} = Repo.reload!(payment)
+    end
+
+    # A charge total read after the refund failed never held it, so Stripe's
+    # total now is what was recorded.
+    test "never counted is recorded and reported, the refunds left as they are",
+         %{payment: payment} do
+      assert :ok = deliver(legacy_refund(payment, "failed"), 3_000)
+
+      assert [%{id: refund_id, source: :legacy, status: :failed}] =
+               RefundQueries.list_for_payment(payment.id)
+
+      assert %{stripe_refunded_cents: 3_000, refunded_amount_cents: 3_000} = Repo.reload!(payment)
+      assert_received {:send_alert, :refund_failed, %{refund_id: ^refund_id}}
+    end
+
+    test "naming another payment is left", %{payment: payment} do
+      other = legacy_refund(payment, "failed")
+      other = put_in(other, ["metadata", "booking_payment_id"], UUID.generate())
+
+      assert :ok = deliver(other, 1_000)
+
+      assert RefundQueries.list_for_payment(payment.id) == []
+      assert %{stripe_refunded_cents: 3_000} = Repo.reload!(payment)
+      refute_received {:send_alert, :refund_failed, _context}
+    end
+
+    test "Stripe will not read again is left, having no charge total", %{payment: payment} do
+      StripeStub.expect(:retrieve_refund, @refused)
+
+      assert :ok = RefundUpdated.handle(event_for(legacy_refund(payment, "failed")))
+
+      assert RefundQueries.list_for_payment(payment.id) == []
+      assert %{stripe_refunded_cents: 3_000} = Repo.reload!(payment)
+    end
   end
 
   describe "a refund Stripe will not read again" do

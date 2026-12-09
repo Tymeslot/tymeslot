@@ -4,8 +4,7 @@ defmodule Tymeslot.AppSettings.AppSettingsLocaleTiersTest do
   booking-only locale can be the booking default, never the admin one.
   """
 
-  # Not async: puts a booking-only locale into the app env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :database
   @moduletag :i18n

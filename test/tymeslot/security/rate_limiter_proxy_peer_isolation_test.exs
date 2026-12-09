@@ -17,7 +17,7 @@ defmodule Tymeslot.Security.RateLimiterProxyPeerIsolationTest do
   `connect_info`, to the trusted-peer ranges, or to how buckets are keyed.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
   @moduletag :unit
@@ -31,11 +31,6 @@ defmodule Tymeslot.Security.RateLimiterProxyPeerIsolationTest do
 
   # @verification_limits' tightest window allows 5 per hour per IP.
   @verification_hourly_limit 5
-
-  setup do
-    RateLimiter.clear_all()
-    :ok
-  end
 
   defp socket_forwarded_from(client_ip) do
     %Phoenix.LiveView.Socket{

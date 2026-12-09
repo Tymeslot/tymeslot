@@ -15,6 +15,8 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider.Scopes do
   into a retry loop.
   """
 
+  alias Tymeslot.AppEnv
+
   use Gettext, backend: TymeslotWeb.Gettext
 
   # Zoom's error code for "the token's grant does not include this scope".
@@ -95,7 +97,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider.Scopes do
   end
 
   defp update_scope_enabled? do
-    Application.get_env(:tymeslot, :zoom_update_scope_enabled, true) == true
+    AppEnv.get_env(:tymeslot, :zoom_update_scope_enabled, true) == true
   end
 
   @doc """

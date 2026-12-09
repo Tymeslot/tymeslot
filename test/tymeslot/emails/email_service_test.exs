@@ -1,10 +1,5 @@
 defmodule Tymeslot.Emails.EmailServiceTest do
-  # async: false is required: `Swoosh.Adapters.Test` delivers to whichever
-  # process calls `Mailer.deliver/1`, and every send here runs inside the email
-  # circuit-breaker GenServer rather than the test process. Pointing Swoosh's
-  # `:shared_test_process` at this test is what makes the delivered messages
-  # observable, and that setting is global, so no other test may run alongside.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :emails
 
   import Tymeslot.EmailTestHelpers
@@ -22,12 +17,6 @@ defmodule Tymeslot.Emails.EmailServiceTest do
   # Exercises sends directly rather than through the job that makes them.
   setup :allow_direct_sends
 
-  setup do
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
-    :ok
-  end
-
   # Returns the next delivered email, failing the test if none was delivered.
   # These tests care about *which* message went to *whom*, so they read the
   # mailbox in order rather than searching it.
@@ -40,14 +29,21 @@ defmodule Tymeslot.Emails.EmailServiceTest do
     refute_received {:email, _email}
   end
 
-  describe "send_appointment_confirmations/1" do
+  describe "send_appointment_confirmation_to_organizer/2 and send_appointment_confirmation_to_attendee/2" do
     test "sends the organizer variant to the organizer and the attendee variant to the attendee" do
       details = build_appointment_details()
 
-      {org_result, att_result} = EmailService.send_appointment_confirmations(details)
+      assert {:ok, _response} =
+               EmailService.send_appointment_confirmation_to_organizer(
+                 details.organizer_email,
+                 details
+               )
 
-      assert {:ok, _response} = org_result
-      assert {:ok, _response} = att_result
+      assert {:ok, _response} =
+               EmailService.send_appointment_confirmation_to_attendee(
+                 details.attendee_email,
+                 details
+               )
 
       organizer = next_email()
       assert organizer.to == [{"John Organizer", "organizer@example.com"}]
@@ -61,14 +57,21 @@ defmodule Tymeslot.Emails.EmailServiceTest do
     end
   end
 
-  describe "send_appointment_reminders/2" do
+  describe "send_appointment_reminder_to_organizer/2 and send_appointment_reminder_to_attendee/2" do
     test "a custom time_until reaches both subjects" do
-      details = build_appointment_details()
+      details = Map.put(build_appointment_details(), :time_until, "1 hour")
 
-      {org_result, att_result} = EmailService.send_appointment_reminders(details, "1 hour")
+      assert {:ok, _response} =
+               EmailService.send_appointment_reminder_to_organizer(
+                 details.organizer_email,
+                 details
+               )
 
-      assert {:ok, _response} = org_result
-      assert {:ok, _response} = att_result
+      assert {:ok, _response} =
+               EmailService.send_appointment_reminder_to_attendee(
+                 details.attendee_email,
+                 details
+               )
 
       assert next_email().subject =~ "in 1 hour"
       assert next_email().subject =~ "1 hour"

@@ -17,6 +17,7 @@ defmodule Tymeslot.Workers.SendConfiguredEmailTest do
 
   @moduletag :payments
   @moduletag :emails
+  @moduletag sync: [:mailbox, :app_env]
 
   alias Swoosh.Email
   alias Tymeslot.Emails.Delivery

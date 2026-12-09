@@ -6,6 +6,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.JobFailureTest do
 
   @moduletag :infrastructure
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.ConfigTestHelpers

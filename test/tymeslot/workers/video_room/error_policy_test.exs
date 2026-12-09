@@ -12,7 +12,7 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicyTest do
   recovery windows, which are global, so this module cannot run async.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :workers
 
@@ -23,6 +23,31 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicyTest do
     test "recognises an account that cannot host video meetings" do
       assert {:error, :video_meeting_not_enabled} =
                ErrorPolicy.categorize(:video_meeting_not_enabled)
+    end
+
+    test "recognises an outage in both shapes providers report a status in" do
+      assert {:error, :service_unavailable} = ErrorPolicy.categorize({:http_error, 503})
+
+      assert {:error, :service_unavailable} =
+               ErrorPolicy.categorize({:http_error, 503, "Zoom API error (503)"})
+
+      refused = {:http_error, 400, "Zoom API error (400)"}
+      assert {:error, ^refused} = ErrorPolicy.categorize(refused)
+    end
+
+    test "recognises a rate limit reported as a 429 in both shapes" do
+      assert {:error, :rate_limited} = ErrorPolicy.categorize({:http_error, 429})
+
+      assert {:error, :rate_limited} =
+               ErrorPolicy.categorize({:http_error, 429, "Zoom API error (429)"})
+
+      assert {:error, :rate_limited} = ErrorPolicy.categorize(:rate_limited)
+    end
+
+    test "snoozes a 429 instead of spending an attempt on it" do
+      {:error, reason} = ErrorPolicy.categorize({:http_error, 429, "Teams API error (429)"})
+
+      assert {:snooze, 60} = ErrorPolicy.to_result(reason, 1)
     end
 
     test "passes an unrecognised reason through for an ordinary retry" do
@@ -57,6 +82,15 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicyTest do
     test "keeps snoozing a rate limit" do
       assert {:snooze, seconds} = ErrorPolicy.to_result(:rate_limited, 1)
       assert seconds > 0
+    end
+  end
+
+  describe "to_result/2 with a rate limit or an outage" do
+    for reason <- [:rate_limited, :service_unavailable] do
+      test "waits out #{reason}, then falls back to the ordinary retries" do
+        assert {:snooze, _seconds} = ErrorPolicy.to_result(unquote(reason), 9)
+        assert {:error, unquote(reason)} = ErrorPolicy.to_result(unquote(reason), 10)
+      end
     end
   end
 

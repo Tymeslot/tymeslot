@@ -1,6 +1,5 @@
 defmodule Tymeslot.Payments.PaymentModulesTest do
-  # PubSub tests need sequential execution
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :payments
 
   import Tymeslot.Test.PaymentEventCapture
@@ -9,7 +8,7 @@ defmodule Tymeslot.Payments.PaymentModulesTest do
 
   describe "ErrorHandler" do
     setup do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
       :ok
     end
 

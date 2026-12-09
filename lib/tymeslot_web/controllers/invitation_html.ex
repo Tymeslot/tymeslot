@@ -2,7 +2,8 @@ defmodule TymeslotWeb.InvitationHTML do
   @moduledoc """
   The invitation acceptance page: the invited address, the form that sets
   its first password when password sign-in is on, and a button for each
-  enabled social sign-in provider.
+  enabled social sign-in provider; and the page that passes the invitee on
+  to the provider they chose.
   """
 
   use TymeslotWeb, :html
@@ -42,6 +43,39 @@ defmodule TymeslotWeb.InvitationHTML do
         "auth_invitation",
         "This invitation link is no longer valid. It may have been used already, or replaced by a newer invitation."
       )
+
+  attr :url, :string, required: true, doc: "The provider's authorise URL"
+
+  @doc """
+  Shown for an instant while the Refresh header takes the invitee to their
+  sign-in provider, with a link for a browser that does not follow it.
+  """
+  @spec leaving(map()) :: Phoenix.LiveView.Rendered.t()
+  def leaving(assigns) do
+    ~H"""
+    <main class="flex min-h-screen items-center justify-center bg-linear-to-br from-turquoise-50 via-white to-cyan-50 p-4">
+      <div class="w-full max-w-md rounded-token-2xl bg-white p-8 shadow-glass-lg">
+        <div class="text-center">
+          <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-token-full bg-turquoise-100 text-turquoise-600">
+            <.icon name="hero-envelope-open" class="h-9 w-9" />
+          </div>
+
+          <h1 class="mt-6 text-token-2xl font-bold text-tymeslot-800">
+            {dgettext("auth_invitation", "Accept your invitation")}
+          </h1>
+        </div>
+
+        <.action_link
+          href={@url}
+          class="mt-6 w-full"
+          data-testid="invitation-continue-to-provider"
+        >
+          {dgettext("auth_invitation", "Continue to sign in")}
+        </.action_link>
+      </div>
+    </main>
+    """
+  end
 
   attr :action, :string, required: true, doc: "The URL the password form is POSTed to"
   attr :social_path, :string, required: true, doc: "The prefix of each provider's start URL"

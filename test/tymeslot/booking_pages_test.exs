@@ -12,7 +12,7 @@ defmodule Tymeslot.BookingPagesTest do
 
   setup do
     user = insert(:user)
-    profile = insert(:profile, user: user, username: "joern", booking_theme: "2")
+    profile = insert(:profile, user: user, username: "joern-15", booking_theme: "2")
     %{user: user, profile: profile}
   end
 

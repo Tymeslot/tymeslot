@@ -14,7 +14,7 @@ defmodule Tymeslot.SlotPickerTestHelpers do
   import Phoenix.LiveViewTest, only: [render: 1]
   import Tymeslot.Factory
 
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.AvailabilityTestHelpers
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
 
   @doc """
@@ -88,7 +88,7 @@ defmodule Tymeslot.SlotPickerTestHelpers do
   def minute_of(times, hour) do
     times
     |> List.first()
-    |> TimeSlots.parse_time_slot()
+    |> AvailabilityTestHelpers.slot_time()
     |> Map.put(:hour, hour)
     |> TimeFormat.format("12h")
   end

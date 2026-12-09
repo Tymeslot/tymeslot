@@ -13,6 +13,7 @@ defmodule Tymeslot.Payments do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Payments.PaymentTransactionSchema, as: PaymentTransaction
 
   alias Tymeslot.Payments.{
@@ -232,7 +233,7 @@ defmodule Tymeslot.Payments do
   def show_branding?(user_id) when is_integer(user_id) do
     manager = Config.subscription_manager()
 
-    Application.get_env(:tymeslot, :show_branding, false) == true and
+    AppEnv.get_env(:tymeslot, :show_branding, false) == true and
       not is_nil(manager) and manager.should_show_branding?(user_id) == true
   end
 

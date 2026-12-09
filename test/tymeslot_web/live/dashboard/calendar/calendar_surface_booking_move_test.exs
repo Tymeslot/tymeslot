@@ -14,9 +14,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingMoveTest do
   2026 and the organiser is in London (UTC+1 that day).
   """
 
-  # The move runs in a task off the LiveView, which reads and writes the
-  # database and the frozen clock, both shared.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

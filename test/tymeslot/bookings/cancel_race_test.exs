@@ -11,11 +11,12 @@ defmodule Tymeslot.Bookings.CancelRaceTest do
   stale struct is held across.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.MeetingTestHelpers
 
   @moduletag :bookings
@@ -54,14 +55,7 @@ defmodule Tymeslot.Bookings.CancelRaceTest do
 
   describe "two cancellations of the same meeting" do
     setup do
-      original = Application.get_env(:tymeslot, :email_worker_module)
-      Application.put_env(:tymeslot, :email_worker_module, RecordingEmailWorker)
-
-      on_exit(fn ->
-        if is_nil(original),
-          do: Application.delete_env(:tymeslot, :email_worker_module),
-          else: Application.put_env(:tymeslot, :email_worker_module, original)
-      end)
+      with_scoped_config(:tymeslot, :email_worker_module, RecordingEmailWorker)
 
       %{user: user} = create_user_with_profile()
       %{meeting: insert_meeting_for_user(user)}

@@ -1,26 +1,13 @@
 defmodule TymeslotWeb.Hooks.DashboardHooksTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :utils
 
   import ExUnit.CaptureLog
+  import Tymeslot.ConfigTestHelpers
 
   alias TymeslotWeb.Hooks.AuthLiveSessionHook
   alias TymeslotWeb.Hooks.ClientInfoHook
   alias TymeslotWeb.Hooks.DashboardHooks
-
-  setup do
-    original = Application.get_env(:tymeslot, :dashboard_additional_hooks)
-
-    on_exit(fn ->
-      if is_nil(original) do
-        Application.delete_env(:tymeslot, :dashboard_additional_hooks)
-      else
-        Application.put_env(:tymeslot, :dashboard_additional_hooks, original)
-      end
-    end)
-
-    :ok
-  end
 
   test "returns a configured list of hooks" do
     hooks = [
@@ -28,7 +15,7 @@ defmodule TymeslotWeb.Hooks.DashboardHooksTest do
       ClientInfoHook
     ]
 
-    Application.put_env(:tymeslot, :dashboard_additional_hooks, hooks)
+    with_scoped_config(:tymeslot, :dashboard_additional_hooks, hooks)
 
     assert DashboardHooks.dashboard_additional_hooks() == hooks
   end
@@ -38,7 +25,7 @@ defmodule TymeslotWeb.Hooks.DashboardHooksTest do
 
     log =
       capture_log(fn ->
-        Application.put_env(:tymeslot, :dashboard_additional_hooks, hook)
+        with_scoped_config(:tymeslot, :dashboard_additional_hooks, hook)
 
         assert DashboardHooks.dashboard_additional_hooks() == [hook]
       end)
@@ -47,7 +34,7 @@ defmodule TymeslotWeb.Hooks.DashboardHooksTest do
   end
 
   test "raises on a value that is not a list of hooks" do
-    Application.put_env(:tymeslot, :dashboard_additional_hooks, "invalid")
+    with_scoped_config(:tymeslot, :dashboard_additional_hooks, "invalid")
 
     assert_raise ArgumentError, ~r/expected :dashboard_additional_hooks to be a list/, fn ->
       DashboardHooks.dashboard_additional_hooks()
@@ -58,7 +45,7 @@ defmodule TymeslotWeb.Hooks.DashboardHooksTest do
   # instance). An entry that cannot be run used to be skipped, which switched the
   # gate off without a trace.
   test "raises on an entry that is neither a module nor a {module, hook} tuple" do
-    Application.put_env(:tymeslot, :dashboard_additional_hooks, [
+    with_scoped_config(:tymeslot, :dashboard_additional_hooks, [
       ClientInfoHook,
       {AuthLiveSessionHook, :ensure_authenticated, :extra}
     ])
@@ -69,7 +56,7 @@ defmodule TymeslotWeb.Hooks.DashboardHooksTest do
   end
 
   test "a mount through the dashboard chain fails rather than skipping a bad entry" do
-    Application.put_env(:tymeslot, :dashboard_additional_hooks, ["MyApp.Hooks.Typo"])
+    with_scoped_config(:tymeslot, :dashboard_additional_hooks, ["MyApp.Hooks.Typo"])
 
     socket = %Phoenix.LiveView.Socket{endpoint: TymeslotWeb.Endpoint}
 
@@ -79,7 +66,7 @@ defmodule TymeslotWeb.Hooks.DashboardHooksTest do
   end
 
   test "a mount through the onboarding chain applies the additional gates too" do
-    Application.put_env(:tymeslot, :dashboard_additional_hooks, ["MyApp.Hooks.Typo"])
+    with_scoped_config(:tymeslot, :dashboard_additional_hooks, ["MyApp.Hooks.Typo"])
 
     socket = %Phoenix.LiveView.Socket{endpoint: TymeslotWeb.Endpoint}
 
@@ -90,7 +77,7 @@ defmodule TymeslotWeb.Hooks.DashboardHooksTest do
 
   describe "validate_additional_hooks!/0 (run at boot)" do
     test "accepts hooks that define on_mount/4" do
-      Application.put_env(:tymeslot, :dashboard_additional_hooks, [
+      with_scoped_config(:tymeslot, :dashboard_additional_hooks, [
         {AuthLiveSessionHook, :ensure_authenticated},
         ClientInfoHook
       ])
@@ -99,7 +86,7 @@ defmodule TymeslotWeb.Hooks.DashboardHooksTest do
     end
 
     test "rejects a well-formed entry naming a module that does not exist" do
-      Application.put_env(:tymeslot, :dashboard_additional_hooks, [
+      with_scoped_config(:tymeslot, :dashboard_additional_hooks, [
         {MyApp.Hooks.Mispelt, :check}
       ])
 

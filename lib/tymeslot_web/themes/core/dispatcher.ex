@@ -10,7 +10,12 @@ defmodule TymeslotWeb.Themes.Core.Dispatcher do
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
 
+  # Times the booking form and the poll's link request
+  # (`TymeslotWeb.Live.Shared.SubmitClock`).
+  on_mount TymeslotWeb.Live.Shared.SubmitClock
+
   alias Tymeslot.Infrastructure.ErrorTracking
+  alias Tymeslot.Locales
   alias TymeslotWeb.Live.Scheduling.OrganizerHelpers
   alias TymeslotWeb.Live.Scheduling.PageAddress
 
@@ -89,7 +94,7 @@ defmodule TymeslotWeb.Themes.Core.Dispatcher do
     # Sync locale from params if present. A change on a page showing the
     # organiser's texts reloads it, as does a pick the organiser does not
     # offer, and nothing else is handled then.
-    case LocaleHandler.handle_locale_change(socket, params["locale"], url) do
+    case LocaleHandler.handle_locale_change(socket, Locales.normalize(params["locale"]), url) do
       {:reload, socket} -> {:noreply, socket}
       {:cont, socket} -> handle_page_params(params, url, socket)
     end

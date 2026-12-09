@@ -1,8 +1,5 @@
 defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
-  # Not async: these tests flip the global `:tymeslot, :environment` to `:prod`,
-  # which every other module reading that key would observe. Keeping them in a
-  # separate serial module lets the rest of the plug's suite stay async.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :plugs
   @moduletag :security
@@ -11,9 +8,10 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
   alias TymeslotWeb.Plugs.SecurityHeadersPlug
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.RecaptchaKeys
 
   setup do
-    setup_config(:tymeslot, :environment, :prod)
+    with_scoped_config(:tymeslot, :environment, :prod)
   end
 
   defp frame_ancestors(csp) do
@@ -128,17 +126,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
 
   describe "Content-Security-Policy directives" do
     setup do
-      setup_config(:tymeslot, :analytics_providers, [])
-
-      original_keys =
-        Map.new(~w(RECAPTCHA_SITE_KEY RECAPTCHA_SECRET_KEY), &{&1, System.get_env(&1)})
-
-      on_exit(fn ->
-        Enum.each(original_keys, fn
-          {name, nil} -> System.delete_env(name)
-          {name, value} -> System.put_env(name, value)
-        end)
-      end)
+      with_scoped_config(:tymeslot, :analytics_providers, [])
 
       # The test endpoint serves plain HTTP on localhost, at a port each
       # worktree may override; the socket origin follows it.
@@ -161,16 +149,19 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
     end
 
     defp enable_recaptcha(flags) do
-      setup_config(:tymeslot, :recaptcha, flags)
-      System.put_env("RECAPTCHA_SITE_KEY", "site-key")
-      System.put_env("RECAPTCHA_SECRET_KEY", "secret-key")
+      with_scoped_config(:tymeslot, :captcha, Keyword.put(flags, :provider, "recaptcha"))
+      put_recaptcha_keys()
     end
 
     test "allows no third-party origin while reCAPTCHA is off", %{
       conn: conn,
       socket_origin: socket_origin
     } do
-      setup_config(:tymeslot, :recaptcha, booking_enabled: false, signup_enabled: false)
+      with_scoped_config(:tymeslot, :captcha,
+        booking_enabled: false,
+        signup_enabled: false,
+        provider: "recaptcha"
+      )
 
       {directives, nonce} = directives(conn)
 
@@ -180,7 +171,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
       assert directives["frame-src"] == "'self'"
 
       assert directives["form-action"] ==
-               "'self' https://accounts.google.com https://github.com https://billing.stripe.com https://checkout.stripe.com https://connect.stripe.com"
+               "'self' https://billing.stripe.com https://checkout.stripe.com https://connect.stripe.com"
     end
 
     test "adds the reCAPTCHA origins while booking reCAPTCHA is active", %{
@@ -207,10 +198,29 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugProdTest do
       assert directives["frame-src"] == "'self' https://www.google.com"
     end
 
+    test "altcha provider adds no Google origins", %{conn: conn} do
+      with_scoped_config(:tymeslot, :captcha,
+        booking_enabled: true,
+        signup_enabled: true,
+        provider: "altcha"
+      )
+
+      put_recaptcha_keys()
+
+      {directives, _nonce} = directives(conn)
+
+      refute Enum.any?(Map.values(directives), &(&1 =~ "www.google.com"))
+      assert directives["frame-src"] == "'self'"
+    end
+
     test "leaves the reCAPTCHA origins out while it is enabled but has no keys", %{conn: conn} do
-      setup_config(:tymeslot, :recaptcha, booking_enabled: true, signup_enabled: true)
-      System.delete_env("RECAPTCHA_SITE_KEY")
-      System.delete_env("RECAPTCHA_SECRET_KEY")
+      with_scoped_config(:tymeslot, :captcha,
+        booking_enabled: true,
+        signup_enabled: true,
+        provider: "recaptcha"
+      )
+
+      delete_recaptcha_keys()
 
       {directives, _nonce} = directives(conn)
 

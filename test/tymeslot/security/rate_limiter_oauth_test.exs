@@ -15,15 +15,13 @@ defmodule Tymeslot.Security.RateLimiterOAuthTest do
   accidentally sharing a key) fails loudly.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :security
 
   alias Tymeslot.Security.RateLimiter
 
   setup do
-    RateLimiter.clear_all()
-    on_exit(fn -> RateLimiter.clear_all() end)
     :ok
   end
 

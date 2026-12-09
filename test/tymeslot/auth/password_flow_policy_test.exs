@@ -12,23 +12,22 @@ defmodule Tymeslot.Auth.PasswordFlowPolicyTest do
   A closed flow answers with the documented message and writes nothing.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :auth
   @moduletag :integration
 
+  import Tymeslot.ConfigTestHelpers
+
   alias Tymeslot.Auth
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
 
   @registration_disabled "Registration is currently disabled."
   @password_auth_disabled "Password authentication is currently disabled."
 
   setup do
-    RateLimiter.clear_all()
-    on_exit(fn -> RateLimiter.clear_all() end)
     :ok
   end
 
@@ -125,16 +124,7 @@ defmodule Tymeslot.Auth.PasswordFlowPolicyTest do
   end
 
   defp with_flags_off(flags, fun) do
-    originals = Map.new(flags, &{&1, Application.get_env(:tymeslot, &1)})
-    Enum.each(flags, &Application.put_env(:tymeslot, &1, false))
-
-    try do
-      fun.()
-    after
-      Enum.each(originals, fn
-        {flag, nil} -> Application.delete_env(:tymeslot, flag)
-        {flag, original} -> Application.put_env(:tymeslot, flag, original)
-      end)
-    end
+    with_scoped_config(:tymeslot, Enum.map(flags, &{&1, false}))
+    fun.()
   end
 end

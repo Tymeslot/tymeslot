@@ -5,7 +5,7 @@
  * the time grid. Today is Wednesday 14 October 2026.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { block, event, mockViewport, mountHook, payload, pushes, settings, unmountAll } from "./canvas_harness.js";
+import { block, event, mockViewport, mountHook, payload, pushes, settings, stubScrollTop, unmountAll } from "./canvas_harness.js";
 import { formatWall } from "../../calendar/time.js";
 
 const press = (target, key, extra = {}) => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra }));
@@ -179,12 +179,14 @@ describe("agenda", () => {
   test("keeps its scroll position when it redraws", () => {
     // jsdom has no layout: each element remembers the scrollTop it was given.
     const tops = new WeakMap();
-    vi.spyOn(HTMLElement.prototype, "scrollTop", "get").mockImplementation(function () {
-      return tops.get(this) ?? 0;
-    });
-    vi.spyOn(HTMLElement.prototype, "scrollTop", "set").mockImplementation(function (value) {
-      tops.set(this, value);
-    });
+    stubScrollTop(
+      function () {
+        return tops.get(this) ?? 0;
+      },
+      function (value) {
+        tops.set(this, value);
+      },
+    );
     const { el, hook } = mountHook(agendaPayload());
     el.querySelector("[data-view-scroll]").scrollTop = 120;
     hook.render();

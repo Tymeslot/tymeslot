@@ -1,5 +1,5 @@
 defmodule Tymeslot.MeetingPayments.Webhooks.ChargeRefundedTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
@@ -254,7 +254,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.ChargeRefundedTest do
     # A redelivery would be refused the same way for as long as Stripe keeps
     # trying, so the event is acknowledged and an admin told it went unrecorded.
     test "a refused intent lookup is acknowledged with one admin alert", %{bp: bp, event: event} do
-      capture_admin_alerts()
+      capture_scoped_admin_alerts()
 
       StripeStub.stub(
         :retrieve_payment_intent,

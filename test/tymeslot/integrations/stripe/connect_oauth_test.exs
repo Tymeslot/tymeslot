@@ -8,6 +8,7 @@ defmodule Tymeslot.Integrations.Stripe.ConnectOAuthTest do
   use Tymeslot.HttpTransportCase, async: false
 
   @moduletag :payments
+  @moduletag sync: :logger
 
   alias Tymeslot.Integrations.Stripe.ConnectOAuth
   alias Tymeslot.Test.LogCapture
@@ -15,8 +16,8 @@ defmodule Tymeslot.Integrations.Stripe.ConnectOAuthTest do
   @platform_key "sk_test_platform_key"
 
   setup do
-    with_config(:tymeslot, stripe_secret_key: @platform_key)
-    with_config(:tymeslot, stripe_connect_client_id: "ca_CLIENT")
+    with_scoped_config(:tymeslot, stripe_secret_key: @platform_key)
+    with_scoped_config(:tymeslot, stripe_connect_client_id: "ca_CLIENT")
     :ok
   end
 

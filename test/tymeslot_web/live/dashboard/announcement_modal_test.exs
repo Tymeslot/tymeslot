@@ -1,10 +1,11 @@
 defmodule TymeslotWeb.Dashboard.AnnouncementModalTest do
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :live
   @moduletag :notifications
 
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Plug.Conn
@@ -17,11 +18,7 @@ defmodule TymeslotWeb.Dashboard.AnnouncementModalTest do
   alias Tymeslot.AuthTestHelpers
 
   setup %{conn: conn} do
-    previous = Application.get_env(:tymeslot, :announcement_catalogs, [])
-
-    Application.put_env(:tymeslot, :announcement_catalogs, [AnnouncementsTestCatalog])
-
-    on_exit(fn -> Application.put_env(:tymeslot, :announcement_catalogs, previous) end)
+    with_scoped_config(:tymeslot, :announcement_catalogs, [AnnouncementsTestCatalog])
 
     {:ok, conn: conn}
   end
@@ -232,10 +229,7 @@ defmodule TymeslotWeb.Dashboard.AnnouncementModalTest do
 
   describe "non-last item with a CTA — secondary CTA button alongside Next" do
     setup do
-      previous = Application.get_env(:tymeslot, :announcement_catalogs, [])
-      Application.put_env(:tymeslot, :announcement_catalogs, [AnnouncementsMidCtaTestCatalog])
-      on_exit(fn -> Application.put_env(:tymeslot, :announcement_catalogs, previous) end)
-      :ok
+      with_scoped_config(:tymeslot, :announcement_catalogs, [AnnouncementsMidCtaTestCatalog])
     end
 
     test "renders secondary CTA button and Next button on the middle item", %{conn: conn} do
@@ -282,10 +276,7 @@ defmodule TymeslotWeb.Dashboard.AnnouncementModalTest do
 
   describe "single announcement" do
     setup do
-      previous = Application.get_env(:tymeslot, :announcement_catalogs, [])
-      Application.put_env(:tymeslot, :announcement_catalogs, [AnnouncementsSingleTestCatalog])
-      on_exit(fn -> Application.put_env(:tymeslot, :announcement_catalogs, previous) end)
-      :ok
+      with_scoped_config(:tymeslot, :announcement_catalogs, [AnnouncementsSingleTestCatalog])
     end
 
     test "primary button reads 'Got it' and no step indicator is shown", %{conn: conn} do

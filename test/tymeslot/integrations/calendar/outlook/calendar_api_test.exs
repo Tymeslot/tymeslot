@@ -1,7 +1,5 @@
 defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPITest do
-  # async: false: :outlook_oauth is read by the OAuth helpers and by OAuthStateGuard on the
-  # web path, both reachable from other tests.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   import Tymeslot.Factory

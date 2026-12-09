@@ -4,6 +4,7 @@ defmodule Tymeslot.Profiles.ReservedPaths do
   This module separates the concern of namespace management from the broader profile context.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Demo
   alias Tymeslot.Locales
 
@@ -25,7 +26,8 @@ defmodule Tymeslot.Profiles.ReservedPaths do
 
   @doc """
   Returns a list of top-level paths and usernames that are reserved for system use.
-  Includes system routes, security-sensitive terms, brand-related paths, and inappropriate content.
+  Includes system routes, security-sensitive terms, brand-related paths, inappropriate content,
+  and the words a deployment adds for routes of its own (`config :tymeslot, :extra_reserved_usernames`).
   """
   @spec list() :: [String.t()]
   def list do
@@ -33,6 +35,7 @@ defmodule Tymeslot.Profiles.ReservedPaths do
     TymeslotWeb.static_paths() ++
       locale_paths() ++
       system_paths() ++
+      AppEnv.get_env(:tymeslot, :extra_reserved_usernames, []) ++
       brand_paths() ++
       security_paths() ++
       common_paths() ++
@@ -45,7 +48,8 @@ defmodule Tymeslot.Profiles.ReservedPaths do
   # codes get no prefix, but are reserved too: a booking-only locale may later
   # become an interface language, and a profile's existing username is never
   # re-checked.
-  defp locale_paths, do: Locales.supported_codes(:booking)
+  # Lowercased: a regional code (`pt_PT`) is written in mixed case, and a username is not.
+  defp locale_paths, do: Enum.map(Locales.supported_codes(:booking), &String.downcase/1)
 
   # A locale launched later could take a regional or script variant as its
   # URL prefix (European Portuguese as `pt-pt`, beside `pt` for Brazil), and
@@ -60,7 +64,7 @@ defmodule Tymeslot.Profiles.ReservedPaths do
 
   defp system_paths do
     ~w(
-      auth dashboard api dev docs admin healthcheck webhooks email-change debug onboarding
+      auth altcha dashboard api dev docs admin healthcheck webhooks email-change debug onboarding
       login logout signin sign-in signup sign-up register settings profile account password reset-password
       setup config configuration system root mail email billing subscription
       payment invoice plans pricing upgrade downgrade feedback report abuse
@@ -68,7 +72,7 @@ defmodule Tymeslot.Profiles.ReservedPaths do
       extensions themes templates layouts components assets static media
       uploads downloads files images icons fonts scripts styles
       meeting meetings meeting-request verify-booking schedule user users www home app
-      guest seat invite series
+      guest seat invite series embed-unavailable free-busy
     )
   end
 

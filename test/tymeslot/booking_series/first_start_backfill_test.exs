@@ -13,6 +13,7 @@ defmodule Tymeslot.BookingSeries.FirstStartBackfillTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :bookings
+  @moduletag sync: :migrations
 
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Repo

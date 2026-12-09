@@ -6,7 +6,7 @@ defmodule TymeslotWeb.BookingPageReturnLinksTest do
   guest has no session, so "/" would land them on the host's sign-in page.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :bookings
@@ -20,14 +20,12 @@ defmodule TymeslotWeb.BookingPageReturnLinksTest do
   alias Tymeslot.BookingPages
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

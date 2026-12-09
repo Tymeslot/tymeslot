@@ -18,7 +18,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
   - Provider mismatches or configuration issues
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
 
@@ -27,10 +27,13 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
   import Mox
   import Swoosh.TestAssertions
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.AppUrl
 
   alias Ecto.Changeset
   alias Ecto.UUID
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Meetings.MeetingSchema
@@ -52,15 +55,15 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
 
     # IMPORTANT: Use REAL email service (not mocked) for integration testing
     # This allows us to test actual email delivery via Swoosh.Adapters.Test
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-
-    on_exit(fn ->
-      # Restore the mock for other tests
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     # Create test user with profile
-    user = insert(:user, email: "organizer@example.com", name: "Test Organizer")
+    user =
+      insert(:user,
+        email: "organizer-confirmation-emails-integration@example.com",
+        name: "Test Organizer"
+      )
+
     profile = insert(:profile, user: user, timezone: "America/New_York")
     # Emails are the subject here, so the host offers every hour of every day
     # and the schedule never refuses the bookings these tests make.
@@ -112,7 +115,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
 
       # Verify meeting was created
       assert %MeetingSchema{} = meeting
-      assert meeting.organizer_email == "organizer@example.com"
+      assert meeting.organizer_email == "organizer-confirmation-emails-integration@example.com"
       assert meeting.attendee_email == "attendee@example.com"
       assert meeting.attendee_name == "Test Attendee"
       assert meeting.status == :confirmed
@@ -195,9 +198,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
       })
 
       # The first run's emails land in this process, so they have to be taken
-      # out of the mailbox before the retry can be judged on its own. (They
-      # used to be invisible here: delivery ran inside the circuit breaker's
-      # process, so Swoosh's test adapter posted them there instead.)
+      # out of the mailbox before the retry can be judged on its own.
       assert_email_sent()
       assert_email_sent()
       refute_receive {:email, _further}, 0
@@ -239,7 +240,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
           {email.to |> hd() |> elem(1), email.subject}
         end)
 
-      assert subjects["organizer@example.com"] =~ "Neuer Termin"
+      assert subjects["organizer-confirmation-emails-integration@example.com"] =~ "Neuer Termin"
       assert subjects["attendee@example.com"] =~ "Appointment Confirmed"
     end
 
@@ -290,12 +291,16 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
       assert_received {:email, other}
 
       by_recipient = Map.new([one, other], &{&1.to |> hd() |> elem(1), &1})
-      instance_address = Application.get_env(:tymeslot, :email)[:from_email]
+      instance_address = AppEnv.get_env(:tymeslot, :email)[:from_email]
 
       attendee_copy = Map.fetch!(by_recipient, "attendee@example.com")
-      organiser_copy = Map.fetch!(by_recipient, "organizer@example.com")
 
-      assert attendee_copy.reply_to == {meeting.organizer_name, "organizer@example.com"}
+      organiser_copy =
+        Map.fetch!(by_recipient, "organizer-confirmation-emails-integration@example.com")
+
+      assert attendee_copy.reply_to ==
+               {meeting.organizer_name, "organizer-confirmation-emails-integration@example.com"}
+
       assert organiser_copy.reply_to == {"Test Attendee", "attendee@example.com"}
 
       for email <- [attendee_copy, organiser_copy] do
@@ -353,7 +358,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
                  "meeting_id" => meeting.id
                })
 
-      avatar_src = ~s(src="http://localhost:4002/uploads/avatars/#{profile.id}/photo.png")
+      avatar_src = ~s(src="#{app_url()}/uploads/avatars/#{profile.id}/photo.png")
 
       for _recipient <- [:organizer, :attendee] do
         assert_received {:email, email}
@@ -437,7 +442,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
       assert {:ok, meeting} = Create.execute(meeting_params, form_data)
 
       # Verify the booking was created successfully
-      assert meeting.organizer_email == "organizer@example.com"
+      assert meeting.organizer_email == "organizer-confirmation-emails-integration@example.com"
       assert meeting.attendee_email == "attendee@example.com"
       assert meeting.status == :confirmed
 
@@ -544,19 +549,10 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
   end
 
   describe "confirmation email subject CRLF injection prevention" do
-    test "booking and email job complete without error when organiser name carries a header-injection payload",
-         %{} do
+    test "an organiser name carrying a header-injection payload adds no header line" do
       # Create a separate organiser whose name contains a CRLF injection payload.
       # The policy resolves organizer_name as: profile.full_name || user.name,
       # so setting user.name is sufficient when full_name is nil (default profile).
-      #
-      # Note: email *subject* CRLF stripping is verified at the template layer in
-      # reschedule_request_test.exs and sibling tests. Here we verify that the full
-      # booking → EmailWorker pipeline runs to completion — the CRLF payload does
-      # not crash the template renderer, the sanitizer, or the delivery path.
-      # (Swoosh.Adapters.Test delivers via CircuitBreaker GenServer, so the
-      # {:email, ...} message does not reach the test process mailbox — see
-      # test/tymeslot/emails/delivery_test.exs for the explanation.)
       malicious_name = "Evil Organiser\r\nBcc: attacker@evil.com"
 
       user =
@@ -599,9 +595,12 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
                  "meeting_id" => meeting.id
                })
 
-      # If sanitization crashed or the template raised, the job would return
-      # {:error, _} or {:discard, _} — asserting :ok proves the CRLF payload
-      # was handled safely end-to-end. The DB flags confirm both emails sent.
+      emails = collect_emails(2)
+      attendee_email = Enum.find(emails, &(&1.to == [{"Test Attendee", "attendee@example.com"}]))
+
+      assert attendee_email.subject =~ "Evil Organiser"
+      assert Enum.filter(emails, &(&1.subject =~ ~r/[\r\n]/)) == []
+
       updated_meeting = Repo.get!(MeetingSchema, meeting.id)
       assert updated_meeting.organizer_email_sent == true
       assert updated_meeting.attendee_email_sent == true

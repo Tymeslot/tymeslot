@@ -11,6 +11,7 @@ defmodule Tymeslot.Migrations.CreateCalendarSeriesRulesTest do
   @moduletag :database
   @moduletag :calendar
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   import Tymeslot.Factory
 

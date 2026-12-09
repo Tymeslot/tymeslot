@@ -134,7 +134,7 @@ msgstr "Saisissez votre nom et votre e-mail : nous vous enverrons un lien person
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Nothing there after a few minutes? Check your spam folder."
-msgstr "Rien reçu après quelques minutes ? Vérifiez votre dossier de spam."
+msgstr "Rien reçu après quelques minutes ? Vérifiez votre dossier des spams."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
@@ -240,3 +240,8 @@ msgstr "La réunion organisée via ce sondage a été annulée."
 #, elixir-autogen, elixir-format
 msgid "Video call. The link follows once a time is confirmed."
 msgstr "Appel vidéo. Le lien suivra dès qu’un horaire sera confirmé."
+
+#: lib/tymeslot_web/themes/core/poll_voting.ex
+#, elixir-autogen, elixir-format
+msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
+msgstr "La vérification de sécurité exige une connexion sécurisée (HTTPS). Cette page n’ayant pas été chargée en HTTPS, le formulaire ne peut pas être envoyé. Veuillez prévenir le responsable du site."

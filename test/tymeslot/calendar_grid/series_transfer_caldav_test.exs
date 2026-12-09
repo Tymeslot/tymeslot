@@ -9,7 +9,7 @@ defmodule Tymeslot.CalendarGrid.SeriesTransferCalDAVTest do
   The two integrations live on different hosts with different passwords, so
   every request shows which integration's client sent it.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar

@@ -28,7 +28,7 @@ defmodule Tymeslot.Profiles.LocaleTagReservedUsernameTest do
 
   describe "choosing a username" do
     test "a locale-tag username is refused and the old one kept" do
-      profile = insert(:profile, username: "sarah")
+      profile = insert(:profile, username: "localetag-sarah")
 
       assert {:error, "This username is reserved"} = Profiles.change_username(profile, "pt-pt")
       assert Profiles.username_status(profile, "pt-pt") == :reserved

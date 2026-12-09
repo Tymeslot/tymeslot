@@ -3,6 +3,7 @@ defmodule Tymeslot.Emails.Shared.Meeting.NotesTest do
   # global.
   use Tymeslot.DataCase, async: false
   @moduletag :emails
+  @moduletag sync: :logger
 
   alias Tymeslot.Emails.Shared.Meeting.Notes
   alias Tymeslot.Test.LogCapture

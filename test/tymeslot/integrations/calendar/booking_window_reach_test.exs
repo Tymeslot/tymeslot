@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.BookingWindowReachTest do
   day is checked against the events it runs into.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :availability

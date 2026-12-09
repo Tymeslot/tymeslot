@@ -16,9 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityWindowTest do
   than about any one response.
   """
 
-  # `async: false`: the case template swaps the HTTP client module in the
-  # application environment, which every concurrently running test shares.
-  use Tymeslot.ExchangeCase, async: false
+  use Tymeslot.ExchangeCase, async: true
 
   @moduletag :integrations
   @moduletag :calendar

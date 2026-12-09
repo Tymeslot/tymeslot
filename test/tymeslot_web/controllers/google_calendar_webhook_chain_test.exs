@@ -6,7 +6,7 @@ defmodule TymeslotWeb.GoogleCalendarWebhookChainTest do
   The enqueue alone is covered in `GoogleCalendarWebhookControllerTest`.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration

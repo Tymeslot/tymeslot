@@ -35,9 +35,16 @@ defmodule Tymeslot.Security.RateLimit do
   its table goes with it; a check or clear in that gap is allowed and logged
   once, since every bucket starts empty afterwards anyway. A check that fails
   because the table was replaced under it is retried once against the new one.
+
+  Rows are keyed by bucket within a `Tymeslot.ProcessScope`. Outside the test
+  suite there is one scope; in it, each test and the processes working for it
+  see only their own buckets, so concurrent tests never charge or clear each
+  other's, and `clear_all/0` clears the calling test's.
   """
 
   use GenServer
+
+  alias Tymeslot.ProcessScope
 
   require Logger
 
@@ -63,6 +70,8 @@ defmodule Tymeslot.Security.RateLimit do
   @spec hit(key(), pos_integer(), non_neg_integer(), integer()) ::
           {:allow, non_neg_integer()} | {:deny, non_neg_integer()}
   def hit(key, window_ms, limit, now) when is_binary(key) do
+    key = scoped(key)
+
     guarded({:allow, 0}, fn ->
       :ets.select_delete(@table, expired(key, now))
       :ets.insert(@table, {key, seq(), now, now + window_ms * 1000})
@@ -77,7 +86,7 @@ defmodule Tymeslot.Security.RateLimit do
   @doc "How many hits `key` holds inside its window, without charging it."
   @spec get(key(), pos_integer()) :: non_neg_integer()
   def get(key, _window_ms) when is_binary(key) do
-    guarded(0, fn -> :ets.select_count(@table, live(key, now(), true)) end)
+    guarded(0, fn -> :ets.select_count(@table, live(scoped(key), now(), true)) end)
   end
 
   @doc """
@@ -88,7 +97,7 @@ defmodule Tymeslot.Security.RateLimit do
   def retry_after(key, limit) when is_binary(key) do
     guarded(0, fn ->
       now = now()
-      @table |> :ets.select(live(key, now, :"$1")) |> wait_ms(now, limit)
+      @table |> :ets.select(live(scoped(key), now, :"$1")) |> wait_ms(now, limit)
     end)
   end
 
@@ -114,6 +123,8 @@ defmodule Tymeslot.Security.RateLimit do
   def take(_buckets, 0, _now), do: :ok
 
   def take([_first | _rest] = buckets, count, now) when is_integer(count) and count > 0 do
+    buckets = scoped_buckets(buckets)
+
     guarded(:ok, fn ->
       Enum.each(buckets, fn {key, _window_ms, _limit} ->
         :ets.select_delete(@table, expired(key, now))
@@ -156,7 +167,7 @@ defmodule Tymeslot.Security.RateLimit do
     gap_answer = buckets |> Enum.map(&elem(&1, 2)) |> Enum.min()
 
     guarded(gap_answer, fn ->
-      buckets |> Enum.map(&room(&1, now)) |> Enum.min() |> max(0)
+      buckets |> scoped_buckets() |> Enum.map(&room(&1, now)) |> Enum.min() |> max(0)
     end)
   end
 
@@ -169,15 +180,15 @@ defmodule Tymeslot.Security.RateLimit do
   @spec clear(key()) :: :ok
   def clear(key) when is_binary(key) do
     guarded(:ok, fn ->
-      :ets.delete(@table, key)
+      :ets.delete(@table, scoped(key))
       :ok
     end)
   end
 
-  @doc "Drops every hit in every bucket."
+  @doc "Drops every hit in every bucket of the calling process's scope."
   @spec clear_all() :: :ok
   def clear_all do
-    :ets.delete_all_objects(@table)
+    :ets.match_delete(@table, {{ProcessScope.current(), :_}, :_, :_, :_})
     :ok
   end
 
@@ -187,17 +198,18 @@ defmodule Tymeslot.Security.RateLimit do
   @spec entries(key()) :: [{integer(), integer()}]
   def entries(key) when is_binary(key) do
     @table
-    |> :ets.lookup(key)
+    |> :ets.lookup(scoped(key))
     |> Enum.sort_by(&elem(&1, 1))
     |> Enum.map(fn {_key, _seq, inserted_at, expires_at} -> {inserted_at, expires_at} end)
   end
 
   @doc false
-  # Every bucket key holding at least one row. For tests.
+  # Every bucket key of the calling process's scope holding at least one row.
+  # For tests.
   @spec keys() :: [key()]
   def keys do
     @table
-    |> :ets.select([{{:"$1", :_, :_, :_}, [], [:"$1"]}])
+    |> :ets.select([{{{ProcessScope.current(), :"$1"}, :_, :_, :_}, [], [:"$1"]}])
     |> Enum.uniq()
   end
 
@@ -239,8 +251,14 @@ defmodule Tymeslot.Security.RateLimit do
 
   defp schedule_clean(clean_period), do: Process.send_after(self(), :clean, clean_period)
 
-  # Keys are binaries, so they are safe as literals in a match-spec head; a
-  # bound key lets ETS go straight to the bucket instead of scanning the table.
+  # A row's key pairs its scope (`:node` or a pid) with the bucket's binary
+  # key, so it is safe as a literal in a match-spec head; a bound key lets ETS
+  # go straight to the bucket instead of scanning the table.
+  defp scoped(key), do: {ProcessScope.current(), key}
+
+  defp scoped_buckets(buckets),
+    do: Enum.map(buckets, fn {key, window_ms, limit} -> {scoped(key), window_ms, limit} end)
+
   defp expired(key, now), do: [{{key, :_, :_, :"$1"}, [{:"=<", :"$1", now}], [true]}]
   defp live(key, now, result), do: [{{key, :_, :_, :"$1"}, [{:>, :"$1", now}], [result]}]
 

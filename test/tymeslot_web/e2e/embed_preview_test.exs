@@ -16,6 +16,7 @@ defmodule TymeslotWeb.E2E.EmbedPreviewTest do
 
   @moduletag :e2e
   @moduletag :dashboard
+  @moduletag sync: :browser
 
   @container "#live-preview-container"
 

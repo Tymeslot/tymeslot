@@ -4,7 +4,7 @@ defmodule Tymeslot.MeetingTypes.OneOffEventsTest do
   planned session, stored together or not at all.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :meeting_types
@@ -23,10 +23,10 @@ defmodule Tymeslot.MeetingTypes.OneOffEventsTest do
   setup do
     TestMocks.setup_all_mocks()
     user = insert(:user)
-    insert(:profile, user: user, timezone: "Etc/UTC")
+    profile = insert(:profile, user: user, timezone: "Etc/UTC")
     insert(:calendar_integration, user: user, is_active: true)
     venue = insert(:venue, user: user, name: "Main Hall")
-    %{user: user, venue: venue}
+    %{user: user, profile: profile, venue: venue}
   end
 
   defp starts_at(days \\ 10),
@@ -77,6 +77,29 @@ defmodule Tymeslot.MeetingTypes.OneOffEventsTest do
 
     assert second.name == "Introduction to X · #{Date.to_iso8601(Date.add(Date.utc_today(), 40))}"
     assert second.slug != first.slug
+  end
+
+  test "gives a title whose link is reserved a random one", ctx do
+    assert {:ok, %{meeting_type: type}} = OneOffEvents.create(params(ctx, %{name: "Thank you"}))
+
+    assert type.name == "Thank you"
+    assert type.slug =~ ~r/^[a-z2-7]{13}$/
+  end
+
+  test "gives a title whose link is one of the host's booking pages a random one", ctx do
+    insert(:booking_page, profile: ctx.profile, slug: "workshops")
+
+    assert {:ok, %{meeting_type: type}} = OneOffEvents.create(params(ctx, %{name: "Workshops"}))
+
+    assert type.name == "Workshops"
+    assert type.slug =~ ~r/^[a-z2-7]{13}$/
+  end
+
+  test "keeps the title's link when only another host's booking page has it", ctx do
+    insert(:booking_page, profile: insert(:profile, user: insert(:user)), slug: "workshops")
+
+    assert {:ok, %{meeting_type: %{slug: "workshops"}}} =
+             OneOffEvents.create(params(ctx, %{name: "Workshops"}))
   end
 
   test "numbers a title repeated on the same date, and keeps a long title within the limit",

@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Live.Themes.RhythmSlidesTest do
   not slide in.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :integration
@@ -16,7 +16,6 @@ defmodule TymeslotWeb.Live.Themes.RhythmSlidesTest do
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
 
@@ -24,7 +23,6 @@ defmodule TymeslotWeb.Live.Themes.RhythmSlidesTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock

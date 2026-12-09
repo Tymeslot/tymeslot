@@ -21,6 +21,8 @@
  * form is posted with the blocked marker so the server answers it visibly.
  */
 
+import { HeldSubmit } from './held_submit';
+
 // reCAPTCHA v3 tokens expire after two minutes; refresh well before that.
 const TOKEN_REFRESH_MS = 90 * 1000;
 // Stop refreshing once the visitor has not touched the form for this long.
@@ -43,10 +45,11 @@ export const RecaptchaV3Hook = {
     this.loadRequested = false;
     this.refreshPaused = false;
     this.lastInteractionAt = Date.now();
-    // Set while a submit made before any token existed waits for one.
-    this.pendingSubmit = null;
-    this.pendingSubmitTimer = null;
-    this.resubmitting = false;
+    // A submit made before any token existed, waiting for one.
+    this.heldSubmit = new HeldSubmit(this.el, {
+      timeoutMs: PENDING_SUBMIT_TIMEOUT_MS,
+      onTimeout: () => this.handlePendingSubmitTimeout()
+    });
 
     this.handleInteraction = () => {
       this.lastInteractionAt = Date.now();
@@ -82,8 +85,7 @@ export const RecaptchaV3Hook = {
 
   destroyed() {
     this.clearRefreshTimer();
-    this.clearPendingSubmitTimer();
-    this.pendingSubmit = null;
+    this.heldSubmit.cancel();
 
     if (this.loadTimeoutTimer) {
       clearTimeout(this.loadTimeoutTimer);
@@ -97,7 +99,7 @@ export const RecaptchaV3Hook = {
 
   onSubmit(event) {
     // Our own re-dispatch of a held submit: let LiveView have it.
-    if (this.resubmitting) return;
+    if (this.heldSubmit.resubmitting) return;
 
     this.lastInteractionAt = Date.now();
 
@@ -112,17 +114,9 @@ export const RecaptchaV3Hook = {
     // No token yet. LiveView serialises the form synchronously in its own
     // submit listener, so letting this event through would post an empty
     // token. Hold it back until one exists.
-    event.preventDefault();
-    event.stopImmediatePropagation();
+    if (!this.heldSubmit.hold(event)) return;
 
-    if (this.pendingSubmit) return;
-
-    this.pendingSubmit = { submitter: event.submitter || null };
     this.refreshPaused = false;
-    this.pendingSubmitTimer = setTimeout(
-      () => this.handlePendingSubmitTimeout(),
-      PENDING_SUBMIT_TIMEOUT_MS
-    );
 
     if (this.loadRequested) {
       // The script is loading or loaded but no token has arrived yet.
@@ -137,55 +131,13 @@ export const RecaptchaV3Hook = {
   // waiting on a submit that never happens. A token that arrives later only
   // refreshes the field: the held submit is gone, so nothing posts twice.
   handlePendingSubmitTimeout() {
-    this.pendingSubmitTimer = null;
-    if (!this.pendingSubmit) return;
-
     console.warn('reCAPTCHA token did not arrive within 10 seconds; submitting without one');
     this.useBlockedMarker();
     this.releasePendingSubmit();
   },
 
   releasePendingSubmit() {
-    if (!this.pendingSubmit) return;
-
-    const { submitter } = this.pendingSubmit;
-    this.pendingSubmit = null;
-    this.clearPendingSubmitTimer();
-
-    if (!this.el.isConnected) return;
-
-    this.resubmitting = true;
-    try {
-      this.resubmit(submitter && submitter.form === this.el ? submitter : null);
-    } finally {
-      this.resubmitting = false;
-    }
-  },
-
-  // requestSubmit() is missing before Safari 16. Clicking the original submit
-  // button is the closest equivalent there (it keeps the submitter); otherwise
-  // dispatch the bubbling, cancelable submit event LiveView's window-level
-  // listener handles. form.submit() is never right: it skips the submit event
-  // and navigates away from the LiveView.
-  resubmit(submitter) {
-    if (typeof this.el.requestSubmit === 'function') {
-      if (submitter) {
-        this.el.requestSubmit(submitter);
-      } else {
-        this.el.requestSubmit();
-      }
-    } else if (submitter) {
-      submitter.click();
-    } else {
-      this.el.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    }
-  },
-
-  clearPendingSubmitTimer() {
-    if (this.pendingSubmitTimer) {
-      clearTimeout(this.pendingSubmitTimer);
-      this.pendingSubmitTimer = null;
-    }
+    this.heldSubmit.release();
   },
 
   useBlockedMarker() {
@@ -293,8 +245,11 @@ export const RecaptchaV3Hook = {
   },
 
   setHiddenField(value) {
+    // `form.elements` also holds an input outside the form that names it
+    // with a `form` attribute, as the booking pages render the token field.
     const form = this.el;
     const hiddenField =
+      form.elements?.namedItem(`${this.paramRoot}[g-recaptcha-response]`) ||
       form.querySelector(`input[name="${this.paramRoot}[g-recaptcha-response]"]`) ||
       form.querySelector('#g-recaptcha-response');
 

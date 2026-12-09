@@ -12,6 +12,7 @@ defmodule Tymeslot.Auth.ClearSignupIpOfVerifiedUsersMigrationTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :auth
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

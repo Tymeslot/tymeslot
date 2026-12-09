@@ -17,7 +17,7 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyTest do
   fuzzes the same invariant across timezones, durations and event layouts.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :integration
@@ -29,6 +29,7 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyTest do
   alias Ecto.Changeset
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.AvailabilityTestHelpers
   alias Tymeslot.Bookings.Create
   alias Tymeslot.CalendarMock
   alias Tymeslot.Infrastructure.AvailabilityCache
@@ -355,12 +356,12 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyTest do
       on_host_clock =
         Enum.map(booker_slots, fn slot ->
           target_date
-          |> DateTime.new!(TimeSlots.parse_time_slot(slot), booker_timezone)
+          |> DateTime.new!(AvailabilityTestHelpers.slot_time(slot), booker_timezone)
           |> DateTimeUtils.convert_to_timezone(host_timezone)
           |> DateTime.to_time()
         end)
 
-      assert on_host_clock == Enum.map(host_slots, &TimeSlots.parse_time_slot/1)
+      assert on_host_clock == Enum.map(host_slots, &AvailabilityTestHelpers.slot_time/1)
 
       book = fn time ->
         Create.execute(
@@ -382,7 +383,8 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyTest do
 
       # The start the booker-anchored grid used to offer: the next whole hour
       # on their clock, which is half past on the host's.
-      %Time{hour: first_hour, minute: 30} = TimeSlots.parse_time_slot(List.first(booker_slots))
+      %Time{hour: first_hour, minute: 30} =
+        AvailabilityTestHelpers.slot_time(List.first(booker_slots))
 
       old_grid_start =
         TimeSlots.format_datetime_slot(

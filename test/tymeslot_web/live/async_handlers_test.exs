@@ -40,7 +40,7 @@ defmodule TymeslotWeb.Live.AsyncHandlersTest do
       again" signal.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :live
   @moduletag :dashboard

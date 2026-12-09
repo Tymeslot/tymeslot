@@ -361,6 +361,10 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
     base_error(socket, message)
   end
 
+  # Whereby's form has no URL field to show an unreachable service under.
+  defp handle_create_result({:error, {:unreachable, message}}, "whereby", socket),
+    do: base_error(socket, message)
+
   defp handle_create_result({:error, :duplicate_integration}, _provider, socket) do
     base_error(
       socket,

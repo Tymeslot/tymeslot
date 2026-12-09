@@ -82,7 +82,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Pickers.ImageUp
         <% end %>
       </div>
 
-      <p class="text-token-2xs font-black text-tymeslot-400 uppercase tracking-[0.2em]">
+      <p class="text-token-2xs font-black text-tymeslot-500 uppercase tracking-[0.2em]">
         {dgettext(
           "dashboard_appearance",
           "JPG, PNG or WebP. Max %{size} MB and %{megapixels} megapixels (%{webp_megapixels} for WebP).",

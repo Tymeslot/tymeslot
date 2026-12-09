@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.PollUsernameTest do
   rather than having the invitations discarded after they were sent.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :polls

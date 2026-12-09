@@ -23,6 +23,7 @@ defmodule TymeslotWeb.E2E.PaperWeekBookingTest do
 
   @moduletag :e2e
   @moduletag :themes
+  @moduletag sync: :browser
 
   @free_slot "[data-testid='week-slot']:not([disabled])"
 

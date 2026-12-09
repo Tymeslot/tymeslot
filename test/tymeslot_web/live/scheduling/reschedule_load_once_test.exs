@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleLoadOnceTest do
   @moduletag :bookings
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :telemetry
 
   import Mox
   import Tymeslot.BookingTestHelpers

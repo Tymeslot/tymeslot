@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.MonthCalendar do
   previous and next month controls, the weekday headers (starting on
   `first_day`, the flow's `:week_start`, as the availability window is laid
   out) and one button per day of the window
-  (`CalendarDays.get_calendar_days/7`, trailing weeks wholly in the next
+  (`CalendarDays.get_calendar_days/8`, trailing weeks wholly in the next
   month trimmed).
 
   It is the behaviour of Quill's month grid without its look. A day is a
@@ -142,7 +142,7 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.MonthCalendar do
     """
   end
 
-  @doc "The flow's days for the month shown, as `CalendarDays.get_calendar_days/7` builds them."
+  @doc "The flow's days for the month shown, as `CalendarDays.get_calendar_days/8` builds them."
   @spec days(map()) :: [map()]
   def days(assigns) do
     CalendarDays.get_calendar_days(
@@ -152,7 +152,8 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.MonthCalendar do
       assigns.first_day,
       assigns.organizer_profile,
       assigns.month_availability_map,
-      assigns.meeting_type
+      assigns.meeting_type,
+      assigns.booking_window_days
     )
   end
 

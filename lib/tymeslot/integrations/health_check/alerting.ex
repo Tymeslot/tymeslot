@@ -84,6 +84,7 @@ defmodule Tymeslot.Integrations.HealthCheck.Alerting do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -466,6 +467,6 @@ defmodule Tymeslot.Integrations.HealthCheck.Alerting do
   end
 
   defp config do
-    Keyword.merge(@defaults, Application.get_env(:tymeslot, :integration_health_alerting, []))
+    Keyword.merge(@defaults, AppEnv.get_env(:tymeslot, :integration_health_alerting, []))
   end
 end

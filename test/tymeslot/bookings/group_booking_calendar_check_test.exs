@@ -11,7 +11,7 @@ defmodule Tymeslot.Bookings.GroupBookingCalendarCheckTest do
   blocks it.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
@@ -31,7 +31,6 @@ defmodule Tymeslot.Bookings.GroupBookingCalendarCheckTest do
   setup do
     TestMocks.setup_all_mocks()
     TestMocks.stub_no_calendar_events()
-    AvailabilityCache.clear_all()
 
     %{user: user, profile: profile} = create_always_bookable_profile(timezone: @timezone)
 
@@ -65,13 +64,13 @@ defmodule Tymeslot.Bookings.GroupBookingCalendarCheckTest do
 
   describe "the group meeting's own entry in the host's calendar" do
     test "keeps the slot offered with the seats it has left", context do
-      stub_calendar_events([ten_oclock_event(context, uid: context.meeting.calendar_uid)])
+      stub_calendar_events(context, [ten_oclock_event(context, uid: context.meeting.calendar_uid)])
 
       assert %{seats_left: 2, capacity: 3} = ten_oclock_slot(context)
     end
 
     test "lets a second booker join through the fresh calendar check", context do
-      stub_calendar_events([ten_oclock_event(context, uid: context.meeting.calendar_uid)])
+      stub_calendar_events(context, [ten_oclock_event(context, uid: context.meeting.calendar_uid)])
 
       assert {:ok, joined} =
                Create.execute(context.meeting_params, form_data("second@example.com"))
@@ -90,7 +89,7 @@ defmodule Tymeslot.Bookings.GroupBookingCalendarCheckTest do
   # not because the calendar is never consulted.
   describe "another event at the same time" do
     test "closes the slot and refuses the booking", context do
-      stub_calendar_events([ten_oclock_event(context, uid: "someone-elses-event")])
+      stub_calendar_events(context, [ten_oclock_event(context, uid: "someone-elses-event")])
 
       assert ten_oclock_slot(context) == nil
 
@@ -111,7 +110,8 @@ defmodule Tymeslot.Bookings.GroupBookingCalendarCheckTest do
           Create.execute(context.meeting_params, form_data(email))
       end
 
-      stub_calendar_events([ten_oclock_event(context, uid: context.meeting.calendar_uid)])
+      stub_calendar_events(context, [ten_oclock_event(context, uid: context.meeting.calendar_uid)])
+
       jobs_before = all_enqueued()
 
       assert {:error, :slot_taken} =
@@ -127,7 +127,7 @@ defmodule Tymeslot.Bookings.GroupBookingCalendarCheckTest do
   end
 
   defp ten_oclock_slot(%{profile: profile, meeting_type: meeting_type, date: date}) do
-    AvailabilityCache.clear_all()
+    AvailabilityCache.invalidate_for_user(profile.user_id)
 
     {:ok, slots} =
       Offer.slots_for_date(
@@ -152,8 +152,8 @@ defmodule Tymeslot.Bookings.GroupBookingCalendarCheckTest do
     )
   end
 
-  defp stub_calendar_events(events) do
+  defp stub_calendar_events(context, events) do
     TestMocks.setup_calendar_mocks(result: {:ok, events})
-    AvailabilityCache.clear_all()
+    AvailabilityCache.invalidate_for_user(context.profile.user_id)
   end
 end

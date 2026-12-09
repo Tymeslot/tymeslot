@@ -204,3 +204,8 @@ msgstr "Strona główna jest w każdym planie. Dodatkowe strony rezerwacji wymag
 #, elixir-autogen, elixir-format
 msgid "For you only: it labels the page in your dashboard."
 msgstr "Widzisz ją tylko ty: pod tą nazwą strona widnieje w panelu."
+
+#: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Invitation-only types are shared from their invitations."
+msgstr "Typy spotkań dostępne tylko z zaproszeniem udostępniasz przez ich zaproszenia."

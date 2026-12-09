@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderReadShapeContractTest do
 
   @moduletag :integrations
   @moduletag :calendar
+  @moduletag sync: [:mox_global, :global_state]
 
   import Mox
 

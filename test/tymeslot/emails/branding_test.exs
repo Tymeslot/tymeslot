@@ -2,6 +2,7 @@ defmodule Tymeslot.Emails.BrandingTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :emails
+  @moduletag sync: [:app_env, :file_system]
 
   import ExUnit.CaptureLog
   import Tymeslot.AppSettingsEnvHelpers

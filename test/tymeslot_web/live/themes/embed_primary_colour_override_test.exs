@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Live.Themes.EmbedPrimaryColourOverrideTest do
   visitor's OS writes its dark set in a second block after it; the root block
   is the page as a light-mode visitor sees it, which is what is compared.
   """
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :themes
   @moduletag :live

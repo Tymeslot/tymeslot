@@ -19,7 +19,7 @@ defmodule TymeslotWeb.Dashboard.BookingPagesSwitcherTest do
   setup :setup_dashboard_user_with_theme
 
   setup %{profile: profile} do
-    %{profile: profile |> Changeset.change(username: "joern") |> Repo.update!()}
+    %{profile: profile |> Changeset.change(username: "joern-3") |> Repo.update!()}
   end
 
   describe "switcher" do
@@ -97,10 +97,48 @@ defmodule TymeslotWeb.Dashboard.BookingPagesSwitcherTest do
     view |> element("[phx-click='show_delete']") |> render_click()
 
     warning = "#page-settings-#{page.id}-delete"
-    assert has_element?(view, warning, "will lead to your main page at /joern")
+    assert has_element?(view, warning, "will lead to your main page at /joern-3")
     assert has_element?(view, warning, "websites that embed it will show your main page")
     assert has_element?(view, "[data-testid='delete-page-unlisted-types'] li", "Deep audit")
     refute has_element?(view, "[data-testid='delete-page-unlisted-types'] li", "Intro")
+  end
+
+  test "an invitation-only type is on no page's list, nor in its delete warning", ctx do
+    page = insert(:booking_page, profile: ctx.profile, name: "Audits", slug: "audits")
+
+    invited =
+      insert(:meeting_type, user: ctx.user, name: "Board review", invitation_only: true)
+
+    hidden =
+      insert(:meeting_type,
+        user: ctx.user,
+        name: "Private review",
+        invitation_only: true,
+        is_private: true
+      )
+
+    open = insert(:meeting_type, user: ctx.user, name: "Intro", is_private: false)
+
+    for type <- [invited, hidden, open],
+        do: :ok = BookingPages.set_meeting_type(page, type.id, true)
+
+    for {path, id} <- [
+          {~p"/dashboard/pages", "page-settings"},
+          {~p"/dashboard/pages?#{[page: page.id]}", "page-settings-#{page.id}"}
+        ] do
+      {:ok, view, _html} = live(ctx.conn, path)
+
+      assert has_element?(view, "##{id}-type-#{open.id}")
+      refute has_element?(view, "##{id}-type-#{invited.id}")
+      refute has_element?(view, "##{id}-type-#{hidden.id}")
+      assert has_element?(view, "##{id} [data-testid='page-invitation-only-note']")
+    end
+
+    {:ok, view, _html} = live(ctx.conn, ~p"/dashboard/pages?#{[page: page.id]}")
+    view |> element("[phx-click='show_delete']") |> render_click()
+
+    assert has_element?(view, "#page-settings-#{page.id}-delete")
+    refute has_element?(view, "[data-testid='delete-page-unlisted-types']")
   end
 
   test "the theme flash names the page", ctx do
@@ -134,6 +172,6 @@ defmodule TymeslotWeb.Dashboard.BookingPagesSwitcherTest do
 
     {:ok, reloaded, _html} = live(ctx.conn, ~p"/dashboard/embed?#{[page: page.id]}")
     assert has_element?(reloaded, "#embed-page-picker option[value='#{page.id}'][selected]")
-    assert render(reloaded) =~ "/joern/audits"
+    assert render(reloaded) =~ "/joern-3/audits"
   end
 end

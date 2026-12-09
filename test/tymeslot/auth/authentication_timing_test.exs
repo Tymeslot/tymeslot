@@ -7,6 +7,7 @@ defmodule Tymeslot.Auth.AuthenticationTimingTest do
 
   @moduletag :auth
   @moduletag :security
+  @moduletag sync: :app_env
 
   alias Tymeslot.Auth.Authentication
   alias Tymeslot.Security.Password

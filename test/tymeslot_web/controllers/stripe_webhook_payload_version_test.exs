@@ -9,8 +9,7 @@ defmodule TymeslotWeb.StripeWebhookPayloadVersionTest do
   newer version dropped or moved still reaches the handler that reads it.
   """
 
-  # async: false: the signing secrets are global config.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :payments
   @moduletag :webhooks
@@ -57,7 +56,7 @@ defmodule TymeslotWeb.StripeWebhookPayloadVersionTest do
 
   describe "platform endpoint" do
     setup do
-      with_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         stripe_webhook_secret: @platform_secret,
         repo: Repo,
         subscription_manager: SubscriptionManagerMock
@@ -189,7 +188,7 @@ defmodule TymeslotWeb.StripeWebhookPayloadVersionTest do
 
   describe "Connect endpoint" do
     setup do
-      with_config(:tymeslot, stripe_connect_webhook_secret: @connect_secret)
+      with_scoped_config(:tymeslot, stripe_connect_webhook_secret: @connect_secret)
 
       :ok
     end

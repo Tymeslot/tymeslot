@@ -35,6 +35,7 @@ defmodule Tymeslot.Integrations.Calendar.BlockingRaceTest do
   alias Tymeslot.Test.RaceConductor
 
   @moduletag :capture_log
+  @moduletag sync: :sandbox
 
   setup do
     {user, integration, meeting_type} =

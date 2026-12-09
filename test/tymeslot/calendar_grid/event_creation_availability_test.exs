@@ -15,7 +15,7 @@ defmodule Tymeslot.CalendarGrid.EventCreationAvailabilityTest do
   load. These tests assert both directions.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :availability
@@ -26,7 +26,6 @@ defmodule Tymeslot.CalendarGrid.EventCreationAvailabilityTest do
 
   alias Tymeslot.Availability.Offer
   alias Tymeslot.CalendarGrid.EventCreation
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.TestMocks
 
@@ -34,7 +33,6 @@ defmodule Tymeslot.CalendarGrid.EventCreationAvailabilityTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

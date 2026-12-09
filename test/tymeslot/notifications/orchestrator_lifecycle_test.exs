@@ -1,12 +1,14 @@
 defmodule Tymeslot.Notifications.OrchestratorLifecycleTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :notifications
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
+  alias Tymeslot.AppEnv
   alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Notifications.Orchestrator
   alias Tymeslot.Repo
@@ -78,27 +80,11 @@ defmodule Tymeslot.Notifications.OrchestratorLifecycleTest do
     def send_reschedule_email_to_attendee(_email, _content) do
       send(List.last(Process.get(:"$callers", [self()])), :attendee_attempted)
 
-      if Application.get_env(:tymeslot, :test_attendee_down),
+      if AppEnv.get_env(:tymeslot, :test_attendee_down),
         do: {:error, :smtp_down},
         else: {:ok, :attendee_email}
     end
   end
-
-  setup do
-    original_worker = Application.get_env(:tymeslot, :email_worker_module)
-    original_service = Application.get_env(:tymeslot, :email_service_module)
-
-    on_exit(fn ->
-      restore_env(:email_worker_module, original_worker)
-      restore_env(:email_service_module, original_service)
-      Application.delete_env(:tymeslot, :test_attendee_down)
-    end)
-
-    :ok
-  end
-
-  defp restore_env(key, nil), do: Application.delete_env(:tymeslot, key)
-  defp restore_env(key, value), do: Application.put_env(:tymeslot, key, value)
 
   defp meeting_for_lifecycle(attrs \\ %{}, builder \\ &insert/2) do
     user = insert(:user)
@@ -124,7 +110,7 @@ defmodule Tymeslot.Notifications.OrchestratorLifecycleTest do
     # The announcement is claimed before this runs and nothing retries it, so
     # a failed confirmation enqueue must not cost the booking its reminders.
     test "still schedules the reminders when the confirmation fails to enqueue" do
-      Application.put_env(:tymeslot, :email_worker_module, ConfirmationFailingWorker)
+      with_scoped_config(:tymeslot, :email_worker_module, ConfirmationFailingWorker)
 
       meeting =
         meeting_for_lifecycle(%{
@@ -143,7 +129,7 @@ defmodule Tymeslot.Notifications.OrchestratorLifecycleTest do
 
   describe "send_cancellation_notifications/1" do
     test "schedules the cancellation job for the meeting" do
-      Application.put_env(:tymeslot, :email_worker_module, SuccessWorker)
+      with_scoped_config(:tymeslot, :email_worker_module, SuccessWorker)
       meeting = meeting_for_lifecycle()
 
       assert {:ok, :cancellation_scheduled} =
@@ -154,7 +140,7 @@ defmodule Tymeslot.Notifications.OrchestratorLifecycleTest do
     end
 
     test "returns an error when recipients are incomplete" do
-      Application.put_env(:tymeslot, :email_worker_module, SuccessWorker)
+      with_scoped_config(:tymeslot, :email_worker_module, SuccessWorker)
       meeting = meeting_for_lifecycle(%{organizer_email: nil}, &build/2)
 
       assert {:error, message} = Orchestrator.send_cancellation_notifications(meeting)
@@ -163,7 +149,7 @@ defmodule Tymeslot.Notifications.OrchestratorLifecycleTest do
     end
 
     test "propagates worker failure" do
-      Application.put_env(:tymeslot, :email_worker_module, FailingWorker)
+      with_scoped_config(:tymeslot, :email_worker_module, FailingWorker)
       meeting = meeting_for_lifecycle()
 
       assert {:error, "queue down"} =
@@ -175,7 +161,7 @@ defmodule Tymeslot.Notifications.OrchestratorLifecycleTest do
     # The notices go out from a retrying email job carrying the time the
     # booking moved from, which the meeting row no longer holds.
     test "schedules the notices, which deliver to both parties with the previous time" do
-      Application.put_env(:tymeslot, :email_service_module, SuccessEmailService)
+      with_scoped_config(:tymeslot, :email_service_module, SuccessEmailService)
 
       original =
         meeting_for_lifecycle(%{
@@ -215,7 +201,7 @@ defmodule Tymeslot.Notifications.OrchestratorLifecycleTest do
     # With the mail provider unavailable nobody may be left untold that the
     # booking moved: the job waits the outage out instead.
     test "a mail outage delays the notices rather than losing them" do
-      Application.put_env(:tymeslot, :email_service_module, CircuitOpenEmailService)
+      with_scoped_config(:tymeslot, :email_service_module, CircuitOpenEmailService)
       meeting = meeting_for_lifecycle()
 
       assert {:ok, :reschedules_scheduled} =
@@ -228,8 +214,8 @@ defmodule Tymeslot.Notifications.OrchestratorLifecycleTest do
     end
 
     test "a partial delivery errors the job and the retry sends only the copy that failed" do
-      Application.put_env(:tymeslot, :email_service_module, PartialFailureEmailService)
-      Application.put_env(:tymeslot, :test_attendee_down, true)
+      with_scoped_config(:tymeslot, :email_service_module, PartialFailureEmailService)
+      with_scoped_config(:tymeslot, :test_attendee_down, true)
       meeting = meeting_for_lifecycle()
 
       assert {:ok, :reschedules_scheduled} =
@@ -248,7 +234,7 @@ defmodule Tymeslot.Notifications.OrchestratorLifecycleTest do
       assert_received :organizer_attempted
       assert_received :attendee_attempted
 
-      Application.put_env(:tymeslot, :test_attendee_down, false)
+      with_scoped_config(:tymeslot, :test_attendee_down, false)
 
       assert :ok =
                EmailHandlers.execute_email_action(
@@ -262,7 +248,7 @@ defmodule Tymeslot.Notifications.OrchestratorLifecycleTest do
     end
 
     test "schedules nothing when recipients are incomplete" do
-      Application.put_env(:tymeslot, :email_service_module, SuccessEmailService)
+      with_scoped_config(:tymeslot, :email_service_module, SuccessEmailService)
       meeting = meeting_for_lifecycle(%{attendee_email: nil}, &build/2)
 
       assert {:error, _reason} = Orchestrator.send_reschedule_notifications(meeting, meeting)

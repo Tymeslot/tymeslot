@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityRangeCacheTest do
   results were always correct. The cost was the defect.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :scheduling
   @moduletag :calendar
@@ -30,7 +30,6 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityRangeCacheTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

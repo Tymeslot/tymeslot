@@ -32,21 +32,27 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarNavigation do
   """
   @spec next_month_disabled?(integer(), integer(), String.t(), integer()) :: boolean()
   def next_month_disabled?(current_year, current_month, user_timezone, advance_booking_days) do
-    today = today_in_timezone(user_timezone)
-    max_booking_date = Date.add(today, advance_booking_days)
+    {year, month} =
+      if current_month == 12, do: {current_year + 1, 1}, else: {current_year, current_month + 1}
 
-    next_month_first_day =
-      if current_month == 12 do
-        Date.new!(current_year + 1, 1, 1)
-      else
-        Date.new!(current_year, current_month + 1, 1)
-      end
+    month_beyond_window?(year, month, user_timezone, advance_booking_days)
+  end
 
-    # Strictly after, not "not before": the max booking date is itself
-    # bookable (`Availability.Calculate` disables a day only once it is `:gt`),
-    # so a next month whose first day *is* that date still has a day to offer.
-    # `next_week_disabled?/3` below already reads it this way.
-    Date.compare(next_month_first_day, max_booking_date) == :gt
+  @doc """
+  Whether the month `year`/`month` lies wholly past the booking window, so no
+  day of it can be booked. The forward month arrow (`next_month_disabled?/4`)
+  and the first-free-day search (`NextAvailable`) both stop here, so the
+  search never gives up on a month the arrow still reaches.
+
+  Strictly after, not "not before": the last bookable date is itself bookable
+  (`Availability.Calculate` disables a day only once it is `:gt`), so a month
+  whose first day *is* that date still has a day to offer.
+  `next_week_disabled?/3` below reads it the same way.
+  """
+  @spec month_beyond_window?(integer(), integer(), String.t(), integer()) :: boolean()
+  def month_beyond_window?(year, month, user_timezone, advance_booking_days) do
+    max_booking_date = Date.add(today_in_timezone(user_timezone), advance_booking_days)
+    Date.compare(Date.new!(year, month, 1), max_booking_date) == :gt
   end
 
   @doc """

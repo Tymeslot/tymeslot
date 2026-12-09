@@ -14,6 +14,7 @@ defmodule TymeslotWeb.E2E.UploadsTest do
   @moduletag :e2e
   @moduletag :profiles
   @moduletag :emails
+  @moduletag sync: :browser
 
   import ExUnit.CaptureLog
   import Tymeslot.TestHelpers.Eventually

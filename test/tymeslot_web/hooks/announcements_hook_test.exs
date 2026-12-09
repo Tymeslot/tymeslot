@@ -1,8 +1,9 @@
 defmodule TymeslotWeb.Hooks.AnnouncementsHookTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :utils
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Phoenix.LiveView.Socket
@@ -11,13 +12,7 @@ defmodule TymeslotWeb.Hooks.AnnouncementsHookTest do
   alias TymeslotWeb.Hooks.AnnouncementsHook
 
   setup do
-    previous = Application.get_env(:tymeslot, :announcement_catalogs, [])
-
-    Application.put_env(:tymeslot, :announcement_catalogs, [AnnouncementsTestCatalog])
-
-    on_exit(fn -> Application.put_env(:tymeslot, :announcement_catalogs, previous) end)
-
-    :ok
+    with_scoped_config(:tymeslot, :announcement_catalogs, [AnnouncementsTestCatalog])
   end
 
   describe "on_mount(:load_unseen_announcements, ...)" do

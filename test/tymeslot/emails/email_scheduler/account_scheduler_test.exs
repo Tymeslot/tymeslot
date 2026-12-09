@@ -1,5 +1,5 @@
 defmodule Tymeslot.Emails.EmailScheduler.AccountSchedulerTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :emails
   @moduletag :unit

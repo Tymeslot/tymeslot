@@ -4,7 +4,7 @@ defmodule Tymeslot.Bookings.CreateMultipleLengthsTest do
   only a length it offers.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :bookings
 
   import Mox

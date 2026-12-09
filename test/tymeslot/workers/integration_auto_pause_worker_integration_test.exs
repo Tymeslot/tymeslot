@@ -12,7 +12,7 @@ defmodule Tymeslot.Workers.IntegrationAutoPauseWorkerIntegrationTest do
   from the unit tests — this test catches that class of regression.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :workers
@@ -20,17 +20,14 @@ defmodule Tymeslot.Workers.IntegrationAutoPauseWorkerIntegrationTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.TestFixtures
   import Tymeslot.WorkerTestHelpers, only: [insert_unhealthy_health_row: 4]
 
   alias Tymeslot.Workers.IntegrationAutoPauseWorker
 
   setup do
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :email_service_module, Tymeslot.EmailServiceMock)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     user = create_user_fixture()
     %{user: user}

@@ -1,8 +1,7 @@
 defmodule Tymeslot.Emails.Templates.IntegrationPaused do
   @moduledoc """
-  Email telling a user that an integration has been automatically paused
-  after the configured number of days of sustained unhealthy status
-  (`:auto_pause_cutoff_days`, default 14 days), in the user's own language.
+  Email telling a user that an integration has been automatically paused, and
+  how many days it had been failing by then, in the user's own language.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -20,9 +19,9 @@ defmodule Tymeslot.Emails.Templates.IntegrationPaused do
           IntegrationLabels.kind(),
           pos_integer()
         ) :: Email.t()
-  def render(user, integration, kind, cutoff_days) do
+  def render(user, integration, kind, days_unhealthy) do
     RecipientLocale.with_user_locale(user, fn ->
-      IntegrationNotice.email(user, copy(integration, kind, cutoff_days))
+      IntegrationNotice.email(user, copy(integration, kind, days_unhealthy))
     end)
   end
 
@@ -57,8 +56,8 @@ defmodule Tymeslot.Emails.Templates.IntegrationPaused do
       happening:
         {dngettext(
            "emails_integrations",
-           "Your %{integration} integration has been failing connection checks for %{count}+ day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved.",
-           "Your %{integration} integration has been failing connection checks for %{count}+ days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved.",
+           "Your %{integration} integration has been failing connection checks for at least %{count} day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved.",
+           "Your %{integration} integration has been failing connection checks for at least %{count} days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved.",
            days,
            integration: name
          ), name},

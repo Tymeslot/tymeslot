@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGuestLimitTest do
   take seats.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live

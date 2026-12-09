@@ -23,7 +23,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
   `Tymeslot.MeetingTypes.GroupRulesSchemaTest`).
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration
@@ -31,13 +31,13 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
 
   import Ecto.Query, only: [from: 2]
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers, only: [setup_dashboard_user: 1]
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
   import Tymeslot.Test.ClockHelpers
 
   alias Tymeslot.DataCase
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.EmailVerification
@@ -46,7 +46,6 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
   alias Tymeslot.Meetings.Workers.EmailVerificationExpiryWorker
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.WebhookWorker
   alias TymeslotWeb.BookingDriver
@@ -66,24 +65,11 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_subscription_mocks()
-
-    recaptcha = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(recaptcha, :booking_enabled, false))
 
     # The real email service, so the emails the jobs send are the ones a
     # person would receive; Swoosh's test adapter hands them to this process.
-    email_service = Application.get_env(:tymeslot, :email_service_module)
-    Application.put_env(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :recaptcha, recaptcha)
-      Application.put_env(:tymeslot, :email_service_module, email_service)
-      Application.delete_env(:swoosh, :shared_test_process)
-    end)
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
 
     test_pid = self()
 

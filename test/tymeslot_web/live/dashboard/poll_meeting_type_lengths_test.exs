@@ -3,7 +3,7 @@ defmodule TymeslotWeb.Dashboard.PollMeetingTypeLengthsTest do
   The poll create form's duration for a meeting type that offers several
   lengths: the host picks one of them, and the poll and its times take it.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

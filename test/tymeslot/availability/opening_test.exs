@@ -6,7 +6,7 @@ defmodule Tymeslot.Availability.OpeningTest do
   Each case is checked where a guest sees it, on the booking page.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :integration

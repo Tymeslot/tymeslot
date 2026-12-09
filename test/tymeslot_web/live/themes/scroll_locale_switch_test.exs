@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Live.Themes.ScrollLocaleSwitchTest do
   on the route the visit started on, so a type chosen on the overview stays
   revisitable and a direct or private link's stays locked.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :themes
@@ -22,7 +22,6 @@ defmodule TymeslotWeb.Live.Themes.ScrollLocaleSwitchTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestHelpers.Eventually
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
@@ -39,8 +38,6 @@ defmodule TymeslotWeb.Live.Themes.ScrollLocaleSwitchTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock
@@ -123,8 +120,8 @@ defmodule TymeslotWeb.Live.Themes.ScrollLocaleSwitchTest do
       )
 
       assert Repo.get_by(MeetingSchema, attendee_email: "grace@example.com")
-      AvailabilityCache.clear_all()
 
+      AvailabilityCache.invalidate_for_user(profile.user_id)
       {_path, view} = switch_language(view, conn, "de")
       await_moment(view, :when, "current")
 

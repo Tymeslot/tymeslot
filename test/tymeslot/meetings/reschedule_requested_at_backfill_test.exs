@@ -16,6 +16,7 @@ defmodule Tymeslot.Meetings.RescheduleRequestedAtBackfillTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :meetings
+  @moduletag sync: :migrations
 
   import Ecto.Query
 

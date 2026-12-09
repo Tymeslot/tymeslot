@@ -1,7 +1,7 @@
 defmodule Tymeslot.Availability.Offer.Range do
   @moduledoc false
   # The range half of `Tymeslot.Availability.Offer`: the starts and offered
-  # times for every day of a range (`Offer.starts_in_range/5`,
+  # times for every day of a range (`Offer.starts_in_range/4`,
   # `Offer.slots_for_range/4`, `Offer.slots_and_busy_for_range/4`), with
   # everything that does not depend on the day read once for the whole range.
 
@@ -19,16 +19,15 @@ defmodule Tymeslot.Availability.Offer.Range do
   @spec max_range_days() :: pos_integer()
   def max_range_days, do: @max_range_days
 
-  # See `Tymeslot.Availability.Offer.starts_in_range/5`.
+  # See `Tymeslot.Availability.Offer.starts_in_range/4`.
   @spec starts_in_range(
           Offer.request(),
           Date.t(),
           Date.t(),
-          String.t() | integer() | nil,
-          keyword()
+          String.t() | integer() | nil
         ) ::
           {:ok, %{Date.t() => [DateTime.t()]}} | {:error, any()}
-  def starts_in_range(request, %Date{} = start_date, %Date{} = end_date, duration, opts) do
+  def starts_in_range(request, %Date{} = start_date, %Date{} = end_date, duration) do
     with :ok <- check_range(start_date, end_date) do
       if FixedDates.sessions?(request[:meeting_type]) do
         # A fixed-date type offers only the sessions its host planned, which
@@ -36,7 +35,7 @@ defmodule Tymeslot.Availability.Offer.Range do
         {:ok, Map.new(Date.range(start_date, end_date), &{&1, []})}
       else
         with {:ok, %{starts: starts}} <-
-               range_starts(request, start_date, end_date, duration, opts[:events] || :fresh),
+               range_starts(request, start_date, end_date, duration),
              do: {:ok, starts}
       end
     end
@@ -55,7 +54,7 @@ defmodule Tymeslot.Availability.Offer.Range do
 
   # `Offer.slots_and_busy_for_range/4` for a page that is not a demo:
   # `Offer.slots_for_date/3` for every day of a range, labelled from
-  # `range_starts/5`, with the busy periods and open hours they were computed
+  # `range_starts/4`, with the busy periods and open hours they were computed
   # from. Everything that does not depend on the day is read once: the
   # calendar (whose fetch covers the whole booking window whatever date it is
   # given), the proven reschedule meeting, the booking-limit counts over the
@@ -72,7 +71,7 @@ defmodule Tymeslot.Availability.Offer.Range do
         ) :: {:ok, BusyIntervals.range_view()} | {:error, any()}
   def slots_and_busy_in_range(request, start_date, end_date, duration) do
     with {:ok, %{starts: starts, context: context}} <-
-           range_starts(request, start_date, end_date, duration, :fresh) do
+           range_starts(request, start_date, end_date, duration) do
       {:ok, range_view(request, starts, context, {start_date, end_date})}
     end
   end
@@ -122,20 +121,17 @@ defmodule Tymeslot.Availability.Offer.Range do
 
   # The engine's starts for every day of the range, keyed by date, with the
   # busy set and config they were computed against (a group type's seat
-  # overlay needs both). `:fresh` asks the calendar; `:cached` is the
-  # booking-window read the day and month views use (see
-  # `Offer.HostCalendar.for_range/3`).
+  # overlay needs both).
   defp range_starts(
          %{profile: %{user_id: user_id} = profile} = request,
          start_date,
          end_date,
-         duration,
-         events_source
+         duration
        ) do
     request = Moving.with_reach(request)
     moving = Moving.meeting(request)
 
-    with {:ok, events} <- HostCalendar.for_range(request, {start_date, end_date}, events_source) do
+    with {:ok, events} <- HostCalendar.for_window(request, {start_date, end_date}) do
       duration_minutes = Request.bounded_duration(duration)
       meeting_type = request[:meeting_type]
 

@@ -23,6 +23,7 @@ defmodule Tymeslot.Integrations.Calendar.StripUtcLabelFromOccurrenceUidsMigratio
   @moduletag :database
   @moduletag :calendar
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Integrations.Calendar.ColourOverride
   alias Tymeslot.Repo

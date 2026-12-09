@@ -6,6 +6,7 @@ defmodule Tymeslot.Auth.Helpers.AccountLoggingTest do
   use ExUnit.Case, async: false
 
   @moduletag :auth
+  @moduletag sync: :logger
 
   alias Tymeslot.Auth.Helpers.AccountLogging
   alias Tymeslot.Test.LogCapture

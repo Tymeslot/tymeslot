@@ -6,12 +6,10 @@ defmodule TymeslotWeb.AdminSurfaceLocaleMountTest do
   live page speaks the admin default instead.
   """
 
-  # Not async: puts a booking-only locale and the surface defaults into the
-  # app env.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
-  import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.LocaleTestHelpers
 
   @moduletag :i18n
@@ -20,8 +18,8 @@ defmodule TymeslotWeb.AdminSurfaceLocaleMountTest do
   setup :with_booking_only_dutch
 
   setup do
-    with_config(:tymeslot, :admin_default_locale, "de")
-    with_config(:tymeslot, :booking_default_locale, "fr")
+    with_scoped_config(:tymeslot, :admin_default_locale, "de")
+    with_scoped_config(:tymeslot, :booking_default_locale, "fr")
   end
 
   # `msgid` in the admin default, German. Anchored against the msgid itself, so

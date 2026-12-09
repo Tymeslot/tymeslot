@@ -21,7 +21,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsTest do
   setup %{profile: profile} do
     profile =
       profile
-      |> Changeset.change(username: "joern", timezone: "Europe/Berlin")
+      |> Changeset.change(username: "joern-9", timezone: "Europe/Berlin")
       |> Repo.update!()
 
     %{profile: profile}

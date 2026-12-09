@@ -11,7 +11,7 @@ defmodule TymeslotWeb.OutlookCalendarWebhookLifecycleChainTest do
   `OutlookCalendarAPIMock.refresh_token/1`; everything between runs for real.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integration
@@ -30,7 +30,7 @@ defmodule TymeslotWeb.OutlookCalendarWebhookLifecycleChainTest do
   setup :verify_on_exit!
 
   setup do
-    with_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
+    with_scoped_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
     :ok
   end
 

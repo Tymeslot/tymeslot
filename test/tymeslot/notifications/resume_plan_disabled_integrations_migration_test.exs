@@ -9,6 +9,7 @@ defmodule Tymeslot.Notifications.ResumePlanDisabledIntegrationsMigrationTest do
 
   @moduletag :notifications
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Slack.SlackIntegrationSchema
   alias Tymeslot.Telegram.TelegramIntegrationSchema

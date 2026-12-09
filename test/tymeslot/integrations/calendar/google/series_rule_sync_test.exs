@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SeriesRuleSyncTest do
 
   @moduletag :calendar
   @moduletag :integrations
+  @moduletag sync: [:mox_global, :app_env]
 
   import Mox
 

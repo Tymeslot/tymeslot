@@ -32,7 +32,9 @@ defmodule Tymeslot.GettextCompletenessCase do
       this in the `:booking_only_domains` only, the domains a guest can see; its other
       catalogues must exist but may stay empty, and those strings fall back to English.
       Every other gate applies to it in full, and its findings read
-      `nl (booking-only)/domain: ...`.
+      `nl (booking-only)/domain: ...`. A partial locale (an admin locale the caller
+      offers on only some of the app's surfaces) is held to it in the domains the
+      caller names for it, the same way, and its findings read `xx (partial)/...`.
     * **No fuzzy entries**: gettext *serves* a fuzzy translation rather than falling
       back to the msgid, so a stale fuzzy msgstr ships as though it were correct.
     * **Placeholders**: a translation carries exactly its msgid's placeholders (a plural
@@ -63,6 +65,10 @@ defmodule Tymeslot.GettextCompletenessCase do
   in a repository whose catalogues no guest reads. Core passes
   `TymeslotWeb.Gettext.Audience.guest_domains()`.
 
+  `:partial_locales` (a map from admin locale to the domains it must translate,
+  evaluated in the calling module like `:booking_only_domains`) relaxes completeness
+  for those locales alone.
+
   `:moduletag` is deliberately not an option here: it must appear literally in the
   calling module's own body (as above) so `CredoChecks.TestModuleTagRequired` can see it;
   the check inspects a test file's direct AST and cannot look inside a `use` macro.
@@ -81,6 +87,7 @@ defmodule Tymeslot.GettextCompletenessCase do
     async = Keyword.fetch!(opts, :async)
     max_msgids = Keyword.get(opts, :max_msgids, @default_max_msgids)
     booking_only_domains = Keyword.get(opts, :booking_only_domains)
+    partial_locales = Keyword.get(opts, :partial_locales, Macro.escape(%{}))
 
     {empty_domains, _bindings} =
       Code.eval_quoted(Keyword.get(opts, :empty_domains, []), [], __CALLER__)
@@ -151,13 +158,17 @@ defmodule Tymeslot.GettextCompletenessCase do
 
       @gettext_path unquote(gettext_path)
       @booking_only_domains unquote(booking_only_domains)
+      @partial_locales unquote(partial_locales)
       @domains unquote(domains)
       @max_msgids unquote(max_msgids)
 
       setup_all do
         %{
           catalogues:
-            Catalogue.load(@gettext_path, @domains, booking_only_domains: @booking_only_domains)
+            Catalogue.load(@gettext_path, @domains,
+              booking_only_domains: @booking_only_domains,
+              partial_locales: @partial_locales
+            )
         }
       end
 
@@ -166,8 +177,10 @@ defmodule Tymeslot.GettextCompletenessCase do
           assert Catalogue.missing_catalogues(catalogues) == []
         end
 
-        test "every booking-only domain has a template", %{catalogues: catalogues} do
-          assert Catalogue.unknown_guest_domains(catalogues) == []
+        test "every booking-only and partial-locale domain has a template", %{
+          catalogues: catalogues
+        } do
+          assert Catalogue.unknown_required_domains(catalogues) == []
         end
 
         test "every .po has valid headers", %{catalogues: catalogues} do
@@ -225,7 +238,8 @@ defmodule Tymeslot.GettextCompletenessCase do
           Every locale in `config :tymeslot, :locales` must be fully translated: it is
           offered in the language switcher, so an empty msgstr ships English to a user who
           asked for another language. A `booking_only:` locale must be fully translated in
-          the guest domains only, so no other domain is listed for it.
+          the guest domains only, and a partial locale in the domains named for it, so no
+          other domain is listed for either.
 
           #{Catalogue.format_list(gaps)}
           """

@@ -1,5 +1,5 @@
 defmodule Tymeslot.Integrations.Calendar.CalDAV.HttpTest do
-  use Tymeslot.HttpTransportCase, async: false
+  use Tymeslot.HttpTransportCase, async: true
   @moduletag :integrations
 
   import ExUnit.CaptureLog
@@ -615,7 +615,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.HttpTest do
         |> Conn.send_resp(401, "")
       end)
 
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       assert {:error, :unauthorized} =
                Http.propfind(

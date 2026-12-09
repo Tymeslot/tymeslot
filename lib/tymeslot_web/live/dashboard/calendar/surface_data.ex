@@ -447,9 +447,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
   def reload_overrides(socket),
     do:
       socket
-      |> assign(:colour_overrides, Calendar.overrides_for(socket.assigns.current_user.id))
+      |> assign_overrides()
       |> filter_events()
       |> push_events(true)
+
+  @doc "Reads the organiser's colour overrides again, for a reload that follows."
+  @spec assign_overrides(socket()) :: socket()
+  def assign_overrides(socket),
+    do: assign(socket, :colour_overrides, Calendar.overrides_for(socket.assigns.current_user.id))
 
   @doc """
   After a calendar's colour was chosen: reads the calendars' colours again

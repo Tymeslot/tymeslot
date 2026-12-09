@@ -32,6 +32,7 @@ defmodule Tymeslot.Workers.ObanQueueMonitorWorker do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Jobs
 
@@ -46,7 +47,7 @@ defmodule Tymeslot.Workers.ObanQueueMonitorWorker do
   # Get a threshold value from config or use default
   # Uses explicit nil check so that 0 is respected as a valid threshold
   defp get_threshold(key) do
-    config = Application.get_env(:tymeslot, :oban_monitoring, @default_thresholds)
+    config = AppEnv.get_env(:tymeslot, :oban_monitoring, @default_thresholds)
 
     case Map.get(config, key) do
       nil -> Map.fetch!(@default_thresholds, key)

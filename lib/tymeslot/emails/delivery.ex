@@ -15,6 +15,7 @@ defmodule Tymeslot.Emails.Delivery do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Emails.DeliveryOutsideJobError
   alias Tymeslot.Emails.Shared.Sanitise
   alias Tymeslot.EmailSending
@@ -177,7 +178,7 @@ defmodule Tymeslot.Emails.Delivery do
   end
 
   defp refuse_outside_job do
-    case Application.get_env(:tymeslot, :email_delivery_outside_job, :raise) do
+    case AppEnv.get_env(:tymeslot, :email_delivery_outside_job, :raise) do
       :report ->
         ErrorTracking.report_error(%DeliveryOutsideJobError{}, nil)
 
@@ -262,7 +263,7 @@ defmodule Tymeslot.Emails.Delivery do
   @doc "The transport deadline for one email, excluding best-effort status persistence."
   @spec send_deadline_ms() :: pos_integer()
   def send_deadline_ms do
-    Application.get_env(:tymeslot, :email_send_deadline_ms, @default_send_deadline_ms)
+    AppEnv.get_env(:tymeslot, :email_send_deadline_ms, @default_send_deadline_ms)
   end
 
   @doc "The worker budget for one transport attempt and its bounded SMTP status write."

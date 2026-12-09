@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Live.Themes.ExpressJourneyTest do
   `NextSlots` asks for its week from `phx-mounted`, which LiveViewTest does
   not run, so `load_week/2` sends it by hand.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :themes
@@ -18,7 +18,6 @@ defmodule TymeslotWeb.Live.Themes.ExpressJourneyTest do
   import Tymeslot.JourneyFixtureHelpers
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
@@ -40,7 +39,6 @@ defmodule TymeslotWeb.Live.Themes.ExpressJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     CalendarMock

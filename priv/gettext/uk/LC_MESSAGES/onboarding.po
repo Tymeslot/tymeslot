@@ -85,11 +85,6 @@ msgstr "Читати документацію"
 
 #: lib/tymeslot/onboarding/dashboard_tour.ex
 #, elixir-autogen, elixir-format
-msgid "Go create your first event type - and let people book you."
-msgstr "Створіть свій перший тип події - і дайте людям змогу бронювати у вас зустрічі."
-
-#: lib/tymeslot/onboarding/dashboard_tour.ex
-#, elixir-autogen, elixir-format
 msgid "Everything lives here"
 msgstr "Тут є все"
 
@@ -211,3 +206,8 @@ msgstr "Груповий тип зустрічі тепер може прийм�
 #, elixir-autogen, elixir-format
 msgid "Charge for your group sessions"
 msgstr "Приймайте оплату за групові зустрічі"
+
+#: lib/tymeslot/onboarding/dashboard_tour.ex
+#, elixir-autogen, elixir-format
+msgid "Go create your first meeting type - and let people book you."
+msgstr "Створіть свій перший тип зустрічі - і дайте людям змогу бронювати у вас зустрічі."

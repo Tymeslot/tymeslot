@@ -16,6 +16,7 @@ defmodule Tymeslot.Migrations.AddLinkStateToTelegramIntegrationsTest do
   @moduletag :database
   @moduletag :telegram
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

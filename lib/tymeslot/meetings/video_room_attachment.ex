@@ -11,13 +11,15 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   location the meeting has since left is released instead of attached.
   """
 
+  import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
+
   require Logger
 
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CalendarEventScheduler
-  alias Tymeslot.Meetings.{MeetingQueries, MeetingSchema, MeetingState}
+  alias Tymeslot.Meetings.{MeetingLocation, MeetingQueries, MeetingSchema, MeetingState}
   alias Tymeslot.Repo
   alias Tymeslot.Workers.VideoSyncWorker
 
@@ -144,11 +146,8 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   # event, which the calendar shows with its join link: a Teams meeting, or
   # the Meet conference Google made for it. Rewriting the event to add the
   # link would only mail a Teams guest an update.
-  defp rides_booking_event?(%MeetingSchema{video_room_id: event_id, provider_event_id: event_id})
-       when is_binary(event_id),
-       do: true
-
-  defp rides_booking_event?(_meeting), do: false
+  defp rides_booking_event?(%MeetingSchema{video_room_id: room_id, provider_event_id: event_id}),
+    do: is_event_room(room_id, event_id)
 
   defp schedule_calendar_update(meeting) do
     case CalendarEventScheduler.schedule_calendar_update(meeting.id) do
@@ -272,10 +271,15 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
     end
   end
 
+  # The room's link becomes the meeting's location, unless it is also held
+  # somewhere named: the address is recorded nowhere else. Decided on the
+  # locked row, as the location may have changed since the room was asked for.
   @spec update_meeting_with_video_room(MeetingSchema.t(), map()) ::
           {:ok, MeetingSchema.t()} | {:error, :database_update_failed}
   defp update_meeting_with_video_room(meeting, video_room_attrs) do
-    case MeetingQueries.update_meeting(meeting, video_room_attrs) do
+    location = MeetingLocation.place(meeting) || video_room_attrs.meeting_url
+
+    case MeetingQueries.update_meeting(meeting, Map.put(video_room_attrs, :location, location)) do
       {:ok, updated_meeting} ->
         Logger.info("Video room added successfully",
           meeting_id: meeting.id,

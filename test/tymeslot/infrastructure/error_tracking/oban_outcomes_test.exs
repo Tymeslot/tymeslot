@@ -6,6 +6,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ObanOutcomesTest do
 
   @moduletag :infrastructure
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Ecto.Query
   import Tymeslot.AdminAlertsCaptureHelpers

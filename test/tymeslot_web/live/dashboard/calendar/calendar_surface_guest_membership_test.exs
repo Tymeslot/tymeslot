@@ -20,6 +20,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGuestMembershipTest do
   @moduletag :notifications
   @moduletag :live
   @moduletag :integration
+  @moduletag sync: :migrations
 
   import Tymeslot.TestHelpers.Eventually
   import TymeslotWeb.CalendarSurfaceHelpers

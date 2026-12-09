@@ -12,6 +12,7 @@ defmodule TymeslotWeb.GettextCompletenessTest do
   alias TymeslotWeb.Gettext.Audience
 
   use Tymeslot.GettextCompletenessCase,
+    async: true,
     gettext_path: Path.expand("../../priv/gettext", __DIR__),
     booking_only_domains: Audience.guest_domains(),
     async: true

@@ -144,6 +144,7 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.You do
       payment_required={@meeting_type.payment_required}
       stage={:before}
     />
+    <BookingForm.bot_check />
     <button type="submit" form="booking-form" data-intent="submit" data-testid="submit-booking">
       {BookingLabels.submit_label(
         assigns[:is_rescheduling] || false,

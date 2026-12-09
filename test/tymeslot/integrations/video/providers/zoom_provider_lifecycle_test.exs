@@ -1,5 +1,5 @@
 defmodule Tymeslot.Integrations.Video.Providers.ZoomProviderLifecycleTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
   import Mox

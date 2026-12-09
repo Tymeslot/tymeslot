@@ -1,5 +1,7 @@
 import Config
 
+alias Mix.Tymeslot.VerifiedWatcher
+
 # Configure environment
 config :tymeslot, environment: :dev
 
@@ -60,20 +62,31 @@ config :tymeslot, TymeslotWeb.Endpoint,
   # one per theme directory, so a theme key must not be `tymeslot` (Core's own
   # Tailwind profile), `saas` or `marketing`.
   #
+  # Every watcher starts through `VerifiedWatcher`, never the packages' own
+  # `install_and_run/2`, which would download a missing executable and run it
+  # without the checksum check `mix assets.setup` applies.
+  #
   # `--sourcemap=inline` belongs only here. `embed.js` and the iframe embed are
   # served to third-party sites in production, so their deploy builds stay bare.
   watchers:
     [
-      esbuild: {Esbuild, :install_and_run, [:tymeslot, ~w(--sourcemap=inline --watch)]},
-      esbuild_bundles: {Esbuild, :install_and_run, [:bundles, ~w(--sourcemap=inline --watch)]},
-      esbuild_embed: {Esbuild, :install_and_run, [:embed, ~w(--sourcemap=inline --watch)]},
+      esbuild:
+        {VerifiedWatcher, :install_and_run, [Esbuild, :tymeslot, ~w(--sourcemap=inline --watch)]},
+      esbuild_bundles:
+        {VerifiedWatcher, :install_and_run, [Esbuild, :bundles, ~w(--sourcemap=inline --watch)]},
+      esbuild_embed:
+        {VerifiedWatcher, :install_and_run, [Esbuild, :embed, ~w(--sourcemap=inline --watch)]},
       esbuild_iframe_embed:
-        {Esbuild, :install_and_run, [:iframe_embed, ~w(--sourcemap=inline --watch)]},
-      tailwind: {Tailwind, :install_and_run, [:tymeslot, ~w(--watch)]}
+        {VerifiedWatcher, :install_and_run,
+         [Esbuild, :iframe_embed, ~w(--sourcemap=inline --watch)]},
+      esbuild_altcha: {VerifiedWatcher, :install_and_run, [Esbuild, :altcha, ~w(--watch)]},
+      tailwind: {VerifiedWatcher, :install_and_run, [Tailwind, :tymeslot, ~w(--watch)]}
     ] ++
       for(
         key <- theme_stylesheets,
-        do: {:"tailwind_#{key}", {Tailwind, :install_and_run, [String.to_atom(key), ~w(--watch)]}}
+        do:
+          {:"tailwind_#{key}",
+           {VerifiedWatcher, :install_and_run, [Tailwind, String.to_atom(key), ~w(--watch)]}}
       ),
   # A project that depends on Core and adds its own patterns has to restate
   # this list, because a list value replaces rather than merges across config
@@ -98,6 +111,10 @@ config :tymeslot, Tymeslot.Security.Encryption,
 
 # Enable dev routes for dashboard and mailbox
 config :tymeslot, dev_routes: true
+
+# Where reCAPTCHA tokens are verified: Google's siteverify unless set. A
+# browser test run points it at a local stub, so reCAPTCHA works without Google.
+config :tymeslot, :recaptcha, verify_url: System.get_env("RECAPTCHA_VERIFY_URL")
 
 # Show metadata fields in development logs for observability
 config :logger, :console,

@@ -29,6 +29,7 @@ defmodule Tymeslot.Security.Encryption.Keyring do
   errors never include key material.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Security.Encryption.ConfigError
 
   @legacy_version 0
@@ -57,7 +58,7 @@ defmodule Tymeslot.Security.Encryption.Keyring do
   """
   @spec build!() :: t()
   def build! do
-    config = Application.get_env(:tymeslot, Tymeslot.Security.Encryption, [])
+    config = AppEnv.get_env(:tymeslot, Tymeslot.Security.Encryption, [])
     entries = list_entries(config[:data_encryption_keys])
     single = single_key(config[:data_encryption_key])
     keys = merge_single_key(Map.new(entries), single)
@@ -172,7 +173,7 @@ defmodule Tymeslot.Security.Encryption.Keyring do
   end
 
   defp legacy_key do
-    secret_base = Application.get_env(:tymeslot, TymeslotWeb.Endpoint)[:secret_key_base]
+    secret_base = AppEnv.get_env(:tymeslot, TymeslotWeb.Endpoint)[:secret_key_base]
 
     if is_nil(secret_base) or byte_size(secret_base) < @min_secret_key_base_bytes do
       raise ConfigError,

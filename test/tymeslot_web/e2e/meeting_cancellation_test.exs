@@ -7,6 +7,7 @@ defmodule TymeslotWeb.E2E.MeetingCancellationTest do
 
   @moduletag :e2e
   @moduletag :meetings
+  @moduletag sync: :browser
 
   test "guest cancels a meeting via the cancellation link", %{conn: conn} do
     user = create_onboarded_user()

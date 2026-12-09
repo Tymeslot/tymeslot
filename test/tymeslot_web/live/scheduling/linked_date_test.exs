@@ -10,7 +10,7 @@ defmodule TymeslotWeb.Live.Scheduling.LinkedDateTest do
   first free day, as if the link had named none.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :themes
@@ -23,7 +23,6 @@ defmodule TymeslotWeb.Live.Scheduling.LinkedDateTest do
   alias Tymeslot.Availability.Calculate
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Profiles
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -34,8 +33,6 @@ defmodule TymeslotWeb.Live.Scheduling.LinkedDateTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)

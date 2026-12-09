@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
   show only, made to block when chosen, never demoted again.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration

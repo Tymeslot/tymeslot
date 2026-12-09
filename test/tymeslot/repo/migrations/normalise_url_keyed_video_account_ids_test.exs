@@ -11,6 +11,7 @@ defmodule Tymeslot.Repo.Migrations.NormaliseUrlKeyedVideoAccountIdsTest do
   @moduletag :integrations
   @moduletag :video
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   import Tymeslot.Factory
 

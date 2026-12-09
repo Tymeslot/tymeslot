@@ -27,16 +27,14 @@ defmodule Tymeslot.Availability.Offer.HostCalendar do
   the folded maps, so a calendar sync cannot leave the two disagreeing about
   how fresh they are.
 
-  A range (`for_range/3`) is read fresh, as the booking page's week view
-  needs, unless the caller asks for the cached entry: with `:cached`, as the
-  calendar's bookable layer does so that it agrees with the day and month
-  views, or with `cached_calendar: true` on the request, as the setup preview
-  of the host's week does, so that reloading it costs no provider round trip.
+  Every view of the offer reads that one entry: the day, the month, the week
+  view, the calendar's bookable layer and the setup preview. They therefore
+  agree with each other, and a visitor paging through them costs the host's
+  provider no further round trip.
 
   A request reaching past the booking window (`window_until:`, a series'
   later sessions) is read fresh over the range itself, padded as the busy
-  set is, since the window fetch stops short of it (`for_window/2` is the
-  same for the reads the cache otherwise serves).
+  set is, since the window fetch stops short of it.
 
   Either way the events come back with the bookability rule applied
   (`Tymeslot.Availability.Bookability`): the host's "Treat as Busy" or
@@ -56,51 +54,10 @@ defmodule Tymeslot.Availability.Offer.HostCalendar do
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.HealthCheck.Alerting
 
-  @doc "The host's events across the booking window, through the cache."
-  @spec booking_window(map(), Date.t()) :: {:ok, list()} | {:error, any()}
-  def booking_window(%{profile: %{user_id: user_id}} = request, date) do
-    AvailabilityCache.get_or_compute_events(
-      AvailabilityCache.booking_window_events_key(user_id),
-      fn ->
-        with {:ok, events} <- fresh(request, date) do
-          {:ok, Bookability.apply_to_window(events, user_id)}
-        end
-      end
-    )
-  end
-
   @doc """
-  The host's events for a read of `first_date..last_date`: fresh (`source`
-  `:fresh`, the default), or the cached booking-window entry when `source` is
-  `:cached` or the request sets `cached_calendar: true`.
-  """
-  @spec for_range(map(), {Date.t(), Date.t()}, :fresh | :cached) ::
-          {:ok, list()} | {:error, any()}
-  def for_range(request, dates, source \\ :fresh)
-
-  def for_range(%{window_until: %Date{}} = request, dates, _source),
-    do: beyond_window(request, dates)
-
-  def for_range(%{cached_calendar: true} = request, {first_date, _last_date}, _source),
-    do: booking_window(request, first_date)
-
-  def for_range(request, {first_date, _last_date}, :cached),
-    do: booking_window(request, first_date)
-
-  def for_range(
-        %{profile: %{user_id: user_id}} = request,
-        {first_date, _last_date} = dates,
-        :fresh
-      ) do
-    with {:ok, events} <- fresh(request, first_date) do
-      {:ok, Bookability.apply_to_dates(events, user_id, dates)}
-    end
-  end
-
-  @doc """
-  The host's events for a read of `first_date..last_date` that the
-  booking-window cache serves: the cached window entry, or, for a request
-  reaching past the window, the range itself read fresh.
+  The host's events for a read of `first_date..last_date`: the cached
+  booking-window entry, or, for a request reaching past the window, the range
+  itself read fresh.
   """
   @spec for_window(map(), {Date.t(), Date.t()}) :: {:ok, list()} | {:error, any()}
   def for_window(%{window_until: %Date{}} = request, dates), do: beyond_window(request, dates)
@@ -112,6 +69,17 @@ defmodule Tymeslot.Availability.Offer.HostCalendar do
   """
   @spec context(map()) :: map()
   def context(%{profile: profile}), do: %{organizer_profile: profile}
+
+  defp booking_window(%{profile: %{user_id: user_id}} = request, date) do
+    AvailabilityCache.get_or_compute_events(
+      AvailabilityCache.booking_window_events_key(user_id),
+      fn ->
+        with {:ok, events} <- fresh(request, date) do
+          {:ok, Bookability.apply_to_window(events, user_id)}
+        end
+      end
+    )
+  end
 
   defp beyond_window(%{profile: %{user_id: user_id}} = request, {first_date, last_date} = dates) do
     padding = Reach.utc_padding_days()

@@ -6,8 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.SingleEventFetchTest do
   not be asked", which they must not: only a 404 or 410 is `:not_found`.
   """
 
-  # Not async: the calendar circuit breakers are VM-wide.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integrations

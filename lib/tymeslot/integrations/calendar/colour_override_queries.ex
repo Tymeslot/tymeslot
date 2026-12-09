@@ -165,6 +165,40 @@ defmodule Tymeslot.Integrations.Calendar.ColourOverrideQueries do
   end
 
   @doc """
+  Copies `user_id`'s external override on `from` (an `{integration_id, uid}`
+  pair), a cleared one included, onto `to`, leaving `from`'s in place.
+  Returns the number of overrides copied: 0 when `from` has none.
+  """
+  @spec copy_external(integer(), {integer(), String.t()}, {integer(), String.t()}) ::
+          non_neg_integer()
+  def copy_external(user_id, {from_integration_id, from_uid}, {to_integration_id, to_uid}) do
+    now = NaiveDateTime.utc_now(:second)
+
+    copies =
+      ColourOverride
+      |> external_match({user_id, from_integration_id, from_uid})
+      |> Repo.all()
+      |> Enum.map(
+        &%{
+          user_id: user_id,
+          calendar_integration_id: to_integration_id,
+          provider_uid: to_uid,
+          colour: &1.colour,
+          inserted_at: now,
+          updated_at: now
+        }
+      )
+
+    {count, _rows} =
+      Repo.insert_all(ColourOverride, copies,
+        on_conflict: {:replace, @replace_on_conflict},
+        conflict_target: @external_conflict_target
+      )
+
+    count
+  end
+
+  @doc """
   All of a user's overrides as a lookup map: `{:meeting, id} => colour` and
   `{:external, integration_id, uid} => colour`, where a cleared external
   override's colour is `nil`.

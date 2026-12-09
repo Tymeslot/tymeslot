@@ -15,6 +15,7 @@ defmodule Tymeslot.Security.RateLimiterMultiBucketRefusalTest do
 
   @moduletag :security
   @moduletag :i18n
+  @moduletag sync: :logger
 
   alias Tymeslot.Security.RateLimit
   alias Tymeslot.Security.RateLimiter
@@ -22,7 +23,6 @@ defmodule Tymeslot.Security.RateLimiterMultiBucketRefusalTest do
   alias Tymeslot.Test.LogCapture
 
   setup do
-    RateLimiter.clear_all()
     :ok
   end
 

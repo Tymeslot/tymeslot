@@ -368,7 +368,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSyncTest do
 
     integration |> Changeset.change(needs_reauth: true) |> Repo.update!()
     send(lv.pid, {:calendar_sync_failed, user.id, integration.id})
-    assert_push_event(lv, "calendar:events", %{reset: true}, 1_000)
+    assert_push_event(lv, "calendar:events", %{reset: true})
 
     assert has_element?(
              lv,
@@ -391,7 +391,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSyncTest do
     dentist |> Changeset.change(sync_state: "locally_modified") |> Repo.update!()
     write = {{integration.id, "uid-1"}, 1}
     send(lv.pid, {:event_update_result, {:error, %{retry: :queued, write: write}}})
-    assert_push_event(lv, "calendar:events", %{reset: true}, 1_000)
+    assert_push_event(lv, "calendar:events", %{reset: true})
 
     assert has_element?(lv, "#calendar-sync-problem-#{integration.id}", "Dentist")
 
@@ -400,7 +400,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSyncTest do
     flush_pushes()
     dentist |> Repo.reload!() |> Changeset.change(sync_state: "synced") |> Repo.update!()
     send(lv.pid, {:calendar_sync_complete, user.id, integration.id})
-    assert_push_event(lv, "calendar:events", %{reset: true}, 1_000)
+    assert_push_event(lv, "calendar:events", %{reset: true})
 
     refute has_element?(lv, "#calendar-sync-problem-#{integration.id}")
   end

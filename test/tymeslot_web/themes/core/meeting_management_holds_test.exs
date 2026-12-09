@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagementHoldsTest do
   cancelled as before the verification gate existed.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import Tymeslot.Factory
 

@@ -1,10 +1,10 @@
 defmodule TymeslotWeb.AuthLiveSignupHoneypotTest do
   use TymeslotWeb.LiveCase, async: false
   @moduletag :utils
+  @moduletag sync: [:logger, :app_env]
 
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.LogCapture
 
   @moduledoc """
@@ -16,8 +16,6 @@ defmodule TymeslotWeb.AuthLiveSignupHoneypotTest do
   """
 
   setup do
-    RateLimiter.clear_all()
-
     # Ensure legal agreements are enforced for consistent form structure in tests
     original_enforce = Application.get_env(:tymeslot, :enforce_legal_agreements)
     Application.put_env(:tymeslot, :enforce_legal_agreements, true)

@@ -16,6 +16,7 @@ defmodule Tymeslot.Migrations.AddUnverifiedRetentionIndexToMeetingsTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :bookings
+  @moduletag sync: :migrations
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Ecto.Migrator

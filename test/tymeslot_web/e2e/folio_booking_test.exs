@@ -23,6 +23,7 @@ defmodule TymeslotWeb.E2E.FolioBookingTest do
 
   @moduletag :e2e
   @moduletag :themes
+  @moduletag sync: :browser
 
   @email "folio-booker@example.com"
   @type_name "Folio Portfolio Review"

@@ -22,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   alias Ecto.Changeset
   alias Tymeslot.Availability.BookabilityOverrideQueries
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.Exchange.StandInQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries.Visibility
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo
@@ -32,6 +33,9 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   # a rename cannot leave a stale literal behind in a `where` clause that would
   # then silently match nothing.
   @role_busy_only EventRole.busy_only()
+  @role_display_only EventRole.display_only()
+  # What decides when an event blocks.
+  @blocking_fields ~w(start_at end_at start_date end_date transparency)a
   @sync_state_locally_deleted "locally_deleted"
 
   # The states a series' stand-in row may be dropped in once its occurrences
@@ -145,7 +149,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   On conflict by (calendar_integration_id, uid) all mutable fields are updated.
   The `id` and `inserted_at` columns are never touched.
 
-  Returns `{:ok, count}` on success or `{:error, reason}` on failure.
+  A row already cached keeps its own value of the columns `keep` names.
 
   `insert_all` runs no changeset, so an entry whose timing is incomplete for
   its kind (`ProviderCalendarEventSchema.timing_complete?/1`) is left out
@@ -159,10 +163,11 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   # events per page) would otherwise blow the limit in one statement.
   @upsert_chunk_size 1000
 
-  @spec upsert_batch([map()]) :: {:ok, non_neg_integer()}
-  def upsert_batch([]), do: {:ok, 0}
+  @spec upsert_batch([map()], [atom()]) :: {:ok, non_neg_integer()}
+  def upsert_batch(events_attrs, keep \\ [])
+  def upsert_batch([], _keep), do: {:ok, 0}
 
-  def upsert_batch(events_attrs) do
+  def upsert_batch(events_attrs, keep) do
     now = DateTime.utc_now(:microsecond)
 
     # Deduplicate by the conflict key before inserting. Recurring instances each
@@ -185,7 +190,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
       end)
       |> Map.values()
       |> Enum.chunk_every(@upsert_chunk_size)
-      |> Enum.reduce(0, fn chunk, acc -> acc + upsert_chunk(chunk) end)
+      |> Enum.reduce(0, fn chunk, acc -> acc + upsert_chunk(chunk, keep) end)
 
     {:ok, count}
   end
@@ -203,12 +208,12 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
     complete?
   end
 
-  defp upsert_chunk(entries) do
+  defp upsert_chunk(entries, keep) do
     {count, _rows} =
       Repo.insert_all(
         ProviderCalendarEventSchema,
         entries,
-        on_conflict: {:replace, replace_fields()},
+        on_conflict: {:replace, replace_fields() -- keep},
         conflict_target: [:calendar_integration_id, :uid]
       )
 
@@ -448,6 +453,9 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   Unlike `upsert_batch/1`'s full-row replace, everything the provider owns
   (`etag`, `raw_ical`, `recurring_event_id`, `organiser`, ...) keeps its
   value until the next inbound sync. Keys outside that list are ignored.
+
+  A `display_only` row given a new time or free/busy is filed as a stand-in,
+  to block by itself until a sync has read the change (`StandInQueries.role/1`).
   """
   @spec apply_local_edit(integer(), String.t(), map()) ::
           {:ok, ProviderCalendarEventSchema.t()} | {:error, :not_found | Changeset.t()}
@@ -458,9 +466,18 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
       |> ProviderCalendarEventSchema.validate_timing()
       |> Changeset.foreign_key_constraint(:video_integration_id)
       |> put_written_show_as(event)
+      |> put_blocking_role(event)
       |> Repo.update()
     end
   end
+
+  defp put_blocking_role(changeset, %{role: @role_display_only} = event) do
+    if Enum.any?(@blocking_fields, &Changeset.changed?(changeset, &1)),
+      do: Changeset.put_change(changeset, :role, StandInQueries.role(event)),
+      else: changeset
+  end
+
+  defp put_blocking_role(changeset, _event), do: changeset
 
   # A changed free/busy replaces the provider's own state kept in the row's
   # `provider_metadata["showAs"]` (Outlook), so a later edit does not write the
@@ -583,15 +600,10 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   # not retract the flag `CalDAV.QueueWiring` raised when Tymeslot wrote the
   # event. `raise_tymeslot_ownership/1` supplies the raising half.
   #
-  # :role is excluded for the same reason as :provider — it is insert-time
-  # identity. A row does not change from a busy interval into a calendar item,
-  # and a partial cache update that omits it must not silently re-file the row
-  # as the default. Its absence here is a decision, not an oversight.
-  #
-  # `full_refresh_for_role/3` writes the field, and its absence from this list
-  # is what keeps it insert-time identity: a server-sourced upsert that omits
-  # `:role` (every provider but Exchange does) cannot re-file an existing row,
-  # and one that supplies it cannot move a row from one read path to the other.
+  # :role is excluded for the same reason as :provider: it is insert-time
+  # identity. `Sync` gives every row it writes a role, and an upsert must not
+  # move a row already cached from one read path to the other, nor an update
+  # that omits the role re-file it as the default.
   @doc """
   The columns a server-sourced upsert is allowed to overwrite on an existing
   row. Public because `CalDAV.QueueQueries` extends it for a queue entry, which

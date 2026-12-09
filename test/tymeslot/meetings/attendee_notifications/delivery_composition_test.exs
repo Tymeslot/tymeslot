@@ -18,7 +18,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.DeliveryCompositionTest do
       for the organiser.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers

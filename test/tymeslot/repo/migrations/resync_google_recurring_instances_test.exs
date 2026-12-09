@@ -15,6 +15,7 @@ defmodule Tymeslot.Repo.Migrations.ResyncGoogleRecurringInstancesTest do
 
   @moduletag :calendar
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   import Mox
   import Tymeslot.Factory

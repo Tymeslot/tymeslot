@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.HealthCheck.StatusCheckMigrationTest do
   @moduletag :integrations
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Repo

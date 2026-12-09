@@ -6,6 +6,8 @@ defmodule Tymeslot.Notifications.SchedulingRules do
   side-effect free.
   """
 
+  alias Tymeslot.AppEnv
+
   @doc """
   Calculates the scheduled time for a reminder email.
   """
@@ -27,7 +29,7 @@ defmodule Tymeslot.Notifications.SchedulingRules do
   # Private functions
 
   defp reminder_minutes do
-    Keyword.get(Application.get_env(:tymeslot, :notifications, []), :reminder_minutes, 30)
+    Keyword.get(AppEnv.get_env(:tymeslot, :notifications, []), :reminder_minutes, 30)
   end
 
   defp reminder_interval_seconds(value, unit) when is_integer(value) and value > 0 do

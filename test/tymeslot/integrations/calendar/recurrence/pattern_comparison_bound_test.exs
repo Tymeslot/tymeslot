@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.PatternComparisonBoundTest d
 
   @moduletag :calendar
   @moduletag :unit
+  @moduletag sync: :logger
 
   alias Tymeslot.Integrations.Calendar.Recurrence.Pattern
   alias Tymeslot.Test.LogCapture

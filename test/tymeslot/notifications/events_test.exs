@@ -2,6 +2,7 @@ defmodule Tymeslot.Notifications.EventsTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :notifications
+  @moduletag sync: [:telemetry, :app_env]
 
   use Oban.Testing, repo: Tymeslot.Repo
 
@@ -74,12 +75,6 @@ defmodule Tymeslot.Notifications.EventsTest do
         telegram_notifications_allowed: true,
         environment: :test
       )
-
-      # Allow Orchestrator's immediate email side-effects to no-op so we can
-      # focus on the dispatch wiring rather than the email pipeline.
-      stub(Tymeslot.EmailServiceMock, :send_appointment_confirmations, fn _details ->
-        {:ok, %{}}
-      end)
 
       user = insert(:user)
 

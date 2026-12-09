@@ -1,11 +1,12 @@
 defmodule Tymeslot.Workers.ReregisterOutlookSubscriptionWorkerTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :calendar
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.WorkerTestHelpers
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -25,8 +26,7 @@ defmodule Tymeslot.Workers.ReregisterOutlookSubscriptionWorkerTest do
     # The stored subscription is gone and Graph refuses the replacement: the
     # job must fail as a retryable error rather than crash on the error shape.
     test "retries when Graph refuses the replacement subscription" do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hook.example.com")
-      on_exit(fn -> Application.delete_env(:tymeslot, :webhook_base_url) end)
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
 
       integration =
         insert(:calendar_integration,
@@ -55,13 +55,50 @@ defmodule Tymeslot.Workers.ReregisterOutlookSubscriptionWorkerTest do
       assert reloaded.graph_subscription_id == "graph-sub-removed"
     end
 
+    # Graph goes on sending lifecycle events for a subscription that outlives
+    # the owner's grant. Only the owner can fix that, so it must not retry to
+    # exhaustion and alert an operator.
+    test "a revoked refresh token flags the integration and ends the job as expected" do
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
+      with_scoped_config(:tymeslot, :outlook_oauth, client_id: "client", client_secret: "secret")
+
+      integration =
+        insert(:calendar_integration,
+          provider: "outlook",
+          access_token_encrypted: Encryption.encrypt("stale-token"),
+          refresh_token_encrypted: Encryption.encrypt("revoked-token"),
+          token_expires_at: DateTime.add(DateTime.utc_now(), -60),
+          graph_subscription_id: "graph-sub-live",
+          graph_client_state: "client-state",
+          graph_subscription_expires_at: DateTime.add(DateTime.utc_now(:second), 3, :hour)
+        )
+
+      # The only request is the token refresh; Graph is never reached.
+      expect(Tymeslot.HTTPClientMock, :request, fn :post, url, _body, _headers, _opts ->
+        assert url =~ "login.microsoftonline.com"
+        {:ok, %Req.Response{status: 400, body: ~s({"error":"invalid_grant"})}}
+      end)
+
+      assert {:discard, reason} =
+               perform_job(ReregisterOutlookSubscriptionWorker, %{
+                 "calendar_integration_id" => integration.id
+               })
+
+      assert ReregisterOutlookSubscriptionWorker.expected_outcome?(reason)
+
+      reloaded = Repo.get!(CalendarIntegrationSchema, integration.id)
+      assert reloaded.needs_reauth
+
+      assert reloaded.sync_error ==
+               "Microsoft rejected the stored credentials. Please reconnect the integration."
+    end
+
     # `subscriptionRemoved`: the stored subscription is gone, so the first run
     # creates a replacement. A run the Oban lifeline repeats afterwards must
     # renew that replacement, not create a third subscription that would push
     # to us unrecorded until it expired.
     test "a rescued re-registration renews the replacement instead of creating another" do
-      Application.put_env(:tymeslot, :webhook_base_url, "https://hook.example.com")
-      on_exit(fn -> Application.delete_env(:tymeslot, :webhook_base_url) end)
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
 
       integration =
         insert(:calendar_integration,

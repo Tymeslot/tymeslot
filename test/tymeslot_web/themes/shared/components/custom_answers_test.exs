@@ -35,11 +35,19 @@ defmodule TymeslotWeb.Themes.Shared.Components.CustomAnswersTest do
     assert column(doc, "dd.custom-answers__value") == ["Acme", "Yes"]
   end
 
-  test "tolerates answers not yet assigned, skipping the empty ones" do
-    doc = render_answers(%{snapshot: @snapshot, answers: nil})
+  test "gives an unanswered question no row, a yes/no question included" do
+    doc = render_answers(%{snapshot: @snapshot, answers: %{"q2" => false}})
 
     assert column(doc, "dt.custom-answers__label") == ["Newsletter?"]
     assert column(doc, "dd.custom-answers__value") == ["No"]
+
+    doc = render_answers(%{snapshot: @snapshot, answers: %{"q1" => "Acme"}})
+
+    assert column(doc, "dt.custom-answers__label") == ["Company"]
+  end
+
+  test "tolerates answers not yet assigned" do
+    assert Floki.find(render_answers(%{snapshot: @snapshot, answers: nil}), "section") == []
   end
 
   @note %{"id" => "q3", "label" => "I have read the terms", "type" => "note"}
@@ -47,7 +55,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.CustomAnswersTest do
   test "gives an unticked note no row" do
     doc = render_answers(%{snapshot: @snapshot ++ [@note], answers: %{"q1" => "Acme"}})
 
-    assert column(doc, "dt.custom-answers__label") == ["Company", "Newsletter?"]
+    assert column(doc, "dt.custom-answers__label") == ["Company"]
   end
 
   test "lists a ticked note" do

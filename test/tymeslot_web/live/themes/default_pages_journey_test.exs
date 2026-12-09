@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Live.Themes.DefaultPagesJourneyTest do
   reschedules a meeting through the default pages, on the fixture theme.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :bookings
@@ -16,14 +16,12 @@ defmodule TymeslotWeb.Live.Themes.DefaultPagesJourneyTest do
 
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
     TestMocks.setup_all_mocks()
 
     user = insert(:user)
@@ -76,8 +74,6 @@ defmodule TymeslotWeb.Live.Themes.DefaultPagesJourneyTest do
   } do
     # The real emails, rendered and handed to the Swoosh test adapter.
     stub_with(Tymeslot.EmailServiceMock, Tymeslot.Emails.EmailService)
-    Application.put_env(:swoosh, :shared_test_process, self())
-    on_exit(fn -> Application.delete_env(:swoosh, :shared_test_process) end)
 
     {:ok, view, _html} = live(conn, "/#{p.username}/meeting/#{m.uid}/cancel")
 

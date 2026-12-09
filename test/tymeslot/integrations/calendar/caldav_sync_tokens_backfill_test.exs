@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.CaldavSyncTokensBackfillTest do
   @moduletag :database
   @moduletag :migrations
   @moduletag :calendar
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

@@ -90,7 +90,7 @@ defmodule TymeslotWeb.Session.LoginComponent do
                   type="button"
                   phx-click="navigate_to"
                   phx-value-to="reset_password"
-                  class="btn-link bg-transparent"
+                  class="btn-link bg-transparent pointer-coarse:inline-flex pointer-coarse:items-center pointer-coarse:min-h-11"
                 >
                   {dgettext("auth", "Forgot password?")}
                 </button>

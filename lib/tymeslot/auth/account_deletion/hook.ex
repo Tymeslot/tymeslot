@@ -14,6 +14,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Hook do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.Behaviours.AccountDeletionHook
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
@@ -82,5 +83,5 @@ defmodule Tymeslot.Auth.AccountDeletion.Hook do
     :ok
   end
 
-  defp hook, do: Application.get_env(:tymeslot, :account_deletion_hook)
+  defp hook, do: AppEnv.get_env(:tymeslot, :account_deletion_hook)
 end

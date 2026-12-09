@@ -11,6 +11,7 @@ defmodule Tymeslot.Workers.UserRegisteredHookWorker do
     max_attempts: 10,
     unique: [period: 3600, keys: [:user_id]]
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.AdminAlerts
 
   @doc """
@@ -24,7 +25,7 @@ defmodule Tymeslot.Workers.UserRegisteredHookWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"user_id" => user_id} = args} = job) do
-    case Application.get_env(:tymeslot, :user_registered_hook) do
+    case AppEnv.get_env(:tymeslot, :user_registered_hook) do
       nil ->
         :ok
 

@@ -15,9 +15,7 @@ defmodule Tymeslot.Integrations.Video.TeamsDisconnectTest do
   an attached room must never mean deleting the booking's own event.
   """
 
-  # Not async: a regression would call Graph through the application-wide
-  # video circuit breaker.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :video

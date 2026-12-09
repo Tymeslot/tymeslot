@@ -3,6 +3,7 @@ defmodule Tymeslot.ThemeCustomizations.ApplyOptionTest do
 
   @moduletag :themes
   @moduletag :integration
+  @moduletag sync: [:app_env, :file_system]
 
   alias Tymeslot.Test.UploadRoot
   alias Tymeslot.ThemeCustomizations

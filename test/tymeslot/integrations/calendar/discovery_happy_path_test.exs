@@ -6,6 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.DiscoveryHappyPathTest do
   # default :timeout fallback, so the success branch never fires.
   use Tymeslot.DataCase, async: false
   @moduletag :integrations
+  @moduletag sync: :global_state
 
   alias Tymeslot.Integrations.Calendar.Discovery
   alias Tymeslot.Integrations.Calendar.Management

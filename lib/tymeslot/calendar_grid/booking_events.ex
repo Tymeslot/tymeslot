@@ -9,6 +9,7 @@ defmodule Tymeslot.CalendarGrid.BookingEvents do
   onto the cached provider events directly.
   """
 
+  alias Tymeslot.Bookings.Policy
   alias Tymeslot.CalendarGrid.BookingEvent
   alias Tymeslot.Clock
   alias Tymeslot.Meetings
@@ -77,6 +78,7 @@ defmodule Tymeslot.CalendarGrid.BookingEvents do
         Enum.map(meeting.guests, &%{name: presence(&1.name), email: &1.email, status: &1.status}),
       capacity: meeting.capacity,
       planned: meeting.planned,
+      can_change_time: can_change_time?(meeting, now),
       seats_taken: seats_taken(meeting),
       # Event-shaped, like a provider copy: the grid reads statuses as strings.
       status: Atom.to_string(meeting.status),
@@ -85,6 +87,13 @@ defmodule Tymeslot.CalendarGrid.BookingEvents do
       move_offer: move_offer
     }
   end
+
+  # The policy logs every started or past meeting it refuses, which a grid of
+  # past weeks would do on each load, so it is asked only of those ahead.
+  defp can_change_time?(meeting, now),
+    do:
+      DateTime.compare(meeting.start_time, now) == :gt and
+        Policy.can_host_change_time?(meeting) == :ok
 
   # A request that can no longer be answered: expired by the sweep, or still
   # held past its deadline or its start, which the sweep has not reached yet

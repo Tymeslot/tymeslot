@@ -11,6 +11,7 @@ defmodule Tymeslot.Repo.Migrations.CreateBookingPagesTest do
   @moduletag :database
   @moduletag :themes
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Repo
   alias Tymeslot.Test.MigrationRunner

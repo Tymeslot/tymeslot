@@ -1,26 +1,13 @@
 defmodule Tymeslot.Emails.Shared.Styles.DarkModeTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  import Tymeslot.ConfigTestHelpers
 
   @moduletag :emails
 
   alias Tymeslot.Emails.Shared.{Layouts, MjmlEmail, Styles}
   alias Tymeslot.Emails.Shared.Styles.{DarkMode, Tokens}
   alias Tymeslot.Utils.Colour
-
-  # The `:confirmed` family follows the configured accent, so tests that move
-  # it restore the original afterwards.
-  setup do
-    original = Application.get_env(:tymeslot, :email_brand_accent)
-
-    on_exit(fn ->
-      case original do
-        nil -> Application.delete_env(:tymeslot, :email_brand_accent)
-        value -> Application.put_env(:tymeslot, :email_brand_accent, value)
-      end
-    end)
-
-    :ok
-  end
 
   describe "stylesheet/1" do
     test "puts every rule inside the dark colour-scheme media query" do
@@ -76,7 +63,7 @@ defmodule Tymeslot.Emails.Shared.Styles.DarkModeTest do
 
     test "a pale or a dark custom accent still yields readable dark text" do
       for accent <- ["#f5d90a", "#1e1b4b"] do
-        Application.put_env(:tymeslot, :email_brand_accent, accent)
+        with_scoped_config(:tymeslot, :email_brand_accent, accent)
 
         assert low_contrast_pairs(Styles.dark_mode_styles()) == [], accent
       end

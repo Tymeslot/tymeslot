@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Live.Themes.IgnoredStepEventTest do
   @moduletag :bookings
   @moduletag :themes
   @moduletag :live
+  @moduletag sync: :logger
 
   import Mox
   import Phoenix.LiveViewTest

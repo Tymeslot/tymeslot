@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.Live.Themes.AvailabilityRefinementTest do
   use TymeslotWeb.LiveCase, async: false
   @moduletag :utils
+  @moduletag sync: :sandbox
 
   import Mox
   import Phoenix.LiveViewTest

@@ -7,7 +7,7 @@ defmodule TymeslotWeb.ProfileIntroJourneyTest do
   bytes gone, nothing over the caps ever stored, and a cleared field gone from
   the page.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :profiles
   @moduletag :integration

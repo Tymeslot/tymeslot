@@ -3,16 +3,16 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ExtensionsTest do
   The payment return pages sit in the booking page's shell but are not
   booking-page impressions, so they render none of the configured theme
   extensions (on the managed instance, the branding banner and the
-  analytics beacon), for each shipped theme. Not async: the extensions are application-wide
-  configuration.
+  analytics beacon), for each shipped theme.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :payments
   @moduletag :themes
 
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Profiles
@@ -21,9 +21,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ExtensionsTest do
   alias TymeslotWeb.ThemeTestMatrix
 
   setup do
-    old = Application.get_env(:tymeslot, :theme_extensions)
-    Application.put_env(:tymeslot, :theme_extensions, [{BrandingFooterStub, :banner}])
-    on_exit(fn -> Application.put_env(:tymeslot, :theme_extensions, old) end)
+    with_scoped_config(:tymeslot, :theme_extensions, [{BrandingFooterStub, :banner}])
   end
 
   for id <- ThemeTestMatrix.ids() do

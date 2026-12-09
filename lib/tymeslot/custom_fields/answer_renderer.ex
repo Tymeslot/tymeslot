@@ -43,6 +43,7 @@ defmodule Tymeslot.CustomFields.AnswerRenderer do
 
   @spec render(map(), any()) :: String.t()
   def render(%{"type" => "yes_no"}, true), do: dgettext("common", "Yes")
+  def render(%{"type" => "yes_no"}, nil), do: ""
   def render(%{"type" => "yes_no"}, _other), do: dgettext("common", "No")
 
   def render(%{"type" => "multi_select", "options" => opts}, values) when is_list(values) do

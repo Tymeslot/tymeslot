@@ -8,6 +8,7 @@ defmodule Tymeslot.AppSettingsEnvPinsTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :infrastructure
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.AppSettingsEnvHelpers
@@ -15,6 +16,7 @@ defmodule Tymeslot.AppSettingsEnvPinsTest do
   alias Tymeslot.AppSettings
   alias Tymeslot.AppSettings.EnvPins
   alias Tymeslot.Auth
+  alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Helpers.ClientIP
 
   setup :restore_app_settings_env
@@ -39,6 +41,19 @@ defmodule Tymeslot.AppSettingsEnvPinsTest do
       boot_with_registration_pinned_open()
 
       refute match?({:error, :registration_disabled, _msg}, register())
+    end
+
+    test "CAPTCHA_PROVIDER outranks a provider stored on the admin page" do
+      {:ok, _settings} = AppSettings.update(%{captcha_provider: "none"})
+      assert AppSettings.get(:captcha_provider) == "none"
+
+      captcha = Application.get_env(:tymeslot, :captcha, [])
+      on_exit(fn -> Application.put_env(:tymeslot, :captcha, captcha) end)
+      Application.put_env(:tymeslot, :captcha, Keyword.put(captcha, :provider, "altcha"))
+      pin_setting(:captcha_provider, "CAPTCHA_PROVIDER")
+      AppSettings.load!()
+
+      assert AppSettings.get(:captcha_provider) == "altcha"
     end
 
     test "saving an unrelated setting does not overwrite a pinned top-level setting" do
@@ -178,6 +193,31 @@ defmodule Tymeslot.AppSettingsEnvPinsTest do
       Application.put_env(:tymeslot, :env_unrecognised_settings, [])
 
       assert capture_log(fn -> AppSettings.warn_unrecognised_env_values() end) == ""
+    end
+  end
+
+  describe "warn_deprecated_env_vars/0" do
+    setup do
+      original = Application.get_env(:tymeslot, :env_deprecated_vars)
+      on_exit(fn -> Application.put_env(:tymeslot, :env_deprecated_vars, original) end)
+    end
+
+    test "a legacy env var logs a deprecation warning" do
+      Application.put_env(
+        :tymeslot,
+        :env_deprecated_vars,
+        EnvPins.deprecated(%{"RECAPTCHA_BOOKING_ENABLED" => "true"})
+      )
+
+      LogCapture.attach()
+
+      assert :ok = AppSettings.warn_deprecated_env_vars()
+
+      assert_receive {:captured_log,
+                      %{level: :warning, msg: msg, meta: %{env_var: "RECAPTCHA_BOOKING_ENABLED"}}}
+
+      assert LogCapture.message_text(msg) ==
+               "RECAPTCHA_BOOKING_ENABLED is deprecated; set CAPTCHA_BOOKING_ENABLED instead"
     end
   end
 end

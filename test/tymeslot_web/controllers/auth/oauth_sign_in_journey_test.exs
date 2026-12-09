@@ -7,7 +7,7 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
   sessions are all real.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :auth
   @moduletag :controllers
@@ -15,11 +15,13 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.Test.OAuthProviderStub
 
   alias Phoenix.Flash
   alias Phoenix.Token
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Repo
@@ -35,9 +37,7 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
   setup :setup_providers
 
   setup do
-    original_legal = Application.get_env(:tymeslot, :enforce_legal_agreements, false)
-    Application.put_env(:tymeslot, :enforce_legal_agreements, false)
-    on_exit(fn -> Application.put_env(:tymeslot, :enforce_legal_agreements, original_legal) end)
+    with_scoped_config(:tymeslot, :enforce_legal_agreements, false)
   end
 
   describe "an email the provider has verified" do
@@ -162,10 +162,10 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
     end
 
     test "a taken address is indistinguishable from a free one, now and at the next sign-in" do
-      insert(:user, email: "taken@example.com")
+      insert(:user, email: "taken-journey@example.com")
 
       outcomes =
-        for {id, email} <- [{6003, "free@example.com"}, {6004, "taken@example.com"}] do
+        for {id, email} <- [{6003, "free@example.com"}, {6004, "taken-journey@example.com"}] do
           stub_github(%{"id" => id, "email" => nil}, [])
           conn = build_conn() |> sign_in("github") |> complete(email)
 
@@ -192,7 +192,7 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
       # Only the mailboxes differ: a link for the free address, a notice for
       # the taken one's owner.
       assert confirmation_link("free@example.com")
-      refute confirmation_link("taken@example.com")
+      refute confirmation_link("taken-journey@example.com")
 
       assert [_notice] =
                all_enqueued(
@@ -270,9 +270,7 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
 
   describe "an SSO account from before sign-in required a verified email" do
     test "survives the retention job and still signs in with registration closed" do
-      original = Application.get_env(:tymeslot, :registration_enabled)
-      Application.put_env(:tymeslot, :registration_enabled, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :registration_enabled, original) end)
+      with_scoped_config(:tymeslot, :registration_enabled, false)
 
       user =
         insert(:user,
@@ -342,9 +340,9 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
       stub_github(%{"id" => 8002, "email" => nil}, [])
       conn = sign_in(build_conn(), "github")
 
-      social_auth = Application.get_env(:tymeslot, :social_auth)
+      social_auth = AppEnv.get_env(:tymeslot, :social_auth)
 
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :social_auth,
         Keyword.put(social_auth, :github_enabled, false)

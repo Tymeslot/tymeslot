@@ -12,7 +12,7 @@ defmodule Tymeslot.Security.RateLimiterMeetingApprovalTest do
   after twenty answers from anybody.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :security
   @moduletag :bookings

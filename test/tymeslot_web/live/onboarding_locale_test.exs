@@ -4,7 +4,7 @@ defmodule TymeslotWeb.OnboardingLocaleTest do
   of a signed-in host decides the wizard's copy, on the real route.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :onboarding
 
   import TymeslotWeb.OnboardingTestHelpers

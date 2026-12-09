@@ -5,7 +5,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthTest do
   — never crash. Once the user reconnects, the flag must clear so the
   sweep-level `needs_reauth` filter doesn't keep the integration stranded.
   """
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar
@@ -14,7 +14,6 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
 
-  import Req.Test, only: [set_req_test_to_shared: 1]
   import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
@@ -46,11 +45,10 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthTest do
   describe "perform/1 when the CalDAV server returns 401" do
     # Route CalDAV HTTP through the real HTTPClient so `Req.Test` can intercept
     # the PROPFIND the worker sends on the tier-detection probe.
-    setup :set_req_test_to_shared
 
     setup do
-      with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-      with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+      with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+      with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
       :ok
     end
 
@@ -91,11 +89,10 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthTest do
   describe "perform/1 when the CalDAV server returns 401 mid-sync (after tier detection)" do
     # Route CalDAV HTTP through the real HTTPClient so `Req.Test` can intercept
     # the sync request the worker sends after tier detection is skipped.
-    setup :set_req_test_to_shared
 
     setup do
-      with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-      with_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+      with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+      with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
       :ok
     end
 

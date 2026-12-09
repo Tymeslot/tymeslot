@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGroupLengthsTest do
   forged event must not get past the server-side guard either.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live

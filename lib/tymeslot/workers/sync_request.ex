@@ -22,9 +22,10 @@ defmodule Tymeslot.Workers.SyncRequest do
     * a scheduled one, such as the sweep's jittered full fetch, is brought
       forward to now;
     * a retryable one (already failed once and waiting out its backoff, up
-      to 8 minutes on Outlook) is brought forward to now too, so the request
-      does not wait out someone else's backoff, and is not lost with the job
-      if that backoff ladder then runs out and the job is discarded;
+      to 8 minutes on Outlook and subscribed feeds) is brought forward to now
+      too, so the request does not wait out someone else's backoff, and is not
+      lost with the job if that backoff ladder then runs out and the job is
+      discarded;
     * a running one cannot take new args mid-run, so the worker, once its run
       has succeeded, rereads its row (`rerun_if_requested/2`). Args that are
       no longer the ones it started with mean a request came in meanwhile,

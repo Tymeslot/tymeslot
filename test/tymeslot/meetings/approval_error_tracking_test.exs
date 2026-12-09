@@ -10,6 +10,7 @@ defmodule Tymeslot.Meetings.ApprovalErrorTrackingTest do
 
   @moduletag :meetings
   @moduletag :payments
+  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Mox

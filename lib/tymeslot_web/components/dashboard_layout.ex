@@ -50,7 +50,6 @@ defmodule TymeslotWeb.Components.DashboardLayout do
       class="flex flex-col h-dvh overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       id="dashboard-root"
       data-calendar-focus={@focus && "true"}
-      phx-hook="ClipboardCopy"
     >
       <%!-- Feature-announcement carousel. Renders nothing when the list is empty. --%>
       <.live_component

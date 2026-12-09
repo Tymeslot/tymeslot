@@ -1,5 +1,5 @@
 defmodule Tymeslot.Payments.DatabaseOperationsSideEffectsTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :payments
 

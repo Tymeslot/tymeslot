@@ -81,6 +81,13 @@ flow and in the dashboard.
 | **decline** (a request) | **recusar** | |
 | **minimum notice** | **antecedência mínima** | **[DECIDED]** Always with *mínima*. Bare *antecedência* is fine on its own in prose (*"pede mais antecedência"*), but wherever the booking horizon appears in the same sentence, spell out both: *"antecedência mínima e limite de antecedência"*. |
 | **booking horizon** · how far ahead (Bookable ahead, Advance Booking Window) | **limite de antecedência** | **[DECIDED]** Masculine: *um limite de antecedência de seis semanas*, *antecedência mínima e limite de antecedência são definidos*. Never *janela de agendamento* (a *janela* on the website is the pop-up embed), *prazo máximo (de agendamento)* or *antecedência máxima*. The dashboard's availability catalogue still says *janela de antecedência*; align it when that domain is next revised. |
+| **bot check** (the check an admin chooses: Bot check, the bot check chosen above, choose another bot check, the optional bot check) | **verificação contra bots** | **[DECIDED]** Feminine, plural *bots*: *a verificação contra bots escolhida acima*, *escolha outra verificação contra bots*, *a verificação opcional contra bots*. A bare *check* in the same settings is just **verificação** (*Qual verificação protege…*, *nenhuma verificação*), and the *Off* option agrees with it: **Desligada**. Never *captcha*, *anti-bot* or *verificação humana*. A *bot* on its own (Telegram, Slack) stays **bot**. |
+| **bot protection** (the feature: Bot protection, Bot protection on signup / on booking forms) | **proteção contra bots** | **[DECIDED]** Feminine, so the state flashes read *Proteção contra bots no cadastro ativada / desativada*. Keep it apart from **verificação contra bots**: the protection is the switch, the verification is the mechanism behind it. |
+| **security verification** · **security check** (the neutral wording visitors see in errors) | **verificação de segurança** | **[DECIDED]** One term for both English words: *A verificação de segurança falhou*, *Não foi possível concluir a verificação de segurança*. Never name bots, ALTCHA or reCAPTCHA to the visitor here. The widget's own lines follow the same verb: *Verificando…*, *Verificando… aguarde.*, *Verificado*, *A verificação falhou*, *Verificação obrigatória!*; *I'm not a robot* is **Não sou um robô** (Google's and ALTCHA's pt-BR label). |
+| **spam** (marketing: forms protected against spam, a spam check) | **spam** · *protegido contra spam* · **verificação antispam** | **[DECIDED]** Use *spam* or *antispam* only where the English says *spam*; it is never a synonym for the bot check, and *bot* never becomes *spam*. *Spam folder* is *pasta de spam*. |
+| **proof of work** · proof-of-work check | **prova de trabalho** · **verificação de prova de trabalho** | **[DECIDED]** *O ALTCHA executa uma breve prova de trabalho no navegador do visitante.* |
+| **site owner** (whoever runs the Tymeslot instance or the website the page is on) | **quem administra o site** | **[DECIDED]** *Avise quem administra o site.* Gender-free by construction. Never **anfitrião**, which is the host of a meeting, and never *dono* or *proprietário do site*. |
+| **ALTCHA** · **reCAPTCHA** | **ALTCHA** · **reCAPTCHA** | **[DECIDED]** Verbatim (§3), with the masculine article in running text: *o ALTCHA*, *pelo reCAPTCHA*, *do Google reCAPTCHA*. As the name of an option to pick it goes bare: *escolha ALTCHA*. |
 
 ### Extended termbase
 
@@ -381,7 +388,7 @@ legal judgement to the reader. It never opens with *Sim*.
 ## 3. DO NOT TRANSLATE: keep verbatim
 
 **Tymeslot** (no hyphenated compounds; Portuguese uses "conta do Tymeslot", "painel do
-Tymeslot"), Stripe, Stripe Checkout, Stripe Connect, reCAPTCHA, Google, Google Calendar,
+Tymeslot"), Stripe, Stripe Checkout, Stripe Connect, reCAPTCHA, ALTCHA, Google, Google Calendar,
 Google Meet, GitHub, Outlook, Microsoft Teams, Zoom, CalDAV, Nextcloud, iCloud, Fastmail,
 Zimbra, Radicale, mailbox.org, MiroTalk, Keycloak, Authentik, Lemonldap, JavaScript,
 OAuth, OIDC, SSO, Oban, UTM, Cloudron, and, since v1.22, Jitsi, Jitsi Meet, kMeet,

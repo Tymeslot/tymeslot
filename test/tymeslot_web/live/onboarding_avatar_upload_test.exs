@@ -4,7 +4,7 @@ defmodule TymeslotWeb.OnboardingAvatarUploadTest do
   the profile as soon as it arrives, and one over the pixel limit is refused.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   alias Tymeslot.Profiles
   alias Tymeslot.Test.MediaFixtures

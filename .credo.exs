@@ -138,6 +138,7 @@
           {CredoChecks.Phoenix.RequireComponentAttrs, [priority: :high]},
           {CredoChecks.TestModuleTagRequired, [priority: :high]},
           {CredoChecks.TestGlobalConfigRequiresSync, [priority: :high]},
+          {CredoChecks.AppEnvAccessor, [priority: :high]},
           # Logger hygiene: violations are :low while being cleared; raise to :high after Phase 3-4
           {CredoChecks.NoStringInterpolationInLogger, [priority: :high]},
           {CredoChecks.NoMapMetadataInLogger, [priority: :high]},
@@ -145,6 +146,10 @@
           {CredoChecks.MigrationConstraintSafety, [priority: :high, enforce_after: "20260329"]},
           {CredoChecks.RepoCallBoundary, [priority: :normal]},
           {CredoChecks.WebLayerBoundary, [priority: :normal]},
+          # reserved_paths.ex: no username may shadow a static path, and the
+          # endpoint's own list is the only complete one.
+          {CredoChecks.DomainLayerBoundary,
+           [priority: :normal, allowed: ["lib/tymeslot/profiles/reserved_paths.ex"]]},
           {CredoChecks.RateLimiterBoundary, [priority: :normal]},
           {CredoChecks.ConnectionProbeBoundary, [priority: :normal]},
           {CredoChecks.ClockUsage,
@@ -209,6 +214,7 @@
           {CredoChecks.PreloadOrderThroughAssociation, [priority: :normal]},
           {CredoChecks.ObanQueueDeclared, [priority: :high]},
           {CredoChecks.TestGlobalStateRequiresSync, [priority: :high]},
+          {CredoChecks.TestSyncReasonRequired, [priority: :high]},
           {CredoChecks.MoxExpectRequiresVerify, [priority: :low]},
 
           #

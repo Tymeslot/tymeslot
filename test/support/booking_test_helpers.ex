@@ -10,6 +10,7 @@ defmodule Tymeslot.BookingTestHelpers do
   import Phoenix.LiveViewTest
   import Tymeslot.Factory
 
+  alias Tymeslot.Test.ClockHelpers
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.BookingDriver.Page
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
@@ -24,14 +25,21 @@ defmodule Tymeslot.BookingTestHelpers do
 
   @doc """
   Inserts a booking-ready organiser: profile, an active 30-minute meeting type,
-  full-week availability, and an active calendar integration (so the page is
-  publicly ready). Returns `%{user: user, profile: profile}`.
+  full-week availability with no minimum notice, and an active calendar
+  integration (so the page is publicly ready). Returns
+  `%{user: user, profile: profile}`.
+
+  Freezes the clock first, unless the test froze it already (see
+  `Tymeslot.Test.ClockHelpers.freeze_clock_unless_frozen/0`): the first free
+  slot is then minutes away, and must still be free when the booking is
+  submitted.
   """
   @spec seed_booking_account(String.t(), String.t(), String.t()) :: %{
           user: map(),
           profile: map()
         }
   def seed_booking_account(theme_id, username, timezone) do
+    ClockHelpers.freeze_clock_unless_frozen()
     user = insert(:user)
 
     profile =

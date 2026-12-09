@@ -14,6 +14,7 @@ defmodule Tymeslot.Workers.SyncRequestTest do
 
   @moduletag :workers
   @moduletag :calendar
+  @moduletag sync: [:mox_global, :app_env]
 
   import Mox
   import Req.Test, only: [set_req_test_to_shared: 1]

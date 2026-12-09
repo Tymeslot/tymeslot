@@ -5,7 +5,7 @@ defmodule Tymeslot.Workers.ChatWorkerAccessTest do
   `Tymeslot.Workers.MeetingNotificationJob.feature_gate/1`.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :notifications
@@ -23,7 +23,7 @@ defmodule Tymeslot.Workers.ChatWorkerAccessTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: ProcessAccessChecker,
       slack_notifications_allowed: true,
       telegram_notifications_allowed: true,

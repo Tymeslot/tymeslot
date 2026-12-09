@@ -11,7 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolverReaut
   main resolver suite stays under the module size limit.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :integration

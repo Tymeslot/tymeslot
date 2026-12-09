@@ -10,7 +10,7 @@ defmodule TymeslotWeb.Integration.SlackOAuthJourneyTest do
        submit channel → integration status becomes :active
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :slack
   @moduletag :integration
@@ -31,7 +31,7 @@ defmodule TymeslotWeb.Integration.SlackOAuthJourneyTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       slack_notifications_allowed: true,
       slack_oauth_available: true,
@@ -41,7 +41,7 @@ defmodule TymeslotWeb.Integration.SlackOAuthJourneyTest do
       environment: :test
     )
 
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       dashboard_additional_hooks: [],
       feature_placeholder_components: %{}
     )

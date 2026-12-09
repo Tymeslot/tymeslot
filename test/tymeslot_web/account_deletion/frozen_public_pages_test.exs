@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.AccountDeletion.FrozenPublicPagesTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :bookings
   @moduletag :polls

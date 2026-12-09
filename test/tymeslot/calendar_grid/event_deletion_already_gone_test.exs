@@ -6,9 +6,10 @@ defmodule Tymeslot.CalendarGrid.EventDeletionAlreadyGoneTest do
   the delete failed.
 
   Each provider runs its real delete path down to HTTP, so the 404 is the one
-  the provider's own client classifies. A 404 that reaches the reconciliation
-  is checked against every writable calendar of the account first: an event
-  still on one of them, moved there since the cached row was synced, keeps its booking and its cached row.
+  the provider's own client classifies. It is checked against every writable
+  calendar of the account first: an event still on one of them, moved there
+  since the cached row was synced, keeps its booking and its cached row
+  (`EventDeletionMovedTest` covers Outlook and CalDAV).
   """
 
   use Tymeslot.DataCase, async: true
@@ -26,6 +27,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletionAlreadyGoneTest do
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
 
@@ -181,6 +183,14 @@ defmodule Tymeslot.CalendarGrid.EventDeletionAlreadyGoneTest do
       assert String.ends_with?(url, href)
       {:ok, %Req.Response{status: 404, body: ""}}
     end)
+
+    stub(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
+      {:ok, %Req.Response{status: 404, body: ""}}
+    end)
+
+    stub(Tymeslot.HTTPClientMock, :request, fn method, url, body, _headers, _opts ->
+      CalDAVAccountStub.answer(%{calendars: ["/cal/"]}, method, url, body)
+    end)
   end
 
   # Google answers the delete's 404 for any calendar it was sent to, so the
@@ -197,7 +207,17 @@ defmodule Tymeslot.CalendarGrid.EventDeletionAlreadyGoneTest do
     end)
   end
 
-  defp expect_not_found(_oauth_provider, event_id), do: expect_oauth_not_found(event_id)
+  defp expect_not_found("outlook", event_id) do
+    expect_oauth_not_found(event_id)
+
+    expect(OutlookCalendarAPIMock, :get_event, fn _integration, ^event_id ->
+      {:error, :not_found, "Event not found"}
+    end)
+
+    expect(OutlookCalendarAPIMock, :find_events_by_ical_uid, fn _integration, _ical_uid ->
+      {:ok, []}
+    end)
+  end
 
   defp expect_oauth_not_found(event_id) do
     expect(Tymeslot.HTTPClientMock, :request, fn :delete, url, _body, _headers, _opts ->

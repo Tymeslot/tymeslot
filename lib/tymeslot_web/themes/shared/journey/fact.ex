@@ -16,6 +16,8 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Fact do
       `collects:`;
     * `requires/1`: the facts that must be known before this one, for this
       booking (`Journey.build!/2` calls it with `%{}` for the static order);
+    * `may_require/0` (optional): the facts `requires/1` adds for some
+      bookings only, which `Journey.build!/2` cannot see;
     * `required?/1`: whether this booking needs the fact at all;
     * `known?/1`: whether the booking holds it;
     * `events/0`: the canonical event atoms (`StepEvents`' names) it owns;
@@ -43,8 +45,8 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Fact do
       otherwise forget the facts depending on it.
 
   A fact `use`s this module, which defines every optional callback except
-  `default/2` (`enter/2` returns the socket, `continue/1` is
-  `{:done, socket}` once `known?/1` and `{:error, :incomplete}` before,
+  `default/2` (`may_require/0` is empty, `enter/2` returns the socket,
+  `continue/1` is `{:done, socket}` once `known?/1` and `{:error, :incomplete}` before,
   `back/1` leaves, `revisitable?/1` is true, `default_strategies/0` is
   empty, `clear/1` and `refresh/1` return the socket unchanged,
   `keeps_dependents?/2` is false), each overridable. The engine calls them without checking, so a
@@ -60,6 +62,14 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Fact do
 
   @doc "The facts that must be known before this one, for this booking."
   @callback requires(assigns :: map()) :: [atom()]
+
+  @doc """
+  The facts `requires/1` adds for some bookings only, such as the answers for
+  a meeting type with questions. A journey that collects one collects it
+  before this fact (`Journey.build!/2`): a booking needing it would otherwise
+  have this fact's events dropped. Optional; `use Fact` makes it empty.
+  """
+  @callback may_require() :: [atom()]
 
   @doc "Whether this booking needs the fact at all."
   @callback required?(assigns :: map()) :: boolean()
@@ -116,7 +126,8 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Fact do
   """
   @callback keeps_dependents?(before :: map(), after_event :: map()) :: boolean()
 
-  @optional_callbacks enter: 2,
+  @optional_callbacks may_require: 0,
+                      enter: 2,
                       continue: 1,
                       back: 1,
                       revisitable?: 1,
@@ -130,6 +141,9 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Fact do
   defmacro __using__(_opts) do
     quote do
       @behaviour unquote(__MODULE__)
+
+      @impl unquote(__MODULE__)
+      def may_require, do: []
 
       @impl unquote(__MODULE__)
       def enter(socket, _params), do: socket
@@ -157,7 +171,8 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Fact do
       @impl unquote(__MODULE__)
       def keeps_dependents?(_before, _after_event), do: false
 
-      defoverridable enter: 2,
+      defoverridable may_require: 0,
+                     enter: 2,
                      continue: 1,
                      back: 1,
                      revisitable?: 1,

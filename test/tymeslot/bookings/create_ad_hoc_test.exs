@@ -14,6 +14,7 @@ defmodule Tymeslot.Bookings.CreateAdHocTest do
   alias TymeslotWeb.Endpoint
 
   @moduletag :bookings
+  @moduletag sync: :meck
 
   describe "execute/1" do
     setup do

@@ -1,5 +1,5 @@
 defmodule TymeslotWeb.AdminLiveUsersTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :live
   @moduletag :auth

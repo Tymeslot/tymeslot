@@ -80,6 +80,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentRescheduled do
         button_text: dgettext("emails_booking", "Join Video Meeting"))
       end}
 
+      #{MeetingComponents.calendar_links_section(@intent, appointment_details, :moved)}
+
       #{MeetingComponents.actions_section(@intent, dgettext("emails_booking", "Does the new time not work?"), [%{text: dgettext("emails_booking", "Reschedule"), url: Map.get(appointment_details, :reschedule_url), style: :secondary}, %{text: dgettext("emails_booking", "Cancel Appointment"), url: Map.get(appointment_details, :cancel_url), style: :danger}])}
 
       #{reminders_callout(appointment_details)}
@@ -446,7 +448,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentRescheduled do
 
     #{GroupSession.text(appointment_details)}#{previous_time_line(appointment_details, :attendee, locale)}
     #{dgettext("emails_booking", "NEW MEETING DETAILS:")}
-    #{meeting_details}#{video_section}#{custom_answers}
+    #{meeting_details}#{video_section}#{custom_answers}#{MeetingComponents.calendar_links_text(appointment_details, :moved)}
     #{action_links}
     #{if reminders, do: "\n#{reminders}\n", else: ""}
     #{dgettext("emails_booking", "Looking forward to meeting you!")}

@@ -13,6 +13,8 @@ defmodule TymeslotWeb.Analytics.Providers do
   value into the release image.
   """
 
+  alias Tymeslot.AppEnv
+
   @type provider :: %{
           required(:provider) => :umami,
           required(:script_url) => String.t(),
@@ -27,7 +29,7 @@ defmodule TymeslotWeb.Analytics.Providers do
   """
   @spec all() :: [provider()]
   def all do
-    case Application.get_env(:tymeslot, :analytics_providers) do
+    case AppEnv.get_env(:tymeslot, :analytics_providers) do
       providers when is_list(providers) -> Enum.filter(providers, &valid?/1)
       _unset -> []
     end

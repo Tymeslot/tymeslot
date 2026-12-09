@@ -8,15 +8,14 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobRevokedGrantTest do
   with the expired-grant reason, still active, and the owner emailed.
   """
 
-  # async: false: the calendar API module and the Google OAuth credentials are
-  # application-wide configuration.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
 
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -30,9 +29,10 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobRevokedGrantTest do
   setup :verify_on_exit!
 
   setup do
-    put_env(:google_calendar_api_module, CalendarAPI)
-    put_env(:google_oauth, client_id: "google-id", client_secret: "google-secret")
-    :ok
+    with_scoped_config(:tymeslot,
+      google_calendar_api_module: CalendarAPI,
+      google_oauth: [client_id: "google-id", client_secret: "google-secret"]
+    )
   end
 
   test "flags the integration for reconnection and emails the owner" do
@@ -75,17 +75,5 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobRevokedGrantTest do
         "integration_type" => "calendar"
       }
     )
-  end
-
-  defp put_env(key, value) do
-    prior = Application.fetch_env(:tymeslot, key)
-    Application.put_env(:tymeslot, key, value)
-
-    on_exit(fn ->
-      case prior do
-        {:ok, prior_value} -> Application.put_env(:tymeslot, key, prior_value)
-        :error -> Application.delete_env(:tymeslot, key)
-      end
-    end)
   end
 end

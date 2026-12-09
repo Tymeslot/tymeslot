@@ -58,17 +58,6 @@ defmodule Tymeslot.Availability.TimeSlots do
   end
 
   @doc """
-  Parses a time slot string (e.g., "9:00 AM") into a Time struct.
-  """
-  @spec parse_time_slot(String.t()) :: Time.t()
-  def parse_time_slot(slot_string) do
-    case DateTimeUtils.parse_time_string(slot_string) do
-      {:ok, time} -> time
-      {:error, _reason} -> raise ArgumentError, "Invalid time slot: #{inspect(slot_string)}"
-    end
-  end
-
-  @doc """
   Parses a duration string into minutes, falling back to 30 for anything
   that is not a positive length (`Duration.parse_minutes/1`).
   """

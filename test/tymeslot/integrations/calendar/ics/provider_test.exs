@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.ProviderTest do
   path serves the local event cache rather than the feed.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :integrations
   @moduletag :unit

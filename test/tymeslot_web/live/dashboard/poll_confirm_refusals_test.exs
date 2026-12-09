@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Dashboard.PollConfirmRefusalsTest do
   own poll, only the host did, the time began while the page was open, or a
   booking the host cannot see holds it.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :polls
   @moduletag :live

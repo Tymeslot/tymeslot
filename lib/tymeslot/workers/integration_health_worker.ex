@@ -17,6 +17,7 @@ defmodule Tymeslot.Workers.IntegrationHealthWorker do
     ]
 
   require Logger
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Shared.IntegrationTypes
@@ -41,7 +42,7 @@ defmodule Tymeslot.Workers.IntegrationHealthWorker do
   end
 
   defp run_with_timeout(type, integration_id, job_id) do
-    timeout_ms = Application.get_env(:tymeslot, :health_check_timeout_ms, @job_timeout_ms)
+    timeout_ms = AppEnv.get_env(:tymeslot, :health_check_timeout_ms, @job_timeout_ms)
 
     case Bounded.run(
            fn -> health_check_module().perform_single_check(type, integration_id) end,
@@ -84,6 +85,6 @@ defmodule Tymeslot.Workers.IntegrationHealthWorker do
   end
 
   defp health_check_module do
-    Application.get_env(:tymeslot, :health_check_module, HealthCheck)
+    AppEnv.get_env(:tymeslot, :health_check_module, HealthCheck)
   end
 end

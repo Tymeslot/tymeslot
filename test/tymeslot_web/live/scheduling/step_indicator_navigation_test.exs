@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Live.Scheduling.StepIndicatorNavigationTest do
   there. Every shipped theme is walked; a theme that renders no indicator
   must offer no step either.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :themes
@@ -16,7 +16,6 @@ defmodule TymeslotWeb.Live.Scheduling.StepIndicatorNavigationTest do
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
@@ -28,7 +27,6 @@ defmodule TymeslotWeb.Live.Scheduling.StepIndicatorNavigationTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_all_mocks()
 
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->

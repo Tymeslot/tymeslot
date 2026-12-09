@@ -42,6 +42,16 @@
   }
 }
 
+/* A toast over the field the user has focused steps aside until the focus
+   leaves it (the `Flash` hook in utility_hooks.js adds the class). It keeps
+   its box, so the hook's overlap test stays put while it fades, and taps go
+   through it to the page. Outside the layers, like the cap above, so it
+   beats the toast's own utilities. */
+.flash-group > .flash-yield {
+  opacity: 0;
+  pointer-events: none;
+}
+
 
 /* ===================================
    TOOLTIP

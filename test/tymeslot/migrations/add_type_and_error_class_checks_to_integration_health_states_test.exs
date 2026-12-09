@@ -10,6 +10,7 @@ defmodule Tymeslot.Migrations.AddTypeAndErrorClassChecksToIntegrationHealthState
   @moduletag :integrations
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
