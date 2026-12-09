@@ -334,6 +334,16 @@ defmodule Tymeslot.LocalesTest do
       assert Locales.acceptable?("pseudo", :booking)
     end
 
+    test "pseudo?/1 names the pseudo locale only when pseudo-localisation is enabled" do
+      with_scoped_config(:tymeslot, :pseudo_locale_enabled, false)
+      refute Locales.pseudo?("pseudo")
+
+      with_scoped_config(:tymeslot, :pseudo_locale_enabled, true)
+      assert Locales.pseudo?("pseudo")
+      refute Locales.pseudo?("de")
+      refute Locales.pseudo?(nil)
+    end
+
     test "the pseudo locale is never a supported locale" do
       with_scoped_config(:tymeslot, :pseudo_locale_enabled, true)
       refute "pseudo" in Locales.supported_codes(:admin)

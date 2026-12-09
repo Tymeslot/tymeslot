@@ -107,6 +107,14 @@ defmodule Tymeslot.Locales do
     do: AppEnv.get_env(:tymeslot, :pseudo_locale_enabled, false) == true
 
   @doc """
+  Whether `code` is the pseudo locale and pseudo-localisation is enabled, so
+  that it may be applied on any surface. For a page that narrows the locale
+  lists further, so it can keep the pseudo locale the lists never contain.
+  """
+  @spec pseudo?(term()) :: boolean()
+  def pseudo?(code), do: code == @pseudo_code and pseudo_enabled?()
+
+  @doc """
   Whether `code` may be applied as the request locale on `surface`.
 
   A code is acceptable when it is in `supported_codes(surface)`, or when it is
