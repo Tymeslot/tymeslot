@@ -38,16 +38,27 @@ defmodule Tymeslot.Availability.SlotKey do
   end
 
   @doc """
-  The instant `key` names on `date` in `timezone`. A key carrying an offset
-  names nothing (`{:error, :invalid_time}`) where that time is not repeated,
-  or not with that offset.
+  The instant `key` names on `date` in `timezone`. A key names nothing
+  (`{:error, :invalid_time}`) when its time falls in the hour the clocks
+  skip, since no such time is ever offered, or when it carries an offset
+  where that time is not repeated, or not with that offset.
   """
   @spec resolve(Date.t(), String.t(), String.t()) :: {:ok, DateTime.t()} | {:error, term()}
   def resolve(%Date{} = date, key, timezone) do
     case parse(key) do
-      {:ok, {time, nil}} -> DateTimeUtils.resolve_local(date, time, timezone)
+      {:ok, {time, nil}} -> resolve_first(date, time, timezone)
       {:ok, {time, offset}} -> resolve_second(DateTime.new(date, time, timezone), offset)
       {:error, reason} -> {:error, reason}
+    end
+  end
+
+  # `DateTimeUtils.resolve_local/3` moves a skipped time to the end of the
+  # gap, which suits reading a schedule but would book a time the booker
+  # never picked.
+  defp resolve_first(date, time, timezone) do
+    case DateTime.new(date, time, timezone) do
+      {:gap, _just_before, _just_after} -> {:error, :invalid_time}
+      _exists -> DateTimeUtils.resolve_local(date, time, timezone)
     end
   end
 
