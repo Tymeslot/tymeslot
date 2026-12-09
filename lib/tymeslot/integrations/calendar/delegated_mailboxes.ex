@@ -44,6 +44,35 @@ defmodule Tymeslot.Integrations.Calendar.DelegatedMailboxes do
   def normalise(_other), do: []
 
   @doc """
+  The error for a mailbox in the list that Exchange would not open, naming
+  its address, which `Shared.ErrorMessages` words for the owner: `:permission`
+  for a refusal, `:not_found` for a mailbox or calendar the server does not
+  have, any other response code as it was answered, and anything else (a
+  transport failure) as it is.
+  """
+  @spec unreachable(String.t(), term()) ::
+          {:delegated_mailbox_unreachable, String.t(), :permission | :not_found | term()}
+  def unreachable(address, reason),
+    do: {:delegated_mailbox_unreachable, address, unreachable_reason(reason)}
+
+  # Discovery's `GetFolder` and the availability read's `GetUserAvailability`
+  # say the same two things in different codes.
+  defp unreachable_reason({:response_code, code})
+       when code in ["ErrorAccessDenied", "ErrorNoFreeBusyAccess"],
+       do: :permission
+
+  defp unreachable_reason({:response_code, code})
+       when code in [
+              "ErrorNonExistentMailbox",
+              "ErrorFolderNotFound",
+              "ErrorMailRecipientNotFound"
+            ],
+       do: :not_found
+
+  defp unreachable_reason({:response_code, code}), do: code
+  defp unreachable_reason(reason), do: reason
+
+  @doc """
   Checks a list for the rules that need no other field: its length, and that
   each address has the shape of a mailbox (`CredentialFields.mailbox/2`).
 

@@ -119,6 +119,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CreatedEvent
+  alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
   alias Tymeslot.Integrations.Calendar.Exchange.BusyIntervals
   alias Tymeslot.Integrations.Calendar.Exchange.Client
   alias Tymeslot.Integrations.Calendar.Exchange.ClientConfig
@@ -249,19 +250,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
         do: {:cont, {:ok, entries}},
         else: {:cont, {:ok, entries ++ [entry]}}
     else
-      {:error, reason} ->
-        {:halt, {:error, {:delegated_mailbox_unreachable, address, unreachable(reason)}}}
+      {:error, reason} -> {:halt, {:error, DelegatedMailboxes.unreachable(address, reason)}}
     end
   end
-
-  defp unreachable({:response_code, "ErrorAccessDenied"}), do: :permission
-
-  defp unreachable({:response_code, code})
-       when code in ["ErrorNonExistentMailbox", "ErrorFolderNotFound"],
-       do: :not_found
-
-  defp unreachable({:response_code, code}), do: code
-  defp unreachable(reason), do: reason
 
   @impl Tymeslot.Integrations.Calendar.Provider
   def discover_calendars_for_integration(integration) do

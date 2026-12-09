@@ -82,7 +82,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityDelegatedTest do
     test "a delegated mailbox's failure fails availability" do
       stub_mailboxes(%{@alex => fault_envelope("The mailbox could not be opened.")})
 
-      assert {:error, {:soap_fault, "The mailbox could not be opened."}} =
+      assert {:error,
+              {:delegated_mailbox_unreachable, @alex,
+               {:soap_fault, "The mailbox could not be opened."}}} =
                Provider.list_busy_intervals(config_with([alex_calendar()]), range())
 
       assert Enum.sort(asked()) == [@alex, @own]
@@ -91,8 +93,35 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityDelegatedTest do
     test "a delegated mailbox's empty answer fails availability rather than reading as free" do
       stub_mailboxes(%{@alex => ExchangeFixtures.empty_availability_response()})
 
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :no_response_code}} =
+               Provider.list_busy_intervals(config_with([alex_calendar()]), range())
+    end
+
+    test "a delegated mailbox the login may not read is named as refused" do
+      stub_mailboxes(%{
+        @alex => ExchangeFixtures.refused_availability_response("ErrorNoFreeBusyAccess")
+      })
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :permission}} =
+               Provider.list_busy_intervals(config_with([alex_calendar()]), range())
+    end
+
+    test "a delegated mailbox the server does not have is named as missing" do
+      stub_mailboxes(%{
+        @alex => ExchangeFixtures.refused_availability_response("ErrorMailRecipientNotFound")
+      })
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :not_found}} =
+               Provider.list_busy_intervals(config_with([alex_calendar()]), range())
+    end
+
+    test "the own mailbox's failure is not attributed to a delegated one" do
+      stub_mailboxes(%{@own => ExchangeFixtures.empty_availability_response()})
+
       assert {:error, :no_response_code} =
                Provider.list_busy_intervals(config_with([alex_calendar()]), range())
+
+      assert asked() == [@own]
     end
 
     test "the same address listed twice is asked once" do

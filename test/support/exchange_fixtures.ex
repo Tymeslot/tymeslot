@@ -231,6 +231,22 @@ defmodule Tymeslot.ExchangeFixtures do
   @spec empty_availability_response() :: String.t()
   def empty_availability_response, do: availability_envelope("")
 
+  @doc """
+  A `GetUserAvailability` response refusing its one mailbox with `code`, as a
+  server answers for a mailbox it does not have (`ErrorMailRecipientNotFound`)
+  or whose free/busy the login may not read (`ErrorNoFreeBusyAccess`).
+  """
+  @spec refused_availability_response(String.t()) :: String.t()
+  def refused_availability_response(code) do
+    availability_envelope("""
+    <m:FreeBusyResponseArray><m:FreeBusyResponse>
+        <m:ResponseMessage ResponseClass="Error">
+          <m:ResponseCode>#{code}</m:ResponseCode>
+        </m:ResponseMessage>
+      </m:FreeBusyResponse></m:FreeBusyResponseArray>
+    """)
+  end
+
   defp sync_change({:delete, id}), do: ~s(<t:Delete><t:ItemId Id="#{id}"/></t:Delete>)
 
   defp sync_change({kind, id}) when kind in [:create, :update] do
