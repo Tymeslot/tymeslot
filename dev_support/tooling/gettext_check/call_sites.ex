@@ -10,9 +10,14 @@ defmodule Tymeslot.GettextCheck.CallSites do
   message's position within it does not reach the catalogue. What can reach it
   is therefore:
 
-    * **each call whose name contains "gettext"**, whole, with its arguments:
-      `dgettext/3`, `dngettext/5`, `gettext_comment/1`, the `_noop` and
-      `_with_backend` forms, `Gettext.Macros.*` called by its full name;
+    * **each call whose name contains "gettext"**, with the arguments
+      extraction reads. For the gettext macros (`dgettext/3`, `dngettext/5`
+      and the rest, their `_with_backend` forms, local or through
+      `Gettext.Macros`) those are the backend, domain, context, message and
+      plural; the count and the bindings are read only at runtime, so a change
+      to them leaves the digest alone, though a gettext call nested inside
+      them counts as a call of its own. A `_noop` macro, `gettext_comment/1`
+      and any other call naming gettext count with every argument;
     * **each `use`, `import`, `require` or `alias` naming gettext**, which
       decides the backend, and so the catalogue, a call lands in;
     * **the definitions of module attributes those calls read**, since the
@@ -52,6 +57,19 @@ defmodule Tymeslot.GettextCheck.CallSites do
   @identifier ~r/[\w.]*gettext[\w.]*/i
   @directives [:use, :import, :require, :alias]
   @macro_definitions [:defmacro, :defmacrop]
+
+  # How many leading arguments each gettext macro expands at compile time; the
+  # count and the bindings after them are runtime values.
+  @compile_time_arity %{
+    "gettext" => 1,
+    "pgettext" => 2,
+    "dgettext" => 2,
+    "dpgettext" => 3,
+    "ngettext" => 2,
+    "pngettext" => 3,
+    "dngettext" => 3,
+    "dpngettext" => 4
+  }
 
   @doc """
   Returns the SHA-256 digest of the extraction-relevant parts of `contents`,
@@ -116,7 +134,29 @@ defmodule Tymeslot.GettextCheck.CallSites do
   end
 
   defp collect_node(node, {:ok, sites} = acc) do
-    if site?(node), do: {node, {:ok, [strip(node) | sites]}}, else: {node, acc}
+    if site?(node), do: {node, {:ok, [site(node) | sites]}}, else: {node, acc}
+  end
+
+  defp site({name, meta, args}) when is_atom(name),
+    do: strip({name, meta, compile_time_args(name, args)})
+
+  defp site(
+         {{:., _dot_meta, [{:__aliases__, _alias_meta, [:Gettext, :Macros]}, name]} = callee,
+          meta, args}
+       ),
+       do: strip({callee, meta, compile_time_args(name, args)})
+
+  defp site(node), do: strip(node)
+
+  defp compile_time_args(name, args) do
+    name = Atom.to_string(name)
+    base = String.replace_suffix(name, "_with_backend", "")
+    backend = if base == name, do: 0, else: 1
+
+    case Map.fetch(@compile_time_arity, base) do
+      {:ok, arity} -> Enum.take(args, arity + backend)
+      :error -> args
+    end
   end
 
   defp site?({{:., _dot_meta, [_receiver, name]}, _meta, args})
@@ -185,16 +225,20 @@ defmodule Tymeslot.GettextCheck.CallSites do
     end
   end
 
+  # The call is read as Elixir source is, so a gettext call nested in its
+  # bindings counts too.
   defp take_call(text, start, name_end, sites) do
-    case call_at(text, start, name_end) do
-      {site, stop} -> {:cont, {stop, [site | sites]}}
-      nil -> {:halt, :whole}
+    with {ast, stop} <- call_at(text, start, name_end),
+         {:ok, found} <- collect(ast) do
+      {:cont, {stop, Enum.reverse(found, sites)}}
+    else
+      _no_call -> {:halt, :whole}
     end
   end
 
-  # The call beginning at `start` whose name ends at `name_end`, parsed and
-  # stripped, with the offset just past its closing parenthesis; nil when the
-  # name is not followed by a parenthesised call that parses.
+  # The call beginning at `start` whose name ends at `name_end`, parsed, with
+  # the offset just past its closing parenthesis; nil when the name is not
+  # followed by a parenthesised call that parses.
   defp call_at(text, start, name_end) do
     rest = binary_part(text, name_end, byte_size(text) - name_end)
     open = byte_size(rest) - byte_size(String.trim_leading(rest))
@@ -204,7 +248,7 @@ defmodule Tymeslot.GettextCheck.CallSites do
          stop = name_end + open + 1 + inner,
          {:ok, ast} <-
            Code.string_to_quoted(binary_part(text, start, stop - start), emit_warnings: false) do
-      {strip(ast), stop}
+      {ast, stop}
     else
       _no_call -> nil
     end

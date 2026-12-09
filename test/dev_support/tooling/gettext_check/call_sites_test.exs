@@ -88,6 +88,22 @@ defmodule Tymeslot.GettextCheck.CallSitesTest do
              )
     end
 
+    test "ignores a call's bindings and count, which are read only at runtime" do
+      source =
+        ~s|def a(n, user) do\n  dngettext("booking", "One slot", "%{count} slots", n, url: url(user))\nend\n|
+
+      assert unchanged?("a.ex", source, edit(source, "url: url(user)", "url: link(user)"))
+      assert unchanged?("a.ex", source, edit(source, ", n,", ", length(user),"))
+      refute unchanged?("a.ex", source, edit(source, "%{count} slots", "%{count} times"))
+    end
+
+    test "counts a gettext call nested in another call's bindings" do
+      source =
+        ~s|def a, do: dgettext("booking", "Book %{what}", what: dgettext("booking", "a slot"))\n|
+
+      refute unchanged?("a.ex", source, edit(source, "a slot", "a time"))
+    end
+
     test "reads the calls inside a ~H template, not its markup" do
       source =
         ~s|def render(assigns) do\n  ~H"""\n  <p class="a">{dgettext("booking", "Hi %{n}", n: @name)}</p>\n  """\nend\n|
@@ -110,6 +126,14 @@ defmodule Tymeslot.GettextCheck.CallSitesTest do
 
     test "moves when a message changes" do
       refute unchanged?("page.html.heex", @template, edit(@template, "Save (draft)", "Save"))
+    end
+
+    test "ignores a call's bindings but counts a call nested in them" do
+      source =
+        ~s|<p>{dgettext("booking", "Hi %{n}", n: @name, by: dgettext("booking", "you"))}</p>\n|
+
+      assert unchanged?("page.html.heex", source, edit(source, "n: @name", "n: @user.name"))
+      refute unchanged?("page.html.heex", source, edit(source, ~s|"you"|, ~s|"them"|))
     end
   end
 
