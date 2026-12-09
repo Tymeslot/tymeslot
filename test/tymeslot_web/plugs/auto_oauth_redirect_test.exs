@@ -1,37 +1,30 @@
 defmodule TymeslotWeb.AutoOAuthRedirectTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :auth
   @moduletag :plugs
 
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2, with_scoped_config: 3]
   import Tymeslot.Factory, only: [insert: 1, insert: 2]
   import Tymeslot.Test.OAuthProviderStub
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.AuthTestHelpers
 
   setup :setup_providers
 
+  # `setup_providers/1` switches every provider on; SSO-only keeps the
+  # generic one alone and takes passwords away.
   setup do
-    original_password = Application.get_env(:tymeslot, :password_auth_enabled)
-    social_auth = Application.get_env(:tymeslot, :social_auth, [])
-
-    Application.put_env(:tymeslot, :password_auth_enabled, false)
-
-    Application.put_env(
-      :tymeslot,
-      :social_auth,
-      Keyword.merge(social_auth,
-        github_enabled: false,
-        google_enabled: false,
-        oauth_enabled: true
-      )
+    with_scoped_config(:tymeslot,
+      password_auth_enabled: false,
+      social_auth:
+        Keyword.merge(AppEnv.get_env(:tymeslot, :social_auth, []),
+          github_enabled: false,
+          google_enabled: false
+        )
     )
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :password_auth_enabled, original_password)
-      Application.put_env(:tymeslot, :social_auth, social_auth)
-    end)
   end
 
   test "starts generic OAuth from the login page in SSO-only mode", %{conn: conn} do
@@ -55,20 +48,16 @@ defmodule TymeslotWeb.AutoOAuthRedirectTest do
   end
 
   test "keeps the login page when password authentication is enabled", %{conn: conn} do
-    Application.put_env(:tymeslot, :password_auth_enabled, true)
+    with_scoped_config(:tymeslot, :password_auth_enabled, true)
 
     assert conn |> get(~p"/auth/login") |> html_response(200)
   end
 
   test "keeps the provider choices when another social provider is enabled", %{conn: conn} do
-    social_auth = Application.get_env(:tymeslot, :social_auth, [])
+    social_auth = AppEnv.get_env(:tymeslot, :social_auth, [])
 
     for provider <- [:github_enabled, :google_enabled] do
-      Application.put_env(
-        :tymeslot,
-        :social_auth,
-        Keyword.put(social_auth, provider, true)
-      )
+      with_scoped_config(:tymeslot, :social_auth, Keyword.put(social_auth, provider, true))
 
       assert conn |> recycle() |> get(~p"/auth/login") |> html_response(200)
     end
@@ -77,9 +66,8 @@ defmodule TymeslotWeb.AutoOAuthRedirectTest do
   test "returns to a protected deep link after the OAuth round trip", %{conn: conn} do
     user =
       insert(:user,
-        email: "sso-host@example.com",
         provider: "oauth",
-        provider_uid: "sso-auto-login",
+        provider_uid: "sso-auto-login-#{System.unique_integer([:positive])}",
         verified_at: ~U[2026-01-01 00:00:00Z]
       )
 
@@ -164,7 +152,8 @@ defmodule TymeslotWeb.AutoOAuthRedirectTest do
   end
 
   test "a public booking page does not start OAuth", %{conn: conn} do
-    %{profile: profile} = seed_booking_account("1", "sso-public-host", "Etc/UTC")
+    %{profile: profile} =
+      seed_booking_account("1", "sso-public-#{System.unique_integer([:positive])}", "Etc/UTC")
 
     assert conn |> get("/#{profile.username}") |> html_response(200)
   end
