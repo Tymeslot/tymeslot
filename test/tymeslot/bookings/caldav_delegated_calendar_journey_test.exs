@@ -222,6 +222,26 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
       %{integration: integration}
     end
 
+    test "is listed by a refresh, chosen, and takes the booking", ctx do
+      listed = refresh(ctx)
+
+      assert %{owner_name: "Alice", selected: false} = Enum.find(listed, &(&1.path == @alice))
+      assert %{owner_name: "Carol", read_only: true} = Enum.find(listed, &(&1.path == @carol))
+
+      assert {:ok, _updated} =
+               Calendar.set_calendar_state(ctx.user.id, ctx.integration.id, @alice, :block)
+
+      refute "10:00 AM" in slots(ctx)
+
+      meeting = book(ctx, "14:00")
+      assert meeting.calendar_path == @alice
+      assert %{success: 1, failure: 0} = drain_calendar_jobs()
+
+      assert {"PUT", put_path} = last_write(ctx.server)
+      assert String.starts_with?(put_path, @alice)
+      assert_origin(ctx.server)
+    end
+
     test "stays chosen and blocking while its owner's server does not answer", ctx do
       refresh(ctx)
 
