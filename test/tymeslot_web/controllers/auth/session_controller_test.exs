@@ -334,6 +334,16 @@ defmodule TymeslotWeb.SessionControllerTest do
       refute get_session(conn, :user_token)
     end
 
+    test "shows the signed-out message on the page it redirects to", %{conn: conn} do
+      user = Factory.insert(:user)
+      conn = conn |> AuthTestHelpers.log_in_user(user) |> delete(~p"/auth/logout")
+      redirect_path = redirected_to(conn)
+
+      html = conn |> recycle() |> get(redirect_path) |> html_response(200)
+
+      assert html =~ "Logged out successfully."
+    end
+
     # A Sign Out link left open while the session changed (signed out in
     # another tab, cookie expired) carries a token the server no longer
     # accepts. It must still sign out, not fail with a 403.
