@@ -834,3 +834,15 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
 msgstr ""
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr ""
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "List at most %{count} mailboxes"
+msgid_plural "List at most %{count} mailboxes"
+msgstr[0] ""
+msgstr[1] ""

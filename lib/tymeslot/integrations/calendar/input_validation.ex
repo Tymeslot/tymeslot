@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Calendar.CredentialFields
+  alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
   alias Tymeslot.Integrations.Calendar.Ics.Feed
   alias Tymeslot.Integrations.Shared.InputValidators
   alias Tymeslot.Security.SecurityLogger
@@ -65,7 +66,7 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
 
   @doc """
   Validates the Exchange connection form (name, url, username, password,
-  mailbox).
+  mailbox, and optionally the other people's mailboxes the login can open).
 
   Shares the first four fields with `validate_calendar_integration_form/2`
   and adds the one an EWS integration cannot work without: the mailbox the
@@ -76,6 +77,11 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
 
   No `calendar_paths`: an EWS folder is named by the opaque `FolderId` the
   server issues, and the form has no path input to validate.
+
+  `"delegated_mailboxes"` is optional: one address per line, commas also
+  accepted. It comes back as a normalised list under the same key, empty when
+  the param is absent, and a bad address is reported against that field by
+  name.
   """
   @spec validate_exchange_form(map(), keyword()) :: {:ok, map()} | {:error, map()}
   def validate_exchange_form(params, opts) do
@@ -86,7 +92,9 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
          {:ok, sanitized_url} <- CredentialFields.server_url(params["url"], metadata),
          {:ok, sanitized_username} <- CredentialFields.username(params["username"], metadata),
          {:ok, sanitized_password} <- CredentialFields.password(params["password"], metadata),
-         {:ok, sanitized_mailbox} <- CredentialFields.mailbox(params["mailbox"], metadata) do
+         {:ok, sanitized_mailbox} <- CredentialFields.mailbox(params["mailbox"], metadata),
+         {:ok, delegated_mailboxes} <-
+           delegated_mailboxes(params["delegated_mailboxes"], metadata) do
       SecurityLogger.log_security_event("exchange_integration_form_validation_success", %{
         ip_address: metadata[:ip],
         user_agent: metadata[:user_agent],
@@ -100,7 +108,8 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
          "url" => sanitized_url,
          "username" => sanitized_username,
          "password" => sanitized_password,
-         "mailbox" => sanitized_mailbox
+         "mailbox" => sanitized_mailbox,
+         "delegated_mailboxes" => delegated_mailboxes
        }}
     else
       {:error, errors} when is_map(errors) ->
@@ -176,6 +185,15 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
     end
   end
 
+  def validate_single_field(:delegated_mailboxes, value, opts) do
+    metadata = Keyword.get(opts, :metadata, %{})
+
+    case delegated_mailboxes(value, metadata) do
+      {:ok, mailboxes} -> {:ok, mailboxes}
+      {:error, %{delegated_mailboxes: error}} -> {:error, error}
+    end
+  end
+
   def validate_single_field(:calendar_paths, value, opts) do
     metadata = Keyword.get(opts, :metadata, %{})
 
@@ -186,6 +204,36 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
   end
 
   def validate_single_field(_field, _value, _opts), do: {:ok, nil}
+
+  defp delegated_mailboxes(value, metadata) do
+    case DelegatedMailboxes.validate(value, metadata) do
+      {:ok, mailboxes} ->
+        {:ok, mailboxes}
+
+      {:error, :too_many} ->
+        {:error,
+         %{
+           delegated_mailboxes:
+             dngettext(
+               "integrations_calendar",
+               "List at most %{count} mailboxes",
+               "List at most %{count} mailboxes",
+               DelegatedMailboxes.max_mailboxes()
+             )
+         }}
+
+      {:error, {:invalid_address, address}} ->
+        {:error,
+         %{
+           delegated_mailboxes:
+             dgettext(
+               "integrations_calendar",
+               "%{address} is not a valid mailbox address",
+               address: address
+             )
+         }}
+    end
+  end
 
   @doc """
   Validates the calendar subscription form (name and feed URL).

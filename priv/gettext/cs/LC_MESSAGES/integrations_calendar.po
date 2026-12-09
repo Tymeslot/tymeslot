@@ -834,3 +834,16 @@ msgstr "%{provider}: server neodpověděl včas. Pokud je server dostupný jen z
 #, elixir-autogen, elixir-format
 msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
 msgstr "Zkontrolujte, zda je adresa serveru správná. Obvykle končí na /EWS/Exchange.asmx"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} není platná adresa poštovní schránky"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "List at most %{count} mailboxes"
+msgid_plural "List at most %{count} mailboxes"
+msgstr[0] "Uveďte nejvýše %{count} poštovní schránku"
+msgstr[1] "Uveďte nejvýše %{count} poštovní schránky"
+msgstr[2] "Uveďte nejvýše %{count} poštovních schránek"

@@ -43,6 +43,12 @@ defmodule TymeslotWeb.Gettext.EctoErrorMsgids do
       "should be %{count} character(s)"
     )
 
+    dngettext_noop(
+      "errors",
+      "can list at most %{count} mailboxes",
+      "can list at most %{count} mailboxes"
+    )
+
     dngettext_noop("errors", "should be %{count} byte(s)", "should be %{count} byte(s)")
     dngettext_noop("errors", "should have %{count} item(s)", "should have %{count} item(s)")
 

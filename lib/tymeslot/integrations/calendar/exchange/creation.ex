@@ -103,7 +103,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Creation do
       "url" => url,
       "username" => username,
       "password" => password,
-      "mailbox" => mailbox
+      "mailbox" => mailbox,
+      "delegated_mailboxes" => delegated_mailboxes
     } = sanitized
 
     %{
@@ -115,6 +116,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Creation do
       password: password,
       provider_account_id: account_id(url, username),
       provider_account_email: mailbox,
+      delegated_mailboxes: delegated_mailboxes,
       verify_ssl: verify_ssl?(params),
       # No paths: an EWS folder has none. The selection lives entirely in
       # `calendar_list`, keyed by `FolderId`.

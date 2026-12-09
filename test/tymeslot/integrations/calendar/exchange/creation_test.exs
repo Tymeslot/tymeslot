@@ -89,6 +89,31 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
       assert integration.base_url == "https://mail.example.com/EWS/Exchange.asmx"
     end
 
+    test "persists the other mailboxes the form lists, normalised", %{user: user} do
+      stub_probe()
+
+      params = params(%{"delegated_mailboxes" => " Alex@Example.com "})
+
+      assert {:ok, integration} = ExchangeCreation.create_with_validation(user.id, params)
+      assert integration.delegated_mailboxes == ["alex@example.com"]
+    end
+
+    test "stores no other mailboxes when the form lists none", %{user: user} do
+      stub_probe()
+
+      assert {:ok, integration} = ExchangeCreation.create_with_validation(user.id, params())
+      assert integration.delegated_mailboxes == []
+    end
+
+    test "reports an invalid other mailbox on the form without probing", %{user: user} do
+      params = params(%{"delegated_mailboxes" => "alex@example.com\nnope"})
+
+      assert {:error, {:form_errors, %{delegated_mailboxes: message}}} =
+               ExchangeCreation.create_with_validation(user.id, params)
+
+      assert message =~ "nope"
+    end
+
     test "leaves every discovered folder writable", %{user: user} do
       stub_probe()
 

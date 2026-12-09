@@ -834,3 +834,16 @@ msgstr "Не вдалося дочекатися відповіді (%{provider}
 #, elixir-autogen, elixir-format
 msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
 msgstr "Перевірте, чи правильна адреса сервера. Зазвичай вона закінчується на /EWS/Exchange.asmx"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} не є коректною адресою поштової скриньки"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "List at most %{count} mailboxes"
+msgid_plural "List at most %{count} mailboxes"
+msgstr[0] "Вкажіть щонайбільше %{count} поштову скриньку"
+msgstr[1] "Вкажіть щонайбільше %{count} поштові скриньки"
+msgstr[2] "Вкажіть щонайбільше %{count} поштових скриньок"

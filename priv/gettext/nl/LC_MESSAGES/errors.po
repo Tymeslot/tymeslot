@@ -933,3 +933,25 @@ msgstr "Betaalde groepsafspraken kunnen niet als reeks worden geboekt."
 #, elixir-autogen, elixir-format
 msgid "The form was sent a moment too soon after it opened. Please check your details and send it again."
 msgstr "Het formulier is te snel na het openen verstuurd. Controleer je gegevens en verstuur het opnieuw."
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} is geen geldig postvakadres"
+
+#: lib/tymeslot_web/gettext/ecto_error_msgids.ex
+#, elixir-autogen, elixir-format
+msgid "can list at most %{count} mailboxes"
+msgid_plural "can list at most %{count} mailboxes"
+msgstr[0] "kan maximaal %{count} postvak bevatten"
+msgstr[1] "kan maximaal %{count} postvakken bevatten"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "can only be set on an Exchange integration"
+msgstr "kan alleen worden ingesteld bij een Exchange-koppeling"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "is your own mailbox"
+msgstr "is je eigen postvak"

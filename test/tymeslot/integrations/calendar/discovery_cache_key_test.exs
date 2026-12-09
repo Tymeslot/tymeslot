@@ -107,4 +107,36 @@ defmodule Tymeslot.Integrations.Calendar.DiscoveryCacheKeyTest do
     refute rendered =~ "alice"
     refute rendered =~ "dav.example.com"
   end
+
+  test "keys discoveries that differ only in delegated mailboxes apart" do
+    base = config("right")
+
+    with_alex = Map.put(base, :delegated_mailboxes, ["alex@example.com"])
+    with_sam = Map.put(base, :delegated_mailboxes, ["sam@example.com"])
+
+    keys =
+      for config <- [base, with_alex, with_sam],
+          do: DiscoveryService.build_cache_key(:exchange, config, {:user, 106})
+
+    assert length(Enum.uniq(keys)) == 3
+  end
+
+  test "keys the same delegated mailboxes alike whatever their order" do
+    one = Map.put(config("right"), :delegated_mailboxes, ["alex@example.com", "sam@example.com"])
+
+    other =
+      Map.put(config("right"), :delegated_mailboxes, ["sam@example.com", "alex@example.com"])
+
+    assert DiscoveryService.build_cache_key(:exchange, one, {:user, 106}) ==
+             DiscoveryService.build_cache_key(:exchange, other, {:user, 106})
+  end
+
+  test "keeps a config without the field on its existing key" do
+    assert DiscoveryService.build_cache_key(:caldav, config("right"), {:user, 106}) ==
+             DiscoveryService.build_cache_key(
+               :caldav,
+               Map.put(config("right"), :delegated_mailboxes, []),
+               {:user, 106}
+             )
+  end
 end

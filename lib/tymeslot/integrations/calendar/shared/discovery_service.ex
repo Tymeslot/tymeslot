@@ -37,12 +37,18 @@ defmodule Tymeslot.Integrations.Calendar.Shared.DiscoveryService do
   def build_cache_key(provider, config, actor) do
     credentials =
       Enum.map_join(
-        [config[:base_url], config[:username], config[:password]],
+        [config[:base_url], config[:username], config[:password], mailboxes_key(config)],
         <<0>>,
         &to_string/1
       )
 
     {provider, actor, :crypto.hash(:sha256, credentials)}
+  end
+
+  # The mailboxes an Exchange discovery lists change what it returns, so they
+  # are part of the key; sorted, because the order they were typed in does not.
+  defp mailboxes_key(config) do
+    config |> Map.get(:delegated_mailboxes, []) |> List.wrap() |> Enum.sort() |> Enum.join(",")
   end
 
   @doc """

@@ -834,3 +834,15 @@ msgstr "O %{provider} não respondeu a tempo. Se o servidor só puder ser acessa
 #, elixir-autogen, elixir-format
 msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
 msgstr "Confira se o endereço do servidor está correto. Ele normalmente termina em /EWS/Exchange.asmx"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} não é um endereço de caixa de correio válido"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "List at most %{count} mailboxes"
+msgid_plural "List at most %{count} mailboxes"
+msgstr[0] "Liste no máximo %{count} caixa de correio"
+msgstr[1] "Liste no máximo %{count} caixas de correio"

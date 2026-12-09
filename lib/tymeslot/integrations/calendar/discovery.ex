@@ -469,13 +469,30 @@ defmodule Tymeslot.Integrations.Calendar.Discovery do
   # `true` default; the Exchange connection form does offer it, because an
   # on-premises Exchange behind a self-signed certificate is the ordinary case
   # rather than the exception, and discovery runs before the integration whose
-  # column would otherwise carry the setting exists.
+  # column would otherwise carry the setting exists. `delegated_mailboxes` is
+  # carried the same way, for the same reason.
   defp credentials_config(url, username, password, opts) do
     config = %{base_url: url, username: username, password: password}
 
+    config
+    |> put_verify_ssl(opts)
+    |> put_delegated_mailboxes(opts)
+  end
+
+  defp put_verify_ssl(config, opts) do
     case Keyword.fetch(opts, :verify_ssl) do
       {:ok, verify_ssl} when is_boolean(verify_ssl) -> Map.put(config, :verify_ssl, verify_ssl)
       _not_given -> config
+    end
+  end
+
+  # The other mailboxes an Exchange login should also be searched for
+  # calendars. Left out when none are given, so the CalDAV families' config
+  # stays exactly what it was.
+  defp put_delegated_mailboxes(config, opts) do
+    case Keyword.get(opts, :delegated_mailboxes, []) do
+      [_first | _rest] = mailboxes -> Map.put(config, :delegated_mailboxes, mailboxes)
+      _none -> config
     end
   end
 
