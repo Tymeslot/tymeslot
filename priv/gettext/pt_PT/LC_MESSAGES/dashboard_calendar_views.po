@@ -71,7 +71,7 @@ msgstr "Nada planeado nestas semanas."
 #: lib/tymeslot_web/live/dashboard/calendar/view_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Show later"
-msgstr "Mostrar mais tarde"
+msgstr "Mostrar eventos seguintes"
 
 #: lib/tymeslot_web/live/dashboard/calendar/view_strings.ex
 #, elixir-autogen, elixir-format

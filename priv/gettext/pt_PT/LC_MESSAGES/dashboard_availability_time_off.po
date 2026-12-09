@@ -69,12 +69,12 @@ msgstr "Tudo o que adicionar aparece aqui."
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Away from (first day)"
-msgstr "Fora a partir de (primeiro dia)"
+msgstr "Ausente a partir de (primeiro dia)"
 
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Back at (last day)"
-msgstr "De volta a partir de (último dia)"
+msgstr "Ausente até (último dia)"
 
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #, elixir-autogen, elixir-format
@@ -135,7 +135,7 @@ msgstr "Nenhuma ausência futura"
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Note (only you see this)"
-msgstr "Nota (só o próprio vê)"
+msgstr "Nota (só visível para si)"
 
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #, elixir-autogen, elixir-format
@@ -191,7 +191,7 @@ msgstr "Ausência adicionada"
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Time off only stops new bookings. These keep their times until you move or cancel them."
-msgstr "A ausência só impede novas marcações. Estas mantêm as suas horas até as remarcar ou cancelar."
+msgstr "A ausência só impede novas marcações. Essas marcações mantêm as respetivas horas até as remarcar ou cancelar."
 
 #: lib/tymeslot_web/live/dashboard/availability/time_off_card.ex
 #, elixir-autogen, elixir-format

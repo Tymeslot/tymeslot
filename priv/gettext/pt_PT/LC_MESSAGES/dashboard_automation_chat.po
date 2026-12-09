@@ -103,7 +103,7 @@ msgstr "Canal"
 #: lib/tymeslot_web/live/dashboard/automation/slack_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Channel hint (optional)"
-msgstr "Dica de canal (opcional)"
+msgstr "Indicação do canal (opcional)"
 
 #: lib/tymeslot_web/live/dashboard/automation/slack_card.ex
 #, elixir-autogen, elixir-format
@@ -123,7 +123,7 @@ msgstr "Chat: %{chat_id}"
 #: lib/tymeslot_web/live/dashboard/automation/telegram_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Click the button below to open Telegram and link your account. Once connected, you'll configure notification preferences."
-msgstr "Clique no botão abaixo para abrir o Telegram e associar a sua conta. Depois de ligar, configura as preferências de notificação."
+msgstr "Clique no botão abaixo para abrir o Telegram e associar a sua conta. Depois de ligada, poderá configurar as preferências de notificação."
 
 #: lib/tymeslot_web/live/dashboard/automation/slack_form_component.ex
 #: lib/tymeslot_web/live/dashboard/automation/telegram_form_component.ex
@@ -347,7 +347,7 @@ msgstr "Último acionamento: %{time}"
 #: lib/tymeslot_web/live/dashboard/automation/slack_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Leave blank to keep current URL"
-msgstr "Deixe em branco para manter a URL atual"
+msgstr "Deixe em branco para manter o URL atual"
 
 #: lib/tymeslot_web/live/dashboard/automation/slack_form_component.ex
 #, elixir-autogen, elixir-format
@@ -389,7 +389,7 @@ msgstr "Nenhuma integração com o Telegram"
 #: lib/tymeslot_web/live/dashboard/automation/slack_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "No channels available. Invite the Tymeslot bot to at least one channel in Slack, then click Refresh."
-msgstr "Nenhum canal disponível. Convide o bot do Tymeslot para pelo menos um canal no Slack e clique em Recarregar."
+msgstr "Nenhum canal disponível. Convide o bot do Tymeslot para pelo menos um canal no Slack e clique em «Recarregar»."
 
 #: lib/tymeslot_web/live/dashboard/automation/telegram_form_component.ex
 #, elixir-autogen, elixir-format
@@ -405,7 +405,7 @@ msgstr "Cole o URL de Incoming Webhook que o Slack gerou para o seu canal."
 #: lib/tymeslot_web/live/dashboard/automation/telegram_card.ex
 #, elixir-autogen, elixir-format
 msgid "Paused"
-msgstr "Pausado"
+msgstr "Em pausa"
 
 #: lib/tymeslot_web/live/dashboard/automation/slack_card.ex
 #, elixir-autogen, elixir-format
@@ -671,7 +671,7 @@ msgstr "Para descobrir o seu ID do chat, envie uma mensagem a %{bot} ou adicione
 #: lib/tymeslot_web/live/dashboard/automation/slack_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot will post booking notifications to this channel. Public channels appear automatically; for a private channel, invite the Tymeslot bot in Slack (%{command}), then click Refresh."
-msgstr "O Tymeslot vai publicar as notificações de marcação neste canal. Os canais públicos aparecem automaticamente; para um canal privado, convide o bot do Tymeslot no Slack (%{command}) e clique em Recarregar."
+msgstr "O Tymeslot vai publicar as notificações de marcação neste canal. Os canais públicos aparecem automaticamente; para um canal privado, convide o bot do Tymeslot no Slack (%{command}) e clique em «Recarregar»."
 
 #: lib/tymeslot_web/live/dashboard/automation/slack_form_component.ex
 #, elixir-autogen, elixir-format
@@ -701,7 +701,7 @@ msgstr "As suas integrações com o Telegram"
 #: lib/tymeslot_web/live/dashboard/automation/slack_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "our Slack docs"
-msgstr "a nossa documentação do Slack"
+msgstr "nossa documentação do Slack"
 
 #: lib/tymeslot_web/live/dashboard/automation/telegram_card.ex
 #, elixir-autogen, elixir-format
@@ -766,7 +766,7 @@ msgstr "Falta o URL de webhook. Adicione-o novamente para continuar."
 #: lib/tymeslot/slack/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Your plan does not include Slack notifications. Upgrade to connect Slack."
-msgstr "O seu plano não inclui notificações no Slack. Faça upgrade para ligar o Slack."
+msgstr "O seu plano não inclui notificações no Slack. Mude para um plano superior para ligar o Slack."
 
 #: lib/tymeslot/slack/error_messages.ex
 #, elixir-autogen, elixir-format
@@ -776,12 +776,12 @@ msgstr "Não foi possível verificar o seu plano neste momento. Tente novamente 
 #: lib/tymeslot/slack/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Slack app install is not available on this deployment. Use a webhook URL instead."
-msgstr "Não é possível instalar a app do Slack nesta instalação. Use antes um URL de webhook."
+msgstr "Não é possível instalar a aplicação do Slack neste servidor. Use antes um URL de webhook."
 
 #: lib/tymeslot/slack/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Slack app is not configured as a bot token app. Check your Slack app settings and ensure the OAuth scopes grant a bot token."
-msgstr "A app do Slack não está configurada para usar token de bot. Verifique as definições da sua app do Slack e garanta que os âmbitos OAuth concedem um token de bot."
+msgstr "A aplicação do Slack não está configurada para usar um token de bot. Verifique as definições da sua aplicação do Slack e confirme que os âmbitos OAuth concedem um token de bot."
 
 #: lib/tymeslot/slack/error_messages.ex
 #, elixir-autogen, elixir-format
@@ -837,7 +837,7 @@ msgstr "Eliminar %{name}"
 #: lib/tymeslot/telegram/telegram.ex
 #, elixir-autogen, elixir-format
 msgid "Could not reach Telegram"
-msgstr "Não foi possível ligar ao Telegram"
+msgstr "Não foi possível contactar o Telegram"
 
 #: lib/tymeslot/telegram/telegram.ex
 #, elixir-autogen, elixir-format
@@ -863,7 +863,7 @@ msgstr "O bot partilhado do Telegram não está configurado"
 #: lib/tymeslot_web/live/dashboard/automation/telegram_card.ex
 #, elixir-autogen, elixir-format
 msgid "Paused: your plan doesn't include automations. Upgrading resumes it."
-msgstr "Pausado: o seu plano não inclui automações. Ao fazer upgrade, a integração é retomada automaticamente."
+msgstr "Em pausa: o seu plano não inclui automações. Ao mudar para um plano superior, a integração é retomada."
 
 #: lib/tymeslot_web/live/dashboard/automation/telegram/form_handlers.ex
 #, elixir-autogen, elixir-format

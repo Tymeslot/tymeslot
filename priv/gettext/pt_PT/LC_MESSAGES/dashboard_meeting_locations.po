@@ -121,7 +121,7 @@ msgstr "Novo local guardado"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/venue_picker.ex
 #, elixir-autogen, elixir-format
 msgid "No address selected: bookers are told it will be arranged after booking."
-msgstr "Nenhuma morada selecionada: quem marca é informado de que será combinada depois da marcação."
+msgstr "Nenhuma morada selecionada: quem marca recebe a indicação de que a morada será combinada depois da marcação."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/locations_section.ex
 #, elixir-autogen, elixir-format
@@ -232,7 +232,7 @@ msgstr "Onde esta reunião se realiza. Adicione um segundo local e quem marca po
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/locations_section.ex
 #, elixir-autogen, elixir-format
 msgid "Where this meeting is held. Group bookings use one location, fixed in advance, so everyone in a slot meets in the same place."
-msgstr "Onde esta reunião se realiza. As marcações de grupo usam um único local, definido com antecedência, para que todos no mesmo horário se encontrem no mesmo sítio."
+msgstr "Onde esta reunião se realiza. As marcações de grupo usam um único local, definido com antecedência, para que todas as pessoas marcadas na mesma hora se encontrem no mesmo sítio."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
@@ -252,9 +252,9 @@ msgstr "Ainda não tem locais guardados. Adicione um aqui: as marcações de gru
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/new_venue_component.ex
 #, elixir-autogen, elixir-format
 msgid "e.g., Berlin office"
-msgstr "ex.: Escritório de Lisboa"
+msgstr "p. ex.: Escritório de Lisboa"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
 msgid "e.g., Our London office"
-msgstr "ex.: O nosso escritório em Lisboa"
+msgstr "p. ex.: O nosso escritório em Lisboa"

@@ -33,7 +33,7 @@ msgstr[1] "%{name} recebeu a confirmação de todas as %{count} sessões."
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} would like to book time with you."
-msgstr "%{name} gostaria de marcar um horário consigo."
+msgstr "%{name} gostaria de marcar uma reunião consigo."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
@@ -125,7 +125,7 @@ msgstr "Se não responder até %{deadline}, este pedido caduca e todas as sessõ
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "If you don't answer by %{deadline}, this request lapses and the slot is released."
-msgstr "Se não responder até %{deadline}, este pedido caduca e o horário é libertado."
+msgstr "Se não responder até %{deadline}, este pedido caduca e a hora volta a ficar livre."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
@@ -145,7 +145,7 @@ msgstr "Mensagem"
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Nobody answered in time, so the slot was released and %{name} was told."
-msgstr "Ninguém respondeu a tempo, por isso o horário foi libertado e %{name} recebeu o aviso."
+msgstr "Ninguém respondeu a tempo, por isso a hora voltou a ficar livre e %{name} recebeu o aviso."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
@@ -175,17 +175,17 @@ msgstr "Partilhado com %{name}."
 #: lib/tymeslot_web/live/meeting_request_live.ex
 #, elixir-autogen, elixir-format
 msgid "That time has since been booked by somebody else, so this request can no longer be approved."
-msgstr "Entretanto, outra pessoa marcou esse horário, por isso este pedido já não pode ser aprovado."
+msgstr "Entretanto, outra pessoa marcou essa hora, por isso este pedido já não pode ser aprovado."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "The deadline to answer this request has passed, so it can no longer be confirmed. The slot will be released shortly; %{name} has not been told yet."
-msgstr "O prazo para responder a este pedido terminou, por isso já não pode ser confirmado. O horário será libertado em breve; %{name} ainda não recebeu o aviso."
+msgstr "O prazo para responder a este pedido terminou, por isso já não pode ser confirmado. A hora voltará a ficar livre em breve; %{name} ainda não recebeu o aviso."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "The slot is free again and %{name} has been told."
-msgstr "O horário ficou novamente livre e %{name} recebeu o aviso."
+msgstr "A hora ficou novamente livre e %{name} recebeu o aviso."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
@@ -205,17 +205,17 @@ msgstr "A hora de início desta reunião já passou, por isso já não pode ser 
 #: lib/tymeslot_web/live/meeting_request_live.ex
 #, elixir-autogen, elixir-format
 msgid "This request had already been answered."
-msgstr "Este pedido já tinha sido respondido."
+msgstr "Já tinha sido dada resposta a este pedido."
 
 #: lib/tymeslot_web/live/meeting_request_live.ex
 #, elixir-autogen, elixir-format
 msgid "This request has changed since this page was opened, so it can no longer be answered here. Open the most recent request email to answer it."
-msgstr "Este pedido foi alterado desde que esta página foi aberta, por isso já não pode ser respondido aqui. Abra o e-mail de pedido mais recente para lhe responder."
+msgstr "Este pedido foi alterado desde que esta página foi aberta, por isso já não é possível responder-lhe aqui. Abra o e-mail de pedido mais recente para lhe responder."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Too late to answer"
-msgstr "Tarde demais para responder"
+msgstr "Demasiado tarde para responder"
 
 #: lib/tymeslot_web/live/meeting_request_live.ex
 #, elixir-autogen, elixir-format

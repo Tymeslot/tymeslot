@@ -14,7 +14,7 @@ msgstr ""
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/lengths_field.ex
 #, elixir-autogen, elixir-format
 msgid "A group meeting type offers a single duration."
-msgstr "Um tipo de reunião em grupo oferece uma única duração."
+msgstr "Um tipo de reunião de grupo oferece uma única duração."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/lengths_field.ex
 #, elixir-autogen, elixir-format
@@ -24,7 +24,7 @@ msgstr "Duração adicional (minutos)"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/lengths_field.ex
 #, elixir-autogen, elixir-format
 msgid "Bookers choose one of these durations before picking a time. Each booking lasts the duration chosen; the price is the same for all."
-msgstr "Quem marca escolhe uma destas durações antes de escolher um horário. Cada marcação dura o tempo escolhido; o preço é o mesmo para todas."
+msgstr "Quem marca escolhe uma destas durações antes de escolher uma hora. Cada marcação dura o tempo escolhido; o preço é o mesmo para todas."
 
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
@@ -54,7 +54,7 @@ msgstr "Remover esta duração"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/slot_interval_field.ex
 #, elixir-autogen, elixir-format
 msgid "Start times follow whichever length the booker picks, so each length offers a different set of times. Choose a fixed interval to offer the same start times for every length."
-msgstr "Os horários de início seguem a duração escolhida por quem marca, pelo que cada duração oferece horários diferentes. Escolha um intervalo fixo para oferecer os mesmos horários de início em todas as durações."
+msgstr "As horas de início seguem a duração escolhida por quem marca, pelo que cada duração oferece horas diferentes. Escolha um intervalo fixo para oferecer as mesmas horas de início em todas as durações."
 
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format

@@ -155,7 +155,7 @@ msgstr "Tomate"
 #: lib/tymeslot_web/components/dashboard/colour_swatches.ex
 #, elixir-autogen, elixir-format
 msgid "Default colour"
-msgstr "Cor padrão"
+msgstr "Cor predefinida"
 
 #: lib/tymeslot_web/live/dashboard/calendar/command_bar.ex
 #, elixir-autogen, elixir-format
@@ -175,7 +175,7 @@ msgstr "Não bloqueia"
 #: lib/tymeslot_web/live/dashboard/calendar/phone_tabs.ex
 #, elixir-autogen, elixir-format
 msgid "Views"
-msgstr "Visualizações"
+msgstr "Vistas"
 
 #: lib/tymeslot_web/live/dashboard/calendar/sync_banner.ex
 #, elixir-autogen, elixir-format
@@ -192,7 +192,7 @@ msgstr "%{account} não está a responder. Os eventos dessa conta podem estar de
 #: lib/tymeslot_web/live/dashboard/calendar/sync_banner.ex
 #, elixir-autogen, elixir-format
 msgid "%{account} isn't responding. Your change to “%{title}” is saved here and will be sent automatically."
-msgstr "%{account} não está a responder. A sua alteração a “%{title}” está guardada aqui e será enviada automaticamente."
+msgstr "%{account} não está a responder. A sua alteração a «%{title}» está guardada aqui e será enviada automaticamente."
 
 #: lib/tymeslot_web/live/dashboard/calendar/sync_banner.ex
 #, elixir-autogen, elixir-format
@@ -222,7 +222,7 @@ msgstr[1] "%{count} alterações estão guardadas aqui e serão enviadas automat
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} more all-day events on %{date}"
-msgstr "Outros eventos de dia inteiro, %{date}: %{count}"
+msgstr "Mais %{count} eventos de dia inteiro em %{date}"
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
@@ -238,7 +238,7 @@ msgstr "%{date}, dia inteiro"
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
 msgid "%{date}, open day view"
-msgstr "%{date}, abrir visualização do dia"
+msgstr "%{date}, abrir vista do dia"
 
 #: lib/tymeslot_web/live/dashboard/calendar/period_labels.ex
 #: lib/tymeslot_web/live/dashboard/calendar/preview.ex
@@ -286,7 +286,7 @@ msgstr "Outro evento está a ser movido. Tente novamente dentro de instantes."
 #: lib/tymeslot_web/live/dashboard/calendar/shortcut_help.ex
 #, elixir-autogen, elixir-format
 msgid "Arrow keys move between events. Press C to add an event at the next free time. Press Enter to open the focused event, E to edit it, and M to move it: arrow keys then shift it, Shift with the arrow keys changes its length, Enter confirms and Escape cancels. Press Delete to delete the event and Ctrl Z (Cmd Z on a Mac) to undo."
-msgstr "As setas navegam entre os eventos. Prima C para adicionar um evento na próxima hora livre. Prima Enter para abrir o evento em foco, E para o editar e M para o mover: as setas deslocam-no, Shift com as setas altera a duração, Enter confirma e Escape cancela. Prima Delete para eliminar o evento e Ctrl Z (Cmd Z num Mac) para anular."
+msgstr "As teclas de seta permitem navegar entre os eventos. Prima C para adicionar um evento na próxima hora livre. Prima Enter para abrir o evento em foco, E para o editar e M para o mover: depois, as setas deslocam-no, Shift com as setas altera a duração, Enter confirma e Escape cancela. Prima Delete para eliminar o evento e Ctrl Z (Cmd Z num Mac) para anular."
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
@@ -374,17 +374,17 @@ msgstr "Eliminar sem avisar"
 #: lib/tymeslot_web/live/dashboard/calendar/delete_confirm_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delete “%{title}”?"
-msgstr "Eliminar “%{title}”?"
+msgstr "Eliminar «%{title}»?"
 
 #: lib/tymeslot_web/live/dashboard/calendar/deletion.ex
 #, elixir-autogen, elixir-format
 msgid "Deleted “%{title}”"
-msgstr "Evento “%{title}” eliminado"
+msgstr "Evento «%{title}» eliminado"
 
 #: lib/tymeslot_web/live/dashboard/calendar/deletion.ex
 #, elixir-autogen, elixir-format
 msgid "Deleting “%{title}”…"
-msgstr "A eliminar “%{title}”…"
+msgstr "A eliminar «%{title}»…"
 
 #: lib/tymeslot_web/live/dashboard/calendar/display_options.ex
 #, elixir-autogen, elixir-format
@@ -401,7 +401,7 @@ msgstr "Fechar"
 #: lib/tymeslot_web/live/dashboard/calendar/toolbar.ex
 #, elixir-autogen, elixir-format
 msgid "Display options"
-msgstr "Opções de exibição"
+msgstr "Opções de apresentação"
 
 #: lib/tymeslot_web/live/dashboard/calendar/preview.ex
 #, elixir-autogen, elixir-format
@@ -478,12 +478,12 @@ msgstr "A carregar calendário"
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Move cancelled. %{title} stays at %{when}."
-msgstr "Movimento cancelado. %{title} continua em %{when}."
+msgstr "Mudança cancelada. %{title} mantém-se em %{when}."
 
 #: lib/tymeslot_web/live/dashboard/calendar/manipulation.ex
 #, elixir-autogen, elixir-format
 msgid "Moved back to %{when}"
-msgstr "De volta a %{when}"
+msgstr "Reposto em %{when}"
 
 #: lib/tymeslot_web/live/dashboard/calendar/manipulation.ex
 #, elixir-autogen, elixir-format
@@ -580,12 +580,12 @@ msgstr "Só de leitura"
 #: lib/tymeslot_web/live/dashboard/calendar/sync_banner.ex
 #, elixir-autogen, elixir-format
 msgid "Reconnect"
-msgstr "Religar"
+msgstr "Voltar a ligar"
 
 #: lib/tymeslot_web/live/dashboard/calendar/deletion.ex
 #, elixir-autogen, elixir-format
 msgid "Removed “%{title}”"
-msgstr "Evento “%{title}” removido"
+msgstr "Evento «%{title}» removido"
 
 #: lib/tymeslot_web/live/dashboard/calendar/command_bar.ex
 #: lib/tymeslot_web/live/dashboard/calendar/preview.ex
@@ -674,7 +674,7 @@ msgstr "Este calendário não aceita regras de repetição do Tymeslot."
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This event is moving to another calendar. Please make the change once it has moved."
-msgstr "Este evento está a ser movido para outro calendário. Faça a alteração depois de ele ser movido."
+msgstr "Este evento está a ser movido para outro calendário. Faça a alteração quando a mudança terminar."
 
 #: lib/tymeslot_web/live/dashboard/calendar/deletion.ex
 #, elixir-autogen, elixir-format
@@ -684,7 +684,7 @@ msgstr "Este evento ainda está a ser guardado. Elimine-o quando terminar de gua
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This is a booking. Reschedule or cancel it from Bookings."
-msgstr "Esta é uma marcação. Remarque-a ou cancele-a em Marcações."
+msgstr "Esta é uma marcação. Remarque-a ou cancele-a em «Marcações»."
 
 #: lib/tymeslot_web/live/dashboard/calendar/delete_confirm_modal.ex
 #, elixir-autogen, elixir-format
@@ -694,7 +694,7 @@ msgstr "Esta é a cópia de uma marcação no calendário. Eliminá-la cancela a
 #: lib/tymeslot_web/live/dashboard/calendar/deletion.ex
 #, elixir-autogen, elixir-format
 msgid "Too late to undo: “%{title}” has already been deleted."
-msgstr "Tarde demais para anular: o evento “%{title}” já foi eliminado."
+msgstr "Demasiado tarde para anular: o evento «%{title}» já foi eliminado."
 
 #: lib/tymeslot_web/live/dashboard/calendar/preview.ex
 #, elixir-autogen, elixir-format
@@ -709,7 +709,7 @@ msgstr "Anular"
 #: lib/tymeslot_web/live/dashboard/calendar/toolbar.ex
 #, elixir-autogen, elixir-format
 msgid "View"
-msgstr "Visualização"
+msgstr "Vista"
 
 #: lib/tymeslot_web/live/dashboard/calendar/sync_status.ex
 #, elixir-autogen, elixir-format
@@ -719,7 +719,7 @@ msgstr "Pediu várias sincronizações recentemente. Tente novamente dentro de a
 #: lib/tymeslot_web/live/dashboard/calendar/sync_banner.ex
 #, elixir-autogen, elixir-format
 msgid "Your change to “%{title}” is saved here and will be sent to %{account} automatically."
-msgstr "A sua alteração a “%{title}” está guardada aqui e será enviada automaticamente para %{account}."
+msgstr "A sua alteração a «%{title}» está guardada aqui e será enviada automaticamente para %{account}."
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
@@ -735,18 +735,18 @@ msgstr "terminado"
 #, elixir-autogen, elixir-format
 msgid "in %{count} day"
 msgid_plural "in %{count} days"
-msgstr[0] "em %{count} dia"
-msgstr[1] "em %{count} dias"
+msgstr[0] "daqui a %{count} dia"
+msgstr[1] "daqui a %{count} dias"
 
 #: lib/tymeslot_web/live/dashboard/calendar/preview.ex
 #, elixir-autogen, elixir-format
 msgid "in %{count} h"
-msgstr "em %{count} h"
+msgstr "daqui a %{count} h"
 
 #: lib/tymeslot_web/live/dashboard/calendar/preview.ex
 #, elixir-autogen, elixir-format
 msgid "in %{count} min"
-msgstr "em %{count} min"
+msgstr "daqui a %{count} min"
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
@@ -766,12 +766,12 @@ msgstr "a aguardar sincronização"
 #: lib/tymeslot_web/live/dashboard/calendar/deletion.ex
 #, elixir-autogen, elixir-format
 msgid "“%{title}” is already being deleted."
-msgstr "O evento “%{title}” já está a ser eliminado."
+msgstr "O evento «%{title}» já está a ser eliminado."
 
 #: lib/tymeslot_web/live/dashboard/calendar/deletion.ex
 #, elixir-autogen, elixir-format
 msgid "“%{title}” is back"
-msgstr "Evento “%{title}” restaurado"
+msgstr "Evento «%{title}» restaurado"
 
 #: lib/tymeslot_web/live/dashboard/calendar/rail.ex
 #, elixir-autogen, elixir-format

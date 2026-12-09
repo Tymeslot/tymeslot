@@ -49,7 +49,7 @@ msgstr "Vou enviar-lhe um lembrete %{label} antes da nossa reunião."
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format
 msgid "JOIN VIDEO MEETING:"
-msgstr "ENTRAR NA REUNIÃO POR VÍDEO:"
+msgstr "ENTRAR NA VIDEOCHAMADA:"
 
 #: lib/tymeslot/emails/shared/meeting/video_section.ex
 #, elixir-autogen, elixir-format
@@ -59,7 +59,7 @@ msgstr "Entrar na reunião"
 #: lib/tymeslot/emails/shared/meeting/video_section.ex
 #, elixir-autogen, elixir-format
 msgid "Join Video Meeting"
-msgstr "Entrar na reunião por vídeo"
+msgstr "Entrar na videochamada"
 
 #: lib/tymeslot/emails/shared/meeting/hero.ex
 #, elixir-autogen, elixir-format
@@ -126,7 +126,7 @@ msgstr "A sala de reunião abre 5 minutos antes da hora marcada."
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format
 msgid "Time:"
-msgstr "Horário:"
+msgstr "Hora:"
 
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format
@@ -138,12 +138,12 @@ msgstr "Tipo:"
 #: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Video Call"
-msgstr "Chamada de vídeo"
+msgstr "Videochamada"
 
 #: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Video meeting:"
-msgstr "Reunião por vídeo:"
+msgstr "Videochamada:"
 
 #: lib/tymeslot/integrations/calendar/utils/event_text.ex
 #, elixir-autogen, elixir-format
@@ -153,7 +153,7 @@ msgstr "participante"
 #: lib/tymeslot/emails/appointment_builder.ex
 #, elixir-autogen, elixir-format
 msgid "in %{label}"
-msgstr "em %{label}"
+msgstr "daqui a %{label}"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
@@ -287,7 +287,7 @@ msgstr "terça-feira"
 #: lib/tymeslot/emails/shared/meeting/video_section.ex
 #, elixir-autogen, elixir-format
 msgid "Video call"
-msgstr "Chamada de vídeo"
+msgstr "Videochamada"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
@@ -323,7 +323,7 @@ msgstr "Detalhes adicionais"
 #: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
 #, elixir-autogen, elixir-format
 msgid "Join the video call"
-msgstr "Entrar na chamada de vídeo"
+msgstr "Entrar na videochamada"
 
 #: lib/tymeslot/emails/appointment_builder.ex
 #, elixir-autogen, elixir-format
@@ -469,13 +469,13 @@ msgstr "Abrir no painel:"
 #, elixir-autogen, elixir-format
 msgid "Group session: you have one of %{count} spot."
 msgid_plural "Group session: you have one of %{count} spots."
-msgstr[0] "Sessão em grupo: tem uma de %{count} vaga."
-msgstr[1] "Sessão em grupo: tem uma das %{count} vagas."
+msgstr[0] "Sessão de grupo: tem um de %{count} lugar."
+msgstr[1] "Sessão de grupo: tem um dos %{count} lugares."
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "ends %{time} on %{date}"
-msgstr "termina às %{time} de %{date}"
+msgstr "termina %{date}, às %{time}"
 
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format
@@ -500,7 +500,7 @@ msgstr "Convidados"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has removed you from an event."
-msgstr "%{name} retirou a sua participação num evento."
+msgstr "%{name} retirou-lhe o convite para um evento."
 
 #: lib/tymeslot/emails/shared/calendar_event_content.ex
 #: lib/tymeslot/emails/shared/meeting/description.ex
@@ -531,24 +531,24 @@ msgstr "Se o evento ainda estiver no seu calendário, pode eliminá-lo aí."
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "Removed"
-msgstr "Removido"
+msgstr "Convite retirado"
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "Removed from %{title} on %{on_date}"
-msgstr "Removido de %{title} em %{on_date}"
+msgstr "Convite retirado: %{title} em %{on_date}"
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "Removed from Event"
-msgstr "Removido do evento"
+msgstr "Convite retirado"
 
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format
 msgid "Video call:"
-msgstr "Chamada de vídeo:"
+msgstr "Videochamada:"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"
-msgstr "Marcado através da sua página “%{page}”"
+msgstr "Marcado através da sua página «%{page}»"

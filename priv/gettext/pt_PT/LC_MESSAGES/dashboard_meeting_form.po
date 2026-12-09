@@ -54,7 +54,7 @@ msgstr "Cancelar"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
 #, elixir-autogen, elixir-format
 msgid "Choose an icon to represent this meeting type, or select \"No Icon\" for no visual indicator."
-msgstr "Escolha um ícone para representar este tipo de reunião ou selecione “Sem ícone” para não ter indicador visual."
+msgstr "Escolha um ícone para representar este tipo de reunião ou selecione «Sem ícone» para não ter indicador visual."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
 #, elixir-autogen, elixir-format
@@ -171,7 +171,7 @@ msgstr "Pagamentos"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
 #, elixir-autogen, elixir-format
 msgid "Please select a video provider for video meetings"
-msgstr "Escolha um fornecedor de vídeo para reuniões por vídeo"
+msgstr "Escolha um fornecedor de vídeo para as reuniões por videochamada"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format
@@ -181,7 +181,7 @@ msgstr "Preço (%{currency})"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
 #, elixir-autogen, elixir-format
 msgid "Reconnect"
-msgstr "Ligar novamente"
+msgstr "Voltar a ligar"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
 #, elixir-autogen, elixir-format
@@ -221,7 +221,7 @@ msgstr "Alterações não guardadas"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/details_panel.ex
 #, elixir-autogen, elixir-format
 msgid "e.g., Quick Chat"
-msgstr "p. ex., Conversa rápida"
+msgstr "p. ex.: Conversa rápida"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format
@@ -246,7 +246,7 @@ msgstr "Nenhum dos calendários que selecionou para esta conta aceita marcaçõe
 #: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "None of the calendars you selected for this account can accept bookings. Update your calendar selection in Integration settings, or choose a different account."
-msgstr "Nenhum dos calendários que selecionou para esta conta aceita marcações. Atualize a seleção de calendários nas definições de Integração ou escolha outra conta."
+msgstr "Nenhum dos calendários que selecionou para esta conta aceita marcações. Atualize a seleção de calendários nas definições das integrações ou escolha outra conta."
 
 #: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
@@ -346,27 +346,27 @@ msgstr "Disponibilidade"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_section.ex
 #, elixir-autogen, elixir-format
 msgid "Choose the hours this meeting type can be booked in. The default schedule applies unless you pick another one."
-msgstr "Escolha os horários em que este tipo de reunião pode ser marcado. A agenda predefinida aplica-se, a menos que escolha outra."
+msgstr "Escolha as horas em que este tipo de reunião pode ser marcado. Aplica-se o horário predefinido, a menos que escolha outro."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_section.ex
 #, elixir-autogen, elixir-format
 msgid "Default (%{name})"
-msgstr "Predefinida (%{name})"
+msgstr "Predefinido (%{name})"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_section.ex
 #, elixir-autogen, elixir-format
 msgid "Schedule"
-msgstr "Agenda"
+msgstr "Horário"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form.ex
 #, elixir-autogen, elixir-format
 msgid "Schedule updated and saved"
-msgstr "Agenda atualizada e guardada"
+msgstr "Horário atualizado e guardado"
 
 #: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Selected schedule is not one of yours"
-msgstr "A agenda selecionada não é sua"
+msgstr "O horário selecionado não é seu"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/approval_section.ex
 #, elixir-autogen, elixir-format
@@ -386,12 +386,12 @@ msgstr "Confirmar cada marcação manualmente"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/approval_section.ex
 #, elixir-autogen, elixir-format
 msgid "If you don't answer in time the request lapses, the slot is released, and the invitee is told. Silence never confirms a booking. Leave blank to use %{default} hours."
-msgstr "Se não responder a tempo, o pedido caduca, o horário é libertado e quem fez a marcação é avisado. O silêncio nunca confirma uma marcação. Deixe em branco para usar %{default} horas."
+msgstr "Se não responder a tempo, o pedido caduca, a hora volta a ficar livre e quem fez a marcação recebe um aviso. O silêncio nunca confirma uma marcação. Deixe em branco para usar %{default} horas."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/approval_section.ex
 #, elixir-autogen, elixir-format
 msgid "Invitees get a \"request received\" email instead of a confirmation, and the slot is held so nobody else can take it. They get the confirmation and the calendar invite once you accept."
-msgstr "Quem faz a marcação recebe um e-mail de “pedido recebido” em vez de uma confirmação, e o horário fica reservado para que mais ninguém o ocupe. A confirmação e o convite de calendário chegam quando aceitar."
+msgstr "Quem faz a marcação recebe um e-mail de «pedido recebido» em vez de uma confirmação, e a hora fica reservada para que mais ninguém a ocupe. A confirmação e o convite de calendário são enviados quando aceitar o pedido."
 
 #: lib/tymeslot_web/helpers/context_errors.ex
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form.ex
@@ -414,7 +414,7 @@ msgstr "%{minutes} min"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/details_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Booking slot interval"
-msgstr "Intervalo entre horários de marcação"
+msgstr "Intervalo entre horas de marcação"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/slot_interval_field.ex
 #, elixir-autogen, elixir-format
@@ -439,12 +439,12 @@ msgstr "Personalizado…"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/slot_interval_field.ex
 #, elixir-autogen, elixir-format
 msgid "Matching the meeting length, times will be offered every %{minutes} minutes: %{examples}…"
-msgstr "De acordo com a duração da reunião, os horários são oferecidos a intervalos de %{minutes} minutos: %{examples}…"
+msgstr "De acordo com a duração da reunião, as horas são oferecidas a intervalos de %{minutes} minutos: %{examples}…"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/slot_interval_field.ex
 #, elixir-autogen, elixir-format
 msgid "Times will be offered every %{minutes} minutes: %{examples}…"
-msgstr "Os horários são oferecidos a intervalos de %{minutes} minutos: %{examples}…"
+msgstr "As horas são oferecidas a intervalos de %{minutes} minutos: %{examples}…"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/form_view.ex
 #, elixir-autogen, elixir-format
@@ -486,7 +486,7 @@ msgstr "Criar tipo de reunião"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/form_view.ex
 #, elixir-autogen, elixir-format
 msgid "Create the meeting type to set up the rest."
-msgstr "Crie o tipo de reunião para configurar o restante."
+msgstr "Crie o tipo de reunião para configurar o resto."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/form_view.ex
 #, elixir-autogen, elixir-format
@@ -496,17 +496,17 @@ msgstr "A criar…"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "Between %{min} and %{max} participants per slot."
-msgstr "Entre %{min} e %{max} participantes por horário."
+msgstr "Entre %{min} e %{max} participantes por horário disponível."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings"
-msgstr "Marcações em grupo"
+msgstr "Marcações de grupo"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "Let multiple people book the same time slot"
-msgstr "Permitir que várias pessoas marquem o mesmo horário"
+msgstr "Permitir que várias pessoas marquem a mesma hora"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
@@ -531,72 +531,72 @@ msgstr "O limite de participantes deve ser de pelo menos %{min}"
 #: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings are not included in your current plan."
-msgstr "As marcações em grupo não estão incluídas no seu plano atual."
+msgstr "As marcações de grupo não estão incluídas no seu plano atual."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings cannot ask each booker for their phone number. Edit the location to publish a number for them to call instead."
-msgstr "As marcações em grupo não podem pedir o número de telefone a cada pessoa que marca. Em alternativa, edite o local para publicar um número para essas pessoas ligarem."
+msgstr "As marcações de grupo não podem pedir o número de telefone a cada pessoa que marca. Em alternativa, edite o local para publicar um número para essas pessoas ligarem."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need a single video provider. Edit the location so it uses just one."
-msgstr "As marcações em grupo precisam de um único fornecedor de vídeo. Edite o local para que utilize apenas um."
+msgstr "As marcações de grupo precisam de um único fornecedor de vídeo. Edite o local para que utilize apenas um."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need exactly one location, so everyone in a slot meets in the same place. Remove the other locations to enable them."
-msgstr "As marcações em grupo precisam de exatamente um local, para que todos os participantes de um horário se encontrem no mesmo sítio. Remova os outros locais para as ativar."
+msgstr "As marcações de grupo precisam de exatamente um local, para que todas as pessoas marcadas na mesma hora se encontrem no mesmo sítio. Remova os outros locais para as ativar."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "Turn off approval to enable group bookings."
-msgstr "Desative a aprovação para ativar as marcações em grupo."
+msgstr "Desative a aprovação para ativar as marcações de grupo."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/approval_section.ex
 #, elixir-autogen, elixir-format
 msgid "Turn off group bookings to require approval."
-msgstr "Desative as marcações em grupo para exigir aprovação."
+msgstr "Desative as marcações de grupo para exigir aprovação."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "Each slot stays open until the participant limit is reached, and everyone booked into it meets together."
-msgstr "Cada horário fica aberto até ser atingido o limite de participantes, e todos os que o marcaram participam juntos na reunião."
+msgstr "Cada hora fica disponível até ser atingido o limite de participantes, e todas as pessoas que a marcaram participam juntas na reunião."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings cannot ask each booker for their phone number. Turn this off and publish a number for them to call instead."
-msgstr "As marcações em grupo não podem pedir o número de telefone a cada pessoa que marca. Desative esta opção e publique, em alternativa, um número para essas pessoas ligarem."
+msgstr "As marcações de grupo não podem pedir o número de telefone a cada pessoa que marca. Desative esta opção e publique, em alternativa, um número para essas pessoas ligarem."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings meet in one place. Keep just one saved location."
-msgstr "As marcações em grupo realizam-se num só local. Mantenha apenas um local guardado."
+msgstr "As marcações de grupo realizam-se num só local. Mantenha apenas um local guardado."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need a single saved location. Edit the location so it names just one."
-msgstr "As marcações em grupo precisam de um único local guardado. Edite o local para que indique apenas um."
+msgstr "As marcações de grupo precisam de um único local guardado. Edite o local para que indique apenas um."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need a single video provider. Keep just one."
-msgstr "As marcações em grupo precisam de um único fornecedor de vídeo. Mantenha apenas um."
+msgstr "As marcações de grupo precisam de um único fornecedor de vídeo. Mantenha apenas um."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need exactly one location. Change the existing location instead of adding another."
-msgstr "As marcações em grupo precisam de exatamente um local. Altere o local existente em vez de adicionar outro."
+msgstr "As marcações de grupo precisam de exatamente um local. Altere o local existente em vez de adicionar outro."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need the address up front. Choose one saved location."
-msgstr "As marcações em grupo precisam do endereço definido com antecedência. Escolha um local guardado."
+msgstr "As marcações de grupo precisam da morada definida com antecedência. Escolha um local guardado."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need the address up front. Edit the location and choose a saved location."
-msgstr "As marcações em grupo precisam do endereço definido com antecedência. Edite o local e escolha um local guardado."
+msgstr "As marcações de grupo precisam da morada definida com antecedência. Edite o local e escolha um local guardado."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/slot_interval_field.ex
 #, elixir-autogen, elixir-format
@@ -628,7 +628,7 @@ msgstr "O calendário onde este tipo de reunião regista as marcações já não
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Description must be %{max} characters or less"
-msgstr "A descrição deve ter no máximo %{max} caracteres"
+msgstr "A descrição deve ter no máximo %{max} carateres"
 
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
@@ -703,12 +703,12 @@ msgstr "O nome do tipo de reunião é obrigatório"
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting name must be 100 characters or less"
-msgstr "O nome do tipo de reunião deve ter no máximo 100 caracteres"
+msgstr "O nome do tipo de reunião deve ter no máximo 100 carateres"
 
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting name must be at least 2 characters"
-msgstr "O nome do tipo de reunião deve ter pelo menos 2 caracteres"
+msgstr "O nome do tipo de reunião deve ter pelo menos 2 carateres"
 
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
@@ -723,27 +723,27 @@ msgstr "O nome do tipo de reunião deve conter pelo menos uma letra ou um númer
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Slot interval cannot exceed %{max} minutes"
-msgstr "O intervalo entre horários não pode exceder %{max} minutos"
+msgstr "O intervalo entre horas de marcação não pode exceder %{max} minutos"
 
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Slot interval must be a number"
-msgstr "O intervalo entre horários deve ser um número"
+msgstr "O intervalo entre horas de marcação deve ser um número"
 
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Slot interval must be a valid number of minutes"
-msgstr "O intervalo entre horários deve ser um número válido de minutos"
+msgstr "O intervalo entre horas de marcação deve ser um número válido de minutos"
 
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Slot interval must be at least %{min} minutes"
-msgstr "O intervalo entre horários deve ser de pelo menos %{min} minutos"
+msgstr "O intervalo entre horas de marcação deve ser de pelo menos %{min} minutos"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "A time shows how many spots are left, such as \"3 spots left\", only once it is down to its last few."
-msgstr "Um horário só mostra quantos lugares restam, como “Restam 3 lugares”, quando chega aos últimos."
+msgstr "Cada hora só mostra quantos lugares restam, como «Restam 3 lugares», quando já só restam poucos."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen
@@ -753,7 +753,7 @@ msgstr "Últimos lugares"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "Show how full each time is"
-msgstr "Mostrar a ocupação de cada horário"
+msgstr "Mostrar a ocupação de cada hora"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
@@ -770,7 +770,7 @@ msgstr[1] "O número aparece quando restam %{count} lugares ou menos."
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "Times are marked green, amber or red, labelled \"Plenty left\", \"Filling up\" or \"Almost full\"."
-msgstr "Os horários aparecem a verde, âmbar ou vermelho, com as etiquetas “Muitos lugares”, “A encher” ou “Quase cheio”."
+msgstr "As horas aparecem a verde, âmbar ou vermelho, com as etiquetas «Muitos lugares», «A encher» ou «Quase cheio»."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
 #, elixir-autogen, elixir-format
@@ -780,7 +780,7 @@ msgstr "Convidados por marcação"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
 #, elixir-autogen, elixir-format
 msgid "Each guest takes one of the time's seats, as the booker does."
-msgstr "Cada convidado ocupa um dos lugares do horário, tal como quem faz a marcação."
+msgstr "Cada convidado ocupa um dos lugares da hora, tal como quem faz a marcação."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_limit_fields.ex
 #, elixir-autogen, elixir-format
@@ -795,7 +795,7 @@ msgstr "As semanas começam ao domingo, conforme definido nas Definições do ca
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel the planned dates to turn group bookings off."
-msgstr "Cancele as datas previstas para desativar as marcações em grupo."
+msgstr "Cancele as datas planeadas para desativar as marcações de grupo."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/scheduling_rules_section.ex
 #, elixir-autogen, elixir-format
@@ -805,17 +805,17 @@ msgstr "Limite de antecedência (dias)"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/scheduling_rules_section.ex
 #, elixir-autogen, elixir-format
 msgid "Buffer after (minutes)"
-msgstr "Intervalo depois (minutos)"
+msgstr "Margem depois (minutos)"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/scheduling_rules_section.ex
 #, elixir-autogen, elixir-format
 msgid "Buffer before (minutes)"
-msgstr "Intervalo antes (minutos)"
+msgstr "Margem antes (minutos)"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/scheduling_rules_section.ex
 #, elixir-autogen, elixir-format
 msgid "Buffers and notice come from the schedule above. Enter a value to use a different one for this meeting type, or leave a field empty to keep the schedule's."
-msgstr "Os intervalos e a antecedência vêm da agenda acima. Indique um valor para usar outro neste tipo de reunião ou deixe o campo vazio para manter o da agenda."
+msgstr "As margens e a antecedência vêm do horário acima. Introduza um valor para usar outro neste tipo de reunião ou deixe o campo vazio para manter o do horário."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/scheduling_rules_section.ex
 #, elixir-autogen, elixir-format
@@ -825,27 +825,27 @@ msgstr "Antecedência mínima (horas)"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/scheduling_rules_section.ex
 #, elixir-autogen, elixir-format
 msgid "Scheduling rules"
-msgstr "Regras da agenda"
+msgstr "Regras de calendarização"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/scheduling_rules_section.ex
 #, elixir-autogen, elixir-format
 msgid "Use schedule"
-msgstr "Usar a agenda"
+msgstr "Valor do horário"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/scheduling_rules_section.ex
 #, elixir-autogen, elixir-format
 msgid "Schedule: %{value}"
-msgstr "Agenda: %{value}"
+msgstr "Horário: %{value}"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "Remove the offered times to enable group bookings."
-msgstr "Remova os horários oferecidos para ativar as marcações em grupo."
+msgstr "Remova as horas oferecidas para ativar as marcações de grupo."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "This type still has offered times. Turn on fixed dates and remove them to enable group bookings."
-msgstr "Este tipo de reunião ainda tem horários oferecidos. Ative as datas fixas e remova-os para ativar as marcações em grupo."
+msgstr "Este tipo de reunião ainda tem horas oferecidas. Ative as datas fixas e remova-as para ativar as marcações de grupo."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/visibility_section.ex
 #, elixir-autogen, elixir-format
@@ -871,8 +871,8 @@ msgstr "Definir os convidados por marcação"
 #, elixir-autogen, elixir-format
 msgid "Without a number of your own, each booking may bring up to %{count} guest. Set one to allow fewer, or up to %{max}."
 msgid_plural "Without a number of your own, each booking may bring up to %{count} guests. Set one to allow fewer, or up to %{max}."
-msgstr[0] "Sem um número próprio, cada marcação pode incluir até %{count} convidado. Defina um número para permitir menos, ou até %{max}."
-msgstr[1] "Sem um número próprio, cada marcação pode incluir até %{count} convidados. Defina um número para permitir menos, ou até %{max}."
+msgstr[0] "Se não definir um número, cada marcação pode incluir até %{count} convidado. Defina um para permitir menos, ou até %{max}."
+msgstr[1] "Se não definir um número, cada marcação pode incluir até %{count} convidados. Defina um para permitir menos, ou até %{max}."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/visibility_section.ex
 #, elixir-autogen, elixir-format
@@ -908,8 +908,8 @@ msgstr "Desative os pagamentos para pedir a quem faz a marcação que confirme o
 #, elixir-autogen, elixir-format
 msgid "Bookings count only once the invitee clicks the link we email them. Until then the time is held for up to %{count} minute, and you are not notified."
 msgid_plural "Bookings count only once the invitee clicks the link we email them. Until then the time is held for up to %{count} minutes, and you are not notified."
-msgstr[0] "A marcação só é válida quando quem a faz clica na ligação que lhe enviámos por e-mail. Até lá, o horário fica reservado até %{count} minuto e não recebe nenhuma notificação."
-msgstr[1] "A marcação só é válida quando quem a faz clica na ligação que lhe enviámos por e-mail. Até lá, o horário fica reservado até %{count} minutos e não recebe nenhuma notificação."
+msgstr[0] "A marcação só é válida quando quem a faz clica na ligação que lhe enviámos por e-mail. Até lá, a hora fica reservada durante %{count} minuto, no máximo, e não recebe nenhuma notificação."
+msgstr[1] "A marcação só é válida quando quem a faz clica na ligação que lhe enviámos por e-mail. Até lá, a hora fica reservada durante %{count} minutos, no máximo, e não recebe nenhuma notificação."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format
@@ -921,11 +921,6 @@ msgstr "Desative a confirmação de e-mail para exigir pagamento."
 msgid "Recurring bookings are not included in your current plan."
 msgstr "As marcações recorrentes não estão incluídas no seu plano atual."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/email_verification_section.ex
-#, elixir-autogen, elixir-format
-msgid "Turn off series booking to ask invitees to confirm their email. A series confirms all its sessions at once."
-msgstr "Desative a marcação de séries para pedir a quem faz a marcação que confirme o e-mail. Uma série confirma todas as suas sessões de uma só vez."
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format
 msgid "Each booker pays this for every seat they take, guests included."
@@ -935,3 +930,88 @@ msgstr "Quem faz a marcação paga este valor por cada lugar que ocupa, incluind
 #, elixir-autogen, elixir-format
 msgid "Price per seat (%{currency})"
 msgstr "Preço por lugar (%{currency})"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Beaker - Casual meetings"
+msgstr "Proveta - Reuniões informais"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Book - Learning meetings"
+msgstr "Livro - Reuniões de aprendizagem"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Building - In-person meetings"
+msgstr "Edifício - Reuniões presenciais"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Chart - Analysis meetings"
+msgstr "Gráfico - Reuniões de análise"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Chat - Discussion meetings"
+msgstr "Conversa - Reuniões de discussão"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Clock - Scheduled meetings"
+msgstr "Relógio - Reuniões programadas"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Flag - Strategic meetings"
+msgstr "Bandeira - Reuniões estratégicas"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Globe - Remote meetings"
+msgstr "Globo - Reuniões à distância"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Hand - Business meetings"
+msgstr "Mão - Reuniões de negócios"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Light Bulb - Brainstorming"
+msgstr "Lâmpada - Brainstorming"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Lightning - Quick meetings"
+msgstr "Raio - Reuniões rápidas"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Map pin - On-location meetings"
+msgstr "Marcador de mapa - Reuniões no local"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "No Icon"
+msgstr "Sem ícone"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Phone - Call meetings"
+msgstr "Telefone - Chamadas telefónicas"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Rocket - Project meetings"
+msgstr "Foguetão - Reuniões de projeto"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Video camera - Online meetings"
+msgstr "Câmara de vídeo - Reuniões online"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
+#, elixir-autogen, elixir-format
+msgid "Wrench - Technical meetings"
+msgstr "Chave inglesa - Reuniões técnicas"

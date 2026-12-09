@@ -29,7 +29,7 @@ msgstr "Não se repete"
 #: lib/tymeslot_web/components/calendar/recurrence_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Every"
-msgstr "Cada"
+msgstr "A cada"
 
 #: lib/tymeslot_web/components/calendar/recurrence_editor.ex
 #, elixir-autogen, elixir-format
@@ -71,7 +71,7 @@ msgstr[1] "ocorrências"
 #: lib/tymeslot_web/components/calendar/recurrence_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Repeats on"
-msgstr "Dia da repetição"
+msgstr "Repete-se em"
 
 #: lib/tymeslot_web/components/calendar/recurrence_editor.ex
 #, elixir-autogen, elixir-format
@@ -81,7 +81,7 @@ msgstr "Substituir regra de repetição"
 #: lib/tymeslot_web/components/calendar/recurrence_editor.ex
 #, elixir-autogen, elixir-format
 msgid "To repeat on another day, move the event to that day."
-msgstr "Para repetir noutro dia, mova o evento para esse dia."
+msgstr "Para que se repita noutro dia, mova o evento para esse dia."
 
 #: lib/tymeslot_web/components/calendar/recurrence_editor.ex
 #, elixir-autogen, elixir-format

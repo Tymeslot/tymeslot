@@ -19,7 +19,7 @@ msgstr "%{date}: %{times}"
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
 msgid "%{date}: bookable times for %{meeting_type}. Show what this means"
-msgstr "%{date}: horários marcáveis para %{meeting_type}. Mostrar o que isto significa"
+msgstr "%{date}: horas disponíveis para %{meeting_type}. Mostrar o que isto significa"
 
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
@@ -64,7 +64,7 @@ msgstr "Afeta apenas as marcações do Tymeslot. O seu calendário não é alter
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Block this time"
-msgstr "Bloquear este horário"
+msgstr "Bloquear este período"
 
 #: lib/tymeslot_web/live/dashboard/calendar/block_time.ex
 #, elixir-autogen, elixir-format
@@ -74,12 +74,12 @@ msgstr "Bloqueado"
 #: lib/tymeslot_web/live/dashboard/calendar/block_time.ex
 #, elixir-autogen, elixir-format
 msgid "Blocked %{when} to %{finish}. Guests can't book this time."
-msgstr "Bloqueado de %{when} a %{finish}. Os convidados não podem marcar este horário."
+msgstr "Bloqueado de %{when} a %{finish}. Os convidados não podem marcar este período."
 
 #: lib/tymeslot_web/live/dashboard/calendar/block_time.ex
 #, elixir-autogen, elixir-format
 msgid "Blocked. It may take a moment to show on your calendar."
-msgstr "Horário bloqueado. Pode demorar alguns instantes a aparecer no seu calendário."
+msgstr "Período bloqueado. Pode demorar alguns instantes a aparecer no seu calendário."
 
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
@@ -89,18 +89,18 @@ msgstr "A bloquear…"
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Bookable"
-msgstr "Marcável"
+msgstr "Disponível"
 
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #: lib/tymeslot_web/live/dashboard/calendar/rail_layers.ex
 #, elixir-autogen, elixir-format
 msgid "Bookable times"
-msgstr "Horários marcáveis"
+msgstr "Horas disponíveis"
 
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
 msgid "Bookable times for %{name} put back."
-msgstr "Horários marcáveis de %{name} repostos."
+msgstr "Horas disponíveis de %{name} repostas."
 
 #: lib/tymeslot_web/live/dashboard/calendar/booking_preview.ex
 #, elixir-autogen, elixir-format
@@ -120,13 +120,13 @@ msgstr "Ligue um calendário para adicionar eventos aqui."
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Copy free times"
-msgstr "Copiar horários livres"
+msgstr "Copiar horas livres"
 
 #: lib/tymeslot_web/live/dashboard/calendar/block_time.ex
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't block that time. Please try again."
-msgstr "Não foi possível bloquear esse horário. Tente novamente."
+msgstr "Não foi possível bloquear esse período. Tente novamente."
 
 #: lib/tymeslot_web/live/dashboard/calendar/treat_as.ex
 #, elixir-autogen, elixir-format
@@ -136,7 +136,7 @@ msgstr "Não foi possível fazer essa alteração. Tente novamente."
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't confirm the change. Check your bookable times."
-msgstr "Não foi possível confirmar a alteração. Verifique os seus horários marcáveis."
+msgstr "Não foi possível confirmar a alteração. Verifique as suas horas disponíveis."
 
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
@@ -146,23 +146,23 @@ msgstr "Não foi possível copiar. O seu navegador bloqueou a área de transfer�
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't load your bookable times."
-msgstr "Não foi possível carregar os seus horários marcáveis."
+msgstr "Não foi possível carregar as suas horas disponíveis."
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't open that time. Please try again."
-msgstr "Não foi possível abrir esse horário. Tente novamente."
+msgstr "Não foi possível abrir esse período. Tente novamente."
 
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't put the bookable times back. Change them on the Availability page."
-msgstr "Não foi possível repor os horários marcáveis. Altere-os na página Disponibilidade."
+msgstr "Não foi possível repor as horas disponíveis. Altere-as na página Disponibilidade."
 
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't put the bookable times back. They have changed since. Change them on the Availability page."
-msgstr "Não foi possível repor os horários marcáveis. Entretanto foram alterados. Altere-os na página Disponibilidade."
+msgstr "Não foi possível repor as horas disponíveis. Entretanto foram alteradas. Altere-as na página Disponibilidade."
 
 #: lib/tymeslot_web/live/dashboard/calendar/layer_choices.ex
 #, elixir-autogen, elixir-format
@@ -197,17 +197,17 @@ msgstr "Caducado"
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Free times for these days copied."
-msgstr "Horários livres destes dias copiados."
+msgstr "Horas livres destes dias copiadas."
 
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Guests can book %{meeting_type} in the hatched times. Busy events, buffers and your notice period are already taken out, so this is exactly what your booking page offers."
-msgstr "Os convidados podem marcar %{meeting_type} nos horários tracejados. Os eventos ocupados, as margens e o seu período mínimo de antecedência já foram descontados, pelo que isto é exatamente o que a sua página de marcação oferece."
+msgstr "Os convidados podem marcar %{meeting_type} nas horas tracejadas. Os eventos ocupados, as margens e o seu período mínimo de antecedência já foram descontados, pelo que isto corresponde exatamente ao que a sua página de marcação oferece."
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Guests can book this time on your booking page. The day's hours widen to include it."
-msgstr "Os convidados podem marcar este horário na sua página de marcação. O horário do dia é alargado para o incluir."
+msgstr "Os convidados podem marcar este período na sua página de marcação. O horário do dia é alargado para o incluir."
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
@@ -228,22 +228,22 @@ msgstr "Tipo de reunião"
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Next bookable time: %{when}"
-msgstr "Próximo horário marcável: %{when}"
+msgstr "Próxima hora disponível: %{when}"
 
 #: lib/tymeslot_web/live/dashboard/calendar/rail_layers.ex
 #, elixir-autogen, elixir-format
 msgid "No active meeting types, so there are no bookable times to show."
-msgstr "Não há tipos de reunião ativos, pelo que não existem horários marcáveis para mostrar."
+msgstr "Não há tipos de reunião ativos, pelo que não existem horas disponíveis para mostrar."
 
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
 msgid "No bookable times on these days."
-msgstr "Não há horários marcáveis nestes dias."
+msgstr "Não há horas disponíveis nestes dias."
 
 #: lib/tymeslot_web/live/dashboard/calendar/rail.ex
 #, elixir-autogen, elixir-format
 msgid "No calendar connected. Your bookings and bookable times still show here."
-msgstr "Nenhum calendário ligado. As suas marcações e os horários marcáveis continuam a aparecer aqui."
+msgstr "Nenhum calendário ligado. As suas marcações e as horas disponíveis continuam a aparecer aqui."
 
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
@@ -258,7 +258,7 @@ msgstr "Aberto para %{name}"
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
 msgid "Open for %{name} every %{weekday}, %{start} to %{finish}"
-msgstr "Aberto para %{name} todas as semanas (%{weekday}), das %{start} às %{finish}"
+msgstr "Aberto para %{name} todas as semanas, %{weekday}, das %{start} às %{finish}"
 
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
@@ -273,12 +273,12 @@ msgstr "Abrir para marcação"
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Press B to hide bookable times."
-msgstr "Prima B para ocultar os horários marcáveis."
+msgstr "Prima B para ocultar as horas disponíveis."
 
 #: lib/tymeslot_web/live/dashboard/calendar/shortcut_help.ex
 #, elixir-autogen, elixir-format
 msgid "Press B to show or hide your bookable times."
-msgstr "Prima B para mostrar ou ocultar os seus horários marcáveis."
+msgstr "Prima B para mostrar ou ocultar as suas horas disponíveis."
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
@@ -298,12 +298,12 @@ msgstr "Remarcar"
 #: lib/tymeslot_web/live/dashboard/calendar/block_time.ex
 #, elixir-autogen, elixir-format
 msgid "Saved. It will block this time once your calendar is reachable again."
-msgstr "Guardado. Este horário será bloqueado quando o seu calendário voltar a estar acessível."
+msgstr "Guardado. Este período será bloqueado quando o seu calendário voltar a estar acessível."
 
 #: lib/tymeslot_web/live/dashboard/calendar/block_time.ex
 #, elixir-autogen, elixir-format
 msgid "Saved. The time will free up once your calendar is reachable again."
-msgstr "Guardado. O horário será libertado quando o seu calendário voltar a estar acessível."
+msgstr "Guardado. O período será libertado quando o seu calendário voltar a estar acessível."
 
 #: lib/tymeslot_web/live/dashboard/calendar/bookable_strings.ex
 #, elixir-autogen, elixir-format
@@ -313,7 +313,7 @@ msgstr "Mostrar"
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
 msgid "That date or time can't be read."
-msgstr "Não foi possível ler essa data ou horário."
+msgstr "Não foi possível ler essa data ou hora."
 
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
@@ -323,17 +323,17 @@ msgstr "Esse tipo de reunião não pode ser aberto para marcação. Escolha outr
 #: lib/tymeslot_web/live/dashboard/calendar/block_time.ex
 #, elixir-autogen, elixir-format
 msgid "That time can't be blocked."
-msgstr "Não é possível bloquear esse horário."
+msgstr "Não é possível bloquear esse período."
 
 #: lib/tymeslot_web/live/dashboard/calendar/block_time.ex
 #, elixir-autogen, elixir-format
 msgid "That time has already passed."
-msgstr "Esse horário já passou."
+msgstr "Essa hora já passou."
 
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
 msgid "That time has passed. Choose a later one."
-msgstr "Esse horário já passou. Escolha um posterior."
+msgstr "Essa hora já passou. Escolha uma posterior."
 
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
@@ -343,17 +343,17 @@ msgstr "Assim o horário do dia passaria de 24 horas. Altere-o na página Dispon
 #: lib/tymeslot_web/live/dashboard/calendar/block_time.ex
 #, elixir-autogen, elixir-format
 msgid "That's too far ahead to block."
-msgstr "Esse horário está demasiado distante no futuro para ser bloqueado."
+msgstr "Esse período está demasiado longe no futuro para ser bloqueado."
 
 #: lib/tymeslot_web/live/dashboard/calendar/rail_layers.ex
 #, elixir-autogen, elixir-format
 msgid "The hatched times are when guests can book this meeting type. Press B to hide them."
-msgstr "Os horários tracejados são aqueles em que os convidados podem marcar este tipo de reunião. Prima B para os ocultar."
+msgstr "As horas tracejadas são aquelas em que os convidados podem marcar este tipo de reunião. Prima B para as ocultar."
 
 #: lib/tymeslot_web/live/dashboard/calendar/open_booking.ex
 #, elixir-autogen, elixir-format
 msgid "The time must end after it starts."
-msgstr "O horário precisa terminar depois de começar."
+msgstr "O período tem de terminar depois de começar."
 
 #: lib/tymeslot_web/live/dashboard/calendar/booking_preview.ex
 #, elixir-autogen, elixir-format
@@ -383,12 +383,12 @@ msgstr "Considerar como"
 #: lib/tymeslot_web/live/dashboard/calendar/treat_as.ex
 #, elixir-autogen, elixir-format
 msgid "Treated as busy for bookings. Guests can't book this time."
-msgstr "Considerado ocupado para marcações. Os convidados não podem marcar este horário."
+msgstr "Considerado ocupado para marcações. Os convidados não podem marcar este período."
 
 #: lib/tymeslot_web/live/dashboard/calendar/treat_as.ex
 #, elixir-autogen, elixir-format
 msgid "Treated as free for bookings. Guests can book this time."
-msgstr "Considerado livre para marcações. Os convidados podem marcar este horário."
+msgstr "Considerado livre para marcações. Os convidados podem marcar este período."
 
 #: lib/tymeslot_web/live/dashboard/calendar/preview.ex
 #, elixir-autogen, elixir-format
@@ -398,7 +398,7 @@ msgstr "Marcação do Tymeslot · %{calendar}"
 #: lib/tymeslot_web/live/dashboard/calendar/block_time.ex
 #, elixir-autogen, elixir-format
 msgid "Unblocked. Guests can book this time again."
-msgstr "Desbloqueado. Os convidados voltam a poder marcar este horário."
+msgstr "Desbloqueado. Os convidados voltam a poder marcar este período."
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
@@ -438,12 +438,12 @@ msgstr "Não foi possível anular o bloqueio. Entretanto foi movido ou renomeado
 #: lib/tymeslot_web/live/dashboard/calendar/treat_as.ex
 #, elixir-autogen, elixir-format
 msgid "Treated as busy for bookings every time this repeats. Guests can't book those times."
-msgstr "Considerado ocupado para marcações sempre que se repete. Os convidados não podem marcar esses horários."
+msgstr "Considerado ocupado para marcações sempre que se repete. Os convidados não podem marcar esses períodos."
 
 #: lib/tymeslot_web/live/dashboard/calendar/treat_as.ex
 #, elixir-autogen, elixir-format
 msgid "Treated as free for bookings every time this repeats. Guests can book those times."
-msgstr "Considerado livre para marcações sempre que se repete. Os convidados podem marcar esses horários."
+msgstr "Considerado livre para marcações sempre que se repete. Os convidados podem marcar esses períodos."
 
 #: lib/tymeslot_web/live/dashboard/calendar/block_time.ex
 #, elixir-autogen, elixir-format
@@ -458,9 +458,9 @@ msgstr "A mover…"
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Connect a calendar to add events, or use More options to send a Tymeslot meeting."
-msgstr "Ligue um calendário para adicionar eventos ou utilize Mais opções para enviar uma reunião Tymeslot."
+msgstr "Ligue um calendário para adicionar eventos ou utilize Mais opções para enviar uma reunião do Tymeslot."
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendars are read-only. Connect one you can write to, or use More options to send a Tymeslot meeting."
-msgstr "Os seus calendários são só de leitura. Ligue um no qual possa escrever ou utilize Mais opções para enviar uma reunião Tymeslot."
+msgstr "Os seus calendários são só de leitura. Ligue um no qual possa escrever ou utilize Mais opções para enviar uma reunião do Tymeslot."

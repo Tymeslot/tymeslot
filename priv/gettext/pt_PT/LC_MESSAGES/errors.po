@@ -49,7 +49,7 @@ msgstr "tem um valor inválido"
 #: lib/tymeslot_web/gettext/ecto_error_msgids.ex
 #, elixir-autogen, elixir-format
 msgid "has invalid format"
-msgstr "tem formato inválido"
+msgstr "tem um formato inválido"
 
 #: lib/tymeslot/slack/input_validation.ex
 #: lib/tymeslot/telegram/input_validation.ex
@@ -61,7 +61,7 @@ msgstr "é inválido"
 #: lib/tymeslot_web/gettext/ecto_error_msgids.ex
 #, elixir-autogen, elixir-format
 msgid "is reserved"
-msgstr "é reservado"
+msgstr "está reservado"
 
 #: lib/tymeslot_web/gettext/ecto_error_msgids.ex
 #, elixir-autogen, elixir-format
@@ -190,7 +190,7 @@ msgstr "Página não encontrada"
 #: lib/tymeslot_web/controllers/error_html/404.html.heex
 #, elixir-autogen, elixir-format
 msgid "The link may be broken, or the page may have moved."
-msgstr "A ligação pode estar quebrada ou a página pode ter sido movida."
+msgstr "A ligação pode estar quebrada ou a página pode ter mudado de endereço."
 
 #: lib/tymeslot_web/controllers/error_html/404.html.heex
 #, elixir-autogen, elixir-format
@@ -228,7 +228,7 @@ msgstr "não pode ser anterior à data de início"
 #: lib/tymeslot/availability/time_off_period_schema.ex
 #, elixir-autogen, elixir-format
 msgid "must not be in the past"
-msgstr "não pode estar no passado"
+msgstr "não pode ser no passado"
 
 #: lib/tymeslot/security/rate_limiter/helpers.ex
 #, elixir-autogen, elixir-format
@@ -316,7 +316,7 @@ msgstr[1] "%{count} horas"
 #: lib/tymeslot/security/rate_limiter/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "You've reached the limit of %{limit} %{action} per %{window}. Please try again in %{wait}."
-msgstr "Atingiu o limite de %{limit} %{action} por %{window}. Tente novamente dentro de %{wait}."
+msgstr "Atingiu o limite de %{limit} %{action} por %{window}. Tente novamente daqui a %{wait}."
 
 #: lib/tymeslot/security/rate_limiter/helpers.ex
 #, elixir-autogen, elixir-format
@@ -452,7 +452,7 @@ msgstr "Horário de trabalho não encontrado"
 #: lib/tymeslot/meetings/participant_schema.ex
 #, elixir-autogen, elixir-format
 msgid "already has a spot at this time"
-msgstr "já tem vaga neste horário"
+msgstr "já tem um lugar a esta hora"
 
 #: lib/tymeslot/availability/availability_override_schema.ex
 #, elixir-autogen, elixir-format
@@ -549,7 +549,7 @@ msgstr "é obrigatório quando um calendário de destino está selecionado"
 #: lib/tymeslot/meeting_types/meeting_type_schema.ex
 #, elixir-autogen, elixir-format
 msgid "is required when video meetings are enabled"
-msgstr "é obrigatório quando as reuniões por vídeo estão ativadas"
+msgstr "é obrigatório quando as reuniões por videochamada estão ativadas"
 
 #: lib/tymeslot/meeting_types/meeting_type_schema.ex
 #, elixir-autogen, elixir-format
@@ -781,7 +781,7 @@ msgstr "Este tipo de ficheiro não é aceite. Carregue uma imagem JPG, PNG, GIF 
 #: lib/tymeslot/meeting_types/payment_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Prices cannot be set in your Stripe account's currency"
-msgstr "Não é possível definir preços na moeda da sua conta do Stripe"
+msgstr "Não é possível definir preços na moeda da sua conta Stripe"
 
 #: lib/tymeslot/custom_fields/custom_fields.ex
 #: lib/tymeslot/custom_fields/validator.ex
@@ -812,7 +812,7 @@ msgstr "têm de estar, cada uma, entre %{min} e %{max} minutos"
 #: lib/tymeslot/meeting_types/lengths.ex
 #, elixir-autogen, elixir-format
 msgid "must not repeat a duration"
-msgstr "não deve repetir uma duração"
+msgstr "não pode repetir uma duração"
 
 #: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
 #, elixir-autogen, elixir-format
@@ -827,7 +827,7 @@ msgstr "cancele as datas planeadas antes de desativar as datas fixas"
 #: lib/tymeslot/meeting_types/fixed_dates.ex
 #, elixir-autogen, elixir-format
 msgid "remove the offered times before turning group bookings on"
-msgstr "remova os horários oferecidos antes de ativar as marcações de grupo"
+msgstr "remova as horas oferecidas antes de ativar as marcações de grupo"
 
 #: lib/tymeslot/booking_pages/booking_page_schema.ex
 #, elixir-autogen, elixir-format
@@ -852,7 +852,7 @@ msgstr "As ligações de convite só funcionam com tipos de reunião individuais
 #: lib/tymeslot/invitations/invitation_schema.ex
 #, elixir-autogen, elixir-format
 msgid "must be in the future"
-msgstr "tem de estar no futuro"
+msgstr "tem de ser no futuro"
 
 #: lib/tymeslot/security/rate_limiter/limits.ex
 #, elixir-autogen, elixir-format
@@ -897,7 +897,7 @@ msgstr "não é um idioma de tradução"
 #: lib/tymeslot/meetings/unique_slot.ex
 #, elixir-autogen, elixir-format
 msgid "This time is no longer available. Please choose another time."
-msgstr "Este horário já não está disponível. Escolha outro."
+msgstr "Esta hora já não está disponível. Escolha outra."
 
 #: lib/tymeslot/meeting_types/email_verification_rule.ex
 #, elixir-autogen, elixir-format
@@ -922,9 +922,14 @@ msgstr "Os tipos de reunião que pedem a quem marca que confirme o e-mail não p
 #: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
 #, elixir-autogen, elixir-format
 msgid "Stripe account checks"
-msgstr "verificações da conta do Stripe"
+msgstr "verificações da conta Stripe"
 
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format
 msgid "Paid group meeting types cannot be booked as a series."
 msgstr "Os tipos de reunião de grupo pagos não podem ser marcados como série."
+
+#: lib/tymeslot/security/submit_timing.ex
+#, elixir-autogen, elixir-format
+msgid "The form was sent a moment too soon after it opened. Please check your details and send it again."
+msgstr "O formulário foi enviado demasiado depressa depois de ser aberto. Verifique os seus dados e envie-o novamente."

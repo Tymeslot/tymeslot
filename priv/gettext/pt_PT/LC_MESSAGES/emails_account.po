@@ -19,7 +19,7 @@ msgstr "Foi pedida uma alteração na sua conta do Tymeslot."
 #: lib/tymeslot/emails/templates/password_reset.ex
 #, elixir-autogen, elixir-format
 msgid "A fresh password and you're back in."
-msgstr "Uma nova palavra-passe e está de volta."
+msgstr "Basta uma nova palavra-passe para voltar a entrar."
 
 #: lib/tymeslot/emails/templates/email_change_notification.ex
 #, elixir-autogen, elixir-format
@@ -137,7 +137,7 @@ msgstr "E-mail atual:"
 #: lib/tymeslot/emails/templates/email_change_confirmed.ex
 #, elixir-autogen, elixir-format
 msgid "Didn't expect this?"
-msgstr "Não esperava por isto?"
+msgstr "Não estava à espera disto?"
 
 #: lib/tymeslot/emails/templates/email_change_verification.ex
 #, elixir-autogen, elixir-format
@@ -177,12 +177,12 @@ msgstr "Por segurança, foi enviada uma cópia desta confirmação para o seu en
 #: lib/tymeslot/emails/templates/email_verification.ex
 #, elixir-autogen, elixir-format
 msgid "For your security, this link expires in 24 hours. If you didn't sign up for Tymeslot, no further action is needed."
-msgstr "Por segurança, esta ligação expira em 24 horas. Se o registo no Tymeslot não foi feito por si, não precisa de fazer mais nada."
+msgstr "Por segurança, esta ligação expira ao fim de 24 horas. Se o registo no Tymeslot não foi feito por si, não precisa de fazer mais nada."
 
 #: lib/tymeslot/emails/templates/email_verification.ex
 #, elixir-autogen, elixir-format
 msgid "For your security, this link expires in 24 hours. If you didn't sign up for Tymeslot, you can ignore this email."
-msgstr "Por segurança, esta ligação expira em 24 horas. Se o registo no Tymeslot não foi feito por si, pode ignorar este e-mail."
+msgstr "Por segurança, esta ligação expira ao fim de 24 horas. Se o registo no Tymeslot não foi feito por si, pode ignorar este e-mail."
 
 #: lib/tymeslot/emails/templates/signup_attempt_notice.ex
 #, elixir-autogen, elixir-format
@@ -238,7 +238,7 @@ msgstr "Acontece a todos. Clique no botão abaixo para escolher uma nova palavra
 #: lib/tymeslot/emails/templates/email_change_notification.ex
 #, elixir-autogen, elixir-format
 msgid "Just now"
-msgstr "Agora mesmo"
+msgstr "Há instantes"
 
 #: lib/tymeslot/emails/templates/email_verification.ex
 #, elixir-autogen, elixir-format
@@ -370,7 +370,7 @@ msgstr "Inicie sessão em vez de criar uma conta."
 #: lib/tymeslot/emails/templates/no_password_to_reset.ex
 #, elixir-autogen, elixir-format
 msgid "Someone asked to reset the password for your Tymeslot account, but your account signs in with %{provider}, so it has no password to reset. Use the button below and choose %{provider} to sign in."
-msgstr "Alguém pediu para redefinir a palavra-passe da sua conta do Tymeslot, mas a sua conta inicia sessão com %{provider}, pelo que não tem palavra-passe para redefinir. Utilize o botão abaixo e escolha %{provider} para iniciar sessão."
+msgstr "Alguém pediu para redefinir a palavra-passe da sua conta do Tymeslot, mas o início de sessão na sua conta é feito com %{provider}, pelo que não há palavra-passe para redefinir. Utilize o botão abaixo e escolha %{provider} para iniciar sessão."
 
 #: lib/tymeslot/emails/templates/signup_attempt_notice.ex
 #, elixir-autogen, elixir-format
@@ -407,7 +407,7 @@ msgstr "A alteração só será concluída após a verificação"
 #: lib/tymeslot/emails/templates/email_change_notification.ex
 #, elixir-autogen, elixir-format
 msgid "The verification link expires in 24 hours"
-msgstr "A ligação de verificação expira em 24 horas"
+msgstr "A ligação de verificação expira ao fim de 24 horas"
 
 #: lib/tymeslot/emails/templates/email_change_confirmed.ex
 #, elixir-autogen, elixir-format
@@ -422,12 +422,12 @@ msgstr "Este é um aviso de segurança enviado para proteger a sua conta. Se tiv
 #: lib/tymeslot/emails/templates/social_signup_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "This link expires in 24 hours. If you didn't sign up for Tymeslot, you can ignore this email and no account will be created."
-msgstr "Esta ligação expira em 24 horas. Se o registo no Tymeslot não foi feito por si, pode ignorar este e-mail e nenhuma conta será criada."
+msgstr "Esta ligação expira ao fim de 24 horas. Se o registo no Tymeslot não foi feito por si, pode ignorar este e-mail e nenhuma conta será criada."
 
 #: lib/tymeslot/emails/templates/email_change_verification.ex
 #, elixir-autogen, elixir-format
 msgid "This link expires in 24 hours. Once confirmed, you'll sign in with your new email address."
-msgstr "Esta ligação expira em 24 horas. Depois de confirmada, iniciará sessão com o seu novo endereço de e-mail."
+msgstr "Esta ligação expira ao fim de 24 horas. Depois de confirmar, passa a iniciar sessão com o novo endereço de e-mail."
 
 #: lib/tymeslot/emails/templates/password_reset.ex
 #, elixir-autogen, elixir-format
@@ -442,7 +442,7 @@ msgstr "Para confirmar esta alteração, aceda à ligação abaixo:"
 #: lib/tymeslot/emails/templates/email_change_confirmed.ex
 #, elixir-autogen, elixir-format
 msgid "Use %{new_email} to sign in from now on"
-msgstr "Utilize %{new_email} para iniciar sessão a partir de agora"
+msgstr "A partir de agora, inicie sessão com %{new_email}"
 
 #: lib/tymeslot/emails/templates/email_change_verification.ex
 #, elixir-autogen, elixir-format
@@ -553,7 +553,7 @@ msgstr "O endereço de e-mail da sua conta do Tymeslot foi alterado."
 #: lib/tymeslot/emails/templates/email_change_confirmed.ex
 #, elixir-autogen, elixir-format
 msgid "Your Tymeslot account email address has been successfully changed. This confirmation is being sent to your previous address so you know the switch happened."
-msgstr "O endereço de e-mail da sua conta do Tymeslot foi alterado. Esta confirmação é enviada para o seu endereço anterior para que saiba que a alteração aconteceu."
+msgstr "O endereço de e-mail da sua conta do Tymeslot foi alterado. Esta confirmação é enviada para o seu endereço anterior para que saiba que a alteração foi feita."
 
 #: lib/tymeslot/emails/templates/no_password_to_reset.ex
 #, elixir-autogen, elixir-format
@@ -568,7 +568,7 @@ msgstr "O seu endereço de e-mail do Tymeslot foi alterado."
 #: lib/tymeslot/emails/templates/email_change_confirmed.ex
 #, elixir-autogen, elixir-format
 msgid "Your account is now using the new address."
-msgstr "A sua conta já está a utilizar o novo endereço."
+msgstr "A sua conta já usa o novo endereço."
 
 #: lib/tymeslot/emails/templates/email_change_notification.ex
 #, elixir-autogen, elixir-format
@@ -608,7 +608,7 @@ msgstr "Tudo o que continha foi eliminado."
 #: lib/tymeslot/emails/templates/account_deletion_notice.ex
 #, elixir-autogen, elixir-format
 msgid "If you did not ask for this, contact whoever runs this Tymeslot service straight away."
-msgstr "Se não pediu isto, contacte de imediato o responsável por este serviço Tymeslot."
+msgstr "Se não pediu isto, contacte de imediato quem gere este serviço Tymeslot."
 
 #: lib/tymeslot/emails/templates/account_deletion_notice.ex
 #, elixir-autogen, elixir-format
@@ -643,12 +643,12 @@ msgstr "A eliminação da sua conta está programada"
 #: lib/tymeslot/emails/templates/account_deletion_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Your upcoming bookings have been deleted from Tymeslot. Your guests were not notified. Calendar events and video links that already exist have been left as they are. If a meeting will not take place, please contact your guests yourself."
-msgstr "As suas próximas marcações foram eliminadas do Tymeslot. Os seus convidados não foram avisados. Os eventos de calendário e as ligações de vídeo já existentes foram mantidos como estavam. Se uma reunião não se realizar, contacte pessoalmente os seus convidados."
+msgstr "As suas próximas marcações foram eliminadas do Tymeslot. Os seus convidados não foram avisados. Os eventos de calendário e as ligações de vídeo já existentes foram mantidos como estavam. Se uma reunião não se for realizar, contacte diretamente os seus convidados."
 
 #: lib/tymeslot/emails/templates/account_deletion_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Your upcoming bookings will be deleted from Tymeslot with your account. Your guests will not be notified. Calendar events and video links that already exist will stay as they are. If a meeting will not take place, please contact your guests yourself."
-msgstr "As suas próximas marcações serão eliminadas do Tymeslot juntamente com a sua conta. Os seus convidados não serão avisados. Os eventos de calendário e as ligações de vídeo já existentes manter-se-ão como estão. Se uma reunião não se realizar, contacte pessoalmente os seus convidados."
+msgstr "As suas próximas marcações serão eliminadas do Tymeslot juntamente com a sua conta. Os seus convidados não serão avisados. Os eventos de calendário e as ligações de vídeo já existentes vão manter-se como estão. Se uma reunião não se for realizar, contacte diretamente os seus convidados."
 
 #: lib/tymeslot/emails/templates/signup_attempt_notice.ex
 #, elixir-autogen, elixir-format
@@ -708,12 +708,12 @@ msgstr "Adicione-a à sua assinatura de e-mail"
 #: lib/tymeslot/emails/templates/booking_link.ex
 #, elixir-autogen, elixir-format
 msgid "Book a time with me: %{url}"
-msgstr "Marque um horário comigo: %{url}"
+msgstr "Marque uma hora comigo: %{url}"
 
 #: lib/tymeslot/emails/templates/booking_link.ex
 #, elixir-autogen, elixir-format
 msgid "Here is your booking page. Send it to anyone who needs a time with you."
-msgstr "Aqui está a sua página de marcação. Envie-a a quem precisar de marcar um horário consigo."
+msgstr "Aqui está a sua página de marcação. Envie-a a quem precisar de marcar uma hora consigo."
 
 #: lib/tymeslot/emails/templates/booking_link.ex
 #, elixir-autogen, elixir-format

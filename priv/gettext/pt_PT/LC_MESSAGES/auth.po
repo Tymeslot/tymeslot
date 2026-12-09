@@ -224,8 +224,8 @@ msgstr "Reenviar o e-mail de verificação"
 #, elixir-autogen, elixir-format
 msgid "Resend available in %{count}s"
 msgid_plural "Resend available in %{count}s"
-msgstr[0] "Reenvio disponível em %{count}s"
-msgstr[1] "Reenvio disponível em %{count}s"
+msgstr[0] "Pode reenviar daqui a %{count}s"
+msgstr[1] "Pode reenviar daqui a %{count}s"
 
 #: lib/tymeslot_web/components/auth/session/password_reset_component.ex
 #: lib/tymeslot_web/live/auth_live/page_meta_helper.ex
@@ -343,7 +343,7 @@ msgstr "Quer começar de novo?"
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
 msgid "We've just sent you a verification email! Please click the link in the email to confirm your address and finish setting up your account."
-msgstr "Acabámos de enviar-lhe um e-mail de verificação! Clique na ligação do e-mail para confirmar o seu endereço e concluir a configuração da sua conta."
+msgstr "Acabámos de lhe enviar um e-mail de verificação! Clique na ligação do e-mail para confirmar o seu endereço e concluir a configuração da sua conta."
 
 #: lib/tymeslot_web/components/auth/session/password_reset_component.ex
 #, elixir-autogen, elixir-format
@@ -353,7 +353,7 @@ msgstr "Enviámos as instruções para repor a palavra-passe para o seu endereç
 #: lib/tymeslot_web/components/auth/session/login_component.ex
 #, elixir-autogen, elixir-format
 msgid "Welcome Back!"
-msgstr "Boas-vindas de regresso!"
+msgstr "Olá de novo!"
 
 #: lib/tymeslot_web/controllers/auth/session_controller.ex
 #, elixir-autogen, elixir-format
@@ -373,7 +373,7 @@ msgstr "A sua palavra-passe foi reposta. Já pode iniciar sessão com as novas c
 #: lib/tymeslot_web/components/auth/registration/complete_registration_component.ex
 #, elixir-autogen, elixir-format
 msgid "e.g. John Doe"
-msgstr "ex.: João Silva"
+msgstr "p. ex.: João Silva"
 
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
@@ -408,7 +408,7 @@ msgstr "Escolha uma nova palavra-passe forte para a sua conta do Tymeslot."
 #: lib/tymeslot_web/live/auth_live/page_meta_helper.ex
 #, elixir-autogen, elixir-format
 msgid "Create a Tymeslot account and start sharing your availability in minutes. No credit card required."
-msgstr "Crie uma conta no Tymeslot e comece a partilhar a sua disponibilidade em minutos. Não é necessário cartão de crédito."
+msgstr "Crie uma conta no Tymeslot e comece a partilhar a sua disponibilidade em poucos minutos. Não é necessário cartão de crédito."
 
 #: lib/tymeslot_web/live/auth_live/page_meta_helper.ex
 #, elixir-autogen, elixir-format
@@ -464,7 +464,7 @@ msgstr "Inicie sessão na sua conta do Tymeslot para gerir ligações de marcaç
 #: lib/tymeslot/auth/error_formatter.ex
 #, elixir-autogen, elixir-format
 msgid "Too many attempts. Please try again later."
-msgstr "Muitas tentativas. Tente novamente mais tarde."
+msgstr "Demasiadas tentativas. Tente novamente mais tarde."
 
 #: lib/tymeslot_web/controllers/auth/helpers/controller_helpers.ex
 #, elixir-autogen, elixir-format
@@ -571,7 +571,7 @@ msgstr "Sessão iniciada."
 #: lib/tymeslot/auth/error_formatter.ex
 #, elixir-autogen, elixir-format
 msgid "%{operation} failed: %{reason}"
-msgstr "%{operation} falhou: %{reason}"
+msgstr "Falha de %{operation}: %{reason}"
 
 #: lib/tymeslot/auth/error_formatter.ex
 #, elixir-autogen, elixir-format
@@ -641,17 +641,17 @@ msgstr "Esta informação já está em uso. Tente com outros dados."
 #: lib/tymeslot/auth/error_formatter.ex
 #, elixir-autogen, elixir-format
 msgid "Too many %{operation} attempts. Please try again later."
-msgstr "Muitas tentativas de %{operation}. Tente novamente mais tarde."
+msgstr "Demasiadas tentativas de %{operation}. Tente novamente mais tarde."
 
 #: lib/tymeslot/security/rate_limiter/auth.ex
 #, elixir-autogen, elixir-format
 msgid "Too many failed attempts. Please wait before trying again"
-msgstr "Muitas tentativas falhadas. Aguarde antes de tentar novamente"
+msgstr "Demasiadas tentativas falhadas. Aguarde antes de tentar novamente"
 
 #: lib/tymeslot/auth/signup_security.ex
 #, elixir-autogen, elixir-format
 msgid "Too many signup attempts. Please try again later."
-msgstr "Muitas tentativas de registo. Tente novamente mais tarde."
+msgstr "Demasiadas tentativas de registo. Tente novamente mais tarde."
 
 #: lib/tymeslot/auth/password_reset.ex
 #, elixir-autogen, elixir-format
@@ -761,7 +761,7 @@ msgstr "Terminar sessão"
 #: lib/tymeslot_web/controllers/auth/account_restore_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Welcome back. Your account has been restored and will not be deleted."
-msgstr "Boas-vindas de regresso. A sua conta foi restaurada e não será eliminada."
+msgstr "Olá de novo. A sua conta foi restaurada e não será eliminada."
 
 #: lib/tymeslot_web/controllers/auth/account_restore_controller.ex
 #, elixir-autogen, elixir-format
@@ -793,8 +793,8 @@ msgstr "Endereço de e-mail"
 #, elixir-autogen, elixir-format
 msgid "Welcome back. Your account has been restored, but %{names} needs reconnecting. Until you reconnect it, your booking page may not offer times or take bookings."
 msgid_plural "Welcome back. Your account has been restored, but %{names} need reconnecting. Until you reconnect them, your booking page may not offer times or take bookings."
-msgstr[0] "Boas-vindas de regresso. A sua conta foi restaurada, mas a integração %{names} tem de ser ligada novamente. Enquanto não a ligar de novo, a sua página de marcação poderá não oferecer horas nem aceitar marcações."
-msgstr[1] "Boas-vindas de regresso. A sua conta foi restaurada, mas as integrações %{names} têm de ser ligadas novamente. Enquanto não as ligar de novo, a sua página de marcação poderá não oferecer horas nem aceitar marcações."
+msgstr[0] "Olá de novo. A sua conta foi restaurada, mas tem de voltar a ligar a integração %{names}. Enquanto não a voltar a ligar, a sua página de marcação poderá não oferecer horas nem aceitar marcações."
+msgstr[1] "Olá de novo. A sua conta foi restaurada, mas tem de voltar a ligar as integrações %{names}. Enquanto não as voltar a ligar, a sua página de marcação poderá não oferecer horas nem aceitar marcações."
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
@@ -834,12 +834,12 @@ msgstr "A verificar… aguarde."
 #: lib/tymeslot_web/controllers/auth/account_restore_html.ex
 #, elixir-autogen, elixir-format
 msgid "Your account is in the process of being deleted (scheduled for %{for_date}). If you want to keep it, restore it here."
-msgstr "A sua conta está em processo de eliminação (marcada para %{for_date}). Se a quiser manter, restaure-a aqui."
+msgstr "A sua conta está em processo de eliminação (prevista para %{for_date}). Se a quiser manter, restaure-a aqui."
 
 #: lib/tymeslot_web/components/core_components/forms.ex
 #, elixir-autogen, elixir-format
 msgid "At least %{count} characters"
-msgstr "Pelo menos %{count} caracteres"
+msgstr "Pelo menos %{count} carateres"
 
 #: lib/tymeslot_web/components/core_components/forms.ex
 #, elixir-autogen, elixir-format

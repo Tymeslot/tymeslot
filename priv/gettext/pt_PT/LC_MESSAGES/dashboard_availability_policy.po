@@ -24,12 +24,12 @@ msgstr "%{setting} não pode ser superior a %{max}"
 #: lib/tymeslot/availability/policy_validation.ex
 #, elixir-autogen, elixir-format
 msgid "%{setting} must be a whole number"
-msgstr "%{setting} deve ser um número inteiro"
+msgstr "%{setting} tem de ser um número inteiro"
 
 #: lib/tymeslot/availability/policy_validation.ex
 #, elixir-autogen, elixir-format
 msgid "%{setting} must be at least %{min}"
-msgstr "%{setting} deve ser de pelo menos %{min}"
+msgstr "%{setting} tem de ser de pelo menos %{min}"
 
 #: lib/tymeslot_web/live/dashboard/availability/policy_card.ex
 #, elixir-autogen, elixir-format
@@ -114,7 +114,7 @@ msgstr "Uma nova marcação tem de terminar pelo menos este tempo antes do iníc
 #: lib/tymeslot/availability/policy_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Advance booking days"
-msgstr "Janela de antecedência em dias"
+msgstr "Antecedência máxima em dias"
 
 #: lib/tymeslot_web/live/dashboard/availability/policy_card.ex
 #, elixir-autogen, elixir-format
@@ -129,17 +129,17 @@ msgstr "Antes de uma nova marcação"
 #: lib/tymeslot_web/live/dashboard/availability/policy_card.ex
 #, elixir-autogen, elixir-format
 msgid "Buffer Time"
-msgstr "Intervalo entre reuniões"
+msgstr "Margem entre reuniões"
 
 #: lib/tymeslot/availability/policy_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Buffer after"
-msgstr "Intervalo depois das reuniões"
+msgstr "Margem depois das reuniões"
 
 #: lib/tymeslot/availability/policy_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Buffer before"
-msgstr "Intervalo antes das reuniões"
+msgstr "Margem antes das reuniões"
 
 #: lib/tymeslot_web/live/dashboard/availability/policy_card.ex
 #, elixir-autogen, elixir-format
@@ -174,7 +174,7 @@ msgstr "Número mínimo de horas de antecedência para poder marcar uma reunião
 #: lib/tymeslot_web/live/dashboard/availability/policy_card.ex
 #, elixir-autogen, elixir-format
 msgid "No buffer"
-msgstr "Sem intervalo"
+msgstr "Sem margem"
 
 #: lib/tymeslot_web/live/dashboard/availability/policy_card.ex
 #, elixir-autogen, elixir-format
@@ -184,7 +184,7 @@ msgstr "Preferências de marcação"
 #: lib/tymeslot_web/live/dashboard/availability/policy_card.ex
 #, elixir-autogen, elixir-format
 msgid "These rules apply to every meeting type booked against this schedule."
-msgstr "Estas regras aplicam-se a todos os tipos de reunião marcados nesta agenda."
+msgstr "Estas regras aplicam-se a todos os tipos de reunião que seguem este horário."
 
 #: lib/tymeslot_web/live/dashboard/availability/policy_card.ex
 #, elixir-autogen, elixir-format

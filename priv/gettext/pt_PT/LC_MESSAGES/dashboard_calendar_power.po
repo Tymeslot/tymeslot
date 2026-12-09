@@ -45,7 +45,7 @@ msgstr "Importar um ficheiro .ics"
 #: lib/tymeslot_web/live/dashboard/calendar/display_options.ex
 #, elixir-autogen, elixir-format
 msgid "In the week view"
-msgstr "Na visualização de semana"
+msgstr "Na vista de semana"
 
 #: lib/tymeslot_web/live/dashboard/calendar/display_options.ex
 #, elixir-autogen, elixir-format
@@ -67,7 +67,7 @@ msgstr "Semana %{number}"
 #: lib/tymeslot_web/live/dashboard/calendar/display_options.ex
 #, elixir-autogen, elixir-format
 msgid "Week starts on"
-msgstr "A semana começa"
+msgstr "Início da semana"
 
 #: lib/tymeslot_web/live/dashboard/calendar/filter_chip.ex
 #, elixir-autogen, elixir-format
@@ -109,7 +109,7 @@ msgstr "Não foi possível alterar o modo de foco. Tente novamente."
 #: lib/tymeslot_web/live/dashboard/calendar/set_events.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't save the set. Give it a name of up to 40 characters."
-msgstr "Não foi possível guardar o conjunto. Atribua-lhe um nome com um máximo de 40 caracteres."
+msgstr "Não foi possível guardar o conjunto. Atribua-lhe um nome com um máximo de 40 carateres."
 
 #: lib/tymeslot_web/live/dashboard/calendar/set_events.ex
 #, elixir-autogen, elixir-format
@@ -168,7 +168,7 @@ msgstr "Sair do conjunto de calendários"
 #: lib/tymeslot_web/live/dashboard/calendar/shortcut_help.ex
 #, elixir-autogen, elixir-format
 msgid "Move between events"
-msgstr "Alternar entre eventos"
+msgstr "Navegar entre eventos"
 
 #: lib/tymeslot_web/live/dashboard/calendar/shortcut_help.ex
 #, elixir-autogen, elixir-format
@@ -183,7 +183,7 @@ msgstr "Navegação"
 #: lib/tymeslot_web/live/dashboard/calendar/shortcut_help.ex
 #, elixir-autogen, elixir-format
 msgid "New event at the next free time"
-msgstr "Novo evento no próximo horário livre"
+msgstr "Novo evento na próxima hora livre"
 
 #: lib/tymeslot_web/live/dashboard/calendar/rail_sets.ex
 #, elixir-autogen, elixir-format
@@ -208,7 +208,7 @@ msgstr "Prima ? para ver todos os atalhos de teclado."
 #: lib/tymeslot_web/live/dashboard/calendar/shortcut_help.ex
 #, elixir-autogen, elixir-format
 msgid "Press T for today, J and K for the next and previous period, and D, X, W, M or A to change the view. Press 1 to 9 to apply a calendar set and 0 to leave it, F for focus mode on a wide screen, Ctrl K (Cmd K on a Mac) or / to search and run commands, and ? to see every shortcut."
-msgstr "Prima T para hoje, J e K para o período seguinte e o anterior, e D, X, W, M ou A para mudar a visualização. Prima de 1 a 9 para aplicar um conjunto de calendários e 0 para sair dele, F para o modo de foco num ecrã largo, Ctrl K (Cmd K num Mac) ou / para pesquisar e executar comandos, e ? para ver todos os atalhos."
+msgstr "Prima T para hoje, J e K para o período seguinte e o anterior, e D, X, W, M ou A para mudar a vista. Prima de 1 a 9 para aplicar um conjunto de calendários e 0 para sair dele, F para o modo de foco num ecrã largo, Ctrl K (Cmd K num Mac) ou / para pesquisar e executar comandos, e ? para ver todos os atalhos."
 
 #: lib/tymeslot_web/live/dashboard/calendar/rail_sets.ex
 #, elixir-autogen, elixir-format
@@ -242,7 +242,7 @@ msgstr "Nome do conjunto"
 #: lib/tymeslot_web/live/dashboard/calendar/shortcut_help.ex
 #, elixir-autogen, elixir-format
 msgid "Show or hide bookable times"
-msgstr "Mostrar ou ocultar horários marcáveis"
+msgstr "Mostrar ou ocultar as horas disponíveis"
 
 #: lib/tymeslot_web/live/dashboard/calendar/power_strings.ex
 #, elixir-autogen, elixir-format
@@ -330,7 +330,7 @@ msgstr "%{events}, %{bookings}"
 #: lib/tymeslot_web/live/dashboard/calendar/power_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Add “%{title}”"
-msgstr "Adicionar “%{title}”"
+msgstr "Adicionar «%{title}»"
 
 #: lib/tymeslot_web/live/dashboard/calendar/command_bar.ex
 #, elixir-autogen, elixir-format
@@ -355,7 +355,7 @@ msgstr "Ocultar números das semanas"
 #: lib/tymeslot_web/live/dashboard/calendar/power_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Hide weekends in week view"
-msgstr "Ocultar fins de semana na visualização de semana"
+msgstr "Ocultar fins de semana na vista de semana"
 
 #: lib/tymeslot_web/live/dashboard/calendar/command_bar.ex
 #, elixir-autogen, elixir-format
@@ -385,17 +385,17 @@ msgstr "A pesquisar…"
 #: lib/tymeslot_web/live/dashboard/calendar/power_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Show weekends in week view"
-msgstr "Mostrar fins de semana na visualização de semana"
+msgstr "Mostrar fins de semana na vista de semana"
 
 #: lib/tymeslot_web/live/dashboard/calendar/power_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Start weeks on Monday"
-msgstr "Começar as semanas na segunda-feira"
+msgstr "Começar as semanas à segunda-feira"
 
 #: lib/tymeslot_web/live/dashboard/calendar/power_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Start weeks on Sunday"
-msgstr "Começar as semanas no domingo"
+msgstr "Começar as semanas ao domingo"
 
 #: lib/tymeslot_web/live/dashboard/calendar/command_bar.ex
 #, elixir-autogen, elixir-format
@@ -450,12 +450,12 @@ msgstr "Usar o relógio de 24 horas"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Send as a Tymeslot meeting"
-msgstr "Enviar como reunião Tymeslot"
+msgstr "Enviar como reunião do Tymeslot"
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
 #, elixir-autogen, elixir-format
 msgid "The note to the guest is too long. Keep it to 2,000 characters or fewer."
-msgstr "A nota para o convidado é demasiado longa. Utilize no máximo 2000 caracteres."
+msgstr "A nota para o convidado é demasiado longa. Utilize no máximo 2 000 carateres."
 
 #: lib/tymeslot_web/live/dashboard/calendar/preview_guests.ex
 #, elixir-autogen, elixir-format
@@ -492,7 +492,7 @@ msgstr "As notificações no ambiente de trabalho estão ativadas, mas o navegad
 #: lib/tymeslot_web/live/dashboard/calendar/desktop_permission.ex
 #, elixir-autogen, elixir-format
 msgid "Desktop notifications are on, but your browser is blocking them. Allow notifications for this site in your browser settings and they will start."
-msgstr "As notificações no ambiente de trabalho estão ativadas, mas o navegador está a bloqueá-las. Permita as notificações deste site nas definições do navegador e elas começarão a aparecer."
+msgstr "As notificações no ambiente de trabalho estão ativadas, mas o navegador está a bloqueá-las. Permita as notificações deste site nas definições do navegador e passarão a aparecer."
 
 #: lib/tymeslot_web/live/dashboard/calendar/desktop_permission.ex
 #, elixir-autogen, elixir-format

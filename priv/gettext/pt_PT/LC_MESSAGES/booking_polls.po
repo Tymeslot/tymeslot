@@ -24,7 +24,7 @@ msgstr "Não"
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "One of the selected times is no longer available. Please refresh and try again."
-msgstr "Um dos horários selecionados já não está disponível. Atualize a página e tente novamente."
+msgstr "Uma das horas selecionadas já não está disponível. Atualize a página e tente novamente."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
@@ -74,7 +74,7 @@ msgstr "Esta sondagem atingiu o limite de participantes."
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Times shown in %{timezone}"
-msgstr "Horários apresentados em %{timezone}"
+msgstr "Horas apresentadas em %{timezone}"
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
@@ -134,7 +134,7 @@ msgstr "Introduza o seu nome e e-mail e enviar-lhe-emos uma ligação pessoal pa
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Nothing there after a few minutes? Check your spam folder."
-msgstr "Nada chegou passados alguns minutos? Verifique a pasta de spam."
+msgstr "Não recebeu nada passados alguns minutos? Verifique a pasta de spam."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
@@ -174,7 +174,7 @@ msgstr "Introduza o seu nome e guarde novamente as suas respostas."
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "New"
-msgstr "Novo"
+msgstr "Nova"
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -229,7 +229,7 @@ msgstr "Esta ligação pessoal de votação não é válida ou já não funciona
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Choose an answer for at least one time, then save."
-msgstr "Escolha uma resposta para pelo menos um horário e guarde."
+msgstr "Escolha uma resposta para pelo menos uma hora e guarde."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -239,9 +239,9 @@ msgstr "A reunião marcada através desta sondagem foi cancelada."
 #: lib/tymeslot_web/themes/shared/poll_voting_location.ex
 #, elixir-autogen, elixir-format
 msgid "Video call. The link follows once a time is confirmed."
-msgstr "Videochamada. A ligação segue assim que um horário for confirmado."
+msgstr "Videochamada. A ligação segue assim que uma hora for confirmada."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
-msgstr "A verificação de segurança requer uma ligação segura (HTTPS) e esta página não foi carregada através de uma, pelo que não é possível enviar o formulário. Informe o responsável pelo site."
+msgstr "A verificação de segurança requer uma ligação segura (HTTPS) e esta página não foi carregada através de uma, pelo que não é possível enviar o formulário. Informe quem gere o site."

@@ -34,12 +34,12 @@ msgstr "A chave de API é obrigatória"
 #: lib/tymeslot/integrations/video/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "API key must be 500 characters or less"
-msgstr "A chave de API tem de ter 500 caracteres ou menos"
+msgstr "A chave de API tem de ter 500 carateres ou menos"
 
 #: lib/tymeslot/integrations/video/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "API key must be at least 8 characters"
-msgstr "A chave de API tem de ter pelo menos 8 caracteres"
+msgstr "A chave de API tem de ter pelo menos 8 carateres"
 
 #: lib/tymeslot/integrations/video/input_validation.ex
 #, elixir-autogen, elixir-format
@@ -59,9 +59,10 @@ msgstr "Qualquer plataforma de vídeo com URLs de reunião fixos"
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
 msgid "App password is required"
-msgstr "A palavra-passe da app é obrigatória"
+msgstr "A palavra-passe de aplicação é obrigatória"
 
 #: lib/tymeslot/integrations/video/providers/mirotalk_provider.ex
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Authentication failed - Please check your API key"
 msgstr "A autenticação falhou. Verifique a sua chave de API"
@@ -82,7 +83,7 @@ msgstr "O URL base tem de ser texto"
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk/booking_conversation.ex
 #, elixir-autogen, elixir-format
 msgid "Booked through Tymeslot."
-msgstr "Marcado através do Tymeslot."
+msgstr "Marcação feita através do Tymeslot."
 
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
@@ -90,6 +91,7 @@ msgid "Connected to Nextcloud Talk %{version}"
 msgstr "Ligado ao Nextcloud Talk %{version}"
 
 #: lib/tymeslot/integrations/video/providers/mirotalk_provider.ex
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Connection failed: %{reason}"
 msgstr "A ligação falhou: %{reason}"
@@ -100,6 +102,7 @@ msgid "Connection refused - Server may be down or URL incorrect"
 msgstr "Ligação recusada: o servidor pode estar inativo ou o URL pode estar incorreto"
 
 #: lib/tymeslot/integrations/video/providers/mirotalk_provider.ex
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Connection successful - API key is valid"
 msgstr "Ligação bem-sucedida. A chave de API é válida"
@@ -162,7 +165,7 @@ msgstr "Introduza o App secret que corresponde a este App ID"
 #: lib/tymeslot/integrations/video/update.ex
 #, elixir-autogen, elixir-format
 msgid "Enter the app password again to connect to a different server."
-msgstr "Introduza novamente a palavra-passe da app para ligar a outro servidor."
+msgstr "Introduza novamente a palavra-passe de aplicação para ligar a outro servidor."
 
 #: lib/tymeslot/integrations/video/provider_config.ex
 #, elixir-autogen, elixir-format
@@ -187,7 +190,7 @@ msgstr "Não foi possível aceder ao URL: %{reason}"
 #: lib/tymeslot/integrations/video/template_syntax.ex
 #, elixir-autogen, elixir-format
 msgid "Found 'meeting_id' without brackets - use {{meeting_id}}"
-msgstr "Encontrámos “meeting_id” sem chavetas. Use {{meeting_id}}"
+msgstr "Foi encontrado «meeting_id» sem chavetas. Use {{meeting_id}}"
 
 #: lib/tymeslot/integrations/video/provider_config.ex
 #, elixir-autogen, elixir-format
@@ -212,7 +215,7 @@ msgstr "HTTP %{status} (consulte os registos para mais detalhes)"
 #: lib/tymeslot/integrations/video/provider_config.ex
 #, elixir-autogen, elixir-format
 msgid "Infomaniak's hosted video meetings, Swiss-based"
-msgstr "Reuniões por vídeo alojadas pela Infomaniak, na Suíça"
+msgstr "Reuniões por vídeo alojadas pela Infomaniak, com sede na Suíça"
 
 #: lib/tymeslot/integrations/video/providers/mirotalk_provider.ex
 #, elixir-autogen, elixir-format
@@ -238,7 +241,7 @@ msgstr "Esquema de URL inválido. Só são suportados http e https"
 #: lib/tymeslot/integrations/video/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Invalid hostname in URL"
-msgstr "Nome de host inválido no URL"
+msgstr "Nome de servidor inválido no URL"
 
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
@@ -348,7 +351,7 @@ msgstr "O Nextcloud respondeu com o estado %{status}. Verifique o endereço ou t
 #: lib/tymeslot/integrations/video/room_creation_error.ex
 #, elixir-autogen, elixir-format
 msgid "Nextcloud did not find Talk at this address. Check that the Talk app is installed and enabled, and that the server address is the one you open Nextcloud at."
-msgstr "O Nextcloud não encontrou o Talk neste endereço. Verifique se a app Talk está instalada e ativada e se o endereço do servidor é aquele com que abre o Nextcloud."
+msgstr "O Nextcloud não encontrou o Talk neste endereço. Verifique se a aplicação Talk está instalada e ativada e se o endereço do servidor é o que usa para abrir o Nextcloud."
 
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
@@ -363,27 +366,27 @@ msgstr "O Nextcloud redirecionou o pedido de criação de uma conversa. Edite a 
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Nextcloud refused the app password. Edit this integration and enter a new app password."
-msgstr "O Nextcloud recusou a palavra-passe da app. Edite esta integração e introduza uma nova palavra-passe da app."
+msgstr "O Nextcloud recusou a palavra-passe de aplicação. Edite esta integração e introduza uma nova palavra-passe de aplicação."
 
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Nextcloud refused the login name or app password. Create an app password in Nextcloud under Personal settings, Security, and enter it with your login name."
-msgstr "O Nextcloud recusou o nome de início de sessão ou a palavra-passe da app. Crie uma palavra-passe da app no Nextcloud em Definições pessoais, na secção Segurança, e introduza-a com o seu nome de início de sessão."
+msgstr "O Nextcloud recusou o nome de início de sessão ou a palavra-passe de aplicação. Crie uma palavra-passe de aplicação no Nextcloud em Definições pessoais, na secção Segurança, e introduza-a com o seu nome de início de sessão."
 
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Nextcloud refused this integration's app password earlier. Edit the integration and enter a new app password."
-msgstr "O Nextcloud já tinha recusado a palavra-passe da app desta integração. Edite a integração e introduza uma nova palavra-passe da app."
+msgstr "O Nextcloud já tinha recusado a palavra-passe de aplicação desta integração. Edite a integração e introduza uma nova palavra-passe de aplicação."
 
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
 msgid "No Nextcloud answered at this address. Enter the address you open Nextcloud at, including any subfolder."
-msgstr "Nenhum Nextcloud respondeu neste endereço. Introduza o endereço com que abre o Nextcloud, incluindo a subpasta, se existir."
+msgstr "Nenhum Nextcloud respondeu neste endereço. Introduza o endereço que usa para abrir o Nextcloud, incluindo a subpasta, se existir."
 
 #: lib/tymeslot/integrations/video/providers/mirotalk_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Not Acceptable - The MiroTalk server rejected the request. Please verify your base URL and API configuration"
-msgstr "Not Acceptable: o servidor MiroTalk recusou o pedido. Verifique o seu URL base e a configuração da API"
+msgstr "Não aceitável: o servidor MiroTalk recusou o pedido. Verifique o seu URL base e a configuração da API"
 
 #: lib/tymeslot/integrations/video/provider_config.ex
 #, elixir-autogen, elixir-format
@@ -408,12 +411,12 @@ msgstr "Introduza um URL de servidor válido (p. ex.: https://mirotalk.example.c
 #: lib/tymeslot/integrations/video/providers/link_room.ex
 #, elixir-autogen, elixir-format
 msgid "Processed URL exceeds maximum length of %{max_length} characters (got %{url_length})"
-msgstr "O URL processado excede o limite de %{max_length} caracteres (tem %{url_length})"
+msgstr "O URL processado excede o limite de %{max_length} carateres (tem %{url_length})"
 
 #: lib/tymeslot/integrations/video/provider_config.ex
 #, elixir-autogen, elixir-format
 msgid "Self-hosted peer-to-peer video meetings"
-msgstr "Reuniões por vídeo ponto a ponto, autoalojadas"
+msgstr "Reuniões por vídeo ponto a ponto em alojamento próprio"
 
 #: lib/tymeslot/integrations/video/template_syntax.ex
 #, elixir-autogen, elixir-format
@@ -423,7 +426,7 @@ msgstr "URL fixo: todas as reuniões vão usar a mesma sala"
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Talk is not available to this account. Check that the Talk app is installed and enabled for your user."
-msgstr "O Talk não está disponível para esta conta. Verifique se a app Talk está instalada e ativada para o seu utilizador."
+msgstr "O Talk não está disponível para esta conta. Verifique se a aplicação Talk está instalada e ativada para o seu utilizador."
 
 #: lib/tymeslot/integrations/video/template_syntax.ex
 #, elixir-autogen, elixir-format
@@ -443,7 +446,7 @@ msgstr "Variável de modelo detetada: {{meeting_id}}"
 #: lib/tymeslot/integrations/video/providers/jitsi_provider.ex
 #, elixir-autogen, elixir-format
 msgid "The App secret must be at least %{bytes} bytes long. Every guest receives a token signed with it, so a short secret can be recovered from any booking link."
-msgstr "O App secret tem de ter pelo menos %{bytes} bytes. Cada convidado recebe um token assinado com ele, por isso um secret curto pode ser descoberto a partir de qualquer ligação de marcação."
+msgstr "O App secret tem de ter pelo menos %{bytes} bytes. Cada convidado recebe um token assinado com esse secret, por isso um secret curto pode ser descoberto a partir de qualquer ligação de marcação."
 
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
@@ -458,7 +461,7 @@ msgstr "O URL do servidor não pode conter nome de início de sessão nem palavr
 #: lib/tymeslot/integrations/video/providers/link_room.ex
 #, elixir-autogen, elixir-format
 msgid "The server URL cannot contain a query string (?) or a fragment (#). Enter only the address of the server."
-msgstr "O URL do servidor não pode conter uma query string (?) nem um fragmento (#). Introduza apenas o endereço do servidor."
+msgstr "O URL do servidor não pode conter parâmetros de consulta (?) nem um fragmento (#). Introduza apenas o endereço do servidor."
 
 #: lib/tymeslot/integrations/video/providers/link_room.ex
 #, elixir-autogen, elixir-format
@@ -473,7 +476,7 @@ msgstr "O servidor não respondeu como um servidor Nextcloud. Verifique o endere
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
 msgid "The server redirected the request. Enter the address your browser ends up on when you open Nextcloud, starting with https://."
-msgstr "O servidor redirecionou o pedido. Introduza o endereço para onde o seu navegador vai quando abre o Nextcloud, começando por https://."
+msgstr "O servidor redirecionou o pedido. Introduza o endereço para onde o seu navegador vai quando abre o Nextcloud, que começa por https://."
 
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
@@ -508,7 +511,7 @@ msgstr "Resposta inesperada (estado %{status}). Verifique a sua configuração"
 #: lib/tymeslot/integrations/video/template_syntax.ex
 #, elixir-autogen, elixir-format
 msgid "Unknown template variable. Only {{meeting_id}} is supported"
-msgstr "Variável de modelo desconhecida. Só {{meeting_id}} é suportada"
+msgstr "Variável de modelo desconhecida. Só é suportada a variável {{meeting_id}}"
 
 #: lib/tymeslot/integrations/video/input_validation.ex
 #, elixir-autogen, elixir-format
@@ -523,7 +526,7 @@ msgstr "Use um URL de servidor https:// quando a autenticação por token estive
 #: lib/tymeslot/integrations/video/providers/nextcloud_talk_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Use an https:// server URL. Nextcloud receives your app password with every request."
-msgstr "Use um URL de servidor https://. O Nextcloud recebe a sua palavra-passe da app em cada pedido."
+msgstr "Use um URL de servidor https://. O Nextcloud recebe a sua palavra-passe de aplicação em cada pedido."
 
 #: lib/tymeslot/integrations/video/template_syntax.ex
 #, elixir-autogen, elixir-format
@@ -573,7 +576,7 @@ msgstr "Escreva a variável de modelo exatamente como {{meeting_id}}"
 #: lib/tymeslot/integrations/video/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Write {{meeting_id}} with plain brackets: percent-encoded ones are never replaced"
-msgstr "Escreva {{meeting_id}} com chavetas simples: as codificadas com percentagem nunca são substituídas"
+msgstr "Escreva {{meeting_id}} com chavetas simples: as chavetas com codificação percentual nunca são substituídas"
 
 #: lib/tymeslot/integrations/video/provider_config.ex
 #, elixir-autogen, elixir-format
@@ -614,3 +617,38 @@ msgstr "A renovação do token do Zoom falhou após um 401. Volte a ligar a sua 
 #, elixir-autogen, elixir-format
 msgid "Google Meet was connected without permission to create meetings. Please reconnect your Google account and allow Google Meet access."
 msgstr "O Google Meet foi ligado sem permissão para criar reuniões. Volte a ligar a sua conta do Google e permita o acesso ao Google Meet."
+
+#: lib/tymeslot/integrations/video/provider_config.ex
+#, elixir-autogen, elixir-format
+msgid "API key integration with automatic room creation"
+msgstr "Integração por chave de API com criação automática de salas"
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Connection timed out - Please try again later"
+msgstr "Tempo de ligação esgotado. Tente novamente mais tarde"
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Domain not found - Please try again later"
+msgstr "Domínio não encontrado. Tente novamente mais tarde"
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Rate limited by Whereby - Please try again shortly"
+msgstr "O Whereby limitou temporariamente os pedidos. Tente novamente daqui a pouco"
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Unexpected response (status %{status}) - Please verify your API key"
+msgstr "Resposta inesperada (estado %{status}). Verifique a sua chave de API"
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Whereby server error (status %{status}) - Please try again later"
+msgstr "Erro no servidor do Whereby (estado %{status}). Tente novamente mais tarde"
+
+#: lib/tymeslot/integrations/video/providers/whereby_provider.ex
+#, elixir-autogen, elixir-format
+msgid "Whereby refused the API key. Edit this integration and enter a new API key."
+msgstr "O Whereby recusou a chave de API. Edite esta integração e introduza uma nova chave de API."

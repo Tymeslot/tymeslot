@@ -58,7 +58,7 @@ msgstr[1] "%{number} eventos encontrados."
 #: lib/tymeslot_web/live/dashboard/calendar/import_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Guests are not imported, and nobody is sent an invitation."
-msgstr "Os convidados não são importados, e ninguém recebe convite."
+msgstr "Os convidados não são importados e ninguém recebe convites."
 
 #: lib/tymeslot_web/live/dashboard/calendar/import_modal.ex
 #, elixir-autogen, elixir-format
@@ -89,8 +89,8 @@ msgstr "Pode fechar esta janela; a importação continua."
 #, elixir-autogen, elixir-format
 msgid "1 event could not be imported."
 msgid_plural "%{number} events could not be imported."
-msgstr[0] "1 evento não pôde ser importado."
-msgstr[1] "%{number} eventos não puderam ser importados."
+msgstr[0] "Não foi possível importar 1 evento."
+msgstr[1] "Não foi possível importar %{number} eventos."
 
 #: lib/tymeslot_web/live/dashboard/ics_import_flow.ex
 #, elixir-autogen, elixir-format
@@ -109,7 +109,7 @@ msgstr[1] "%{number} deles repetem-se num dia que alguns meses não têm, e o Ou
 #: lib/tymeslot_web/live/dashboard/ics_import_flow.ex
 #, elixir-autogen, elixir-format
 msgid "An import is still running. Please wait for it to finish before importing another file."
-msgstr "Uma importação ainda está em curso. Aguarde a conclusão antes de importar outro ficheiro."
+msgstr "Ainda há uma importação em curso. Aguarde que termine antes de importar outro ficheiro."
 
 #: lib/tymeslot_web/live/dashboard/ics_import_flow.ex
 #, elixir-autogen, elixir-format
@@ -132,8 +132,8 @@ msgstr "Só é possível importar ficheiros de calendário .ics."
 #, elixir-autogen, elixir-format
 msgid "Outlook could not take the skipped dates of 1 recurring event, so it may show extra occurrences."
 msgid_plural "Outlook could not take the skipped dates of %{number} recurring events, so they may show extra occurrences."
-msgstr[0] "O Outlook não aceitou as datas ignoradas de 1 evento recorrente, por isso pode mostrar ocorrências a mais."
-msgstr[1] "O Outlook não aceitou as datas ignoradas de %{number} eventos recorrentes, por isso podem mostrar ocorrências a mais."
+msgstr[0] "O Outlook não aceitou as datas excluídas de 1 evento recorrente, por isso pode mostrar ocorrências a mais."
+msgstr[1] "O Outlook não aceitou as datas excluídas de %{number} eventos recorrentes, por isso podem aparecer ocorrências a mais."
 
 #: lib/tymeslot_web/live/dashboard/ics_import_flow.ex
 #, elixir-autogen, elixir-format
@@ -158,7 +158,7 @@ msgstr "A importação parou porque o seu calendário não está a responder. Te
 #: lib/tymeslot_web/live/dashboard/ics_import_flow.ex
 #, elixir-autogen, elixir-format
 msgid "The import stopped because your calendar needs to be reconnected."
-msgstr "A importação parou porque o seu calendário tem de ser ligado novamente."
+msgstr "A importação parou porque o seu calendário tem de voltar a ser ligado."
 
 #: lib/tymeslot_web/live/dashboard/ics_import_flow.ex
 #, elixir-autogen, elixir-format
@@ -178,7 +178,7 @@ msgstr "Demasiadas importações. Aguarde um pouco antes de importar outro fiche
 #: lib/tymeslot_web/live/dashboard/calendar/import_modal.ex
 #, elixir-autogen, elixir-format
 msgid "%{from_date} onwards"
-msgstr "%{from_date} em diante"
+msgstr "A partir de %{from_date}"
 
 #: lib/tymeslot_web/live/dashboard/calendar/import_modal.ex
 #, elixir-autogen, elixir-format
@@ -224,12 +224,12 @@ msgstr "Importar eventos a partir de"
 #: lib/tymeslot_web/live/dashboard/calendar/import_modal.ex
 #, elixir-autogen, elixir-format
 msgid "No events from this date on"
-msgstr "Nenhum evento desta data em diante"
+msgstr "Nenhum evento a partir desta data"
 
 #: lib/tymeslot_web/live/dashboard/calendar/import_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Past events are rarely needed for scheduling, so you can leave them out. A repeating event counts once, however often it repeats."
-msgstr "Os eventos passados raramente são necessários para as marcações, por isso pode deixá-los de fora. Um evento recorrente conta uma só vez, independentemente de quantas vezes se repita."
+msgstr "Os eventos passados raramente são necessários para as marcações, por isso pode deixá-los de fora. Um evento que se repete conta uma só vez, por muitas vezes que se repita."
 
 #: lib/tymeslot_web/live/dashboard/ics_import_flow.ex
 #, elixir-autogen, elixir-format
@@ -271,3 +271,10 @@ msgstr "A partir de cada uma destas datas, este ficheiro tem mais eventos do que
 #, elixir-autogen, elixir-format
 msgid "None of the events in this file fall within these dates: they all ended before the earliest one. Export a shorter date range from your calendar app and import it in parts."
 msgstr "Nenhum dos eventos deste ficheiro se enquadra nestas datas: todos terminaram antes da mais antiga. Exporte um intervalo de datas mais curto a partir da sua aplicação de calendário e importe por partes."
+
+#: lib/tymeslot_web/live/dashboard/ics_import_flow.ex
+#, elixir-autogen, elixir-format
+msgid "1 repeating event was not imported, because Tymeslot can't add repeating events to an Exchange calendar."
+msgid_plural "%{number} repeating events were not imported, because Tymeslot can't add repeating events to an Exchange calendar."
+msgstr[0] "1 evento recorrente não foi importado, porque o Tymeslot não consegue adicionar eventos recorrentes a um calendário Exchange."
+msgstr[1] "%{number} eventos recorrentes não foram importados, porque o Tymeslot não consegue adicionar eventos recorrentes a um calendário Exchange."

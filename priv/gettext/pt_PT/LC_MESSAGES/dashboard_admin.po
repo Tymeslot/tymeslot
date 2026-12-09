@@ -103,12 +103,12 @@ msgstr "Início de sessão com Google"
 #: lib/tymeslot_web/live/admin_live/components/layout.ex
 #, elixir-autogen, elixir-format
 msgid "Manage this self-hosted Tymeslot install."
-msgstr "Gira esta instalação do Tymeslot alojada por si."
+msgstr "Gerir esta instalação autoalojada do Tymeslot."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments"
-msgstr "Pagamentos em reuniões"
+msgstr "Pagamentos de reuniões"
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -196,7 +196,7 @@ msgstr "Envia alertas operacionais por e-mail (falhas de webhook, problemas de e
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Enable generic OAuth 2.0 / OIDC single sign-on (Keycloak, Authentik, Lemonldap, etc.). Requires the OAUTH_* environment variables to be set."
-msgstr "Ativa o login único OAuth 2.0 / OIDC genérico (Keycloak, Authentik, Lemonldap etc.). Exige que as variáveis de ambiente OAUTH_* estejam definidas."
+msgstr "Ativa o início de sessão único OAuth 2.0 / OIDC genérico (Keycloak, Authentik, Lemonldap, etc.). Requer que as variáveis de ambiente OAUTH_* estejam definidas."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -211,12 +211,12 @@ msgstr "Pontuação mínima do reCAPTCHA v3 (0,0–1,0) necessária para aceitar
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Show the \"Continue with GitHub\" button on login and signup. Requires GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET to be set in the environment."
-msgstr "Mostra o botão “Continuar com o GitHub” no início de sessão e no registo. Requer GITHUB_CLIENT_ID e GITHUB_CLIENT_SECRET definidos no ambiente."
+msgstr "Mostra o botão «Continuar com o GitHub» no início de sessão e no registo. Requer GITHUB_CLIENT_ID e GITHUB_CLIENT_SECRET definidos no ambiente."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Show the \"Continue with Google\" button on login and signup. Requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to be set in the environment."
-msgstr "Mostra o botão “Continuar com o Google” no início de sessão e no registo. Requer GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET definidos no ambiente."
+msgstr "Mostra o botão «Continuar com o Google» no início de sessão e no registo. Requer GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET definidos no ambiente."
 
 #: lib/tymeslot_web/hooks/ensure_admin_hook.ex
 #, elixir-autogen, elixir-format
@@ -231,7 +231,7 @@ msgstr "É necessário acesso de administrador."
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Cannot disable password authentication while at least one admin signs in with email and password - doing so would lock them out. Demote those admins or have them switch to an OAuth login first."
-msgstr "Não é possível desativar a autenticação por palavra-passe enquanto pelo menos um administrador iniciar sessão com e-mail e palavra-passe, porque ficaria sem acesso. Retire primeiro o acesso de administrador a essas pessoas ou peça-lhes que passem a usar um início de sessão OAuth."
+msgstr "Não é possível desativar a autenticação por palavra-passe enquanto houver pelo menos um administrador a iniciar sessão com e-mail e palavra-passe, porque essa pessoa ficaria sem acesso. Retire primeiro o acesso de administrador a essas pessoas ou peça-lhes que passem a usar um início de sessão OAuth."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -241,7 +241,7 @@ msgstr "Recolhe análises que respeitam a privacidade nas páginas de marcação
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Accent colour used across transactional emails: buttons, links, the confirmation banner, and badge backgrounds. The darker and lighter shades of the family are derived from it. Amber and red are not affected - they signal \"needs attention\" and \"cancelled\", and recolouring them would make a cancellation read as a confirmation. Leave blank for the stock turquoise."
-msgstr "Cor de destaque usada em todos os e-mails transacionais: botões, ligações, o aviso de confirmação e o fundo das etiquetas. Os tons mais escuros e mais claros da mesma família derivam dela. O âmbar e o vermelho não são afetados: sinalizam “requer atenção” e “cancelado”, e alterar a sua cor faria um cancelamento parecer uma confirmação. Deixe em branco para usar o turquesa predefinido."
+msgstr "Cor de destaque usada em todos os e-mails transacionais: botões, ligações, o aviso de confirmação e o fundo das etiquetas. Os tons mais escuros e mais claros da mesma família derivam dela. O âmbar e o vermelho não são afetados: sinalizam «requer atenção» e «cancelado», e mudar-lhes a cor faria um cancelamento parecer uma confirmação. Deixe em branco para usar o turquesa predefinido."
 
 #: lib/tymeslot_web/live/admin_live.ex
 #, elixir-autogen, elixir-format
@@ -301,7 +301,7 @@ msgstr "Logótipo apresentado no topo de todos os e-mails transacionais. É conv
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Name shown in the inbox preview line, the logo's alt text, and the email title. Does not change the sender name - set EMAIL_FROM_NAME for that. Leave blank to use \"Tymeslot\"."
-msgstr "Nome apresentado na linha de pré-visualização da caixa de entrada, no texto alternativo do logótipo e no título do e-mail. Não altera o nome do remetente (para isso, defina EMAIL_FROM_NAME). Deixe em branco para usar “Tymeslot”."
+msgstr "Nome apresentado na linha de pré-visualização da caixa de entrada, no texto alternativo do logótipo e no título do e-mail. Não altera o nome do remetente (para isso, defina EMAIL_FROM_NAME). Deixe em branco para usar «Tymeslot»."
 
 #: lib/tymeslot_web/live/admin_live/components/email_branding.ex
 #, elixir-autogen, elixir-format
@@ -461,12 +461,12 @@ msgstr "Início de sessão com Google ativado."
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments turned off."
-msgstr "Pagamentos em reuniões desativados."
+msgstr "Pagamentos de reuniões desativados."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments turned on."
-msgstr "Pagamentos em reuniões ativados."
+msgstr "Pagamentos de reuniões ativados."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -511,7 +511,7 @@ msgstr "Os alertas enviam-lhe um e-mail quando algo falha nesta instalação. Pa
 #: lib/tymeslot_web/live/admin_live/components/support_box.ex
 #, elixir-autogen, elixir-format
 msgid "Become a sponsor"
-msgstr "Torne-se patrocinador"
+msgstr "Patrocinar"
 
 #: lib/tymeslot_web/live/admin_live/components/support_box.ex
 #, elixir-autogen, elixir-format
@@ -521,7 +521,7 @@ msgstr "Abrir uma issue"
 #: lib/tymeslot_web/live/admin_live/components/support_box.ex
 #, elixir-autogen, elixir-format
 msgid "Report what you find"
-msgstr "Relate o que encontrar"
+msgstr "Comunique o que encontrar"
 
 #: lib/tymeslot_web/live/admin_live/components/support_box.ex
 #, elixir-autogen, elixir-format
@@ -561,17 +561,17 @@ msgstr "Apoie o Tymeslot"
 #: lib/tymeslot_web/live/admin_live/components/support_box.ex
 #, elixir-autogen, elixir-format
 msgid "Turn on admin alerts"
-msgstr "Ative os alertas de administração"
+msgstr "Ativar os alertas de administração"
 
 #: lib/tymeslot_web/live/admin_live/components/support_box.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot is free to self-host. If it is useful to you, here are three ways to help it grow."
-msgstr "O Tymeslot é gratuito para alojar por conta própria. Se lhe for útil, aqui ficam três formas de ajudar a que cresça."
+msgstr "O Tymeslot é gratuito para alojar por conta própria. Se lhe for útil, eis três formas de ajudar o projeto a crescer."
 
 #: lib/tymeslot_web/live/admin_live/components/support_box.ex
 #, elixir-autogen, elixir-format
 msgid "When an admin alert arrives, share it as a GitHub issue (redacting anything sensitive), so it gets fixed for everyone."
-msgstr "Quando chegar um alerta de administração, partilhe-o como uma issue no GitHub (omita qualquer dado sensível), para que seja corrigido para todos."
+msgstr "Quando chegar um alerta de administração, partilhe-o numa issue do GitHub (sem dados sensíveis), para que seja corrigido para todos."
 
 #: lib/tymeslot_web/live/admin_live/components/layout.ex
 #, elixir-autogen, elixir-format
@@ -581,7 +581,7 @@ msgstr "Versão %{version}"
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Set STRIPE_SECRET_KEY and STRIPE_CONNECT_WEBHOOK_SECRET in the environment to enable meeting payments. Also set STRIPE_CONNECT_CLIENT_ID, or no new host can connect a Stripe account."
-msgstr "Defina STRIPE_SECRET_KEY e STRIPE_CONNECT_WEBHOOK_SECRET no ambiente para ativar os pagamentos em reuniões. Defina também STRIPE_CONNECT_CLIENT_ID; caso contrário, nenhum novo anfitrião consegue ligar uma conta Stripe."
+msgstr "Defina STRIPE_SECRET_KEY e STRIPE_CONNECT_WEBHOOK_SECRET no ambiente para ativar os pagamentos de reuniões. Defina também STRIPE_CONNECT_CLIENT_ID; caso contrário, nenhum novo anfitrião consegue ligar uma conta Stripe."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -626,12 +626,12 @@ msgstr "Dificuldade do ALTCHA"
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Ask visitors to pass the bot check chosen above before a public booking form is accepted."
-msgstr "Exige que os visitantes passem a verificação contra bots escolhida acima antes de um formulário de marcação público ser aceite."
+msgstr "Exige que os visitantes passem na verificação contra bots escolhida acima antes de um formulário de marcação público ser aceite."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Ask visitors to pass the bot check chosen above before the public signup form is accepted."
-msgstr "Exige que os visitantes passem a verificação contra bots escolhida acima antes de o formulário de registo público ser aceite."
+msgstr "Exige que os visitantes passem na verificação contra bots escolhida acima antes de o formulário de registo público ser aceite."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -646,7 +646,7 @@ msgstr "Proteção contra bots"
 #: lib/tymeslot_web/live/admin_live.ex
 #, elixir-autogen, elixir-format
 msgid "Choose one of the options shown."
-msgstr "Escolha uma das opções exibidas."
+msgstr "Escolha uma das opções apresentadas."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -676,12 +676,12 @@ msgstr "Desligada"
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "RECAPTCHA_SITE_KEY or RECAPTCHA_SECRET_KEY is not set, so no reCAPTCHA check runs and every form is accepted without one. Set both keys, or choose ALTCHA."
-msgstr "RECAPTCHA_SITE_KEY ou RECAPTCHA_SECRET_KEY não está definida, pelo que nenhuma verificação do reCAPTCHA é executada e todos os formulários são aceites sem ela. Defina as duas chaves ou escolha ALTCHA."
+msgstr "RECAPTCHA_SITE_KEY ou RECAPTCHA_SECRET_KEY não está definida, pelo que não é executada nenhuma verificação reCAPTCHA e todos os formulários são aceites sem ela. Defina as duas chaves ou escolha ALTCHA."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Standard"
-msgstr "Padrão"
+msgstr "Normal"
 
 #: lib/tymeslot_web/live/admin_live/components/settings.ex
 #, elixir-autogen, elixir-format
@@ -691,7 +691,7 @@ msgstr "Usar a predefinição"
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Which check protects the forms switched on below. ALTCHA runs a short proof-of-work in the visitor's browser and contacts no third party. reCAPTCHA needs RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY and loads Google's script."
-msgstr "Qual a verificação que protege os formulários ativados abaixo. O ALTCHA executa uma breve prova de trabalho no navegador do visitante e não contacta terceiros. O reCAPTCHA precisa de RECAPTCHA_SITE_KEY e RECAPTCHA_SECRET_KEY e carrega o script da Google."
+msgstr "A verificação que protege os formulários ativados abaixo. O ALTCHA executa uma breve prova de trabalho no navegador do visitante e não contacta terceiros. O reCAPTCHA precisa de RECAPTCHA_SITE_KEY e RECAPTCHA_SECRET_KEY e carrega o script da Google."
 
 #: lib/tymeslot_web/live/admin_live/components/settings.ex
 #, elixir-autogen, elixir-format
@@ -701,7 +701,7 @@ msgstr "Usar a predefinição de %{name}"
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "How much work a visitor's browser does before a form is sent. Higher stops more automated submissions but takes longer: on a budget phone, about a second for Low, a second or two for Standard, and a few seconds for High."
-msgstr "Quanto trabalho o navegador do visitante faz antes de um formulário ser enviado. Um nível mais alto bloqueia mais envios automatizados, mas demora mais: num telemóvel de gama baixa, cerca de um segundo em Baixa, um ou dois segundos em Padrão e alguns segundos em Alta."
+msgstr "O esforço que o navegador do visitante faz antes de um formulário ser enviado. Um nível mais alto trava mais envios automatizados, mas demora mais: num telemóvel económico, cerca de um segundo em Baixa, um ou dois segundos em Normal e alguns segundos em Alta."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -711,4 +711,4 @@ msgstr "Predefinição: Desligada, porque uma variável obsoleta RECAPTCHA_*_ENA
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "This instance's public address starts with http://, and ALTCHA only runs on pages served over HTTPS, so visitors cannot send any form it protects. Serve Tymeslot over HTTPS and set URL_SCHEME=https, or choose another bot check."
-msgstr "O endereço público desta instância começa por http://, e o ALTCHA só funciona em páginas servidas por HTTPS, pelo que os visitantes não conseguem enviar nenhum formulário que ele proteja. Disponibilize o Tymeslot por HTTPS e defina URL_SCHEME=https, ou escolha outra verificação contra bots."
+msgstr "O endereço público desta instância começa por http://, e o ALTCHA só funciona em páginas servidas por HTTPS, pelo que os visitantes não conseguem enviar nenhum formulário protegido por ele. Disponibilize o Tymeslot por HTTPS e defina URL_SCHEME=https, ou escolha outra verificação contra bots."

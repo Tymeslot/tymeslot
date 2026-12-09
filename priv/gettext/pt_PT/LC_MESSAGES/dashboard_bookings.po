@@ -171,7 +171,7 @@ msgstr "A reunião atual é cancelada imediatamente"
 #: lib/tymeslot_web/components/dashboard/meetings/reschedule_request_modal.ex
 #, elixir-autogen, elixir-format
 msgid "They can choose a new time from your availability"
-msgstr "A pessoa escolhe um novo horário dentro da sua disponibilidade"
+msgstr "A pessoa escolhe uma nova hora dentro da sua disponibilidade"
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
@@ -187,7 +187,7 @@ msgstr "O evento desta reunião foi remarcado no seu calendário externo."
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
 msgid "Video Call"
-msgstr "Chamada de vídeo"
+msgstr "Videochamada"
 
 #: lib/tymeslot_web/components/dashboard/meetings/reschedule_request_modal.ex
 #, elixir-autogen, elixir-format
@@ -207,7 +207,7 @@ msgstr "Ainda não teve reuniões neste período."
 #: lib/tymeslot_web/components/dashboard/meetings/reschedule_request_modal.ex
 #, elixir-autogen, elixir-format
 msgid "You'll both receive confirmation once they select a new time"
-msgstr "Ambos recebem a confirmação assim que a pessoa escolher um novo horário"
+msgstr "Ambos recebem a confirmação quando a pessoa escolher uma nova hora"
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_list_components.ex
 #, elixir-autogen, elixir-format
@@ -244,7 +244,7 @@ msgstr "Marcação confirmada. O convidado foi avisado."
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_list_components.ex
 #, elixir-autogen, elixir-format
 msgid "Booking requests you haven't answered yet will appear here."
-msgstr "Os pedidos de marcação que ainda não respondeu aparecem aqui."
+msgstr "Os pedidos de marcação a que ainda não respondeu aparecem aqui."
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex
 #, elixir-autogen, elixir-format
@@ -284,7 +284,7 @@ msgstr "Motivo (opcional)"
 #: lib/tymeslot_web/live/dashboard/bookings_management/request_actions.ex
 #, elixir-autogen, elixir-format
 msgid "Request declined. The slot is free again."
-msgstr "Pedido recusado. O horário está livre de novo."
+msgstr "Pedido recusado. A hora voltou a ficar livre."
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_list_components.ex
 #, elixir-autogen, elixir-format
@@ -324,7 +324,7 @@ msgstr "Esse pedido já tinha sido respondido."
 #: lib/tymeslot_web/components/dashboard/meetings/decline_request_modal.ex
 #, elixir-autogen, elixir-format
 msgid "The slot is released immediately and %{name} is told it wasn't confirmed."
-msgstr "O horário é libertado de imediato e %{name} é avisado de que o pedido não foi confirmado."
+msgstr "A hora é libertada de imediato e %{name} recebe um aviso de que o pedido não foi confirmado."
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_status_badge.ex
 #, elixir-autogen, elixir-format
@@ -344,7 +344,7 @@ msgstr "Não foi possível responder a esse pedido."
 #: lib/tymeslot_web/live/dashboard/bookings_management/request_actions.ex
 #, elixir-autogen, elixir-format
 msgid "That time has since been booked, so the request can no longer be approved."
-msgstr "Esse horário entretanto foi marcado, por isso o pedido já não pode ser aprovado."
+msgstr "Essa hora entretanto foi marcada, por isso o pedido já não pode ser aprovado."
 
 #: lib/tymeslot_web/components/dashboard/meetings/add_guests_modal.ex
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex
@@ -532,12 +532,12 @@ msgstr "Mostrar reuniões"
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
 msgid "%{count}/%{capacity} seats taken"
-msgstr "%{count}/%{capacity} vagas ocupadas"
+msgstr "%{count}/%{capacity} lugares ocupados"
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
 msgid "Group booking"
-msgstr "Marcação em grupo"
+msgstr "Marcação de grupo"
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
@@ -560,8 +560,8 @@ msgstr[1] "Pedido de remarcação enviado a %{count} participantes"
 #, elixir-autogen, elixir-format
 msgid "Send a reschedule request to the %{count} participant of this group meeting?"
 msgid_plural "Send a reschedule request to the %{count} participants of this group meeting?"
-msgstr[0] "Enviar um pedido de remarcação ao %{count} participante desta reunião em grupo?"
-msgstr[1] "Enviar um pedido de remarcação aos %{count} participantes desta reunião em grupo?"
+msgstr[0] "Enviar um pedido de remarcação ao participante desta reunião de grupo?"
+msgstr[1] "Enviar um pedido de remarcação aos %{count} participantes desta reunião de grupo?"
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
@@ -573,12 +573,12 @@ msgstr[1] "%{count} pessoas estavam inscritas"
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
 msgid "Every spot was released"
-msgstr "Todas as vagas foram libertadas"
+msgstr "Todos os lugares foram libertados"
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
 msgid "Left this slot"
-msgstr "Saiu deste horário"
+msgstr "Deixou esta hora"
 
 #: lib/tymeslot_web/components/dashboard/meetings/host_move_modal.ex
 #, elixir-autogen, elixir-format
@@ -593,7 +593,7 @@ msgstr "Indique a nova data e hora."
 #: lib/tymeslot_web/components/dashboard/meetings/host_move_modal.ex
 #, elixir-autogen, elixir-format
 msgid "It was arranged by a poll, so you choose its new time. Everyone invited is sent the new time with an updated calendar entry and asked again whether they can come."
-msgstr "Foi marcada através de uma sondagem, por isso cabe-lhe escolher o novo horário. Todos os convidados recebem o novo horário com o evento de calendário atualizado e voltam a ser questionados sobre se podem comparecer."
+msgstr "Foi marcada através de uma sondagem, por isso cabe-lhe escolher a nova hora. Todos os convidados recebem a nova hora com o evento de calendário atualizado e voltam a ser questionados sobre se podem comparecer."
 
 #: lib/tymeslot_web/components/dashboard/meetings/host_move_modal.ex
 #, elixir-autogen, elixir-format
@@ -623,7 +623,7 @@ msgstr "Não foi possível remarcar a reunião. Tente novamente."
 #: lib/tymeslot_web/components/dashboard/meetings/host_move_modal.ex
 #, elixir-autogen, elixir-format
 msgid "The new time must be in the future."
-msgstr "O novo horário tem de ser no futuro."
+msgstr "A nova hora tem de ser no futuro."
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
@@ -682,7 +682,7 @@ msgstr "Mover marcação para %{time}"
 #: lib/tymeslot_web/components/dashboard/meetings/calendar_move_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Move booking to the new time"
-msgstr "Mover marcação para o novo horário"
+msgstr "Mover a marcação para a nova hora"
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/calendar_move.ex
 #, elixir-autogen, elixir-format
@@ -697,12 +697,12 @@ msgstr "O Tymeslot ainda está a atualizar o seu calendário para esta marcaçã
 #: lib/tymeslot_web/components/dashboard/meetings/calendar_move_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar now has this meeting at %{time}. Tymeslot will move the booking there, reschedule its reminders and email %{attendee_name} and any guests the new time."
-msgstr "O seu calendário tem agora esta reunião às %{time}. O Tymeslot vai mover a marcação para essa hora, reprogramar os lembretes e avisar por e-mail %{attendee_name} e os convidados sobre o novo horário."
+msgstr "O seu calendário tem agora esta reunião às %{time}. O Tymeslot vai mover a marcação para essa hora, reprogramar os lembretes e enviar a nova hora por e-mail a %{attendee_name} e aos eventuais convidados."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/calendar_move.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting has moved again in your calendar. Check the new time and confirm the move."
-msgstr "A reunião foi movida de novo no seu calendário. Verifique o novo horário e confirme a mudança."
+msgstr "A reunião voltou a ser movida no seu calendário. Verifique a nova hora e confirme a mudança."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/calendar_move.ex
 #, elixir-autogen, elixir-format
@@ -712,7 +712,7 @@ msgstr "O Tymeslot não conseguiu mover esta marcação. Tente novamente."
 #: lib/tymeslot_web/components/dashboard/meetings/host_move_modal.ex
 #, elixir-autogen, elixir-format
 msgid "This time falls within your time off. Change or remove the time off to move the meeting there."
-msgstr "Este horário coincide com a sua ausência. Altere ou remova a ausência para mover a reunião para lá."
+msgstr "Esta hora coincide com a sua ausência. Altere ou remova a ausência para mudar a reunião para essa hora."
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
@@ -727,7 +727,7 @@ msgstr "Mude uma data fixa a partir do respetivo tipo de reunião."
 #: lib/tymeslot_web/components/dashboard/meetings/host_move_modal.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting is already at that time."
-msgstr "A reunião já está marcada para esse horário."
+msgstr "A reunião já está marcada para essa hora."
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_list_components.ex
 #, elixir-autogen, elixir-format
@@ -773,17 +773,17 @@ msgstr "Chamada telefónica"
 #: lib/tymeslot_web/live/dashboard/bookings_management/calendar_move.ex
 #, elixir-autogen, elixir-format
 msgid "This time is no longer available. Please choose another time."
-msgstr "Este horário já não está disponível. Escolha outro."
+msgstr "Esta hora já não está disponível. Escolha outra."
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for %{name} to pick a new time"
-msgstr "A aguardar que %{name} escolha um novo horário"
+msgstr "A aguardar que %{name} escolha uma nova hora"
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting for the participants to pick a new time"
-msgstr "A aguardar que os participantes escolham um novo horário"
+msgstr "A aguardar que os participantes escolham uma nova hora"
 
 #: lib/tymeslot_web/components/dashboard/meetings/participant_payment_pill.ex
 #, elixir-autogen, elixir-format
@@ -794,8 +794,8 @@ msgstr "%{amount} pagos"
 #, elixir-autogen, elixir-format
 msgid "%{amount} paid · %{count} seat"
 msgid_plural "%{amount} paid · %{count} seats"
-msgstr[0] "%{amount} pagos · %{count} vaga"
-msgstr[1] "%{amount} pagos · %{count} vagas"
+msgstr[0] "%{amount} pagos · %{count} lugar"
+msgstr[1] "%{amount} pagos · %{count} lugares"
 
 #: lib/tymeslot_web/components/dashboard/meetings/participant_payment_pill.ex
 #, elixir-autogen, elixir-format

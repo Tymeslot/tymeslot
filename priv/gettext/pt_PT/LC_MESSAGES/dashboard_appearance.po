@@ -132,7 +132,7 @@ msgstr "Tema atualizado para %{theme_name}"
 #: lib/tymeslot_web/live/dashboard/theme_settings/asset_uploads.ex
 #, elixir-autogen, elixir-format
 msgid "Too many upload attempts. Please wait a few minutes and try again."
-msgstr "Muitas tentativas de carregamento. Aguarde alguns minutos e tente novamente."
+msgstr "Demasiadas tentativas de carregamento. Aguarde alguns minutos e tente novamente."
 
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/pickers/image_upload.ex
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/pickers/video_picker.ex
@@ -228,7 +228,7 @@ msgstr "Demasiadas alterações. A guardar dentro de instantes…"
 #: lib/tymeslot_web/live/dashboard/theme_settings/booking_text_form.ex
 #, elixir-autogen, elixir-format
 msgid "Turn this off to go back to the built-in text, which is translated into every language Tymeslot supports. Your own wording is discarded."
-msgstr "Desative para voltar ao texto predefinido, que está traduzido em todos os idiomas suportados pelo Tymeslot. O seu texto é descartado."
+msgstr "Desative esta opção para voltar ao texto predefinido, que está traduzido em todos os idiomas suportados pelo Tymeslot. O seu texto é descartado."
 
 #: lib/tymeslot_web/live/dashboard/theme_settings/booking_text_form.ex
 #, elixir-autogen, elixir-format
@@ -602,7 +602,7 @@ msgstr "Mês"
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/calendar_view_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Pick a day from a month, or see a whole week of free times at once."
-msgstr "Escolha um dia no mês ou veja de uma só vez uma semana inteira de horários livres."
+msgstr "Escolha um dia no mês ou veja de uma só vez as horas livres de uma semana inteira."
 
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/calendar_view_panel.ex
 #, elixir-autogen, elixir-format
@@ -612,12 +612,12 @@ msgstr "Semana"
 #: lib/tymeslot_web/themes/quill/theme.ex
 #, elixir-autogen, elixir-format
 msgid "My clients should feel they are booking someone established. The page should look as considered as my work."
-msgstr "Os meus clientes devem sentir que estão a marcar com alguém consolidado. A página deve parecer tão cuidada como o meu trabalho."
+msgstr "Os meus clientes devem sentir que estão a marcar com alguém com provas dadas. A página deve parecer tão cuidada como o meu trabalho."
 
 #: lib/tymeslot_web/themes/rhythm/theme.ex
 #, elixir-autogen, elixir-format
 msgid "When someone books me, I want them to feel the atmosphere first: motion, mood, then a time."
-msgstr "Quando alguém marca comigo, quero que sinta primeiro a atmosfera: movimento, ambiente e, depois, uma hora."
+msgstr "Quando alguém marca comigo, quero que sinta primeiro a atmosfera: o movimento, o ambiente e só depois a escolha da hora."
 
 #: lib/tymeslot/theme_customizations/assets.ex
 #, elixir-autogen, elixir-format
@@ -627,12 +627,12 @@ msgstr "Ficheiro de legendas inválido. Carregue um ficheiro WebVTT (.vtt)."
 #: lib/tymeslot_web/themes/paper/theme.ex
 #, elixir-autogen, elixir-format
 msgid "I don't want my booking page to have a personality. I want it clear, fast and in my colour, so people book and get on with their day."
-msgstr "Não quero que a minha página de marcação tenha personalidade. Quero-a clara, rápida e na minha cor, para que as pessoas marquem e sigam com o seu dia."
+msgstr "Não quero que a minha página de marcação tenha personalidade. Quero-a clara, rápida e na minha cor, para que as pessoas marquem e sigam com a sua vida."
 
 #: lib/tymeslot_web/themes/folio/theme.ex
 #, elixir-autogen, elixir-format
 msgid "People book me, not a time slot. Before they pick a date, they should know who I am, what I do, and whether we're a fit."
-msgstr "As pessoas marcam comigo, não um horário. Antes de escolherem uma data, devem saber quem sou, o que faço e se somos compatíveis."
+msgstr "As pessoas marcam uma reunião comigo, não uma hora. Antes de escolherem uma data, devem saber quem sou, o que faço e se somos compatíveis."
 
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/pickers/video_picker.ex
 #, elixir-autogen, elixir-format
@@ -697,7 +697,7 @@ msgstr "Pôr do sol"
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/palette_panel.ex
 #, elixir-autogen, elixir-format
 msgid "The colours of your booking page, shown here light and dark. Colour Mode decides which one visitors see."
-msgstr "As cores da sua página de marcação, mostradas aqui em claro e escuro. O modo de cor define qual a versão que os visitantes veem."
+msgstr "As cores da sua página de marcação, mostradas aqui em claro e escuro. A opção Modo de cor define qual delas os visitantes veem."
 
 #: lib/tymeslot/theme_customizations/assets.ex
 #, elixir-autogen, elixir-format

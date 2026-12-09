@@ -40,14 +40,14 @@ msgstr "Adicionar um local ou sala"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_video_field.ex
 #, elixir-autogen, elixir-format
 msgid "Add video call"
-msgstr "Adicionar chamada de vídeo"
+msgstr "Adicionar videochamada"
 
 #: lib/tymeslot_web/live/dashboard/calendar/creation.ex
 #, elixir-autogen, elixir-format
 msgid "Added and invited %{count} guest"
 msgid_plural "Added and invited %{count} guests"
-msgstr[0] "Adicionado e convite enviado a %{count} convidado"
-msgstr[1] "Adicionado e convite enviado a %{count} convidados"
+msgstr[0] "%{count} convidado adicionado e convite enviado"
+msgstr[1] "%{count} convidados adicionados e convites enviados"
 
 #: lib/tymeslot_web/live/dashboard/calendar/creation.ex
 #, elixir-autogen, elixir-format
@@ -91,7 +91,7 @@ msgstr "Um evento pode durar até 7 dias."
 #: lib/tymeslot_web/live/dashboard/calendar/creation.ex
 #, elixir-autogen, elixir-format
 msgid "An event with times can last at most 7 days."
-msgstr "Um evento com horário pode durar no máximo 7 dias."
+msgstr "Um evento com hora marcada pode durar no máximo 7 dias."
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #: lib/tymeslot_web/live/dashboard/calendar/panel_fields.ex
@@ -154,7 +154,7 @@ msgstr "Não foi possível adicionar o evento. Tente novamente."
 #: lib/tymeslot_web/live/dashboard/calendar/creation.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't add “%{title}”. %{reason}"
-msgstr "Não foi possível adicionar “%{title}”. %{reason}"
+msgstr "Não foi possível adicionar «%{title}». %{reason}"
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_status.ex
 #, elixir-autogen, elixir-format
@@ -179,7 +179,7 @@ msgstr "Criar e convidar"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_video_field.ex
 #, elixir-autogen, elixir-format
 msgid "Creating the video call…"
-msgstr "A criar a chamada de vídeo…"
+msgstr "A criar a videochamada…"
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_repeat.ex
 #, elixir-autogen, elixir-format
@@ -290,13 +290,13 @@ msgstr "Convidados"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_new_form.ex
 #, elixir-autogen, elixir-format
 msgid "Guests can book this time"
-msgstr "Os convidados podem marcar este horário"
+msgstr "Os convidados podem fazer marcações neste período"
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_fields.ex
 #: lib/tymeslot_web/live/dashboard/calendar/panel_new_form.ex
 #, elixir-autogen, elixir-format
 msgid "Guests can't book this time"
-msgstr "Os convidados não podem marcar este horário"
+msgstr "Os convidados não podem fazer marcações neste período"
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_guests_field.ex
 #, elixir-autogen, elixir-format
@@ -331,7 +331,7 @@ msgstr "Convidar uma pessoa"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_guests_field.ex
 #, elixir-autogen, elixir-format
 msgid "Invite emails them now."
-msgstr "“Convidar” envia o e-mail agora."
+msgstr "«Convidar» envia-lhes o e-mail de imediato."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_guests.ex
 #, elixir-autogen, elixir-format
@@ -377,7 +377,7 @@ msgstr "Movido para %{calendar}"
 #: lib/tymeslot_web/live/dashboard/calendar/transfer.ex
 #, elixir-autogen, elixir-format
 msgid "Moving a series can't be undone here."
-msgstr "Não é possível desfazer aqui o movimento de uma série."
+msgstr "A mudança de uma série não pode ser desfeita aqui."
 
 #: lib/tymeslot_web/live/dashboard/calendar/transfer.ex
 #, elixir-autogen, elixir-format
@@ -398,7 +398,7 @@ msgstr "Novo evento"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_video_field.ex
 #, elixir-autogen, elixir-format
 msgid "No video call"
-msgstr "Sem chamada de vídeo"
+msgstr "Sem videochamada"
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_video_field.ex
 #, elixir-autogen, elixir-format
@@ -488,7 +488,7 @@ msgstr "Repetir"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_repeat.ex
 #, elixir-autogen, elixir-format
 msgid "Repeats"
-msgstr "Recorrente"
+msgstr "Repete-se"
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #: lib/tymeslot_web/live/dashboard/calendar/rail_sets.ex
@@ -536,7 +536,7 @@ msgstr "Aparece como ocupado."
 #: lib/tymeslot_web/live/dashboard/calendar/free_busy.ex
 #, elixir-autogen, elixir-format
 msgid "Shown as busy. Guests can't book this time."
-msgstr "Aparece como ocupado. Os convidados não podem marcar este horário."
+msgstr "Aparece como ocupado. Os convidados não podem fazer marcações neste período."
 
 #: lib/tymeslot_web/live/dashboard/calendar/free_busy.ex
 #, elixir-autogen, elixir-format
@@ -546,7 +546,7 @@ msgstr "Aparece como livre."
 #: lib/tymeslot_web/live/dashboard/calendar/free_busy.ex
 #, elixir-autogen, elixir-format
 msgid "Shown as free. Guests can book this time."
-msgstr "Aparece como livre. Os convidados podem marcar este horário."
+msgstr "Aparece como livre. Os convidados podem fazer marcações neste período."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_timing.ex
 #, elixir-autogen, elixir-format
@@ -599,7 +599,7 @@ msgstr "Esse texto contém carateres que não podem ser guardados."
 #: lib/tymeslot_web/live/dashboard/calendar/creation.ex
 #, elixir-autogen, elixir-format
 msgid "That video call can't be added."
-msgstr "Não foi possível adicionar essa chamada de vídeo."
+msgstr "Não foi possível adicionar essa videochamada."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_status.ex
 #: lib/tymeslot_web/live/dashboard/calendar/panel_video.ex
@@ -620,7 +620,7 @@ msgstr "O fim é anterior ao início. Escolha uma hora de fim posterior."
 #: lib/tymeslot_web/live/dashboard/calendar/creation.ex
 #, elixir-autogen, elixir-format
 msgid "The event must end after it starts."
-msgstr "O fim do evento deve ser posterior ao início."
+msgstr "O evento tem de terminar depois de começar."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_new.ex
 #, elixir-autogen, elixir-format
@@ -650,7 +650,7 @@ msgstr "O título é demasiado longo. Use menos de 500 carateres."
 #: lib/tymeslot_web/live/dashboard/calendar/panel_video_field.ex
 #, elixir-autogen, elixir-format
 msgid "The video call belongs to the booking."
-msgstr "A chamada de vídeo pertence à marcação."
+msgstr "A videochamada pertence à marcação."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_guests_field.ex
 #, elixir-autogen, elixir-format
@@ -660,7 +660,7 @@ msgstr "Os convites serão enviados quando criar o evento."
 #: lib/tymeslot_web/live/dashboard/calendar/remove_guest_modal.ex
 #, elixir-autogen, elixir-format
 msgid "They'll get an email saying they're no longer invited."
-msgstr "A pessoa receberá um e-mail a informar que o convite foi cancelado."
+msgstr "Receberá um e-mail a informar que o convite foi retirado."
 
 #: lib/tymeslot_web/live/dashboard/calendar/creation.ex
 #, elixir-autogen, elixir-format
@@ -686,7 +686,7 @@ msgstr "Título, ou: almoço 13:00 /pessoal"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_video_field.ex
 #, elixir-autogen, elixir-format
 msgid "Video call"
-msgstr "Chamada de vídeo"
+msgstr "Videochamada"
 
 #: lib/tymeslot_web/live/dashboard/calendar/creation.ex
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
@@ -717,7 +717,7 @@ msgstr "o seu calendário"
 #: lib/tymeslot_web/live/dashboard/calendar/creation.ex
 #, elixir-autogen, elixir-format
 msgid "“%{title}” is saved here and will reach your calendar at its next sync."
-msgstr "“%{title}” está guardado aqui e chegará ao seu calendário na próxima sincronização."
+msgstr "«%{title}» foi guardado aqui e chegará ao seu calendário na próxima sincronização."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_guests.ex
 #, elixir-autogen, elixir-format
@@ -727,7 +727,7 @@ msgstr "Outra pessoa organiza este evento, por isso só ela pode enviar e-mails 
 #: lib/tymeslot_web/live/dashboard/calendar/creation.ex
 #, elixir-autogen, elixir-format
 msgid "Added “%{title}”."
-msgstr "Evento “%{title}” adicionado."
+msgstr "Evento «%{title}» adicionado."
 
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
@@ -747,7 +747,7 @@ msgstr "%{email} removido. A pessoa será avisada assim que a alteração for si
 #: lib/tymeslot_web/live/dashboard/calendar/creation.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar needs to be reconnected. Please reconnect it from the Integrations page."
-msgstr "O seu calendário tem de ser ligado novamente. Volte a ligá-lo na página Integrações."
+msgstr "O seu calendário tem de voltar a ser ligado. Volte a ligá-lo na página Integrações."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_calendar_field.ex
 #, elixir-autogen, elixir-format
@@ -798,7 +798,7 @@ msgstr "Lembretes"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_new_reminders.ex
 #, elixir-autogen, elixir-format
 msgid "Reminders are synced to your calendar so it can alert you on your own devices."
-msgstr "Os lembretes são sincronizados com o seu calendário para que este o avise nos seus próprios dispositivos."
+msgstr "Os lembretes são sincronizados com o seu calendário, para que receba os alertas nos seus próprios dispositivos."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_reminder_list.ex
 #, elixir-autogen, elixir-format
@@ -840,7 +840,7 @@ msgstr "Os convidados não serão avisados."
 #: lib/tymeslot_web/live/dashboard/calendar/panel_guests.ex
 #, elixir-autogen, elixir-format
 msgid "Too late to cancel: guests have been told."
-msgstr "Tarde demais para cancelar: os convidados já foram avisados."
+msgstr "Demasiado tarde para cancelar: os convidados já foram avisados."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_guests.ex
 #, elixir-autogen, elixir-format
@@ -860,7 +860,7 @@ msgstr "Cor"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_new_guests.ex
 #, elixir-autogen, elixir-format
 msgid "Add a guest to send a Tymeslot meeting."
-msgstr "Adicione um convidado para enviar uma reunião Tymeslot."
+msgstr "Adicione um convidado para enviar um convite de reunião do Tymeslot."
 
 #: lib/tymeslot_web/live/dashboard/calendar/transfer.ex
 #, elixir-autogen, elixir-format

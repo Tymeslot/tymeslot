@@ -14,7 +14,7 @@ msgstr ""
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} confirms each booking personally, so this isn't final yet."
-msgstr "%{organizer} confirma cada marcação pessoalmente, pelo que ainda não é definitivo."
+msgstr "%{organizer} confirma cada marcação pessoalmente, pelo que esta ainda não é definitiva."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -24,7 +24,7 @@ msgstr "%{organizer} confirma cada alteração pessoalmente, pelo que a nova hor
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} didn't get to your request in time, so the time has been released. You are welcome to pick another slot."
-msgstr "%{organizer} não respondeu ao seu pedido a tempo, pelo que a hora foi libertada. Pode escolher outro horário."
+msgstr "%{organizer} não respondeu ao seu pedido a tempo, pelo que a hora foi libertada. Pode escolher outra hora."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -44,7 +44,7 @@ msgstr "%{organizer} não pôde aceitar esta marcação, pelo que a hora já nã
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} will reply by %{by_deadline} at the latest."
-msgstr "%{organizer} responderá até %{by_deadline}, o mais tardar."
+msgstr "%{organizer} responderá o mais tardar até %{by_deadline}."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -108,52 +108,52 @@ msgstr "Escolher outra hora:"
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name},"
-msgstr "Olá %{name},"
+msgstr "Olá, %{name},"
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{organizer} can't make the new time."
-msgstr "Olá %{name}, %{organizer} não pode comparecer na nova hora."
+msgstr "Olá, %{name}. %{organizer} não pode comparecer à nova hora."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{organizer} can't make this time."
-msgstr "Olá %{name}, %{organizer} não pode comparecer a esta hora."
+msgstr "Olá, %{name}. %{organizer} não pode comparecer a esta hora."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{organizer} confirms each booking personally, so this isn't final yet."
-msgstr "Olá %{name}, %{organizer} confirma cada marcação pessoalmente, pelo que ainda não é definitivo."
+msgstr "Olá, %{name}. %{organizer} confirma cada marcação pessoalmente, pelo que esta ainda não é definitiva."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{organizer} confirms each change personally, so the new time isn't final yet."
-msgstr "Olá %{name}, %{organizer} confirma cada alteração pessoalmente, pelo que a nova hora ainda não é definitiva."
+msgstr "Olá, %{name}. %{organizer} confirma cada alteração pessoalmente, pelo que a nova hora ainda não é definitiva."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, I need to reschedule our upcoming meeting."
-msgstr "Olá %{name}, preciso de remarcar a nossa próxima reunião."
+msgstr "Olá, %{name}. Preciso de remarcar a nossa próxima reunião."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, I need to reschedule our upcoming meeting. Could you please select a new time that works for you?"
-msgstr "Olá %{name}, preciso de remarcar a nossa próxima reunião. Pode escolher uma nova hora que lhe sirva?"
+msgstr "Olá, %{name}. Preciso de remarcar a nossa próxima reunião. Pode escolher uma nova hora que lhe dê jeito?"
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, this request wasn't answered in time."
-msgstr "Olá %{name}, este pedido não foi respondido a tempo."
+msgstr "Olá, %{name}. Este pedido não teve resposta a tempo."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, we've passed your request to %{organizer}. It isn't confirmed yet."
-msgstr "Olá %{name}, passámos o seu pedido a %{organizer}. Ainda não está confirmado."
+msgstr "Olá, %{name}. Encaminhámos o seu pedido para %{organizer}. Ainda não está confirmado."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your reschedule request wasn't answered in time."
-msgstr "Olá %{name}, o seu pedido de remarcação não foi respondido a tempo."
+msgstr "Olá, %{name}. O seu pedido de remarcação não teve resposta a tempo."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
@@ -163,7 +163,7 @@ msgstr "Peço desculpa pelo incómodo. A sua reunião atual foi cancelada e tere
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
 msgid "I need to reschedule our upcoming meeting. Could you please select a new time that works for you?"
-msgstr "Preciso de remarcar a nossa próxima reunião. Pode escolher uma nova hora que lhe sirva?"
+msgstr "Preciso de remarcar a nossa próxima reunião. Pode escolher uma nova hora que lhe dê jeito?"
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
@@ -183,18 +183,18 @@ msgstr "Reunião"
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
 msgid "No longer held"
-msgstr "Já não está reservado"
+msgstr "Já não está reservada"
 
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Not confirmed"
-msgstr "Não confirmado"
+msgstr "Não confirmada"
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
 msgid "Once you select a new slot, you'll receive a confirmation email with the updated details. If you have any questions or need to discuss alternative options, please don't hesitate to reach out."
-msgstr "Assim que escolher um novo horário, receberá um e-mail de confirmação com os dados atualizados. Se tiver dúvidas ou quiser falar sobre outras opções, não hesite em contactar-me."
+msgstr "Assim que escolher uma nova hora, receberá um e-mail de confirmação com os dados atualizados. Se tiver dúvidas ou quiser falar sobre outras opções, não hesite em contactar-me."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -209,7 +209,7 @@ msgstr "Escolher outra hora:"
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Previously scheduled for %{time}."
-msgstr "Hora anterior: %{time}."
+msgstr "Estava marcada para %{time}."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #: lib/tymeslot/emails/templates/booking_request_received.ex
@@ -292,12 +292,12 @@ msgstr "Pedido de remarcação caducado, marcação cancelada: %{title} - %{date
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Reschedule requested"
-msgstr "Remarcação solicitada"
+msgstr "Remarcação pedida"
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Reschedule requested: %{title} - %{date}"
-msgstr "Remarcação solicitada: %{title} - %{date}"
+msgstr "Remarcação pedida: %{title} - %{date}"
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
@@ -312,7 +312,7 @@ msgstr "Entretanto, a nova hora fica reservada para si, pelo que mais ninguém a
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "They added:"
-msgstr "A pessoa acrescentou:"
+msgstr "Mensagem:"
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -322,7 +322,7 @@ msgstr "Entretanto, esta hora fica reservada para si, pelo que mais ninguém a p
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "This time slot is available for booking again."
-msgstr "Este horário voltou a estar disponível para marcação."
+msgstr "Esta hora voltou a estar disponível para marcação."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -347,7 +347,7 @@ msgstr "Confirme a sua marcação com %{organizer}"
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your booking is not confirmed yet."
-msgstr "Olá %{name}, a sua marcação ainda não foi confirmada."
+msgstr "Olá, %{name}. A sua marcação ainda não foi confirmada."
 
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format
@@ -362,12 +362,12 @@ msgstr "Confirme a sua marcação"
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold the time for you until then."
-msgstr "A sua marcação ainda não está confirmada. Clique no botão abaixo até %{by_deadline} para a confirmar. Até lá, guardamos a hora para si."
+msgstr "A sua marcação ainda não está confirmada. Clique no botão abaixo até %{by_deadline} para a confirmar. Até lá, mantemos a hora reservada para si."
 
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} asked you to pick a new time for this meeting, and that request has now lapsed. The original time had already been cancelled, so nothing is booked. If you'd still like to meet, you can book a new time from the booking page."
-msgstr "%{organizer} pediu-lhe que escolhesse uma nova hora para esta reunião, e esse pedido caducou. A hora original já tinha sido cancelada, pelo que não há nada marcado. Se ainda quiser reunir, pode marcar uma nova hora na página de marcação."
+msgstr "%{organizer} pediu-lhe que escolhesse uma nova hora para esta reunião, e esse pedido caducou. A hora original já tinha sido cancelada, pelo que não há nada marcado. Se ainda quiser reunir-se, pode marcar uma nova hora na página de marcação."
 
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
@@ -377,7 +377,7 @@ msgstr "Marcar uma nova hora"
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, the request to pick a new time has lapsed."
-msgstr "Olá %{name}, o pedido para escolher uma nova hora caducou."
+msgstr "Olá, %{name}. O pedido para escolher uma nova hora caducou."
 
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
@@ -402,4 +402,4 @@ msgstr "Pedido de remarcação caducado: %{title} - %{date}"
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold your place until then."
-msgstr "A sua marcação ainda não está confirmada. Clique no botão abaixo até %{by_deadline} para a confirmar. Até lá, guardamos a sua vaga."
+msgstr "A sua marcação ainda não está confirmada. Clique no botão abaixo até %{by_deadline} para a confirmar. Até lá, mantemos o seu lugar reservado."

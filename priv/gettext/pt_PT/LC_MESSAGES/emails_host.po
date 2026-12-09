@@ -14,55 +14,55 @@ msgstr ""
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "\"%{title}\" now ends at %{time} (%{date})"
-msgstr "\"%{title}\" termina agora às %{time} (%{date})"
+msgstr "«%{title}» termina agora às %{time} (%{date})"
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} booked a spot in your group meeting."
-msgstr "%{name} reservou uma vaga na sua reunião em grupo."
+msgstr "%{name} reservou um lugar na sua reunião de grupo."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} cancelled their spot. No one else has confirmed a spot on this slot, so the meeting has been cancelled."
-msgstr "%{name} cancelou a sua vaga. Mais ninguém tem uma vaga confirmada neste horário, por isso a reunião foi cancelada."
+msgstr "%{name} cancelou o lugar. Mais ninguém tem lugar confirmado nesta hora, por isso a reunião foi cancelada."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} cancelled their spot. Nobody is left on this slot, so the meeting has been cancelled and the time is free again."
-msgstr "%{name} cancelou a sua vaga. Ninguém ficou neste horário, por isso a reunião foi cancelada e a hora está novamente livre."
+msgstr "%{name} cancelou o lugar. Já não resta ninguém nesta hora, por isso a reunião foi cancelada e a hora voltou a ficar livre."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} cancelled their spot. The meeting goes ahead for everyone else."
-msgstr "%{name} cancelou a sua vaga. A reunião mantém-se para os restantes participantes."
+msgstr "%{name} cancelou o lugar. A reunião mantém-se para os restantes participantes."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} moved their spot from %{from} to %{to}."
-msgstr "%{name} remarcou a sua vaga de %{from} para %{to}."
+msgstr "%{name} remarcou o lugar de %{from} para %{to}."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} moved their spot to %{to}."
-msgstr "%{name} remarcou a sua vaga para %{to}."
+msgstr "%{name} remarcou o lugar para %{to}."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} took a spot on this slot, so the meeting you were told had been cancelled goes ahead after all."
-msgstr "%{name} ocupou uma vaga neste horário, por isso a reunião que lhe foi indicada como cancelada realiza-se afinal."
+msgstr "%{name} ocupou um lugar nesta hora, por isso a reunião que lhe tinha sido dada como cancelada vai afinal realizar-se."
 
 #: lib/tymeslot/emails/templates/registration_closed.ex
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{taken} of %{count} spot taken"
 msgid_plural "%{taken} of %{count} spots taken"
-msgstr[0] "%{taken} de %{count} vaga ocupada"
-msgstr[1] "%{taken} de %{count} vagas ocupadas"
+msgstr[0] "%{taken} de %{count} lugar ocupado"
+msgstr[1] "%{taken} de %{count} lugares ocupados"
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "A group meeting cannot be moved for everyone at once. To keep the original time, move the event back in your calendar. To change it, send the participants a reschedule request from your dashboard, or cancel the meeting there so every participant is notified."
-msgstr "Uma reunião em grupo não pode ser remarcada para todos de uma só vez. Para manter a hora original, mova o evento de volta no seu calendário. Para a alterar, envie um pedido de remarcação aos participantes a partir do seu painel ou cancele aí a reunião, para que todos os participantes sejam avisados."
+msgstr "Uma reunião de grupo não pode ser remarcada para todos ao mesmo tempo. Para manter a hora original, reponha o evento no seu calendário. Para a alterar, envie aos participantes um pedido de remarcação a partir do seu painel, ou cancele aí a reunião para que todos os participantes sejam avisados."
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
@@ -72,17 +72,17 @@ msgstr "Uma reunião foi alterada no seu calendário externo."
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "A participant cancelled their spot"
-msgstr "Um participante cancelou a sua vaga"
+msgstr "Um participante cancelou o lugar"
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "A participant moved their spot"
-msgstr "Um participante remarcou a sua vaga"
+msgstr "Um participante remarcou o lugar"
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "A spot was booked"
-msgstr "Uma vaga foi reservada"
+msgstr "Foi reservado um lugar"
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
@@ -92,12 +92,12 @@ msgstr "Ação necessária"
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "Action required: \"%{title}\" was deleted from your external calendar (%{date})"
-msgstr "Ação necessária: “%{title}” foi eliminada do seu calendário externo (%{date})"
+msgstr "Ação necessária: a reunião «%{title}» foi eliminada do seu calendário externo (%{date})"
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "Action required: \"%{title}\" was rescheduled in your external calendar (%{date})"
-msgstr "Ação necessária: “%{title}” foi remarcada no seu calendário externo (%{date})"
+msgstr "Ação necessária: a reunião «%{title}» foi remarcada no seu calendário externo (%{date})"
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
@@ -185,12 +185,12 @@ msgstr "Nova marcação"
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "No one else has confirmed a spot at the earlier time, so that meeting has been cancelled."
-msgstr "Mais ninguém tem uma vaga confirmada na hora anterior, por isso essa reunião foi cancelada."
+msgstr "Mais ninguém tem lugar confirmado na hora anterior, por isso essa reunião foi cancelada."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "Nobody is left at the earlier time, so that meeting has been cancelled and the time is free again."
-msgstr "Ninguém ficou na hora anterior, por isso essa reunião foi cancelada e a hora está novamente livre."
+msgstr "Já não resta ninguém na hora anterior, por isso essa reunião foi cancelada e a hora voltou a ficar livre."
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
@@ -216,7 +216,7 @@ msgstr "Reveja e atualize a marcação no Tymeslot."
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "Please review the group meeting in Tymeslot."
-msgstr "Reveja a reunião em grupo no Tymeslot."
+msgstr "Reveja a reunião de grupo no Tymeslot."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
@@ -226,52 +226,52 @@ msgstr "Remarcada"
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "Slot freed: %{name} cancelled - %{date}"
-msgstr "Horário libertado: %{name} cancelou - %{date}"
+msgstr "Hora libertada: %{name} cancelou - %{date}"
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "Spot booked: %{name} - %{date}"
-msgstr "Vaga marcada: %{name} - %{date}"
+msgstr "Lugar reservado: %{name} - %{date}"
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "Spot cancelled: %{name} - %{date}"
-msgstr "Vaga cancelada: %{name} - %{date}"
+msgstr "Lugar cancelado: %{name} - %{date}"
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "Spot moved: %{name} - %{date}"
-msgstr "Vaga remarcada: %{name} - %{date}"
+msgstr "Lugar remarcado: %{name} - %{date}"
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "The group meeting \"%{title}\" was rescheduled in your external calendar. Tymeslot still holds the original time for every participant, and a group meeting cannot be moved for everyone at once."
-msgstr "A reunião em grupo “%{title}” foi remarcada no seu calendário externo. O Tymeslot mantém a hora original para todos os participantes, e uma reunião em grupo não pode ser remarcada para todos de uma só vez."
+msgstr "A reunião de grupo «%{title}» foi remarcada no seu calendário externo. O Tymeslot mantém a hora original para todos os participantes, e uma reunião de grupo não pode ser remarcada para todos ao mesmo tempo."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "The last participant cancelled their spot"
-msgstr "O último participante cancelou a sua vaga"
+msgstr "O último participante cancelou o lugar"
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting \"%{title}\" was deleted from your external calendar but is still active in Tymeslot."
-msgstr "A reunião “%{title}” foi eliminada do seu calendário externo, mas continua ativa no Tymeslot."
+msgstr "A reunião «%{title}» foi eliminada do seu calendário externo, mas continua ativa no Tymeslot."
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting \"%{title}\" was deleted from your external calendar. Tymeslot still has this booking on record - please review and cancel it here if the meeting is no longer taking place."
-msgstr "A reunião “%{title}” foi eliminada do seu calendário externo. O Tymeslot ainda tem esta marcação registada. Reveja-a e cancele-a aqui se a reunião já não se vai realizar."
+msgstr "A reunião «%{title}» foi eliminada do seu calendário externo. O Tymeslot ainda tem esta marcação registada: reveja-a e cancele-a aqui, se a reunião já não se for realizar."
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting \"%{title}\" was rescheduled in your external calendar. Tymeslot still holds the original booking - please review the details and update or cancel it accordingly."
-msgstr "A reunião “%{title}” foi remarcada no seu calendário externo. O Tymeslot ainda mantém a marcação original. Reveja os detalhes e atualize-a ou cancele-a conforme o caso."
+msgstr "A reunião «%{title}» foi remarcada no seu calendário externo. O Tymeslot mantém a marcação original: reveja os detalhes e atualize-a ou cancele-a, conforme o caso."
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting \"%{title}\" was rescheduled in your external calendar. Tymeslot still holds the original booking shown below."
-msgstr "A reunião “%{title}” foi remarcada no seu calendário externo. O Tymeslot ainda mantém a marcação original indicada abaixo."
+msgstr "A reunião «%{title}» foi remarcada no seu calendário externo. O Tymeslot mantém a marcação original, indicada abaixo."
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
@@ -283,7 +283,7 @@ msgstr[1] "Os %{count} convidados também foram avisados por e-mail."
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "This group meeting was <strong>rescheduled in your external calendar</strong>. Tymeslot still shows the original time above, and its participants still expect it. To keep the original time, move the event back in your calendar. To change it, send the participants a reschedule request from your dashboard, or cancel the meeting there so every participant is notified."
-msgstr "Esta reunião em grupo foi <strong>remarcada no seu calendário externo</strong>. O Tymeslot continua a mostrar acima a hora original, e os participantes continuam a contar com ela. Para manter a hora original, mova o evento de volta no seu calendário. Para a alterar, envie um pedido de remarcação aos participantes a partir do seu painel ou cancele aí a reunião, para que todos os participantes sejam avisados."
+msgstr "Esta reunião de grupo foi <strong>remarcada no seu calendário externo</strong>. O Tymeslot continua a mostrar acima a hora original, com a qual os participantes continuam a contar. Para manter a hora original, reponha o evento no seu calendário. Para a alterar, envie aos participantes um pedido de remarcação a partir do seu painel, ou cancele aí a reunião para que todos os participantes sejam avisados."
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
@@ -298,7 +298,7 @@ msgstr "Esta reunião foi <strong>remarcada no seu calendário externo</strong>.
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "This notification was triggered automatically when a change was detected in your external calendar."
-msgstr "Este aviso foi acionado automaticamente quando foi detetada uma alteração no seu calendário externo."
+msgstr "Esta notificação foi enviada automaticamente quando foi detetada uma alteração no seu calendário externo."
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/external_booking_change.ex
@@ -309,7 +309,7 @@ msgstr "Hora:"
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "Updated"
-msgstr "Atualizado"
+msgstr "Atualizada"
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
@@ -343,19 +343,19 @@ msgstr[1] "Enviámos por e-mail aos %{count} convidados a nova hora de fim, com 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "You changed when \"%{title}\" ends in your external calendar, so Tymeslot updated the booking: it now ends at %{to} instead of %{from}."
-msgstr "Alterou a hora de fim de \"%{title}\" no seu calendário externo, por isso o Tymeslot atualizou a marcação: passa a terminar às %{to} em vez de %{from}."
+msgstr "Alterou a hora de fim de «%{title}» no seu calendário externo, por isso o Tymeslot atualizou a marcação: passa a terminar às %{to}, em vez de às %{from}."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "Your group meeting is on again"
-msgstr "A sua reunião em grupo voltou a estar confirmada"
+msgstr "A sua reunião de grupo voltou a estar marcada"
 
 #: lib/tymeslot/emails/templates/registration_closed.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} person signed up for %{event}. Here is who is coming."
 msgid_plural "%{count} people signed up for %{event}. Here is who is coming."
-msgstr[0] "%{count} pessoa inscreveu-se em %{event}. Veja quem vem."
-msgstr[1] "%{count} pessoas inscreveram-se em %{event}. Veja quem vem."
+msgstr[0] "%{count} pessoa inscreveu-se em %{event}. Eis quem vai participar."
+msgstr[1] "%{count} pessoas inscreveram-se em %{event}. Eis quem vai participar."
 
 #: lib/tymeslot/emails/templates/registration_closed.ex
 #, elixir-autogen, elixir-format
@@ -395,7 +395,7 @@ msgstr "Nome"
 #: lib/tymeslot/emails/templates/registration_closed.ex
 #, elixir-autogen, elixir-format
 msgid "Nobody signed up for %{event}. If it is not going ahead, you can cancel it in your dashboard."
-msgstr "Ninguém se inscreveu em %{event}. Se não se for realizar, pode cancelá-lo no seu painel."
+msgstr "Ninguém se inscreveu em %{event}. Se o evento não se for realizar, pode cancelá-lo no seu painel."
 
 #: lib/tymeslot/emails/templates/registration_closed.ex
 #, elixir-autogen, elixir-format
@@ -425,12 +425,12 @@ msgstr "As inscrições foram encerradas"
 #: lib/tymeslot/emails/templates/registration_closed.ex
 #, elixir-autogen, elixir-format
 msgid "The list is also attached as a CSV file for a spreadsheet."
-msgstr "A lista segue também em anexo, como ficheiro CSV para folha de cálculo."
+msgstr "A lista segue também em anexo como ficheiro CSV, para abrir numa folha de cálculo."
 
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} asked to move their confirmed booking to this time, and the request wasn't answered before its deadline. The previous time had already been given up for it, so the booking has been cancelled. %{name} has been told and can book a new time."
-msgstr "%{name} pediu para mover a marcação confirmada para esta hora e o pedido não foi respondido antes do prazo. A hora anterior já tinha sido libertada por causa do pedido, por isso a marcação foi cancelada. Foi enviado um aviso a %{name}, que pode marcar uma nova hora."
+msgstr "%{name} pediu para mudar a marcação confirmada para esta hora, e o pedido não teve resposta dentro do prazo. A hora anterior já tinha sido libertada por causa do pedido, por isso a marcação foi cancelada. Foi enviado um aviso a %{name}, que pode marcar uma nova hora."
 
 #: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
@@ -455,7 +455,7 @@ msgstr "%{name} quer marcar %{type} consigo."
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} would like to move their confirmed booking to a new time."
-msgstr "%{name} quer remarcar a marcação confirmada para uma nova hora."
+msgstr "%{name} quer mudar a marcação confirmada para uma nova hora."
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
@@ -475,7 +475,7 @@ msgstr "Marcação cancelada"
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
 msgid "Booking request still waiting"
-msgstr "Pedido de marcação ainda em espera"
+msgstr "Pedido de marcação ainda pendente"
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
@@ -485,12 +485,12 @@ msgstr "Pedido de marcação: %{name} - %{date}"
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
 msgid "Both buttons open the request for you to confirm. Nothing is decided until you choose there."
-msgstr "Os dois botões abrem o pedido para que o confirme. Nada fica decidido até escolher aí."
+msgstr "Os dois botões abrem o pedido para o confirmar. Nada fica decidido até fazer aí a sua escolha."
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
 msgid "Both links open the request for you to confirm. Nothing is decided until you choose there."
-msgstr "As duas ligações abrem o pedido para que o confirme. Nada fica decidido até escolher aí."
+msgstr "As duas ligações abrem o pedido para o confirmar. Nada fica decidido até fazer aí a sua escolha."
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
@@ -526,7 +526,7 @@ msgstr "Mensagem:"
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
 msgid "Needs your answer"
-msgstr "Precisa da sua resposta"
+msgstr "Aguarda a sua resposta"
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
@@ -561,7 +561,7 @@ msgstr "Hora original"
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
 msgid "Previously scheduled for %{time}."
-msgstr "Marcada anteriormente para %{time}."
+msgstr "Estava marcada para %{time}."
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
@@ -608,7 +608,7 @@ msgstr "Pedido de remarcação expirado, marcação cancelada: %{name} - %{date}
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
 msgid "Reschedule request still waiting"
-msgstr "Pedido de remarcação ainda em espera"
+msgstr "Pedido de remarcação ainda pendente"
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
@@ -618,7 +618,7 @@ msgstr "Pedido de remarcação: %{name} - %{date}"
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
 msgid "Still waiting"
-msgstr "Ainda em espera"
+msgstr "Ainda pendente"
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
@@ -638,12 +638,12 @@ msgstr "Fuso horário:"
 #: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
 msgid "You asked %{name} to pick a new time for this meeting, and the request lapsed before they did. Its original time had already been given up, so the meeting has expired. %{name} has been told and can book again from your booking page."
-msgstr "Pediu a %{name} que escolhesse uma nova hora para esta reunião, e o pedido caducou antes de isso acontecer. A hora original já tinha sido libertada, por isso a reunião expirou. Foi enviado um aviso a %{name}, que pode marcar de novo através da sua página de marcação."
+msgstr "Pediu a %{name} que escolhesse uma nova hora para esta reunião, mas o pedido caducou antes disso. A hora original já tinha sido libertada, por isso a reunião expirou. Foi enviado um aviso a %{name}, que pode voltar a marcar através da sua página de marcação."
 
 #: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
 msgid "You asked for this meeting to be moved, and the request lapsed before anyone still on it picked a new time. Its original time had already been given up, so the meeting has expired. The participants have been told and can book again from your booking page."
-msgstr "Pediu para remarcar esta reunião, e o pedido caducou antes de alguém que ainda nela participa escolher uma nova hora. A hora original já tinha sido libertada, por isso a reunião expirou. Os participantes foram avisados e podem marcar de novo através da sua página de marcação."
+msgstr "Pediu para mudar esta reunião de hora, e o pedido caducou antes que algum dos participantes restantes escolhesse uma nova hora. A hora original já tinha sido libertada, por isso a reunião expirou. Os participantes foram avisados e podem voltar a marcar através da sua página de marcação."
 
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
@@ -672,7 +672,7 @@ msgstr[1] "%{count} pessoas votaram até agora."
 #: lib/tymeslot/emails/shared/poll_standings.ex
 #, elixir-autogen, elixir-format
 msgid "%{time}: %{yes} yes, %{if_need_be} if need be, %{no} no"
-msgstr "%{time}: Sim %{yes}, Se necessário %{if_need_be}, Não %{no}"
+msgstr "%{time}: %{yes} sim, %{if_need_be} se necessário, %{no} não"
 
 #: lib/tymeslot/emails/templates/poll_host_nudge.ex
 #, elixir-autogen, elixir-format
@@ -682,17 +682,17 @@ msgstr "Todos já votaram"
 #: lib/tymeslot/emails/shared/poll_standings.ex
 #, elixir-autogen, elixir-format
 msgid "Current standings"
-msgstr "Classificação atual"
+msgstr "Resultados até agora"
 
 #: lib/tymeslot/emails/templates/poll_host_nudge.ex
 #, elixir-autogen, elixir-format
 msgid "Every participant has cast their vote on %{title}. Review the results and confirm the time that works best."
-msgstr "Todos os participantes votaram em %{title}. Reveja os resultados e confirme a melhor hora."
+msgstr "Todos os participantes votaram em %{title}. Reveja os resultados e confirme a hora mais conveniente."
 
 #: lib/tymeslot/emails/templates/poll_host_nudge.ex
 #, elixir-autogen, elixir-format
 msgid "Everyone has voted on \"%{title}\", pick a time"
-msgstr "Todos votaram em “%{title}”: escolha uma hora"
+msgstr "Todos votaram em «%{title}»: escolha uma hora"
 
 #: lib/tymeslot/emails/templates/poll_host_nudge.ex
 #, elixir-autogen, elixir-format
@@ -707,7 +707,7 @@ msgstr "Novas respostas"
 #: lib/tymeslot/emails/templates/poll_vote_digest.ex
 #, elixir-autogen, elixir-format
 msgid "New responses on \"%{title}\""
-msgstr "Novas respostas em “%{title}”"
+msgstr "Novas respostas em «%{title}»"
 
 #: lib/tymeslot/emails/templates/poll_host_nudge.ex
 #, elixir-autogen, elixir-format
@@ -717,7 +717,7 @@ msgstr "Escolher uma hora"
 #: lib/tymeslot/emails/templates/poll_host_nudge.ex
 #, elixir-autogen, elixir-format
 msgid "Pick a final time so everyone can put it in the diary."
-msgstr "Escolha a hora definitiva para que todos a possam registar na agenda."
+msgstr "Escolha a hora definitiva para que todos a possam apontar na agenda."
 
 #: lib/tymeslot/emails/templates/poll_host_nudge.ex
 #, elixir-autogen, elixir-format
@@ -732,7 +732,7 @@ msgstr "Respostas de: %{names}"
 #: lib/tymeslot/emails/templates/poll_host_nudge.ex
 #, elixir-autogen, elixir-format
 msgid "The deadline for %{title} has passed. Review the results and confirm the time that works best."
-msgstr "O prazo de %{title} terminou. Reveja os resultados e confirme a melhor hora."
+msgstr "O prazo de %{title} terminou. Reveja os resultados e confirme a hora mais conveniente."
 
 #: lib/tymeslot/emails/templates/poll_vote_digest.ex
 #, elixir-autogen, elixir-format
@@ -752,12 +752,12 @@ msgstr "Votação encerrada"
 #: lib/tymeslot/emails/templates/poll_host_nudge.ex
 #, elixir-autogen, elixir-format
 msgid "Voting has closed on \"%{title}\", pick a time"
-msgstr "A votação de “%{title}” foi encerrada: escolha uma hora"
+msgstr "A votação de «%{title}» terminou: escolha uma hora"
 
 #: lib/tymeslot/emails/templates/poll_host_nudge.ex
 #, elixir-autogen, elixir-format
 msgid "Voting has closed on %{title}"
-msgstr "A votação de %{title} foi encerrada"
+msgstr "A votação de %{title} terminou"
 
 #: lib/tymeslot/emails/templates/poll_vote_digest.ex
 #, elixir-autogen, elixir-format
@@ -792,7 +792,7 @@ msgstr "Participantes (%{count}):"
 #: lib/tymeslot/emails/shared/greeting.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name},"
-msgstr "Olá %{name},"
+msgstr "Olá, %{name},"
 
 #: lib/tymeslot/emails/shared/greeting.ex
 #, elixir-autogen, elixir-format
@@ -817,4 +817,4 @@ msgstr "Mensagem do participante:"
 #: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
 #, elixir-autogen, elixir-format
 msgid "Video meeting:"
-msgstr "Reunião por vídeo:"
+msgstr "Videochamada:"

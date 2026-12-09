@@ -24,7 +24,7 @@ msgstr "Sim"
 #: lib/tymeslot_web/components/core_components/flash.ex
 #, elixir-autogen, elixir-format
 msgid "Attempting to reconnect"
-msgstr "A tentar religar"
+msgstr "A tentar restabelecer a ligação"
 
 #: lib/tymeslot_web/components/layouts.ex
 #, elixir-autogen, elixir-format
@@ -166,3 +166,8 @@ msgstr "Adicione uma data"
 #, elixir-autogen, elixir-format
 msgid "Add a time"
 msgstr "Adicione uma hora"
+
+#: lib/tymeslot_web/components/core_components/flash.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't copy. Your browser blocked the clipboard."
+msgstr "Não foi possível copiar. O seu navegador bloqueou a área de transferência."

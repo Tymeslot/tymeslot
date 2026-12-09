@@ -169,12 +169,12 @@ msgstr "Esta marcação já foi cancelada ou remarcada."
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This is a group booking, so each participant moves their own spot from their confirmation email."
-msgstr "Esta é uma marcação em grupo, por isso cada participante remarca a sua própria vaga a partir do e-mail de confirmação."
+msgstr "Esta é uma marcação de grupo, por isso cada participante remarca o seu próprio lugar a partir do e-mail de confirmação."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This is your current time. Pick a different time to move your spot."
-msgstr "Esta é a sua hora atual. Escolha outra hora para remarcar a sua vaga."
+msgstr "Esta é a sua hora atual. Escolha outra hora para remarcar o seu lugar."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -194,7 +194,7 @@ msgstr "Este tipo de reunião já não está disponível. Atualize a página."
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This spot can no longer be moved. Cancel it and book a new time instead, or contact the host."
-msgstr "Esta vaga já não pode ser remarcada. Cancele-a e marque uma nova hora, ou contacte o anfitrião."
+msgstr "Este lugar já não pode ser remarcado. Cancele-o e marque uma nova hora, ou contacte o anfitrião."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -219,7 +219,7 @@ msgstr "Não foi possível iniciar o pagamento. Tente novamente."
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "You already have a spot at this time. Check your email for your booking confirmation."
-msgstr "Já tem uma vaga a esta hora. Consulte o seu e-mail para ver a confirmação da marcação."
+msgstr "Já tem um lugar a esta hora. Consulte o seu e-mail para ver a confirmação da marcação."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -239,7 +239,7 @@ msgstr "Os lembretes desta reunião não são válidos"
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "A fixed date is moved from its meeting type, together with everyone booked on it"
-msgstr "Uma data fixa é remarcada a partir do respetivo tipo de reunião, em conjunto com todas as pessoas que nela marcaram"
+msgstr "Uma data fixa é remarcada a partir do respetivo tipo de reunião, juntamente com todas as pessoas que nela têm marcação"
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -249,7 +249,7 @@ msgstr "Não foi possível criar a reunião. Tente novamente."
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This booking page can't show times right now."
-msgstr "Esta página de marcação não pode mostrar horários neste momento."
+msgstr "Esta página de marcação não consegue mostrar horas neste momento."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format

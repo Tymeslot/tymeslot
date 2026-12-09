@@ -29,26 +29,26 @@ msgstr "Quem marca paga antecipadamente %{price} × o número de sessões."
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Bookers pick each session from your available times."
-msgstr "Quem marca escolhe cada sessão entre os seus horários disponíveis."
+msgstr "Quem marca escolhe cada sessão entre as suas horas disponíveis."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Each session in a series takes one seat."
-msgstr "Cada sessão de uma série ocupa uma vaga."
+msgstr "Cada sessão de uma série ocupa um lugar."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Every day"
 msgid_plural "Every %{count} days"
 msgstr[0] "Todos os dias"
-msgstr[1] "Cada %{count} dias"
+msgstr[1] "A cada %{count} dias"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Every month"
 msgid_plural "Every %{count} months"
 msgstr[0] "Todos os meses"
-msgstr[1] "Cada %{count} meses"
+msgstr[1] "A cada %{count} meses"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
@@ -72,7 +72,7 @@ msgstr "Todas as sessões à mesma hora, por exemplo todas as quintas-feiras às
 msgid "Every week"
 msgid_plural "Every %{count} weeks"
 msgstr[0] "Todas as semanas"
-msgstr[1] "Cada %{count} semanas"
+msgstr[1] "A cada %{count} semanas"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
@@ -112,7 +112,7 @@ msgstr "No mesmo dia da semana do mês, por exemplo na segunda quinta-feira."
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Repeats"
-msgstr "Repete"
+msgstr "Repete-se"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
@@ -127,12 +127,12 @@ msgstr "Série"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Series booking is paused: this meeting type books single sessions until you upgrade."
-msgstr "A marcação de séries está em pausa: este tipo de reunião só aceita sessões avulsas até fazer upgrade."
+msgstr "A marcação de séries está em pausa: este tipo de reunião só aceita sessões avulsas até mudar para um plano superior."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Sessions at different times"
-msgstr "Sessões em horários diferentes"
+msgstr "Sessões em horas diferentes"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
@@ -147,7 +147,7 @@ msgstr "Com a marcação de séries ativada, isto aplica-se apenas à primeira s
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking window (%{days} days) applies to the first session only. Later sessions can be booked up to 12 months ahead."
-msgstr "O seu limite de antecedência (%{days} dias) aplica-se apenas à primeira sessão. As sessões seguintes podem ser marcadas com até 12 meses de antecedência."
+msgstr "A sua janela de marcação (%{days} dias) aplica-se apenas à primeira sessão. As sessões seguintes podem ser marcadas com uma antecedência de até 12 meses."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_handlers.ex
 #, elixir-autogen, elixir-format
@@ -167,7 +167,7 @@ msgstr "%{amount} pagos"
 #: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
 #, elixir-autogen, elixir-format
 msgid "%{amount} refunded so far"
-msgstr "%{amount} reembolsado até agora"
+msgstr "%{amount} reembolsados até agora"
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
@@ -288,8 +288,8 @@ msgstr "Reembolsar as sessões restantes (%{amount})."
 #, elixir-autogen, elixir-format
 msgid "Request declined. Its %{count} session is free again."
 msgid_plural "Request declined. All %{count} sessions are free again."
-msgstr[0] "Pedido recusado. %{count} sessão está livre de novo."
-msgstr[1] "Pedido recusado. Todas as %{count} sessões estão livres de novo."
+msgstr[0] "Pedido recusado. A sessão voltou a ficar livre."
+msgstr[1] "Pedido recusado. As %{count} sessões voltaram a ficar livres."
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
 #, elixir-autogen, elixir-format
@@ -310,7 +310,7 @@ msgstr "Sessão %{position} de %{count}"
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
 msgid "That series could not be found."
-msgstr "Não encontrámos essa série."
+msgstr "Não foi possível encontrar essa série."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
@@ -335,7 +335,7 @@ msgstr "Assinale a confirmação para cancelar sem reembolsar o participante."
 #: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Times chosen one by one"
-msgstr "Horários escolhidos um a um"
+msgstr "Horas escolhidas uma a uma"
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
@@ -386,8 +386,8 @@ msgstr[1] "%{count} sessões canceladas sem reembolso: o pagamento excede o praz
 #, elixir-autogen, elixir-format
 msgid "%{count} session cancelled without a refund: the payment is under dispute. Settle the dispute in Stripe first."
 msgid_plural "%{count} sessions cancelled without a refund: the payment is under dispute. Settle the dispute in Stripe first."
-msgstr[0] "%{count} sessão cancelada sem reembolso: o pagamento está em disputa. Resolva primeiro a disputa no Stripe."
-msgstr[1] "%{count} sessões canceladas sem reembolso: o pagamento está em disputa. Resolva primeiro a disputa no Stripe."
+msgstr[0] "%{count} sessão cancelada sem reembolso: o pagamento está a ser contestado. Resolva primeiro a contestação no Stripe."
+msgstr[1] "%{count} sessões canceladas sem reembolso: o pagamento está a ser contestado. Resolva primeiro a contestação no Stripe."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
@@ -404,7 +404,7 @@ msgstr "Não é possível fazer o reembolso: o pagamento excede o prazo de reemb
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
 msgid "No refund can be made: the payment is under dispute. Settle the dispute in Stripe first."
-msgstr "Não é possível fazer o reembolso: o pagamento está em disputa. Resolva primeiro a disputa no Stripe."
+msgstr "Não é possível fazer o reembolso: o pagamento está a ser contestado. Resolva primeiro a contestação no Stripe."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
@@ -426,9 +426,9 @@ msgstr[1] "%{count} sessões canceladas. O reembolso de %{amount} está em proce
 #: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
 #, elixir-autogen, elixir-format
 msgid "%{lost} lost in a dispute"
-msgstr "%{lost} perdido em disputa"
+msgstr "%{lost} perdidos numa contestação"
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
 #, elixir-autogen, elixir-format
 msgid "%{refunded} refunded so far, plus %{lost} lost in a dispute"
-msgstr "%{refunded} reembolsado até agora, além de %{lost} perdido em disputa"
+msgstr "%{refunded} reembolsados até agora, mais %{lost} perdidos numa contestação"

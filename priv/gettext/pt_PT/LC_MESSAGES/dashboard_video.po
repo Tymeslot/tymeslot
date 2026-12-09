@@ -123,7 +123,7 @@ msgstr "Elimina o App ID e o App secret guardados. As ligações passam a abrir 
 #: lib/tymeslot_web/components/dashboard/integrations/video/nextcloud_talk_config.ex
 #, elixir-autogen, elixir-format
 msgid "Each booking gets its own public Talk conversation, and guests join from its link without a Nextcloud account. To skip the lobby and moderate, sign in to Nextcloud in your browser as this login name first, with your usual password and any second factor; the app password works only for Tymeslot. Anyone else, other Nextcloud users included, waits in the lobby until the meeting starts. A conversation is deleted when its booking is cancelled, and about a week after the meeting ends."
-msgstr "Cada marcação tem a sua própria conversa pública no Talk, e os convidados entram através da respetiva ligação, sem conta no Nextcloud. Para saltar a sala de espera e moderar, inicie primeiro sessão no Nextcloud, no navegador, com este nome de início de sessão, usando a sua palavra-passe habitual e o segundo fator, se existir; a palavra-passe de aplicação só serve para o Tymeslot. Qualquer outra pessoa, incluindo outros utilizadores do Nextcloud, aguarda na sala de espera até a reunião começar. A conversa é eliminada quando a marcação é cancelada e cerca de uma semana depois do fim da reunião."
+msgstr "Cada marcação tem a sua própria conversa pública no Talk, e os convidados entram através da respetiva ligação, sem conta no Nextcloud. Para saltar a sala de espera e moderar, inicie sessão primeiro no Nextcloud, no navegador, com este nome de início de sessão, a sua palavra-passe habitual e o segundo fator, se o tiver; a palavra-passe de aplicação só serve para o Tymeslot. Qualquer outra pessoa, incluindo outros utilizadores do Nextcloud, aguarda na sala de espera até a reunião começar. A conversa é eliminada quando a marcação é cancelada e cerca de uma semana depois do fim da reunião."
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/edit_video_integration_modal.ex
 #, elixir-autogen, elixir-format
@@ -160,7 +160,7 @@ msgstr "Cada marcação tem a sua própria sala, gerada automaticamente."
 #: lib/tymeslot_web/live/dashboard/video_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to reconnect. Please try again."
-msgstr "Não foi possível ligar novamente. Tente novamente."
+msgstr "Não foi possível restabelecer a ligação. Tente novamente."
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/edit_video_integration_modal.ex
 #, elixir-autogen, elixir-format
@@ -337,12 +337,12 @@ msgstr "Escolha um fornecedor"
 #: lib/tymeslot_web/live/dashboard/video_settings/components.ex
 #, elixir-autogen, elixir-format
 msgid "Reconnect"
-msgstr "Ligar novamente"
+msgstr "Voltar a ligar"
 
 #: lib/tymeslot_web/live/dashboard/video_settings/components.ex
 #, elixir-autogen, elixir-format
 msgid "Reconnect integration"
-msgstr "Ligar novamente a integração"
+msgstr "Voltar a ligar a integração"
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/jitsi_config.ex
 #, elixir-autogen, elixir-format
@@ -357,7 +357,7 @@ msgstr "Guardar alterações"
 #: lib/tymeslot_web/live/dashboard/video_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Saved, but the server did not answer as expected. Check the URL, or use Test connection once it is reachable."
-msgstr "Guardado, mas o servidor não respondeu como esperado. Verifique o URL ou utilize “Testar ligação” quando estiver acessível."
+msgstr "Guardado, mas o servidor não respondeu como esperado. Verifique o URL ou use «Testar ligação» quando estiver acessível."
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/edit_video_integration_modal.ex
 #, elixir-autogen, elixir-format
@@ -387,7 +387,7 @@ msgstr "URL do servidor"
 #: lib/tymeslot_web/components/dashboard/integrations/video/jitsi_config.ex
 #, elixir-autogen, elixir-format
 msgid "Set both if your server requires token authentication; the secret must be at least 32 characters. Each person then gets a link to this meeting's room only, and only yours is marked as moderator. Jitsi honours that marking only when the server has the token_affiliation module enabled and automatic moderator assignment switched off; otherwise a standard install makes whoever joins first the moderator, and a Docker install makes everyone with a link a moderator. Leave both blank for a server that lets anyone in."
-msgstr "Preencha ambos se o seu servidor exigir autenticação por token; o secret deve ter pelo menos 32 carateres. Assim, cada pessoa recebe uma ligação apenas para a sala desta reunião, e só a sua é marcada como moderador. O Jitsi só respeita essa marcação quando o servidor tem o módulo token_affiliation ativado e a atribuição automática de moderador desativada; caso contrário, uma instalação padrão torna moderador quem entra primeiro, e uma instalação com Docker torna moderador todas as pessoas que tenham a ligação. Deixe ambos em branco para um servidor que deixa entrar qualquer pessoa."
+msgstr "Preencha ambos se o seu servidor exigir autenticação por token; o secret tem de ter pelo menos 32 carateres. Assim, cada pessoa recebe uma ligação apenas para a sala desta reunião, e só a sua fica marcada como de moderador. O Jitsi só respeita essa marcação quando o servidor tem o módulo token_affiliation ativado e a atribuição automática de moderador desativada; caso contrário, uma instalação normal torna moderador quem entrar primeiro, e uma instalação com Docker torna moderadoras todas as pessoas que tenham a ligação. Deixe ambos em branco para um servidor que deixa entrar qualquer pessoa."
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/custom_config.ex
 #: lib/tymeslot_web/components/dashboard/integrations/video/edit_video_integration_modal.ex
@@ -424,13 +424,14 @@ msgstr "O endereço do seu servidor Jitsi. O meet.jit.si público exige que quem
 #: lib/tymeslot_web/components/dashboard/integrations/video/nextcloud_talk_config.ex
 #, elixir-autogen, elixir-format
 msgid "The address you open Nextcloud at, including any subfolder, such as https://example.com/nextcloud."
-msgstr "O endereço em que abre o Nextcloud, com a subpasta, se existir, como https://example.com/nextcloud."
+msgstr "O endereço que usa para abrir o Nextcloud, com a subpasta, se existir, como https://example.com/nextcloud."
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/mirotalk_config.ex
 #, elixir-autogen, elixir-format
 msgid "The full URL where your MiroTalk P2P instance is hosted"
 msgstr "O URL completo onde a sua instância do MiroTalk P2P está alojada"
 
+#: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #: lib/tymeslot_web/live/dashboard/video_settings/components.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting link placeholder is invalid, so all bookings currently share one room. Edit the integration to fix it."
@@ -565,3 +566,43 @@ msgstr "Eliminar"
 #, elixir-autogen, elixir-format
 msgid "Delete %{name}"
 msgstr "Eliminar %{name}"
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Create the key in your Whereby Embedded dashboard, under Configure"
+msgstr "Crie a chave no painel do Whereby Embedded, em Configure"
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Every booking gets its own room, created automatically on your account."
+msgstr "Cada marcação tem a sua própria sala, criada automaticamente na sua conta."
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Hosted video meetings on your Whereby Embedded account"
+msgstr "Reuniões por vídeo alojadas na sua conta do Whereby Embedded"
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/edit_video_integration_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Leave blank to keep the stored API key"
+msgstr "Deixe em branco para manter a chave de API guardada"
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "My Whereby"
+msgstr "O meu Whereby"
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Whereby"
+msgstr "Whereby"
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "Whereby is a hosted service and always uses this API address, which cannot be changed."
+msgstr "O Whereby é um serviço alojado e utiliza sempre este endereço de API, que não pode ser alterado."
+
+#: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
+#, elixir-autogen, elixir-format
+msgid "your-whereby-api-key"
+msgstr "your-whereby-api-key"

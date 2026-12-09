@@ -19,7 +19,7 @@ msgstr "%{provider} · Ligado"
 #: lib/tymeslot_web/live/onboarding_live/connect_calendar_step.ex
 #, elixir-autogen, elixir-format
 msgid "App password or token"
-msgstr "Palavra-passe de app ou token"
+msgstr "Palavra-passe de aplicação ou token"
 
 #: lib/tymeslot_web/live/onboarding_live/onboarding_layout.ex
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
@@ -105,7 +105,7 @@ msgstr "Não foi possível atualizar a sua fotografia. Tente outra imagem."
 #: lib/tymeslot_web/live/onboarding_live/navigation_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Debug: Onboarding would be completed. Redirecting to debug start."
-msgstr "Debug: a configuração inicial seria concluída. A redirecionar para o início da depuração."
+msgstr "Depuração: a configuração inicial seria concluída. A redirecionar para o início da depuração."
 
 #: lib/tymeslot_web/live/onboarding_live/connect_calendar_step.ex
 #, elixir-autogen, elixir-format
@@ -294,7 +294,7 @@ msgstr "Com um clique: ligar %{email}"
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
 msgid "Book a time with me"
-msgstr "Marque um horário comigo"
+msgstr "Marque uma hora comigo"
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
@@ -340,7 +340,7 @@ msgstr "Reunião"
 #: lib/tymeslot_web/live/onboarding_live/step_config.ex
 #, elixir-autogen, elixir-format
 msgid "You're live"
-msgstr "Está ativo"
+msgstr "A sua página está ativa"
 
 #: lib/tymeslot_web/live/onboarding_live/step_config.ex
 #, elixir-autogen, elixir-format
@@ -355,7 +355,7 @@ msgstr "A sua ligação"
 #: lib/tymeslot_web/live/onboarding_live/step_config.ex
 #, elixir-autogen, elixir-format
 msgid "Your look"
-msgstr "O seu aspeto"
+msgstr "O aspeto da página"
 
 #: lib/tymeslot_web/live/onboarding_live/step_config.ex
 #, elixir-autogen, elixir-format
@@ -386,20 +386,20 @@ msgstr "o-seu-nome"
 #, elixir-autogen, elixir-format
 msgid "%{count} free time"
 msgid_plural "%{count} free times"
-msgstr[0] "%{count} horário livre"
-msgstr[1] "%{count} horários livres"
+msgstr[0] "%{count} horário disponível"
+msgstr[1] "%{count} horários disponíveis"
 
 #: lib/tymeslot_web/live/onboarding_live/live_preview.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} open slot this week."
 msgid_plural "%{count} open slots this week."
-msgstr[0] "%{count} horário livre esta semana."
-msgstr[1] "%{count} horários livres esta semana."
+msgstr[0] "%{count} horário disponível esta semana."
+msgstr[1] "%{count} horários disponíveis esta semana."
 
 #: lib/tymeslot_web/live/onboarding_live/preview_week.ex
 #, elixir-autogen, elixir-format
 msgid "Connected. Your free times will appear on your page."
-msgstr "Ligado. Os seus horários livres vão aparecer na sua página."
+msgstr "Ligado. Os seus horários disponíveis vão aparecer na sua página."
 
 #: lib/tymeslot_web/live/onboarding_live/preview_week.ex
 #, elixir-autogen, elixir-format
@@ -410,18 +410,18 @@ msgstr "A ler o seu calendário…"
 #, elixir-autogen, elixir-format
 msgid "Your %{day} %{time} is already blocked. %{count} open slot this week."
 msgid_plural "Your %{day} %{time} is already blocked. %{count} open slots this week."
-msgstr[0] "O seu horário de %{day} às %{time} já está ocupado. %{count} horário livre esta semana."
-msgstr[1] "O seu horário de %{day} às %{time} já está ocupado. %{count} horários livres esta semana."
+msgstr[0] "Já tem um compromisso %{day} às %{time}. %{count} horário disponível esta semana."
+msgstr[1] "Já tem um compromisso %{day} às %{time}. %{count} horários disponíveis esta semana."
 
 #: lib/tymeslot_web/live/onboarding_live/preview_week.ex
 #, elixir-autogen, elixir-format
 msgid "Your free times appear here once your calendar is connected."
-msgstr "Os seus horários livres aparecem aqui assim que o seu calendário for ligado."
+msgstr "Os seus horários disponíveis aparecem aqui assim que o calendário for ligado."
 
 #: lib/tymeslot_web/live/onboarding_live/preview_week.ex
 #, elixir-autogen, elixir-format
 msgid "No free times in the next seven days."
-msgstr "Não há horários livres nos próximos sete dias."
+msgstr "Não há horários disponíveis nos próximos sete dias."
 
 #: lib/tymeslot_web/live/onboarding_live/profile_step.ex
 #, elixir-autogen, elixir-format
@@ -436,7 +436,7 @@ msgstr "Alterar fuso horário"
 #: lib/tymeslot_web/live/onboarding_live/profile_step.ex
 #, elixir-autogen, elixir-format
 msgid "Photo (optional)"
-msgstr "Foto (opcional)"
+msgstr "Fotografia (opcional)"
 
 #: lib/tymeslot_web/live/onboarding_live/profile_step.ex
 #, elixir-autogen, elixir-format
@@ -456,7 +456,7 @@ msgstr "Horas no fuso horário %{zone}"
 #: lib/tymeslot_web/live/onboarding_live/connect_calendar_step.ex
 #, elixir-autogen, elixir-format
 msgid "App-specific password"
-msgstr "Palavra-passe específica de app"
+msgstr "Palavra-passe específica da app"
 
 #: lib/tymeslot_web/live/onboarding_live/calendar_handlers.ex
 #: lib/tymeslot_web/live/onboarding_live/connect_calendar_step.ex
@@ -617,7 +617,7 @@ msgstr "Telefone"
 #: lib/tymeslot_web/live/onboarding_live/meeting_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Some of your breaks fall outside these hours. Change them in your availability settings."
-msgstr "Algumas das suas pausas ficam fora destes horários. Altere-as nas definições de disponibilidade."
+msgstr "Algumas das suas pausas ficam fora deste horário. Altere-as nas definições de disponibilidade."
 
 #: lib/tymeslot_web/live/onboarding_live/meeting_step.ex
 #, elixir-autogen, elixir-format
@@ -642,7 +642,7 @@ msgstr "Dias úteis, das 9:00 às 17:00"
 #: lib/tymeslot_web/live/onboarding_live/meeting_step.ex
 #, elixir-autogen, elixir-format
 msgid "Weekly hours"
-msgstr "Horários semanais"
+msgstr "Horário semanal"
 
 #: lib/tymeslot_web/live/onboarding_live/meeting_step.ex
 #, elixir-autogen, elixir-format
@@ -667,17 +667,17 @@ msgstr "Onde?"
 #: lib/tymeslot_web/live/onboarding_live/meeting_step.ex
 #, elixir-autogen, elixir-format
 msgid "You'll arrange the address after booking. Add your places later in Settings."
-msgstr "O endereço será combinado após a marcação. Adicione os seus locais mais tarde nas Definições."
+msgstr "A morada será combinada após a marcação. Adicione os seus locais mais tarde, nas Definições."
 
 #: lib/tymeslot_web/live/onboarding_live/meeting_step.ex
 #, elixir-autogen, elixir-format
 msgid "You'll send the link after booking. Connect Zoom, Google Meet or others later in Settings."
-msgstr "A ligação será enviada após a marcação. Ligue o Zoom, o Google Meet ou outros mais tarde nas Definições."
+msgstr "A ligação será enviada após a marcação. Ligue o Zoom, o Google Meet ou outros mais tarde, nas Definições."
 
 #: lib/tymeslot_web/live/onboarding_live/meeting_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Your hours couldn't be saved. Please try again."
-msgstr "Não foi possível guardar os seus horários. Tente novamente."
+msgstr "Não foi possível guardar o seu horário. Tente novamente."
 
 #: lib/tymeslot_web/live/onboarding_live/meeting_handlers.ex
 #, elixir-autogen, elixir-format
@@ -697,7 +697,7 @@ msgstr "Escolha um aspeto e veja a sua página mudar."
 #: lib/tymeslot_web/live/onboarding_live/live_preview.ex
 #, elixir-autogen, elixir-format
 msgid "Saved. The preview couldn't update just now; your page shows your latest hours."
-msgstr "Guardado. Não foi possível atualizar a pré-visualização agora, mas a sua página já mostra os horários atualizados."
+msgstr "Guardado. Não foi possível atualizar a pré-visualização agora, mas a sua página já mostra o horário mais recente."
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
@@ -712,7 +712,7 @@ msgstr "Apple Mail: Definições e depois Assinaturas."
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
 msgid "Book a time with me: %{url}"
-msgstr "Marque um horário comigo: %{url}"
+msgstr "Marque uma hora comigo: %{url}"
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
@@ -742,7 +742,7 @@ msgstr "Gmail: Definições, Ver todas as definições e depois Assinatura."
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, you can pick a time with me here: %{url}"
-msgstr "Olá, %{name}! Pode marcar um horário comigo aqui: %{url}"
+msgstr "Olá, %{name}! Pode marcar uma hora comigo aqui: %{url}"
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
@@ -777,7 +777,7 @@ msgstr "Código QR da sua página de marcação"
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
 msgid "Scan with your phone camera."
-msgstr "Digitalize com a câmara do telemóvel."
+msgstr "Leia o código com a câmara do telemóvel."
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
@@ -833,7 +833,7 @@ msgstr "Quem deve marcar consigo em primeiro lugar?"
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
 msgid "You can pick a time with me here: %{url}"
-msgstr "Pode marcar um horário comigo aqui: %{url}"
+msgstr "Pode marcar uma hora comigo aqui: %{url}"
 
 #: lib/tymeslot_web/live/onboarding_live/step_config.ex
 #, elixir-autogen, elixir-format
@@ -858,7 +858,7 @@ msgstr "Aberto na sua aplicação de e-mail"
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
 msgid "When someone books, you'll get an email and the meeting appears in your dashboard."
-msgstr "Quando alguém marcar, receberá um e-mail e a reunião aparece no seu painel."
+msgstr "Quando alguém marcar, receberá um e-mail e a reunião aparecerá no seu painel."
 
 #: lib/tymeslot_web/live/onboarding_live/live_preview.ex
 #, elixir-autogen, elixir-format
@@ -888,7 +888,7 @@ msgstr "Esta ligação está reservada. Tente outra."
 #: lib/tymeslot_web/live/onboarding_live/connect_calendar_step.ex
 #, elixir-autogen, elixir-format
 msgid "We check when you're busy and add the meetings people book. Visitors never see your events."
-msgstr "Verificamos os seus horários ocupados e adicionamos as reuniões que as pessoas marcam. Os visitantes nunca veem os seus eventos."
+msgstr "Verificamos quando tem compromissos e adicionamos as reuniões que as pessoas marcam. Os visitantes nunca veem os seus eventos."
 
 #: lib/tymeslot_web/live/onboarding_live/basic_settings_shared.ex
 #, elixir-autogen, elixir-format

@@ -94,7 +94,7 @@ msgstr "Reunião:"
 #: lib/tymeslot/emails/templates/connect_account_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "Once Stripe is satisfied, your account state updates automatically. Nothing more is needed on Tymeslot's side."
-msgstr "Assim que o Stripe ficar satisfeito, o estado da sua conta será atualizado automaticamente. Não é necessário fazer mais nada da parte do Tymeslot."
+msgstr "Assim que o Stripe tiver tudo o que precisa, o estado da sua conta é atualizado automaticamente. Não é preciso fazer mais nada do lado do Tymeslot."
 
 #: lib/tymeslot/emails/templates/charge_dispute_opened.ex
 #: lib/tymeslot/emails/templates/connect_account_restricted.ex
@@ -105,12 +105,12 @@ msgstr "Abrir o painel do Stripe"
 #: lib/tymeslot/emails/templates/connect_account_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "Open the Stripe dashboard to see exactly what Stripe needs from you and complete any outstanding requirements."
-msgstr "Abra o painel do Stripe para ver exatamente o que o Stripe precisa de si e concluir todos os requisitos pendentes."
+msgstr "Abra o painel do Stripe para ver exatamente aquilo de que o Stripe precisa da sua parte e cumprir os requisitos pendentes."
 
 #: lib/tymeslot/emails/templates/connect_account_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "Open the Stripe dashboard to see what Stripe needs from you:"
-msgstr "Abra o painel do Stripe para ver o que o Stripe precisa de si:"
+msgstr "Abra o painel do Stripe para ver aquilo de que o Stripe precisa da sua parte:"
 
 #: lib/tymeslot/emails/templates/connect_account_restricted.ex
 #, elixir-autogen, elixir-format
@@ -185,7 +185,7 @@ msgstr "O Stripe abriu uma contestação sobre um pagamento de %{amount} referen
 #: lib/tymeslot/emails/templates/charge_dispute_opened.ex
 #, elixir-autogen, elixir-format
 msgid "Stripe needs evidence from you within their stated deadline to challenge the dispute. Open the dispute in the Stripe dashboard to upload evidence or accept the dispute."
-msgstr "Para contestar a disputa, o Stripe precisa de provas da sua parte dentro do prazo indicado. Abra a contestação no painel do Stripe para carregar as provas ou aceitá-la."
+msgstr "Para responder à contestação, o Stripe precisa de provas suas dentro do prazo indicado. Abra a contestação no painel do Stripe para carregar as provas ou aceitá-la."
 
 #: lib/tymeslot/emails/templates/charge_dispute_opened.ex
 #, elixir-autogen, elixir-format
@@ -260,7 +260,7 @@ msgstr "O que fazer"
 #: lib/tymeslot/emails/templates/refund_failed.ex
 #, elixir-autogen, elixir-format
 msgid "Check the payment in your Stripe dashboard. The money is still yours to return: refund the attendee from your payments in Tymeslot or from Stripe, or let them know what happens next."
-msgstr "Verifique o pagamento no painel do Stripe. A devolução do dinheiro continua a ser consigo: reembolse o participante através dos pagamentos no Tymeslot ou do Stripe, ou explique-lhe o que acontece a seguir."
+msgstr "Verifique o pagamento no painel do Stripe. Continua a caber-lhe devolver o dinheiro: reembolse o participante a partir dos pagamentos no Tymeslot ou no Stripe, ou explique-lhe o que vai acontecer."
 
 #: lib/tymeslot/emails/templates/refund_failed.ex
 #, elixir-autogen, elixir-format
@@ -301,5 +301,5 @@ msgstr "o participante"
 #, elixir-autogen, elixir-format
 msgid "%{count} paid participant is disputing the payment, so the card network holds that money for now. If it comes back to you when the dispute closes, you can refund it under Payments in your dashboard."
 msgid_plural "%{count} paid participants are disputing their payments, so the card network holds that money for now. If any of it comes back to you when a dispute closes, you can refund it under Payments in your dashboard."
-msgstr[0] "%{count} participante que pagou está a contestar o pagamento, pelo que a rede de cartões retém esse valor por agora. Se o valor regressar a si quando a contestação for encerrada, pode reembolsá-lo em Pagamentos, no seu painel."
-msgstr[1] "%{count} participantes que pagaram estão a contestar os pagamentos, pelo que a rede de cartões retém esse valor por agora. Se parte desse valor regressar a si quando uma contestação for encerrada, pode reembolsá-la em Pagamentos, no seu painel."
+msgstr[0] "%{count} participante que pagou está a contestar o pagamento, pelo que a rede de cartões retém esse valor por agora. Se o valor voltar para si quando a contestação for encerrada, pode reembolsá-lo em Pagamentos, no seu painel."
+msgstr[1] "%{count} participantes que pagaram estão a contestar os pagamentos, pelo que a rede de cartões retém esse valor por agora. Se parte dele voltar para si quando uma contestação for encerrada, pode reembolsá-la em Pagamentos, no seu painel."

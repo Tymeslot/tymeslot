@@ -39,7 +39,7 @@ msgstr "Selecione um tipo de reunião"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "That time was just booked. Choose another."
-msgstr "Esse horário acabou de ser marcado. Escolha outro."
+msgstr "Essa hora acabou de ser marcada. Escolha outra."
 
 #: lib/tymeslot_web/themes/quill/voice.ex
 #, elixir-autogen, elixir-format
@@ -51,7 +51,7 @@ msgstr "Marque uma reunião"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Change time"
-msgstr "Alterar horário"
+msgstr "Alterar hora"
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
@@ -81,13 +81,13 @@ msgstr "Pedido enviado"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Select a date and time"
-msgstr "Selecione data e horário"
+msgstr "Selecione a data e a hora"
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Select a time"
-msgstr "Selecione um horário"
+msgstr "Selecione uma hora"
 
 #: lib/tymeslot_web/themes/paper/scheduling/details.ex
 #, elixir-autogen, elixir-format
@@ -105,13 +105,13 @@ msgstr "Marcar a nossa sessão"
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "Request this time"
-msgstr "Solicitar este horário"
+msgstr "Pedir esta hora"
 
 #: lib/tymeslot_web/themes/folio/voice.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "Someone took that time a moment ago. Here are the nearest ones."
-msgstr "Alguém marcou esse horário há instantes. Estes são os mais próximos."
+msgstr "Alguém marcou essa hora há instantes. Estas são as mais próximas."
 
 #: lib/tymeslot_web/themes/folio/voice.ex
 #, elixir-autogen, elixir-format
@@ -135,7 +135,7 @@ msgstr "Marcar outra sessão"
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "I have no free times at the moment."
-msgstr "De momento, não tenho horários livres."
+msgstr "De momento, não tenho horas livres."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
 #, elixir-autogen, elixir-format

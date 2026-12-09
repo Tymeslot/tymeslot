@@ -14,7 +14,7 @@ msgstr ""
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/custom_questions_section.ex
 #, elixir-autogen, elixir-format
 msgid "Add a question and bookers will be asked it when they book this meeting type."
-msgstr "Adicione uma pergunta e quem marcar este tipo de reunião terá de lhe responder."
+msgstr "Adicione uma pergunta para a fazer a quem marcar este tipo de reunião."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/question_editor_component.ex
 #, elixir-autogen, elixir-format
@@ -264,12 +264,12 @@ msgstr "Sim, alterar o tipo"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/question_editor_component.ex
 #, elixir-autogen, elixir-format
 msgid "e.g., Company name"
-msgstr "ex.: Nome da empresa"
+msgstr "p. ex.: Nome da empresa"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/question_editor_component.ex
 #, elixir-autogen, elixir-format
 msgid "e.g., Enter your company's registered name"
-msgstr "ex.: Introduza a denominação social da empresa"
+msgstr "p. ex.: Introduza a denominação social da empresa"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/custom_questions_section.ex
 #, elixir-autogen, elixir-format

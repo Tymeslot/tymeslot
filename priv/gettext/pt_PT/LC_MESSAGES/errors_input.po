@@ -89,7 +89,7 @@ msgstr "O domínio tem uma terminação de domínio desconhecida (.%{tld}). Quer
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Domain has an unrecognised domain ending (.%{tld}). If it is correct, this version of Tymeslot predates it and needs updating."
-msgstr "O domínio tem uma terminação de domínio desconhecida (.%{tld}). Se ela estiver correta, esta versão do Tymeslot é anterior a ela e tem de ser atualizada."
+msgstr "O domínio tem uma terminação de domínio desconhecida (.%{tld}). Se estiver correta, esta versão do Tymeslot é anterior a essa terminação e tem de ser atualizada."
 
 #: lib/tymeslot/security/field_validators/email_validator.ex
 #, elixir-autogen, elixir-format
@@ -124,7 +124,7 @@ msgstr "O formato do e-mail é inválido (falta o símbolo @)"
 #: lib/tymeslot/security/field_validators/email_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Email format is invalid (multiple @ symbols)"
-msgstr "O formato do e-mail é inválido (mais de um símbolo @)"
+msgstr "O formato do e-mail é inválido (vários símbolos @)"
 
 #: lib/tymeslot/security/field_validators/email_validator.ex
 #, elixir-autogen, elixir-format
@@ -154,7 +154,7 @@ msgstr "O e-mail tem uma terminação de domínio desconhecida (.%{tld}). Queria
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Email has an unrecognised domain ending (.%{tld}). If it is correct, this version of Tymeslot predates it and needs updating."
-msgstr "O e-mail tem uma terminação de domínio desconhecida (.%{tld}). Se ela estiver correta, esta versão do Tymeslot é anterior a ela e tem de ser atualizada."
+msgstr "O e-mail tem uma terminação de domínio desconhecida (.%{tld}). Se estiver correta, esta versão do Tymeslot é anterior a essa terminação e tem de ser atualizada."
 
 #: lib/tymeslot/security/field_validators/email_validator.ex
 #, elixir-autogen, elixir-format
@@ -299,7 +299,7 @@ msgstr "O valor tem de ser um número"
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Only HTTP and HTTPS URLs are allowed"
-msgstr "Só são permitidos URL HTTP e HTTPS"
+msgstr "Só são permitidos URLs HTTP e HTTPS"
 
 #: lib/tymeslot/security/field_validators/phone_validator.ex
 #, elixir-autogen, elixir-format
@@ -409,37 +409,37 @@ msgstr "O valor tem de ser um texto"
 #: lib/tymeslot/security/field_validators/username_validator.ex
 #, elixir-autogen, elixir-format
 msgid "This username is reserved"
-msgstr "Este nome de utilizador é reservado"
+msgstr "Este nome de utilizador está reservado"
 
 #: lib/tymeslot/security/field_validators/time_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Time is after the latest allowed time"
-msgstr "O horário é posterior ao último horário permitido"
+msgstr "A hora é posterior à última hora permitida"
 
 #: lib/tymeslot/security/field_validators/time_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Time is before the earliest allowed time"
-msgstr "O horário é anterior ao primeiro horário permitido"
+msgstr "A hora é anterior à primeira hora permitida"
 
 #: lib/tymeslot/security/field_validators/time_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Time is required"
-msgstr "O horário é obrigatório"
+msgstr "A hora é obrigatória"
 
 #: lib/tymeslot/security/field_validators/time_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Time must be in HH:MM format"
-msgstr "O horário tem de estar no formato HH:MM"
+msgstr "A hora tem de estar no formato HH:MM"
 
 #: lib/tymeslot/security/field_validators/time_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Time must be text"
-msgstr "O horário tem de ser texto"
+msgstr "A hora tem de ser texto"
 
 #: lib/tymeslot/security/field_validators/time_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Time range configuration is invalid"
-msgstr "A configuração do intervalo de horários é inválida"
+msgstr "A configuração do intervalo de horas é inválida"
 
 #: lib/tymeslot/security/field_validators/url_validator.ex
 #, elixir-autogen, elixir-format
@@ -488,7 +488,7 @@ msgstr[1] "O nome de utilizador tem de ter no máximo %{count} carateres"
 #: lib/tymeslot/security/field_validators/username_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Username must start with a letter or number and contain only lowercase letters, numbers, underscores, and hyphens"
-msgstr "O nome de utilizador tem de começar com uma letra ou um número e ter só letras minúsculas, números, sublinhados e hífenes"
+msgstr "O nome de utilizador tem de começar por uma letra ou um número e conter apenas letras minúsculas, números, carateres de sublinhado e hífenes"
 
 #: lib/tymeslot/security/field_validators/password_validator.ex
 #, elixir-autogen, elixir-format

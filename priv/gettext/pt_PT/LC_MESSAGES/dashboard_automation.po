@@ -64,7 +64,7 @@ msgstr "Eventos disponíveis"
 #: lib/tymeslot_web/live/dashboard/automation/webhook_documentation.ex
 #, elixir-autogen, elixir-format
 msgid "Build automation"
-msgstr "Montar a automação"
+msgstr "Criar a automação"
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_form_component.ex
 #, elixir-autogen, elixir-format
@@ -122,7 +122,7 @@ msgstr "Crie o seu primeiro webhook"
 #: lib/tymeslot_web/live/dashboard/automation/webhook_documentation.ex
 #, elixir-autogen, elixir-format
 msgid "Create a webhook above and paste the URL"
-msgstr "Crie um webhook acima e cole a URL"
+msgstr "Crie um webhook acima e cole o URL"
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_documentation.ex
 #, elixir-autogen, elixir-format
@@ -373,22 +373,22 @@ msgstr "Total"
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers when a booking time is changed"
-msgstr "Aciona quando a hora de uma marcação é alterada"
+msgstr "É acionado quando a hora de uma marcação é alterada"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers when a new booking is successfully created"
-msgstr "Aciona quando uma nova marcação é criada com sucesso"
+msgstr "É acionado quando é criada uma nova marcação"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers when an existing booking is cancelled"
-msgstr "Aciona quando uma marcação existente é cancelada"
+msgstr "É acionado quando uma marcação existente é cancelada"
 
 #: lib/tymeslot_web/live/dashboard/automation/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Unable to perform this action. Please try again."
-msgstr "Não foi possível fazer isso. Tente novamente."
+msgstr "Não foi possível realizar esta ação. Tente novamente."
 
 #: lib/tymeslot_web/live/dashboard/automation/helpers.ex
 #, elixir-autogen, elixir-format
@@ -403,7 +403,7 @@ msgstr "Atualizar webhook"
 #: lib/tymeslot_web/live/dashboard/automation/webhook_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Use this in your n8n/Zapier header verification"
-msgstr "Utilize isto na verificação de cabeçalhos do seu n8n/Zapier"
+msgstr "Utilize-o na verificação de cabeçalhos do seu n8n/Zapier"
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_documentation.ex
 #, elixir-autogen, elixir-format
@@ -443,7 +443,7 @@ msgstr "URL do webhook"
 #: lib/tymeslot_web/live/dashboard/automation/webhook_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Webhook URL is required."
-msgstr "A URL do webhook é obrigatória."
+msgstr "O URL do webhook é obrigatório."
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
 #, elixir-autogen, elixir-format
@@ -525,7 +525,7 @@ msgstr[1] "Últimos %{days} dias"
 #: lib/tymeslot_web/live/dashboard/automation/chat_deliveries_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delivery History - %{name}"
-msgstr "Histórico de entregas: %{name}"
+msgstr "Histórico de entregas - %{name}"
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
 #, elixir-autogen, elixir-format
@@ -595,7 +595,7 @@ msgstr "O webhook redirecionou sem endereço de destino"
 #: lib/tymeslot/webhooks.ex
 #, elixir-autogen, elixir-format
 msgid "URL resolves to a private or restricted address"
-msgstr "A URL aponta para um endereço privado ou restrito"
+msgstr "O URL aponta para um endereço privado ou restrito"
 
 #: lib/tymeslot/webhooks.ex
 #, elixir-autogen, elixir-format
@@ -620,22 +620,22 @@ msgstr "Marcação solicitada"
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers when nobody answers a booking request before its deadline"
-msgstr "Aciona quando ninguém responde a um pedido de marcação antes do prazo"
+msgstr "É acionado quando ninguém responde a um pedido de marcação antes do prazo"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers when someone requests a booking on a meeting type that needs your approval"
-msgstr "Aciona quando alguém pede uma marcação num tipo de reunião que requer a sua aprovação"
+msgstr "É acionado quando alguém pede uma marcação num tipo de reunião que requer a sua aprovação"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers when you decline a booking request"
-msgstr "Aciona quando recusa um pedido de marcação"
+msgstr "É acionado quando recusa um pedido de marcação"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers on this event"
-msgstr "Aciona neste evento"
+msgstr "É acionado por este evento"
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_documentation.ex
 #, elixir-autogen, elixir-format
@@ -705,7 +705,7 @@ msgstr "Em pausa"
 #: lib/tymeslot_web/live/dashboard/automation/webhook_card.ex
 #, elixir-autogen, elixir-format
 msgid "Paused: your plan doesn't include automations. Upgrading resumes it."
-msgstr "Em pausa: o seu plano não inclui automações. Ao fazer upgrade, é retomada automaticamente."
+msgstr "Em pausa: o seu plano não inclui automações. Ao mudar para um plano superior, a automação é retomada."
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
@@ -720,12 +720,12 @@ msgstr "Série cancelada"
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when someone books a series of sessions, instead of Meeting Created for each session"
-msgstr "Aciona uma vez quando alguém marca uma série de sessões, em vez de «Reunião criada» para cada sessão"
+msgstr "É acionado uma vez quando alguém marca uma série de sessões, em vez de «Reunião criada» para cada sessão"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when the remaining sessions of a series are cancelled together, instead of Meeting Cancelled for each session"
-msgstr "Aciona uma vez quando as sessões restantes de uma série são canceladas em conjunto, em vez de «Reunião cancelada» para cada sessão"
+msgstr "É acionado uma vez quando as sessões restantes de uma série são canceladas em conjunto, em vez de «Reunião cancelada» para cada sessão"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
@@ -745,14 +745,14 @@ msgstr "Série solicitada"
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when nobody answers a series request before its deadline, instead of Booking Request Expired for each session"
-msgstr "Aciona uma vez quando ninguém responde a um pedido de série antes do prazo, em vez de «Pedido de marcação caducado» para cada sessão"
+msgstr "É acionado uma vez quando ninguém responde a um pedido de série antes do prazo, em vez de «Pedido de marcação caducado» para cada sessão"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when someone requests a series of sessions that needs your approval, instead of Booking Requested for each session"
-msgstr "Aciona uma vez quando alguém solicita uma série de sessões que requer a sua aprovação, em vez de «Marcação solicitada» para cada sessão"
+msgstr "É acionado uma vez quando alguém solicita uma série de sessões que requer a sua aprovação, em vez de «Marcação solicitada» para cada sessão"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when you decline a series request, instead of Booking Declined for each session"
-msgstr "Aciona uma vez quando recusa um pedido de série, em vez de «Marcação recusada» para cada sessão"
+msgstr "É acionado uma vez quando recusa um pedido de série, em vez de «Marcação recusada» para cada sessão"

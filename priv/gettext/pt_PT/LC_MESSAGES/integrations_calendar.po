@@ -19,12 +19,12 @@ msgstr "Erro de configuração do %{provider}. Verifique o URL do servidor e as 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "A calendar shared with you as busy times only could not be read. Its last known busy times still block your booking page."
-msgstr "Não foi possível ler um calendário partilhado consigo apenas como horários ocupados. Os últimos horários ocupados conhecidos dele continuam a bloquear a sua página de marcação."
+msgstr "Não foi possível ler um calendário partilhado consigo apenas com informação de livre/ocupado. Os últimos períodos ocupados conhecidos desse calendário continuam a bloquear a sua página de marcação."
 
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
 msgid "Access denied. If two-factor authentication is enabled on your mailbox.org account, generate an application-specific password under Settings → Security and use that instead."
-msgstr "Acesso negado. Se a verificação em duas etapas estiver ativada na sua conta do mailbox.org, gere uma palavra-passe específica de app em Settings → Security e use-a em vez da sua palavra-passe normal."
+msgstr "Acesso negado. Se a autenticação de dois fatores estiver ativada na sua conta mailbox.org, gere uma palavra-passe específica de aplicação em Settings → Security e use-a em vez da palavra-passe habitual."
 
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
@@ -39,7 +39,7 @@ msgstr "Acesso negado. Não tem permissão para aceder a este recurso do %{provi
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
 msgid "Access denied. iCloud requires an app-specific password generated at appleid.apple.com — your Apple ID password will not work for CalDAV."
-msgstr "Acesso negado. O iCloud exige uma palavra-passe específica do app, gerada em appleid.apple.com; a palavra-passe do seu Apple ID não funciona para CalDAV."
+msgstr "Acesso negado. O iCloud exige uma palavra-passe específica da app, gerada em appleid.apple.com; a palavra-passe do seu ID Apple não funciona com CalDAV."
 
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
@@ -59,12 +59,12 @@ msgstr "Ocorreu um erro inesperado. Tente novamente."
 #: lib/tymeslot/integrations/calendar/apple/provider.ex
 #, elixir-autogen, elixir-format
 msgid "Apple iCloud CalDAV endpoint not found. The server URL must be https://caldav.icloud.com"
-msgstr "Endpoint CalDAV do Apple iCloud não encontrado. O URL do servidor tem de ser https://caldav.icloud.com"
+msgstr "Não foi encontrado o endpoint CalDAV do Apple iCloud. O URL do servidor tem de ser https://caldav.icloud.com"
 
 #: lib/tymeslot/integrations/calendar/caldav/family.ex
 #, elixir-autogen, elixir-format
 msgid "Apple iCloud always uses this CalDAV server, so the address cannot be changed"
-msgstr "O Apple iCloud sempre usa este servidor CalDAV, por isso o endereço não pode ser alterado"
+msgstr "O Apple iCloud usa sempre este servidor CalDAV, pelo que o endereço não pode ser alterado"
 
 #: lib/tymeslot/integrations/calendar/apple/provider.ex
 #, elixir-autogen, elixir-format
@@ -74,17 +74,17 @@ msgstr "Ligação ao Apple iCloud bem-sucedida"
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Authentication failed for %{provider}. Please check your username and password"
-msgstr "A autenticação com o %{provider} falhou. Verifique o seu nome de utilizador e a sua palavra-passe"
+msgstr "A autenticação no %{provider} falhou. Verifique o nome de utilizador e a palavra-passe"
 
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
 msgid "Authentication failed. Check your Nextcloud username and password, or generate an app password under Settings → Security."
-msgstr "A autenticação falhou. Verifique o seu nome de utilizador e a sua palavra-passe do Nextcloud, ou gere uma palavra-passe de app em Definições → Segurança."
+msgstr "A autenticação falhou. Verifique o nome de utilizador e a palavra-passe do Nextcloud, ou gere uma palavra-passe de aplicação em Definições → Segurança."
 
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
 msgid "Authentication failed. If two-factor authentication is enabled on your mailbox.org account, generate an application-specific password under Settings → Security and use that instead."
-msgstr "A autenticação falhou. Se a verificação em duas etapas estiver ativada na sua conta do mailbox.org, gere uma palavra-passe específica de app em Settings → Security e use-a em vez da sua palavra-passe normal."
+msgstr "A autenticação falhou. Se a autenticação de dois fatores estiver ativada na sua conta mailbox.org, gere uma palavra-passe específica de aplicação em Settings → Security e use-a em vez da palavra-passe habitual."
 
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
@@ -99,7 +99,7 @@ msgstr "A autenticação falhou. Volte a ligar o seu calendário."
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
 msgid "Authentication failed. iCloud requires an app-specific password — generate one at appleid.apple.com under Sign-In and Security → App-Specific Passwords, and use it instead of your Apple ID password."
-msgstr "A autenticação falhou. O iCloud exige uma palavra-passe específica do app: gere uma em appleid.apple.com, em Início de sessão e segurança → Palavras-passe específicas de apps, e use-a no lugar da palavra-passe do seu Apple ID."
+msgstr "A autenticação falhou. O iCloud exige uma palavra-passe específica da app: gere uma em appleid.apple.com, em Início de sessão e segurança → Palavras-passe específicas de app, e use-a em vez da palavra-passe do seu ID Apple."
 
 #: lib/tymeslot/integrations/calendar/baikal/provider.ex
 #, elixir-autogen, elixir-format
@@ -120,12 +120,12 @@ msgstr "Ligação CalDAV bem-sucedida"
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "CalDAV server"
-msgstr "Servidor CalDAV"
+msgstr "servidor CalDAV"
 
 #: lib/tymeslot/workers/sync_caldav_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "CalDAV server rejected the stored credentials. Please reconnect the integration."
-msgstr "O servidor CalDAV recusou as credenciais armazenadas. Volte a ligar a integração."
+msgstr "O servidor CalDAV recusou as credenciais guardadas. Volte a ligar a integração."
 
 #: lib/tymeslot/integrations/calendar/discovery.ex
 #, elixir-autogen, elixir-format
@@ -145,12 +145,12 @@ msgstr "A descoberta de calendários falhou. Verifique as suas credenciais e ten
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Calendar paths must be 5000 characters or less"
-msgstr "Os caminhos de calendário precisam ter 5.000 caracteres ou menos"
+msgstr "Os caminhos de calendário não podem ter mais de 5 000 carateres"
 
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Calendar paths must be text"
-msgstr "Os caminhos de calendário precisam ser texto"
+msgstr "Os caminhos de calendário têm de ser texto"
 
 #: lib/tymeslot/integrations/calendar/display_helpers.ex
 #, elixir-autogen, elixir-format
@@ -171,7 +171,7 @@ msgstr "A sincronização da subscrição de calendário falhou ao guardar um ev
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Check that Radicale is running and accessible at the specified URL and port"
-msgstr "Verifique se o Radicale está em execução e acessível no URL e na porta indicadas"
+msgstr "Verifique se o Radicale está em execução e acessível no URL e na porta indicados"
 
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
@@ -186,12 +186,12 @@ msgstr "Verifique as suas credenciais do Radicale. Se estiver a usar autenticaç
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Connected to %{url} and your credentials were accepted, but no calendar collection was found. Enter the full URL of your calendar collection, as shown in your calendar server's settings."
-msgstr "Ligámos a %{url} e as suas credenciais foram aceitas, mas nenhuma coleção de calendário foi encontrada. Introduza o URL completo da sua coleção de calendário, como ela aparece nas definições do seu servidor de calendário."
+msgstr "A ligação a %{url} foi estabelecida e as suas credenciais foram aceites, mas não foi encontrada nenhuma coleção de calendários. Introduza o URL completo da sua coleção de calendários, tal como aparece nas definições do seu servidor de calendário."
 
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Connection to %{provider} timed out. The server may be slow or unreachable"
-msgstr "A ligação com o %{provider} excedeu o tempo limite. O servidor pode estar lento ou inacessível"
+msgstr "A ligação ao %{provider} excedeu o tempo limite. O servidor pode estar lento ou inacessível"
 
 #: lib/tymeslot/integrations/calendar/ics/feed.ex
 #, elixir-autogen, elixir-format
@@ -206,7 +206,7 @@ msgstr "Verifique as suas credenciais e confirme que não expiraram"
 #: lib/tymeslot/integrations/calendar/exchange/provider.ex
 #, elixir-autogen, elixir-format
 msgid "EWS endpoint not found. It usually ends in /EWS/Exchange.asmx."
-msgstr "Endpoint EWS não encontrado. Ele normalmente termina em /EWS/Exchange.asmx."
+msgstr "Endpoint EWS não encontrado. Normalmente termina em /EWS/Exchange.asmx."
 
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
@@ -221,12 +221,12 @@ msgstr "Introduza o URL do feed de calendário."
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Enter the mailbox address to check availability for"
-msgstr "Introduza o endereço da caixa de correio cuja disponibilidade será consultada"
+msgstr "Introduza o endereço da caixa de correio cuja disponibilidade quer consultar"
 
 #: lib/tymeslot/integrations/calendar/providers/provider_config/metadata.ex
 #, elixir-autogen, elixir-format
 msgid "Enterprise Zimbra calendar integration"
-msgstr "Integração de calendário Zimbra corporativa"
+msgstr "Integração de calendário Zimbra para empresas"
 
 #: lib/tymeslot/integrations/calendar/exchange/provider.ex
 #, elixir-autogen, elixir-format
@@ -236,12 +236,12 @@ msgstr "Ligação ao Exchange bem-sucedida"
 #: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "Exchange reported no busy time at all, but the cache still holds some. Keeping it in place and retrying rather than treating your diary as free."
-msgstr "O Exchange não informou nenhum horário ocupado, mas o cache ainda tem alguns. Vamos mantê-los e tentar novamente, em vez de tratar a sua agenda como livre."
+msgstr "O Exchange não indicou nenhum período ocupado, mas a cache ainda guarda alguns. Vamos mantê-los e tentar novamente, em vez de considerar a sua agenda livre."
 
 #: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "Exchange returned no calendar events, but the cache still holds some. Keeping them in place and retrying rather than emptying your calendar view."
-msgstr "O Exchange não devolveu nenhum evento de calendário, mas o cache ainda tem alguns. Vamos mantê-los e tentar novamente, em vez de esvaziar a sua visualização de calendário."
+msgstr "O Exchange não devolveu nenhum evento de calendário, mas a cache ainda guarda alguns. Vamos mantê-los e tentar novamente, em vez de esvaziar a vista do seu calendário."
 
 #: lib/tymeslot/integrations/calendar/display_helpers.ex
 #, elixir-autogen, elixir-format
@@ -251,7 +251,7 @@ msgstr "Não foi possível ligar ao calendário. Tente novamente ou volte a liga
 #: lib/tymeslot/integrations/calendar/providers/provider_config/metadata.ex
 #, elixir-autogen, elixir-format
 msgid "Full OAuth integration with Google Meet support"
-msgstr "Integração OAuth completa com suporte para Google Meet"
+msgstr "Integração OAuth completa, com suporte para o Google Meet"
 
 #: lib/tymeslot/integrations/calendar/google/provider.ex
 #, elixir-autogen, elixir-format
@@ -261,7 +261,7 @@ msgstr "Ligação ao Google Calendar bem-sucedida"
 #: lib/tymeslot/workers/sync_google_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "Google rejected the stored credentials. Please reconnect the integration."
-msgstr "O Google recusou as credenciais armazenadas. Volte a ligar a integração."
+msgstr "O Google recusou as credenciais guardadas. Volte a ligar a integração."
 
 #: lib/tymeslot/integrations/calendar/providers/provider_config/metadata.ex
 #, elixir-autogen, elixir-format
@@ -271,12 +271,12 @@ msgstr "Fornecedor de demonstração da página inicial"
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "If the problem persists, contact your calendar server administrator"
-msgstr "Se o problema continuar, fale com o administrador do seu servidor de calendário"
+msgstr "Se o problema persistir, contacte o administrador do seu servidor de calendário"
 
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "If two-factor authentication is enabled on your mailbox.org account, generate an application-specific password under Settings → Security and use that instead"
-msgstr "Se a verificação em duas etapas estiver ativada na sua conta do mailbox.org, gere uma palavra-passe específica de app em Settings → Security e use-a em vez da sua palavra-passe normal"
+msgstr "Se a autenticação de dois fatores estiver ativada na sua conta mailbox.org, gere uma palavra-passe específica de aplicação em Settings → Security e use-a em vez da palavra-passe habitual"
 
 #: lib/tymeslot/integrations/calendar/apple/provider.ex
 #, elixir-autogen, elixir-format
@@ -326,7 +326,7 @@ msgstr "Servidor de calendário leve e autoalojado"
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Mailbox address must be 255 characters or less"
-msgstr "O endereço da caixa de correio tem de ter 255 caracteres ou menos"
+msgstr "O endereço da caixa de correio não pode ter mais de 255 carateres"
 
 #: lib/tymeslot/integrations/calendar/providers/provider_config/metadata.ex
 #, elixir-autogen, elixir-format
@@ -334,15 +334,17 @@ msgid "Microsoft 365 and Outlook.com integration"
 msgstr "Integração com Microsoft 365 e Outlook.com"
 
 #: lib/tymeslot/workers/refresh_outlook_calendar_worker.ex
+#: lib/tymeslot/workers/renew_webhook_channels_worker.ex
+#: lib/tymeslot/workers/reregister_outlook_subscription_worker.ex
 #: lib/tymeslot/workers/sync_outlook_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "Microsoft rejected the stored credentials. Please reconnect the integration."
-msgstr "A Microsoft recusou as credenciais armazenadas. Volte a ligar a integração."
+msgstr "A Microsoft recusou as credenciais guardadas. Volte a ligar a integração."
 
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
 msgid "Network connection failed. Please check your internet connection."
-msgstr "A ligação de rede falhou. Verifique a sua ligação com a internet."
+msgstr "A ligação de rede falhou. Verifique a sua ligação à internet."
 
 #: lib/tymeslot/integrations/calendar/nextcloud/provider.ex
 #: lib/tymeslot/integrations/calendar/providers/caldav_common.ex
@@ -358,17 +360,17 @@ msgstr "Servidor Nextcloud não encontrado ou endpoint CalDAV inacessível. Veri
 #: lib/tymeslot/integrations/calendar/caldav/offline_queue.ex
 #, elixir-autogen, elixir-format
 msgid "No calendar is selected for this connection, so the change could not be sent to the calendar server."
-msgstr "Nenhum calendário está selecionado nesta ligação, pelo que a alteração não pôde ser enviada ao servidor de calendário."
+msgstr "Não há nenhum calendário selecionado nesta ligação, pelo que não foi possível enviar a alteração para o servidor de calendário."
 
 #: lib/tymeslot/workers/sync_caldav_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "No calendar is selected for this integration, so nothing can be synced. Please reconnect the integration and select a calendar."
-msgstr "Nenhum calendário está selecionado nesta integração, pelo que nada pode ser sincronizado. Volte a ligar a integração e escolha um calendário."
+msgstr "Não há nenhum calendário selecionado nesta integração, pelo que não é possível sincronizar nada. Volte a ligar a integração e selecione um calendário."
 
 #: lib/tymeslot/integrations/calendar/discovery.ex
 #, elixir-autogen, elixir-format
 msgid "No calendars were discovered. Create a calendar on your server first, or check your credentials and try again."
-msgstr "Nenhum calendário foi descoberto. Crie um calendário no seu servidor primeiro, ou verifique as suas credenciais e tente novamente."
+msgstr "Não foi encontrado nenhum calendário. Crie primeiro um calendário no seu servidor ou verifique as suas credenciais e tente novamente."
 
 #: lib/tymeslot/integrations/calendar/providers/provider_config/metadata.ex
 #, elixir-autogen, elixir-format
@@ -378,17 +380,17 @@ msgstr "Microsoft Exchange Server local, sincronização bidirecional"
 #: lib/tymeslot/integrations/calendar/outlook/provider.ex
 #, elixir-autogen, elixir-format
 msgid "Outlook Calendar connected successfully!"
-msgstr "Outlook Calendar ligado!"
+msgstr "Outlook Calendar ligado com êxito!"
 
 #: lib/tymeslot/integrations/calendar/providers/provider_config/metadata.ex
 #, elixir-autogen, elixir-format
 msgid "PHP-based CalDAV/CardDAV server integration"
-msgstr "Integração com servidor CalDAV/CardDAV em PHP"
+msgstr "Integração com servidores CalDAV/CardDAV baseados em PHP"
 
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Password contains invalid characters"
-msgstr "A palavra-passe tem caracteres inválidos"
+msgstr "A palavra-passe contém carateres inválidos"
 
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
@@ -398,7 +400,7 @@ msgstr "A palavra-passe é obrigatória"
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Password must be 500 characters or less"
-msgstr "A palavra-passe tem de ter 500 caracteres ou menos"
+msgstr "A palavra-passe não pode ter mais de 500 carateres"
 
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
@@ -415,7 +417,7 @@ msgstr "Introduza um URL de servidor válido (p. ex.: https://cloud.example.com)
 #: lib/tymeslot/integrations/calendar/shared/provider_common.ex
 #, elixir-autogen, elixir-format
 msgid "Private or local network addresses are not allowed"
-msgstr "Endereços de rede privada ou local não são permitidos"
+msgstr "Não são permitidos endereços de rede privada ou local"
 
 #: lib/tymeslot/integrations/calendar/providers/caldav_common.ex
 #: lib/tymeslot/integrations/calendar/radicale/provider.ex
@@ -426,7 +428,7 @@ msgstr "Ligação ao Radicale bem-sucedida"
 #: lib/tymeslot/integrations/calendar/radicale/provider.ex
 #, elixir-autogen, elixir-format
 msgid "Radicale server not found. Check your server URL and port if needed."
-msgstr "Servidor Radicale não encontrado. Verifique o URL do servidor e a porta, se for o caso."
+msgstr "Servidor Radicale não encontrado. Verifique o URL do servidor e, se necessário, a porta."
 
 #: lib/tymeslot/integrations/calendar/google/provider.ex
 #: lib/tymeslot/integrations/calendar/outlook/provider.ex
@@ -447,7 +449,7 @@ msgstr "A ligação segura falhou. Verifique a configuração do seu servidor."
 #: lib/tymeslot/integrations/calendar/providers/provider_config/metadata.ex
 #, elixir-autogen, elixir-format
 msgid "Self-hosted Nextcloud calendar sync"
-msgstr "Sincronização de calendário Nextcloud autoalojado"
+msgstr "Sincronização de calendários do Nextcloud autoalojado"
 
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
@@ -457,7 +459,7 @@ msgstr "O URL do servidor tem de ser texto"
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Some calendar paths have invalid format. Use full URLs (https://...) or paths (/calendar/)"
-msgstr "Alguns caminhos de calendário têm formato inválido. Utilize URLs completas (https://…) ou caminhos (/calendar/)"
+msgstr "Alguns caminhos de calendário têm um formato inválido. Use URLs completos (https://…) ou caminhos (/calendar/)"
 
 #: lib/tymeslot/integrations/calendar/providers/provider_config/metadata.ex
 #, elixir-autogen, elixir-format
@@ -467,17 +469,17 @@ msgstr "Subscreva um feed de calendário publicado, só de leitura"
 #: lib/tymeslot/integrations/calendar/providers/provider_config/metadata.ex
 #, elixir-autogen, elixir-format
 msgid "Sync calendars from your Apple iCloud account"
-msgstr "Sincronize os calendários da sua conta do Apple iCloud"
+msgstr "Sincronize os calendários da sua conta Apple iCloud"
 
 #: lib/tymeslot/integrations/calendar/providers/provider_config/metadata.ex
 #, elixir-autogen, elixir-format
 msgid "Sync calendars from your mailbox.org account"
-msgstr "Sincronize os calendários da sua conta do mailbox.org"
+msgstr "Sincronize os calendários da sua conta mailbox.org"
 
 #: lib/tymeslot/integrations/calendar/ics/feed.ex
 #, elixir-autogen, elixir-format
 msgid "That URL did not return a calendar feed. Make sure it points at an .ics file."
-msgstr "Esse URL não devolveu um feed de calendário. Confirme que ele aponta para um ficheiro .ics."
+msgstr "Esse URL não devolveu um feed de calendário. Confirme que aponta para um ficheiro .ics."
 
 #: lib/tymeslot/integrations/calendar/ics/feed.ex
 #, elixir-autogen, elixir-format
@@ -487,12 +489,12 @@ msgstr "Esse URL aponta para um endereço bloqueado e não pode ser acedido."
 #: lib/tymeslot/integrations/calendar/ics/feed.ex
 #, elixir-autogen, elixir-format
 msgid "That calendar feed is too large to process."
-msgstr "Esse feed de calendário é grande demais para processar."
+msgstr "Esse feed de calendário é demasiado grande para ser processado."
 
 #: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "The Exchange server answered the free/busy request with nothing Tymeslot could read. Retrying rather than treating your diary as free."
-msgstr "O servidor Exchange respondeu ao pedido de livre/ocupado com algo que o Tymeslot não conseguiu ler. A tentar novamente, em vez de tratar a sua agenda como livre."
+msgstr "O servidor Exchange respondeu ao pedido de livre/ocupado sem nada que o Tymeslot conseguisse ler. Vamos tentar novamente, em vez de considerar a sua agenda livre."
 
 #: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
 #, elixir-autogen, elixir-format
@@ -502,43 +504,43 @@ msgstr "O servidor Exchange recusou o pedido."
 #: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "The Exchange server rejected the stored credentials. Please reconnect the integration."
-msgstr "O servidor Exchange recusou as credenciais armazenadas. Volte a ligar a integração."
+msgstr "O servidor Exchange recusou as credenciais guardadas. Volte a ligar a integração."
 
 #: lib/tymeslot/workers/renew_webhook_channels_worker.ex
 #: lib/tymeslot/workers/sync_google_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "The booking calendar no longer exists on Google. Please reconnect the integration and choose a different calendar."
-msgstr "O calendário de marcação já não existe no Google. Volte a ligar a integração e escolha outro calendário."
+msgstr "O calendário de marcações já não existe no Google. Volte a ligar a integração e escolha outro calendário."
 
 #: lib/tymeslot/workers/renew_webhook_channels_worker.ex
 #, elixir-autogen, elixir-format
 msgid "The booking calendar no longer exists on Outlook. Please reconnect the integration and choose a different calendar."
-msgstr "O calendário de marcação já não existe no Outlook. Volte a ligar a integração e escolha outro calendário."
+msgstr "O calendário de marcações já não existe no Outlook. Volte a ligar a integração e escolha outro calendário."
 
 #: lib/tymeslot/workers/sync_caldav_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "The booking calendar no longer exists on the CalDAV server. Please reconnect the integration and select a different calendar."
-msgstr "O calendário de marcação já não existe no servidor CalDAV. Volte a ligar a integração e escolha outro calendário."
+msgstr "O calendário de marcações já não existe no servidor CalDAV. Volte a ligar a integração e selecione outro calendário."
 
 #: lib/tymeslot/integrations/calendar/ics/feed.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar feed URL returned 404. Check that the link is complete and still published."
-msgstr "O URL do feed de calendário devolveu 404. Verifique se a ligação está completa e continua publicada."
+msgstr "O URL do feed de calendário devolveu 404. Verifique se a ligação está completa e se continua publicada."
 
 #: lib/tymeslot/integrations/calendar/ics/feed.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar feed came back empty, but the cache still holds previously synced events. Keeping the cache in place and retrying rather than emptying your diary."
-msgstr "O feed de calendário voltou vazio, mas o cache ainda tem eventos sincronizados anteriormente. Vamos manter o cache e tentar novamente, em vez de esvaziar a sua agenda."
+msgstr "O feed de calendário veio vazio, mas a cache ainda guarda eventos sincronizados anteriormente. Vamos manter a cache e tentar novamente, em vez de esvaziar a sua agenda."
 
 #: lib/tymeslot/integrations/calendar/ics/feed.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar feed redirected too many times."
-msgstr "O feed de calendário fez redirecionamentos demais."
+msgstr "O feed de calendário fez demasiados redirecionamentos."
 
 #: lib/tymeslot/integrations/calendar/ics/feed.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar feed rejected the link. It may have been revoked or reset."
-msgstr "O feed de calendário recusou a ligação. Ele pode ter sido revogado ou redefinido."
+msgstr "O feed de calendário recusou a ligação. Pode ter sido revogada ou redefinida."
 
 #: lib/tymeslot/integrations/calendar/ics/feed.ex
 #, elixir-autogen, elixir-format
@@ -553,22 +555,22 @@ msgstr "O feed de calendário devolveu um erro."
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server answered this address but does not accept calendar requests there. Please check the server URL."
-msgstr "O servidor de calendário respondeu neste endereço, mas não aceita pedidos de calendário aí. Verifique o URL do servidor."
+msgstr "O servidor de calendário respondeu neste endereço, mas não aceita aí pedidos de calendário. Verifique o URL do servidor."
 
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server at %{url} listed more items than Tymeslot can process at once. If this address points at a single calendar, enter your account's server address instead, and Tymeslot will find your calendars there."
-msgstr "O servidor de calendário em %{url} listou mais itens do que o Tymeslot consegue processar de uma vez. Se este endereço aponta para um único calendário, introduza no lugar dele o endereço do servidor da sua conta, e o Tymeslot encontrará os seus calendários ali."
+msgstr "O servidor de calendário em %{url} listou mais itens do que o Tymeslot consegue processar de uma só vez. Se este endereço aponta para um único calendário, introduza antes o endereço do servidor da sua conta, e o Tymeslot encontrará aí os seus calendários."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server did not respond. Tymeslot will retry automatically."
-msgstr "O servidor de calendário não respondeu. O Tymeslot vai tentar novamente automaticamente."
+msgstr "O servidor de calendário não respondeu. O Tymeslot vai tentar novamente de forma automática."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server is rate-limiting Tymeslot. Tymeslot will retry automatically."
-msgstr "O servidor de calendário está a limitar os pedidos do Tymeslot. O Tymeslot vai tentar novamente automaticamente."
+msgstr "O servidor de calendário está a limitar os pedidos do Tymeslot. O Tymeslot vai tentar novamente de forma automática."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
@@ -583,17 +585,17 @@ msgstr "O servidor de calendário recusou o pedido."
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server rejected the stored credentials. Please reconnect the calendar."
-msgstr "O servidor de calendário recusou as credenciais armazenadas. Volte a ligar o calendário."
+msgstr "O servidor de calendário recusou as credenciais guardadas. Volte a ligar o calendário."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server reported an error. Tymeslot will retry automatically."
-msgstr "O servidor de calendário informou um erro. O Tymeslot vai tentar novamente automaticamente."
+msgstr "O servidor de calendário comunicou um erro. O Tymeslot vai tentar novamente de forma automática."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server returned a response Tymeslot could not understand."
-msgstr "O servidor de calendário devolveu uma resposta que o Tymeslot não entendeu."
+msgstr "O servidor de calendário devolveu uma resposta que o Tymeslot não conseguiu interpretar."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
@@ -604,13 +606,13 @@ msgstr "O servidor de calendário devolveu mais dados do que o Tymeslot consegue
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server took too long to respond. Tymeslot will retry automatically."
-msgstr "O servidor de calendário demorou demais para responder. O Tymeslot vai tentar novamente automaticamente."
+msgstr "O servidor de calendário demorou demasiado a responder. O Tymeslot vai tentar novamente de forma automática."
 
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar service encountered an error. Please try again later."
-msgstr "O serviço de calendário encontrou um erro. Tente novamente mais tarde."
+msgstr "Ocorreu um erro no serviço de calendário. Tente novamente mais tarde."
 
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
@@ -620,7 +622,7 @@ msgstr "O serviço de calendário está temporariamente indisponível. Tente nov
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The event changed on the calendar server since Tymeslot last synced it."
-msgstr "O evento mudou no servidor de calendário desde a última sincronização do Tymeslot."
+msgstr "O evento foi alterado no servidor de calendário desde a última sincronização do Tymeslot."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
@@ -635,22 +637,22 @@ msgstr "O pedido excedeu o tempo limite. Tente novamente."
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The server's TLS certificate was rejected. If it is self-signed or issued by an internal certificate authority, turn off certificate verification."
-msgstr "O certificado TLS do servidor foi recusado. Se ele for autoassinado ou emitido por uma autoridade certificadora interna, desligue a verificação de certificado."
+msgstr "O certificado TLS do servidor foi recusado. Se for autoassinado ou emitido por uma autoridade de certificação interna, desative a verificação de certificados."
 
 #: lib/tymeslot/workers/sync_google_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "This Google account doesn't have Google Calendar enabled. Turn on Google Calendar for the account (a Google Workspace administrator may need to do this), or connect a different Google account."
-msgstr "Esta conta do Google não tem o Google Calendar ativado. Ative o Google Calendar para a conta (pode ser preciso um administrador do Google Workspace), ou ligue outra conta do Google."
+msgstr "Esta conta Google não tem o Google Calendar ativado. Ative o Google Calendar nessa conta (pode ser necessário um administrador do Google Workspace) ou ligue outra conta Google."
 
 #: lib/tymeslot/integrations/calendar/caldav/offline_queue.ex
 #, elixir-autogen, elixir-format
 msgid "This change is missing the event's start or end time, so it could not be sent to the calendar server."
-msgstr "Falta o horário de início ou de término do evento nesta alteração, pelo que ela não pôde ser enviada ao servidor de calendário."
+msgstr "Falta a hora de início ou de fim do evento nesta alteração, pelo que não foi possível enviá-la para o servidor de calendário."
 
 #: lib/tymeslot/integrations/calendar/caldav/offline_queue.ex
 #, elixir-autogen, elixir-format
 msgid "This change was made to one occurrence of a repeating event, and the calendar server would have applied it to every occurrence, so it was not sent."
-msgstr "Esta alteração foi feita em uma ocorrência de um evento que se repete, e o servidor de calendário a aplicaria a todas as ocorrências, pelo que ela não foi enviada."
+msgstr "Esta alteração foi feita numa única ocorrência de um evento que se repete, e o servidor de calendário iria aplicá-la a todas as ocorrências, pelo que não foi enviada."
 
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
@@ -665,22 +667,22 @@ msgstr "Demasiados pedidos. Aguarde um momento e tente novamente."
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Try using an app password instead of your regular password. You can create one in Nextcloud's security settings"
-msgstr "Tente usar uma palavra-passe de app no lugar da sua palavra-passe normal. Pode criar uma nas definições de segurança do Nextcloud"
+msgstr "Experimente usar uma palavra-passe de aplicação em vez da palavra-passe habitual. Pode criar uma nas definições de segurança do Nextcloud"
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not complete the request against the calendar server."
-msgstr "O Tymeslot não conseguiu completar o pedido no servidor de calendário."
+msgstr "O Tymeslot não conseguiu concluir o pedido no servidor de calendário."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not reach the calendar server. Tymeslot will retry automatically."
-msgstr "O Tymeslot não conseguiu aceder ao servidor de calendário. O Tymeslot vai tentar novamente automaticamente."
+msgstr "O Tymeslot não conseguiu contactar o servidor de calendário. Vai tentar novamente de forma automática."
 
 #: lib/tymeslot/integrations/calendar/auth/jobs/token_refresh_job.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not renew its access to this calendar. It will try again shortly."
-msgstr "O Tymeslot não conseguiu renovar o acesso a este calendário. Ele vai tentar novamente em instantes."
+msgstr "O Tymeslot não conseguiu renovar o acesso a este calendário. Vai tentar novamente dentro de instantes."
 
 #: lib/tymeslot/integrations/calendar/caldav/offline_queue.ex
 #, elixir-autogen, elixir-format
@@ -690,7 +692,7 @@ msgstr "O Tymeslot não conseguiu enviar esta alteração ao servidor de calend�
 #: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot needs the mailbox's email address to read its free/busy time. Please reconnect the integration and provide it."
-msgstr "O Tymeslot precisa do endereço de e-mail da caixa de correio para ler os horários ocupados dela. Volte a ligar a integração e indique o endereço."
+msgstr "O Tymeslot precisa do endereço de e-mail da caixa de correio para ler os respetivos períodos ocupados. Volte a ligar a integração e indique-o."
 
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
@@ -705,12 +707,12 @@ msgstr "Não foi possível ligar ao serviço de calendário. Verifique o URL e t
 #: lib/tymeslot/integrations/calendar/display_helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Unable to reach calendar service. Check your internet connection."
-msgstr "Não foi possível aceder ao serviço de calendário. Verifique a sua ligação com a internet."
+msgstr "Não foi possível contactar o serviço de calendário. Verifique a sua ligação à internet."
 
 #: lib/tymeslot/integrations/calendar/providers/provider_config/metadata.ex
 #, elixir-autogen, elixir-format
 msgid "Universal CalDAV server support"
-msgstr "Suporte universal a servidores CalDAV"
+msgstr "Compatível com qualquer servidor CalDAV"
 
 #: lib/tymeslot/integrations/calendar/discovery.ex
 #, elixir-autogen, elixir-format
@@ -720,13 +722,13 @@ msgstr "Fornecedor desconhecido: %{provider}"
 #: lib/tymeslot/integrations/calendar/discovery.ex
 #, elixir-autogen, elixir-format
 msgid "Unsupported provider: %{provider}"
-msgstr "Fornecedor não compatível: %{provider}"
+msgstr "Fornecedor não suportado: %{provider}"
 
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #: lib/tymeslot/integrations/calendar/shared/provider_common.ex
 #, elixir-autogen, elixir-format
 msgid "Use HTTPS for non-local calendar servers"
-msgstr "Utilize HTTPS para servidores de calendário que não sejam locais"
+msgstr "Use HTTPS para servidores de calendário que não sejam locais"
 
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
@@ -736,7 +738,7 @@ msgstr "O nome de utilizador é obrigatório"
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Username must be 255 characters or less"
-msgstr "O nome de utilizador tem de ter 255 caracteres ou menos"
+msgstr "O nome de utilizador não pode ter mais de 255 carateres"
 
 #: lib/tymeslot/integrations/calendar/credential_fields.ex
 #, elixir-autogen, elixir-format
@@ -746,17 +748,17 @@ msgstr "O nome de utilizador tem de ser texto"
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Verify the Radicale URL including port if needed (e.g., https://radicale.example.com:5232)"
-msgstr "Verifique o URL do Radicale incluindo a porta, se for o caso (p. ex.: https://radicale.example.com:5232)"
+msgstr "Verifique o URL do Radicale, incluindo a porta, se necessário (p. ex.: https://radicale.example.com:5232)"
 
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Verify the URL format: https://your-domain.com (Nextcloud path will be added automatically)"
-msgstr "Verifique o formato do URL: https://seu-dominio.com (o caminho do Nextcloud é adicionado automaticamente)"
+msgstr "Verifique o formato do URL: https://o-seu-dominio.com (o caminho do Nextcloud é acrescentado automaticamente)"
 
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Verify the full CalDAV URL including the path (e.g., https://server.com/caldav/)"
-msgstr "Verifique o URL CalDAV completo incluindo o caminho (p. ex.: https://server.com/caldav/)"
+msgstr "Verifique o URL CalDAV completo, incluindo o caminho (p. ex.: https://server.com/caldav/)"
 
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
@@ -786,17 +788,17 @@ msgstr "fornecedor de calendário"
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "iCloud requires an app-specific password. Generate one at appleid.apple.com under Sign-In and Security → App-Specific Passwords, and use it instead of your Apple ID password"
-msgstr "O iCloud exige uma palavra-passe específica do app. Gere uma em appleid.apple.com, em Início de sessão e segurança → Palavras-passe específicas de apps, e use-a no lugar da palavra-passe do seu Apple ID"
+msgstr "O iCloud exige uma palavra-passe específica da app. Gere uma em appleid.apple.com, em Início de sessão e segurança → Palavras-passe específicas de app, e use-a em vez da palavra-passe do seu ID Apple"
 
 #: lib/tymeslot/integrations/calendar/mailbox_org/provider.ex
 #, elixir-autogen, elixir-format
 msgid "mailbox.org CalDAV endpoint not found. Confirm the server URL is https://dav.mailbox.org"
-msgstr "Endpoint CalDAV do mailbox.org não encontrado. Confirme que o URL do servidor é https://dav.mailbox.org"
+msgstr "Não foi encontrado o endpoint CalDAV do mailbox.org. Confirme que o URL do servidor é https://dav.mailbox.org"
 
 #: lib/tymeslot/integrations/calendar/caldav/family.ex
 #, elixir-autogen, elixir-format
 msgid "mailbox.org always uses this CalDAV server, so the address cannot be changed"
-msgstr "O mailbox.org sempre usa este servidor CalDAV, por isso o endereço não pode ser alterado"
+msgstr "O mailbox.org usa sempre este servidor CalDAV, pelo que o endereço não pode ser alterado"
 
 #: lib/tymeslot/integrations/calendar/mailbox_org/provider.ex
 #, elixir-autogen, elixir-format
@@ -806,24 +808,29 @@ msgstr "Ligação ao mailbox.org bem-sucedida"
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "%{provider} refused the change. The connection is working, but the calendar would not accept this request."
-msgstr "%{provider} recusou a alteração. A ligação está a funcionar, mas o calendário não aceitou este pedido."
+msgstr "O %{provider} recusou a alteração. A ligação está a funcionar, mas o calendário não aceitou este pedido."
 
 #: lib/tymeslot/integrations/calendar/domain/management.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar connection does not allow Tymeslot to add bookings to it. Please reconnect the integration and allow Tymeslot to create and edit events."
-msgstr "A ligação do seu calendário não permite que o Tymeslot adicione marcações a ele. Volte a ligar a integração e permita que o Tymeslot crie e edite eventos."
+msgstr "A ligação ao seu calendário não permite que o Tymeslot lhe adicione marcações. Volte a ligar a integração e autorize o Tymeslot a criar e editar eventos."
 
 #: lib/tymeslot/workers/sync_caldav_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "Nextcloud refused the stored app password. It was most likely revoked, or the account password was changed. Create a new app password and reconnect."
-msgstr "O Nextcloud recusou a palavra-passe de app armazenada. Provavelmente ela foi revogada, ou a palavra-passe da conta foi alterada. Crie uma nova palavra-passe de app e volte a ligar."
+msgstr "O Nextcloud recusou a palavra-passe de aplicação guardada. O mais provável é ter sido revogada ou a palavra-passe da conta ter sido alterada. Crie uma nova palavra-passe de aplicação e volte a ligar."
 
 #: lib/tymeslot/workers/sync_caldav_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "iCloud refused the stored app-specific password. It was most likely revoked, or your Apple ID password was changed, which revokes every app-specific password. Generate a new one and reconnect."
-msgstr "O iCloud recusou a palavra-passe específica do app armazenada. Provavelmente ela foi revogada, ou a palavra-passe do seu Apple ID foi alterada, o que revoga todas as palavras-passe específicas de apps. Gere uma nova e volte a ligar."
+msgstr "O iCloud recusou a palavra-passe específica da app guardada. O mais provável é ter sido revogada ou a palavra-passe do seu ID Apple ter sido alterada, o que revoga todas as palavras-passe específicas de app. Gere uma nova e volte a ligar."
 
 #: lib/tymeslot/integrations/calendar/shared/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "%{provider} did not respond in time. If the server is only reachable from your organisation's network or over a VPN, Tymeslot cannot connect to it: ask your administrator to make its calendar address reachable from the internet. Otherwise the server may be busy, so try again in a few minutes."
-msgstr "O %{provider} não respondeu a tempo. Se o servidor só puder ser acedido pela rede da sua organização ou por VPN, o Tymeslot não consegue ligar-se a ele: peça ao seu administrador para tornar o endereço do calendário acessível pela internet. Caso contrário, o servidor pode estar sobrecarregado; tente novamente em alguns minutos."
+msgstr "O %{provider} não respondeu a tempo. Se o servidor só estiver acessível a partir da rede da sua organização ou por VPN, o Tymeslot não consegue ligar-se a ele: peça ao seu administrador que torne o endereço do calendário acessível a partir da internet. Caso contrário, o servidor pode estar sobrecarregado; tente novamente daqui a alguns minutos."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
+msgstr "Verifique se o endereço do servidor está correto. Normalmente termina em /EWS/Exchange.asmx"

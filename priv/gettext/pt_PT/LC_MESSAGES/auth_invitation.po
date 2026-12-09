@@ -20,7 +20,7 @@ msgstr "Aceite o seu convite"
 #: lib/tymeslot_web/controllers/invitation_html.ex
 #, elixir-autogen, elixir-format
 msgid "Choose how you'll sign in as %{email} to finish setting up your account."
-msgstr "Escolha como iniciar sessão com %{email} para concluir a configuração da sua conta."
+msgstr "Escolha como vai iniciar sessão com %{email} para concluir a configuração da sua conta."
 
 #: lib/tymeslot_web/controllers/invitation_html.ex
 #, elixir-autogen, elixir-format
@@ -60,7 +60,7 @@ msgstr "Não foi possível definir a palavra-passe. Tente novamente com outra pa
 #: lib/tymeslot_web/controllers/invitation_html.ex
 #, elixir-autogen, elixir-format
 msgid "This invitation has expired. Ask your administrator to send you a new one."
-msgstr "Este convite expirou. Peça ao administrador que envie um novo."
+msgstr "Este convite expirou. Peça ao administrador que lhe envie um novo."
 
 #: lib/tymeslot_web/controllers/invitation_html.ex
 #, elixir-autogen, elixir-format
@@ -91,7 +91,7 @@ msgstr "A sua palavra-passe foi definida. Inicie sessão para continuar."
 #: lib/tymeslot_web/controllers/auth/oauth_controller.ex
 #, elixir-autogen, elixir-format
 msgid "You have been invited to Tymeslot with this email address. Open the invitation link we emailed you to choose how you will sign in. If the link has expired, ask your administrator to send a new one."
-msgstr "Este endereço de e-mail recebeu um convite para o Tymeslot. Abra a ligação do convite que lhe enviámos por e-mail e escolha como iniciar sessão. Se a ligação tiver expirado, peça ao administrador que envie uma nova."
+msgstr "Este endereço de e-mail recebeu um convite para o Tymeslot. Abra a ligação do convite que lhe enviámos por e-mail para escolher como vai iniciar sessão. Se a ligação tiver expirado, peça ao administrador que lhe envie uma nova."
 
 #: lib/tymeslot_web/controllers/invitation_html.ex
 #, elixir-autogen, elixir-format

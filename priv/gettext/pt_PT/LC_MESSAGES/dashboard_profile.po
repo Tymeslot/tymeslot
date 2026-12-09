@@ -44,7 +44,7 @@ msgstr "Escolha um nome de utilizador único para a sua página de marcação."
 #: lib/tymeslot_web/live/dashboard/profile_settings/username_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Custom URL"
-msgstr "URL personalizada"
+msgstr "URL personalizado"
 
 #: lib/tymeslot_web/components/dashboard/profile/delete_avatar_modal.ex
 #, elixir-autogen, elixir-format
@@ -59,7 +59,7 @@ msgstr "Eliminar fotografia"
 #: lib/tymeslot_web/live/dashboard/profile_settings/display_name_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Display Name"
-msgstr "Nome de exibição"
+msgstr "Nome de apresentação"
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/display_name_form_component.ex
 #, elixir-autogen, elixir-format
@@ -74,7 +74,7 @@ msgstr "Não foi possível eliminar a fotografia de perfil: %{reason}"
 #: lib/tymeslot_web/live/dashboard/profile_settings/display_name_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to update display name"
-msgstr "Não foi possível atualizar o nome de exibição"
+msgstr "Não foi possível atualizar o nome de apresentação"
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/timezone_form_component.ex
 #, elixir-autogen, elixir-format
@@ -222,7 +222,7 @@ msgstr "Alterar o seu URL para %{username}?"
 #: lib/tymeslot_web/live/dashboard/profile_settings/username_change_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Once released, %{username} can be claimed by anyone else."
-msgstr "Depois de libertado, %{username} pode ser reivindicado por qualquer outra pessoa."
+msgstr "Depois de libertado, %{username} pode ser escolhido por qualquer outra pessoa."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/username_change_modal.ex
 #, elixir-autogen, elixir-format
@@ -237,7 +237,7 @@ msgstr "as ligações dentro dos e-mails de confirmação e de lembrete já envi
 #: lib/tymeslot_web/live/dashboard/profile_settings/username_change_modal.ex
 #, elixir-autogen, elixir-format
 msgid "your booking page and every event link on it"
-msgstr "a sua página de marcação e todas as ligações de tipos de reunião nela"
+msgstr "a sua página de marcação e todas as ligações de tipos de reunião que contém"
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/username_form_component.ex
 #, elixir-autogen, elixir-format
@@ -282,7 +282,7 @@ msgstr "Título"
 #: lib/tymeslot_web/live/dashboard/profile_settings/intro_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Shown on your booking page by themes that introduce you, such as Folio. Leave an empty line between paragraphs."
-msgstr "Apresentado na sua página de marcação pelos temas que o apresentam, como o Folio. Deixe uma linha em branco entre os parágrafos."
+msgstr "Apresentado na sua página de marcação pelos temas que incluem uma apresentação sua, como o Folio. Deixe uma linha em branco entre os parágrafos."
 
 #: lib/tymeslot_web/components/dashboard/profile/delete_avatar_modal.ex
 #, elixir-autogen, elixir-format
@@ -322,9 +322,9 @@ msgstr "Política de privacidade"
 #: lib/tymeslot_web/live/dashboard/profile_settings/legal_links_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Shown in a small footer on your booking pages and on the pages guests open from your emails. Link the pages on your own website."
-msgstr "Apresentadas num pequeno rodapé nas suas páginas de marcação e nas páginas que os convidados abrem a partir dos seus e-mails. Ligue às páginas do seu próprio site."
+msgstr "Apresentadas num pequeno rodapé nas suas páginas de marcação e nas páginas que os convidados abrem a partir dos seus e-mails. Indique ligações para as páginas do seu site."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/display_name_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "This name will appear to visitors when they book meetings with you."
-msgstr "Este nome aparece aos visitantes quando marcam reuniões consigo."
+msgstr "Este nome é apresentado a quem marcar reuniões consigo."

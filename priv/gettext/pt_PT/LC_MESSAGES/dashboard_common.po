@@ -20,7 +20,7 @@ msgstr "Conta"
 #: lib/tymeslot_web/components/dashboard_sidebar.ex
 #, elixir-autogen, elixir-format
 msgid "Add a meeting type so guests have something to book"
-msgstr "Adicione um tipo de reunião para que as pessoas tenham o que marcar"
+msgstr "Adicione um tipo de reunião para que os convidados tenham algo para marcar"
 
 #: lib/tymeslot_web/components/dashboard_sidebar.ex
 #: lib/tymeslot_web/helpers/page_titles.ex
@@ -280,7 +280,7 @@ msgstr "Dia inteiro"
 #: lib/tymeslot_web/components/dashboard/appointments/appointment_details.ex
 #, elixir-autogen, elixir-format
 msgid "Booked through your Tymeslot page"
-msgstr "Marcado através da sua página do Tymeslot"
+msgstr "Marcada através da sua página do Tymeslot"
 
 #: lib/tymeslot_web/components/dashboard/appointments/appointment_details.ex
 #, elixir-autogen, elixir-format
@@ -361,19 +361,19 @@ msgstr "%{date}, %{time}"
 #: lib/tymeslot_web/components/dashboard_layout.ex
 #, elixir-autogen, elixir-format
 msgid "Reconnect"
-msgstr "Religar"
+msgstr "Voltar a ligar"
 
 #: lib/tymeslot_web/components/dashboard_layout.ex
 #, elixir-autogen, elixir-format
 msgid "%{names} needs reconnecting. Until you reconnect it, your booking page may not offer times or take bookings."
 msgid_plural "%{names} need reconnecting. Until you reconnect them, your booking page may not offer times or take bookings."
-msgstr[0] "A integração %{names} tem de ser religada. Enquanto não a religar, a sua página de marcação pode não oferecer horários nem aceitar marcações."
-msgstr[1] "As integrações %{names} têm de ser religadas. Enquanto não as religar, a sua página de marcação pode não oferecer horários nem aceitar marcações."
+msgstr[0] "A integração %{names} tem de voltar a ser ligada. Enquanto não a voltar a ligar, a sua página de marcação pode não oferecer horas nem aceitar marcações."
+msgstr[1] "As integrações %{names} têm de voltar a ser ligadas. Enquanto não as voltar a ligar, a sua página de marcação pode não oferecer horas nem aceitar marcações."
 
 #: lib/tymeslot_web/components/dashboard_sidebar.ex
 #, elixir-autogen, elixir-format
 msgid "Reconnect %{names}: until you do, your booking page may not take bookings"
-msgstr "Religue %{names}: até o fazer, a sua página de marcação pode não aceitar marcações"
+msgstr "Volte a ligar %{names}: até o fazer, a sua página de marcação pode não aceitar marcações"
 
 #: lib/tymeslot_web/components/dashboard_sidebar.ex
 #: lib/tymeslot_web/helpers/page_titles.ex
@@ -400,7 +400,7 @@ msgstr "Corrigir a ligação do calendário"
 #: lib/tymeslot_web/components/dashboard/public_page_notice.ex
 #, elixir-autogen, elixir-format
 msgid "None of your calendars can take a booking right now, so anyone who opens your link is told the page isn't available. Check your calendar connection to fix it."
-msgstr "Neste momento, nenhum dos seus calendários pode aceitar uma marcação, por isso quem abrir a sua ligação verá que a página não está disponível. Verifique a ligação do calendário para corrigir."
+msgstr "Neste momento, nenhum dos seus calendários pode aceitar uma marcação, por isso quem abrir a sua ligação verá que a página não está disponível. Verifique a ligação do calendário para resolver o problema."
 
 #: lib/tymeslot_web/components/dashboard/public_page_notice.ex
 #, elixir-autogen, elixir-format
@@ -436,7 +436,7 @@ msgstr "Guardado"
 #: lib/tymeslot_web/live/dashboard/calendar/zone_link.ex
 #, elixir-autogen, elixir-format
 msgid "Times shown in %{timezone}"
-msgstr "Horários mostrados em %{timezone}"
+msgstr "Horas apresentadas em %{timezone}"
 
 #: lib/tymeslot_web/components/dashboard_sidebar.ex
 #, elixir-autogen, elixir-format
@@ -502,7 +502,7 @@ msgstr "Lembrete adicionado: %{label} antes"
 #: lib/tymeslot_web/components/site_components.ex
 #, elixir-autogen, elixir-format
 msgid "Beautiful, on-brand meeting scheduling. No ads, no tracking."
-msgstr "Marcação de reuniões elegante e com a sua marca. Sem anúncios, sem rastreamento."
+msgstr "Marcação de reuniões elegante e com a sua marca. Sem anúncios, sem rastreio."
 
 #: lib/tymeslot_web/components/core_components/modal.ex
 #: lib/tymeslot_web/components/dashboard/meetings/add_guests_modal.ex
@@ -644,7 +644,7 @@ msgstr "Unidade de tempo"
 #: lib/tymeslot_web/components/site_components.ex
 #, elixir-autogen, elixir-format
 msgid "Toggle menu"
-msgstr "Alternar menu"
+msgstr "Abrir ou fechar o menu"
 
 #: lib/tymeslot_web/components/site_components.ex
 #, elixir-autogen, elixir-format

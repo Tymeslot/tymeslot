@@ -24,7 +24,7 @@ msgstr "Disponibilidade de %{day} atualizada"
 #: lib/tymeslot_web/live/dashboard/availability/list_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{day} hours updated"
-msgstr "Horário de %{day} atualizado"
+msgstr "Horas de %{day} atualizadas"
 
 #: lib/tymeslot_web/live/dashboard/availability/day_card_component.ex
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
@@ -180,17 +180,17 @@ msgstr "Até"
 #: lib/tymeslot_web/live/dashboard/availability/list_component.ex
 #, elixir-autogen, elixir-format
 msgid "Weekly Schedule"
-msgstr "Agenda semanal"
+msgstr "Horário semanal"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component.ex
 #, elixir-autogen, elixir-format
 msgid "You're adding breaks too quickly. Please wait a bit."
-msgstr "Está a adicionar pausas depressa demais. Aguarde um pouco."
+msgstr "Está a adicionar pausas demasiado depressa. Aguarde um pouco."
 
 #: lib/tymeslot_web/live/dashboard/availability/day_card_component.ex
 #, elixir-autogen, elixir-format
 msgid "e.g. Lunch"
-msgstr "ex.: Almoço"
+msgstr "p. ex.: Almoço"
 
 #: lib/tymeslot_web/components/dashboard/availability/clear_day_modal.ex
 #, elixir-autogen, elixir-format
@@ -200,12 +200,12 @@ msgstr "Tem a certeza de que quer limpar todas as definições de %{day}?"
 #: lib/tymeslot/availability/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Break label must be 50 characters or less"
-msgstr "A etiqueta da pausa deve ter 50 caracteres ou menos"
+msgstr "A etiqueta da pausa tem de ter 50 carateres ou menos"
 
 #: lib/tymeslot/availability/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Break label must be text"
-msgstr "A etiqueta da pausa deve ser texto"
+msgstr "A etiqueta da pausa tem de ser texto"
 
 #: lib/tymeslot/availability/input_validation.ex
 #, elixir-autogen, elixir-format
@@ -215,17 +215,17 @@ msgstr "A duração não pode exceder 8 horas (480 minutos)"
 #: lib/tymeslot/availability/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Duration must be a valid number of minutes"
-msgstr "A duração deve ser um número válido de minutos"
+msgstr "A duração tem de ser um número válido de minutos"
 
 #: lib/tymeslot/availability/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Duration must be greater than 0 minutes"
-msgstr "A duração deve ser superior a 0 minutos"
+msgstr "A duração tem de ser superior a 0 minutos"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex
 #, elixir-autogen, elixir-format
 msgid "End time must be after start time"
-msgstr "A hora de fim deve ser posterior à hora de início"
+msgstr "A hora de fim tem de ser posterior à hora de início"
 
 #: lib/tymeslot/availability/input_validation.ex
 #, elixir-autogen, elixir-format
@@ -240,17 +240,17 @@ msgstr "Nenhum dia válido selecionado"
 #: lib/tymeslot/availability/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Time must be a string"
-msgstr "A hora deve ser texto"
+msgstr "A hora tem de ser texto"
 
 #: lib/tymeslot/availability/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Time must be in HH:MM format (e.g., 09:30)"
-msgstr "A hora deve estar no formato HH:MM (p. ex., 09:30)"
+msgstr "A hora tem de estar no formato HH:MM (p. ex.: 09:30)"
 
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} (default)"
-msgstr "%{name} (predefinida)"
+msgstr "%{name} (predefinido)"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
@@ -270,7 +270,7 @@ msgstr "Tem a certeza de que quer eliminar %{name}?"
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Default schedule updated"
-msgstr "Agenda predefinida atualizada"
+msgstr "Horário predefinido atualizado"
 
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
@@ -280,7 +280,7 @@ msgstr "Eliminar"
 #: lib/tymeslot_web/components/dashboard/availability/delete_schedule_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delete Schedule"
-msgstr "Eliminar agenda"
+msgstr "Eliminar horário"
 
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
@@ -290,7 +290,7 @@ msgstr "Duplicar"
 #: lib/tymeslot_web/components/dashboard/availability/schedule_form_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Each meeting type can be booked against one of your schedules."
-msgstr "Cada tipo de reunião segue uma das suas agendas."
+msgstr "Cada tipo de reunião segue um dos seus horários."
 
 #: lib/tymeslot_web/components/dashboard/availability/schedule_form_modal.ex
 #, elixir-autogen, elixir-format
@@ -300,7 +300,7 @@ msgstr "Por exemplo: Horário de consultoria"
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
 msgid "Make default"
-msgstr "Tornar predefinida"
+msgstr "Tornar predefinido"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
@@ -316,12 +316,12 @@ msgstr "Antecedência mínima definida com um valor personalizado"
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
 msgid "New schedule"
-msgstr "Nova agenda"
+msgstr "Novo horário"
 
 #: lib/tymeslot_web/components/dashboard/availability/delete_schedule_modal.ex
 #, elixir-autogen, elixir-format
 msgid "No meeting type uses this schedule. This action cannot be undone."
-msgstr "Nenhum tipo de reunião utiliza esta agenda. Esta ação não pode ser anulada."
+msgstr "Nenhum tipo de reunião utiliza este horário. Esta ação não pode ser anulada."
 
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
@@ -331,7 +331,7 @@ msgstr "Renomear"
 #: lib/tymeslot_web/components/dashboard/availability/schedule_form_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Rename schedule"
-msgstr "Renomear agenda"
+msgstr "Renomear horário"
 
 #: lib/tymeslot_web/components/dashboard/availability/schedule_form_modal.ex
 #, elixir-autogen, elixir-format
@@ -341,28 +341,28 @@ msgstr "Guardar"
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Schedule created"
-msgstr "Agenda criada"
+msgstr "Horário criado"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Schedule deleted"
-msgstr "Agenda eliminada"
+msgstr "Horário eliminado"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Schedule duplicated"
-msgstr "Agenda duplicada"
+msgstr "Horário duplicado"
 
 #: lib/tymeslot_web/components/dashboard/availability/schedule_form_modal.ex
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Schedule name"
-msgstr "Nome da agenda"
+msgstr "Nome do horário"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Schedule renamed"
-msgstr "Agenda renomeada"
+msgstr "Horário renomeado"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
@@ -372,12 +372,12 @@ msgstr "Ocorreu um erro. Tente novamente."
 #: lib/tymeslot_web/components/dashboard/availability/delete_schedule_modal.ex
 #, elixir-autogen, elixir-format
 msgid "These meeting types will fall back to your default schedule:"
-msgstr "Estes tipos de reunião passarão a usar a sua agenda predefinida:"
+msgstr "Estes tipos de reunião passarão a usar o seu horário predefinido:"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Your default schedule cannot be deleted. Make another schedule the default first."
-msgstr "A sua agenda predefinida não pode ser eliminada. Defina primeiro outra agenda como predefinida."
+msgstr "O seu horário predefinido não pode ser eliminado. Defina primeiro outro horário como predefinido."
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component.ex
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex
@@ -388,12 +388,12 @@ msgstr "Não foi possível guardar a pausa"
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Break must end within this day's working hours"
-msgstr "A pausa deve terminar dentro do horário de trabalho deste dia"
+msgstr "A pausa tem de terminar dentro das horas de trabalho deste dia"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Break must start within this day's working hours"
-msgstr "A pausa deve começar dentro do horário de trabalho deste dia"
+msgstr "A pausa tem de começar dentro das horas de trabalho deste dia"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex
 #, elixir-autogen, elixir-format
@@ -404,27 +404,27 @@ msgstr "Esta pausa sobrepõe-se a outra já existente"
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "You have reached the limit of %{count} schedules. Delete one to add another."
-msgstr "Atingiu o limite de %{count} agendas. Elimine uma para adicionar outra."
+msgstr "Atingiu o limite de %{count} horários. Elimine um para adicionar outro."
 
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
 msgid "Manage this schedule"
-msgstr "Gerir esta agenda"
+msgstr "Gerir este horário"
 
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
 msgid "No meeting type uses these hours yet. Pick this schedule under a meeting type's booking rules."
-msgstr "Ainda nenhum tipo de reunião utiliza estes horários. Escolha esta agenda nas regras de marcação de um tipo de reunião."
+msgstr "Ainda nenhum tipo de reunião utiliza este horário. Escolha-o nas regras de marcação de um tipo de reunião."
 
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
 msgid "Used by %{meeting_types}."
-msgstr "Utilizada por %{meeting_types}."
+msgstr "Utilizado por %{meeting_types}."
 
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
 msgid "Used by every meeting type that has no schedule of its own."
-msgstr "Utilizada por todos os tipos de reunião que não têm agenda própria."
+msgstr "Utilizado por todos os tipos de reunião que não têm horário próprio."
 
 #: lib/tymeslot_web/live/dashboard/availability/day_card_component.ex
 #, elixir-autogen, elixir-format
@@ -444,7 +444,7 @@ msgstr "Aceitar marcações em %{day}"
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
 msgid "Used by %{meeting_types}, and by every meeting type that has no schedule of its own."
-msgstr "Utilizada por %{meeting_types} e por todos os tipos de reunião que não têm agenda própria."
+msgstr "Utilizado por %{meeting_types} e por todos os tipos de reunião que não têm horário próprio."
 
 #: lib/tymeslot/availability/schedules.ex
 #, elixir-autogen, elixir-format
@@ -459,32 +459,32 @@ msgstr "(cópia) %{number}"
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
 msgid "Schedules"
-msgstr "Agendas"
+msgstr "Horários"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Buffer after meetings set to custom value"
-msgstr "Intervalo depois das reuniões definido com um valor personalizado"
+msgstr "Margem depois das reuniões definida com um valor personalizado"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Buffer after meetings updated to %{minutes} minutes"
-msgstr "Intervalo depois das reuniões atualizado para %{minutes} minutos"
+msgstr "Margem depois das reuniões atualizada para %{minutes} minutos"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Buffer before meetings set to custom value"
-msgstr "Intervalo antes das reuniões definido com um valor personalizado"
+msgstr "Margem antes das reuniões definida com um valor personalizado"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Buffer before meetings updated to %{minutes} minutes"
-msgstr "Intervalo antes das reuniões atualizado para %{minutes} minutos"
+msgstr "Margem antes das reuniões atualizada para %{minutes} minutos"
 
 #: lib/tymeslot/availability/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "End time must be after start time. To run past midnight, pick an end time marked (+1)."
-msgstr "A hora de fim deve ser posterior à hora de início. Para passar da meia-noite, escolha uma hora de fim marcada com (+1)."
+msgstr "A hora de fim tem de ser posterior à hora de início. Para passar da meia-noite, escolha uma hora de fim marcada com (+1)."
 
 #: lib/tymeslot_web/live/dashboard/availability/day_card_component.ex
 #, elixir-autogen, elixir-format
@@ -494,7 +494,7 @@ msgstr "Termina no dia seguinte"
 #: lib/tymeslot/availability/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Hours that end the next day can last at most 24 hours"
-msgstr "Os horários que terminam no dia seguinte podem durar no máximo 24 horas"
+msgstr "Um período que termine no dia seguinte pode durar, no máximo, 24 horas"
 
 #: lib/tymeslot_web/components/dashboard/availability/clear_day_modal.ex
 #, elixir-autogen, elixir-format
@@ -509,7 +509,7 @@ msgstr "Eliminar pausa"
 #: lib/tymeslot_web/components/dashboard/availability/delete_schedule_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delete schedule"
-msgstr "Eliminar agenda"
+msgstr "Eliminar horário"
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
@@ -519,7 +519,7 @@ msgstr "%{from}–%{to}"
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "A schedule can hold up to %{count} extra times."
-msgstr "Uma agenda pode ter até %{count} horários extra."
+msgstr "Um horário pode ter até %{count} períodos extra."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
@@ -529,7 +529,7 @@ msgstr "Data"
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "Dates you can be booked besides your weekly hours, such as office hours once a month. With every weekday switched off, only these are offered. They apply to the meeting types using this schedule; past dates are removed automatically."
-msgstr "Datas em que pode receber marcações além dos seus horários semanais, como um horário de atendimento uma vez por mês. Com todos os dias da semana desativados, só estas são oferecidas. Aplicam-se aos tipos de reunião que utilizam esta agenda; as datas passadas são removidas automaticamente."
+msgstr "Datas em que pode receber marcações além do seu horário semanal, por exemplo, um período de atendimento uma vez por mês. Com todos os dias da semana desativados, só estas são oferecidas. Aplicam-se aos tipos de reunião que utilizam este horário; as datas passadas são removidas automaticamente."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
@@ -539,47 +539,47 @@ msgstr "Indique uma data, uma hora de início e uma hora de fim."
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "Enter a from time before the to time."
-msgstr "A hora de início deve ser anterior à hora de fim."
+msgstr "A hora de início tem de ser anterior à hora de fim."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "Extra available times"
-msgstr "Horários extras"
+msgstr "Períodos extra disponíveis"
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "Extra time added"
-msgstr "Horário extra adicionado"
+msgstr "Período extra adicionado"
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "Extra time removed"
-msgstr "Horário extra removido"
+msgstr "Período extra removido"
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "No extra times added."
-msgstr "Nenhum horário extra adicionado."
+msgstr "Nenhum período extra adicionado."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "Remove this time"
-msgstr "Remover este horário"
+msgstr "Remover este período"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Schedule duplicated. Its extra available times for specific dates were not copied."
-msgstr "Agenda duplicada. Os horários extra em datas específicas não foram copiados."
+msgstr "Horário duplicado. Os períodos extra disponíveis em datas específicas não foram copiados."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "The date must be today or later."
-msgstr "A data deve ser hoje ou posterior."
+msgstr "A data tem de ser hoje ou posterior."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "This time overlaps another extra time on that date."
-msgstr "Este horário sobrepõe-se a outro horário extra nessa data."
+msgstr "Este período sobrepõe-se a outro período extra nessa data."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
@@ -589,9 +589,9 @@ msgstr "Até"
 #: lib/tymeslot_web/live/dashboard/availability/list_component.ex
 #, elixir-autogen, elixir-format
 msgid "The %{break} break no longer fits these hours. Move or delete it first."
-msgstr "A pausa %{break} já não cabe nestes horários. Mova-a ou elimine-a primeiro."
+msgstr "A pausa %{break} já não cabe nestas horas. Mova-a ou elimine-a primeiro."
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex
 #, elixir-autogen, elixir-format
 msgid "The %{break} break on %{day} falls outside that day's hours. Move or delete it, then try again."
-msgstr "A pausa %{break} de %{day} fica fora do horário desse dia. Mova-a ou elimine-a e tente novamente."
+msgstr "A pausa %{break} de %{day} fica fora das horas desse dia. Mova-a ou elimine-a e tente novamente."

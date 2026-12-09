@@ -24,7 +24,7 @@ msgstr "Reunião criada e convite enviado"
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The recurrence end date must be on or after the event start."
-msgstr "A data de fim da recorrência deve ser igual ou posterior à data de início do evento."
+msgstr "A data de fim da recorrência tem de ser igual ou posterior à data de início do evento."
 
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
@@ -177,7 +177,7 @@ msgstr "Aqui não é possível dividir a regra de repetição desta série. Faç
 #: lib/tymeslot_web/components/calendar/series_notes.ex
 #, elixir-autogen, elixir-format
 msgid "A Teams meeting on the series is not carried over."
-msgstr "Uma reunião do Teams na série não é transferida."
+msgstr "Uma reunião do Teams associada à série não é transferida."
 
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
@@ -255,7 +255,7 @@ msgstr "Demasiadas reuniões novas. Aguarde um momento."
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Someone else organises this meeting, so Tymeslot can't move or split a series you were only invited to."
-msgstr "Outra pessoa organiza esta reunião, por isso o Tymeslot não pode mover nem dividir uma série para a qual apenas foi convidado."
+msgstr "Outra pessoa organiza esta reunião, por isso o Tymeslot não pode mover nem dividir uma série para a qual apenas recebeu um convite."
 
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
@@ -290,7 +290,7 @@ msgstr "Participante adicionado, mas não foi possível enviar o convite."
 #: lib/tymeslot_web/live/dashboard/calendar/panel_guests.ex
 #, elixir-autogen, elixir-format
 msgid "Attendee removed, but they could not be notified."
-msgstr "Participante removido, mas não foi possível notificá-lo."
+msgstr "Participante removido, mas não foi possível avisar essa pessoa."
 
 #: lib/tymeslot_web/components/calendar/reminders_editor.ex
 #, elixir-autogen, elixir-format
@@ -341,7 +341,7 @@ msgstr "Ada Lovelace"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Books the slot, emails the guest an invitation, and adds it to your calendar."
-msgstr "Reserva o horário, envia um convite por e-mail ao convidado e adiciona a reunião ao seu calendário."
+msgstr "Reserva a hora, envia um convite por e-mail ao convidado e adiciona a reunião ao seu calendário."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting_fields.ex
 #, elixir-autogen, elixir-format
@@ -394,8 +394,8 @@ msgstr "Dispensar"
 #, elixir-autogen, elixir-format
 msgid "The latest update could not be emailed to this guest. Let them know another way."
 msgid_plural "The latest update could not be emailed to these guests. Let them know another way."
-msgstr[0] "Não foi possível enviar por e-mail a última alteração a este convidado. Avise-o de outra forma."
-msgstr[1] "Não foi possível enviar por e-mail a última alteração a estes convidados. Avise-os de outra forma."
+msgstr[0] "Não foi possível enviar por e-mail a última alteração a esta pessoa convidada. Avise-a por outro meio."
+msgstr[1] "Não foi possível enviar por e-mail a última alteração a estas pessoas convidadas. Avise-as por outro meio."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
 #, elixir-autogen, elixir-format
@@ -405,7 +405,7 @@ msgstr "Adicione um título. Uma reunião sem participante principal é identifi
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting_fields.ex
 #, elixir-autogen, elixir-format
 msgid "An address, a room or a meeting point"
-msgstr "Um endereço, uma sala ou um ponto de encontro"
+msgstr "Uma morada, uma sala ou um ponto de encontro"
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting_fields.ex
 #, elixir-autogen, elixir-format
@@ -420,7 +420,7 @@ msgstr "Local personalizado…"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Everyone is an equal guest who can accept or decline. Only you can move or cancel the meeting."
-msgstr "Todos são convidados em pé de igualdade e podem aceitar ou recusar. Só quem organiza pode remarcar ou cancelar a reunião."
+msgstr "Todos participam como convidados em pé de igualdade e podem aceitar ou recusar. A reunião só pode ser remarcada ou cancelada por si."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting_fields.ex
 #, elixir-autogen, elixir-format
@@ -457,12 +457,12 @@ msgstr "Esse local já não pode ser utilizado. Escolha outro."
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting_fields.ex
 #, elixir-autogen, elixir-format
 msgid "The main participant can move or cancel the meeting. Turn this off to invite everyone as an equal guest."
-msgstr "O participante principal pode remarcar ou cancelar a reunião. Desative para convidar todos como convidados em pé de igualdade."
+msgstr "O participante principal pode remarcar ou cancelar a reunião. Desative esta opção para convidar todos em pé de igualdade."
 
 #: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "This time is no longer available. Please choose another time."
-msgstr "Este horário já não está disponível. Escolha outro."
+msgstr "Esta hora já não está disponível. Escolha outra."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
 #, elixir-autogen, elixir-format
@@ -488,3 +488,18 @@ msgstr "A sincronizar com o seu calendário. Abra o evento para alterar a série
 #, elixir-autogen, elixir-format
 msgid "Your booking page is no longer offered in that language. Please choose another one."
 msgstr "A sua página de marcação já não está disponível nesse idioma. Escolha outro."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This event already has notes in Exchange that Tymeslot doesn't show, so they were not replaced. Please change them in Outlook."
+msgstr "Este evento já tem notas no Exchange que o Tymeslot não apresenta, por isso não foram substituídas. Altere-as no Outlook."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This event has moved to another calendar in your account. Please delete it there, in your calendar app."
+msgstr "Este evento foi movido para outro calendário da sua conta. Elimine-o lá, na sua aplicação de calendário."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar couldn't confirm whether this event still exists, so it wasn't deleted. It is refreshing now; if the event is still there afterwards, try again."
+msgstr "O seu calendário não conseguiu confirmar se este evento ainda existe, por isso não foi eliminado. O calendário está a ser atualizado; se o evento continuar lá depois disso, tente novamente."

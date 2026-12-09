@@ -94,17 +94,17 @@ msgstr "Obrigado, o seu pagamento foi aprovado. No entanto, a sua marcação ain
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "This booking has been cancelled, so it won't be going ahead."
-msgstr "Esta marcação foi cancelada, pelo que não vai realizar-se."
+msgstr "Esta marcação foi cancelada, pelo que não se vai realizar."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "This booking wasn't accepted, so it won't be going ahead."
-msgstr "Esta marcação não foi aceite, pelo que não vai realizar-se."
+msgstr "Esta marcação não foi aceite, pelo que não se vai realizar."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "This booking wasn't accepted, so it won't be going ahead. Your payment is being refunded."
-msgstr "Esta marcação não foi aceite, pelo que não vai realizar-se. O seu pagamento está a ser reembolsado."
+msgstr "Esta marcação não foi aceite, pelo que não se vai realizar. O seu pagamento está a ser reembolsado."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
@@ -119,7 +119,7 @@ msgstr "Pago: %{amount}"
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed. Your invitation stays reserved for it until the unfinished checkout expires, and a link to book again will appear here as soon as it does."
-msgstr "A sua marcação não está confirmada. O seu convite fica reservado para ela até o pagamento por concluir expirar; assim que isso acontecer, aparecerá aqui uma ligação para marcar de novo."
+msgstr "A sua marcação não está confirmada. O seu convite fica reservado para ela até a sessão de pagamento por concluir expirar; assim que isso acontecer, aparecerá aqui uma ligação para marcar de novo."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
@@ -137,40 +137,40 @@ msgstr[1] "%{name}, %{count} sessões"
 #, elixir-autogen, elixir-format
 msgid "Thank you, your %{count} session is confirmed, the first on %{on_date}."
 msgid_plural "Thank you, your %{count} sessions are confirmed, the first on %{on_date}."
-msgstr[0] "Obrigado, a sua %{count} sessão está confirmada, a primeira em %{on_date}."
+msgstr[0] "Obrigado, a sua sessão está confirmada para %{on_date}."
 msgstr[1] "Obrigado, as suas %{count} sessões estão confirmadas, a primeira em %{on_date}."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "The payment wasn't completed in time, so the seat held for you was released. You can return and book again."
 msgid_plural "The payment wasn't completed in time, so the seats held for you were released. You can return and book again."
-msgstr[0] "O pagamento não foi concluído a tempo, pelo que a vaga reservada para si foi libertada. Pode voltar e marcar de novo."
-msgstr[1] "O pagamento não foi concluído a tempo, pelo que as vagas reservadas para si foram libertadas. Pode voltar e marcar de novo."
+msgstr[0] "O pagamento não foi concluído a tempo, pelo que o lugar reservado para si foi libertado. Pode voltar e marcar de novo."
+msgstr[1] "O pagamento não foi concluído a tempo, pelo que os lugares reservados para si foram libertados. Pode voltar e marcar de novo."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your payment arrived after the seat held for you was released, and the session had no room left. Your payment is being refunded."
 msgid_plural "Your payment arrived after the seats held for you were released, and the session had no room left. Your payment is being refunded."
-msgstr[0] "O seu pagamento chegou depois de a vaga reservada para si ter sido libertada, e a sessão já não tinha vagas. O seu pagamento está a ser reembolsado."
-msgstr[1] "O seu pagamento chegou depois de as vagas reservadas para si terem sido libertadas, e a sessão já não tinha vagas. O seu pagamento está a ser reembolsado."
+msgstr[0] "O seu pagamento chegou depois de o lugar reservado para si ter sido libertado, e a sessão já não tinha lugares. O seu pagamento está a ser reembolsado."
+msgstr[1] "O seu pagamento chegou depois de os lugares reservados para si terem sido libertados, e a sessão já não tinha lugares. O seu pagamento está a ser reembolsado."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your seat was released"
 msgid_plural "Your seats were released"
-msgstr[0] "A sua vaga foi libertada"
-msgstr[1] "As suas vagas foram libertadas"
+msgstr[0] "O seu lugar foi libertado"
+msgstr[1] "Os seus lugares foram libertados"
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "This session was moved to another time before your payment arrived, so the seat held for you was released. Your payment is being refunded."
 msgid_plural "This session was moved to another time before your payment arrived, so the seats held for you were released. Your payment is being refunded."
-msgstr[0] "Esta sessão foi remarcada para outra hora antes de o seu pagamento chegar, pelo que a vaga reservada para si foi libertada. O seu pagamento está a ser reembolsado."
-msgstr[1] "Esta sessão foi remarcada para outra hora antes de o seu pagamento chegar, pelo que as vagas reservadas para si foram libertadas. O seu pagamento está a ser reembolsado."
+msgstr[0] "Esta sessão foi remarcada para outra hora antes de o seu pagamento chegar, pelo que o lugar reservado para si foi libertado. O seu pagamento está a ser reembolsado."
+msgstr[1] "Esta sessão foi remarcada para outra hora antes de o seu pagamento chegar, pelo que os lugares reservados para si foram libertados. O seu pagamento está a ser reembolsado."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "This session was moved to another time, so the seat held for you was released. You can return and book again."
 msgid_plural "This session was moved to another time, so the seats held for you were released. You can return and book again."
-msgstr[0] "Esta sessão foi remarcada para outra hora, pelo que a vaga reservada para si foi libertada. Pode voltar e marcar de novo."
-msgstr[1] "Esta sessão foi remarcada para outra hora, pelo que as vagas reservadas para si foram libertadas. Pode voltar e marcar de novo."
+msgstr[0] "Esta sessão foi remarcada para outra hora, pelo que o lugar reservado para si foi libertado. Pode voltar e marcar de novo."
+msgstr[1] "Esta sessão foi remarcada para outra hora, pelo que os lugares reservados para si foram libertados. Pode voltar e marcar de novo."

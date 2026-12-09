@@ -106,7 +106,7 @@ msgstr "A sua lista de primeiros passos"
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
 msgid "Add a holiday on the availability page and those days stop being offered, across every schedule and every meeting type, without a blocking event in any calendar you have connected. Give the first and last day a time when you leave mid-afternoon or come back mid-morning. Bookings already in your diary keep their times, and you are shown which ones before you save. Nobody booking you sees why the days are closed."
-msgstr "Adicione uma ausência na página de disponibilidade e esses dias deixam de ser oferecidos, em todos os horários e em todos os tipos de reunião, sem necessidade de um evento de bloqueio em nenhum calendário ligado. Indique uma hora para o primeiro e o último dia se sair a meio da tarde ou regressar a meio da manhã. As marcações que já estão na sua agenda mantêm os respetivos horários e são-lhe mostradas quais são antes de guardar. Quem marca consigo não vê o motivo pelo qual os dias estão fechados."
+msgstr "Adicione uma ausência na página de disponibilidade e esses dias deixam de ser oferecidos, em todos os horários e em todos os tipos de reunião, sem necessidade de um evento de bloqueio em nenhum calendário ligado. Indique uma hora para o primeiro e o último dia se sair a meio da tarde ou regressar a meio da manhã. As marcações que já estão na sua agenda mantêm as respetivas horas e, antes de guardar, vê quais são. Quem marca consigo não vê o motivo pelo qual os dias estão fechados."
 
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
@@ -141,7 +141,7 @@ msgstr "Organize webinars, workshops e aulas"
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
 msgid "Turn any meeting type into a group session. Set how many people can join and each slot stays open until it's full, so one booking page can run your webinar, workshop, class or office hours. Everyone books themselves in, gets their own confirmation and calendar invite, and can cancel or reschedule without asking you."
-msgstr "Transforme qualquer tipo de reunião numa sessão de grupo. Defina quantas pessoas podem participar e cada horário continua aberto até ficar cheio, pelo que uma única página de marcação pode servir o seu webinar, workshop, aula ou horário de atendimento. Cada pessoa faz a sua própria marcação, recebe a sua confirmação e o convite no calendário e pode cancelar ou remarcar sem precisar de falar consigo."
+msgstr "Transforme qualquer tipo de reunião numa sessão de grupo. Defina quantas pessoas podem participar e cada hora continua disponível até ficar cheia, pelo que uma única página de marcação pode servir o seu webinar, workshop, aula ou horário de atendimento. Cada pessoa faz a sua própria marcação, recebe a sua confirmação e o convite no calendário e pode cancelar ou remarcar sem precisar de falar consigo."
 
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
@@ -151,17 +151,17 @@ msgstr "Dois novos temas para a página de marcação: Folio e Paper"
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
 msgid "Folio introduces you before anyone picks a time: a cover image, your portrait, headline and bio, in serif type on one continuous page. Paper does the opposite: one calm card in the colour palette you choose, light or dark, and the time and details on a single screen. Open the Theme page to preview either on your own booking page before you switch."
-msgstr "O Folio apresenta-o antes de alguém escolher um horário: imagem de capa, o seu retrato, título e biografia, em letra com serifa numa única página contínua. O Paper faz o contrário: um cartão sereno na paleta de cores que escolher, clara ou escura, com o horário e os detalhes reunidos num só ecrã. Abra a página Tema para pré-visualizar qualquer um dos dois na sua própria página de marcação antes de mudar."
+msgstr "O Folio faz a sua apresentação antes de alguém escolher uma hora: imagem de capa, o seu retrato, título e biografia, em letra com serifa numa única página contínua. O Paper faz o contrário: um cartão sereno na paleta de cores que escolher, clara ou escura, com a hora e os detalhes reunidos num só ecrã. Abra a página Tema para pré-visualizar qualquer um dos dois na sua própria página de marcação antes de mudar."
 
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
 msgid "Polls that invite, confirm and keep you posted"
-msgstr "Sondagens que convidam, confirmam e o mantêm informado"
+msgstr "Sondagens que convidam, confirmam e vão dando notícias"
 
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
 msgid "A poll can be open, so anyone with the link asks for a voting link by email, or invite-only. You can be emailed as votes arrive. After sending you can change the deadline, add times, resend an invitation and remove people; reminders go to invited people who haven't voted. The meeting a poll confirms is yours: everyone on it is a guest, and only you can move or cancel it."
-msgstr "Uma sondagem pode ser aberta, caso em que qualquer pessoa com a ligação pede por e-mail uma ligação de votação, ou apenas por convite. Pode receber um e-mail a cada voto. Depois do envio, é possível alterar o prazo, adicionar horários, reenviar um convite e remover pessoas; os lembretes seguem para as pessoas convidadas que ainda não votaram. A reunião que uma sondagem confirma é sua: todos os participantes são convidados e só o utilizador a pode remarcar ou cancelar."
+msgstr "Uma sondagem pode ser aberta, caso em que qualquer pessoa com a ligação pede por e-mail uma ligação de votação, ou apenas por convite. Pode receber um e-mail a cada voto. Depois do envio, é possível alterar o prazo, adicionar horas, reenviar um convite e remover pessoas; os lembretes seguem para as pessoas convidadas que ainda não votaram. A reunião que uma sondagem confirma é sua: todos os participantes são convidados e só pode ser remarcada ou cancelada por si."
 
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
@@ -181,7 +181,7 @@ msgstr "Marque um ciclo inteiro de sessões de uma só vez"
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
 msgid "Clients can now book a series in one go: the same time every week or month, or a set of sessions at times they choose. Each session is a normal booking with its own reminders and links, and a series can be paid upfront. Turn it on for each meeting type, under Series."
-msgstr "Os clientes podem agora marcar uma série de uma só vez: no mesmo horário todas as semanas ou todos os meses, ou um conjunto de sessões nos horários que escolherem. Cada sessão é uma marcação normal, com lembretes e ligações próprios, e a série pode ser paga antecipadamente. Ative-a em cada tipo de reunião, em Série."
+msgstr "Os clientes podem agora marcar uma série de uma só vez: à mesma hora todas as semanas ou todos os meses, ou um conjunto de sessões às horas que escolherem. Cada sessão é uma marcação normal, com lembretes e ligações próprios, e a série pode ser paga antecipadamente. Ative-a em cada tipo de reunião, em Série."
 
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
@@ -196,7 +196,7 @@ msgstr "Redesenhámos o calendário de raiz: um novo aspeto, uma disposição ma
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
 msgid "A group meeting type can now take payment. Set a price and each person pays for their own spot when they book, including any guests they bring. Their spot is held while they pay, and if you cancel the session, everyone still booked can be refunded in full."
-msgstr "Agora um tipo de reunião de grupo pode receber pagamento. Defina um preço e cada pessoa paga o seu próprio lugar ao marcar, incluindo os lugares dos convidados que levar. O lugar fica reservado enquanto o pagamento é feito e, se cancelar a sessão, todos os que ainda tiverem marcação podem ser reembolsados na totalidade."
+msgstr "Agora um tipo de reunião de grupo pode receber pagamento. Defina um preço e cada pessoa paga o seu próprio lugar ao marcar, incluindo os lugares dos convidados que levar. O lugar fica reservado enquanto o pagamento é feito e, se cancelar a sessão, todas as pessoas que ainda tiverem marcação podem ser reembolsadas na totalidade."
 
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format

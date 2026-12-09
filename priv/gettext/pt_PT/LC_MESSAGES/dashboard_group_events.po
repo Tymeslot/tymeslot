@@ -39,7 +39,7 @@ msgstr "Escolha onde o evento se realiza."
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Creates a one-off event with its own booking link. People sign up until registration closes, and it is on your calendar at once."
-msgstr "Cria um evento único com a sua própria ligação de marcação. As pessoas inscrevem-se até ao fim das inscrições, e o evento entra de imediato no seu calendário."
+msgstr "Cria um evento único com uma ligação de marcação própria. As pessoas inscrevem-se até ao fim das inscrições, e o evento entra de imediato no seu calendário."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_new_form.ex
 #, elixir-autogen, elixir-format
@@ -49,7 +49,7 @@ msgstr "Descrição (opcional)"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event.ex
 #, elixir-autogen, elixir-format
 msgid "Event created. Its booking link: %{link}"
-msgstr "Evento criado. A sua ligação de marcação: %{link}"
+msgstr "Evento criado. Ligação de marcação do evento: %{link}"
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event.ex
 #, elixir-autogen, elixir-format
@@ -119,4 +119,4 @@ msgstr "Ligue primeiro um calendário: as pessoas marcam o evento na sua página
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event.ex
 #, elixir-autogen, elixir-format
 msgid "This time is no longer available. Please choose another time."
-msgstr "Este horário já não está disponível. Escolha outro."
+msgstr "Esta hora já não está disponível. Escolha outra."

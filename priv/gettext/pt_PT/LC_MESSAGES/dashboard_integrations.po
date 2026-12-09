@@ -260,7 +260,7 @@ msgstr "A sua organização na Microsoft exige a aprovação de um administrador
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
 msgid "Your Stripe account is restricted."
-msgstr "A sua conta do Stripe está restringida."
+msgstr "A sua conta Stripe está restrita."
 
 #: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
 #, elixir-autogen, elixir-format
@@ -307,12 +307,12 @@ msgstr[1] "%{count} ligações precisam de atenção - %{message}"
 #: lib/tymeslot_web/controllers/integrations/oauth_callback_handler.ex
 #, elixir-autogen, elixir-format
 msgid "%{service} wasn't connected because Calendar permission was not granted. Please try again and tick the box for \"See, edit, share, and permanently delete all the calendars you can access using Google Calendar\" - Tymeslot needs this to create meetings and Google Meet links."
-msgstr "%{service} não foi ligado porque a permissão de acesso ao calendário não foi concedida. Tente novamente e, no ecrã de consentimento do Google, selecione a opção que permite ver, editar, partilhar e eliminar permanentemente todos os calendários a que tem acesso através do Google Agenda. O Tymeslot precisa desta permissão para criar reuniões e ligações do Google Meet."
+msgstr "%{service} não foi ligado porque a permissão de acesso ao calendário não foi concedida. Tente novamente e, no ecrã de consentimento do Google, selecione a opção que permite ver, editar, partilhar e eliminar permanentemente todos os calendários a que tem acesso através do Google Calendar. O Tymeslot precisa desta permissão para criar reuniões e ligações do Google Meet."
 
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{status} - needs attention"
-msgstr "%{status}: precisa de atenção"
+msgstr "%{status} - precisa de atenção"
 
 #: lib/tymeslot/integrations/shared/reauth_handling.ex
 #, elixir-autogen, elixir-format
@@ -396,22 +396,10 @@ msgstr "Eliminar também as respetivas salas de reunião. Quem já tem a ligaç�
 msgid "Enter a full address starting with https://, for example https://cloud.example.com"
 msgstr "Introduza um endereço completo que comece por https://, por exemplo https://cloud.example.com"
 
-#: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
-#, elixir-autogen, elixir-format
-msgid "%{count} conversation from this integration is still on your Nextcloud server, even if its meeting is over. It stays there unless you delete it here."
-msgid_plural "%{count} conversations from this integration are still on your Nextcloud server, including those of past meetings. They stay there unless you delete them here."
-msgstr[0] "%{count} conversa desta integração ainda se encontra no seu servidor Nextcloud, mesmo que a reunião já tenha terminado. Fica lá, a menos que a elimine aqui."
-msgstr[1] "%{count} conversas desta integração ainda se encontram no seu servidor Nextcloud, incluindo as de reuniões passadas. Ficam lá, a menos que as elimine aqui."
-
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}: new bookings get no video link."
 msgstr "%{name}: as novas marcações ficam sem ligação de vídeo."
-
-#: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
-#, elixir-autogen, elixir-format
-msgid "Also delete these conversations from your Nextcloud server. Attendees of upcoming meetings will find their join link no longer works."
-msgstr "Eliminar também estas conversas do seu servidor Nextcloud. Os participantes das próximas reuniões verão que a ligação de acesso deixou de funcionar."
 
 #: lib/tymeslot/integrations/shared/input_validators.ex
 #, elixir-autogen, elixir-format
@@ -436,7 +424,7 @@ msgstr "Eliminar integração de %{type}"
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
 msgid "Your Stripe account's currency is not supported. Choose another to take payments."
-msgstr "A moeda da conta do Stripe não é suportada. Escolha outra para receber pagamentos."
+msgstr "A moeda da sua conta Stripe não é suportada. Escolha outra para receber pagamentos."
 
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
@@ -455,12 +443,12 @@ msgstr[1] "%{name}: %{count} calendários já não existem no seu servidor de ca
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}: “%{calendar}” is no longer on your calendar server, so Tymeslot has stopped using it."
-msgstr "%{name}: o calendário “%{calendar}” já não existe no seu servidor de calendário, por isso o Tymeslot deixou de o utilizar."
+msgstr "%{name}: o calendário «%{calendar}» já não existe no seu servidor de calendário, por isso o Tymeslot deixou de o utilizar."
 
 #: lib/tymeslot_web/controllers/integrations/oauth_callback_handler.ex
 #, elixir-autogen, elixir-format
 msgid "%{service} is busy right now. Please try again in a minute."
-msgstr "%{service} está ocupado neste momento. Tente novamente dentro de um minuto."
+msgstr "O serviço %{service} está ocupado neste momento. Tente novamente dentro de um minuto."
 
 #: lib/tymeslot_web/controllers/integrations/oauth_callback_handler.ex
 #, elixir-autogen, elixir-format
@@ -491,3 +479,20 @@ msgstr "Este tipo de reunião utiliza uma funcionalidade que o seu plano atual n
 #, elixir-autogen, elixir-format
 msgid "Google Meet wasn't connected because permission to create Google Meet meetings was not granted. Please try again and leave the Google Meet box ticked on Google's permission screen."
 msgstr "O Google Meet não foi ligado porque a permissão para criar reuniões no Google Meet não foi concedida. Tente novamente e deixe a opção do Google Meet selecionada no ecrã de permissões do Google."
+
+#: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} meeting room from this integration still exists, even if its meeting is over. It stays there unless you delete it here."
+msgid_plural "%{count} meeting rooms from this integration still exist, including those of past meetings. They stay there unless you delete them here."
+msgstr[0] "%{count} sala de reunião desta integração ainda existe, mesmo que a reunião já tenha terminado. Mantém-se, a menos que a elimine aqui."
+msgstr[1] "%{count} salas de reunião desta integração ainda existem, incluindo as de reuniões passadas. Mantêm-se, a menos que as elimine aqui."
+
+#: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Also delete these meeting rooms. Attendees of upcoming meetings will find their join link no longer works."
+msgstr "Eliminar também estas salas de reunião. Quem vai participar em reuniões futuras verá que a ligação de acesso deixou de funcionar."
+
+#: lib/tymeslot/integrations/shared/reauth_handling.ex
+#, elixir-autogen, elixir-format
+msgid "The server refused the API key. Edit this integration and enter a new API key."
+msgstr "O servidor recusou a chave de API. Edite esta integração e introduza uma nova chave de API."

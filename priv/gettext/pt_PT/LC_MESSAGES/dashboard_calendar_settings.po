@@ -31,7 +31,7 @@ msgstr "Já existe uma integração de calendário com esta configuração"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
 #, elixir-autogen, elixir-format
 msgid "Active for Conflict Checking"
-msgstr "Calendários ativos na verificação de conflitos"
+msgstr "Ativos na verificação de conflitos"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
@@ -71,7 +71,7 @@ msgstr "Ligar um calendário"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/component_view.ex
 #, elixir-autogen, elixir-format
 msgid "Connect a calendar so Tymeslot can read your availability and stop meetings being booked when you're already busy."
-msgstr "Ligue um calendário para que o Tymeslot possa ler a sua disponibilidade e evitar que sejam marcadas reuniões quando já está ocupado."
+msgstr "Ligue um calendário para que o Tymeslot possa ler a sua disponibilidade e evitar que sejam marcadas reuniões quando já tem compromissos."
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
@@ -156,12 +156,12 @@ msgstr "Calendários em pausa"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Reconnect"
-msgstr "Ligar novamente"
+msgstr "Voltar a ligar"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Reconnect integration"
-msgstr "Ligar novamente a integração"
+msgstr "Voltar a ligar a integração"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
 #, elixir-autogen, elixir-format
@@ -186,7 +186,7 @@ msgstr "Gerar nova ligação"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
 #, elixir-autogen, elixir-format
 msgid "Share a read-only link that publishes when you're busy (not the event details) as a standard iCalendar feed, so other calendar systems can overlay your availability."
-msgstr "Partilhe uma ligação só de leitura que publica os seus horários ocupados (sem os detalhes dos eventos) como um feed iCalendar padrão, para que outros sistemas de calendário possam sobrepor a sua disponibilidade."
+msgstr "Partilhe uma ligação só de leitura que publica os períodos em que tem compromissos (sem os detalhes dos eventos) num feed iCalendar normalizado, para que outros sistemas de calendário possam sobrepor a sua disponibilidade."
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/component_view.ex
 #, elixir-autogen, elixir-format
@@ -212,7 +212,7 @@ msgstr "Fornecedor não suportado"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Upgrade"
-msgstr "Fazer upgrade"
+msgstr "Ampliar"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
@@ -222,7 +222,7 @@ msgstr "Ampliar as permissões do Google Calendar"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
 #, elixir-autogen, elixir-format
 msgid "We'll check these calendars to prevent double bookings automatically."
-msgstr "Vamos verificar estes calendários para evitar marcações duplicadas automaticamente."
+msgstr "Vamos verificar automaticamente estes calendários para evitar marcações duplicadas."
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
@@ -288,7 +288,7 @@ msgstr "Servidores Exchange"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "read-only, blocks time but takes no bookings"
-msgstr "só de leitura; bloqueia horários, mas não aceita marcações"
+msgstr "só de leitura; bloqueia a agenda, mas não aceita marcações"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
@@ -365,7 +365,7 @@ msgstr[1] "Última sincronização há %{count} minutos"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Last synced just now"
-msgstr "Última sincronização agora mesmo"
+msgstr "Última sincronização há instantes"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
 #, elixir-autogen, elixir-format
@@ -387,7 +387,7 @@ msgstr "Dispensar o aviso sobre calendários que já não existem no servidor"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
 #, elixir-autogen, elixir-format
 msgid "“%{calendar}” is no longer on your calendar server, so Tymeslot has stopped using it."
-msgstr "O calendário “%{calendar}” já não existe no seu servidor de calendário, por isso o Tymeslot deixou de o utilizar."
+msgstr "O calendário «%{calendar}» já não existe no seu servidor de calendário, por isso o Tymeslot deixou de o utilizar."
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/feed_controls.ex
 #, elixir-autogen, elixir-format
@@ -407,34 +407,34 @@ msgstr "O seu calendário de marcações bloqueia sempre a sua disponibilidade."
 #: lib/tymeslot_web/live/dashboard/calendar_settings/feed_controls.ex
 #, elixir-autogen, elixir-format
 msgid "Busy times of %{calendar}"
-msgstr "Horários ocupados de %{calendar}"
+msgstr "Períodos ocupados de %{calendar}"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/feed_controls.ex
 #, elixir-autogen, elixir-format
 msgid "Block the time of every event in this feed, also those it marks as free"
-msgstr "Bloquear o horário de todos os eventos deste feed, incluindo os marcados como livres"
+msgstr "Bloquear a agenda em todos os eventos deste feed, incluindo os assinalados como livres"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Events this calendar marks as free no longer block time"
-msgstr "Os eventos que este calendário marca como livres já não bloqueiam horário"
+msgstr "Os eventos que este calendário assinala como livres deixaram de bloquear a agenda"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/feed_controls.ex
 #, elixir-autogen, elixir-format
 msgid "Every event busy"
-msgstr "Todos os eventos ocupados"
+msgstr "Todos os eventos como ocupados"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Every event in this calendar now blocks time"
-msgstr "Todos os eventos deste calendário bloqueiam agora o horário"
+msgstr "Todos os eventos deste calendário passam a bloquear a agenda"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "read-only, every event blocks time, also those marked free"
-msgstr "só de leitura; todos os eventos bloqueiam o horário, incluindo os marcados como livres"
+msgstr "só de leitura; todos os eventos bloqueiam a agenda, incluindo os assinalados como livres"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/feed_controls.ex
 #, elixir-autogen, elixir-format
 msgid "Turn on Block to use this: a calendar that doesn't block busy times has nothing for it to change"
-msgstr "Escolha “Bloquear” para utilizar esta opção: num calendário que não bloqueia horários ocupados, ela não altera nada"
+msgstr "Escolha «Bloquear» para usar esta opção: num calendário que não bloqueia os períodos ocupados, não há nada para alterar"

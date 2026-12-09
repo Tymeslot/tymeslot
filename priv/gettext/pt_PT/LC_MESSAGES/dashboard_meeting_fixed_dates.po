@@ -14,14 +14,14 @@ msgstr ""
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
 msgid "%{taken} of %{capacity} seats taken"
-msgstr "%{taken} de %{capacity} vagas ocupadas"
+msgstr "%{taken} de %{capacity} lugares ocupados"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/offered_time_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "A meeting type can offer at most %{count} time."
 msgid_plural "A meeting type can offer at most %{count} times."
-msgstr[0] "Um tipo de reunião pode oferecer no máximo %{count} horário."
-msgstr[1] "Um tipo de reunião pode oferecer no máximo %{count} horários."
+msgstr[0] "Um tipo de reunião pode oferecer, no máximo, %{count} horário disponível."
+msgstr[1] "Um tipo de reunião pode oferecer, no máximo, %{count} horários disponíveis."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
@@ -31,7 +31,7 @@ msgstr "Adicionar data"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
 msgid "Add time"
-msgstr "Adicionar horário"
+msgstr "Adicionar hora"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
@@ -46,7 +46,7 @@ msgstr "Cancelar data"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel the planned dates to turn this off."
-msgstr "Cancele as datas planeadas para desativar isto."
+msgstr "Cancele as datas planeadas para desativar esta opção."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
@@ -88,7 +88,7 @@ msgstr "Indique a data e a hora que pretende oferecer."
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
 msgid "Instead of times from the availability schedule, bookers choose from dates you set. With group bookings, each date is a session on your calendar at once. Without them, each is a time one person can book, as long as your calendar is free then."
-msgstr "Em vez de horários do plano de disponibilidade, quem marca escolhe entre as datas que definir. Com marcações em grupo, cada data é uma sessão que entra de imediato no seu calendário. Sem elas, cada data é um horário que uma pessoa pode marcar, desde que o seu calendário esteja livre nesse momento."
+msgstr "Em vez das horas do seu horário de disponibilidade, quem marca escolhe entre as datas que definir. Com marcações de grupo, cada data é uma sessão que entra de imediato no seu calendário. Sem elas, cada data é uma hora que uma pessoa pode marcar, desde que o seu calendário esteja livre nesse momento."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
@@ -98,14 +98,14 @@ msgstr "Manter"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
 msgid "Leave the registration close empty to take sign-ups until the start. A time already past closes registration now."
-msgstr "Deixe o fim das inscrições vazio para aceitar inscrições até ao início. Um horário que já passou encerra as inscrições de imediato."
+msgstr "Deixe o fim das inscrições vazio para aceitar inscrições até ao início. Se indicar uma hora já passada, as inscrições encerram de imediato."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
 msgid "Moving the date emails the %{count} person booked on it the new time."
 msgid_plural "Moving the date emails the %{count} people booked on it the new time."
-msgstr[0] "Ao mudar a data, a %{count} pessoa inscrita recebe o novo horário por e-mail."
-msgstr[1] "Ao mudar a data, as %{count} pessoas inscritas recebem o novo horário por e-mail."
+msgstr[0] "Ao mudar a data, a %{count} pessoa inscrita recebe a nova hora por e-mail."
+msgstr[1] "Ao mudar a data, as %{count} pessoas inscritas recebem a nova hora por e-mail."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
@@ -115,7 +115,7 @@ msgstr "Ainda não há datas planeadas."
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
 msgid "No times offered yet."
-msgstr "Ainda não há horários oferecidos."
+msgstr "Ainda não há horas oferecidas."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
@@ -140,7 +140,7 @@ msgstr "O fim das inscrições tem de ser no futuro e não pode ser depois do in
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
 msgid "Remove this time"
-msgstr "Remover este horário"
+msgstr "Remover esta hora"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
@@ -160,12 +160,12 @@ msgstr "A data tem de ser no futuro."
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/offered_time_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "The time could not be added. Please try again."
-msgstr "Não foi possível adicionar o horário. Tente novamente."
+msgstr "Não foi possível adicionar a hora. Tente novamente."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/offered_time_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "The time has to lie in the future."
-msgstr "O horário tem de ser no futuro."
+msgstr "A hora tem de ser no futuro."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
 #, elixir-autogen, elixir-format
@@ -175,32 +175,32 @@ msgstr "Esta data já começou."
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
 msgid "Time"
-msgstr "Horário"
+msgstr "Hora"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
 msgid "Times are in your time zone, %{timezone}."
-msgstr "Os horários estão no seu fuso horário, %{timezone}."
+msgstr "As horas estão no seu fuso horário, %{timezone}."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
 msgid "Times are in your time zone, %{timezone}. A booked time stops being offered, and is offered again if that booking is cancelled."
-msgstr "Os horários estão no seu fuso horário, %{timezone}. Um horário marcado deixa de ser oferecido e volta a ser oferecido se essa marcação for cancelada."
+msgstr "As horas estão no seu fuso horário, %{timezone}. Uma hora marcada deixa de ser oferecida e volta a sê-lo se essa marcação for cancelada."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Turn on fixed dates and group bookings first."
-msgstr "Ative primeiro as datas fixas e as marcações em grupo."
+msgstr "Ative primeiro as datas fixas e as marcações de grupo."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/offered_time_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Turn on fixed dates, without group bookings, to offer times."
-msgstr "Ative as datas fixas, sem marcações em grupo, para oferecer horários."
+msgstr "Ative as datas fixas, sem marcações de grupo, para oferecer horas."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/offered_time_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "You already offer that time."
-msgstr "Já oferece esse horário."
+msgstr "Já oferece essa hora."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
@@ -225,24 +225,24 @@ msgstr "dentro da antecedência mínima"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} does not exist on %{on_date} because the clocks go forward, so the time was saved as %{saved}."
-msgstr "%{time} não existe em %{on_date} porque os relógios avançam, por isso o horário foi guardado como %{saved}."
+msgstr "%{time} não existe em %{on_date} porque os relógios avançam, por isso a hora foi guardada como %{saved}."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} happens twice on %{on_date} because the clocks go back, so the earlier one (%{zone}) was saved."
-msgstr "%{time} ocorre duas vezes em %{on_date} porque os relógios recuam, por isso foi guardado o primeiro (%{zone})."
+msgstr "%{time} ocorre duas vezes em %{on_date} porque os relógios recuam, por isso foi guardada a primeira ocorrência (%{zone})."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "This time is no longer available. Please choose another time."
-msgstr "Este horário já não está disponível. Escolha outro."
+msgstr "Esta hora já não está disponível. Escolha outra."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
 msgid "%{amount} paid by %{count} person is refunded in full."
 msgid_plural "%{amount} paid by %{count} people is refunded in full."
-msgstr[0] "%{amount} pago por %{count} pessoa será reembolsado integralmente."
-msgstr[1] "%{amount} pago por %{count} pessoas será reembolsado integralmente."
+msgstr[0] "%{amount} pago por %{count} pessoa é reembolsado na totalidade."
+msgstr[1] "%{amount} pago por %{count} pessoas é reembolsado na totalidade."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
 #, elixir-autogen, elixir-format

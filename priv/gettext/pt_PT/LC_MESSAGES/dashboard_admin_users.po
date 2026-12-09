@@ -29,7 +29,7 @@ msgstr "Ações"
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
 msgid "Admin"
-msgstr "Administração"
+msgstr "Administrador"
 
 #: lib/tymeslot_web/live/admin_live/user_actions.ex
 #, elixir-autogen, elixir-format
@@ -131,7 +131,7 @@ msgstr "Eliminar %{email}"
 #: lib/tymeslot_web/live/admin_live/components/confirm_delete_user_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Delete %{email} and all their data now?"
-msgstr "Eliminar %{email} e todos os dados agora?"
+msgstr "Eliminar agora %{email} e todos os respetivos dados?"
 
 #: lib/tymeslot_web/live/admin_live/components/confirm_delete_user_modal.ex
 #, elixir-autogen, elixir-format
@@ -207,7 +207,7 @@ msgstr "E-mail"
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
 msgid "Email address to invite"
-msgstr "E-mail de quem será convidado"
+msgstr "Endereço de e-mail a convidar"
 
 #: lib/tymeslot_web/live/admin_live/user_actions.ex
 #, elixir-autogen, elixir-format
@@ -237,7 +237,7 @@ msgstr "Convite enviado para %{email}."
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
 msgid "Invitations need a way for the invitee to sign in. Enable password authentication or a social sign-in provider on the Authentication tab to invite users."
-msgstr "Os convites exigem que a pessoa convidada tenha uma forma de iniciar sessão. Para convidar utilizadores, ative a autenticação por palavra-passe ou um fornecedor de início de sessão social no separador Autenticação."
+msgstr "Os convites exigem que a pessoa convidada tenha uma forma de iniciar sessão. Para convidar utilizadores, ative a autenticação por palavra-passe ou um fornecedor de início de sessão social no separador «Autenticação»."
 
 #: lib/tymeslot_web/live/admin_live/user_actions.ex
 #, elixir-autogen, elixir-format
@@ -252,7 +252,7 @@ msgstr "Convidar um utilizador"
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
 msgid "Invited"
-msgstr "Convidado"
+msgstr "Convite enviado"
 
 #: lib/tymeslot_web/live/admin_live/components/confirm_cancel_invitation_modal.ex
 #, elixir-autogen, elixir-format
@@ -318,7 +318,7 @@ msgstr "A enviar…"
 #: lib/tymeslot_web/live/admin_live/user_actions.ex
 #, elixir-autogen, elixir-format
 msgid "The account was created, but the invitation email could not be sent. Use Resend invitation to try again."
-msgstr "A conta foi criada, mas não foi possível enviar o e-mail de convite. Use Reenviar convite para tentar de novo."
+msgstr "A conta foi criada, mas não foi possível enviar o e-mail de convite. Use «Reenviar convite» para tentar de novo."
 
 #: lib/tymeslot_web/live/admin_live/components/confirm_cancel_invitation_modal.ex
 #, elixir-autogen, elixir-format
@@ -393,7 +393,7 @@ msgstr "O seu acesso de administrador foi removido."
 #: lib/tymeslot_web/live/admin_live/components/confirm_role_change_modal.ex
 #, elixir-autogen, elixir-format
 msgid "You will lose access to admin settings and user management, and be returned to your dashboard."
-msgstr "Perde o acesso às definições de administração e à gestão de utilizadores, e regressa ao seu painel."
+msgstr "Vai perder o acesso às definições de administração e à gestão de utilizadores, e regressar ao seu painel."
 
 #: lib/tymeslot_web/live/admin_live/components/users.ex
 #, elixir-autogen, elixir-format
