@@ -130,6 +130,18 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
   # than answered empty.
   def categorize_error(:no_mailbox_address), do: :config
 
+  # A mailbox delegated to an Exchange login that discovery could not open.
+  # A response code other than the two the provider names carries no advice,
+  # so it is `:unknown` like any other; a transport failure keeps its own
+  # category.
+  def categorize_error({:delegated_mailbox_unreachable, _address, :permission}), do: :permission
+
+  def categorize_error({:delegated_mailbox_unreachable, _address, code}) when is_binary(code),
+    do: :unknown
+
+  def categorize_error({:delegated_mailbox_unreachable, _address, reason}),
+    do: categorize_error(reason)
+
   def categorize_error(_error), do: :unknown
 
   @doc """
@@ -232,6 +244,26 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
       )
     end
   end
+
+  # A login may list several delegated mailboxes, so the copy names the one
+  # that failed: it is the only one whose owner has anything to do.
+  def specific_message({:delegated_mailbox_unreachable, address, :permission}, _provider) do
+    dgettext(
+      "integrations_calendar",
+      "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it.",
+      address: address
+    )
+  end
+
+  def specific_message({:delegated_mailbox_unreachable, address, :not_found}, _provider) do
+    dgettext("integrations_calendar", "There is no mailbox %{address} on this server.",
+      address: address
+    )
+  end
+
+  def specific_message({:delegated_mailbox_unreachable, _address, reason}, provider)
+      when not is_binary(reason),
+      do: specific_message(reason, provider)
 
   def specific_message({:error, reason}, provider), do: specific_message(reason, provider)
 

@@ -846,3 +846,13 @@ msgid "List at most %{count} mailboxes"
 msgid_plural "List at most %{count} mailboxes"
 msgstr[0] "Indica como máximo %{count} buzón"
 msgstr[1] "Indica como máximo %{count} buzones"
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "There is no mailbox %{address} on this server."
+msgstr "Este servidor no tiene ningún buzón con la dirección %{address}."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
+msgstr "Tymeslot no pudo abrir el calendario de %{address}: pide a esa persona que lo comparta contigo o quita esa dirección."

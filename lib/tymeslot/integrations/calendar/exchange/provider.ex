@@ -221,13 +221,44 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
     end
   end
 
+  # The login's own mailbox is enumerated with a deep `FindFolder` from its
+  # root, and each delegated mailbox with a `GetFolder` on its default
+  # calendar alone: a delegate usually holds rights on that one folder, and the
+  # mailbox root refuses them a `FindFolder`. A delegated mailbox that cannot
+  # be opened fails the whole discovery, naming its address, because an answer
+  # without its calendars would be persisted as their removal.
   @impl Tymeslot.Integrations.Calendar.Provider
   def discover_calendars(client) do
-    case Client.call(ClientConfig.new(client), Requests.find_folder()) do
-      {:ok, doc} -> FolderDiscovery.parse_calendars(doc)
-      {:error, _reason} = error -> error
+    config = ClientConfig.new(client)
+
+    with {:ok, doc} <- Client.call(config, Requests.find_folder()),
+         {:ok, own} <- FolderDiscovery.parse_calendars(doc) do
+      Enum.reduce_while(config.delegated_mailboxes, {:ok, own}, &add_delegated(config, &1, &2))
     end
   end
+
+  # An address that is in fact the login's own answers a folder already
+  # listed, which is kept once.
+  defp add_delegated(config, address, {:ok, entries}) do
+    with {:ok, doc} <- Client.call(config, Requests.get_calendar_folder(address)),
+         {:ok, entry} <- FolderDiscovery.parse_calendar_folder(doc, address) do
+      if Enum.any?(entries, &(&1.id == entry.id)),
+        do: {:cont, {:ok, entries}},
+        else: {:cont, {:ok, entries ++ [entry]}}
+    else
+      {:error, reason} ->
+        {:halt, {:error, {:delegated_mailbox_unreachable, address, unreachable(reason)}}}
+    end
+  end
+
+  defp unreachable({:response_code, "ErrorAccessDenied"}), do: :permission
+
+  defp unreachable({:response_code, code})
+       when code in ["ErrorNonExistentMailbox", "ErrorFolderNotFound"],
+       do: :not_found
+
+  defp unreachable({:response_code, code}), do: code
+  defp unreachable(reason), do: reason
 
   @impl Tymeslot.Integrations.Calendar.Provider
   def discover_calendars_for_integration(integration) do

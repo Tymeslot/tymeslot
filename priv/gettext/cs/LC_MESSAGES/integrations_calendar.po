@@ -847,3 +847,13 @@ msgid_plural "List at most %{count} mailboxes"
 msgstr[0] "Uveďte nejvýše %{count} poštovní schránku"
 msgstr[1] "Uveďte nejvýše %{count} poštovní schránky"
 msgstr[2] "Uveďte nejvýše %{count} poštovních schránek"
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "There is no mailbox %{address} on this server."
+msgstr "Na tomto serveru neexistuje poštovní schránka %{address}."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
+msgstr "Tymeslot nemohl otevřít kalendář schránky %{address}: požádejte jejího vlastníka, aby ho s vámi sdílel, nebo adresu ze seznamu odeberte."

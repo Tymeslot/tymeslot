@@ -107,6 +107,58 @@ defmodule Tymeslot.ExchangeFixtures do
   end
 
   @doc """
+  A `GetFolder` response carrying the default calendar of another mailbox.
+
+  `create_contents` is the folder's `CreateContents` right as the server
+  states it; `nil` answers no `t:EffectiveRights` at all, as a server that
+  does not implement the property does.
+  """
+  @spec get_folder_response(String.t(), String.t(), boolean() | nil) :: String.t()
+  def get_folder_response(folder_id, display_name, create_contents \\ true) do
+    response_envelope("GetFolder", """
+    <m:Folders>
+      <t:CalendarFolder>
+        <t:FolderId Id="#{folder_id}" ChangeKey="ck-#{folder_id}"/>
+        <t:DisplayName>#{display_name}</t:DisplayName>
+        #{effective_rights(create_contents)}
+      </t:CalendarFolder>
+    </m:Folders>
+    """)
+  end
+
+  defp effective_rights(nil), do: ""
+
+  defp effective_rights(create_contents) do
+    """
+    <t:EffectiveRights>
+      <t:CreateAssociated>false</t:CreateAssociated>
+      <t:CreateContents>#{create_contents}</t:CreateContents>
+      <t:CreateHierarchy>false</t:CreateHierarchy>
+      <t:Delete>#{create_contents}</t:Delete>
+      <t:Modify>#{create_contents}</t:Modify>
+      <t:Read>true</t:Read>
+    </t:EffectiveRights>
+    """
+  end
+
+  @doc """
+  The answer to a discovery request, chosen by the operation it names.
+
+  A `GetFolder` is answered with the response `delegated` holds under the
+  mailbox address it asks about, and anything else (the login's own
+  `FindFolder`) with `own`. Routing on the request rather than counting calls
+  keeps a stub correct however many mailboxes a test lists. Shared by the
+  Req.Test and the `HTTPClientMock` stubs, which both see the request body.
+  """
+  @spec discovery_response(String.t(), String.t(), %{String.t() => String.t()}) :: String.t()
+  def discovery_response(request_body, own, delegated) do
+    case Regex.run(~r|<m:GetFolder>.*<t:EmailAddress>([^<]+)</t:EmailAddress>|s, request_body) do
+      [_match, address] -> Map.fetch!(delegated, address)
+      nil -> own
+    end
+  end
+
+  @doc """
   A `SyncFolderItems` response carrying one change per entry.
 
   An entry is `{:create, id}`, `{:update, id}` or `{:delete, id}`. `sync_state`
