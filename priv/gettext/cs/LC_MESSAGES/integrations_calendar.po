@@ -857,3 +857,13 @@ msgstr "Na tomto serveru neexistuje poštovní schránka %{address}."
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
 msgstr "Tymeslot nemohl otevřít kalendář schránky %{address}: požádejte jejího vlastníka, aby ho s vámi sdílel, nebo adresu ze seznamu odeberte."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A mailbox you added does not exist on this server."
+msgstr "Poštovní schránka, kterou jste přidali, na tomto serveru neexistuje."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+msgstr "Tymeslot nemohl přečíst obsazené časy poštovní schránky, kterou jste přidali: požádejte jejího vlastníka, aby s vámi sdílel svůj kalendář, nebo schránku odeberte."

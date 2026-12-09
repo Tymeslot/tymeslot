@@ -857,3 +857,13 @@ msgstr "Na tym serwerze nie ma skrzynki %{address}."
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
 msgstr "Tymeslot nie może otworzyć kalendarza skrzynki %{address}: poproś jej właściciela o udostępnienie ci tego kalendarza albo usuń ten adres z listy."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A mailbox you added does not exist on this server."
+msgstr "Dodana przez ciebie skrzynka nie istnieje na tym serwerze."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+msgstr "Tymeslot nie może odczytać zajętych terminów dodanej przez ciebie skrzynki: poproś jej właściciela o udostępnienie ci swojego kalendarza albo usuń tę skrzynkę z listy."

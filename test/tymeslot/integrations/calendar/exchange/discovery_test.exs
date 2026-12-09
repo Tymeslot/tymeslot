@@ -193,6 +193,21 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DiscoveryTest do
       refute message =~ "jo@example.com"
     end
 
+    # A server error says nothing about the mailbox, so it is not pinned on
+    # Jo: the owner is told what the same failure of their own mailbox says.
+    test "words a server error opening a mailbox as it would for the login's own", %{
+      user: user
+    } do
+      stub_server_error(fn body -> body =~ "<m:GetFolder>" end)
+      assert {:error, delegated} = discover(user, delegated_mailboxes: ["jo@example.com"])
+
+      stub_server_error(fn _body -> true end)
+      assert {:error, own} = discover(user, delegated_mailboxes: [])
+
+      assert delegated == own
+      refute elem(delegated, 1) =~ "jo@example.com"
+    end
+
     test "a failed refresh leaves the stored calendars as they were", %{user: user} do
       # Jo's calendar was selected while the mailbox was shared. A refresh
       # that cannot open it any more must not read as Jo's calendar having
@@ -248,6 +263,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DiscoveryTest do
       assert {:ok, [%{id: @folder_id}]} = hd(results)
       assert {:error, {:rate_limited, _message}} = List.last(results)
     end
+  end
+
+  defp stub_server_error(fails?) do
+    stub(Tymeslot.HTTPClientMock, :post, fn _url, body, _headers, _opts ->
+      if fails?.(body),
+        do: {:ok, %Req.Response{status: 503, body: "Service Unavailable"}},
+        else: {:ok, %Req.Response{status: 200, body: @find_folder_response}}
+    end)
   end
 
   defp stub_discovery(delegated) do

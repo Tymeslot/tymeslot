@@ -40,7 +40,9 @@ defmodule Tymeslot.ExchangeSyncStubs do
   `:intervals`, `:find_item`, `:get_item` and `:sync_folder_items` override
   what each operation is answered with. `:intervals` may also be a map from
   mailbox address to that mailbox's intervals, for a run that reads other
-  people's mailboxes beside the login's own. `:get_item` may also be a function of
+  people's mailboxes beside the login's own, where `{:refused, code}` in
+  place of a mailbox's intervals answers its read with that response code.
+  `:get_item` may also be a function of
   the request body, for a run whose `GetItem` requests must be told apart by
   the ids they name.
   """
@@ -114,7 +116,10 @@ defmodule Tymeslot.ExchangeSyncStubs do
   defp ews_response(request_body, responses) do
     cond do
       request_body =~ "<m:GetUserAvailabilityRequest" ->
-        availability_response(request_body, intervals_for(responses.intervals, request_body))
+        case intervals_for(responses.intervals, request_body) do
+          {:refused, code} -> ExchangeFixtures.refused_availability_response(code)
+          intervals -> availability_response(request_body, intervals)
+        end
 
       request_body =~ "<m:FindItem" ->
         responses.find_item

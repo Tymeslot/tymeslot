@@ -44,24 +44,31 @@ defmodule Tymeslot.Integrations.Calendar.DelegatedMailboxes do
   def normalise(_other), do: []
 
   @doc """
-  The error for a mailbox in the list that Exchange would not open, naming
-  its address, which `Shared.ErrorMessages` words for the owner: `:permission`
-  for a refusal, `:not_found` for a mailbox or calendar the server does not
-  have, any other response code as it was answered, and anything else (a
-  transport failure) as it is.
+  The error for a mailbox in the list that Exchange would not open: a
+  refusal the server answered for that mailbox (a response code) names its
+  address, which `Shared.ErrorMessages` and the Exchange sync word for the
+  owner: `:permission` for a refusal, `:not_found` for a mailbox or calendar
+  the server does not have, and any other code as it was answered.
+
+  Any other reason is the connection's, not the mailbox's (a server error, a
+  timeout, the host's circuit breaker, rejected credentials), and is returned
+  as it is, so it is handled as the same failure of the login's own mailbox
+  would be.
   """
   @spec unreachable(String.t(), term()) ::
-          {:delegated_mailbox_unreachable, String.t(), :permission | :not_found | term()}
-  def unreachable(address, reason),
-    do: {:delegated_mailbox_unreachable, address, unreachable_reason(reason)}
+          {:delegated_mailbox_unreachable, String.t(), :permission | :not_found | String.t()}
+          | term()
+  def unreachable(address, {:response_code, code}),
+    do: {:delegated_mailbox_unreachable, address, mailbox_reason(code)}
+
+  def unreachable(_address, reason), do: reason
 
   # Discovery's `GetFolder` and the availability read's `GetUserAvailability`
   # say the same two things in different codes.
-  defp unreachable_reason({:response_code, code})
-       when code in ["ErrorAccessDenied", "ErrorNoFreeBusyAccess"],
-       do: :permission
+  defp mailbox_reason(code) when code in ["ErrorAccessDenied", "ErrorNoFreeBusyAccess"],
+    do: :permission
 
-  defp unreachable_reason({:response_code, code})
+  defp mailbox_reason(code)
        when code in [
               "ErrorNonExistentMailbox",
               "ErrorFolderNotFound",
@@ -69,8 +76,7 @@ defmodule Tymeslot.Integrations.Calendar.DelegatedMailboxes do
             ],
        do: :not_found
 
-  defp unreachable_reason({:response_code, code}), do: code
-  defp unreachable_reason(reason), do: reason
+  defp mailbox_reason(code), do: code
 
   @doc """
   Checks a list for the rules that need no other field: its length, and that

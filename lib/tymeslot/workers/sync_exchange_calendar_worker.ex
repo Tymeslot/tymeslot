@@ -21,6 +21,10 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   show its owner; the job snoozes past the breaker's recovery window instead,
   as the Google and Outlook sync workers do.
 
+  A delegated mailbox (another person's, set to block) that refuses the login
+  or does not exist is discarded too, with a sentence telling the owner to
+  have it shared or remove it: nothing a retry can change.
+
   The empty-response guard mirrors `SyncIcsCalendarWorker`'s and is applied
   per role. A successful call that returns nothing is far more likely a bad
   read than a genuinely emptied mailbox once the cache already holds rows, and
@@ -75,10 +79,20 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   @server_refused "Exchange server refused the sync request"
   @server_error "Exchange server returned a server error; the next scheduled sync will retry"
   @too_large "Exchange server returned more data than Tymeslot can process at once"
+  @delegated_refused "Exchange server refused to read the busy times of a delegated mailbox"
+  @delegated_missing "Exchange server has no delegated mailbox at an address the integration lists"
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason) when is_binary(reason) do
-    reason in [@integration_gone, @credentials_rejected, @no_mailbox, @server_error, @too_large] or
+    reason in [
+      @integration_gone,
+      @credentials_rejected,
+      @no_mailbox,
+      @server_error,
+      @too_large,
+      @delegated_refused,
+      @delegated_missing
+    ] or
       reason == ReauthHandling.discard_reason() or
       String.starts_with?(reason, @server_refused <> ": ")
   end
@@ -172,6 +186,29 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
     {:discard, @too_large}
   end
 
+  # Another person's mailbox the owner set to block refused the login, or the
+  # server has no such mailbox. Only the owner can change either, by having
+  # the calendar shared or removing the mailbox, so no retry helps; its last
+  # busy times stay cached and block meanwhile (`SyncCycle`). Any other code
+  # the server answers for it is left to the generic path below.
+  defp handle_result(
+         {:error, {:delegated_mailbox_unreachable, _address, :permission} = reason},
+         integration
+       ) do
+    record_failure(integration, reason)
+
+    {:discard, @delegated_refused}
+  end
+
+  defp handle_result(
+         {:error, {:delegated_mailbox_unreachable, _address, :not_found} = reason},
+         integration
+       ) do
+    record_failure(integration, reason)
+
+    {:discard, @delegated_missing}
+  end
+
   defp handle_result({:error, reason} = result, integration) do
     record_failure(integration, reason)
 
@@ -232,6 +269,19 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
       "integrations_calendar",
       "The Exchange server answered the free/busy request with nothing Tymeslot could read. Retrying rather than treating your diary as free."
     )
+  end
+
+  # The address is left out: `sync_error` stores the bare msgid, translated
+  # when shown, so it cannot carry a binding.
+  def sync_error_message({:delegated_mailbox_unreachable, _address, :permission}) do
+    dgettext_noop(
+      "integrations_calendar",
+      "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+    )
+  end
+
+  def sync_error_message({:delegated_mailbox_unreachable, _address, :not_found}) do
+    dgettext_noop("integrations_calendar", "A mailbox you added does not exist on this server.")
   end
 
   def sync_error_message({:response_code, _code}), do: sync_error_message(:no_response_code)

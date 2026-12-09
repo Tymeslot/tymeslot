@@ -856,3 +856,13 @@ msgstr "Aucune boîte aux lettres %{address} n’existe sur ce serveur."
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
 msgstr "Tymeslot n’a pas pu ouvrir le calendrier de %{address} : demandez à son propriétaire de le partager avec vous, ou retirez cette adresse."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A mailbox you added does not exist on this server."
+msgstr "Une boîte aux lettres que vous avez ajoutée n’existe pas sur ce serveur."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+msgstr "Tymeslot n’a pas pu lire les périodes occupées d’une boîte aux lettres que vous avez ajoutée : demandez à son propriétaire de partager son calendrier avec vous, ou retirez cette adresse."

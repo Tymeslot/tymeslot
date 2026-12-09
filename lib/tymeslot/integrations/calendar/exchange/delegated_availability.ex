@@ -16,11 +16,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedAvailability do
   more, whose reads would pair one mailbox's response code with every
   mailbox's events.
 
-  A mailbox that cannot be read fails the whole read, with an error naming its
-  address (`DelegatedMailboxes.unreachable/2`). The owner chose to block that
-  mailbox's busy time, so an answer without it would offer slots it should
-  have taken away. A refusal by the host's circuit breaker is passed on as it
-  is: it says nothing about the mailbox, and the sync handles it on its own.
+  A mailbox that cannot be read fails the whole read. The owner chose to
+  block that mailbox's busy time, so an answer without it would offer slots
+  it should have taken away. A refusal the server answered for the mailbox
+  names its address (`DelegatedMailboxes.unreachable/2`); a failure of the
+  connection itself (a server error, a timeout, the host's circuit breaker)
+  says nothing about the mailbox and is passed on as it is, to be handled as
+  the same failure of the login's own read is.
   """
 
   alias Tymeslot.Infrastructure.Tasks
@@ -47,7 +49,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedAvailability do
   """
   @spec fetch(ClientConfig.t(), DateTime.t(), DateTime.t()) ::
           {:ok, [interval()]}
-          | {:error, :circuit_open | {:delegated_mailbox_unreachable, String.t(), term()}}
+          | {:error, term()}
   def fetch(%ClientConfig{calendar_list: calendar_list} = config, from, to) do
     calendar_list
     |> mailboxes()
@@ -63,12 +65,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedAvailability do
 
   defp read([], _config, _from, _to), do: {:ok, []}
 
-  # No task timeout: each mailbox is read in several sliced requests, every
-  # one of them bounded by the client's own request timeout, so a bound on the
-  # whole task would only cut short a slow read that is still progressing.
-  # The tasks are linked, so one that crashes takes the read down with it,
-  # exactly as a crash in the login's own read does. Halting on the first
-  # error shuts down the reads still running.
+  # No task timeout, as the login's own read runs under none. `Exchange.Client`
+  # sets only a `receive_timeout`, which bounds the wait for each chunk of a
+  # response rather than a request as a whole, so no figure here could be
+  # derived from it, and a bound on the task would cut short a slow read that
+  # is still progressing. The tasks are linked, so one that crashes takes the
+  # read down with it, exactly as a crash in the login's own read does.
+  # Halting on the first error shuts down the reads still running.
   defp read(calendars, config, from, to) do
     calendars
     |> Tasks.async_stream(&read_one(config, &1, from, to),
@@ -85,7 +88,6 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedAvailability do
   defp read_one(config, %CalendarEntry{id: calendar_id, owner_address: address}, from, to) do
     case BusyIntervals.fetch(config, address, from, to) do
       {:ok, intervals} -> {:ok, Enum.map(intervals, &Map.put(&1, :calendar_id, calendar_id))}
-      {:error, :circuit_open} = error -> error
       {:error, reason} -> {:error, DelegatedMailboxes.unreachable(address, reason)}
     end
   end

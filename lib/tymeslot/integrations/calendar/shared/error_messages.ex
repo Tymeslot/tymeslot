@@ -130,17 +130,12 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
   # than answered empty.
   def categorize_error(:no_mailbox_address), do: :config
 
-  # A mailbox delegated to an Exchange login that discovery could not open.
-  # A response code other than the two the provider names carries no advice,
-  # so it is `:unknown` like any other; a transport failure keeps its own
-  # category.
+  # A mailbox delegated to an Exchange login that discovery could not open
+  # (`DelegatedMailboxes.unreachable/2`). A response code other than the two
+  # the provider names carries no advice, so it is `:unknown` like any other.
   def categorize_error({:delegated_mailbox_unreachable, _address, :permission}), do: :permission
-
-  def categorize_error({:delegated_mailbox_unreachable, _address, code}) when is_binary(code),
-    do: :unknown
-
-  def categorize_error({:delegated_mailbox_unreachable, _address, reason}),
-    do: categorize_error(reason)
+  def categorize_error({:delegated_mailbox_unreachable, _address, :not_found}), do: :config
+  def categorize_error({:delegated_mailbox_unreachable, _address, _code}), do: :unknown
 
   def categorize_error(_error), do: :unknown
 
@@ -260,10 +255,6 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
       address: address
     )
   end
-
-  def specific_message({:delegated_mailbox_unreachable, _address, reason}, provider)
-      when not is_binary(reason),
-      do: specific_message(reason, provider)
 
   def specific_message({:error, reason}, provider), do: specific_message(reason, provider)
 

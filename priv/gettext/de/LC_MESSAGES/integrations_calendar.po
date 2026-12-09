@@ -856,3 +856,13 @@ msgstr "Auf diesem Server gibt es kein Postfach %{address}."
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
 msgstr "Tymeslot konnte den Kalender von %{address} nicht öffnen: Bitten Sie die betreffende Person, ihn für Sie freizugeben, oder entfernen Sie die Adresse."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A mailbox you added does not exist on this server."
+msgstr "Ein von Ihnen hinzugefügtes Postfach gibt es auf diesem Server nicht."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+msgstr "Tymeslot konnte die belegten Zeiten eines von Ihnen hinzugefügten Postfachs nicht lesen: Bitten Sie die betreffende Person, ihren Kalender für Sie freizugeben, oder entfernen Sie das Postfach."

@@ -83,12 +83,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityDelegatedTest do
       assert asked() == [@own]
     end
 
+    # A fault or an unreadable answer is the server's, not the mailbox's, so
+    # it is passed on as the login's own read would pass it on.
     test "a delegated mailbox's failure fails availability" do
       stub_mailboxes(%{@alex => fault_envelope("The mailbox could not be opened.")})
 
-      assert {:error,
-              {:delegated_mailbox_unreachable, @alex,
-               {:soap_fault, "The mailbox could not be opened."}}} =
+      assert {:error, {:soap_fault, "The mailbox could not be opened."}} =
                Provider.list_busy_intervals(config_with([alex_calendar()]), range())
 
       assert Enum.sort(asked()) == [@alex, @own]
@@ -97,7 +97,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityDelegatedTest do
     test "a delegated mailbox's empty answer fails availability rather than reading as free" do
       stub_mailboxes(%{@alex => ExchangeFixtures.empty_availability_response()})
 
-      assert {:error, {:delegated_mailbox_unreachable, @alex, :no_response_code}} =
+      assert {:error, :no_response_code} =
+               Provider.list_busy_intervals(config_with([alex_calendar()]), range())
+    end
+
+    test "a server error on a delegated mailbox keeps the meaning it has for the login's own" do
+      stub_mailboxes(%{@alex => {503, "Service Unavailable"}})
+
+      assert {:error, :server_error} =
                Provider.list_busy_intervals(config_with([alex_calendar()]), range())
     end
 
@@ -164,8 +171,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityDelegatedTest do
   end
 
   # Answers each `GetUserAvailability` by the mailbox it names: `overrides`
-  # where it has an answer for that address, else the mailbox's busy hour.
-  # Every address asked is reported to the test process.
+  # where it has an answer for that address (a body, or `{status, body}`),
+  # else the mailbox's busy hour. Every address asked is reported to the test
+  # process.
   defp stub_mailboxes(overrides) do
     test_pid = self()
 
@@ -174,14 +182,16 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityDelegatedTest do
       [_match, address] = Regex.run(~r|<t:Address>([^<]+)</t:Address>|, body)
       send(test_pid, {:asked, address})
 
-      response =
-        Map.get_lazy(overrides, address, fn ->
-          ExchangeFixtures.availability_response(Map.fetch!(@busy, address))
-        end)
+      {status, response} =
+        case Map.get(overrides, address) do
+          nil -> {200, ExchangeFixtures.availability_response(Map.fetch!(@busy, address))}
+          {status, body} -> {status, body}
+          body -> {200, body}
+        end
 
       conn
       |> Conn.put_resp_content_type("text/xml")
-      |> Conn.resp(200, response)
+      |> Conn.resp(status, response)
     end)
   end
 
