@@ -860,9 +860,9 @@ msgstr "Tymeslot no pudo abrir el calendario de %{address}: pide a esa persona q
 #: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "A mailbox you added does not exist on this server."
-msgstr "Uno de los buzones que añadiste no existe en este servidor."
+msgstr "Uno de los buzones que agregaste no existe en este servidor."
 
 #: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
-msgstr "Tymeslot no pudo leer las horas ocupadas de uno de los buzones que añadiste: pide a su propietario que comparta su calendario contigo o quita ese buzón."
+msgstr "Tymeslot no pudo leer las horas ocupadas de uno de los buzones que agregaste: pide a su propietario que comparta su calendario contigo o quita ese buzón."
