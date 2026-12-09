@@ -48,8 +48,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
     * `:color` — provider display colour (Google `backgroundColor`, Outlook
       `color`, CalDAV `calendar-color`), when supplied
     * `:raw` — internal passthrough for keys `cast/1` doesn't recognise
-      (e.g. Google's `description`/`access_role`, Outlook's
-      `can_edit`/`owner`, discovery's `metadata`/`provider`), so a
+      (e.g. Google's `description`/`access_role`, discovery's
+      `metadata`/`provider`), so a
       round-trip through this type never silently drops data it doesn't
       understand. Not part of the public reading surface: callers must not
       read or rely on this field, only the twelve named ones above.
@@ -57,9 +57,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
   Every provider follows one rule for the owner fields: both `nil` means
   "the account's own calendar", so they are never filled for the account's
   own calendars. They are named `:owner_name`/`:owner_address` rather than
-  `:owner` because Outlook already stores an `owner` key in `:raw` (the
-  owner's name, for every calendar including the account's own), and that
-  legacy key is not read as either field. `owner_label/1` gives the text to
+  `:owner` because an Outlook calendar list not rediscovered since these
+  fields existed holds an `owner` key in `:raw` (the owner's name, for every
+  calendar including the account's own), and that legacy key is not read as
+  either field. `owner_label/1` gives the text to
   show next to a shared calendar's name.
 
   `:primary` and `:color` were added after `:id`/`:path`/`:name`/`:type`/

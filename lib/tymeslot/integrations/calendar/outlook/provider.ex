@@ -347,15 +347,23 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
 
   @doc """
   Discovers all available calendars for the authenticated Outlook account.
+
+  Graph lists the calendars other people share with or delegate to the
+  account from the account's own mailbox, each under its own id there, so
+  they are read and written like any of the account's own calendars. Each
+  such calendar carries its owner's name and address; the account's own
+  calendars carry neither.
   """
   @impl Tymeslot.Integrations.Calendar.Provider
   @spec discover_calendars(CalendarIntegrationSchema.t()) ::
           {:ok, [CalendarEntry.t()]} | {:error, term()}
   def discover_calendars(integration) do
+    account_email = Map.get(integration, :provider_account_email)
+
     ProviderCommon.discover_calendars(
       integration,
       fn int -> api_module().list_calendars(int) end,
-      &format_calendar/1
+      &format_calendar(&1, account_email)
     )
   end
 
@@ -400,12 +408,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   # Private helper functions
 
   defp api_module, do: Config.outlook_calendar_api_module()
-
-  defp get_calendar_owner(%{"owner" => owner}) when is_map(owner) do
-    owner["name"] || owner["address"] || "Unknown"
-  end
-
-  defp get_calendar_owner(_calendar), do: "Unknown"
 
   # A time Outlook sent but that does not parse is read as missing, like an
   # absent one, and logged: the id and field only, never the event's content.
@@ -464,18 +466,46 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
     end
   end
 
-  defp format_calendar(cal) do
+  defp format_calendar(cal, account_email) do
     %{
       id: cal["id"],
       name: cal["name"],
       color: cal["color"],
       primary: cal["isDefaultCalendar"] || false,
       selected: cal["isDefaultCalendar"] || false,
-      can_edit: cal["canEdit"],
-      read_only: cal["canEdit"] == false,
-      owner: get_calendar_owner(cal)
+      read_only: cal["canEdit"] == false
     }
+    |> Map.merge(owner_fields(cal, account_email))
     |> CalendarEntry.normalize()
     |> CalendarEntry.with_defaults()
   end
+
+  # Graph names an owner for every calendar, the account's own included, so
+  # the owner is recorded only when it is someone else.
+  defp owner_fields(cal, account_email) do
+    owner = if is_map(cal["owner"]), do: cal["owner"], else: %{}
+
+    if own_calendar?(cal, presence(owner["address"]), presence(account_email)),
+      do: %{owner_name: nil, owner_address: nil},
+      else: %{owner_name: presence(owner["name"]), owner_address: presence(owner["address"])}
+  end
+
+  # A calendar is the account's own when any signal says so: its owner is
+  # the address the account signed in with (in any case), it is the default
+  # calendar, or the account may share it onwards, which a calendar shared
+  # with the account never allows. Each signal alone can miss: the address
+  # the account signed in with can be an alias of its mailbox address.
+  defp own_calendar?(cal, address, account_email) do
+    same_address?(address, account_email) or cal["canShare"] == true or
+      cal["isDefaultCalendar"] == true
+  end
+
+  defp same_address?(address, account_email)
+       when is_binary(address) and is_binary(account_email),
+       do: String.downcase(address) == String.downcase(account_email)
+
+  defp same_address?(_address, _account_email), do: false
+
+  defp presence(value) when is_binary(value) and value != "", do: value
+  defp presence(_value), do: nil
 end
