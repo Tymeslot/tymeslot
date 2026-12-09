@@ -22,7 +22,7 @@ defmodule TymeslotWeb.Live.Scheduling.SlotHourToggleTest do
   import Mox
   import Tymeslot.Factory
 
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.AvailabilityTestHelpers
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.TestMocks
 
@@ -269,7 +269,7 @@ defmodule TymeslotWeb.Live.Scheduling.SlotHourToggleTest do
     from_minutes =
       document
       |> Floki.attribute("button[data-testid='time-slot']", "phx-value-time")
-      |> Enum.map(&TimeSlots.parse_time_slot(&1).hour)
+      |> Enum.map(&AvailabilityTestHelpers.slot_time(&1).hour)
 
     from_hours =
       document

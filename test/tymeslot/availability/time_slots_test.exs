@@ -10,6 +10,8 @@ defmodule Tymeslot.Availability.TimeSlotsTest do
 
   alias Tymeslot.Availability.TimeSlots
 
+  alias Tymeslot.AvailabilityTestHelpers
+
   describe "format_datetime_slot/1" do
     test "formats midnight correctly" do
       datetime = DateTime.new!(~D[2025-06-15], ~T[00:00:00], "Etc/UTC")
@@ -49,34 +51,6 @@ defmodule Tymeslot.Availability.TimeSlotsTest do
     test "pads single-digit minutes with zero" do
       datetime = DateTime.new!(~D[2025-06-15], ~T[09:05:00], "Etc/UTC")
       assert TimeSlots.format_datetime_slot(datetime) == "9:05 AM"
-    end
-  end
-
-  describe "parse_time_slot/1" do
-    test "parses morning time" do
-      assert %Time{hour: 9, minute: 0} = TimeSlots.parse_time_slot("9:00 AM")
-    end
-
-    test "parses noon" do
-      assert %Time{hour: 12, minute: 0} = TimeSlots.parse_time_slot("12:00 PM")
-    end
-
-    test "parses midnight" do
-      assert %Time{hour: 0, minute: 0} = TimeSlots.parse_time_slot("12:00 AM")
-    end
-
-    test "parses afternoon time" do
-      assert %Time{hour: 14, minute: 30} = TimeSlots.parse_time_slot("2:30 PM")
-    end
-
-    test "parses evening time" do
-      assert %Time{hour: 21, minute: 15} = TimeSlots.parse_time_slot("9:15 PM")
-    end
-
-    test "raises on invalid format" do
-      assert_raise ArgumentError, fn ->
-        TimeSlots.parse_time_slot("invalid")
-      end
     end
   end
 
@@ -452,7 +426,7 @@ defmodule Tymeslot.Availability.TimeSlotsTest do
       latest_legal_start = ~T[09:30:00]
 
       for slot <- slots do
-        time = TimeSlots.parse_time_slot(slot)
+        time = AvailabilityTestHelpers.slot_time(slot)
         assert Time.compare(time, earliest_legal_start) != :lt
         assert Time.compare(time, latest_legal_start) != :gt
       end
