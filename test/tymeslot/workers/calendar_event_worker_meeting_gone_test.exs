@@ -7,14 +7,11 @@ defmodule Tymeslot.Workers.CalendarEventWorkerMeetingGoneTest do
   than skipped in silence.
   """
 
-  # async: false: one test asserts the absence of a log line, and the
-  # capture handler sees every process's events.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :calendar
-  @moduletag sync: :logger
 
   import Mox
   import Tymeslot.WorkerTestHelpers
@@ -26,7 +23,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerMeetingGoneTest do
   setup :verify_on_exit!
 
   setup do
-    LogCapture.attach()
+    LogCapture.attach(scope: :test)
     :ok
   end
 

@@ -1,9 +1,6 @@
 defmodule Tymeslot.Integrations.Calendar.Shared.CalendarFetchAggregateTest do
-  # async: false: a test refutes a log event, and a `:logger` handler sees
-  # every concurrently running test's events.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :integrations
-  @moduletag sync: :logger
 
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.Shared.FetchAggregate
@@ -63,7 +60,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.CalendarFetchAggregateTest do
 
   describe "collect/3 logging" do
     test "logs a failure with its source fingerprinted, since a Google calendar id is an email" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       FetchAggregate.collect(
         [{:failure, "organiser@example.com", :unauthorized}],
@@ -95,7 +92,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.CalendarFetchAggregateTest do
         failed: [%{source: "cal-9", reason: :timeout}]
       }
 
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       outcome =
         FetchAggregate.collect([nested], &{:aggregate, &1}, calendar_integration_id: 381)

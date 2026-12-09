@@ -1,8 +1,7 @@
 defmodule Tymeslot.Infrastructure.BestEffortTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :infrastructure
-  @moduletag sync: :logger
 
   alias Tymeslot.Infrastructure.BestEffort
   alias Tymeslot.Test.LogCapture
@@ -10,7 +9,7 @@ defmodule Tymeslot.Infrastructure.BestEffortTest do
   @message "Cleanup step failed; carrying on"
 
   setup do
-    LogCapture.attach(level: :warning)
+    LogCapture.attach(level: :warning, scope: :test)
     :ok
   end
 
