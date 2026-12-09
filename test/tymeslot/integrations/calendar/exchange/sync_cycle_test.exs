@@ -16,10 +16,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
   @moduletag :calendar
   @moduletag :integrations
 
+  alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.ExchangeCase
   alias Tymeslot.ExchangeFixtures
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Exchange.SyncCycle
@@ -61,6 +63,50 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
 
     assert {:ok, %{last_external_sync_at: %DateTime{}, last_full_sync_at: %DateTime{}}} =
              CalendarIntegrationQueries.get(integration.id)
+  end
+
+  test "caches another person's busy time under their calendar, apart from the login's own", %{
+    integration: integration
+  } do
+    {own_start, own_end} = default_interval()
+    alex_start = "2026-09-03T11:00:00Z"
+    alex_end = "2026-09-03T12:00:00Z"
+
+    stub_full_sync(
+      intervals: %{
+        "user@example.com" => [{own_start, own_end}],
+        "alex@example.com" => [{alex_start, alex_end}]
+      }
+    )
+
+    integration =
+      integration
+      |> Changeset.change(
+        calendar_list: [
+          %CalendarEntry{
+            id: "alex-cal",
+            name: "Calendar",
+            owner_address: "alex@example.com",
+            selected: true,
+            blocks_availability: true
+          }
+        ]
+      )
+      |> Repo.update!()
+
+    assert :ok = SyncCycle.run(integration)
+
+    busy =
+      [integration.id]
+      |> CalendarEventQueries.list_blocking_for_range(window_start(), window_end())
+      |> Enum.filter(&(&1.role == "busy_only"))
+      |> Enum.map(&{&1.provider_calendar_id, DateTime.to_iso8601(&1.start_at)})
+      |> Enum.sort()
+
+    assert busy == [
+             {"alex-cal", "2026-09-03T11:00:00.000000Z"},
+             {"mailbox", "2026-09-03T09:00:00.000000Z"}
+           ]
   end
 
   describe "a refused availability read" do

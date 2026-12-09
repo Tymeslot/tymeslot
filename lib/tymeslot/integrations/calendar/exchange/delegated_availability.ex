@@ -8,7 +8,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedAvailability do
   block (`Selection.blocking?/1`). Like the login's own main calendar, that
   calendar stands for the whole mailbox: `GetUserAvailability` answers for a
   mailbox, not a folder. Each address is read once, however many of its
-  calendars are listed.
+  calendars are listed, and its intervals carry the id of the first of them
+  (`calendar_id`), which `Exchange.IntervalNormaliser` files them under.
 
   One request per mailbox, never one naming several: `Exchange.FreeBusy`
   reads a response for exactly one mailbox and refuses a document carrying
@@ -23,13 +24,21 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedAvailability do
   """
 
   alias Tymeslot.Infrastructure.Tasks
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
   alias Tymeslot.Integrations.Calendar.Exchange.BusyIntervals
   alias Tymeslot.Integrations.Calendar.Exchange.ClientConfig
-  alias Tymeslot.Integrations.Calendar.Exchange.FreeBusy
   alias Tymeslot.Integrations.Calendar.Selection
 
   @max_concurrency 4
+
+  @typedoc "A busy interval of another person's mailbox, tagged with its calendar."
+  @type interval :: %{
+          start_at: DateTime.t(),
+          end_at: DateTime.t(),
+          busy_type: atom(),
+          calendar_id: String.t()
+        }
 
   @doc """
   The busy intervals of every mailbox `config`'s blocking calendars belong to,
@@ -37,20 +46,19 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedAvailability do
   blocks.
   """
   @spec fetch(ClientConfig.t(), DateTime.t(), DateTime.t()) ::
-          {:ok, [FreeBusy.interval()]}
+          {:ok, [interval()]}
           | {:error, :circuit_open | {:delegated_mailbox_unreachable, String.t(), term()}}
   def fetch(%ClientConfig{calendar_list: calendar_list} = config, from, to) do
     calendar_list
-    |> addresses()
+    |> mailboxes()
     |> read(config, from, to)
   end
 
-  defp addresses(calendar_list) do
+  defp mailboxes(calendar_list) do
     calendar_list
     |> Selection.blocking_calendars()
-    |> Enum.map(& &1.owner_address)
-    |> Enum.reject(&(&1 in [nil, ""]))
-    |> Enum.uniq_by(&String.downcase/1)
+    |> Enum.reject(&(&1.owner_address in [nil, ""]))
+    |> Enum.uniq_by(&String.downcase(&1.owner_address))
   end
 
   defp read([], _config, _from, _to), do: {:ok, []}
@@ -61,8 +69,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedAvailability do
   # The tasks are linked, so one that crashes takes the read down with it,
   # exactly as a crash in the login's own read does. Halting on the first
   # error shuts down the reads still running.
-  defp read(addresses, config, from, to) do
-    addresses
+  defp read(calendars, config, from, to) do
+    calendars
     |> Tasks.async_stream(&read_one(config, &1, from, to),
       max_concurrency: @max_concurrency,
       ordered: false,
@@ -74,9 +82,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedAvailability do
     end)
   end
 
-  defp read_one(config, address, from, to) do
+  defp read_one(config, %CalendarEntry{id: calendar_id, owner_address: address}, from, to) do
     case BusyIntervals.fetch(config, address, from, to) do
-      {:ok, _intervals} = ok -> ok
+      {:ok, intervals} -> {:ok, Enum.map(intervals, &Map.put(&1, :calendar_id, calendar_id))}
       {:error, :circuit_open} = error -> error
       {:error, reason} -> {:error, DelegatedMailboxes.unreachable(address, reason)}
     end

@@ -116,6 +116,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Integrations.Calendar.AvailabilityView
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CreatedEvent
@@ -329,8 +330,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   (see the moduledoc for why, and `list_calendar_items/2` /
   `list_busy_intervals/2` for the live reads the sync worker uses). Rows are
   filtered exactly as the rest of the availability path filters them —
-  `display_only` excluded — and mapped into the plain-map shape `EventsRead`
-  consumes.
+  `display_only` excluded, and only the rows of calendars that block
+  (`AvailabilityView.rules/1`) — and mapped into the plain-map shape
+  `EventsRead` consumes.
 
   `{:error, :no_calendar_integration_id}` when the client names no
   integration, because an empty success here reads as a mailbox with a free
@@ -348,7 +350,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
       id ->
         events =
           [id]
-          |> CalendarEventQueries.list_blocking_for_range(from, to)
+          |> CalendarEventQueries.list_blocking_for_range(from, to, blocking_rules(id, client))
           |> IntervalItemQueries.put_item_ids(id)
           |> Enum.map(fn row ->
             row
@@ -451,7 +453,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   `ProviderCalendarEventQueries.upsert_batch/1` keeps one entry per uid.
   """
   @spec list_busy_intervals(map() | CalendarIntegrationSchema.t(), keyword()) ::
-          {:ok, [FreeBusy.interval()]} | {:error, term()}
+          {:ok, [FreeBusy.interval() | DelegatedAvailability.interval()]} | {:error, term()}
   def list_busy_intervals(client, opts) do
     config = ClientConfig.new(client)
     from = Keyword.fetch!(opts, :start_time)
@@ -598,6 +600,18 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   defp integration_id(%CalendarIntegrationSchema{id: id}), do: id
   defp integration_id(config) when is_map(config), do: Map.get(config, :calendar_integration_id)
   defp integration_id(_client), do: nil
+
+  # The client carries the integration's whole calendar list, since
+  # `AvailabilityView.of/1` does not narrow an Exchange integration.
+  defp blocking_rules(id, client) do
+    AvailabilityView.rules([
+      %{
+        id: id,
+        provider: Map.get(client, :provider),
+        calendar_list: Map.get(client, :calendar_list)
+      }
+    ])
+  end
 
   # The folder a create asked for by name. "primary" is the placeholder for an
   # account's own calendar and names no EWS folder; "calendar" is how the item

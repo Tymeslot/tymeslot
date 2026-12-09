@@ -38,7 +38,9 @@ defmodule Tymeslot.ExchangeSyncStubs do
   body and forwarding each one to the calling process as `{:ews_request, body}`.
 
   `:intervals`, `:find_item`, `:get_item` and `:sync_folder_items` override
-  what each operation is answered with. `:get_item` may also be a function of
+  what each operation is answered with. `:intervals` may also be a map from
+  mailbox address to that mailbox's intervals, for a run that reads other
+  people's mailboxes beside the login's own. `:get_item` may also be a function of
   the request body, for a run whose `GetItem` requests must be told apart by
   the ids they name.
   """
@@ -112,7 +114,7 @@ defmodule Tymeslot.ExchangeSyncStubs do
   defp ews_response(request_body, responses) do
     cond do
       request_body =~ "<m:GetUserAvailabilityRequest" ->
-        availability_response(request_body, responses.intervals)
+        availability_response(request_body, intervals_for(responses.intervals, request_body))
 
       request_body =~ "<m:FindItem" ->
         responses.find_item
@@ -127,6 +129,13 @@ defmodule Tymeslot.ExchangeSyncStubs do
         responses.get_item
     end
   end
+
+  defp intervals_for(by_address, request_body) when is_map(by_address) do
+    [_match, address] = Regex.run(~r|<t:Address>([^<]+)</t:Address>|, request_body)
+    Map.fetch!(by_address, address)
+  end
+
+  defp intervals_for(intervals, _request_body), do: intervals
 
   @doc """
   The free/busy body a server would answer the slice this request asked for.

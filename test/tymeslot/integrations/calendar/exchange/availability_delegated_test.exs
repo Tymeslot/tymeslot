@@ -32,9 +32,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityDelegatedTest do
       assert {:ok, intervals} =
                Provider.list_busy_intervals(config_with([alex_calendar()]), range())
 
-      assert intervals |> Enum.map(&{&1.start_at, &1.end_at}) |> Enum.sort() == [
-               {~U[2026-09-01 09:00:00Z], ~U[2026-09-01 10:00:00Z]},
-               {~U[2026-09-01 11:00:00Z], ~U[2026-09-01 12:00:00Z]}
+      # Alex's interval is tagged with his calendar, so it is cached apart
+      # from the login's own and blocks only while that calendar does.
+      assert intervals
+             |> Enum.map(&{&1.start_at, &1.end_at, Map.get(&1, :calendar_id)})
+             |> Enum.sort() == [
+               {~U[2026-09-01 09:00:00Z], ~U[2026-09-01 10:00:00Z], nil},
+               {~U[2026-09-01 11:00:00Z], ~U[2026-09-01 12:00:00Z], "alex-cal"}
              ]
 
       assert Enum.sort(asked()) == [@alex, @own]
@@ -134,7 +138,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityDelegatedTest do
 
       assert {:ok, intervals} = Provider.list_busy_intervals(config_with(calendars), range())
 
-      assert length(intervals) == 2
+      assert intervals |> Enum.map(&Map.get(&1, :calendar_id)) |> Enum.sort(:desc) == [
+               "alex-cal",
+               nil
+             ]
+
       assert Enum.sort(asked()) == [@alex, @own]
     end
   end

@@ -15,6 +15,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.MainCalendarQueries do
   @names [nil, "", "primary", "calendar"]
 
   @doc """
+  The `provider_calendar_id`s a row in the main calendar is filed under when
+  not under the folder's own id.
+  """
+  @spec names() :: [String.t() | nil]
+  def names, do: @names
+
+  @doc """
   Whether a row of the integration filed under `folder_id` is in the main
   calendar; `:unknown` when the mailbox names no folder as its main one.
   """

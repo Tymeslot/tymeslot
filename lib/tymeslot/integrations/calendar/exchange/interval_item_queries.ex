@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries do
   import Ecto.Query, warn: false
 
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.MainCalendarQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo
@@ -57,9 +58,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries do
     end
   end
 
+  # Only the login's own intervals: the items matched against are the main
+  # calendar's, so another person's busy hour with the same bounds as one of
+  # them says nothing about which item it is.
   defp single_intervals(rows) do
+    own = IntervalNormaliser.mailbox_calendar_id()
+
     rows
-    |> Enum.filter(&(&1.role == @busy_only))
+    |> Enum.filter(&(&1.role == @busy_only and &1.provider_calendar_id == own))
     |> Enum.group_by(&bounds/1)
     |> Enum.flat_map(fn
       {{from, to}, [%{provider_metadata: %{"count" => 1}} = row]}
