@@ -240,22 +240,43 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   # booked into, which need not be its integration's default booking
   # calendar: addressed in the default one, an Outlook update or delete
   # misses the event. A meeting that recorded no calendar keeps the default.
+  #
+  # A recorded calendar the integration no longer lists (deselected, or gone
+  # from a rediscovery) gives no client of its own, so the default one is
+  # used. A CalDAV update through it still reaches the event wherever a sync
+  # cached the event's href (`CalDAV.BookingDocument`); dropping the job
+  # instead would leave the attendee's event standing for certain.
   defp meeting_client(%MeetingSchema{calendar_integration_id: integration_id} = meeting) do
     case Management.fetch_integration_for_user(integration_id, meeting.organizer_user_id) do
       {:error, :not_found} ->
         nil
 
       {:ok, integration} ->
-        integration
-        |> in_recorded_calendar(meeting.calendar_path)
-        |> booking_client_for_integration()
+        in_recorded_calendar(integration, meeting)
     end
   end
 
-  defp in_recorded_calendar(integration, path) when is_binary(path),
-    do: BookingIntegrationResolver.booking_into(integration, path)
+  defp in_recorded_calendar(integration, %MeetingSchema{calendar_path: path} = meeting)
+       when is_binary(path) do
+    case integration
+         |> BookingIntegrationResolver.booking_into(path)
+         |> booking_client_for_integration() do
+      nil ->
+        Logger.warning("Recorded booking calendar unavailable; using the default calendar",
+          meeting_id: meeting.id,
+          integration_id: integration.id,
+          provider: integration.provider
+        )
 
-  defp in_recorded_calendar(integration, nil), do: integration
+        booking_client_for_integration(integration)
+
+      client ->
+        client
+    end
+  end
+
+  defp in_recorded_calendar(integration, _meeting),
+    do: booking_client_for_integration(integration)
 
   # The calendar a meeting or meeting type recorded belongs to the integration
   # it recorded. Once resolution has fallen through to another integration,

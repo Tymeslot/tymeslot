@@ -135,6 +135,48 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManagerMeetingCalendarTes
       assert_received {:dav, "PUT", "/cal/projects/booking-uid.ics"}
       refute_received {:dav, _method, "/cal/bookings/" <> _rest}
     end
+
+    test "a meeting whose recorded collection has left the list is still updated and deleted" do
+      user = insert(:user)
+
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "caldav",
+          base_url: "https://cal.example.com",
+          calendar_paths: ["/cal/bookings/"],
+          default_booking_calendar_id: "/cal/bookings/",
+          calendar_list: [
+            %{id: "/cal/bookings/", path: "/cal/bookings/", name: "Bookings", selected: true}
+          ]
+        )
+
+      meeting =
+        insert(:meeting,
+          organizer_user_id: user.id,
+          calendar_integration_id: integration.id,
+          calendar_path: "/cal/gone/"
+        )
+
+      with_scoped_config(:tymeslot, :http_client_module, HTTPClient)
+      test_pid = self()
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        send(test_pid, {:dav, conn.method, conn.request_path})
+
+        conn
+        |> Conn.put_resp_header("etag", ~s("stored-etag"))
+        |> Conn.send_resp(if(conn.method == "HEAD", do: 200, else: 204), "")
+      end)
+
+      # Through the integration's default booking client, as before the
+      # meeting recorded its calendar, rather than discarded for want of one.
+      assert :ok = EventOperations.update_event("booking-uid", @event_data, meeting)
+      assert_received {:dav, "PUT", "/cal/bookings/booking-uid.ics"}
+
+      assert :ok = EventOperations.delete_event("booking-uid", meeting, [])
+      assert_received {:dav, "DELETE", "/cal/bookings/booking-uid.ics"}
+    end
   end
 
   defp outlook_meeting(%{user: user, integration: integration}, calendar_path) do
