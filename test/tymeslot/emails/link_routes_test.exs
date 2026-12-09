@@ -70,16 +70,6 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
          {"/:username/poll/:token", Dispatcher, :poll_voting}},
         {UrlBuilder.poll_url("alice", "ptok", p: "participant"),
          {"/:username/poll/:token", Dispatcher, :poll_voting}},
-        {UrlBuilder.dashboard_url(:home), {"/dashboard", DashboardLive, :calendar}},
-        {UrlBuilder.dashboard_url(:integrations),
-         {"/dashboard/integrations", DashboardLive, :integrations}},
-        {UrlBuilder.dashboard_url(:meeting_settings),
-         {"/dashboard/meeting-settings", DashboardLive, :meeting_settings}},
-        {UrlBuilder.dashboard_url(:meetings), {"/dashboard/meetings", DashboardLive, :meetings}},
-        {UrlBuilder.dashboard_url(:pages), {"/dashboard/pages", DashboardLive, :theme}},
-        {UrlBuilder.dashboard_url(:payments), {"/dashboard/payments", DashboardLive, :payments}},
-        {UrlBuilder.dashboard_url(:polls), {"/dashboard/polls", DashboardLive, :polls}},
-        {UrlBuilder.dashboard_url(:settings), {"/dashboard/settings", DashboardLive, :settings}},
         {IntegrationLabels.settings_url(:calendar),
          {"/dashboard/integrations", DashboardLive, :integrations}},
         {IntegrationLabels.settings_url(:video),
@@ -87,6 +77,24 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
         {StripeConnectOAuth.redirect_uri(),
          {"/dashboard/payments/connect/callback", PaymentsController, :callback}}
       ])
+    end
+
+    test "every dashboard page reaches its page" do
+      pages = %{
+        home: {"/dashboard", DashboardLive, :calendar},
+        integrations: {"/dashboard/integrations", DashboardLive, :integrations},
+        meeting_settings: {"/dashboard/meeting-settings", DashboardLive, :meeting_settings},
+        meetings: {"/dashboard/meetings", DashboardLive, :meetings},
+        pages: {"/dashboard/pages", DashboardLive, :theme},
+        payments: {"/dashboard/payments", DashboardLive, :payments},
+        polls: {"/dashboard/polls", DashboardLive, :polls},
+        settings: {"/dashboard/settings", DashboardLive, :settings}
+      }
+
+      # A page added to the builder without a row here fails, not skips.
+      assert Enum.sort(Map.keys(pages)) == Enum.sort(UrlBuilder.dashboard_pages())
+
+      assert_routes(for {page, route} <- pages, do: {UrlBuilder.dashboard_url(page), route})
     end
   end
 

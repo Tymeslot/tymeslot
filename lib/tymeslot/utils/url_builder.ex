@@ -133,6 +133,10 @@ defmodule Tymeslot.Utils.UrlBuilder do
     |> build_url()
   end
 
+  @doc "Every page `dashboard_url/2` builds a link to."
+  @spec dashboard_pages() :: [dashboard_page()]
+  def dashboard_pages, do: Map.keys(@dashboard_paths)
+
   @doc """
   Builds the sign-in page URL.
   """
