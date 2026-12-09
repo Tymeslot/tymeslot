@@ -48,7 +48,7 @@ defmodule Tymeslot.GettextCheck.Fingerprint do
 
   # Bump when the rule above changes, so caches written under the old rule are
   # not honoured under the new one.
-  @rule_version 2
+  @rule_version 3
 
   @extensions ~w[.ex .exs .eex .heex]
   @marker ~r/gettext/i

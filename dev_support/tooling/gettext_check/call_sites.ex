@@ -20,8 +20,9 @@ defmodule Tymeslot.GettextCheck.CallSites do
       and any other call naming gettext count with every argument;
     * **each `use`, `import`, `require` or `alias` naming gettext**, which
       decides the backend, and so the catalogue, a call lands in;
-    * **the definitions of module attributes those calls read**, since the
-      macros expand an argument such as `@domain` at compile time.
+    * **the definitions of module attributes those calls read**, directly or
+      through another attribute's definition, since the macros expand an
+      argument such as `@domain` at compile time.
 
   Calls are kept in the order they appear, directives among them, so a call
   moving from one module's backend to another's in the same file moves the
@@ -43,7 +44,11 @@ defmodule Tymeslot.GettextCheck.CallSites do
     * a file that does not parse, or a template occurrence of the word that
       does not begin a call that parses;
     * a file defining a macro, since its body can emit a gettext call, or
-      fill in a caller's arguments, in a form none of the rules above sees.
+      fill in a caller's arguments, in a form none of the rules above sees;
+    * a call whose expanded arguments contain `unquote`, as in a `for` that
+      defines one clause per entry of a module attribute: the message is then
+      built from a loop variable the call never names;
+    * a call piped into, whose first argument sits outside the call.
 
   One construct is still out of reach: a macro defined in one file whose
   expansion supplies the message or domain to a call in another, as in
@@ -99,11 +104,13 @@ defmodule Tymeslot.GettextCheck.CallSites do
     end
   end
 
-  defp defines_macro?(ast) do
+  defp defines_macro?(ast), do: contains_form?(ast, @macro_definitions)
+
+  defp contains_form?(ast, forms) do
     ast
     |> Macro.prewalk(false, fn
-      {form, _meta, args} = node, _found when form in @macro_definitions and is_list(args) ->
-        {node, true}
+      {form, _meta, args} = node, found when is_atom(form) and is_list(args) ->
+        {node, found or form in forms}
 
       node, found ->
         {node, found}
@@ -133,8 +140,19 @@ defmodule Tymeslot.GettextCheck.CallSites do
     end
   end
 
+  defp collect_node({:|>, _meta, [_piped, call]} = node, acc) do
+    if site?(call), do: {node, :whole}, else: {node, acc}
+  end
+
   defp collect_node(node, {:ok, sites} = acc) do
-    if site?(node), do: {node, {:ok, [site(node) | sites]}}, else: {node, acc}
+    with true <- site?(node),
+         site = site(node),
+         false <- contains_form?(site, [:unquote, :unquote_splicing]) do
+      {node, {:ok, [site | sites]}}
+    else
+      false -> {node, acc}
+      true -> {node, :whole}
+    end
   end
 
   defp site({name, meta, args}) when is_atom(name),
@@ -172,18 +190,34 @@ defmodule Tymeslot.GettextCheck.CallSites do
   defp names_gettext?(name), do: Atom.to_string(name) =~ @word
 
   defp attribute_definitions(ast, sites) do
-    read = sites |> Enum.flat_map(&attributes_read/1) |> MapSet.new()
+    definitions =
+      ast
+      |> Macro.prewalk([], fn
+        {:@, _at_meta, [{name, _meta, [_value]}]} = node, acc when is_atom(name) ->
+          {node, [{name, strip(node)} | acc]}
 
-    ast
-    |> Macro.prewalk([], fn
-      {:@, _at_meta, [{name, _meta, [_value]}]} = node, acc when is_atom(name) ->
-        if MapSet.member?(read, name), do: {node, [strip(node) | acc]}, else: {node, acc}
+        node, acc ->
+          {node, acc}
+      end)
+      |> elem(1)
+      |> Enum.reverse()
 
-      node, acc ->
-        {node, acc}
-    end)
-    |> elem(1)
-    |> Enum.reverse()
+    read = sites |> Enum.flat_map(&attributes_read/1) |> MapSet.new() |> read_through(definitions)
+
+    for {name, definition} <- definitions, MapSet.member?(read, name), do: definition
+  end
+
+  # Widens `read` with the attributes its definitions read in turn, until no
+  # definition adds one.
+  defp read_through(read, definitions) do
+    widened =
+      for {name, definition} <- definitions,
+          MapSet.member?(read, name),
+          attribute <- attributes_read(definition),
+          into: read,
+          do: attribute
+
+    if MapSet.equal?(widened, read), do: read, else: read_through(widened, definitions)
   end
 
   defp attributes_read(site) do
@@ -228,13 +262,17 @@ defmodule Tymeslot.GettextCheck.CallSites do
   # The call is read as Elixir source is, so a gettext call nested in its
   # bindings counts too.
   defp take_call(text, start, name_end, sites) do
-    with {ast, stop} <- call_at(text, start, name_end),
+    with false <- piped_into?(text, start),
+         {ast, stop} <- call_at(text, start, name_end),
          {:ok, found} <- collect(ast) do
       {:cont, {stop, Enum.reverse(found, sites)}}
     else
       _no_call -> {:halt, :whole}
     end
   end
+
+  defp piped_into?(text, start),
+    do: text |> binary_part(0, start) |> String.trim_trailing() |> String.ends_with?("|>")
 
   # The call beginning at `start` whose name ends at `name_end`, parsed, with
   # the offset just past its closing parenthesis; nil when the name is not

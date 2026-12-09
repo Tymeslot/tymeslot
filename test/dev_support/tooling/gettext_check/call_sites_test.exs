@@ -70,6 +70,12 @@ defmodule Tymeslot.GettextCheck.CallSitesTest do
              )
     end
 
+    test "moves when an attribute read through another attribute changes" do
+      source = ~s|@base "booking"\n@domain @base\ndef a, do: dgettext(@domain, "Book")\n|
+
+      refute unchanged?("page.ex", source, edit(source, ~s|@base "booking"|, ~s|@base "emails"|))
+    end
+
     test "moves when the backend changes" do
       refute unchanged?("page.ex", @module, edit(@module, "App.Gettext", "Other.Gettext"))
     end
@@ -148,6 +154,26 @@ defmodule Tymeslot.GettextCheck.CallSitesTest do
       source = ~s|defmacro t(msgid) do\n  x = 1\n  quote do: gettext(unquote(msgid))\nend\n|
 
       refute unchanged?("macro.ex", source, edit(source, "x = 1", "x = 2"))
+    end
+
+    test "a call whose message is filled in by unquote" do
+      source = """
+      @days [{1, "Monday"}]
+
+      for {number, name} <- @days do
+        defp day(unquote(number)), do: dgettext("series", unquote("on \#{name}"))
+      end
+      """
+
+      refute unchanged?("rule.ex", source, edit(source, ~s|"Monday"|, ~s|"Tuesday"|))
+    end
+
+    test "a call piped into, in a source and in a template" do
+      source = ~s|def a, do: "Hi" \|> gettext()\n|
+      template = ~s|<p>{"Hi" \|> gettext()}</p>\n|
+
+      refute unchanged?("page.ex", source, edit(source, ~s|"Hi"|, ~s|"Hello"|))
+      refute unchanged?("page.html.heex", template, edit(template, ~s|"Hi"|, ~s|"Hello"|))
     end
 
     test "a file that does not parse" do
