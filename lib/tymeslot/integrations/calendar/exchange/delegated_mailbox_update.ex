@@ -1,0 +1,95 @@
+defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate do
+  @moduledoc """
+  Changes which other people's mailboxes a connected Exchange integration
+  lists.
+
+  The new list is checked by the integration changeset and then discovered
+  before anything is written. A mailbox the login cannot open fails that
+  discovery as a whole, naming the address, and the stored list and calendars
+  stay as they were. Only a discovery that succeeds is stored: the list,
+  together with the calendars it found merged into the owner's choices by
+  `Selection.persist_discovered/2`, so the calendar of a newly listed mailbox
+  arrives switched off.
+
+  The calendars of a mailbox taken off the list are dropped before that merge.
+  The merge would otherwise read them as calendars the server stopped listing,
+  record them for the dashboard notice and email the owner about a removal
+  they made themselves. A meeting type that booked into one of them is left
+  to the booking-calendar warning every missing calendar raises.
+  """
+
+  alias Ecto.Changeset
+  alias Tymeslot.Availability
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.CalendarSelectionQueries
+  alias Tymeslot.Integrations.Calendar.Discovery
+  alias Tymeslot.Integrations.Calendar.Management
+  alias Tymeslot.Integrations.Calendar.Selection
+  alias Tymeslot.Repo
+
+  @doc """
+  Replaces `integration`'s list of other people's mailboxes with `addresses`
+  and its calendars with those the new list discovers.
+
+  `{:error, :not_exchange}` for an integration of any other provider,
+  `{:error, changeset}` for a list the changeset refuses, and the discovery's
+  own error, a message ready to show, for a list the server refuses.
+  """
+  @spec update(CalendarIntegrationSchema.t(), [String.t()]) ::
+          {:ok, CalendarIntegrationSchema.t()}
+          | {:error, :not_exchange | Changeset.t() | term()}
+  def update(%CalendarIntegrationSchema{provider: "exchange"} = integration, addresses)
+      when is_list(addresses) do
+    with {:ok, candidate} <- with_mailboxes(integration, addresses),
+         {:ok, calendars} <- Discovery.discover_calendars_for_integration(candidate) do
+      persist(integration, candidate.delegated_mailboxes, calendars)
+    end
+  end
+
+  def update(%CalendarIntegrationSchema{}, _addresses), do: {:error, :not_exchange}
+
+  # The integration as it would be with the new list, unsaved: discovery reads
+  # the list from the integration it is given.
+  defp with_mailboxes(integration, addresses) do
+    integration
+    |> CalendarIntegrationSchema.changeset(%{delegated_mailboxes: addresses})
+    |> Changeset.apply_action(:update)
+  end
+
+  defp persist(integration, mailboxes, calendars) do
+    result =
+      Repo.transaction(fn ->
+        with {:ok, _listed} <- store_mailboxes(integration.id, mailboxes),
+             {:ok, {updated, _merged}} <- Selection.persist_discovered(integration, calendars) do
+          updated
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+
+    # A calendar dropped with its mailbox may have blocked times; inside the
+    # transaction `persist_discovered/2` leaves the cache to its caller.
+    with {:ok, _updated} <- result, do: Availability.changed(integration.user_id)
+
+    result
+  end
+
+  defp store_mailboxes(id, mailboxes) do
+    CalendarSelectionQueries.with_locked(id, fn fresh ->
+      listed = Enum.filter(fresh.calendar_list, &listed?(&1, mailboxes))
+
+      Management.update_calendar_integration(
+        fresh,
+        Map.put(Selection.calendar_list_attrs(listed), :delegated_mailboxes, mailboxes)
+      )
+    end)
+  end
+
+  defp listed?(calendar, mailboxes) do
+    case CalendarEntry.normalize(calendar) do
+      %CalendarEntry{owner_address: nil} -> true
+      %CalendarEntry{owner_address: address} -> String.downcase(address) in mailboxes
+    end
+  end
+end

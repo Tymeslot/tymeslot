@@ -25,6 +25,9 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
     * a calendar of another person's mailbox an Exchange login lists, whose
       busy time stands for that mailbox: off, show only, or show and block;
     * any other calendar: off, show only, or show and block.
+
+  For an Exchange integration it also hosts `DelegatedMailboxesSection`, where
+  the other people's mailboxes the login lists are added and removed.
   """
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
@@ -35,6 +38,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Utils.UriUtils
   alias TymeslotWeb.Components.Dashboard.ColourSwatches
+  alias TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailboxesSection
 
   attr :id, :string, required: true
   attr :show, :boolean, default: false
@@ -47,6 +51,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
   attr :rename_error, :string, default: nil
   attr :rename_value, :string, default: nil, doc: "the refused name, kept beside its error"
   attr :target, :any, required: true
+  attr :current_user, :map, default: nil, doc: "the owner, for the mailboxes section"
   attr :on_cancel, JS, default: %JS{}
 
   @spec calendar_selection_modal(map()) :: Phoenix.LiveView.Rendered.t()
@@ -59,6 +64,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
     assigns =
       assign(assigns,
         rows: Enum.with_index(rows),
+        exchange?: exchange?,
         whole_mailbox?: whole_mailbox?,
         total_count: length(calendar_list),
         used_count: Enum.count(calendar_list, & &1.selected),
@@ -128,6 +134,14 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
               values={%{"phx-value-integration_id" => @integration.id}}
             />
           </div>
+
+          <.live_component
+            :if={@exchange? && @current_user}
+            module={DelegatedMailboxesSection}
+            id={"#{@id}-mailboxes"}
+            integration={@integration}
+            current_user={@current_user}
+          />
 
           <p class="mb-4 text-token-sm text-tymeslot-500">
             {dgettext(

@@ -438,6 +438,15 @@ defmodule Tymeslot.Integrations.Calendar do
     as: :create_with_validation
 
   @doc """
+  Replaces the other people's mailboxes an Exchange integration lists.
+  See `OwnerActions.update_exchange_delegated_mailboxes/3`.
+  """
+  @spec update_exchange_delegated_mailboxes(user_id(), integration_id(), [String.t()]) ::
+          {:ok, integration()} | {:error, Ecto.Changeset.t() | term()}
+  defdelegate update_exchange_delegated_mailboxes(user_id, integration_id, addresses),
+    to: OwnerActions
+
+  @doc """
   Prepare selection params from selected paths and discovered calendars.
   """
   @spec prepare_selection_params([String.t()], list()) ::

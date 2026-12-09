@@ -1,0 +1,280 @@
+defmodule TymeslotWeb.Dashboard.CalendarSettings.ExchangeDelegatedMailboxesTest do
+  @moduledoc """
+  Listing other people's mailboxes on an Exchange connection from the
+  dashboard: in the connection form, through discovery and the calendar
+  choice to the stored integration, and afterwards in the Manage calendars
+  modal, where a mailbox is added or removed and its calendar found again.
+  """
+
+  # Not async: Mox runs in global mode, so the circuit-breaker processes the
+  # discovery spawns, and the task the modal saves in, see the HTTP stub.
+  use TymeslotWeb.LiveCase, async: false
+
+  @moduletag :live
+  @moduletag :calendar
+  @moduletag :integrations
+  @moduletag sync: :mox_global
+
+  import Mox
+  import Tymeslot.DashboardTestHelpers
+  import Tymeslot.Factory
+
+  alias Tymeslot.ExchangeFixtures
+  alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.Shared.DiscoveryCache
+  alias Tymeslot.Repo
+
+  @endpoint_url "https://mail.example.com/EWS/Exchange.asmx"
+
+  setup :set_mox_global
+  setup :verify_on_exit!
+  setup :setup_dashboard_user
+
+  setup do
+    DiscoveryCache.clear_all()
+    :ok
+  end
+
+  # Answers the login's own `FindFolder` with its calendar and each `GetFolder`
+  # with the response `delegated` holds for the address it asks about, and
+  # tells the test which addresses were asked about.
+  defp stub_exchange(delegated) do
+    test_pid = self()
+
+    stub(Tymeslot.HTTPClientMock, :post, fn _url, body, _headers, _opts ->
+      case Regex.run(~r|<t:EmailAddress>([^<]+)</t:EmailAddress>|, body) do
+        [_match, address] -> send(test_pid, {:get_folder, address})
+        nil -> :ok
+      end
+
+      {:ok,
+       %Req.Response{
+         status: 200,
+         body:
+           ExchangeFixtures.discovery_response(
+             body,
+             ExchangeFixtures.find_folder_response(),
+             delegated
+           )
+       }}
+    end)
+  end
+
+  defp folder(id), do: ExchangeFixtures.get_folder_response(id, "Calendar")
+  defp refused, do: ExchangeFixtures.failed_response("GetFolder", "ErrorAccessDenied")
+
+  describe "the connection form" do
+    defp open_exchange_form(conn) do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      view
+      |> element("button[phx-click='connect_provider'][phx-value-provider='exchange']")
+      |> render_click()
+
+      view
+    end
+
+    defp discover(view, delegated_mailboxes) do
+      view
+      |> form("#exchange-discovery-form", %{
+        "integration" => %{
+          "name" => "Office",
+          "url" => @endpoint_url,
+          "username" => "sam@example.com",
+          "password" => "secret",
+          "mailbox" => "sam@example.com",
+          "delegated_mailboxes" => delegated_mailboxes
+        }
+      })
+      |> render_submit()
+    end
+
+    test "lists each mailbox's calendar with its owner and stores the list on saving",
+         %{conn: conn, user: user} do
+      stub_exchange(%{
+        "alex@example.com" => folder("alex-cal"),
+        "jo@example.com" => folder("jo-cal")
+      })
+
+      view = open_exchange_form(conn)
+
+      discover(view, "alex@example.com\nJo@example.com")
+
+      assert_received {:get_folder, "alex@example.com"}
+      assert_received {:get_folder, "jo@example.com"}
+
+      assert has_element?(view, "#exchange-integration-form label", "Calendar (alex@example.com)")
+      assert has_element?(view, "#exchange-integration-form label", "Calendar (jo@example.com)")
+
+      view |> form("#exchange-integration-form") |> render_submit()
+
+      assert [integration] = Calendar.list_integrations(user.id)
+      assert integration.delegated_mailboxes == ["alex@example.com", "jo@example.com"]
+
+      assert Enum.map(integration.calendar_list, &{&1.id, &1.owner_address}) == [
+               {"cal-1", nil},
+               {"alex-cal", "alex@example.com"},
+               {"jo-cal", "jo@example.com"}
+             ]
+    end
+
+    test "shows a mailbox the login cannot open on the list of mailboxes",
+         %{conn: conn, user: user} do
+      stub_exchange(%{"jo@example.com" => refused()})
+      view = open_exchange_form(conn)
+
+      discover(view, "jo@example.com")
+
+      assert has_element?(
+               view,
+               "#exchange_delegated_mailboxes-error",
+               "Tymeslot could not open the calendar of jo@example.com"
+             )
+
+      assert has_element?(view, "#exchange-discovery-form")
+      assert Calendar.list_integrations(user.id) == []
+    end
+
+    test "names an address that is not one before asking the server", %{conn: conn} do
+      expect(Tymeslot.HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts -> :unused end)
+      view = open_exchange_form(conn)
+
+      discover(view, "alex@example.com\nnot an address")
+
+      assert has_element?(
+               view,
+               "#exchange_delegated_mailboxes-error",
+               "not an address is not a valid mailbox address"
+             )
+    end
+  end
+
+  describe "the Manage calendars modal" do
+    defp exchange(user, attrs) do
+      insert(
+        :calendar_integration,
+        Keyword.merge(
+          [
+            user: user,
+            provider: "exchange",
+            base_url: @endpoint_url,
+            provider_account_email: "sam@example.com",
+            calendar_list: [
+              %{
+                "id" => "cal-1",
+                "path" => "cal-1",
+                "name" => "Calendar",
+                "selected" => true,
+                "primary" => true
+              }
+            ]
+          ],
+          attrs
+        )
+      )
+    end
+
+    defp open_manage_modal(conn, integration) do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      view
+      |> element("button[phx-click='manage_calendars'][phx-value-id='#{integration.id}']")
+      |> render_click()
+
+      view
+    end
+
+    defp add_mailbox(view, address) do
+      view
+      |> form("#calendar-selection-mailboxes-add", %{"address" => address})
+      |> render_submit()
+
+      render_async(view)
+    end
+
+    defp stored(integration), do: Repo.get!(CalendarIntegrationSchema, integration.id)
+
+    test "adding a mailbox lists its calendar", %{conn: conn, user: user} do
+      integration = exchange(user, [])
+      stub_exchange(%{"alex@example.com" => folder("alex-cal")})
+      view = open_manage_modal(conn, integration)
+
+      add_mailbox(view, "alex@example.com")
+
+      assert stored(integration).delegated_mailboxes == ["alex@example.com"]
+
+      assert has_element?(
+               view,
+               "#calendar-selection-mailboxes li[data-address='alex@example.com']"
+             )
+
+      assert has_element?(
+               view,
+               "#calendar-selection li[data-calendar-id='alex-cal']",
+               "Calendar (alex@example.com)"
+             )
+    end
+
+    test "removing a mailbox drops its calendar", %{conn: conn, user: user} do
+      integration =
+        exchange(user,
+          delegated_mailboxes: ["alex@example.com"],
+          calendar_list: [
+            %{"id" => "cal-1", "path" => "cal-1", "name" => "Calendar", "selected" => true},
+            %{
+              "id" => "alex-cal",
+              "path" => "alex-cal",
+              "name" => "Calendar",
+              "selected" => true,
+              "owner_address" => "alex@example.com"
+            }
+          ]
+        )
+
+      stub_exchange(%{})
+      view = open_manage_modal(conn, integration)
+      assert has_element?(view, "#calendar-selection li[data-calendar-id='alex-cal']")
+
+      view
+      |> element("#calendar-selection-mailboxes li[data-address='alex@example.com'] button")
+      |> render_click()
+
+      render_async(view)
+
+      assert stored(integration).delegated_mailboxes == []
+      refute has_element?(view, "#calendar-selection li[data-calendar-id='alex-cal']")
+      refute has_element?(view, "#calendar-selection-mailboxes li[data-address]")
+    end
+
+    test "a mailbox the login cannot open is named and nothing changes",
+         %{conn: conn, user: user} do
+      integration = exchange(user, [])
+      before = stored(integration)
+      stub_exchange(%{"jo@example.com" => refused()})
+      view = open_manage_modal(conn, integration)
+
+      add_mailbox(view, "jo@example.com")
+
+      assert has_element?(
+               view,
+               "#calendar-selection-mailboxes-address-error",
+               "Tymeslot could not open the calendar of jo@example.com"
+             )
+
+      # Kept in the field, to correct or remove.
+      assert has_element?(view, "#calendar-selection-mailboxes-address[value='jo@example.com']")
+
+      row = stored(integration)
+      assert row.delegated_mailboxes == []
+      assert row.calendar_list == before.calendar_list
+    end
+
+    test "is offered for an Exchange connection only", %{conn: conn, user: user} do
+      google = insert(:calendar_integration, user: user, provider: "google")
+      view = open_manage_modal(conn, google)
+
+      refute has_element?(view, "#calendar-selection-mailboxes")
+    end
+  end
+end

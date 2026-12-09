@@ -163,7 +163,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DiscoveryTest do
         "jo@example.com" => ExchangeFixtures.failed_response("GetFolder", "ErrorAccessDenied")
       })
 
-      assert {:error, {:permission, message}} =
+      # Its own category, so the connection form shows it on the list of
+      # mailboxes rather than above the whole form.
+      assert {:error, {:delegated_mailbox, message}} =
                discover(user, delegated_mailboxes: ["jo@example.com"])
 
       assert message ==
@@ -176,7 +178,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DiscoveryTest do
           ExchangeFixtures.failed_response("GetFolder", "ErrorNonExistentMailbox")
       })
 
-      assert {:error, {:config, "There is no mailbox jo@example.com on this server."}} =
+      assert {:error, {:delegated_mailbox, "There is no mailbox jo@example.com on this server."}} =
                discover(user, delegated_mailboxes: ["jo@example.com"])
     end
 

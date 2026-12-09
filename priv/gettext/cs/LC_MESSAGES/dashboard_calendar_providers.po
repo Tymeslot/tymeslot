@@ -264,7 +264,6 @@ msgstr "Synchronizujte kalendáře z účtu mailbox.org"
 msgid "Testing..."
 msgstr "Testování…"
 
-#: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
 #, elixir-autogen, elixir-format
 msgid "Unnamed Calendar"
@@ -669,3 +668,54 @@ msgstr "iCloud vyžaduje heslo pro konkrétní aplikaci, ne heslo k účtu Appl
 #, elixir-autogen, elixir-format
 msgid "Exchange reports busy times for %{owner}'s whole mailbox from this calendar."
 msgstr "Exchange hlásí obsazené časy celé poštovní schránky uživatele %{owner} prostřednictvím tohoto kalendáře."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Add"
+msgstr "Přidat"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Add a mailbox"
+msgstr "Přidat poštovní schránku"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Checking..."
+msgstr "Ověřování…"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Mailboxes updated"
+msgstr "Poštovní schránky byly aktualizovány"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
+#, elixir-autogen, elixir-format
+msgid "One address per line. Add the mailboxes whose calendars you manage, such as a manager's. Their owner must have shared their calendar with you in Outlook."
+msgstr "Jedna adresa na řádek. Přidejte poštovní schránky, jejichž kalendáře spravujete, například schránku nadřízeného. Vlastník schránky s vámi musí mít svůj kalendář v Outlooku sdílený."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/config_view_component.ex
+#, elixir-autogen, elixir-format
+msgid "Other people's mailboxes"
+msgstr "Poštovní schránky jiných lidí"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
+#, elixir-autogen, elixir-format
+msgid "Other people's mailboxes (optional)"
+msgstr "Poštovní schránky jiných lidí (nepovinné)"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Remove %{address}"
+msgstr "Odebrat %{address}"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "The mailboxes could not be updated. Please try again."
+msgstr "Poštovní schránky se nepodařilo aktualizovat. Zkuste to prosím znovu."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "The main calendar of each mailbox is listed below with its owner's address. Its owner must have shared that calendar with you in Outlook."
+msgstr "Hlavní kalendář každé schránky je uveden níže spolu s adresou jejího vlastníka. Vlastník s vámi musí mít tento kalendář v Outlooku sdílený."

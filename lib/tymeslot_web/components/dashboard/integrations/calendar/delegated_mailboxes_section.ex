@@ -1,0 +1,176 @@
+defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailboxesSection do
+  @moduledoc """
+  The "Other people's mailboxes" section of the Manage calendars modal for an
+  Exchange integration: the mailboxes the login lists beside its own, each
+  with a control to remove it, and a field to add one.
+
+  Each change is saved at once through
+  `Calendar.update_exchange_delegated_mailboxes/3`, which finds the calendars
+  of the new list before it stores anything. That reaches the server for
+  every mailbox listed, so it runs off the LiveView process. A mailbox the
+  server refuses is reported in this section and the list stays as it was;
+  a change that is saved reloads `CalendarSettingsComponent`, so the modal
+  lists the calendars the new list found.
+  """
+  use TymeslotWeb, :live_component
+  use Gettext, backend: TymeslotWeb.Gettext
+
+  alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Tasks
+  alias Tymeslot.Integrations.Calendar
+  alias TymeslotWeb.Dashboard.CalendarSettingsComponent
+  alias TymeslotWeb.Helpers.FormErrors
+  alias TymeslotWeb.Live.Shared.Flash
+
+  require Logger
+
+  @parent_component_id "calendar-settings"
+
+  @impl Phoenix.LiveComponent
+  def mount(socket), do: {:ok, assign(socket, draft: "", error: nil, saving: false)}
+
+  @impl Phoenix.LiveComponent
+  def update(assigns, socket) do
+    socket = assign(socket, assigns)
+    {:ok, assign(socket, :mailboxes, socket.assigns.integration.delegated_mailboxes || [])}
+  end
+
+  @impl Phoenix.LiveComponent
+  def handle_event("add_mailbox", %{"address" => address}, socket) do
+    case String.trim(address) do
+      "" -> {:noreply, socket}
+      address -> save(assign(socket, :draft, address), mailboxes(socket) ++ [address])
+    end
+  end
+
+  def handle_event("remove_mailbox", %{"address" => address}, socket),
+    do: save(socket, List.delete(mailboxes(socket), address))
+
+  # One change at a time: a second, sent while the first is still being
+  # discovered, would be built on the list the first is about to replace.
+  defp save(%{assigns: %{saving: true}} = socket, _addresses), do: {:noreply, socket}
+
+  defp save(socket, addresses) do
+    user_id = socket.assigns.current_user.id
+    integration_id = socket.assigns.integration.id
+
+    {:noreply,
+     socket
+     |> assign(saving: true, error: nil)
+     |> start_async(
+       :save,
+       Tasks.with_context(fn ->
+         Calendar.update_exchange_delegated_mailboxes(user_id, integration_id, addresses)
+       end)
+     )}
+  end
+
+  @impl Phoenix.LiveComponent
+  def handle_async(:save, {:ok, {:ok, integration}}, socket) do
+    Flash.info(dgettext("dashboard_calendar_providers", "Mailboxes updated"))
+    send(self(), {:integration_updated, :calendar})
+
+    send_update(CalendarSettingsComponent,
+      id: @parent_component_id,
+      managing_calendar_id: integration.id
+    )
+
+    {:noreply, assign(socket, saving: false, draft: "")}
+  end
+
+  def handle_async(:save, {:ok, {:error, reason}}, socket),
+    do: {:noreply, assign(socket, saving: false, error: error_message(reason))}
+
+  def handle_async(:save, {:exit, reason}, socket) do
+    Logger.error("Updating Exchange mailboxes crashed", reason: LogFormat.reason(reason))
+    {:noreply, assign(socket, saving: false, error: error_message(:crashed))}
+  end
+
+  defp mailboxes(socket), do: socket.assigns.mailboxes
+
+  # The discovery's own refusal is already a sentence naming the mailbox.
+  defp error_message(message) when is_binary(message), do: message
+  defp error_message({:rate_limited, message}), do: message
+
+  defp error_message(%Ecto.Changeset{} = changeset),
+    do:
+      FormErrors.first(changeset, %{
+        delegated_mailboxes: dgettext("dashboard_calendar_providers", "Other people's mailboxes")
+      })
+
+  defp error_message(:not_found),
+    do:
+      dgettext("dashboard_calendar_settings", "This calendar integration is no longer available.")
+
+  defp error_message(_reason),
+    do:
+      dgettext(
+        "dashboard_calendar_providers",
+        "The mailboxes could not be updated. Please try again."
+      )
+
+  @impl Phoenix.LiveComponent
+  def render(assigns) do
+    ~H"""
+    <div id={@id} class="mb-6">
+      <p id={"#{@id}-title"} class="label">
+        {dgettext("dashboard_calendar_providers", "Other people's mailboxes")}
+      </p>
+      <p class="mb-2 text-token-sm text-tymeslot-500">
+        {dgettext(
+          "dashboard_calendar_providers",
+          "The main calendar of each mailbox is listed below with its owner's address. Its owner must have shared that calendar with you in Outlook."
+        )}
+      </p>
+
+      <ul :if={@mailboxes != []} aria-labelledby={"#{@id}-title"} class="mb-3 flex flex-col gap-2">
+        <li
+          :for={address <- @mailboxes}
+          data-address={address}
+          class="flex items-center justify-between gap-2 rounded-token-xl border border-tymeslot-100 bg-white px-3.5 py-2"
+        >
+          <span class="truncate text-token-sm font-bold text-tymeslot-800">{address}</span>
+          <.icon_button
+            icon="hero-x-mark"
+            label={dgettext("dashboard_calendar_providers", "Remove %{address}", address: address)}
+            variant={:danger}
+            size={:sm}
+            disabled={@saving}
+            phx-click="remove_mailbox"
+            phx-value-address={address}
+            phx-target={@myself}
+          />
+        </li>
+      </ul>
+
+      <form
+        id={"#{@id}-add"}
+        phx-submit="add_mailbox"
+        phx-target={@myself}
+        class="flex items-end gap-2"
+        novalidate
+      >
+        <.input
+          id={"#{@id}-address"}
+          type="email"
+          name="address"
+          label={dgettext("dashboard_calendar_providers", "Add a mailbox")}
+          value={@draft}
+          placeholder="alex@example.com"
+          errors={List.wrap(@error)}
+          autocomplete="off"
+          class="flex-1"
+        />
+        <.loading_button
+          type="submit"
+          variant={:secondary}
+          loading={@saving}
+          loading_text={dgettext("dashboard_calendar_providers", "Checking...")}
+        >
+          {dgettext("dashboard_calendar_providers", "Add")}
+        </.loading_button>
+      </form>
+    </div>
+    """
+  end
+end

@@ -194,6 +194,7 @@ msgstr "Synchronizujte svou dostupnost, aby nedocházelo k dvojím rezervacím.
 msgid "These calendars are currently ignored during conflict checking."
 msgstr "Tyto kalendáře se při kontrole konfliktů aktuálně ignorují."
 
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "This calendar integration is no longer available."
