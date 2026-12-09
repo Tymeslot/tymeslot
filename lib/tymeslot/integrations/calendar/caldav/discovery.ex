@@ -17,6 +17,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
        with a `current-user-principal` href
      - PROPFIND principal URL → `calendar-home-set` href
      - PROPFIND calendar-home-set → calendar list
+  3. Adds the calendars other people delegated to the account
+     (`CalDAV.ProxyDiscovery`), best-effort: on a server without the proxy
+     extension the account's own calendars come back unchanged.
 
   Callers receive `CalendarEntry` structs — never raw HTTP responses, XML, or
   intermediate maps.
@@ -25,7 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Infrastructure.{CalendarCircuitBreaker, ProviderBreakers}
-  alias Tymeslot.Integrations.Calendar.CalDAV.{Base, Http, UrlBuilder, XmlHandler}
+  alias Tymeslot.Integrations.Calendar.CalDAV.{Base, Http, ProxyDiscovery, UrlBuilder, XmlHandler}
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Security.SsrfGuard
   alias Tymeslot.Security.UrlValidation
@@ -173,7 +176,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
 
         case Http.propfind(discovery_url, client.username, client.password, max_attempts: 1) do
           {:ok, %Req.Response{body: body}} ->
-            parse_calendar_discovery(body, client)
+            # The guessed path lists the calendars without learning the
+            # account's principal, which the proxy step starts from.
+            # Only the optional proxy step needs it, so it is asked once,
+            # without retries: a server slow to answer it must not hold up a
+            # listing that has already succeeded.
+            with {:ok, own} <- parse_calendar_discovery(body, client) do
+              principal = probe_current_user_principal(client, max_attempts: 1)
+              {:ok, ProxyDiscovery.with_delegated(client, principal, own)}
+            end
 
           {:error, reason} when reason in @wrong_url_errors ->
             Logger.debug(
@@ -182,7 +193,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
               base_url: client.base_url
             )
 
-            discover_via_rfc4791(client)
+            with {:ok, principal_href} <- probe_current_user_principal(client),
+                 {:ok, own} <- calendars_from_principal(client, principal_href) do
+              {:ok, ProxyDiscovery.with_delegated(client, {:ok, principal_href}, own)}
+            end
 
           # The only listing that grows with the number of events is a calendar
           # collection's, so an address past the budget is almost always one
@@ -222,7 +236,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
     end
   end
 
-  # Full RFC 4791 discovery chain:
+  # Full RFC 4791 discovery chain, for the connection test:
   #   1. PROPFIND a probe URL → current-user-principal href
   #   2. PROPFIND principal URL → calendar-home-set href
   #   3. PROPFIND calendar-home-set → calendar list
@@ -249,20 +263,25 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
     Enum.uniq([as_supplied, UrlBuilder.build_calendar_url(client.base_url, "/")])
   end
 
-  defp probe_current_user_principal(client) do
-    probe_principal_candidates(principal_probe_urls(client), client, nil)
+  defp probe_current_user_principal(client, http_opts \\ []) do
+    probe_principal_candidates(principal_probe_urls(client), client, nil, http_opts)
   end
 
   # `first_error` is the failure from the *first* candidate, not the last: that
   # one is about the URL the account owner typed, which is the one they can act
   # on.
-  defp probe_principal_candidates([], _client, first_error),
+  defp probe_principal_candidates([], _client, first_error, _http_opts),
     do: {:error, first_error || :not_found}
 
-  defp probe_principal_candidates([url | rest], client, first_error) do
-    case Http.propfind(url, client.username, client.password,
-           body: XmlHandler.build_propfind_request(properties: [:current_user_principal]),
-           depth: "0"
+  defp probe_principal_candidates([url | rest], client, first_error, http_opts) do
+    case Http.propfind(
+           url,
+           client.username,
+           client.password,
+           [
+             body: XmlHandler.build_propfind_request(properties: [:current_user_principal]),
+             depth: "0"
+           ] ++ http_opts
          ) do
       {:ok, %Req.Response{body: principal_xml}} ->
         case XmlHandler.parse_current_user_principal(principal_xml) do
@@ -272,7 +291,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
           # A 207 carrying no principal: the server answered, but not about a
           # CalDAV principal. Means the same as a 404 for our purposes.
           {:error, reason} ->
-            probe_principal_candidates(rest, client, first_error || reason)
+            probe_principal_candidates(rest, client, first_error || reason, http_opts)
         end
 
       {:error, reason} when reason in @wrong_url_errors ->
@@ -281,7 +300,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
           probe_url: display_url(url)
         )
 
-        probe_principal_candidates(rest, client, first_error || reason)
+        probe_principal_candidates(rest, client, first_error || reason, http_opts)
 
       {:error, _reason} = error ->
         error

@@ -338,6 +338,57 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
       {:error, "Failed to parse calendar-user-address-set response"}
   end
 
+  @doc """
+  Parses a principal's answer to the calendarserver.org proxy PROPFIND: the
+  principals that made it their delegate, under `calendar-proxy-write-for`
+  and `calendar-proxy-read-for`.
+
+  Each list is de-duplicated, and a principal named in both counts as a write
+  delegator only. A property the server does not support comes back empty in
+  a 404 `propstat`, so a server without the extension yields two empty lists
+  rather than an error.
+  """
+  @spec parse_proxy_for(String.t()) ::
+          {:ok, %{write: [String.t()], read: [String.t()]}} | {:error, String.t()}
+  def parse_proxy_for(xml_body) do
+    doc = parse_with_security(xml_body, CalDAVBase.max_propfind_bytes())
+
+    write = proxy_hrefs(doc, "calendar-proxy-write-for")
+    read = proxy_hrefs(doc, "calendar-proxy-read-for") -- write
+
+    {:ok, %{write: write, read: read}}
+  rescue
+    e ->
+      Logger.error("XML parsing error in calendar-proxy-for", error: LogFormat.reason(e))
+      {:error, "Failed to parse calendar-proxy-for response"}
+  end
+
+  defp proxy_hrefs(doc, property) do
+    doc
+    |> SafeXml.xpath(~x"//*[local-name()='#{property}']/*[local-name()='href']/text()"sl)
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.uniq()
+  end
+
+  @doc """
+  Parses the `displayname` from a Depth 0 PROPFIND of a single resource,
+  trimmed. A missing or blank name is `{:error, :not_found}`.
+  """
+  @spec parse_displayname(String.t()) :: {:ok, String.t()} | {:error, term()}
+  def parse_displayname(xml_body) do
+    doc = parse_with_security(xml_body, CalDAVBase.max_propfind_bytes())
+
+    case String.trim(SafeXml.xpath(doc, ~x"//*[local-name()='displayname']/text()"s)) do
+      "" -> {:error, :not_found}
+      name -> {:ok, name}
+    end
+  rescue
+    e ->
+      Logger.error("XML parsing error in displayname", error: LogFormat.reason(e))
+      {:error, "Failed to parse displayname response"}
+  end
+
   defp mailto_address(href) do
     case Regex.run(~r/^\s*mailto:(.+?)\s*$/i, href) do
       [_match, address] -> [String.downcase(address)]
@@ -387,6 +438,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
 
   defp build_prop_element(:supported_calendar_component_set),
     do: "<c:supported-calendar-component-set xmlns:c=\"urn:ietf:params:xml:ns:caldav\"/>"
+
+  # The calendarserver.org proxy extension's delegate-side view, read on the
+  # account's own principal (`parse_proxy_for/1`).
+  defp build_prop_element(:calendar_proxy_write_for),
+    do: "<cs:calendar-proxy-write-for xmlns:cs=\"http://calendarserver.org/ns/\"/>"
+
+  defp build_prop_element(:calendar_proxy_read_for),
+    do: "<cs:calendar-proxy-read-for xmlns:cs=\"http://calendarserver.org/ns/\"/>"
 
   # CTag lives in the calendarserver.org namespace, not DAV:. WebDAV property
   # identity is (namespace URI, local name), so a `<d:getctag/>` request never

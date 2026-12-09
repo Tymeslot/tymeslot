@@ -207,31 +207,41 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MailboxOrgCrudTest do
 
     test "discovery skips the broken /calendars/<user>/ guess for :mailbox_org" do
       ReqTest.stub(:tymeslot_http, fn conn ->
-        if conn.request_path == "/caldav/" do
-          conn
-          |> Conn.put_resp_header("content-type", "application/xml")
-          |> Conn.send_resp(207, """
-          <D:multistatus xmlns:D="DAV:" xmlns:CAL="urn:ietf:params:xml:ns:caldav">
-            <D:response>
-              <D:href>/caldav/Y2FsOi8vMC8zMg/</D:href>
-              <D:propstat>
-                <D:prop>
-                  <D:displayname>Kalender</D:displayname>
-                  <D:resourcetype>
-                    <D:collection/>
-                    <CAL:calendar/>
-                  </D:resourcetype>
-                  <CAL:supported-calendar-component-set>
-                    <CAL:comp name="VEVENT"/>
-                  </CAL:supported-calendar-component-set>
-                </D:prop>
-                <D:status>HTTP/1.1 200 OK</D:status>
-              </D:propstat>
-            </D:response>
-          </D:multistatus>
-          """)
-        else
-          flunk("Discovery should hit /caldav/ directly, got #{conn.request_path}")
+        {:ok, body, conn} = Conn.read_body(conn)
+
+        cond do
+          # The principal probe the delegated-calendar step starts from, sent
+          # after the listing; its answer does not change the account's own
+          # calendars.
+          body =~ "current-user-principal" ->
+            Conn.send_resp(conn, 404, "")
+
+          conn.request_path == "/caldav/" ->
+            conn
+            |> Conn.put_resp_header("content-type", "application/xml")
+            |> Conn.send_resp(207, """
+            <D:multistatus xmlns:D="DAV:" xmlns:CAL="urn:ietf:params:xml:ns:caldav">
+              <D:response>
+                <D:href>/caldav/Y2FsOi8vMC8zMg/</D:href>
+                <D:propstat>
+                  <D:prop>
+                    <D:displayname>Kalender</D:displayname>
+                    <D:resourcetype>
+                      <D:collection/>
+                      <CAL:calendar/>
+                    </D:resourcetype>
+                    <CAL:supported-calendar-component-set>
+                      <CAL:comp name="VEVENT"/>
+                    </CAL:supported-calendar-component-set>
+                  </D:prop>
+                  <D:status>HTTP/1.1 200 OK</D:status>
+                </D:propstat>
+              </D:response>
+            </D:multistatus>
+            """)
+
+          true ->
+            flunk("Discovery should hit /caldav/ directly, got #{conn.request_path}")
         end
       end)
 
