@@ -88,6 +88,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   behavioural difference from every other provider and belongs in the
   connection UI's copy, not only here. It is also why the operation needs an
   address where the folder-scoped calls need only a login; see `mailbox/1`.
+  The login's own mailbox is always read; another person's is read too when
+  its calendar is selected and set to block (`Exchange.DelegatedAvailability`).
 
   ## Writing back is a third operation set
 
@@ -120,6 +122,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   alias Tymeslot.Integrations.Calendar.Exchange.BusyIntervals
   alias Tymeslot.Integrations.Calendar.Exchange.Client
   alias Tymeslot.Integrations.Calendar.Exchange.ClientConfig
+  alias Tymeslot.Integrations.Calendar.Exchange.DelegatedAvailability
   alias Tymeslot.Integrations.Calendar.Exchange.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.FolderDiscovery
   alias Tymeslot.Integrations.Calendar.Exchange.FreeBusy
@@ -427,6 +430,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   into; the same reasoning is why an unreadable response is an error inside
   `Exchange.FreeBusy` rather than an empty list.
 
+  Other people's mailboxes whose calendars block are read after the login's
+  own and their intervals appended (`Exchange.DelegatedAvailability`); one
+  that fails fails the read.
+
   ## The window is read in slices
 
   One request cannot carry the sync window: the Availability service refuses a
@@ -459,8 +466,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
     from = Keyword.fetch!(opts, :start_time)
     to = Keyword.fetch!(opts, :end_time)
 
-    with {:ok, address} <- mailbox(config) do
-      BusyIntervals.fetch(config, address, from, to)
+    with {:ok, address} <- mailbox(config),
+         {:ok, own} <- BusyIntervals.fetch(config, address, from, to),
+         {:ok, delegated} <- DelegatedAvailability.fetch(config, from, to) do
+      {:ok, own ++ delegated}
     end
   end
 

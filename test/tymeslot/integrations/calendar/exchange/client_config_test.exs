@@ -80,6 +80,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientConfigTest do
                ["a@x.com"]
     end
 
+    test "carries the calendar list, which names the other mailboxes availability reads" do
+      integration = integration()
+
+      assert ClientConfig.new(integration).calendar_list == integration.calendar_list
+    end
+
     test "decrypts the credentials the schema stores encrypted" do
       # A freshly loaded row has nil virtual fields, so a conversion that read
       # them directly would build a client with no credentials at all.
