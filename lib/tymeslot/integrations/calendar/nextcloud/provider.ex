@@ -226,7 +226,8 @@ defmodule Tymeslot.Integrations.Calendar.Nextcloud.Provider do
       base_url: integration.base_url,
       username: decrypted.username,
       password: decrypted.password,
-      calendar_paths: integration.calendar_paths
+      calendar_paths: integration.calendar_paths,
+      known_calendars: integration.calendar_list
     }
 
     case discover_calendars(new(config)) do

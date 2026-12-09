@@ -15,6 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
   import Tymeslot.CalDAVTestHelpers
 
   alias Tymeslot.Integrations.Calendar.CalDAV.{Discovery, XmlHandler}
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
 
   # The guessed discovery path for this client is `/calendars/bob/`, which the
   # RFC 4791 tests leave unrouted so that it 404s.
@@ -113,7 +114,113 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
       assert {:ok, [_bob]} = Discovery.discover_calendars(@client, skip_breaker: true)
 
       asked = drain_requests(:principal_props)
-      assert asked == Enum.take(writers, 20)
+      assert Enum.sort(asked) == Enum.sort(Enum.take(writers, 20))
+    end
+
+    test "keeps the known calendars of a delegator past the twentieth" do
+      writers = for n <- 1..21, do: "/remote.php/dav/principals/users/writer#{n}/"
+      serve(%{rfc4791_routes() | {:proxy, @bob} => proxy_for_xml(writers, [])})
+
+      assert {:ok, [_bob, kept]} =
+               Discovery.discover_calendars(knowing([alice_calendar()]), skip_breaker: true)
+
+      assert {kept.path, kept.owner_name} == {@alice_home <> "personal/", "Alice"}
+    end
+  end
+
+  describe "a rediscovery keeps the delegated calendars it cannot confirm" do
+    test "when the delegator's home does not answer" do
+      serve(%{rfc4791_routes() | {:listing, @alice_home} => 503})
+
+      assert {:ok, calendars} =
+               Discovery.discover_calendars(knowing([alice_calendar()]), skip_breaker: true)
+
+      assert Enum.map(calendars, &{&1.path, &1.owner_name, &1.selected}) == [
+               {@bob_home <> "personal/", nil, false},
+               {@carol_home <> "personal/", "Carol", false},
+               {@alice_home <> "personal/", "Alice", false}
+             ]
+    end
+
+    test "when the delegator's principal does not answer" do
+      serve(%{rfc4791_routes() | {:principal_props, @alice} => 503})
+
+      assert {:ok, calendars} =
+               Discovery.discover_calendars(knowing([alice_calendar()]), skip_breaker: true)
+
+      assert Enum.map(calendars, & &1.owner_name) == [nil, "Carol", "Alice"]
+    end
+
+    test "when the proxy request fails" do
+      serve(%{rfc4791_routes() | {:proxy, @bob} => 503})
+
+      known = [alice_calendar(), carol_calendar()]
+      assert {:ok, calendars} = Discovery.discover_calendars(knowing(known), skip_breaker: true)
+      assert Enum.map(calendars, & &1.owner_name) == [nil, "Alice", "Carol"]
+    end
+
+    test "when the account's own principal does not answer" do
+      serve(Map.delete(guessed_path_routes(), {:principal, "/"}))
+
+      assert {:ok, calendars} =
+               Discovery.discover_calendars(knowing([alice_calendar()]), skip_breaker: true)
+
+      assert Enum.map(calendars, & &1.owner_name) == [nil, "Alice"]
+    end
+
+    test "when the delegator has not answered by the deadline" do
+      with_scoped_config(:tymeslot, :caldav_proxy_deadline_ms, 200)
+      serve(%{rfc4791_routes() | {:listing, @alice_home} => :no_answer})
+
+      assert {:ok, calendars} =
+               Discovery.discover_calendars(knowing([alice_calendar()]), skip_breaker: true)
+
+      # Carol answered in time and is listed afresh; Alice is kept.
+      assert Enum.map(calendars, & &1.owner_name) == [nil, "Carol", "Alice"]
+    end
+
+    test "but lists nothing it was not already told about" do
+      serve(%{rfc4791_routes() | {:listing, @alice_home} => 503})
+
+      assert {:ok, calendars} = Discovery.discover_calendars(@client, skip_breaker: true)
+      assert Enum.map(calendars, & &1.owner_name) == [nil, "Carol"]
+    end
+  end
+
+  describe "a rediscovery leaves out the delegated calendars the server says are gone" do
+    test "a delegator the proxy answer no longer names" do
+      serve(%{rfc4791_routes() | {:proxy, @bob} => proxy_for_xml([], [@carol])})
+
+      assert {:ok, calendars} =
+               Discovery.discover_calendars(knowing([alice_calendar()]), skip_breaker: true)
+
+      assert Enum.map(calendars, & &1.owner_name) == [nil, "Carol"]
+    end
+
+    test "a calendar the delegator's listed home no longer holds" do
+      serve(rfc4791_routes())
+
+      known = [alice_calendar(@alice_home <> "old%20plans/")]
+      assert {:ok, calendars} = Discovery.discover_calendars(knowing(known), skip_breaker: true)
+
+      assert Enum.map(calendars, & &1.path) == [
+               @bob_home <> "personal/",
+               @alice_home <> "personal/",
+               @carol_home <> "personal/"
+             ]
+    end
+
+    test "under a listed home, while another delegator does not answer" do
+      serve(%{rfc4791_routes() | {:principal_props, @carol} => 503})
+
+      known = [alice_calendar(@alice_home <> "old/"), carol_calendar()]
+      assert {:ok, calendars} = Discovery.discover_calendars(knowing(known), skip_breaker: true)
+
+      assert Enum.map(calendars, & &1.path) == [
+               @bob_home <> "personal/",
+               @alice_home <> "personal/",
+               @carol_home <> "personal/"
+             ]
     end
   end
 
@@ -174,6 +281,32 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
     end
   end
 
+  # The client a rediscovery builds: it carries the integration's stored
+  # calendar list.
+  defp knowing(known), do: Map.put(@client, :known_calendars, known)
+
+  defp alice_calendar(path \\ @alice_home <> "personal/"),
+    do: %CalendarEntry{
+      id: path,
+      path: path,
+      name: "Personal",
+      selected: true,
+      owner_name: "Alice"
+    }
+
+  defp carol_calendar do
+    path = @carol_home <> "personal/"
+
+    %CalendarEntry{
+      id: path,
+      path: path,
+      name: "Personal",
+      selected: true,
+      read_only: true,
+      owner_name: "Carol"
+    }
+  end
+
   defp rfc4791_routes do
     %{
       {:principal, "/"} => principal_xml(@bob),
@@ -209,6 +342,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
       send(test, {:dav_request, key})
 
       case Map.get(routes, key, 404) do
+        # Held until the task asking is killed at the deadline.
+        :no_answer ->
+          receive do
+            :never_sent -> conn
+          end
+
         status when is_integer(status) ->
           Conn.send_resp(conn, status, "")
 

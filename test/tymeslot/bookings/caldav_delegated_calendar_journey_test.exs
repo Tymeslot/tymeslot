@@ -24,8 +24,10 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.CalDAVTestHelpers
   import Tymeslot.ConfigTestHelpers
 
+  alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.Availability.Offer
@@ -34,10 +36,13 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Runtime.EventOperations
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Security.Encryption
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
 
@@ -45,6 +50,13 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
   @bob "/remote.php/dav/calendars/bob/personal/"
   @alice "/remote.php/dav/calendars/alice/personal/"
   @carol "/remote.php/dav/calendars/carol/personal/"
+
+  @bob_principal "/remote.php/dav/principals/users/bob/"
+  @alice_principal "/remote.php/dav/principals/users/alice/"
+  @carol_principal "/remote.php/dav/principals/users/carol/"
+  @bob_home "/remote.php/dav/calendars/bob/"
+  @alice_home "/remote.php/dav/calendars/alice/"
+  @carol_home "/remote.php/dav/calendars/carol/"
 
   setup do
     TestMocks.setup_email_mocks()
@@ -67,6 +79,7 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
         user: user,
         provider: "nextcloud",
         base_url: "https://cloud.example.com/remote.php/dav",
+        username_encrypted: Encryption.encrypt("bob"),
         calendar_paths: [@bob, @alice, @carol],
         default_booking_calendar_id: @bob,
         calendar_list: [
@@ -191,6 +204,111 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
     refute Enum.any?(requests(ctx.server), fn {_m, path} -> path =~ "/mallory/" end)
   end
 
+  describe "a delegated calendar reached through discovery" do
+    # Connected with only Bob's own calendar; Alice's arrives by discovery.
+    setup %{integration: integration, server: server} do
+      Agent.update(server, &%{&1 | dav: discovery_routes()})
+
+      integration =
+        integration
+        |> Changeset.change(
+          calendar_paths: [@bob],
+          calendar_list: [
+            %{id: @bob, path: @bob, name: "Personal", selected: true, primary: true}
+          ]
+        )
+        |> Repo.update!()
+
+      %{integration: integration}
+    end
+
+    test "stays chosen and blocking while its owner's server does not answer", ctx do
+      refresh(ctx)
+
+      {:ok, _updated} =
+        Calendar.set_calendar_state(ctx.user.id, ctx.integration.id, @alice, :block)
+
+      for unanswered <- [
+            {:listing, @alice_home},
+            {:principal_props, @alice_principal},
+            {:proxy, @bob_principal}
+          ] do
+        route(ctx.server, unanswered, 503)
+
+        assert %{selected: true, blocks_availability: true} =
+                 Enum.find(refresh(ctx), &(&1.path == @alice))
+
+        assert alice_in_use?(ctx)
+        assert removed(ctx) == []
+        assert emailed() == []
+        refute "10:00 AM" in slots(ctx)
+
+        route(ctx.server, unanswered, discovery_routes()[unanswered])
+      end
+    end
+
+    test "is removed once the delegation is withdrawn", ctx do
+      refresh(ctx)
+
+      {:ok, _updated} =
+        Calendar.set_calendar_state(ctx.user.id, ctx.integration.id, @alice, :block)
+
+      route(ctx.server, {:proxy, @bob_principal}, proxy_for_xml([], [@carol_principal]))
+
+      refute Enum.any?(refresh(ctx), &(&1.path == @alice))
+      refute alice_in_use?(ctx)
+      assert removed(ctx) == [@alice]
+      assert emailed() == [["Personal"]]
+      assert "10:00 AM" in slots(ctx)
+    end
+  end
+
+  # The refresh opening the meeting type form starts.
+  defp refresh(%{integration: integration, user: user}) do
+    {:ok, _pid} = Calendar.refresh_calendar_list_async(integration.id, user.id, "meeting-form")
+    id = integration.id
+    assert_receive {:calendar_list_refreshed, "meeting-form", ^id, listed}, 5_000
+    listed
+  end
+
+  defp alice_in_use?(%{integration: integration}) do
+    CalendarIntegrationSchema
+    |> Repo.get!(integration.id)
+    |> Map.fetch!(:calendar_list)
+    |> Enum.any?(&(&1.path == @alice and &1.selected and &1.blocks_availability))
+  end
+
+  defp removed(%{integration: integration}) do
+    CalendarIntegrationSchema
+    |> Repo.get!(integration.id)
+    |> Map.fetch!(:removed_calendars)
+    |> Enum.map(& &1.id)
+  end
+
+  defp emailed, do: Enum.map(all_enqueued(worker: EmailWorker), & &1.args["calendar_names"])
+
+  defp route(server, key, answer),
+    do: Agent.update(server, &%{&1 | dav: Map.put(&1.dav, key, answer)})
+
+  # Bob's own account (guessed path, then his principal for the proxy step),
+  # Alice delegating for writing and Carol for reading.
+  defp discovery_routes do
+    %{
+      {:listing, @bob_home} =>
+        calendar_listing_xml(@bob_home, [{@bob, "Personal", ["read", "write"]}]),
+      {:principal, "/remote.php/dav/"} => principal_xml(@bob_principal),
+      {:proxy, @bob_principal} => proxy_for_xml([@alice_principal], [@carol_principal]),
+      {:principal_props, @alice_principal} =>
+        delegator_principal_xml(@alice_principal, "Alice", @alice_home, "alice@example.com"),
+      {:listing, @alice_home} =>
+        calendar_listing_xml(@alice_home, [{@alice, "Personal", ["read", "write"]}]),
+      {:principal_props, @carol_principal} =>
+        delegator_principal_xml(@carol_principal, "Carol", @carol_home, nil),
+      {:listing, @carol_home} =>
+        calendar_listing_xml(@carol_home, [{@carol, "Personal", ["read", "write"]}])
+    }
+  end
+
   # A create the way the calendar grid makes one: it names the calendar it
   # wants, and the client's guard decides whether that is honoured.
   defp create_event(ctx, calendar_id, uid \\ "grid-event-1") do
@@ -258,7 +376,10 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
         %{
           resources: Map.new(resources, fn {k, v} -> {k, Map.new(v)} end),
           requests: [],
-          hosts: []
+          hosts: [],
+          # Discovery's PROPFINDs, by `{kind, path}` (`propfind_kind/1`);
+          # every other PROPFIND draws an empty multistatus.
+          dav: %{}
         }
       end)
 
@@ -314,7 +435,29 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
     end
   end
 
+  defp answer(state, %{method: "PROPFIND"} = conn, body) do
+    case Map.get(state.dav, {propfind_kind(body), conn.request_path}) do
+      nil ->
+        {Conn.resp(conn, 207, multistatus(%{})), state}
+
+      status when is_integer(status) ->
+        {Conn.resp(conn, status, ""), state}
+
+      xml ->
+        {conn |> Conn.put_resp_content_type("application/xml") |> Conn.resp(207, xml), state}
+    end
+  end
+
   defp answer(state, conn, _body), do: {Conn.resp(conn, 207, multistatus(%{})), state}
+
+  defp propfind_kind(body) do
+    cond do
+      body =~ "current-user-principal" -> :principal
+      body =~ "calendar-proxy-write-for" -> :proxy
+      body =~ "calendar-home-set" -> :principal_props
+      true -> :listing
+    end
+  end
 
   defp multistatus(items) do
     responses =

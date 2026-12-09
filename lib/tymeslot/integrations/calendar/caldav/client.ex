@@ -42,7 +42,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
     # reconnecting it): it has to reach a server whose host breaker its
     # earlier failures opened, since that is how the breaker gets closed.
     # Those paths are rate-limited per user already.
-    skip_breaker: false
+    skip_breaker: false,
+    # The integration's stored calendar list, for a rediscovery only: a
+    # delegator whose server does not answer keeps the calendars last listed
+    # for them (`CalDAV.ProxyDiscovery`). Empty for every other client.
+    known_calendars: []
   ]
 
   @type t :: %__MODULE__{
@@ -54,7 +58,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
           calendar_paths: [String.t()],
           writable_calendar_paths: [String.t()],
           free_busy_paths: [String.t()],
-          skip_breaker: boolean()
+          skip_breaker: boolean(),
+          known_calendars: [Tymeslot.Integrations.Calendar.CalendarEntry.t()]
         }
 
   @doc """
@@ -89,7 +94,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
         writable_calendar_paths: config[:writable_calendar_paths],
         free_busy_paths: config[:free_busy_paths],
         skip_breaker: config[:skip_breaker] || false,
-        calendar_integration_id: config[:calendar_integration_id]
+        calendar_integration_id: config[:calendar_integration_id],
+        known_calendars: config[:known_calendars]
       },
       provider: provider
     )
@@ -119,6 +125,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
       free_busy_paths: Map.get(config, :free_busy_paths) || [],
       skip_breaker: Map.get(config, :skip_breaker, false),
       calendar_integration_id: Map.get(config, :calendar_integration_id),
+      known_calendars: Map.get(config, :known_calendars) || [],
       provider: provider
     }
   end

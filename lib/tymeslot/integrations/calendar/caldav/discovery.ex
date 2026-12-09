@@ -19,7 +19,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
      - PROPFIND calendar-home-set → calendar list
   3. Adds the calendars other people delegated to the account
      (`CalDAV.ProxyDiscovery`), best-effort: on a server without the proxy
-     extension the account's own calendars come back unchanged.
+     extension the account's own calendars come back unchanged. A
+     rediscovery keeps the delegated calendars it already knew whose server
+     did not answer.
 
   Callers receive `CalendarEntry` structs — never raw HTTP responses, XML, or
   intermediate maps.
