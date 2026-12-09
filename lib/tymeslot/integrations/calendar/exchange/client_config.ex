@@ -110,7 +110,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientConfig do
       verify_ssl: integration.verify_ssl,
       provider_account_email: integration.provider_account_email,
       delegated_mailboxes: integration.delegated_mailboxes,
-      calendar_list: integration.calendar_list || []
+      calendar_list: integration.calendar_list
     })
     |> new()
   end
