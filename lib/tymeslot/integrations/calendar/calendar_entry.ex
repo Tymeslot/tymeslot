@@ -39,6 +39,12 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
     * `:free_busy_only` — the calendar is shared with the account as busy
       times only (Google's `freeBusyReader`): Tymeslot can block on it but
       has no events to show, defaults to `false`
+    * `:owner_name` — display name of the person whose calendar this is,
+      set only when it is not the integration account's own calendar (a
+      calendar shared with or delegated to the account). Defaults to `nil`.
+    * `:owner_address` — that person's email address, under the same rule.
+      Defaults to `nil`. A provider that books or reads busy times on the
+      owner's behalf uses it as the owner's mailbox.
     * `:color` — provider display colour (Google `backgroundColor`, Outlook
       `color`, CalDAV `calendar-color`), when supplied
     * `:raw` — internal passthrough for keys `cast/1` doesn't recognise
@@ -46,7 +52,15 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
       `can_edit`/`owner`, discovery's `metadata`/`provider`), so a
       round-trip through this type never silently drops data it doesn't
       understand. Not part of the public reading surface: callers must not
-      read or rely on this field, only the ten named ones above.
+      read or rely on this field, only the twelve named ones above.
+
+  Every provider follows one rule for the owner fields: both `nil` means
+  "the account's own calendar", so they are never filled for the account's
+  own calendars. They are named `:owner_name`/`:owner_address` rather than
+  `:owner` because Outlook already stores an `owner` key in `:raw` (the
+  owner's name, for every calendar including the account's own), and that
+  legacy key is not read as either field. `owner_label/1` gives the text to
+  show next to a shared calendar's name.
 
   `:primary` and `:color` were added after `:id`/`:path`/`:name`/`:type`/
   `:selected`/`:read_only`. No writer rewrote already-persisted
@@ -60,7 +74,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
 
   use Ecto.Type
 
-  @known_keys ~w(id path href name type selected read_only primary color blocks_availability free_busy_only)
+  @known_keys ~w(id path href name type selected read_only primary color blocks_availability free_busy_only owner_name owner_address)
 
   @type t :: %__MODULE__{
           id: String.t() | nil,
@@ -73,6 +87,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
           blocks_availability: boolean(),
           free_busy_only: boolean(),
           color: String.t() | nil,
+          owner_name: String.t() | nil,
+          owner_address: String.t() | nil,
           raw: map()
         }
 
@@ -86,6 +102,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
             blocks_availability: true,
             free_busy_only: false,
             color: nil,
+            owner_name: nil,
+            owner_address: nil,
             raw: %{}
 
   @impl Ecto.Type
@@ -108,6 +126,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
        blocks_availability: fetch(map, :blocks_availability) != false,
        free_busy_only: fetch(map, :free_busy_only) || false,
        color: fetch(map, :color),
+       owner_name: fetch(map, :owner_name),
+       owner_address: fetch(map, :owner_address),
        raw: extract_raw(map)
      }}
   end
@@ -131,7 +151,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
        "primary" => entry.primary,
        "blocks_availability" => entry.blocks_availability,
        "free_busy_only" => entry.free_busy_only,
-       "color" => entry.color
+       "color" => entry.color,
+       "owner_name" => entry.owner_name,
+       "owner_address" => entry.owner_address
      })}
   end
 
@@ -166,6 +188,17 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
   end
 
   @doc """
+  The text that says whose calendar this is: the owner's name when present
+  and not blank, else the owner's address, else `nil` (the account's own
+  calendar).
+  """
+  @spec owner_label(t() | map()) :: String.t() | nil
+  def owner_label(calendar) do
+    %__MODULE__{owner_name: name, owner_address: address} = normalize(calendar)
+    present(name) || present(address)
+  end
+
+  @doc """
   Fills the fallbacks callers repeatedly re-derive by hand: `path` falls
   back to `id` (CalDAV discovery emits only `id`), `id` falls back to the
   resulting `path`, and a missing `name` becomes `"Calendar"`. Idempotent —
@@ -176,6 +209,12 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
     path = entry.path || entry.id
     %{entry | path: path, id: entry.id || path, name: entry.name || "Calendar"}
   end
+
+  defp present(value) when is_binary(value) do
+    if String.trim(value) == "", do: nil, else: value
+  end
+
+  defp present(_value), do: nil
 
   defp fetch(map, key) when is_atom(key) do
     case Map.fetch(map, key) do

@@ -674,3 +674,8 @@ msgstr "czas lokalny"
 #, elixir-autogen, elixir-format
 msgid "© %{year} Tymeslot. All rights reserved."
 msgstr "© %{year} Tymeslot. Wszelkie prawa zastrzeżone."
+
+#: lib/tymeslot/integrations/calendar/display_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{calendar} (%{owner})"
+msgstr "%{calendar} (%{owner})"

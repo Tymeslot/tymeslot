@@ -672,3 +672,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "© %{year} Tymeslot. All rights reserved."
 msgstr ""
+
+#: lib/tymeslot/integrations/calendar/display_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "%{calendar} (%{owner})"
+msgstr "%{calendar} (%{owner})"
