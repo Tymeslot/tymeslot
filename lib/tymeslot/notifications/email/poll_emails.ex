@@ -200,7 +200,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
         delivered =
           DeliveryClaims.once(job_id, "host", fn ->
             poll
-            |> PollHostNudge.render(variant_atom(variant), results_url())
+            |> PollHostNudge.render(variant_atom(variant), UrlBuilder.dashboard_url(:polls))
             |> Delivery.deliver()
             |> delivery_outcome()
           end)
@@ -252,7 +252,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
     delivered =
       DeliveryClaims.once(job_id, "host", fn ->
         poll
-        |> PollVoteDigest.render(voters, results_url())
+        |> PollVoteDigest.render(voters, UrlBuilder.dashboard_url(:polls))
         |> Delivery.deliver()
         |> delivery_outcome()
       end)
@@ -488,10 +488,8 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
   end
 
   defp personal_url(poll, username, participant) do
-    UrlBuilder.build_url("/#{username}/poll/#{poll.token}?p=#{participant.token}")
+    UrlBuilder.poll_url(username, poll.token, p: participant.token)
   end
-
-  defp results_url, do: UrlBuilder.build_url("/dashboard/polls")
 
   defp host_username(%{user: %{profile: %ProfileSchema{username: username}}})
        when is_binary(username),

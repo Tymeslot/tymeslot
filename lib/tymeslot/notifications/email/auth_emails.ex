@@ -131,7 +131,9 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_no_password_to_reset(%{"user_id" => user_id}) do
     with {:ok, user} <- fetch_user(user_id, "no-password-to-reset notice") do
-      result = Config.email_service_module().send_no_password_to_reset(user, sign_in_url())
+      result =
+        Config.email_service_module().send_no_password_to_reset(user, UrlBuilder.sign_in_url())
+
       notice_outcome(result, user, "no-password-to-reset notice")
     end
   end
@@ -143,8 +145,8 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
       result =
         Config.email_service_module().send_signup_attempt_notice(
           user,
-          sign_in_url(),
-          UrlBuilder.build_url("/auth/reset-password")
+          UrlBuilder.sign_in_url(),
+          UrlBuilder.password_reset_request_url()
         )
 
       notice_outcome(result, user, "sign-up attempt notice")
@@ -184,7 +186,7 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
       id: nil
     }
 
-    restore_url = if args["restorable"] == true, do: sign_in_url()
+    restore_url = if args["restorable"] == true, do: UrlBuilder.sign_in_url()
 
     case DateTime.from_iso8601(scheduled_at) do
       {:ok, at, _offset} -> deliver_account_deletion_notice(recipient, at, restore_url)
@@ -203,8 +205,6 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
         DeliveryOutcome.from_error(reason, "Failed to send account deletion notice")
     end
   end
-
-  defp sign_in_url, do: UrlBuilder.build_url("/auth/login")
 
   defp notice_outcome({:ok, _result}, user, label) do
     Logger.info("Queued account notice sent", notice: label, user_id: user.id)
