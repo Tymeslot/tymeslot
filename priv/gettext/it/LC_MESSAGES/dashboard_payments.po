@@ -615,3 +615,8 @@ msgstr "La modifica della valuta reimposterà su gratuito ogni tipo di riunione 
 #, elixir-autogen, elixir-format
 msgid "Currency updated. Paid meeting-type prices have been reset."
 msgstr "Valuta aggiornata. I prezzi dei tipi di riunione a pagamento sono stati reimpostati."
+
+#: lib/tymeslot_web/helpers/payments_access_message.ex
+#, elixir-autogen, elixir-format
+msgid "Unable to verify subscription status. Please try again."
+msgstr "Impossibile verificare lo stato dell'abbonamento. Riprova."

@@ -615,3 +615,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Currency updated. Paid meeting-type prices have been reset."
 msgstr ""
+
+#: lib/tymeslot_web/helpers/payments_access_message.ex
+#, elixir-autogen, elixir-format
+msgid "Unable to verify subscription status. Please try again."
+msgstr ""

@@ -22,7 +22,7 @@ defmodule TymeslotWeb.Helpers.PaymentsAccessMessage do
   def for_reason(:feature_access_checker_failed),
     do:
       dgettext(
-        "dashboard_meeting_form",
+        "dashboard_payments",
         "Unable to verify subscription status. Please try again."
       )
 

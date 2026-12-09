@@ -615,3 +615,8 @@ msgstr "Trocar a moeda torna gratuitos todos os tipos de reunião pagos, porque 
 #, elixir-autogen, elixir-format
 msgid "Currency updated. Paid meeting-type prices have been reset."
 msgstr "Moeda atualizada. Os preços dos tipos de reunião pagos foram zerados."
+
+#: lib/tymeslot_web/helpers/payments_access_message.ex
+#, elixir-autogen, elixir-format
+msgid "Unable to verify subscription status. Please try again."
+msgstr "Não foi possível verificar o status da assinatura. Tente novamente."

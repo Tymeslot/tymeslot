@@ -178,7 +178,10 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.PageSettingsComponent do
             class="text-token-sm text-tymeslot-500"
             data-testid="page-invitation-only-note"
           >
-            {dgettext("dashboard_embed", "Invitation-only types are shared from their invitations.")}
+            {dgettext(
+              "dashboard_booking_pages",
+              "Invitation-only types are shared from their invitations."
+            )}
           </p>
         </fieldset>
 

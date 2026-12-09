@@ -615,3 +615,8 @@ msgstr "Beim Wechsel der Währung wird jeder kostenpflichtige Termintyp auf kost
 #, elixir-autogen, elixir-format
 msgid "Currency updated. Paid meeting-type prices have been reset."
 msgstr "Währung aktualisiert. Preise kostenpflichtiger Termintypen wurden zurückgesetzt."
+
+#: lib/tymeslot_web/helpers/payments_access_message.ex
+#, elixir-autogen, elixir-format
+msgid "Unable to verify subscription status. Please try again."
+msgstr "Abonnementstatus konnte nicht überprüft werden. Bitte versuchen Sie es erneut."

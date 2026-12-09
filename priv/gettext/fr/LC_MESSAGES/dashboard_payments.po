@@ -615,3 +615,8 @@ msgstr "Changer de devise rendra gratuits tous les types de réunion payants : l
 #, elixir-autogen, elixir-format
 msgid "Currency updated. Paid meeting-type prices have been reset."
 msgstr "Devise mise à jour. Les prix des types de réunion payants ont été réinitialisés."
+
+#: lib/tymeslot_web/helpers/payments_access_message.ex
+#, elixir-autogen, elixir-format
+msgid "Unable to verify subscription status. Please try again."
+msgstr "Impossible de vérifier le statut de l’abonnement. Veuillez réessayer."

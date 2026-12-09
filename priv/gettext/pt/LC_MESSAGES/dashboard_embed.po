@@ -449,7 +449,6 @@ msgid "Hidden from your booking pages, but anyone with this snippet or link can 
 msgstr "Oculto nas suas páginas de agendamento, mas qualquer pessoa com este trecho ou link pode agendá-lo."
 
 #: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
-#: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Invitation-only types are shared from their invitations."
 msgstr "Os tipos só com convite são compartilhados pelos próprios convites."
