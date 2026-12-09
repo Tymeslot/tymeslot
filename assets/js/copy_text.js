@@ -21,6 +21,8 @@ function copyBySelection(text, trigger) {
   try {
     textarea.focus({ preventScroll: true })
     textarea.select()
+    // iOS Safari copies nothing from select() alone.
+    textarea.setSelectionRange(0, text.length)
     return document.execCommand("copy")
   } catch (_error) {
     return false
