@@ -215,8 +215,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRowTest do
           myself: "target"
         )
 
-      assert html =~ ~s(phx-click="connect_provider")
-      assert html =~ ~s(phx-value-provider="google")
+      assert html =~ ~s(phx-click="reconnect_oauth")
+      assert html =~ ~s(phx-value-id="42")
       assert html =~ "Reconnect"
     end
 

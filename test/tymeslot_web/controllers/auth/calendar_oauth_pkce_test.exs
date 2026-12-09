@@ -21,6 +21,7 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper
+  alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Repo
   alias Tymeslot.Test.LogCapture
 
@@ -82,9 +83,9 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
     assert [_one] = Repo.all(CalendarIntegrationSchema)
   end
 
-  # An integration connected before Tymeslot asked for shared calendars keeps
-  # booking as it is; its Upgrade reconnects that same integration, and the
-  # fresh consent's grant is what it records.
+  # An Outlook connection without shared calendars keeps booking as it is;
+  # its Upgrade reauthorises that same integration, and the fresh consent's
+  # grant is what it records.
   test "upgrading an Outlook connection records the shared calendars grant", %{
     conn: conn,
     user: user
@@ -107,7 +108,9 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
     granted =
       "https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared offline_access"
 
-    expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
+    expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, body, _headers, _opts ->
+      assert URI.decode_query(body)["scope"] == MicrosoftConfig.calendar_scope()
+
       {:ok,
        %Req.Response{
          status: 200,
@@ -152,6 +155,52 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
            }
 
     refute Calendar.needs_scope_upgrade?(upgraded)
+  end
+
+  test "an upgrade Microsoft answers without shared calendars says so, and stays offered", %{
+    conn: conn,
+    user: user
+  } do
+    own_only = "https://graph.microsoft.com/Calendars.ReadWrite offline_access"
+
+    integration =
+      insert(:calendar_integration,
+        user: user,
+        provider: "outlook",
+        base_url: "https://graph.microsoft.com/v1.0",
+        oauth_scope: own_only,
+        provider_account_id: "outlook-oid",
+        calendar_list: [%{"id" => "cal1", "name" => "Calendar", "selected" => true}]
+      )
+
+    {:ok, url} = Calendar.initiate_scope_upgrade(user.id, integration.id)
+    query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+
+    expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
+      {:ok,
+       %Req.Response{
+         status: 200,
+         body:
+           Jason.encode!(%{
+             "access_token" => "at",
+             "refresh_token" => "rt",
+             "expires_in" => 3600,
+             "scope" => own_only,
+             "id_token" => id_token("outlook-oid")
+           })
+       }}
+    end)
+
+    callback =
+      conn
+      |> log_in_user(user)
+      |> get(~p"/auth/outlook/calendar/callback", %{"code" => "code", "state" => query["state"]})
+
+    assert Flash.get(callback.assigns.flash, :error) ==
+             "Microsoft did not grant access to shared calendars. Your organisation's administrator may need to approve it."
+
+    refute Flash.get(callback.assigns.flash, :info)
+    assert Calendar.needs_scope_upgrade?(Repo.reload!(integration))
   end
 
   defp id_token(oid) do

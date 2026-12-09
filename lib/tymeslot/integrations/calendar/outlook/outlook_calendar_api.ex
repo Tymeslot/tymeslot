@@ -385,7 +385,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
       TokenEndpoint.refresh_grant(
         MicrosoftConfig,
         integration.refresh_token,
-        integration.oauth_scope || MicrosoftConfig.calendar_scope(),
+        integration.oauth_scope || MicrosoftConfig.scope(),
         log_context: [
           integration_id: integration.id,
           user_id: integration.user_id,

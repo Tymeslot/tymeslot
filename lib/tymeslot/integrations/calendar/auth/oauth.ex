@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper, as: OutlookOAuthHelper
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
+  alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Integrations.Shared.OAuthConfig
@@ -50,6 +51,8 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
     - `:return_to` — relative path to redirect to after the OAuth callback
     - `:login_hint`, `:integration_id` — target the account already
       connected when reconnecting
+    - `:scope` — Outlook only: the scope to ask for, if not the one a new
+      connection asks for
   """
   @spec initiate(provider(), user_id(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
   def initiate(provider, user_id, opts \\ []) when is_integer(user_id) do
@@ -92,13 +95,41 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
   end
 
   @doc """
+  Starts the reconnection of one of `user_id`'s OAuth integrations and
+  returns the authorisation URL.
+
+  Google starts a fresh consent, matched to the integration by its account
+  at the callback. Outlook reauthorises that integration, hinting its
+  account, and asks for the scope it holds (see
+  `Tymeslot.Integrations.Calendar.Outlook.Provider.reconnect_scope/1`), so
+  repairing a connection never depends on consent to anything new. An
+  integration that is not `user_id`'s is `{:error, :not_found}`.
+  """
+  @spec initiate_reconnect(user_id(), pos_integer()) ::
+          {:ok, String.t()} | {:error, :not_found | :invalid_provider | String.t()}
+  def initiate_reconnect(user_id, integration_id)
+      when is_integer(user_id) and is_integer(integration_id) do
+    with {:ok, integration} <- Management.get_calendar_integration(integration_id, user_id) do
+      reconnect(integration, user_id)
+    end
+  end
+
+  defp reconnect(%CalendarIntegrationSchema{provider: "google"}, user_id),
+    do: initiate(:google, user_id)
+
+  defp reconnect(%CalendarIntegrationSchema{provider: "outlook"} = integration, user_id),
+    do: reauthorise_outlook(integration, user_id, OutlookProvider.reconnect_scope(integration))
+
+  defp reconnect(_integration, _user_id), do: {:error, :invalid_provider}
+
+  @doc """
   Starts the consent that grants one of `user_id`'s integrations the scope it
   lacks (see `needs_scope_upgrade?/1`) and returns the authorisation URL.
 
-  Google starts a fresh consent. Outlook reconnects that integration, hinting
-  its account, so the callback updates it in place and records the newly
-  granted scope. An integration that is not `user_id`'s is
-  `{:error, :not_found}`.
+  Google starts a fresh consent. Outlook reauthorises that integration,
+  hinting its account and asking for the shared calendars too, so the
+  callback updates it in place and records the newly granted scope. An
+  integration that is not `user_id`'s is `{:error, :not_found}`.
   """
   @spec initiate_scope_upgrade(user_id(), pos_integer()) ::
           {:ok, String.t()} | {:error, :not_found | :invalid_provider | String.t()}
@@ -113,17 +144,21 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
     do: initiate(:google, user_id)
 
   defp upgrade(%CalendarIntegrationSchema{provider: "outlook"} = integration, user_id),
-    do:
-      initiate(:outlook, user_id,
-        integration_id: integration.id,
-        login_hint: integration.provider_account_email
-      )
+    do: reauthorise_outlook(integration, user_id, MicrosoftConfig.calendar_scope())
 
   defp upgrade(_integration, _user_id), do: {:error, :invalid_provider}
 
+  defp reauthorise_outlook(integration, user_id, scope) do
+    initiate(:outlook, user_id,
+      integration_id: integration.id,
+      login_hint: integration.provider_account_email,
+      scope: scope
+    )
+  end
+
   @doc """
   Whether an OAuth integration's granted scope falls short of what Tymeslot
-  now asks for: Google without event write access, Outlook without the
+  can ask for: Google without event write access, Outlook without the
   calendars shared with the account. Never true for other providers.
   """
   @spec needs_scope_upgrade?(CalendarIntegrationSchema.t() | map()) :: boolean()

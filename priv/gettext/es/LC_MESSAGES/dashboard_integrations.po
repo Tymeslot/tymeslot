@@ -491,3 +491,8 @@ msgstr[1] "%{count} salas de reunión de esta integración todavía existen, inc
 #, elixir-autogen, elixir-format
 msgid "Also delete these meeting rooms. Attendees of upcoming meetings will find their join link no longer works."
 msgstr "Eliminar también estas salas de reunión. Los asistentes de las próximas reuniones verán que su enlace para unirse ya no funciona."
+
+#: lib/tymeslot_web/controllers/integrations/oauth_callback_handler.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft did not grant access to shared calendars. Your organisation's administrator may need to approve it."
+msgstr "Microsoft no concedió acceso a los calendarios compartidos. Puede que el administrador de tu organización tenga que aprobarlo."

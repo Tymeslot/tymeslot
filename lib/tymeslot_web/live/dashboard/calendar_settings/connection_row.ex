@@ -234,8 +234,9 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
   defp upgrade_variant("google"), do: :warning
   defp upgrade_variant(_provider), do: :neutral
 
-  # Always-visible reconnect control: oauth providers re-trigger
-  # `connect_provider`, everything else opens the CalDAV reconnect modal.
+  # Always-visible reconnect control: oauth providers reauthorise the
+  # integration through `reconnect_oauth`, everything else opens the CalDAV
+  # reconnect modal.
   # `variant` picks the tile style: `:attention` when the integration needs
   # re-authentication, `:normal` otherwise (see `reconnect_button_class/1`).
   attr :provider, :string, required: true
@@ -265,8 +266,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
     """
   end
 
-  defp reconnect_action(provider, _integration_id, myself) when provider in ["google", "outlook"],
-    do: ["phx-click": "connect_provider", "phx-value-provider": provider, "phx-target": myself]
+  defp reconnect_action(provider, integration_id, myself) when provider in ["google", "outlook"],
+    do: ["phx-click": "reconnect_oauth", "phx-value-id": integration_id, "phx-target": myself]
 
   defp reconnect_action(_provider, integration_id, _myself),
     do: [

@@ -20,12 +20,17 @@ defmodule Tymeslot.Integrations.Calendar.Auth.OAuthHelperBehaviour do
             ) :: String.t()
 
   # Optional because only the Google helper needs it: Outlook implements this
-  # behaviour too but its authorisation URL takes no caller-supplied scopes.
+  # behaviour too but takes its scope as an option to `authorization_url/3`.
   # The same goes for `refresh_access_token`, which only Google Meet's refresh
   # calls (through the Google helper); the Outlook calendar refresh runs in
   # `OutlookCalendarAPI.refresh_token/1`.
   @optional_callbacks authorization_url: 4, refresh_access_token: 2, refresh_access_token: 3
-  @type callback_error :: :calendar_scope_missing | :duplicate_account | :not_found | String.t()
+  @type callback_error ::
+          :calendar_scope_missing
+          | :shared_calendars_not_granted
+          | :duplicate_account
+          | :not_found
+          | String.t()
 
   # The code, the redirect URI, and the callback's state, already verified as
   # issued to the user completing it, with its flow's `:code_verifier`.

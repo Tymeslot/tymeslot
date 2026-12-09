@@ -491,6 +491,15 @@ defmodule Tymeslot.Integrations.Calendar do
   defdelegate complete_oauth(provider, code, state, user_id), to: OAuth, as: :complete
 
   @doc """
+  Starts the reconnection of one of the user's Google or Outlook
+  integrations, and returns the authorisation URL. See
+  `Tymeslot.Integrations.Calendar.OAuth.initiate_reconnect/2`.
+  """
+  @spec initiate_reconnect(user_id(), integration_id()) ::
+          {:ok, String.t()} | {:error, :not_found | :invalid_provider | String.t()}
+  defdelegate initiate_reconnect(user_id, integration_id), to: OAuth
+
+  @doc """
   Starts the consent that grants one of the user's Google or Outlook
   integrations the scope it lacks, and returns the authorisation URL. See
   `Tymeslot.Integrations.Calendar.OAuth.initiate_scope_upgrade/2`.

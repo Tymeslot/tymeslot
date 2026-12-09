@@ -25,6 +25,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   alias Tymeslot.Integrations.Calendar.Recurrence.SeriesSplit, as: RecurrenceSplit
   alias Tymeslot.Integrations.Calendar.Shared.{ErrorHandler, MultiCalendarFetch, ProviderCommon}
   alias Tymeslot.Integrations.Calendar.Shared.FetchAggregate.Outcome
+  alias Tymeslot.Integrations.Shared.MicrosoftConfig
 
   require Logger
 
@@ -58,9 +59,30 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
 
   def needs_scope_upgrade?(_integration), do: false
 
-  # Microsoft reports a granted scope as the full URI or the bare name,
-  # depending on the flow, so only the part after the last `/` is compared.
-  defp shared_calendars_granted?(scope) do
+  @doc """
+  The scope a reconnect of `integration` asks for: `MicrosoftConfig.calendar_scope/0`
+  when it was granted shared calendars, else `MicrosoftConfig.scope/0`, so a
+  reconnect keeps what the host chose and asks for nothing new. The stored
+  scope is not replayed as it stands: what Microsoft reports as granted can
+  leave out `offline_access` and the OpenID scopes, without which a reconnect
+  gets no refresh token and no id token.
+  """
+  @spec reconnect_scope(CalendarIntegrationSchema.t()) :: String.t()
+  def reconnect_scope(%CalendarIntegrationSchema{oauth_scope: scope}) do
+    if shared_calendars_granted?(scope),
+      do: MicrosoftConfig.calendar_scope(),
+      else: MicrosoftConfig.scope()
+  end
+
+  @doc """
+  Whether `scope` includes `Calendars.ReadWrite.Shared`. Microsoft reports a
+  granted scope as the full URI or the bare name, depending on the flow, so
+  only the part after the last `/` is compared.
+  """
+  @spec shared_calendars_granted?(String.t() | nil) :: boolean()
+  def shared_calendars_granted?(nil), do: false
+
+  def shared_calendars_granted?(scope) do
     scope
     |> String.split()
     |> Enum.any?(fn granted ->

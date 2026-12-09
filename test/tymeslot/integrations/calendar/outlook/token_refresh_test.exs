@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.TokenRefreshTest do
   import Mox
 
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
+  alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LogCapture
 
@@ -109,13 +110,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.TokenRefreshTest do
     end
 
     # An integration connected before its scope was recorded refreshes with
-    # the scope a new calendar connection requests.
-    test "a refresh without a stored scope asks for shared calendars", %{
+    # the scope a new calendar connection requests, which a refresh cannot
+    # widen into shared calendars.
+    test "a refresh without a stored scope asks for the account's own calendars", %{
       integration: integration
     } do
       expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, body, _headers, _opts ->
-        scope = URI.decode_query(body)["scope"]
-        assert "https://graph.microsoft.com/Calendars.ReadWrite.Shared" in String.split(scope)
+        assert URI.decode_query(body)["scope"] == MicrosoftConfig.scope()
 
         {:ok, %Req.Response{status: 200, body: ~s({"access_token":"at"})}}
       end)

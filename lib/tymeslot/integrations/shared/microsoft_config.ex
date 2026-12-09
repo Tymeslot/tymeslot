@@ -15,14 +15,19 @@ defmodule Tymeslot.Integrations.Shared.MicrosoftConfig do
 
   @base_url "https://login.microsoftonline.com/common/oauth2/v2.0"
 
-  # Teams creates its meetings as events in the account's own calendar, so it
-  # needs only `Calendars.ReadWrite`; `email` puts the account's address in
-  # the id token.
+  # Teams creates its meetings as events in the account's own calendar, and an
+  # Outlook calendar connection starts with that calendar too, so both ask for
+  # `Calendars.ReadWrite` only; `email` puts the account's address in the id
+  # token.
   @scope "https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/User.Read offline_access openid profile email"
 
-  # The Outlook calendar also reads and writes calendars other people share
-  # with or delegate to the account. Graph lists those under `/me/calendars`
-  # only once `Calendars.ReadWrite.Shared` is granted.
+  # An Outlook calendar connection the host upgrades also reads and writes
+  # calendars other people share with or delegate to the account. Graph lists
+  # those under `/me/calendars` only once `Calendars.ReadWrite.Shared` is
+  # granted. It is asked for only by that upgrade: Microsoft does not document
+  # it as available to personal accounts, and an organisation that requires an
+  # administrator to approve it would otherwise block every connection and
+  # reconnection.
   @calendar_scope "#{@scope} https://graph.microsoft.com/Calendars.ReadWrite.Shared"
 
   @doc "The client id; raises when it is not configured."
@@ -51,13 +56,17 @@ defmodule Tymeslot.Integrations.Shared.MicrosoftConfig do
   @doc "The token endpoint for code exchange and refresh."
   def token_url, do: "#{@base_url}/token"
 
-  @doc "The scope Teams requests: the account's own calendar only."
+  @doc """
+  The scope Teams and a new Outlook calendar connection request: the
+  account's own calendars only.
+  """
   @spec scope() :: String.t()
   def scope, do: @scope
 
   @doc """
-  The scope the Outlook calendar requests: `scope/0` plus access to the
-  calendars shared with or delegated to the account.
+  The scope an Outlook calendar connection requests once the host upgrades
+  it: `scope/0` plus access to the calendars shared with or delegated to the
+  account.
   """
   @spec calendar_scope() :: String.t()
   def calendar_scope, do: @calendar_scope

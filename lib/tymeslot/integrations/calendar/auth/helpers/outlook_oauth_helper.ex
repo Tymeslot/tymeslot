@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CallbackPersistence
+  alias Tymeslot.Integrations.Calendar.Outlook.Provider
   alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Integrations.Shared.OAuth.IdToken
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
@@ -23,6 +24,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
 
   @doc """
   Generates the OAuth authorization URL for Microsoft/Outlook Calendar.
+
+  ## Options
+    - `:scope` — the scope to ask for, `MicrosoftConfig.scope/0` unless
+      given. The state carries it, so the code exchange names the same one.
+    - `:integration_id`, `:login_hint`, `:return_to` — as for
+      `Tymeslot.Integrations.Calendar.OAuth.initiate/3`.
   """
   @impl Tymeslot.Integrations.Calendar.Auth.OAuthHelperBehaviour
   @spec authorization_url(pos_integer(), String.t(), keyword()) :: String.t()
@@ -30,11 +37,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
     integration_id = Keyword.get(options, :integration_id)
     login_hint = Keyword.get(options, :login_hint)
     return_to = Keyword.get(options, :return_to)
+    scope = Keyword.get(options, :scope, MicrosoftConfig.scope())
 
     state =
       State.generate(user_id, MicrosoftConfig.state_secret(), integration_id,
         return_to: return_to,
-        nonce: PendingFlow.nonce(options)
+        nonce: PendingFlow.nonce(options),
+        scope: scope
       )
 
     params =
@@ -43,7 +52,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
           client_id: MicrosoftConfig.client_id!(),
           redirect_uri: redirect_uri,
           response_type: "code",
-          scope: MicrosoftConfig.calendar_scope(),
+          scope: scope,
           state: state,
           response_mode: "query",
           prompt: "select_account"
@@ -57,6 +66,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
   @doc """
   Handles the OAuth callback for the user `state` (already verified) names,
   and creates or updates their calendar integration.
+
+  A flow that asked for shared calendars and came back without them still
+  stores the new tokens, and returns `{:error, :shared_calendars_not_granted}`
+  so the host is told why the upgrade did not take.
   """
   @impl Tymeslot.Integrations.Calendar.Auth.OAuthHelperBehaviour
   @spec handle_callback(String.t(), String.t(), State.validated()) ::
@@ -67,8 +80,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
         redirect_uri,
         %{user_id: user_id, integration_id: integration_id} = flow
       ) do
+    scope = flow[:scope] || MicrosoftConfig.scope()
+
     with {:ok, tokens} <-
-           exchange_code_for_tokens(code, redirect_uri, code_verifier: flow[:code_verifier]),
+           exchange_code_for_tokens(code, redirect_uri,
+             code_verifier: flow[:code_verifier],
+             scope: scope
+           ),
          {:ok, integration} <-
            CallbackPersistence.upsert(
              "outlook",
@@ -77,6 +95,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
              with_account(tokens, user_id)
            ) do
       enqueue_initial_sync(integration)
+      ensure_shared_calendars_granted(integration, scope)
+    end
+  end
+
+  defp ensure_shared_calendars_granted(integration, requested_scope) do
+    if Provider.shared_calendars_granted?(requested_scope) and
+         not Provider.shared_calendars_granted?(integration.oauth_scope) do
+      {:error, :shared_calendars_not_granted}
+    else
       {:ok, integration}
     end
   end
@@ -107,11 +134,18 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
 
   @doc """
   Exchanges authorization code for access and refresh tokens.
+
+  `opts[:scope]` must be the scope the authorisation request asked for
+  (`MicrosoftConfig.scope/0` unless given): Microsoft rejects an exchange
+  naming more, and it stands in for the granted scope when the response names
+  none.
   """
   @impl Tymeslot.Integrations.Calendar.Auth.OAuthHelperBehaviour
   @spec exchange_code_for_tokens(String.t(), String.t(), keyword()) ::
           {:ok, map()} | {:error, String.t()}
   def exchange_code_for_tokens(code, redirect_uri, opts \\ []) do
+    scope = Keyword.get(opts, :scope, MicrosoftConfig.scope())
+
     with {:ok, client_id} <- MicrosoftConfig.fetch_client_id(),
          {:ok, client_secret} <- MicrosoftConfig.fetch_client_secret() do
       body =
@@ -121,11 +155,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
           client_secret: client_secret,
           redirect_uri: redirect_uri,
           grant_type: "authorization_code",
-          scope: MicrosoftConfig.calendar_scope()
+          scope: scope
         })
 
       case TokenEndpoint.exchange_code(MicrosoftConfig.token_url(), body,
-             fallback_scope: MicrosoftConfig.calendar_scope(),
+             fallback_scope: scope,
              log_context: [provider: :outlook]
            ) do
         {:ok, tokens} -> {:ok, tokens}

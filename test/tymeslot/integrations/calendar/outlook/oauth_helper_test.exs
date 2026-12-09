@@ -6,6 +6,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper
+  alias Tymeslot.Integrations.Shared.MicrosoftConfig
+  alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Workers.RefreshOutlookCalendarWorker
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -29,13 +31,26 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
       assert url =~ "scope=https%3A%2F%2Fgraph.microsoft.com%2FCalendars.ReadWrite"
     end
 
-    test "the Outlook authorisation URL asks for shared calendars" do
-      url = OAuthHelper.authorization_url(1, "http://uri")
+    test "a new connection asks for the account's own calendars only" do
+      query = 1 |> OAuthHelper.authorization_url("http://uri") |> query()
 
-      scope =
-        url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query() |> Map.fetch!("scope")
+      assert query["scope"] == MicrosoftConfig.scope()
+      assert {:ok, %{scope: nil}} = State.verify(query["state"], :microsoft, 1)
+    end
 
-      assert "https://graph.microsoft.com/Calendars.ReadWrite.Shared" in String.split(scope)
+    test "a flow given a scope asks for it, and its state carries it to the exchange" do
+      query =
+        1
+        |> OAuthHelper.authorization_url("http://uri",
+          scope: MicrosoftConfig.calendar_scope(),
+          pkce: %{nonce: "nonce", code_challenge: "challenge"}
+        )
+        |> query()
+
+      assert query["scope"] == MicrosoftConfig.calendar_scope()
+
+      assert {:ok, %{scope: scope}} = State.verify(query["state"], :microsoft, 1)
+      assert scope == MicrosoftConfig.calendar_scope()
     end
 
     test "accepts options for login_hint" do
@@ -101,6 +116,67 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
   # A sync that kept failing pauses the integration, and a paused calendar
   # gives up its place as the primary. Reconnecting reactivates it, and a user
   # with no other calendar has to get it back as the primary too.
+  describe "handle_callback/3 asking for shared calendars" do
+    setup do
+      user = insert(:user)
+      insert(:profile, user: user)
+
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "outlook",
+          provider_account_id: "outlook-oid",
+          oauth_scope: "Calendars.ReadWrite",
+          calendar_list: [%{"id" => "cal1", "name" => "Calendar", "selected" => true}]
+        )
+
+      %{
+        integration: integration,
+        flow: %{
+          user_id: user.id,
+          integration_id: integration.id,
+          scope: MicrosoftConfig.calendar_scope()
+        }
+      }
+    end
+
+    test "names the flow's scope in the code exchange", %{flow: flow} do
+      granted = "Calendars.ReadWrite Calendars.ReadWrite.Shared"
+
+      expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, body, _headers, _opts ->
+        assert URI.decode_query(body)["scope"] == MicrosoftConfig.calendar_scope()
+        token_response(%{"scope" => granted, "id_token" => id_token("outlook-oid")})
+      end)
+
+      expect(OutlookCalendarAPIMock, :list_calendars, fn _integration ->
+        {:ok, [%{"id" => "cal1", "name" => "Calendar", "isDefaultCalendar" => true}]}
+      end)
+
+      assert {:ok, upgraded} = OAuthHelper.handle_callback("code", "http://uri", flow)
+      assert upgraded.oauth_scope == granted
+    end
+
+    test "keeps the new tokens but reports shared calendars not granted", %{
+      flow: flow,
+      integration: integration
+    } do
+      expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
+        token_response(%{
+          "access_token" => "at-renewed",
+          "scope" => "Calendars.ReadWrite",
+          "id_token" => id_token("outlook-oid")
+        })
+      end)
+
+      assert {:error, :shared_calendars_not_granted} =
+               OAuthHelper.handle_callback("code", "http://uri", flow)
+
+      reloaded = integration |> Repo.reload!() |> CalendarIntegrationSchema.decrypt_credentials()
+      assert reloaded.access_token == "at-renewed"
+      assert reloaded.oauth_scope == "Calendars.ReadWrite"
+    end
+  end
+
   describe "handle_callback/3 reconnecting a paused integration" do
     test "makes it the primary again when the user has none" do
       user = insert(:user)
@@ -151,26 +227,42 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
   end
 
   describe "token operations" do
-    test "exchange_code_for_tokens falls back to the calendar scope when the response omits it" do
-      # Microsoft may answer without `refresh_token` or `scope`. The requested
-      # calendar scope is then the recorded one, otherwise the integration would
-      # be stored as having no permissions at all.
-      expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
-        {:ok,
-         %{
-           status: 200,
-           body:
-             Jason.encode!(%{
-               "access_token" => "at",
-               "expires_in" => 3600
-             })
-         }}
+    # Microsoft may answer without `refresh_token` or `scope`. The requested
+    # scope is then the recorded one, otherwise the integration would be
+    # stored as having no permissions at all.
+    test "exchange_code_for_tokens falls back to the requested scope when the response omits it" do
+      expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, body, _headers, _opts ->
+        assert URI.decode_query(body)["scope"] == MicrosoftConfig.scope()
+        token_response(%{})
       end)
 
       assert {:ok, tokens} = OAuthHelper.exchange_code_for_tokens("code", "uri")
       assert tokens.access_token == "at"
       assert is_nil(tokens.refresh_token)
-      assert tokens.scope =~ "https://graph.microsoft.com/Calendars.ReadWrite"
+      assert tokens.scope == MicrosoftConfig.scope()
+    end
+
+    test "the fallback is the scope the flow asked for, so shared calendars are not assumed" do
+      expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
+        token_response(%{})
+      end)
+
+      assert {:ok, %{scope: scope}} =
+               OAuthHelper.exchange_code_for_tokens("code", "uri",
+                 scope: MicrosoftConfig.calendar_scope()
+               )
+
+      assert scope == MicrosoftConfig.calendar_scope()
     end
   end
+
+  defp token_response(fields) do
+    {:ok,
+     %{
+       status: 200,
+       body: Jason.encode!(Map.merge(%{"access_token" => "at", "expires_in" => 3600}, fields))
+     }}
+  end
+
+  defp query(url), do: url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
 end
