@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderWritesTest do
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Exchange.Provider
@@ -124,6 +125,38 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderWritesTest do
       # mailbox always has a default calendar, so there is no configuration in
       # which an Exchange integration exists but cannot receive a booking.
       assert %{booking_folder_id: :calendar} = Provider.build_booking_client_config(integration())
+    end
+
+    test "build_booking_client_config/1 falls back to the login's main calendar" do
+      calendars = [
+        %CalendarEntry{id: "second-folder", name: "Second", selected: true},
+        %CalendarEntry{id: "own-cal", name: "Calendar", primary: true, selected: true}
+      ]
+
+      assert %{booking_folder_id: "own-cal"} =
+               Provider.build_booking_client_config(integration(%{calendar_list: calendars}))
+    end
+
+    # Bookings go into another person's calendar only where they were sent
+    # there: a meeting type naming it, or the calendar nominated for them.
+    test "build_booking_client_config/1 never falls back to another person's calendar" do
+      calendars = [
+        %CalendarEntry{
+          id: "alex-cal",
+          name: "Calendar",
+          selected: true,
+          owner_address: "alex@example.com"
+        },
+        %CalendarEntry{id: "own-cal", name: "Calendar", primary: true, selected: false}
+      ]
+
+      assert %{booking_folder_id: "own-cal"} =
+               Provider.build_booking_client_config(integration(%{calendar_list: calendars}))
+
+      assert %{booking_folder_id: :calendar} =
+               Provider.build_booking_client_config(
+                 integration(%{calendar_list: Enum.take(calendars, 1)})
+               )
     end
 
     test "build_booking_client_config/1 carries the integration the mapping is persisted against" do

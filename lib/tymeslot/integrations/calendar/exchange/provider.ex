@@ -119,6 +119,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Calendar.AvailabilityView
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CreatedEvent
@@ -618,15 +619,17 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   defp chosen_folder("calendar"), do: :calendar
   defp chosen_folder(calendar_id), do: calendar_id
 
-  # Which folder a booking lands in, in the order the dashboard offers them:
-  # the calendar the owner nominated, then the first one they selected, then
-  # the mailbox's default. The last is what makes this always resolvable, and
-  # it is also the folder the item read falls back to, so a booking cannot be
-  # written somewhere the grid then refuses to show it.
+  # Which folder a booking lands in when its meeting type names none: the
+  # calendar the owner nominated, else the login's main calendar (the one
+  # `Calendar.Blocking` keeps blocking for bookings), else the mailbox's
+  # default, which makes this always resolvable. Never another person's
+  # calendar: it takes only the bookings sent to it.
   defp booking_folder(integration) do
     case Map.get(integration, :default_booking_calendar_id) do
       nominated when nominated in [nil, ""] ->
-        List.first(selected_calendar_ids(integration)) || :calendar
+        integration
+        |> Map.get(:calendar_list, [])
+        |> Enum.find_value(:calendar, &if(&1.primary and CalendarEntry.own?(&1), do: &1.id))
 
       nominated ->
         nominated
