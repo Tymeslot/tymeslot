@@ -17,11 +17,10 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       the host's configured booking_theme.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :telemetry
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
@@ -35,6 +34,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Themes.Catalog
 
   setup do
@@ -112,27 +112,20 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     # broadcast lands in the mailbox and `handle_info(:paid, _)` corrects the
     # assigns once mount finishes. Before the fix, subscribe hadn't happened
     # yet at this point, so the broadcast is simply never delivered.
-    handler_id = "quill-payment-processing-mount-race-#{inspect(make_ref())}"
+    fired = :atomics.new(1, [])
 
-    :telemetry.attach(
-      handler_id,
-      [:tymeslot, :repo, :query],
-      fn _event, _measurements, %{source: source}, _config ->
-        if source == "booking_payments" do
-          :telemetry.detach(handler_id)
+    TelemetryCapture.attach_handler([[:tymeslot, :repo, :query]], fn _event,
+                                                                     _measurements,
+                                                                     meta ->
+      if meta[:source] == "booking_payments" and :atomics.compare_exchange(fired, 1, 0, 1) == :ok do
+        {:ok, _bp} =
+          BookingPaymentQueries.update(bp, %{status: :paid, paid_at: DateTime.utc_now(:second)})
 
-          {:ok, _bp} =
-            BookingPaymentQueries.update(bp, %{status: :paid, paid_at: DateTime.utc_now(:second)})
+        {:ok, _meeting} = MeetingQueries.update_meeting(meeting, %{status: :confirmed})
 
-          {:ok, _meeting} = MeetingQueries.update_meeting(meeting, %{status: :confirmed})
-
-          PubSub.broadcast(Tymeslot.PubSub, "meeting_payment:#{meeting.id}", :paid)
-        end
-      end,
-      nil
-    )
-
-    on_exit(fn -> :telemetry.detach(handler_id) end)
+        PubSub.broadcast(Tymeslot.PubSub, "meeting_payment:#{meeting.id}", :paid)
+      end
+    end)
 
     {:ok, view, _html} =
       live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
@@ -586,34 +579,25 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       stripe_checkout_session_id: "cs_TEST"
     )
 
-    ref = make_ref()
-    parent = self()
-    handler_id = "quill-payment-processing-dead-render-#{inspect(ref)}"
-    data_sources = ~w(booking_payments)
-
-    :telemetry.attach(
-      handler_id,
-      [:tymeslot, :repo, :query],
-      fn _event, _measurements, %{source: source}, _config ->
-        if source in data_sources, do: send(parent, {:db_query, ref, source})
-      end,
-      nil
-    )
-
-    on_exit(fn -> :telemetry.detach(handler_id) end)
+    ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])
 
     get(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
 
-    received_sources =
-      Enum.flat_map(1..50, fn _iteration ->
-        receive do
-          {:db_query, ^ref, source} -> [source]
-        after
-          0 -> []
-        end
-      end)
+    received_sources = drain_booking_payment_reads(ref, [])
 
     assert received_sources == [],
            "Data-loading queries fired during dead render: #{inspect(received_sources)}"
+  end
+
+  defp drain_booking_payment_reads(ref, acc) do
+    receive do
+      {[:tymeslot, :repo, :query], ^ref, _measurements, %{source: "booking_payments"}} ->
+        drain_booking_payment_reads(ref, ["booking_payments" | acc])
+
+      {[:tymeslot, :repo, :query], ^ref, _measurements, _metadata} ->
+        drain_booking_payment_reads(ref, acc)
+    after
+      0 -> acc
+    end
   end
 end

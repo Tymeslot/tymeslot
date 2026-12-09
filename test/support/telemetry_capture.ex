@@ -11,6 +11,10 @@ defmodule Tymeslot.Test.TelemetryCapture do
   the tasks they start. An event emitted outside the test's caller chain (a
   named GenServer, a live Oban queue) is not forwarded. The handler is detached
   when the test exits.
+
+  `attach_handler/2` is the same filter for a test that must act in the
+  emitting process itself (hold it, change data under it, or read its state)
+  rather than receive a message.
   """
 
   alias ExUnit.Callbacks
@@ -22,21 +26,42 @@ defmodule Tymeslot.Test.TelemetryCapture do
   """
   @spec attach([:telemetry.event_name()]) :: reference()
   def attach(events) when is_list(events) do
+    pid = self()
     ref = make_ref()
-    config = %{pid: self(), ref: ref, scope: ProcessScope.current()}
 
-    :ok = :telemetry.attach_many(ref, events, &__MODULE__.handle_event/4, config)
-    Callbacks.on_exit(fn -> :telemetry.detach(ref) end)
+    attach_handler(ref, events, fn event, measurements, metadata ->
+      send(pid, {event, ref, measurements, metadata})
+    end)
+  end
 
-    ref
+  @doc """
+  Attaches a handler for `events` that calls `fun` with the event, its
+  measurements and its metadata, in the emitting process, for the calling
+  test's own events only. Returns the handler id, for a test that detaches
+  it early; otherwise it is detached when the test exits.
+  """
+  @spec attach_handler(
+          [:telemetry.event_name()],
+          (:telemetry.event_name(), map(), map() -> term())
+        ) :: reference()
+  def attach_handler(events, fun) when is_list(events) and is_function(fun, 3),
+    do: attach_handler(make_ref(), events, fun)
+
+  defp attach_handler(id, events, fun) do
+    config = %{fun: fun, scope: ProcessScope.current()}
+
+    :ok = :telemetry.attach_many(id, events, &__MODULE__.handle_event/4, config)
+    Callbacks.on_exit(fn -> :telemetry.detach(id) end)
+
+    id
   end
 
   @doc false
   # Runs in the emitting process, so `ProcessScope.current/0` names the test
   # that process works for.
   @spec handle_event(:telemetry.event_name(), map(), map(), map()) :: :ok
-  def handle_event(event, measurements, metadata, %{pid: pid, ref: ref, scope: scope}) do
-    if ProcessScope.current() == scope, do: send(pid, {event, ref, measurements, metadata})
+  def handle_event(event, measurements, metadata, %{fun: fun, scope: scope}) do
+    if ProcessScope.current() == scope, do: fun.(event, measurements, metadata)
     :ok
   end
 end

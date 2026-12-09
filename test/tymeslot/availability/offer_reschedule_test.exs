@@ -13,12 +13,11 @@ defmodule Tymeslot.Availability.OfferRescheduleTest do
   cap nor mint its own cache entries.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: :telemetry
 
   import Tymeslot.AvailabilityTestHelpers
 
@@ -28,13 +27,13 @@ defmodule Tymeslot.Availability.OfferRescheduleTest do
   alias Tymeslot.Infrastructure.{AvailabilityCache, CacheStore}
   alias Tymeslot.Scheduling.ThemeFlow
   alias Tymeslot.TestMocks
+  alias Tymeslot.Test.TelemetryCapture
 
   @timezone "Etc/UTC"
 
   setup do
     TestMocks.setup_all_mocks()
     TestMocks.stub_no_calendar_events()
-    AvailabilityCache.clear_all()
 
     %{user: user, profile: profile} =
       create_always_bookable_profile(timezone: @timezone, profile: %{max_bookings_per_day: 1})
@@ -134,10 +133,10 @@ defmodule Tymeslot.Availability.OfferRescheduleTest do
     test "offers the rest of the day without looking the booking up again",
          %{user: user, meeting: meeting} = context do
       {:ok, loaded} = ThemeFlow.reschedule_context(meeting.uid, user.id)
-      count_lookups_of(meeting.uid)
+      lookups = watch_lookups_of(meeting.uid)
 
       assert "10:00 AM" in slots(context, meeting.uid, loaded)
-      refute_received {:booking_lookup, _uid}
+      assert drain_lookups(lookups) == []
     end
 
     # Only a load of this organiser's own booking stands in for the lookup;
@@ -154,10 +153,10 @@ defmodule Tymeslot.Availability.OfferRescheduleTest do
         )
 
       {:ok, loaded} = ThemeFlow.reschedule_context(other_meeting.uid, other_user.id)
-      count_lookups_of(other_meeting.uid)
+      lookups = watch_lookups_of(other_meeting.uid)
 
       assert slots(context, other_meeting.uid, loaded) == []
-      assert_received {:booking_lookup, _uid}
+      assert [_first | _rest] = drain_lookups(lookups)
     end
 
     test "ignores a load of a booking other than the one the link names",
@@ -169,22 +168,26 @@ defmodule Tymeslot.Availability.OfferRescheduleTest do
   end
 
   # The lookup by uid, which names the uid first; the booking-limit count
-  # that leaves the booking out names it too, last.
-  defp count_lookups_of(uid) do
-    parent = self()
-    handler_id = "offer-reschedule-lookup-#{uid}"
+  # that leaves the booking out names it too, last. Returns the capture ref
+  # for `drain_lookups/1`.
+  defp watch_lookups_of(uid) do
+    ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])
+    {ref, uid}
+  end
 
-    :telemetry.attach(
-      handler_id,
-      [:tymeslot, :repo, :query],
-      fn _event, _measurements, %{source: source, params: params}, _config ->
-        if source == "meetings" and match?([^uid | _], params),
-          do: send(parent, {:booking_lookup, uid})
-      end,
-      nil
-    )
+  defp drain_lookups({ref, uid}), do: drain_lookups(ref, uid, [])
 
-    on_exit(fn -> :telemetry.detach(handler_id) end)
+  defp drain_lookups(ref, uid, acc) do
+    receive do
+      {[:tymeslot, :repo, :query], ^ref, _measurements,
+       %{source: "meetings", params: [^uid | _rest]}} ->
+        drain_lookups(ref, uid, [uid | acc])
+
+      {[:tymeslot, :repo, :query], ^ref, _measurements, _metadata} ->
+        drain_lookups(ref, uid, acc)
+    after
+      0 -> acc
+    end
   end
 
   defp request(%{profile: profile, meeting_type: meeting_type}, reschedule_uid, loaded \\ nil) do

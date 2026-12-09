@@ -7,18 +7,17 @@ defmodule TymeslotWeb.Dashboard.LanguagesLoadTest do
   `Tymeslot.ContentTranslations.Catalogue.items/1` reads once per call and
   saving a meeting type's translation does not touch.
   """
-  # The query handler is global, so a concurrent test would add its own reads.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :i18n
   @moduletag :live
-  @moduletag sync: :telemetry
 
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
 
   setup :setup_dashboard_user
 
@@ -27,20 +26,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesLoadTest do
     insert(:venue, user: user, name: "Studio")
     meeting_type = insert(:meeting_type, user: user, name: "Intro call")
 
-    parent = self()
-    ref = make_ref()
-    handler_id = "languages-load-#{inspect(ref)}"
-
-    :telemetry.attach(
-      handler_id,
-      [:tymeslot, :repo, :query],
-      fn _event, _measurements, %{source: source}, _config ->
-        if source == "venues", do: send(parent, {:venues_read, ref})
-      end,
-      nil
-    )
-
-    on_exit(fn -> :telemetry.detach(handler_id) end)
+    ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])
 
     %{ref: ref, meeting_type: meeting_type}
   end
@@ -72,7 +58,11 @@ defmodule TymeslotWeb.Dashboard.LanguagesLoadTest do
 
   defp reads(ref, count \\ 0) do
     receive do
-      {:venues_read, ^ref} -> reads(ref, count + 1)
+      {[:tymeslot, :repo, :query], ^ref, _measurements, %{source: "venues"}} ->
+        reads(ref, count + 1)
+
+      {[:tymeslot, :repo, :query], ^ref, _measurements, _metadata} ->
+        reads(ref, count)
     after
       0 -> count
     end
