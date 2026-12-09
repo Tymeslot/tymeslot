@@ -5,14 +5,12 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
   while Stripe keeps it, then attempted as any other.
   """
 
-  # async: false: admin alerts are captured through application env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :integration
   @moduletag :capture_log
-  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.Factory
@@ -28,7 +26,7 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.Workers.SendBookingPaymentRefunded
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   setup do
     host = insert(:user)

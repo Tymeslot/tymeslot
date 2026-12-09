@@ -1,9 +1,8 @@
 defmodule Tymeslot.Infrastructure.AdminAlertsTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :infrastructure
   @moduletag :unit
-  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.ConfigTestHelpers
@@ -24,8 +23,7 @@ defmodule Tymeslot.Infrastructure.AdminAlertsTest do
   end
 
   setup do
-    setup_config(:tymeslot, admin_alerts_impl: TestNotifier)
-    :ok
+    with_scoped_config(:tymeslot, admin_alerts_impl: TestNotifier)
   end
 
   describe "report/2" do
@@ -94,7 +92,7 @@ defmodule Tymeslot.Infrastructure.AdminAlertsTest do
   end
 
   describe "report/2 headlines" do
-    setup :capture_admin_alerts
+    setup :capture_scoped_admin_alerts
 
     test ":dispute_created shows the Stripe dispute reason" do
       AdminAlerts.report(:dispute_created,
@@ -125,7 +123,7 @@ defmodule Tymeslot.Infrastructure.AdminAlertsTest do
     # Nothing vets an unregistered type, so the warning must not hand the
     # JSON log encoder a raw term (a tuple does not encode) or an address.
     test "still sends, and logs the type formatted and masked" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
       type = {:unregistered, "ops@example.com"}
 
       assert :ok = AdminAlerts.send_alert(type, %{})
@@ -143,7 +141,10 @@ defmodule Tymeslot.Infrastructure.AdminAlertsTest do
   describe "check_config/0" do
     for {label, recipient} <- [nil: nil, malformed: "not-an-email"] do
       test "logs one error naming the fix when enabled with a #{label} recipient" do
-        with_config(:tymeslot, admin_alerts_enabled: true, admin_alert_email: unquote(recipient))
+        with_scoped_config(:tymeslot,
+          admin_alerts_enabled: true,
+          admin_alert_email: unquote(recipient)
+        )
 
         assert [%{level: :error, msg: msg}] = check_config_events()
         assert LogCapture.message_text(msg) =~ "ADMIN_ALERT_EMAIL"
@@ -152,13 +153,13 @@ defmodule Tymeslot.Infrastructure.AdminAlertsTest do
     end
 
     test "logs nothing when alerts are disabled, even without a recipient" do
-      with_config(:tymeslot, admin_alerts_enabled: false, admin_alert_email: nil)
+      with_scoped_config(:tymeslot, admin_alerts_enabled: false, admin_alert_email: nil)
 
       assert check_config_events() == []
     end
 
     test "logs nothing when enabled with a recipient that has no other job" do
-      with_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         admin_alerts_enabled: true,
         admin_alert_email: "ops@example.com",
         email: [from_email: "hello@example.com", contact_recipient: "support@example.com"]
@@ -179,7 +180,7 @@ defmodule Tymeslot.Infrastructure.AdminAlertsTest do
            ["email from address", "contact recipient"]}
         ] do
       test "warns when the recipient is also the #{label}" do
-        with_config(:tymeslot,
+        with_scoped_config(:tymeslot,
           admin_alerts_enabled: true,
           admin_alert_email: " Hello@Example.com ",
           email: unquote(email)
@@ -194,7 +195,7 @@ defmodule Tymeslot.Infrastructure.AdminAlertsTest do
     end
 
     test "does not warn about a shared recipient when alerts are disabled" do
-      with_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         admin_alerts_enabled: false,
         admin_alert_email: "hello@example.com",
         email: [from_email: "hello@example.com", contact_recipient: "hello@example.com"]
@@ -205,7 +206,7 @@ defmodule Tymeslot.Infrastructure.AdminAlertsTest do
   end
 
   defp check_config_events do
-    LogCapture.with_capture(fn ->
+    LogCapture.with_capture([scope: :test], fn ->
       assert :ok = AdminAlerts.check_config()
       LogCapture.drain()
     end)

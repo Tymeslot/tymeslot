@@ -74,8 +74,8 @@ defmodule Tymeslot.AppSettingsEnvHelpers do
   end
 
   @doc """
-  Enables the generic OIDC provider and gives it client credentials, so it
-  counts as a usable sign-in path. `restore_app_settings_env/1` restores
+  Enables the generic OIDC provider, with client credentials and endpoints, so
+  it counts as a usable sign-in path. `restore_app_settings_env/1` restores
   `:social_auth`; `:oauth_provider` is not an AppSettings key, so this
   restores it itself.
   """
@@ -92,7 +92,10 @@ defmodule Tymeslot.AppSettingsEnvHelpers do
 
     Application.put_env(:tymeslot, :oauth_provider,
       client_id: "oidc-client-id",
-      client_secret: "oidc-client-secret"
+      client_secret: "oidc-client-secret",
+      authorize_url: "https://idp.example.com/authorize",
+      token_url: "https://idp.example.com/token",
+      userinfo_url: "https://idp.example.com/userinfo"
     )
 
     Application.put_env(:tymeslot, :social_auth,

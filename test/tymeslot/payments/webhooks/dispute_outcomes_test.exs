@@ -1,10 +1,10 @@
 defmodule Tymeslot.Payments.Webhooks.DisputeOutcomesTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :payments
-  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.PaymentEventCapture
   import Tymeslot.Factory
 
@@ -14,25 +14,17 @@ defmodule Tymeslot.Payments.Webhooks.DisputeOutcomesTest do
   alias Tymeslot.StripeStub
 
   setup do
-    original_manager = Application.get_env(:tymeslot, :subscription_manager)
-
     # Dispute routing for charges without invoice/subscription references
-    # depends on a subscription manager being configured; pin it so earlier
-    # suites that mutate the env cannot leak into these tests.
-    Application.put_env(
+    # depends on a subscription manager being configured.
+    with_scoped_config(
       :tymeslot,
       :subscription_manager,
       Tymeslot.Payments.SubscriptionManagerMock
     )
 
-    on_exit(fn -> restore(:subscription_manager, original_manager) end)
-
-    capture_admin_alerts()
+    capture_scoped_admin_alerts()
     capture_payment_events()
   end
-
-  defp restore(key, nil), do: Application.delete_env(:tymeslot, key)
-  defp restore(key, value), do: Application.put_env(:tymeslot, key, value)
 
   defp dispute(status, attrs \\ %{}) do
     Map.merge(
@@ -80,7 +72,7 @@ defmodule Tymeslot.Payments.Webhooks.DisputeOutcomesTest do
   # unrecorded.
   describe "handle/1 — a failed hand-off" do
     setup do
-      Application.put_env(:tymeslot, :payment_event_handler, FailingHandler)
+      with_scoped_config(:tymeslot, :payment_event_handler, FailingHandler)
       StripeStub.stub(:retrieve_charge, subscription_charge())
       :ok
     end
@@ -253,13 +245,10 @@ defmodule Tymeslot.Payments.Webhooks.DisputeOutcomesTest do
     # the dispute's evidence (the customer's name and addresses) stays out of
     # the job table.
     test "one-time won dispute enqueues the won notice to the operator" do
-      Application.put_env(:tymeslot, :dispute_alert_template, DisputeTemplate)
-      Application.put_env(:tymeslot, :admin_alert_email, "ops@example.com")
-
-      on_exit(fn ->
-        Application.delete_env(:tymeslot, :dispute_alert_template)
-        Application.delete_env(:tymeslot, :admin_alert_email)
-      end)
+      with_scoped_config(:tymeslot,
+        dispute_alert_template: DisputeTemplate,
+        admin_alert_email: "ops@example.com"
+      )
 
       user = insert(:user)
 
@@ -384,9 +373,7 @@ defmodule Tymeslot.Payments.Webhooks.DisputeOutcomesTest do
     end
 
     test "unknown-customer dispute stays on the local path in standalone mode" do
-      original_manager = Application.get_env(:tymeslot, :subscription_manager)
-      Application.put_env(:tymeslot, :subscription_manager, nil)
-      on_exit(fn -> restore(:subscription_manager, original_manager) end)
+      with_scoped_config(:tymeslot, :subscription_manager, nil)
 
       d = dispute("needs_response")
       event = %{"id" => "evt_orphan_standalone", "type" => "charge.dispute.created"}

@@ -70,6 +70,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventVideoDiscard
   alias Tymeslot.CalendarGrid.EventVideoRooms
+  alias Tymeslot.CalendarGrid.ExchangeItem
   alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.UndeliveredUpdates
   alias Tymeslot.Infrastructure.ErrorTracking
@@ -436,6 +437,10 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
          removal
        ) do
     context = %{user_id: user_id, calendar_integration_id: integration_id}
+
+    after_delete("ask for the sync that frees the event's time", context, fn ->
+      ExchangeItem.free_old_time(stored)
+    end)
 
     # Read before the rows go, which name the uids of a series' occurrences.
     after_delete("forget the event's undelivered update notices", context, fn ->

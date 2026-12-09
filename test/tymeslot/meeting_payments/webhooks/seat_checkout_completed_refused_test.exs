@@ -6,11 +6,10 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedRefusedTest do
   so each records a refund of it and seats no one.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.Factory

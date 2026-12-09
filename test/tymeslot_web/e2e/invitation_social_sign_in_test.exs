@@ -17,14 +17,14 @@ defmodule TymeslotWeb.E2E.InvitationSocialSignInTest do
   @moduletag sync: :browser
 
   import Tymeslot.ConfigTestHelpers, only: [with_config: 3]
-  import Tymeslot.Test.OAuthProviderStub, only: [setup_providers: 1]
+  import Tymeslot.Test.OAuthProviderStub, only: [setup_providers_node_wide: 1]
 
   alias Tymeslot.Auth.Invitations
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.Endpoint
 
-  setup :setup_providers
+  setup :setup_providers_node_wide
 
   setup do
     with_config(:tymeslot, :enable_admin_ui, true)

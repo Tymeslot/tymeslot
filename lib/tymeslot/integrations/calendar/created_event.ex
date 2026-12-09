@@ -99,6 +99,7 @@ defmodule Tymeslot.Integrations.Calendar.CreatedEvent do
       uid: nil,
       ical_uid: Keyword.get(opts, :ical_uid),
       provider_event_id: id,
+      calendar_id: Keyword.get(opts, :calendar_id),
       etag: Keyword.get(opts, :etag),
       raw: Keyword.get(opts, :raw)
     }

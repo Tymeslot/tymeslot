@@ -7,20 +7,21 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   are all real.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
   @moduletag :controllers
   @moduletag :integration
-  @moduletag sync: :app_env
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.RateLimiterTestHelpers, only: [exhaust_limit!: 2]
   import Tymeslot.Test.OAuthProviderStub
 
   alias Ecto.Changeset
   alias Phoenix.Flash
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.{Invitations, UserSchema}
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Infrastructure.Config
@@ -30,7 +31,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   setup :setup_providers
 
   setup do
-    Application.put_env(:tymeslot, :enable_admin_ui, true)
+    with_scoped_config(:tymeslot, :enable_admin_ui, true)
     admin = insert(:user, is_admin: true)
     {:ok, invitee} = Invitations.invite(admin, "invitee@example.com")
     {:ok, invitee: invitee, path: invitation_path(invitee)}
@@ -77,9 +78,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
     invitee: invitee,
     path: path
   } do
-    original = Application.get_env(:tymeslot, :registration_enabled, true)
-    Application.put_env(:tymeslot, :registration_enabled, false)
-    on_exit(fn -> Application.put_env(:tymeslot, :registration_enabled, original) end)
+    with_scoped_config(:tymeslot, :registration_enabled, false)
 
     stub_github(%{"id" => 7101, "email" => "closed@example.com"}, [
       %{"email" => "closed@example.com", "primary" => true, "verified" => true}
@@ -229,9 +228,7 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   end
 
   test "with password sign-in off, the page offers the providers alone", %{path: path} do
-    original = Application.get_env(:tymeslot, :password_auth_enabled)
-    Application.put_env(:tymeslot, :password_auth_enabled, false)
-    on_exit(fn -> Application.put_env(:tymeslot, :password_auth_enabled, original) end)
+    with_scoped_config(:tymeslot, :password_auth_enabled, false)
 
     page = build_conn() |> get(path) |> html_response(200)
 
@@ -240,8 +237,8 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   end
 
   test "a disabled provider is not started", %{path: path} do
-    social_auth = Application.get_env(:tymeslot, :social_auth)
-    Application.put_env(:tymeslot, :social_auth, Keyword.put(social_auth, :github_enabled, false))
+    social_auth = AppEnv.get_env(:tymeslot, :social_auth)
+    with_scoped_config(:tymeslot, :social_auth, Keyword.put(social_auth, :github_enabled, false))
 
     conn = post(build_conn(), path <> "/github")
 

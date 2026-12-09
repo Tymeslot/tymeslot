@@ -17,7 +17,7 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CalendarEventScheduler
-  alias Tymeslot.Meetings.{MeetingQueries, MeetingSchema, MeetingState}
+  alias Tymeslot.Meetings.{MeetingLocation, MeetingQueries, MeetingSchema, MeetingState}
   alias Tymeslot.Repo
   alias Tymeslot.Workers.VideoSyncWorker
 
@@ -272,10 +272,15 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
     end
   end
 
+  # The room's link becomes the meeting's location, unless it is also held
+  # somewhere named: the address is recorded nowhere else. Decided on the
+  # locked row, as the location may have changed since the room was asked for.
   @spec update_meeting_with_video_room(MeetingSchema.t(), map()) ::
           {:ok, MeetingSchema.t()} | {:error, :database_update_failed}
   defp update_meeting_with_video_room(meeting, video_room_attrs) do
-    case MeetingQueries.update_meeting(meeting, video_room_attrs) do
+    location = MeetingLocation.place(meeting) || video_room_attrs.meeting_url
+
+    case MeetingQueries.update_meeting(meeting, Map.put(video_room_attrs, :location, location)) do
       {:ok, updated_meeting} ->
         Logger.info("Video room added successfully",
           meeting_id: meeting.id,

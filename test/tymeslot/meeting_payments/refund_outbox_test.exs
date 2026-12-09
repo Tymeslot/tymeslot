@@ -5,14 +5,12 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxTest do
   payment's lock nor be lost, and a retry never makes a second refund.
   """
 
-  # async: false: admin alerts are captured through application env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :integration
   @moduletag :capture_log
-  @moduletag sync: :app_env
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.Factory
@@ -30,7 +28,7 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxTest do
   alias Tymeslot.Workers.SendBookingPaymentRefunded
   alias Tymeslot.Workers.SendRefundFailed
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   setup do
     host = insert(:user)

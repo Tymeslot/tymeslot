@@ -38,6 +38,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
 
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventDeletion
+  alias Tymeslot.CalendarGrid.ExchangeItem
   alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.ScheduledDeleteQueries
   alias Tymeslot.Infrastructure.CalendarCircuitBreaker
@@ -293,8 +294,10 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
 
   defp purge_cached(event, _occurrence), do: purge_row(event)
 
-  defp purge_row(event),
-    do: ProviderCalendarEventQueries.delete_by_uid(event.calendar_integration_id, event.uid)
+  defp purge_row(event) do
+    ExchangeItem.free_old_time(event)
+    ProviderCalendarEventQueries.delete_by_uid(event.calendar_integration_id, event.uid)
+  end
 
   defp classify(reason, :queued, _event), do: {:queued, reason}
 

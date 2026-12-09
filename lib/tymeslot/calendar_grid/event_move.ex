@@ -35,6 +35,10 @@ defmodule Tymeslot.CalendarGrid.EventMove do
   link travels in the description it was written into, and the cached link
   and video integration are carried onto the destination's row.
 
+  An Exchange item's notes are not in the cache, so they are read from the
+  server before anything is written, and the move is refused when they cannot
+  be: the original is deleted at the end of it, and the notes with it.
+
   The reminders are those the destination keeps
   (`CreateParams.fit_reminders/2`): one notification on Outlook or Exchange,
   at most `CreateParams.max_reminders/0` elsewhere. The create and the cached
@@ -69,6 +73,7 @@ defmodule Tymeslot.CalendarGrid.EventMove do
   alias Tymeslot.CalendarGrid.CreateParams
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventVideoRooms
+  alias Tymeslot.CalendarGrid.ExchangeItem
   alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.ProviderPayload
   alias Tymeslot.CalendarGrid.SeriesTransfer
@@ -256,6 +261,8 @@ defmodule Tymeslot.CalendarGrid.EventMove do
     moved = moved_event(event, stored, integration, Map.get(destination, :calendar_id))
 
     with :ok <- ensure_destination(moved),
+         {:ok, %{description: description}} <- ExchangeItem.with_notes(user_id, event),
+         moved = %{moved | description: description},
          {:ok, payload} <- ProviderPayload.from_event(moved),
          {:ok, created} <- create_on_destination(user_id, moved, payload) do
       settle_move(user_id, event, moved, created)
@@ -410,7 +417,7 @@ defmodule Tymeslot.CalendarGrid.EventMove do
         synced_at: Clock.utc_now()
       })
 
-    {:ok, _count} = ProviderCalendarEventQueries.upsert_batch([row])
+    {:ok, _count} = ProviderCalendarEventQueries.upsert_batch([ExchangeItem.put_role(row)])
     :ok
   end
 
@@ -429,6 +436,8 @@ defmodule Tymeslot.CalendarGrid.EventMove do
 
     case CalendarEvents.delete_event(event.uid, context, opts) do
       :ok ->
+        ExchangeItem.free_old_time(event)
+
         {:ok, _deleted} =
           ProviderCalendarEventQueries.delete_by_uid(event.calendar_integration_id, event.uid)
 

@@ -99,17 +99,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.WritesTest do
       assert sent_body() =~ "<t:Start>2026-10-06T10:00:00Z</t:Start>"
     end
 
-    test "sends an all-day event with an exclusive end, one day past the last" do
+    test "sends an all-day event's exclusive end as the midnight it is" do
       capture_body(create_response())
 
-      # The audit spells a single-day all-day event as start == end, matching
-      # what every other provider's create path is handed. EWS wants the next
-      # midnight, so a body echoing the caller's date would make the event
-      # zero-length and the server would reject or silently widen it.
       assert {:ok, _id} =
                Writes.create_item(
                  config(),
-                 timed_fixture(%{start_time: ~D[2026-10-06], end_time: ~D[2026-10-06]})
+                 timed_fixture(%{start_time: ~D[2026-10-06], end_time: ~D[2026-10-07]})
                )
 
       body = sent_body()

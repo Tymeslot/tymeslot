@@ -5,13 +5,12 @@ defmodule Tymeslot.Notifications.Email.CalendarSyncEmailsTest do
   retried rather than lost.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :emails
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Mox
@@ -31,7 +30,7 @@ defmodule Tymeslot.Notifications.Email.CalendarSyncEmailsTest do
   end
 
   setup :verify_on_exit!
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   defp future_meeting(attrs \\ %{}) do
     start_time = DateTime.add(DateTime.utc_now(:second), 2, :day)
@@ -115,7 +114,7 @@ defmodule Tymeslot.Notifications.Email.CalendarSyncEmailsTest do
 
     test "an operator alert that fails does not stop the owner being told" do
       meeting = future_meeting()
-      with_config(:tymeslot, :admin_alerts_impl, RaisingAdminAlerts)
+      with_scoped_config(:tymeslot, :admin_alerts_impl, RaisingAdminAlerts)
 
       capture_log(fn ->
         assert :ok = CalendarEventSync.notify_create_abandoned(meeting.id, :timeout)

@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
   hands its caller with nothing recorded against the integration.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   import ExUnit.CaptureLog
   import Tymeslot.AdminAlertsCaptureHelpers
@@ -15,7 +15,6 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
 
   @moduletag :calendar
   @moduletag :integrations
-  @moduletag sync: :app_env
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
@@ -29,7 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
   @base_url "https://cycle.example.com/EWS/Exchange.asmx"
 
   setup do
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
     ExchangeCase.reset_breaker(@base_url)
 
     inserted =
@@ -122,7 +121,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
   end
 
   describe "one item answered without its properties" do
-    setup :capture_admin_alerts
+    setup :capture_scoped_admin_alerts
 
     test "is skipped and reported, and the rest of the read is cached", %{
       integration: integration

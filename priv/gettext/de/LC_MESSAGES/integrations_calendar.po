@@ -829,3 +829,8 @@ msgstr "iCloud hat das gespeicherte App-spezifische Passwort abgelehnt. Wahrsche
 #, elixir-autogen, elixir-format
 msgid "%{provider} did not respond in time. If the server is only reachable from your organisation's network or over a VPN, Tymeslot cannot connect to it: ask your administrator to make its calendar address reachable from the internet. Otherwise the server may be busy, so try again in a few minutes."
 msgstr "%{provider} hat nicht rechtzeitig geantwortet. Ist der Server nur aus dem Netzwerk Ihrer Organisation oder über ein VPN erreichbar, kann Tymeslot keine Verbindung zu ihm herstellen: Bitten Sie Ihren Administrator, die Kalenderadresse des Servers aus dem Internet erreichbar zu machen. Andernfalls ist der Server möglicherweise gerade ausgelastet. Versuchen Sie es in einigen Minuten erneut."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
+msgstr "Prüfen Sie, ob die Serveradresse korrekt ist. Sie endet üblicherweise auf /EWS/Exchange.asmx"

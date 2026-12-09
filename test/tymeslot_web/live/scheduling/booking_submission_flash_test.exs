@@ -21,16 +21,16 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
   reCAPTCHA score, retried, and got "already being processed" instead.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
   @moduletag :utils
-  @moduletag sync: [:system_env, :app_env]
 
   import Mox
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
+  import Tymeslot.Test.RecaptchaKeys, only: [put_recaptcha_keys: 0]
 
   alias Ecto.Changeset
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Captcha.Altcha
@@ -43,28 +43,10 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
 
-    # Disable reCAPTCHA by default so tests targeting the other gates stay
-    # hermetic regardless of env configuration. The two reCAPTCHA tests
-    # re-enable it via `enable_recaptcha/0`, so restore the keys too.
-    old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
-    old_recaptcha_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    old_site_key = System.get_env("RECAPTCHA_SITE_KEY")
-    old_secret_key = System.get_env("RECAPTCHA_SECRET_KEY")
-
-    Application.put_env(
-      :tymeslot,
-      :captcha,
-      Keyword.put(old_captcha_cfg, :booking_enabled, false)
-    )
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :captcha, old_captcha_cfg)
-      Application.put_env(:tymeslot, :recaptcha, old_recaptcha_cfg)
-      restore_env("RECAPTCHA_SITE_KEY", old_site_key)
-      restore_env("RECAPTCHA_SECRET_KEY", old_secret_key)
-    end)
+    # Off by default, so tests targeting the other gates stay hermetic
+    # whatever the configuration; the bot check tests turn it on themselves.
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: false)
 
     TestMocks.setup_calendar_mocks()
     TestMocks.setup_email_mocks()
@@ -74,7 +56,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     profile =
       insert(:profile,
         user: user,
-        username: "testuser",
+        username: "submission-flash-host",
         timezone: "America/New_York"
       )
 
@@ -148,10 +130,10 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
   } do
     view = navigate_to_booking_form(conn, profile, event_type)
 
-    # Do NOT saturate the per-IP bucket — clear_all/0 in setup leaves it empty,
-    # so the only limit that can trip here is the per-recipient one. This proves
-    # the recipient check stops mailbox bombing even when each request comes from
-    # a fresh source IP (the per-IP bucket alone would not catch that).
+    # Do NOT saturate the per-IP bucket: each test starts with it empty, so the
+    # only limit that can trip here is the per-recipient one. This proves the
+    # recipient check stops mailbox bombing even when each request comes from a
+    # fresh source IP (the per-IP bucket alone would not catch that).
     victim_email = "victim-flash@example.com"
     saturate_booking_recipient(victim_email)
 
@@ -179,7 +161,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     } do
       view = navigate_to_booking_form(conn, profile, event_type)
       saturate_host_cap(profile.user_id)
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       # The per-IP and per-recipient buckets are empty, so only the host's cap
       # can refuse this.
@@ -290,7 +272,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
 
       # The booker retries and this time clears the gate. Standing in for a
       # passing score, which needs a live Google verification round-trip.
-      Application.put_env(:tymeslot, :captcha, booking_enabled: false)
+      with_scoped_config(:tymeslot, :captcha, booking_enabled: false)
 
       assert_retry_succeeds(view, "retry-captcha@example.com")
     end
@@ -329,7 +311,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       _drain = :sys.get_state(view.pid)
       assert render(view) =~ "Security verification is currently unavailable"
 
-      Application.put_env(:tymeslot, :captcha, booking_enabled: false)
+      with_scoped_config(:tymeslot, :captcha, booking_enabled: false)
 
       assert_retry_succeeds(view, "retry-blocked@example.com")
     end
@@ -337,7 +319,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
 
   describe "ALTCHA bot check" do
     setup %{conn: conn, profile: profile, event_type: event_type} do
-      Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
+      with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
       %{view: navigate_to_booking_form(conn, profile, event_type)}
     end
 
@@ -350,7 +332,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       refute_push_event(view, "captcha:reset", %{})
 
       # The submission was released, so the retry is judged on its merits.
-      Application.put_env(:tymeslot, :captcha, booking_enabled: false, provider: "altcha")
+      with_scoped_config(:tymeslot, :captcha, booking_enabled: false, provider: "altcha")
       assert_retry_succeeds(view, "altcha-none@example.com")
     end
 
@@ -522,20 +504,16 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     assert Repo.aggregate(MeetingSchema, :count, :id) == 1
   end
 
-  defp restore_env(name, nil), do: System.delete_env(name)
-  defp restore_env(name, value), do: System.put_env(name, value)
-
   defp enable_recaptcha do
-    Application.put_env(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "recaptcha")
 
-    Application.put_env(:tymeslot, :recaptcha,
+    with_scoped_config(:tymeslot, :recaptcha,
       booking_min_score: 0.3,
       booking_action: "booking_form",
       expected_hostnames: []
     )
 
-    System.put_env("RECAPTCHA_SITE_KEY", "test_site_key")
-    System.put_env("RECAPTCHA_SECRET_KEY", "test_secret_key")
+    put_recaptcha_keys()
   end
 
   defp saturate_booking_recipient(email) do

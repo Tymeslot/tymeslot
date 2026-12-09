@@ -5,13 +5,12 @@ defmodule TymeslotWeb.AuthLiveSignupTimingTest do
   no account; sent again a second later, it goes through. The form is timed
   whether the page opens on it or moves to it from the login screen.
   """
-  # Sets the global threshold.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :auth
   @moduletag :security
-  @moduletag sync: :app_env
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.ClockHelpers
 
   alias Tymeslot.Auth
@@ -23,18 +22,10 @@ defmodule TymeslotWeb.AuthLiveSignupTimingTest do
     RateLimiter.clear_all()
     freeze_clock(~U[2026-06-10 12:00:00Z])
 
-    original_enforce = Application.get_env(:tymeslot, :enforce_legal_agreements)
-    Application.put_env(:tymeslot, :enforce_legal_agreements, true)
-
-    previous = Application.get_env(:tymeslot, SubmitTiming)
-    Application.put_env(:tymeslot, SubmitTiming, min_ms: 1_000)
-
-    on_exit(fn ->
-      Application.put_env(:tymeslot, :enforce_legal_agreements, original_enforce)
-      Application.put_env(:tymeslot, SubmitTiming, previous)
-    end)
-
-    :ok
+    with_scoped_config(:tymeslot, [
+      {:enforce_legal_agreements, true},
+      {SubmitTiming, min_ms: 1_000}
+    ])
   end
 
   defp sign_up(view, email) do

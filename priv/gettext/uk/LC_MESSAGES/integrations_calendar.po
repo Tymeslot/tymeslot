@@ -829,3 +829,8 @@ msgstr "iCloud відхилив збережений пароль застосу
 #, elixir-autogen, elixir-format
 msgid "%{provider} did not respond in time. If the server is only reachable from your organisation's network or over a VPN, Tymeslot cannot connect to it: ask your administrator to make its calendar address reachable from the internet. Otherwise the server may be busy, so try again in a few minutes."
 msgstr "Не вдалося дочекатися відповіді (%{provider}). Якщо сервер доступний лише з мережі вашої організації або через VPN, Tymeslot не зможе до нього підключитися: попросіть адміністратора зробити адресу календаря доступною з інтернету. Інакше сервер може бути перевантажений, тож спробуйте ще раз за кілька хвилин."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
+msgstr "Перевірте, чи правильна адреса сервера. Зазвичай вона закінчується на /EWS/Exchange.asmx"

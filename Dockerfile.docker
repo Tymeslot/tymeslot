@@ -5,7 +5,7 @@
 # silently moved this image a major release ahead of every other target. The
 # Debian release is pinned to trixie to match the runtime stage below, so the
 # bundled ERTS links against the same OpenSSL and ncurses it will find there.
-FROM hexpm/elixir:1.20.5-erlang-28.5.0.9-debian-trixie-20261123-slim AS build
+FROM hexpm/elixir:1.20.5-erlang-29.1.3-debian-trixie-20261123-slim AS build
 
 # Avoid prompts from apt and configure debconf
 ENV DEBIAN_FRONTEND=noninteractive
@@ -76,10 +76,13 @@ RUN mix release tymeslot
 # exactly the libraries it was linked against. Move both dates together.
 FROM debian:trixie-20261123-slim AS release-slim
 
+# libsctp1: from OTP 29 the VM looks for it at every start and, when it is
+# missing, prints a warning to stdout, including from `bin/tymeslot eval`.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     postgresql-client \
     libssl3 \
     libncurses6 \
+    libsctp1 \
     ca-certificates \
     locales \
     tzdata \

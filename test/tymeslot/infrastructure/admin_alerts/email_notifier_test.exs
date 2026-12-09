@@ -1,10 +1,9 @@
 defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :infrastructure
   @moduletag :unit
-  @moduletag sync: [:system_env, :app_env]
 
   import Tymeslot.ConfigTestHelpers
 
@@ -18,18 +17,16 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
 
   setup do
     # Force the EmailNotifier impl regardless of any env override
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       admin_alerts_impl: Tymeslot.Infrastructure.AdminAlerts.EmailNotifier
     )
-
-    Repo.delete_all(Oban.Job)
 
     :ok
   end
 
   describe "when feature flag is disabled (default)" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         admin_alerts_enabled: false,
         admin_alert_email: "ops@example.com"
       )
@@ -51,15 +48,15 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
   # usable recipient drops every alert email, so each drop is logged at :error.
   describe "when feature flag is enabled but email is missing or invalid" do
     setup do
-      setup_config(:tymeslot, admin_alerts_enabled: true)
+      with_scoped_config(:tymeslot, admin_alerts_enabled: true)
     end
 
     for {label, recipient} <- [nil: nil, empty: "", malformed: "not-an-email"] do
       test "logs the dropped email at :error when admin_alert_email is #{label}" do
-        with_config(:tymeslot, admin_alert_email: unquote(recipient))
+        with_scoped_config(:tymeslot, admin_alert_email: unquote(recipient))
 
         events =
-          LogCapture.with_capture(fn ->
+          LogCapture.with_capture([scope: :test], fn ->
             assert :ok =
                      AdminAlerts.send_alert(:unhandled_webhook, %{
                        event_type: "charge.failed",
@@ -81,7 +78,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
 
   describe "when feature flag is enabled and email is valid" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         admin_alerts_enabled: true,
         admin_alert_email: "ops@example.com"
       )
@@ -139,14 +136,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
     end
 
     test "deployment context reports the normalised deployment type" do
-      previous = System.get_env("DEPLOYMENT_TYPE")
-      System.put_env("DEPLOYMENT_TYPE", "main")
-
-      on_exit(fn ->
-        if previous,
-          do: System.put_env("DEPLOYMENT_TYPE", previous),
-          else: System.delete_env("DEPLOYMENT_TYPE")
-      end)
+      with_scoped_system_env(%{"DEPLOYMENT_TYPE" => "main"})
 
       assert EmailNotifier.deployment_context().deployment_type == "cloudron"
     end
@@ -163,7 +153,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
     end
 
     test "carries the recipient address from config" do
-      with_config(:tymeslot, admin_alert_email: "alerts@example.org")
+      with_scoped_config(:tymeslot, admin_alert_email: "alerts@example.org")
 
       assert :ok =
                AdminAlerts.send_alert(:unhandled_webhook, %{
@@ -207,14 +197,14 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
   # the log line, the persisted job args and the alert email.
   describe "personal data in the alert headline" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         admin_alerts_enabled: true,
         admin_alert_email: "ops@example.com"
       )
     end
 
     test "a calendar sync error never carries the owner's raw address" do
-      LogCapture.with_capture(fn ->
+      LogCapture.with_capture([scope: :test], fn ->
         assert :ok =
                  AdminAlerts.send_alert(:calendar_sync_error, %{
                    owner_email: "owner@example.com",
@@ -248,7 +238,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
 
   describe "deduplication" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         admin_alerts_enabled: true,
         admin_alert_email: "ops@example.com"
       )
@@ -314,7 +304,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
 
   describe "alerts reporting a failure of the email pipeline itself" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         admin_alerts_enabled: true,
         admin_alert_email: "ops@example.com"
       )
@@ -395,7 +385,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
 
   describe "unknown alert types" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         admin_alerts_enabled: true,
         admin_alert_email: "ops@example.com"
       )

@@ -6,19 +6,17 @@ defmodule TymeslotWeb.Live.Themes.ThemeBotProtectionTest do
   shipped themes, the refusals: ALTCHA without a payload and with a replayed
   one, and a reCAPTCHA token Google rejects.
   """
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :themes
   @moduletag :bookings
   @moduletag :security
-  @moduletag sync: [:app_env, :system_env]
 
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
   import Tymeslot.TestHelpers.Eventually
   import Tymeslot.Test.CaptchaTestHelpers
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Test.AltchaHelpers
@@ -32,12 +30,8 @@ defmodule TymeslotWeb.Live.Themes.ThemeBotProtectionTest do
 
   setup :verify_on_exit!
 
-  # The sync modules' setup clears the rate limiter before each test
-  # (`DataCase.reset_stateful_components/1`), so every booking here starts
-  # from an empty bucket for the test IP.
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
     TestMocks.setup_email_mocks()
     TestMocks.setup_subscription_mocks()
 

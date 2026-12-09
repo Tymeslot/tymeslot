@@ -6,6 +6,8 @@ defmodule Tymeslot.Media.Transcoder do
 
   @behaviour Tymeslot.Media.TranscoderBehaviour
 
+  alias Tymeslot.AppEnv
+
   require Logger
 
   # How much of a failed run's ffmpeg output to keep in the log.
@@ -131,7 +133,7 @@ defmodule Tymeslot.Media.Transcoder do
 
   @impl Tymeslot.Media.TranscoderBehaviour
   def available? do
-    System.find_executable("ffmpeg") != nil
+    find_ffmpeg() != nil
   end
 
   @impl Tymeslot.Media.TranscoderBehaviour
@@ -173,12 +175,22 @@ defmodule Tymeslot.Media.Transcoder do
     end
   end
 
+  # As `System.find_executable/1`, with the PATH read through `AppEnv`.
+  defp find_ffmpeg do
+    path = AppEnv.get_system_env("PATH") || ""
+
+    case :os.find_executable(~c"ffmpeg", String.to_charlist(path)) do
+      false -> nil
+      executable -> List.to_string(executable)
+    end
+  end
+
   # `System.cmd/3` has no timeout, and the OS process it starts outlives a
   # caller that gives up on it. A port hands over the OS pid, so a run that
   # overstays `timeout` is killed outright rather than left encoding (or
   # stalled) with nobody waiting for it.
   defp run_ffmpeg_bounded(args, timeout) do
-    case System.find_executable("ffmpeg") do
+    case find_ffmpeg() do
       nil ->
         :not_found
 

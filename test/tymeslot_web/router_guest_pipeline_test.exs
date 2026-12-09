@@ -10,8 +10,7 @@ defmodule TymeslotWeb.RouterGuestPipelineTest do
   speaks the booking's language, whatever the request asked for).
   """
 
-  # Not async: puts a booking-only locale into the app env.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
   import Tymeslot.Factory, only: [insert: 2]
@@ -19,7 +18,6 @@ defmodule TymeslotWeb.RouterGuestPipelineTest do
 
   @moduletag :i18n
   @moduletag :bookings
-  @moduletag sync: :app_env
 
   setup :with_booking_only_dutch
 

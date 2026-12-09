@@ -6,12 +6,11 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
   payments outliving their hold or session in `SeatCheckoutCompletedLateTest`.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import Tymeslot.SeatCheckoutTestHelpers

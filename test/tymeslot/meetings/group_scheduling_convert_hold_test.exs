@@ -1,14 +1,13 @@
 defmodule Tymeslot.Meetings.GroupSchedulingConvertHoldTest do
   @moduledoc false
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: :app_env
 
-  import Tymeslot.ConfigTestHelpers, only: [setup_config: 2]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2]
   import Tymeslot.Factory
   import Tymeslot.StripeConnectTestHelpers, only: [enable_meeting_payments: 1]
 
@@ -189,7 +188,7 @@ defmodule Tymeslot.Meetings.GroupSchedulingConvertHoldTest do
     end
 
     test "is refused on a paused group type", ctx do
-      setup_config(:tymeslot, feature_access_checker: DenyGroupBookingsChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: DenyGroupBookingsChecker)
       assert_refused(ctx.hold)
     end
 
@@ -201,7 +200,7 @@ defmodule Tymeslot.Meetings.GroupSchedulingConvertHoldTest do
     end
 
     test "still books once its host's plan no longer takes payments", ctx do
-      setup_config(:tymeslot, feature_access_checker: DenyMeetingPaymentsChecker)
+      with_scoped_config(:tymeslot, feature_access_checker: DenyMeetingPaymentsChecker)
       assert_booked(ctx.hold)
     end
 

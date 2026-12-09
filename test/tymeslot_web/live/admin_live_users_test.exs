@@ -1,9 +1,8 @@
 defmodule TymeslotWeb.AdminLiveUsersTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :live
   @moduletag :auth
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory

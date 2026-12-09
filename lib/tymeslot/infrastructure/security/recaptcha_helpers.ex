@@ -17,7 +17,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   """
   @spec site_key() :: String.t() | nil
   def site_key do
-    System.get_env("RECAPTCHA_SITE_KEY")
+    AppEnv.get_system_env("RECAPTCHA_SITE_KEY")
   end
 
   @spec signup_min_score() :: float()

@@ -93,4 +93,34 @@ defmodule Tymeslot.AppEnvTest do
       assert outside_the_test(fn -> AppEnv.get_env(:tymeslot, @key) end) == :node_wide
     end
   end
+
+  describe "with_scoped_system_env/1" do
+    test "without an override, a variable reads as System does" do
+      assert AppEnv.get_system_env("PATH") == System.fetch_env!("PATH")
+      assert AppEnv.get_system_env("APP_ENV_TEST_NEVER_SET") == nil
+    end
+
+    test "overrides a variable for the test and the processes it starts, and no one else" do
+      path = System.fetch_env!("PATH")
+      with_scoped_system_env(%{"PATH" => "scoped"})
+
+      assert AppEnv.get_system_env("PATH") == "scoped"
+      assert Task.await(Task.async(fn -> AppEnv.get_system_env("PATH") end)) == "scoped"
+      assert System.fetch_env!("PATH") == path
+      assert outside_the_test(fn -> AppEnv.get_system_env("PATH") end) == path
+    end
+
+    test "makes a variable given as nil read as unset" do
+      with_scoped_system_env(%{"PATH" => nil})
+
+      assert AppEnv.get_system_env("PATH") == nil
+    end
+
+    test "keeps config overrides made before it" do
+      with_scoped_config(:tymeslot, @key, :scoped)
+      with_scoped_system_env(%{"PATH" => "scoped"})
+
+      assert AppEnv.get_env(:tymeslot, @key) == :scoped
+    end
+  end
 end

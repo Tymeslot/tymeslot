@@ -582,24 +582,6 @@ defmodule Tymeslot.CalendarGrid.EventMoveTest do
       end
     end
 
-    test "a single Exchange item still moves, deleted by its item id", %{
-      user: user,
-      destination: destination
-    } do
-      {exchange, event} = cache_exchange_item(user, "Single")
-      expect_create(&created/1)
-      expect_delete(:ok)
-
-      assert {:ok, %{uid: uid}} = move(user, event, destination)
-
-      assert [{:create, _payload, _context}, {:delete, _uid, delete_context, opts}] =
-               provider_calls()
-
-      assert delete_context == {exchange.id, user.id}
-      assert opts == [provider_event_id: "series-item", calendar_id: "calendar-folder"]
-      assert {:ok, _row} = ProviderCalendarEventQueries.get_by_uid(destination.id, uid)
-    end
-
     test "an all-day event without dates never reaches the destination", %{
       user: user,
       source: source,

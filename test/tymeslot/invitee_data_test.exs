@@ -78,6 +78,7 @@ defmodule Tymeslot.InviteeDataTest do
           attendee_phone: "+41 79 000 00 00",
           attendee_message: "See you there",
           location: "Phone call (+41 79 000 00 00)",
+          attendee_texts: %{"de" => %{"location" => "Telefonat (+41 79 000 00 00)"}},
           title: "Intro call with Ada Lovelace",
           summary: "Intro call with Ada Lovelace",
           meeting_type: "Intro call",
@@ -155,6 +156,7 @@ defmodule Tymeslot.InviteeDataTest do
                attendee_phone: nil,
                attendee_message: nil,
                location: nil,
+               attendee_texts: nil,
                title: "Intro call",
                summary: "Intro call",
                custom_field_answers: %{},
@@ -226,11 +228,20 @@ defmodule Tymeslot.InviteeDataTest do
     end
 
     test "keeps a location that does not carry the attendee's phone" do
+      texts = %{"de" => %{"location" => "Raum 4"}}
+
       meeting =
-        past_meeting(attendee_email: "dan@example.com", location: "Room 4", attendee_phone: nil)
+        past_meeting(
+          attendee_email: "dan@example.com",
+          location: "Room 4",
+          attendee_phone: nil,
+          attendee_texts: texts
+        )
 
       assert {:ok, _counts} = InviteeData.erase("dan@example.com")
-      assert %{location: "Room 4"} = Repo.get!(MeetingSchema, meeting.id)
+
+      assert %{location: "Room 4", attendee_texts: ^texts} =
+               Repo.get!(MeetingSchema, meeting.id)
     end
 
     test "erasing an invitee scrubs their invitations" do

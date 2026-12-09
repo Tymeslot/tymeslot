@@ -4,10 +4,13 @@ defmodule TymeslotWeb.Integration.GoogleOAuthIntegrationTest do
   Tests security, user flows, and integration management.
   """
 
-  use TymeslotWeb.OAuthIntegrationCase, async: false
+  use TymeslotWeb.OAuthIntegrationCase, async: true
 
   import Tymeslot.Factory
+  import Tymeslot.ConfigTestHelpers
+
   alias Phoenix.Flash
+  alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.SuiteConfig
@@ -16,7 +19,6 @@ defmodule TymeslotWeb.Integration.GoogleOAuthIntegrationTest do
   @moduletag skip: SuiteConfig.unless_included(:oauth_integration)
   @moduletag :auth
   @moduletag :integrations
-  @moduletag sync: [:system_env, :app_env]
 
   # The `:oauth_initiation` rate limit allows this many initiations per IP
   # per 600s window; the next one is refused.
@@ -81,7 +83,7 @@ defmodule TymeslotWeb.Integration.GoogleOAuthIntegrationTest do
   describe "Google OAuth User Flow" do
     test "user can initiate Google authentication" do
       enable_social_auth(:google_enabled)
-      put_env("GOOGLE_CLIENT_ID", "test-google-client-id")
+      with_scoped_system_env(%{"GOOGLE_CLIENT_ID" => "test-google-client-id"})
 
       # Act: User clicks "Sign in with Google"
       conn = get(build_conn(), ~p"/auth/google")
@@ -209,22 +211,7 @@ defmodule TymeslotWeb.Integration.GoogleOAuthIntegrationTest do
   # provider on for the duration of the test that needs the request to reach the
   # rate limiter rather than the "not available" redirect.
   defp enable_social_auth(provider_key) do
-    original = Application.get_env(:tymeslot, :social_auth, [])
-    Application.put_env(:tymeslot, :social_auth, Keyword.put(original, provider_key, true))
-    on_exit(fn -> Application.put_env(:tymeslot, :social_auth, original) end)
-  end
-
-  # The OAuth client reads its credentials straight from the environment, so a
-  # test that asserts on the client_id has to own the value it expects.
-  defp put_env(name, value) do
-    original = System.get_env(name)
-    System.put_env(name, value)
-
-    on_exit(fn ->
-      case original do
-        nil -> System.delete_env(name)
-        original -> System.put_env(name, original)
-      end
-    end)
+    social_auth = AppEnv.get_env(:tymeslot, :social_auth, [])
+    with_scoped_config(:tymeslot, :social_auth, Keyword.put(social_auth, provider_key, true))
   end
 end

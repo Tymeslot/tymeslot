@@ -1,9 +1,8 @@
 defmodule Tymeslot.Workers.TelegramWorkerTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :telegram
-  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Ecto.Query, only: [where: 2]
@@ -19,10 +18,10 @@ defmodule Tymeslot.Workers.TelegramWorkerTest do
   alias Tymeslot.Workers.TelegramWorker
 
   setup :verify_on_exit!
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       telegram_notifications_allowed: true,
       telegram_shared_bot: false,
@@ -220,7 +219,7 @@ defmodule Tymeslot.Workers.TelegramWorkerTest do
     # Telegram for every user, one integration at a time.
     test "does not auto-disable a shared-mode integration on 401, and alerts instead",
          %{user: user, meeting: meeting} do
-      setup_config(:tymeslot, telegram_bot_token: "shared_token_123")
+      with_scoped_config(:tymeslot, telegram_bot_token: "shared_token_123")
       integration = insert(:telegram_integration, user: user, bot_mode: :shared)
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
@@ -248,7 +247,7 @@ defmodule Tymeslot.Workers.TelegramWorkerTest do
     # path always discards, so nothing else raises it for this job.
     test "alerts on a shared-mode 401 even when it is not the job's first attempt",
          %{user: user, meeting: meeting} do
-      setup_config(:tymeslot, telegram_bot_token: "shared_token_123")
+      with_scoped_config(:tymeslot, telegram_bot_token: "shared_token_123")
       integration = insert(:telegram_integration, user: user, bot_mode: :shared)
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
@@ -326,7 +325,7 @@ defmodule Tymeslot.Workers.TelegramWorkerTest do
     # even when the bot token is shared across the deployment.
     test "still auto-disables a shared-mode integration when the bot is blocked",
          %{user: user, meeting: meeting} do
-      setup_config(:tymeslot, telegram_bot_token: "shared_token_123")
+      with_scoped_config(:tymeslot, telegram_bot_token: "shared_token_123")
       integration = insert(:telegram_integration, user: user, bot_mode: :shared)
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->

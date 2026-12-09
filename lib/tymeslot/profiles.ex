@@ -114,17 +114,28 @@ defmodule Tymeslot.Profiles do
   def create_profile(user_id) do
     result =
       Repo.transaction(fn ->
-        with {:ok, profile} <- ProfileQueries.insert_profile(user_id),
-             {:ok, _schedule} <- Schedules.create_default(profile.id) do
-          :ok = MeetingTypes.seed_default_meeting_types(user_id)
-          profile
-        else
+        case insert_with_defaults(user_id) do
+          {:ok, profile} -> profile
           {:error, %Ecto.Changeset{} = changeset} -> Repo.rollback(changeset)
           {:error, _reason} -> Repo.rollback(:failed_to_create_schedule)
         end
       end)
 
     settle_insert_race(result, user_id)
+  end
+
+  @doc """
+  The inserts behind `create_profile/1`, for a caller that runs them in a
+  transaction of its own and rolls it back on an error.
+  """
+  @spec insert_with_defaults(user_id, %{optional(:full_name) => String.t()}) ::
+          {:ok, profile} | {:error, term()}
+  def insert_with_defaults(user_id, attrs \\ %{}) do
+    with {:ok, profile} <- ProfileQueries.insert_profile(user_id, attrs),
+         {:ok, _schedule} <- Schedules.create_default(profile.id) do
+      :ok = MeetingTypes.seed_default_meeting_types(user_id)
+      {:ok, profile}
+    end
   end
 
   defp settle_insert_race({:error, %Ecto.Changeset{errors: errors}} = error, user_id) do

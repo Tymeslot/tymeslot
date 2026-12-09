@@ -63,16 +63,13 @@ defmodule Tymeslot.Availability.Schedules do
 
   @doc """
   Creates the profile's default schedule and seeds its seven weekday rows.
-
-  Accepts an optional repo so profile creation can run it inside the surrounding
-  transaction.
   """
-  @spec create_default(integer(), Ecto.Repo.t()) :: result()
-  def create_default(profile_id, repo \\ Repo) do
+  @spec create_default(integer()) :: result()
+  def create_default(profile_id) do
     attrs = %{profile_id: profile_id, name: @default_schedule_name, is_default: true}
 
-    with {:ok, schedule} <- AvailabilityScheduleQueries.insert(attrs, repo),
-         {:ok, _count} <- WeeklyAvailabilityQueries.create_default_weekly_days(schedule.id, repo) do
+    with {:ok, schedule} <- AvailabilityScheduleQueries.insert(attrs),
+         {:ok, _count} <- WeeklyAvailabilityQueries.create_default_weekly_days(schedule.id) do
       {:ok, schedule}
     end
   end

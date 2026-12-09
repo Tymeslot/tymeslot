@@ -1,15 +1,13 @@
 defmodule Tymeslot.Auth.UserLocaleTiersTest do
   @moduledoc """
   A user's saved language is their interface language, so it is limited to
-  the admin locales. Not async: it puts a booking-only locale into the app
-  env, which `Tymeslot.AuthTest` must never do.
+  the admin locales.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :auth
   @moduletag :i18n
-  @moduletag sync: :app_env
 
   import Tymeslot.LocaleTestHelpers
 

@@ -31,14 +31,12 @@ defmodule Tymeslot.Bookings.RescheduleRequestExpiry do
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Meetings
-  alias Tymeslot.Meetings.CommittedStep
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.MeetingTransitionQueries
+  alias Tymeslot.Meetings.ProviderRelease
   alias Tymeslot.Notifications.Relevance
   alias Tymeslot.Repo
-  alias Tymeslot.Workers.VideoSyncWorker
 
   @doc """
   Queues the job that expires `meeting`'s request at its deadline. Meant to
@@ -93,7 +91,10 @@ defmodule Tymeslot.Bookings.RescheduleRequestExpiry do
     case result do
       {:ok, expired} ->
         Logger.info("Reschedule request lapsed unanswered", meeting_id: expired.id)
-        release(expired)
+        # The request already scheduled the calendar event's deletion; asking
+        # again covers one that failed. The video room was kept for the new
+        # time the attendee never picked.
+        ProviderRelease.release_event_and_room(expired)
         {:ok, expired}
 
       {:error, :not_lapsed} = not_lapsed ->
@@ -110,34 +111,4 @@ defmodule Tymeslot.Bookings.RescheduleRequestExpiry do
   end
 
   def expire(%MeetingSchema{}), do: {:error, :not_lapsed}
-
-  # The request already scheduled the calendar event's deletion; asking again
-  # covers one that failed, as every other way a meeting ends does. The video
-  # room was kept for the new time the attendee never picked.
-  defp release(meeting) do
-    CommittedStep.run(meeting, "cancel calendar event", fn ->
-      Meetings.cancel_calendar_event(meeting)
-    end)
-
-    CommittedStep.run(meeting, "release video room", fn -> release_video_room(meeting) end)
-    :ok
-  end
-
-  defp release_video_room(%MeetingSchema{video_room_id: nil}), do: :ok
-  defp release_video_room(%MeetingSchema{organizer_user_id: nil}), do: :ok
-
-  defp release_video_room(meeting) do
-    case VideoSyncWorker.enqueue(meeting.id, "delete") do
-      {:ok, _status} ->
-        :ok
-
-      {:error, reason} ->
-        Logger.warning("Failed to enqueue video room deletion for a lapsed reschedule request",
-          meeting_id: meeting.id,
-          reason: LogFormat.reason(reason)
-        )
-
-        :ok
-    end
-  end
 end

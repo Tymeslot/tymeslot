@@ -1,9 +1,8 @@
 defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerEventMappingTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :calendar
-  @moduletag sync: :app_env
 
   use Oban.Testing, repo: Tymeslot.Repo
   import ExUnit.CaptureLog
@@ -279,7 +278,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerEventMappingTest do
   end
 
   describe "perform/1 - invalid events" do
-    setup :capture_admin_alerts
+    setup :capture_scoped_admin_alerts
 
     test "a run raises one operator alert for every event it skipped, and caches the rest" do
       integration =

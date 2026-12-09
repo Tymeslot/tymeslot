@@ -6,7 +6,7 @@ defmodule TymeslotWeb.E2E.BotProtectionSignupTest do
   """
   use TymeslotWeb.BrowserCase, async: false
 
-  import Tymeslot.Test.CaptchaTestHelpers, only: [use_provider: 2]
+  import Tymeslot.Test.CaptchaTestHelpers, only: [use_provider_node_wide: 2]
   import TymeslotWeb.E2E.BookerSteps, only: [wait_for_captcha: 1]
 
   alias Tymeslot.Auth.UserSchema
@@ -19,7 +19,7 @@ defmodule TymeslotWeb.E2E.BotProtectionSignupTest do
   @moduletag sync: :browser
 
   test "a visitor signs up with ALTCHA", %{conn: conn} do
-    use_provider(:altcha, booking_enabled: false, signup_enabled: true)
+    use_provider_node_wide(:altcha, booking_enabled: false, signup_enabled: true)
     email = "altcha-signup-#{System.unique_integer([:positive])}@example.com"
 
     conn

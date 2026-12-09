@@ -3,6 +3,7 @@ defmodule TymeslotWeb.OAuthControllerTest do
   @moduletag :auth
   @moduletag sync: [:meck, :logger, :app_env]
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.RateLimiterTestHelpers, only: [exhaust_limit!: 2]
   import Tymeslot.Test.OAuthProviderStub
@@ -11,6 +12,7 @@ defmodule TymeslotWeb.OAuthControllerTest do
   alias Plug.Conn
   alias Plug.Test
   alias Req.Test, as: ReqTest
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.Session
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Helpers.ClientIP
@@ -140,9 +142,9 @@ defmodule TymeslotWeb.OAuthControllerTest do
       start = get(conn, ~p"/auth/github")
       %{"state" => state} = start |> redirected_to(302) |> authorise_params()
 
-      social_auth = Application.get_env(:tymeslot, :social_auth)
+      social_auth = AppEnv.get_env(:tymeslot, :social_auth)
 
-      Application.put_env(
+      with_scoped_config(
         :tymeslot,
         :social_auth,
         Keyword.put(social_auth, :github_enabled, false)

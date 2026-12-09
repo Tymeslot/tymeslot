@@ -1,17 +1,17 @@
 defmodule Tymeslot.Analytics.ReconciliationTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :analytics
   @moduletag :database
-  @moduletag sync: :app_env
 
   import Tymeslot.Factory
   import Tymeslot.AdminAlertsCaptureHelpers
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Analytics.EventQueries
   alias Tymeslot.Analytics.Reconciliation
 
-  setup :capture_admin_alerts
+  setup :capture_scoped_admin_alerts
 
   describe "detect_anomalies/1" do
     test "returns no anomalies for healthy totals" do
@@ -89,8 +89,7 @@ defmodule Tymeslot.Analytics.ReconciliationTest do
 
   describe "run/0" do
     test "is a no-op when booking analytics is disabled" do
-      Application.put_env(:tymeslot, :booking_analytics_enabled, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :booking_analytics_enabled, true) end)
+      with_scoped_config(:tymeslot, :booking_analytics_enabled, false)
 
       assert {:ok, :disabled} = Reconciliation.run()
       refute_receive {:send_alert, :analytics_tracking_anomaly, _payload}

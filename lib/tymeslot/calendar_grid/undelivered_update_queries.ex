@@ -124,6 +124,27 @@ defmodule Tymeslot.CalendarGrid.UndeliveredUpdateQueries do
     count
   end
 
+  @doc """
+  Puts the failures recorded on the event `from_uid` of the integration on
+  `to_uid`, the uid its sync now caches it under. A guest already recorded
+  there keeps that record. For the sync, which acts for the system, so it is
+  unscoped.
+  """
+  @spec rekey(pos_integer(), String.t(), String.t()) :: :ok
+  def rekey(calendar_integration_id, from_uid, to_uid) do
+    failures =
+      from(u in UndeliveredUpdateSchema,
+        where: u.calendar_integration_id == ^calendar_integration_id
+      )
+
+    recorded = from(u in failures, where: u.event_uid == ^to_uid, select: u.email)
+    moving = from(u in failures, where: u.event_uid == ^from_uid)
+
+    Repo.delete_all(from(u in moving, where: u.email in subquery(recorded)))
+    Repo.update_all(moving, set: [event_uid: to_uid])
+    :ok
+  end
+
   defp owned_failures_on(user_id, events) do
     events
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))

@@ -16,6 +16,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.Shared.IntegrationTypes
   alias Tymeslot.Integrations.Video.RoomCreationError
+  alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
   alias Tymeslot.Notifications.Email.CalendarEventDetails
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Workers.DeliveryClaims
@@ -326,7 +327,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_calendar_invitation(%{"user_id" => user_id} = args) do
     with {:ok, user} <- Auth.get_user_with_profile(user_id),
-         {:ok, details} <- CalendarEventDetails.invitation_details(user, args),
+         {:ok, details} <- CalendarEventDetails.invitation_details(user, with_notes(args)),
          {:ok, _email_result} <-
            Config.email_service_module().send_calendar_invitation(args["attendee_email"], details) do
       Logger.info("Calendar invitation sent",
@@ -353,6 +354,11 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
         DeliveryOutcome.from_error(reason, "Failed to send calendar invitation")
     end
   end
+
+  defp with_notes(%{"event_notes" => source, "user_id" => user_id} = args),
+    do: Map.put(args, "event_description", ExchangeNotes.read(source, user_id))
+
+  defp with_notes(args), do: args
 
   # One job carries the whole recipient list, so each recipient is claimed
   # separately (`DeliveryClaims`): a job the Oban lifeline rescues part-way
@@ -404,8 +410,10 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   defp updated_event(%{"event" => %{} = snapshot}, _integration_id, _event_uid),
     do: CalendarEventDetails.snapshot_event(snapshot)
 
-  defp updated_event(_args, integration_id, event_uid),
-    do: CalendarGrid.get_cached_event_with_video(integration_id, event_uid)
+  defp updated_event(args, integration_id, event_uid) do
+    with {:ok, event} <- CalendarGrid.get_cached_event_with_video(integration_id, event_uid),
+         do: {:ok, ExchangeNotes.put(event, args["event_description"])}
+  end
 
   # An empty diff against a recorded baseline is a genuine no-op (an Oban
   # retry of a change already applied lands here) and stays `:ok`. A first

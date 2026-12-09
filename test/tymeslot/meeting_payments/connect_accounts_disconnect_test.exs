@@ -1,13 +1,10 @@
 defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
-  # The revocation tests start onboarding, which reads the global
-  # meeting-payments flag and the Connect client ID, both changed here.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :database
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Ecto.Query, only: [from: 2]
   import Tymeslot.StripeConnectTestHelpers
@@ -195,21 +192,21 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
 
     test "reconnecting the same account before revocation keeps it" do
       user = insert(:user)
-      connect_account(user, "acct_X")
+      connect_account(user, "acct_DROPPED")
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
 
-      connect_account(user, "acct_X")
+      connect_account(user, "acct_DROPPED")
 
       # No deauthorisation stub: the job fails on any OAuth request.
       assert %{success: 1, failure: 0} =
                Oban.drain_queue(queue: :payments, with_scheduled: true)
 
-      assert ConnectAccountQueries.live_for_user(user.id).stripe_account_id == "acct_X"
+      assert ConnectAccountQueries.live_for_user(user.id).stripe_account_id == "acct_DROPPED"
     end
 
     test "a later disconnect pushes back a revocation still pending" do
       user = insert(:user)
-      connect_account(user, "acct_X")
+      connect_account(user, "acct_DROPPED")
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
 
       # The first job is now older than the worker's own 60-second window.
@@ -220,11 +217,11 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
         set: [inserted_at: long_ago, scheduled_at: DateTime.add(long_ago, 120)]
       )
 
-      connect_account(user, "acct_X")
+      connect_account(user, "acct_DROPPED")
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
 
       assert [job] = all_enqueued(worker: DeauthorizeConnectAccount)
-      assert job.args == %{"stripe_account_id" => "acct_X"}
+      assert job.args == %{"stripe_account_id" => "acct_DROPPED"}
 
       assert_in_delta DateTime.diff(job.scheduled_at, DateTime.utc_now(:second)),
                       35 * 60,
@@ -233,15 +230,15 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
 
     test "an OAuth account is revoked once the delay has passed" do
       user = insert(:user)
-      connect_account(user, "acct_X")
+      connect_account(user, "acct_DROPPED")
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
 
-      expect_deauthorize("acct_X")
+      expect_deauthorize("acct_DROPPED")
 
       assert %{success: 1, failure: 0} =
                Oban.drain_queue(queue: :payments, with_scheduled: true)
 
-      assert_received {:oauth_deauthorize, "acct_X"}
+      assert_received {:oauth_deauthorize, "acct_DROPPED"}
     end
   end
 end

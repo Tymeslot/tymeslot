@@ -18,14 +18,13 @@ defmodule Tymeslot.Bookings.FlaggedCalendarFallbackTest do
   for the two calls that decide the target.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :calendar
   @moduletag :workers
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
@@ -50,13 +49,13 @@ defmodule Tymeslot.Bookings.FlaggedCalendarFallbackTest do
   setup :verify_on_exit!
 
   setup do
-    setup_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
       telegram_notifications_allowed: true,
       telegram_shared_bot: false
     )
 
-    with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
     ExchangeCase.reset_breaker(@healthy_url)
 
     TestMocks.setup_calendar_mocks()
@@ -74,16 +73,16 @@ defmodule Tymeslot.Bookings.FlaggedCalendarFallbackTest do
       Operations.create_event(event_data, context)
     end)
 
-    user = insert(:user, email: "host@example.com", name: "Host")
+    user = insert(:user, email: "host-flagged-calendar@example.com", name: "Host")
 
     healthy =
       insert(:calendar_integration,
         user: user,
         provider: "exchange",
         base_url: @healthy_url,
-        username_encrypted: Encryption.encrypt("host@example.com"),
+        username_encrypted: Encryption.encrypt("host-flagged-calendar@example.com"),
         password_encrypted: Encryption.encrypt("secret"),
-        provider_account_email: "host@example.com",
+        provider_account_email: "host-flagged-calendar@example.com",
         default_booking_calendar_id: @healthy_folder,
         calendar_list: [
           %CalendarEntry{id: @healthy_folder, name: "Calendar", selected: true, read_only: false}

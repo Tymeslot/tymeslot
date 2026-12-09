@@ -7,20 +7,18 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitTimingTest do
   its own way, and a form that never starts its clock would let every submit
   through.
   """
-  # Sets the global threshold.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :bookings
   @moduletag :security
   @moduletag :integration
-  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.ClockHelpers
 
   alias Tymeslot.Clock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
@@ -37,7 +35,6 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitTimingTest do
   setup tags do
     Mox.set_mox_from_context(tags)
     RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
     TestMocks.setup_email_mocks()
     TestMocks.setup_subscription_mocks()
 
@@ -45,11 +42,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitTimingTest do
     |> stub(:get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)
     |> stub(:get_booking_integration_info, fn _user_id -> {:error, :no_integration} end)
 
-    previous = Application.get_env(:tymeslot, SubmitTiming)
-    Application.put_env(:tymeslot, SubmitTiming, min_ms: 1_000)
-    on_exit(fn -> Application.put_env(:tymeslot, SubmitTiming, previous) end)
-
-    :ok
+    with_scoped_config(:tymeslot, SubmitTiming, min_ms: 1_000)
   end
 
   defp open(conn, path) do

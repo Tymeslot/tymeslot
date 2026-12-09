@@ -1,9 +1,8 @@
 defmodule TymeslotWeb.AdminLiveTabsTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :live
   @moduletag :infrastructure
-  @moduletag sync: :app_env
 
   import Phoenix.LiveViewTest
   import Tymeslot.AdminPageHelpers

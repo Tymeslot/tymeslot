@@ -133,7 +133,10 @@ defmodule Tymeslot.Bookings.OutlookCreateTimeoutTest do
     # recorded event and recovers by creating one, with the link in its body,
     # which Graph must answer with the event the lost create wrote.
     room_url = "https://meet.example.com/room-1"
-    meeting |> Changeset.change(meeting_url: room_url) |> Repo.update!()
+
+    meeting
+    |> Changeset.change(location_kind: :video, meeting_url: room_url)
+    |> Repo.update!()
 
     assert :ok =
              perform_job(CalendarEventWorker, %{"meeting_id" => meeting.id, "action" => "update"})

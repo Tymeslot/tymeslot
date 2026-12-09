@@ -39,6 +39,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ICalBuilder
   alias Tymeslot.Integrations.Calendar.ICalParser
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Timezones
 
   require Logger
@@ -105,6 +106,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
           exclusions_dropped: non_neg_integer(),
           rules_refused: non_neg_integer(),
           month_end_refused: non_neg_integer(),
+          series_refused: non_neg_integer(),
           halted: atom() | nil
         }
 
@@ -220,7 +222,10 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   a failure: retrying it would be refused the same way. One Outlook would
   move onto months' last days is such a series too, and is also counted
   under `:month_end_refused` (a part of `:rules_refused`) so the organiser
-  can be told why. Neither counts towards the failures in a row: the
+  can be told why. A calendar Tymeslot writes no repeat rules to at all
+  (`ProviderConfig.writes_repeat_rules?/1`: Exchange) refuses every series,
+  each also counted under `:series_refused`, rather than getting its first
+  date alone. None of these counts towards the failures in a row: the
   calendar answered nothing.
 
   Options:
@@ -240,6 +245,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
       exclusions_dropped: 0,
       rules_refused: 0,
       month_end_refused: 0,
+      series_refused: 0,
       halted: nil,
       failed_in_a_row: 0
     }
@@ -463,6 +469,13 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
             month_end_refused: acc.month_end_refused + 1
         }
 
+      {:error, :series_not_writable} ->
+        %{
+          acc
+          | rules_refused: acc.rules_refused + 1,
+            series_refused: acc.series_refused + 1
+        }
+
       {:error, reason} ->
         in_a_row = acc.failed_in_a_row + 1
 
@@ -483,7 +496,10 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   # One event a provider or builder cannot cope with is one failed event, not
   # the end of an import that has already written the events before it.
   defp create_event(data, integration, user_id) do
-    CalendarEvents.create_event(data, {integration.id, user_id})
+    if Map.has_key?(data, :recurrence_rule) and
+         not ProviderConfig.writes_repeat_rules?(integration.provider),
+       do: {:error, :series_not_writable},
+       else: CalendarEvents.create_event(data, {integration.id, user_id})
   rescue
     exception ->
       Logger.error("ICS import could not write an event",

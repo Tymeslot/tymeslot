@@ -61,16 +61,13 @@ defmodule Tymeslot.Availability.AvailabilityScheduleQueries do
     Repo.get_by(AvailabilityScheduleSchema, profile_id: profile_id, is_default: true)
   end
 
-  @doc """
-  Inserts a schedule. Accepts an optional repo so callers already inside a
-  transaction insert on the same connection.
-  """
-  @spec insert(map(), Ecto.Repo.t()) ::
+  @doc "Inserts a schedule."
+  @spec insert(map()) ::
           {:ok, AvailabilityScheduleSchema.t()} | {:error, Ecto.Changeset.t()}
-  def insert(attrs, repo \\ Repo) do
+  def insert(attrs) do
     %AvailabilityScheduleSchema{}
     |> AvailabilityScheduleSchema.changeset(attrs)
-    |> repo.insert()
+    |> Repo.insert()
   end
 
   @doc """

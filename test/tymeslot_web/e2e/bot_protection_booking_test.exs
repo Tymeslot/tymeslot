@@ -19,7 +19,7 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
   """
   use TymeslotWeb.BrowserCase, async: false
 
-  import Tymeslot.Test.CaptchaTestHelpers, only: [use_provider: 1]
+  import Tymeslot.Test.CaptchaTestHelpers, only: [use_provider_node_wide: 1]
   import TymeslotWeb.E2E.BookerSteps
 
   alias Ecto.Changeset
@@ -43,7 +43,7 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
     @provider provider
 
     test "#{theme.slug}: books in a browser with bot protection #{provider}", %{conn: conn} do
-      use_provider(@provider)
+      use_provider_node_wide(@provider)
       %{profile: profile} = seed_organiser(@theme, @provider)
 
       conn
@@ -64,7 +64,7 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
   end
 
   test "submitting before the check finishes still books", %{conn: conn} do
-    use_provider(:altcha)
+    use_provider_node_wide(:altcha)
     %{profile: profile} = seed_organiser(default_theme(), :altcha)
 
     # With the workers' messages queued behind the gate, the widget sits in
@@ -94,7 +94,7 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
   # is refused as a replay. An invalid email would not prove this: the form is
   # validated before the bot check, so its payload is never spent.
   test "a refused submit, then a corrected resubmit, books", %{conn: conn} do
-    use_provider(:altcha)
+    use_provider_node_wide(:altcha)
     %{profile: profile} = seed_organiser(default_theme(), :altcha)
 
     refused_email = "refused@example.com"
@@ -127,7 +127,7 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
   end
 
   test "ALTCHA works inside the booking embed", %{conn: conn} do
-    use_provider(:altcha)
+    use_provider_node_wide(:altcha)
     %{profile: profile} = seed_organiser(default_theme(), :altcha)
 
     profile

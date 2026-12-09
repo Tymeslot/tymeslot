@@ -6,7 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventQueries do
   `ProviderCalendarEventSchema.to_calendar_event/1`, so callers work with
   domain structs rather than database records. `ProviderCalendarEventQueries`
   remains the row-level module for the same table, and
-  `IntegrationCacheQueries.replace_cached_rows/3` the replacement a provider
+  `IntegrationCacheQueries.replace_cached_rows/4` the replacement a provider
   with more than one read path makes, one role at a time.
 
   It is also where the `role` column is honoured on the read side:

@@ -38,7 +38,7 @@ defmodule Tymeslot.Bookings.LocationChoiceIntegrationTest do
       {:ok, []}
     end)
 
-    user = insert(:user, email: "organiser@example.com", name: "Organiser")
+    user = insert(:user, email: "organiser-location-choice@example.com", name: "Organiser")
     profile = insert(:profile, user: user, timezone: "Europe/London")
     # Location is the subject here, so the host offers every hour of every day
     # and the schedule never refuses the bookings these tests make.
@@ -129,7 +129,12 @@ defmodule Tymeslot.Bookings.LocationChoiceIntegrationTest do
       refute email.html_body =~ "arranged with the booker"
       refute email.text_body =~ "arranged with the booker"
 
-      host_email = AppointmentConfirmation.render(:organizer, "organiser@example.com", details)
+      host_email =
+        AppointmentConfirmation.render(
+          :organizer,
+          "organiser-location-choice@example.com",
+          details
+        )
 
       assert host_email.html_body =~ "The address is to be arranged with the booker."
       assert host_email.text_body =~ "The address is to be arranged with the booker."

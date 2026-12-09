@@ -57,6 +57,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeDetector
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeSummary
   alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
+  alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
   alias Tymeslot.Meetings.AttendeeNotifications.IcalMethod
   alias Tymeslot.Meetings.AttendeeNotifications.Recipients
   alias Tymeslot.Meetings.AttendeeNotifications.ReplayWait
@@ -306,7 +307,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
         current_sequence: sent_sequence(event, SeriesIdentity.entry_uid(event))
       )
 
-    extra = %{user_id: owner_user_id, removed: change == :attendees_removed}
+    extra = %{
+      user_id: owner_user_id,
+      removed: change == :attendees_removed,
+      event_notes: if(change == :attendees_added, do: ExchangeNotes.source(event))
+    }
 
     case send_immediate(event, recipients, method, sequence, extra) do
       :ok -> {:ok, :sent}

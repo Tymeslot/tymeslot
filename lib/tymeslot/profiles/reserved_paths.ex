@@ -4,6 +4,7 @@ defmodule Tymeslot.Profiles.ReservedPaths do
   This module separates the concern of namespace management from the broader profile context.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Demo
   alias Tymeslot.Locales
 
@@ -25,7 +26,8 @@ defmodule Tymeslot.Profiles.ReservedPaths do
 
   @doc """
   Returns a list of top-level paths and usernames that are reserved for system use.
-  Includes system routes, security-sensitive terms, brand-related paths, and inappropriate content.
+  Includes system routes, security-sensitive terms, brand-related paths, inappropriate content,
+  and the words a deployment adds for routes of its own (`config :tymeslot, :extra_reserved_usernames`).
   """
   @spec list() :: [String.t()]
   def list do
@@ -33,6 +35,7 @@ defmodule Tymeslot.Profiles.ReservedPaths do
     TymeslotWeb.static_paths() ++
       locale_paths() ++
       system_paths() ++
+      AppEnv.get_env(:tymeslot, :extra_reserved_usernames, []) ++
       brand_paths() ++
       security_paths() ++
       common_paths() ++
@@ -68,7 +71,7 @@ defmodule Tymeslot.Profiles.ReservedPaths do
       extensions themes templates layouts components assets static media
       uploads downloads files images icons fonts scripts styles
       meeting meetings meeting-request verify-booking schedule user users www home app
-      guest seat invite series
+      guest seat invite series embed-unavailable free-busy
     )
   end
 
