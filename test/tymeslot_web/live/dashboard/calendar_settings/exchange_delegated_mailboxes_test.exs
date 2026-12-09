@@ -216,35 +216,70 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ExchangeDelegatedMailboxesTest 
              )
     end
 
-    test "removing a mailbox drops its calendar", %{conn: conn, user: user} do
-      integration =
-        exchange(user,
-          delegated_mailboxes: ["alex@example.com"],
-          calendar_list: [
-            %{"id" => "cal-1", "path" => "cal-1", "name" => "Calendar", "selected" => true},
-            %{
-              "id" => "alex-cal",
-              "path" => "alex-cal",
-              "name" => "Calendar",
-              "selected" => true,
-              "owner_address" => "alex@example.com"
-            }
-          ]
-        )
+    defp with_alex(user) do
+      exchange(user,
+        delegated_mailboxes: ["alex@example.com"],
+        calendar_list: [
+          %{"id" => "cal-1", "path" => "cal-1", "name" => "Calendar", "selected" => true},
+          %{
+            "id" => "alex-cal",
+            "path" => "alex-cal",
+            "name" => "Calendar",
+            "selected" => true,
+            "owner_address" => "alex@example.com"
+          }
+        ]
+      )
+    end
 
-      stub_exchange(%{})
-      view = open_manage_modal(conn, integration)
-      assert has_element?(view, "#calendar-selection li[data-calendar-id='alex-cal']")
-
+    defp remove_alex(view) do
       view
       |> element("#calendar-selection-mailboxes li[data-address='alex@example.com'] button")
       |> render_click()
 
       render_async(view)
+    end
+
+    test "removing a mailbox drops its calendar", %{conn: conn, user: user} do
+      integration = with_alex(user)
+      stub_exchange(%{})
+      view = open_manage_modal(conn, integration)
+      assert has_element?(view, "#calendar-selection li[data-calendar-id='alex-cal']")
+
+      remove_alex(view)
 
       assert stored(integration).delegated_mailboxes == []
       refute has_element?(view, "#calendar-selection li[data-calendar-id='alex-cal']")
       refute has_element?(view, "#calendar-selection-mailboxes li[data-address]")
+
+      # The focused remove button went with its row, so focus is put on the
+      # field that stays rather than left to fall out of the dialog.
+      assert_push_event(view, "focus", %{id: "calendar-selection-mailboxes-address"})
+    end
+
+    test "a removal the server refuses is reported under the list, not on the add field",
+         %{conn: conn, user: user} do
+      integration = with_alex(user)
+
+      stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 503, body: "Service Unavailable"}}
+      end)
+
+      view = open_manage_modal(conn, integration)
+
+      remove_alex(view)
+
+      assert has_element?(view, "#calendar-selection-mailboxes-remove-error[role='alert']")
+      refute has_element?(view, "#calendar-selection-mailboxes-address[aria-invalid]")
+      refute has_element?(view, "#calendar-selection-mailboxes-address-error")
+
+      assert has_element?(
+               view,
+               "#calendar-selection-mailboxes li[data-address='alex@example.com']"
+             )
+
+      assert stored(integration).delegated_mailboxes == ["alex@example.com"]
+      refute_push_event(view, "focus", %{id: "calendar-selection-mailboxes-address"})
     end
 
     test "a mailbox the login cannot open is named and nothing changes",
@@ -261,6 +296,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ExchangeDelegatedMailboxesTest 
                "#calendar-selection-mailboxes-address-error",
                "Tymeslot could not open the calendar of jo@example.com"
              )
+
+      refute has_element?(view, "#calendar-selection-mailboxes-remove-error")
 
       # Kept in the field, to correct or remove.
       assert has_element?(view, "#calendar-selection-mailboxes-address[value='jo@example.com']")

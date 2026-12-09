@@ -11,6 +11,11 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
   server refuses is reported in this section and the list stays as it was;
   a change that is saved reloads `CalendarSettingsComponent`, so the modal
   lists the calendars the new list found.
+
+  An error is shown where the change was asked for: a refused addition on the
+  field it was typed in, a refused removal under the list. A saved change
+  moves keyboard focus to that field, since a removal takes the focused
+  button out of the dialog with its row.
   """
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
@@ -18,6 +23,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar
+  alias TymeslotWeb.Components.CoreComponents.Forms
   alias TymeslotWeb.Dashboard.CalendarSettingsComponent
   alias TymeslotWeb.Helpers.FormErrors
   alias TymeslotWeb.Live.Shared.Flash
@@ -27,7 +33,8 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
   @parent_component_id "calendar-settings"
 
   @impl Phoenix.LiveComponent
-  def mount(socket), do: {:ok, assign(socket, draft: "", error: nil, saving: false)}
+  def mount(socket),
+    do: {:ok, assign(socket, draft: "", error: nil, error_for: nil, saving: false)}
 
   @impl Phoenix.LiveComponent
   def update(assigns, socket) do
@@ -39,24 +46,24 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
   def handle_event("add_mailbox", %{"address" => address}, socket) do
     case String.trim(address) do
       "" -> {:noreply, socket}
-      address -> save(assign(socket, :draft, address), mailboxes(socket) ++ [address])
+      address -> save(assign(socket, :draft, address), :add, mailboxes(socket) ++ [address])
     end
   end
 
   def handle_event("remove_mailbox", %{"address" => address}, socket),
-    do: save(socket, List.delete(mailboxes(socket), address))
+    do: save(socket, :remove, List.delete(mailboxes(socket), address))
 
   # One change at a time: a second, sent while the first is still being
   # discovered, would be built on the list the first is about to replace.
-  defp save(%{assigns: %{saving: true}} = socket, _addresses), do: {:noreply, socket}
+  defp save(%{assigns: %{saving: true}} = socket, _origin, _addresses), do: {:noreply, socket}
 
-  defp save(socket, addresses) do
+  defp save(socket, origin, addresses) do
     user_id = socket.assigns.current_user.id
     integration_id = socket.assigns.integration.id
 
     {:noreply,
      socket
-     |> assign(saving: true, error: nil)
+     |> assign(saving: true, error: nil, error_for: origin)
      |> start_async(
        :save,
        Tasks.with_context(fn ->
@@ -75,7 +82,10 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
       managing_calendar_id: integration.id
     )
 
-    {:noreply, assign(socket, saving: false, draft: "")}
+    {:noreply,
+     socket
+     |> assign(saving: false, draft: "")
+     |> push_event("focus", %{id: address_id(socket.assigns.id)})}
   end
 
   def handle_async(:save, {:ok, {:error, reason}}, socket),
@@ -87,6 +97,8 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
   end
 
   defp mailboxes(socket), do: socket.assigns.mailboxes
+
+  defp address_id(id), do: "#{id}-address"
 
   # The discovery's own refusal is already a sentence naming the mailbox.
   defp error_message(message) when is_binary(message), do: message
@@ -143,6 +155,10 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
         </li>
       </ul>
 
+      <div :if={@error_for == :remove} class="mb-3">
+        <Forms.field_error errors={List.wrap(@error)} id={"#{@id}-remove-error"} />
+      </div>
+
       <form
         id={"#{@id}-add"}
         phx-submit="add_mailbox"
@@ -151,13 +167,13 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
         novalidate
       >
         <.input
-          id={"#{@id}-address"}
+          id={address_id(@id)}
           type="email"
           name="address"
           label={dgettext("dashboard_calendar_providers", "Add a mailbox")}
           value={@draft}
           placeholder="alex@example.com"
-          errors={List.wrap(@error)}
+          errors={if @error_for == :add, do: List.wrap(@error), else: []}
           autocomplete="off"
           class="flex-1"
         />
