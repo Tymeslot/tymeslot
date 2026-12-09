@@ -216,9 +216,9 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
           client() | nil
   def resolve_client(context) do
     case context do
-      %MeetingSchema{calendar_integration_id: integration_id, organizer_user_id: user_id}
+      %MeetingSchema{calendar_integration_id: integration_id} = meeting
       when is_integer(integration_id) ->
-        get_client_by_integration_id(integration_id, user_id)
+        meeting_client(meeting)
 
       %MeetingSchema{organizer_user_id: user_id} when is_integer(user_id) ->
         client(user_id)
@@ -235,6 +235,27 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   end
 
   # --- Private Implementation ---
+
+  # A meeting's event is rescheduled and cancelled in the calendar it was
+  # booked into, which need not be its integration's default booking
+  # calendar: addressed in the default one, an Outlook update or delete
+  # misses the event. A meeting that recorded no calendar keeps the default.
+  defp meeting_client(%MeetingSchema{calendar_integration_id: integration_id} = meeting) do
+    case Management.fetch_integration_for_user(integration_id, meeting.organizer_user_id) do
+      {:error, :not_found} ->
+        nil
+
+      {:ok, integration} ->
+        integration
+        |> in_recorded_calendar(meeting.calendar_path)
+        |> booking_client_for_integration()
+    end
+  end
+
+  defp in_recorded_calendar(integration, path) when is_binary(path),
+    do: BookingIntegrationResolver.booking_into(integration, path)
+
+  defp in_recorded_calendar(integration, nil), do: integration
 
   # The calendar a meeting or meeting type recorded belongs to the integration
   # it recorded. Once resolution has fallen through to another integration,
