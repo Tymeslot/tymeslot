@@ -2,7 +2,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityDelegatedTest do
   @moduledoc """
   Pins which mailboxes `Exchange.Provider.list_busy_intervals/2` asks: the
   login's own, always, and each other person's mailbox whose calendar the
-  owner selected and set to block, once per address.
+  owner selected and set to block, once per address; and how a failure is
+  named, and kept to its mailbox by `read_busy_intervals/2`.
 
   The stubs answer by the address in the request body, so an interval in the
   answer proves which mailbox was asked for it.
@@ -151,6 +152,31 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityDelegatedTest do
              ]
 
       assert Enum.sort(asked()) == [@alex, @own]
+    end
+  end
+
+  describe "read_busy_intervals/2" do
+    test "answers each mailbox on its own, so a refused one leaves the login's busy time" do
+      stub_mailboxes(%{
+        @alex => ExchangeFixtures.refused_availability_response("ErrorNoFreeBusyAccess")
+      })
+
+      assert {:ok,
+              [
+                {"mailbox", {:ok, [own]}},
+                {"alex-cal", {:error, {:delegated_mailbox_unreachable, @alex, :permission}}}
+              ]} = Provider.read_busy_intervals(config_with([alex_calendar()]), range())
+
+      assert own.start_at == ~U[2026-09-01 09:00:00Z]
+    end
+
+    test "fails as a whole when the login's own read fails" do
+      stub_mailboxes(%{@own => {503, "Service Unavailable"}})
+
+      assert {:error, :server_error} =
+               Provider.read_busy_intervals(config_with([alex_calendar()]), range())
+
+      assert @alex not in asked()
     end
   end
 

@@ -20,8 +20,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
       every later one.
 
   Both reads go through the provider's explicitly-named live functions,
-  `Provider.list_busy_intervals/2` and `Provider.list_calendar_items/2`. This
-  cycle is their only caller: `Provider.list_events/2` is the availability
+  `Provider.read_busy_intervals/2` and `Provider.list_calendar_items/2`, never
+  through `Provider.list_events/2`, which is the availability
   callback and reads the cache these two write, so calling it from here would
   have a sync re-persist whatever the last sync left behind.
 
@@ -30,13 +30,18 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   `both` role until the next availability read covers it
   (`Exchange.StandInQueries`).
 
-  Both halves belong to the same integration, so each is replaced through
-  `Calendar.Sync.full_refresh_for_role/4` rather than the unscoped full
-  refresh: that one deletes *every* row an integration holds, which would have
-  each half wipe the other's on every cycle.
+  Both halves belong to the same integration, so neither is replaced through
+  the unscoped full refresh: that one deletes *every* row an integration
+  holds, which would have each half wipe the other's on every cycle. The
+  item half is replaced by role (`Calendar.Sync.full_refresh_for_role/4`),
+  and the busy half mailbox by mailbox (`full_refresh_for_calendar/4`), since
+  the login's busy time is read beside that of other people's mailboxes it
+  blocks on.
 
-  The availability read runs first and its failure ends the run without
-  writing anything. The item read failing afterwards costs the grid its
+  The availability read runs first. The login's own read failing ends the
+  run without writing anything; another person's mailbox failing ends it
+  once the others are written, leaving that mailbox's last busy time in
+  place (`refresh_busy_intervals/3`). The item read failing afterwards costs the grid its
   freshness and nothing more, which is the right way round: the busy rows are
   already written and correct.
 
@@ -110,8 +115,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   real confirmed booking `"externally_deleted"`, notifying both parties.
   Every busy row written here carries a synthesised uid and no provider event
   id, which is exactly the shape that fallback resolves. The busy half never
-  computes a vanished set to hand it: `full_refresh_for_role/4` replaces a
-  role's rows wholesale, so a disappeared interval is a silent cache deletion.
+  computes a vanished set to hand it: `full_refresh_for_calendar/4` replaces
+  a mailbox's rows wholesale, so a disappeared interval is a silent cache
+  deletion.
   Not calling it is the structural half of the defence; the other half is the
   namespace `Exchange.IntervalNormaliser` puts on those uids.
 
@@ -171,7 +177,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   end
 
   # The order is the design, not an accident: availability first, and its
-  # failure stops the run before either half of the cache is touched.
+  # failure stops the run before the item half is touched.
   defp sync(integration) do
     {from, to} = Sync.window()
 
@@ -183,17 +189,70 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
 
   # --- The availability half ---
 
+  # Each mailbox read is cached under a calendar of its own
+  # (`IntervalNormaliser`): the login's under `"mailbox"`, another person's
+  # under its calendar that blocks. So each is replaced on its own, guarded
+  # on its own rows, and one mailbox's failure costs no other its freshness.
+  #
+  # A delegated mailbox whose read failed, or came back empty over the rows
+  # it holds, keeps its last rows, which block on: the side that keeps time
+  # blocked, as a CalDAV calendar shared as busy times only keeps its busy
+  # periods (`CalDAV.Sync`). The cycle still fails, with the first such
+  # failure, once every other read is written. A calendar not read at all
+  # (switched to show, off, or gone from the list) has its rows dropped.
+  #
+  # The login's own read failing fails the read before anything is written:
+  # nothing it would leave behind can be trusted over the rows it holds.
   defp refresh_busy_intervals(integration, from, to) do
     read_at = DateTime.utc_now()
     context = %{calendar_integration_id: integration.id, synced_at: read_at}
 
-    with {:ok, intervals} <-
-           Provider.list_busy_intervals(integration, start_time: from, end_time: to),
-         {:ok, events} <- IntervalNormaliser.normalise_intervals(intervals, context),
-         {:ok, uids} <- write(integration, @busy_only, events, {from, to}) do
-      StandInQueries.settle(integration.id, read_at)
-      {:ok, uids}
+    with {:ok, reads} <-
+           Provider.read_busy_intervals(integration, start_time: from, end_time: to),
+         {:ok, _dropped} <-
+           Sync.drop_role_except(integration, @busy_only, Enum.map(reads, &elem(&1, 0))) do
+      written =
+        Enum.map(reads, fn {calendar_id, read} ->
+          {calendar_id, write_calendar(integration, calendar_id, read, context, {from, to})}
+        end)
+
+      if match?(
+           {_calendar_id, {:ok, _uids}},
+           List.keyfind(written, IntervalNormaliser.mailbox_calendar_id(), 0)
+         ),
+         do: StandInQueries.settle(integration.id, read_at)
+
+      first_failure(written)
     end
+  end
+
+  defp write_calendar(integration, calendar_id, {:ok, intervals}, context, window) do
+    with {:ok, events} <- IntervalNormaliser.normalise_intervals(intervals, context),
+         {:guard, :ok} <-
+           {:guard,
+            Sync.refuse_empty_over_populated(
+              integration,
+              {:calendar, calendar_id, @busy_only},
+              events,
+              window
+            )},
+         {:ok, _count} <-
+           Sync.full_refresh_for_calendar(integration, calendar_id, @busy_only, events) do
+      {:ok, Enum.map(events, & &1.uid)}
+    else
+      {:guard, {:error, reason}} -> {:error, {reason, @busy_only}}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  defp write_calendar(_integration, _calendar_id, {:error, _reason} = error, _context, _window),
+    do: error
+
+  defp first_failure(written) do
+    Enum.reduce_while(written, {:ok, []}, fn
+      {_calendar_id, {:ok, uids}}, {:ok, acc} -> {:cont, {:ok, acc ++ uids}}
+      {_calendar_id, {:error, _reason} = error}, _acc -> {:halt, error}
+    end)
   end
 
   # --- The grid half ---
@@ -279,9 +338,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   # --- Writing ---
 
   # Guarded per role. Asking whether the integration holds *any* rows would
-  # have a populated grid half veto an honestly empty availability half, and
-  # vice versa.
-  defp write(integration, role, events, window, opts \\ []) do
+  # have a populated availability half veto an honestly empty grid half.
+  defp write(integration, role, events, window, opts) do
     with {:guard, :ok} <-
            {:guard, Sync.refuse_empty_over_populated(integration, role, events, window)},
          {:ok, _count} <- Sync.full_refresh_for_role(integration, role, events, opts) do

@@ -1,8 +1,33 @@
 defmodule Tymeslot.Integrations.Calendar.Exchange.BusyIntervals do
   @moduledoc """
-  The live read behind `Exchange.Provider.list_busy_intervals/2`: one
+  The live read behind `Exchange.Provider.read_busy_intervals/2`: one
   mailbox's busy intervals over any range, asked for in slices no longer than
   the server accepts.
+
+  ## The window is read in slices
+
+  One request cannot carry the sync window: the Availability service refuses a
+  `TimeWindow` longer than its limit (`@availability_chunk_days` below has
+  which, and why it is set where it is). The requested range is therefore
+  sliced into consecutive requests that tile it exactly, from the caller's
+  start to the caller's end, and their intervals are concatenated in order.
+  The window a caller asks for is still the window read, so a caller pairing
+  these bounds with a cache query over the same bounds stays consistent.
+
+  The first slice that fails ends the read with its own error term, exactly as
+  the single request it replaced did. A partial answer is never returned: half
+  a mailbox's busy time is a diary that reads as free for the rest of the
+  year, which is the failure the provider is built around.
+
+  Intervals are handed back as the server sent them, with no merging across
+  slice boundaries. A busy period spanning one is clipped by the server to
+  each side, so it arrives as two adjacent intervals, and two adjacent rows
+  block precisely what one row spanning both would: nothing downstream reasons
+  about an interval's identity, or about how many of them cover a stretch. An
+  exact duplicate, were a server to answer one unclipped on both sides, is
+  collapsed on the way into the cache, since `IntervalNormaliser` derives the
+  uid from the bounds and the busy type and
+  `ProviderCalendarEventQueries.upsert_batch/1` keeps one entry per uid.
   """
 
   alias Tymeslot.Integrations.Calendar.Exchange.Client

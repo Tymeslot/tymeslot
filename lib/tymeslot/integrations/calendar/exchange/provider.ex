@@ -20,12 +20,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
 
   A sync window costs two independent EWS reads, and neither subsumes the
   other. **Neither is a `Provider` callback and neither is named like one**:
-  both are called only by `Tymeslot.Integrations.Calendar.Exchange.SyncCycle`, and
-  the names say so on purpose (see the next section).
+  both are called by `Tymeslot.Integrations.Calendar.Exchange.SyncCycle`, and
+  otherwise only by diagnostics, and the names say so on purpose (see the
+  next section).
 
-    * `list_busy_intervals/2` asks `GetUserAvailability` when the mailbox is
+    * `read_busy_intervals/2` asks `GetUserAvailability` when the mailbox is
       busy. It is the source of truth for availability, and its intervals are
-      cached as `busy_only` rows.
+      cached as `busy_only` rows. `list_busy_intervals/2` is the same read
+      answered as one list.
     * `list_calendar_items/2` asks `FindItem` over a `CalendarView` for the
       ids in range, then one batched `GetItem` for their fields. It answers
       *what* each event is: identity, subject, location, change key, which is
@@ -129,6 +131,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   alias Tymeslot.Integrations.Calendar.Exchange.FolderDiscovery
   alias Tymeslot.Integrations.Calendar.Exchange.FreeBusy
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries
+  alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery
   alias Tymeslot.Integrations.Calendar.Exchange.Requests
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
@@ -407,14 +410,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   @doc """
   Lists the mailbox's busy intervals over the requested range.
 
-  A **live** EWS read, called only by
-  `Tymeslot.Integrations.Calendar.Exchange.SyncCycle`, whose intervals are cached as
-  the `busy_only` rows `list_events/2` then serves. It is the source of truth
-  for availability, and the only read that sees every occurrence
-  of a recurring series. It answers plain maps carrying bounds and a busy
-  type, never `CalendarEvent` structs: `GetUserAvailability` returns no item
-  identity at all, so the intervals cannot be correlated back to the meetings
-  that produced them.
+  A **live** EWS read, whose answer is the source of truth for availability
+  and the only read that sees every occurrence of a recurring series. It
+  answers plain maps carrying bounds and a busy type, never `CalendarEvent`
+  structs: `GetUserAvailability` returns no item identity at all, so the
+  intervals cannot be correlated back to the meetings that produced them.
+  `Exchange.BusyIntervals` reads a window in slices the server accepts.
 
   `{:error, :no_mailbox_address}` when the integration names no address the
   operation can be addressed to. Answering `{:ok, []}` there would report the
@@ -425,44 +426,41 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
 
   Other people's mailboxes whose calendars block are read after the login's
   own and their intervals appended (`Exchange.DelegatedAvailability`); one
-  that fails fails the read.
-
-  ## The window is read in slices
-
-  One request cannot carry the sync window: the Availability service refuses a
-  `TimeWindow` longer than its limit (`Exchange.BusyIntervals` has which, and
-  why it is set where it is). The requested range is therefore
-  sliced into consecutive requests that tile it exactly, from the caller's
-  start to the caller's end, and their intervals are concatenated in order.
-  The window a caller asks for is still the window read, so a caller pairing
-  these bounds with a cache query over the same bounds stays consistent.
-
-  The first slice that fails ends the read with its own error term, exactly as
-  the single request it replaced did. A partial answer is never returned: half
-  a mailbox's busy time is a diary that reads as free for the rest of the
-  year, which is the failure this provider is built around.
-
-  Intervals are handed back as the server sent them, with no merging across
-  slice boundaries. A busy period spanning one is clipped by the server to
-  each side, so it arrives as two adjacent intervals, and two adjacent rows
-  block precisely what one row spanning both would: nothing downstream reasons
-  about an interval's identity, or about how many of them cover a stretch. An
-  exact duplicate, were a server to answer one unclipped on both sides, is
-  collapsed on the way into the cache, since `IntervalNormaliser` derives the
-  uid from the bounds and the busy type and
-  `ProviderCalendarEventQueries.upsert_batch/1` keeps one entry per uid.
+  that fails fails the read. The answer for diagnostics, which want the
+  busy time availability is computed from or an error;
+  `read_busy_intervals/2` is the sync's, mailbox by mailbox.
   """
   @spec list_busy_intervals(map() | CalendarIntegrationSchema.t(), keyword()) ::
           {:ok, [FreeBusy.interval() | DelegatedAvailability.interval()]} | {:error, term()}
   def list_busy_intervals(client, opts) do
+    with {:ok, reads} <- read_busy_intervals(client, opts) do
+      Enum.reduce_while(reads, {:ok, []}, fn
+        {_calendar_id, {:ok, intervals}}, {:ok, acc} -> {:cont, {:ok, acc ++ intervals}}
+        {_calendar_id, {:error, _reason} = error}, _acc -> {:halt, error}
+      end)
+    end
+  end
+
+  @doc """
+  `list_busy_intervals/2` answered mailbox by mailbox, for
+  `Tymeslot.Integrations.Calendar.Exchange.SyncCycle`, whose intervals it
+  caches as the `busy_only` rows `list_events/2` then serves: the login's own
+  first, under `IntervalNormaliser.mailbox_calendar_id/0`, then each
+  delegated mailbox read (`Exchange.DelegatedAvailability.fetch/3`), each
+  with its own outcome. The login's own read failing fails the whole read.
+  """
+  @spec read_busy_intervals(map() | CalendarIntegrationSchema.t(), keyword()) ::
+          {:ok, [{String.t(), {:ok, [FreeBusy.interval()]}} | DelegatedAvailability.read()]}
+          | {:error, term()}
+  def read_busy_intervals(client, opts) do
     config = ClientConfig.new(client)
     from = Keyword.fetch!(opts, :start_time)
     to = Keyword.fetch!(opts, :end_time)
 
     with {:ok, address} <- mailbox(config),
-         {:ok, own} <- BusyIntervals.fetch(config, address, from, to),
-         {:ok, delegated} <- DelegatedAvailability.fetch(config, from, to) do
-      {:ok, own ++ delegated}
+         {:ok, own} <- BusyIntervals.fetch(config, address, from, to) do
+      own_read = {IntervalNormaliser.mailbox_calendar_id(), {:ok, own}}
+      {:ok, [own_read | DelegatedAvailability.fetch(config, from, to)]}
     end
   end
 

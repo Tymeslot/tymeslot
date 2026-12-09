@@ -64,18 +64,21 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   unreadable) than a calendar emptied for real, and wiping on that signal
   alone is damage the next sync cannot see to undo. So an empty `events`
   is refused while the integration still holds rows overlapping
-  `{range_start, range_end}`: of `role`, or of any role when `role` is nil.
-  The cache is left as it is and the cycle fails, to be retried.
+  `{range_start, range_end}` in `scope`: of a role, of a role in one
+  calendar (`{:calendar, provider_calendar_id, role}`, for a read answering
+  for that calendar alone), or of any role when `scope` is nil
+  (`CalendarEventQueries.any_in_range?/4`). The cache is left as it is and
+  the cycle fails, to be retried.
   """
   @spec refuse_empty_over_populated(
           CalendarIntegrationSchema.t(),
-          String.t() | nil,
+          String.t() | {:calendar, String.t(), String.t()} | nil,
           [CalendarEvent.t()],
           {DateTime.t(), DateTime.t()}
         ) :: :ok | {:error, :empty_feed_with_populated_cache}
-  def refuse_empty_over_populated(integration, role, events, {range_start, range_end}) do
+  def refuse_empty_over_populated(integration, scope, events, {range_start, range_end}) do
     if events == [] and
-         CalendarEventQueries.any_in_range?(integration.id, role, range_start, range_end),
+         CalendarEventQueries.any_in_range?(integration.id, scope, range_start, range_end),
        do: {:error, :empty_feed_with_populated_cache},
        else: :ok
   end

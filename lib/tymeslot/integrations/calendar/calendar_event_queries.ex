@@ -157,22 +157,32 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventQueries do
 
   @doc """
   Says whether the integration already holds a row overlapping the window:
-  a row of `role`, or of any role when `role` is nil.
+  a row of `role`, of `role` in the one calendar `{:calendar,
+  provider_calendar_id, role}` names, or of any role when nil.
 
   The input to a sync's empty-response guard. Scoped to a role, a run that
   read no busy intervals is judged against the busy rows it is about to
-  replace, not against the item rows it is not touching.
+  replace, not against the item rows it is not touching; scoped to a
+  calendar, a read answering for that calendar alone is judged against its
+  rows alone.
   """
-  @spec any_in_range?(integer(), String.t() | nil, DateTime.t(), DateTime.t()) :: boolean()
-  def any_in_range?(calendar_integration_id, role, range_start, range_end)
-      when is_nil(role) or role in @roles do
+  @spec any_in_range?(
+          integer(),
+          String.t() | {:calendar, String.t(), String.t()} | nil,
+          DateTime.t(),
+          DateTime.t()
+        ) :: boolean()
+  def any_in_range?(calendar_integration_id, scope, range_start, range_end) do
     ProviderCalendarEventSchema
     |> where([e], e.calendar_integration_id == ^calendar_integration_id)
-    |> where_role(role)
+    |> where_scope(scope)
     |> ProviderCalendarEventQueries.where_overlapping_range(range_start, range_end)
     |> Repo.exists?()
   end
 
-  defp where_role(query, nil), do: query
-  defp where_role(query, role), do: where(query, [e], e.role == ^role)
+  defp where_scope(query, nil), do: query
+  defp where_scope(query, role) when role in @roles, do: where(query, [e], e.role == ^role)
+
+  defp where_scope(query, {:calendar, provider_calendar_id, role}) when role in @roles,
+    do: where(query, [e], e.provider_calendar_id == ^provider_calendar_id and e.role == ^role)
 end

@@ -65,48 +65,84 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
              CalendarIntegrationQueries.get(integration.id)
   end
 
-  test "caches another person's busy time under their calendar, apart from the login's own", %{
-    integration: integration
-  } do
-    {own_start, own_end} = default_interval()
-    alex_start = "2026-09-03T11:00:00Z"
-    alex_end = "2026-09-03T12:00:00Z"
+  describe "another person's mailbox" do
+    @own "user@example.com"
+    @alex "alex@example.com"
+    @alex_interval {"2026-09-03T11:00:00Z", "2026-09-03T12:00:00Z"}
 
-    stub_full_sync(
-      intervals: %{
-        "user@example.com" => [{own_start, own_end}],
-        "alex@example.com" => [{alex_start, alex_end}]
-      }
-    )
+    test "has its busy time cached under their calendar, apart from the login's own", %{
+      integration: integration
+    } do
+      stub_full_sync(intervals: %{@own => [default_interval()], @alex => [@alex_interval]})
+      integration = put_alex_calendar(integration, blocks_availability: true)
 
-    integration =
-      integration
-      |> Changeset.change(
-        calendar_list: [
-          %CalendarEntry{
-            id: "alex-cal",
-            name: "Calendar",
-            owner_address: "alex@example.com",
-            selected: true,
-            blocks_availability: true
-          }
-        ]
+      assert :ok = SyncCycle.run(integration)
+
+      assert busy_rows(integration) == [
+               {"alex-cal", "2026-09-03T11:00:00.000000Z"},
+               {"mailbox", "2026-09-03T09:00:00.000000Z"}
+             ]
+    end
+
+    test "refusing the login keeps its last busy time and the login's own is still cached", %{
+      integration: integration
+    } do
+      stub_full_sync(intervals: %{@own => [default_interval()], @alex => [@alex_interval]})
+      integration = put_alex_calendar(integration, blocks_availability: true)
+      assert :ok = SyncCycle.run(integration)
+
+      stub_full_sync(
+        intervals: %{
+          @own => [{"2026-09-04T09:00:00Z", "2026-09-04T10:00:00Z"}],
+          @alex => {:refused, "ErrorNoFreeBusyAccess"}
+        }
       )
-      |> Repo.update!()
 
-    assert :ok = SyncCycle.run(integration)
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :permission}} =
+               SyncCycle.run(integration)
 
-    busy =
-      [integration.id]
-      |> CalendarEventQueries.list_blocking_for_range(window_start(), window_end())
-      |> Enum.filter(&(&1.role == "busy_only"))
-      |> Enum.map(&{&1.provider_calendar_id, DateTime.to_iso8601(&1.start_at)})
-      |> Enum.sort()
+      assert busy_rows(integration) == [
+               {"alex-cal", "2026-09-03T11:00:00.000000Z"},
+               {"mailbox", "2026-09-04T09:00:00.000000Z"}
+             ]
+    end
 
-    assert busy == [
-             {"alex-cal", "2026-09-03T11:00:00.000000Z"},
-             {"mailbox", "2026-09-03T09:00:00.000000Z"}
-           ]
+    test "switched to show has its busy time dropped, even beside an empty mailbox of the login",
+         %{integration: integration} do
+      stub_full_sync(intervals: %{@own => [], @alex => [@alex_interval]})
+      integration = put_alex_calendar(integration, blocks_availability: true)
+      assert :ok = SyncCycle.run(integration)
+      assert busy_rows(integration) == [{"alex-cal", "2026-09-03T11:00:00.000000Z"}]
+
+      integration = put_alex_calendar(integration, blocks_availability: false)
+
+      assert :ok = SyncCycle.run(integration)
+      assert busy_rows(integration) == []
+    end
+  end
+
+  defp put_alex_calendar(integration, blocks_availability: blocks?) do
+    integration
+    |> Changeset.change(
+      calendar_list: [
+        %CalendarEntry{
+          id: "alex-cal",
+          name: "Calendar",
+          owner_address: "alex@example.com",
+          selected: true,
+          blocks_availability: blocks?
+        }
+      ]
+    )
+    |> Repo.update!()
+  end
+
+  defp busy_rows(integration) do
+    [integration.id]
+    |> CalendarEventQueries.list_blocking_for_range(window_start(), window_end())
+    |> Enum.filter(&(&1.role == "busy_only"))
+    |> Enum.map(&{&1.provider_calendar_id, DateTime.to_iso8601(&1.start_at)})
+    |> Enum.sort()
   end
 
   describe "a refused availability read" do
