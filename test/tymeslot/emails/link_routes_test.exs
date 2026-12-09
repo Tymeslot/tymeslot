@@ -8,7 +8,8 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
   so `/dashboard/booking-page` matches as readily as `/dashboard/meetings`.
   Each row therefore names the route pattern it must reach and the LiveView
   or controller action behind it. `route_info/4` ignores the query string,
-  so a link's query (`?tab=`, `?intent=`) is not checked here.
+  so an integrations link's `?tab=` is checked against the tabs the hub
+  opens; other query parameters (`?intent=`, `?p=`) are not checked here.
   """
 
   use Tymeslot.DataCase, async: true
@@ -41,7 +42,7 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
     SessionController
   }
 
-  alias TymeslotWeb.Dashboard.PaymentsController
+  alias TymeslotWeb.Dashboard.{IntegrationsHubComponent, PaymentsController}
   alias TymeslotWeb.Themes.Core.Dispatcher
 
   @uid "8a1f6f0e-6c47-4f0e-9d6e-3b1c2a7d9e10"
@@ -203,7 +204,20 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
     base = UrlBuilder.base_url()
     assert String.starts_with?(url, base), "#{url} is not on #{base}"
 
-    %URI{host: host, path: path} = URI.parse(url)
+    %URI{host: host, path: path} = uri = URI.parse(url)
+    assert_known_tab(uri)
     Router.route_info(TymeslotWeb.Router, "GET", path || "/", host)
   end
+
+  # `route_info/4` ignores the query string, and the integrations hub opens
+  # its Calendars tab for any `?tab=` it does not know, so a misspelt tab
+  # would otherwise pass unseen.
+  defp assert_known_tab(%URI{path: "/dashboard/integrations", query: query} = uri) do
+    tab = URI.decode_query(query || "")["tab"]
+
+    assert tab in [nil | IntegrationsHubComponent.tab_params()],
+           "#{URI.to_string(uri)} names a tab the integrations hub does not have"
+  end
+
+  defp assert_known_tab(_uri), do: :ok
 end
