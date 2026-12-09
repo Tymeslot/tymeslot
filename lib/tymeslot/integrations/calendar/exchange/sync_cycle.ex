@@ -236,12 +236,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
     end
   end
 
-  # Stand-ins are settled once the login's own rows are cached: theirs is the
-  # read that covers them.
+  # Stand-ins are settled once the login's own rows are cached, but for those
+  # in another person's calendar whose rows were not: each is covered by the
+  # read of its own mailbox.
   defp outcome(written, integration_id, read_at) do
     case List.keyfind(written, IntervalNormaliser.mailbox_calendar_id(), 0) do
       {_mailbox, {:ok, _uids}} ->
-        StandInQueries.settle(integration_id, read_at)
+        unread = for {calendar_id, {:error, _reason}} <- written, do: calendar_id
+        StandInQueries.settle(integration_id, read_at, unread)
         uids = for {_calendar_id, {:ok, uids}} <- written, uid <- uids, do: uid
         {:ok, uids, Enum.find_value(written, &failure/1)}
 

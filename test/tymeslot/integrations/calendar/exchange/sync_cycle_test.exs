@@ -25,6 +25,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Exchange.SyncCycle
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Security.Encryption
 
   @base_url "https://cycle.example.com/EWS/Exchange.asmx"
@@ -170,6 +171,30 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
       assert DateTime.compare(synced_at, stamped_at) != :lt
     end
 
+    # An event just written to Alex's calendar is in none of Alex's busy time
+    # the cache holds, so it blocks by its own row until a read of Alex's
+    # mailbox covers it; the login's own read does not.
+    test "refusing the login keeps a stand-in in their calendar blocking", %{
+      integration: integration
+    } do
+      stub_full_sync(intervals: %{@own => [default_interval()], @alex => [@alex_interval]})
+      integration = put_alex_calendar(integration, blocks_availability: true)
+      assert :ok = SyncCycle.run(integration)
+
+      alex_stand_in = stand_in(integration, "alex-cal")
+      own_stand_in = stand_in(integration, "calendar")
+
+      stub_full_sync(
+        intervals: %{@own => [default_interval()], @alex => {:refused, "ErrorNoFreeBusyAccess"}}
+      )
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :permission}} =
+               integration |> Repo.reload!() |> SyncCycle.run()
+
+      assert role_of(alex_stand_in) == "both"
+      assert role_of(own_stand_in) == "display_only"
+    end
+
     test "switched to show has its busy time dropped, even beside an empty mailbox of the login",
          %{integration: integration} do
       stub_full_sync(intervals: %{@own => [], @alex => [@alex_interval]})
@@ -199,6 +224,20 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
     )
     |> Repo.update!()
   end
+
+  defp stand_in(integration, calendar_id) do
+    insert(:provider_calendar_event,
+      calendar_integration: integration,
+      provider: "exchange",
+      provider_calendar_id: calendar_id,
+      role: "both",
+      start_at: ~U[2026-09-03 15:00:00.000000Z],
+      end_at: ~U[2026-09-03 16:00:00.000000Z],
+      updated_at: DateTime.add(DateTime.utc_now(), -1, :minute)
+    )
+  end
+
+  defp role_of(row), do: Repo.get!(ProviderCalendarEventSchema, row.id).role
 
   defp own_items(integration),
     do: integration |> grid_rows() |> Enum.filter(&(&1.provider_calendar_id == "own-cal"))

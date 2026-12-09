@@ -14,11 +14,14 @@ defmodule Tymeslot.ExchangeMailbox do
   accepted and does nothing.
 
   `GetUserAvailability` is answered from the main calendar's items, so a moved
-  item frees its old time and the second calendar's never block.
+  item frees its old time and the second calendar's never block. Another
+  person's mailbox the login can open (`share/4`) is answered from the items
+  of its own calendar folder.
   """
 
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias ExUnit.Callbacks
   alias Plug.Conn
   alias Req.Test, as: ReqTest
@@ -26,6 +29,7 @@ defmodule Tymeslot.ExchangeMailbox do
   alias Tymeslot.ExchangeFixtures
   alias Tymeslot.ExchangeSyncStubs
   alias Tymeslot.Integrations.Calendar.CalendarEntry
+  alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
 
   @base_url "https://mail.example.com/EWS/Exchange.asmx"
@@ -38,7 +42,17 @@ defmodule Tymeslot.ExchangeMailbox do
   def start do
     {:ok, mailbox} =
       Callbacks.start_supervised(
-        {Agent, fn -> %{items: %{}, log: [], next: 1, requests: [], fail: nil} end}
+        {Agent,
+         fn ->
+           %{
+             items: %{},
+             log: [],
+             next: 1,
+             requests: [],
+             fail: nil,
+             calendars: %{"user@example.com" => "main-folder"}
+           }
+         end}
       )
 
     ReqTest.stub(:tymeslot_http, fn conn ->
@@ -75,10 +89,38 @@ defmodule Tymeslot.ExchangeMailbox do
     )
   end
 
-  @doc "Puts an item in the mailbox as Outlook would, and answers its id."
-  @spec put(pid(), map()) :: String.t()
-  def put(mailbox, fields) do
-    Agent.get_and_update(mailbox, fn state -> add(state, "main-folder", fields) end)
+  @doc """
+  Lets the integration's login open `address`'s mailbox, whose calendar is
+  the folder `folder`: lists that calendar on the integration, selected and
+  blocking, and answers the mailbox's busy times from the folder's items.
+  """
+  @spec share(pid(), struct(), String.t(), String.t()) :: struct()
+  def share(mailbox, integration, address, folder) do
+    Agent.update(mailbox, &put_in(&1, [:calendars, address], folder))
+
+    entry = %CalendarEntry{
+      id: folder,
+      name: "Calendar",
+      selected: true,
+      read_only: false,
+      owner_address: address
+    }
+
+    integration
+    |> Changeset.change(
+      calendar_list: integration.calendar_list ++ [entry],
+      delegated_mailboxes: (integration.delegated_mailboxes || []) ++ [address]
+    )
+    |> Repo.update!()
+  end
+
+  @doc """
+  Puts an item in the main calendar, or in `folder`, as Outlook would, and
+  answers its id.
+  """
+  @spec put(pid(), map(), String.t()) :: String.t()
+  def put(mailbox, fields, folder \\ "main-folder") do
+    Agent.get_and_update(mailbox, fn state -> add(state, folder, fields) end)
   end
 
   @doc "Changes an item as Outlook would."
@@ -193,8 +235,11 @@ defmodule Tymeslot.ExchangeMailbox do
   end
 
   defp handle("GetUserAvailabilityRequest", body, state) do
+    [_match, address] = Regex.run(~r/<t:Address>([^<]+)</, body)
+    folder = Map.fetch!(state.calendars, address)
+
     busy =
-      for {_id, %{:folder => "main-folder", "LegacyFreeBusyStatus" => "Busy"} = i} <- state.items,
+      for {_id, %{:folder => ^folder, "LegacyFreeBusyStatus" => "Busy"} = i} <- state.items,
           do: {i["Start"], i["End"]}
 
     {ExchangeSyncStubs.availability_response(body, busy), state}
