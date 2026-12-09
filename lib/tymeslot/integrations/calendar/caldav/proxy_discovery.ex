@@ -53,9 +53,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ProxyDiscovery do
   lookup confirms nothing, so it adds no delegated calendars and keeps every
   known one.
 
-  A calendar already in `own` is not listed again: one shared into the
-  account's own home and also reachable through a delegation appears once, as
-  the account's own.
+  A delegated calendar whose href is already listed (in `own`, or through an
+  earlier delegator) is not listed again. Only the href is compared: a
+  calendar that is also shared into the account's own home under an href of
+  its own (Nextcloud names it `<name>_shared_by_<owner>`) is listed twice,
+  once under each.
   """
   @spec with_delegated(Base.client(), {:ok, String.t()} | {:error, term()}, [CalendarEntry.t()]) ::
           [CalendarEntry.t()]

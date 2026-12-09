@@ -81,9 +81,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
       assert Enum.map(calendars, & &1.owner_name) == [nil, "Carol"]
     end
 
-    test "lists a calendar reachable both ways once, as the account's own" do
-      # Shared into Bob's own home as well as reachable through Alice's
-      # delegation; the two hrefs differ only in percent-encoding.
+    test "lists a delegated calendar whose href the account's own home already lists once" do
+      # The same href in Bob's own listing and in Alice's, differing only in
+      # percent-encoding.
       serve(%{
         rfc4791_routes()
         | {:listing, @bob_home} =>
