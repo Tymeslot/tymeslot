@@ -11,6 +11,7 @@ defmodule Tymeslot.EmailSending.AccessTest do
 
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.AppSettingsEnvHelpers
   import Tymeslot.ConfigTestHelpers

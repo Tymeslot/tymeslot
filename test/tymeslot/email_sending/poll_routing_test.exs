@@ -6,6 +6,7 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
 
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Swoosh.TestAssertions
   import Tymeslot.ConfigTestHelpers

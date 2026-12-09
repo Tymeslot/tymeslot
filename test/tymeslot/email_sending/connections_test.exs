@@ -5,6 +5,7 @@ defmodule Tymeslot.EmailSending.ConnectionsTest do
 
   @moduletag :emails
   @moduletag :security
+  @moduletag sync: :logger
 
   import ExUnit.CaptureLog
 

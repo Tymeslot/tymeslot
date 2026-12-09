@@ -5,6 +5,7 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
 
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

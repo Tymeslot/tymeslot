@@ -5,6 +5,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
 
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: [:app_env, :logger]
 
   import Tymeslot.Test.DirectEmailSends
 

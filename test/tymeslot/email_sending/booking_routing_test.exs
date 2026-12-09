@@ -9,6 +9,8 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
 
+  @moduletag sync: [:app_env, :breaker]
+
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Clock

@@ -11,6 +11,7 @@ defmodule Tymeslot.Mailer.CustomSenderRuntimeConfigTest do
 
   @moduletag :emails
   @moduletag :unit
+  @moduletag sync: :system_env
 
   alias Config.Reader
   alias Tymeslot.AppSettings.EnvPins

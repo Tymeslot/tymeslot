@@ -14,6 +14,7 @@ defmodule Tymeslot.EmailSending.WithdrawnAccessRetryTest do
 
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: [:app_env, :mailbox]
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.EmailSendingTestHelpers

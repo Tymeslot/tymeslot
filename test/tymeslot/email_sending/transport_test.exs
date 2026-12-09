@@ -12,6 +12,7 @@ defmodule Tymeslot.EmailSending.TransportTest do
   @moduletag :emails
   @moduletag :security
   @moduletag :integration
+  @moduletag sync: [:app_env, :logger]
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

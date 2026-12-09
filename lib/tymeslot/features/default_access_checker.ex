@@ -22,7 +22,7 @@ defmodule Tymeslot.Features.DefaultAccessChecker do
   end
 
   def check_access(_user_id, :custom_sender) do
-    if Application.get_env(:tymeslot, :custom_sender_enabled, false) == true,
+    if AppEnv.get_env(:tymeslot, :custom_sender_enabled, false) == true,
       do: :ok,
       else: {:error, :feature_disabled}
   end

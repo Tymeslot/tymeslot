@@ -134,7 +134,7 @@ defmodule Tymeslot.Workers.EmailWorkerTimeoutTest do
     end
 
     test "an explicit timeout override also applies to large calendar batches" do
-      setup_config(:tymeslot, :email_timeout_ms, 50)
+      with_scoped_config(:tymeslot, :email_timeout_ms, 50)
 
       assert EmailWorker.email_timeout_ms(%{
                "action" => "send_event_update_notification",

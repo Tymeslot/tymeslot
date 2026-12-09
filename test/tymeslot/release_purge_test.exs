@@ -1,7 +1,7 @@
 defmodule Tymeslot.ReleasePurgeTest do
   @moduledoc "The release helper an operator runs to purge custom sender credentials."
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :emails

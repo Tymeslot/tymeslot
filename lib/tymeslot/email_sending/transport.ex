@@ -10,6 +10,7 @@ defmodule Tymeslot.EmailSending.Transport do
   """
 
   alias Swoosh.Email
+  alias Tymeslot.AppEnv
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.Destination
   alias Tymeslot.Infrastructure.Tasks
@@ -101,7 +102,7 @@ defmodule Tymeslot.EmailSending.Transport do
         send_safely(email, candidate, {owner, reference})
       end)
 
-    deadline = Application.get_env(:tymeslot, :email_send_deadline_ms, @send_timeout_ms)
+    deadline = AppEnv.get_env(:tymeslot, :email_send_deadline_ms, @send_timeout_ms)
 
     result = Task.yield(task, deadline) || Task.shutdown(task, :brutal_kill)
     session_opened? = session_opened?(reference)
@@ -125,7 +126,7 @@ defmodule Tymeslot.EmailSending.Transport do
   end
 
   defp send_safely(email, candidate, notification) do
-    destination = Application.get_env(:tymeslot, :user_smtp_destination_module, Destination)
+    destination = AppEnv.get_env(:tymeslot, :user_smtp_destination_module, Destination)
 
     case destination.resolve(candidate.host, candidate.port) do
       {:ok, endpoint} ->
@@ -162,7 +163,7 @@ defmodule Tymeslot.EmailSending.Transport do
       username: candidate.username,
       password: candidate.password,
       tls_verify: :peer,
-      cacertfile: Application.get_env(:tymeslot, :user_smtp_cacertfile),
+      cacertfile: AppEnv.get_env(:tymeslot, :user_smtp_cacertfile),
       log_config: false
     )
     |> Keyword.put(:relay, endpoint.address |> :inet.ntoa() |> to_string())

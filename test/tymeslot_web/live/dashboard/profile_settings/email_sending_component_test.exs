@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
   @moduletag :emails
   @moduletag :live
   @moduletag :security
+  @moduletag sync: [:app_env, :mailbox, :logger]
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

@@ -7,6 +7,7 @@ defmodule Tymeslot.EmailSending.Destination do
   calendar integration policy, this boundary has no private-network opt-out.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.EmailSending
   alias Tymeslot.Security.{DnsResolution, PrivateIPv4, PrivateIPv6, UrlValidation}
 
@@ -43,7 +44,7 @@ defmodule Tymeslot.EmailSending.Destination do
   def valid_host?(_host), do: false
 
   defp resolve_public(host, port) do
-    resolver = Application.get_env(:tymeslot, :dns_resolver_module, DnsResolution)
+    resolver = AppEnv.get_env(:tymeslot, :dns_resolver_module, DnsResolution)
 
     case resolver.resolve_public("https://" <> host, []) do
       {:ok, [address | _rest] = addresses} ->

@@ -5,6 +5,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChangedTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :emails
+  @moduletag sync: :mailbox
 
   import Tymeslot.Test.DirectEmailSends
 

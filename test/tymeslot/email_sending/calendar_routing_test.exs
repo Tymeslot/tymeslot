@@ -3,6 +3,8 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
 
   use Tymeslot.DataCase, async: false
 
+  @moduletag sync: [:app_env, :mailbox]
+
   import Swoosh.TestAssertions
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.WorkerTestHelpers, only: [persisted_job: 2]

@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAdminSettingTest do
 
   @moduletag :emails
   @moduletag :live
+  @moduletag sync: [:app_env, :global_state]
 
   import Tymeslot.AppSettingsEnvHelpers
   import Tymeslot.DashboardTestHelpers

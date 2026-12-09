@@ -5,6 +5,7 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
 
   @moduletag :emails
   @moduletag :workers
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

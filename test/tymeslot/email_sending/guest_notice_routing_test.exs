@@ -11,6 +11,8 @@ defmodule Tymeslot.EmailSending.GuestNoticeRoutingTest do
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
 
+  @moduletag sync: :app_env
+
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.SeatVerificationHelpers, only: [held_seat: 2]
 

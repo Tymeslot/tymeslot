@@ -5,6 +5,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAcknowledgementTest 
 
   @moduletag :emails
   @moduletag :live
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers

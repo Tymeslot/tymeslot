@@ -4,6 +4,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailingTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :emails
+  @moduletag sync: :mailbox
 
   import Mox
   import Oban.Testing, only: [perform_job: 3]

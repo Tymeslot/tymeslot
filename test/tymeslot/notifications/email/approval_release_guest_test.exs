@@ -6,6 +6,7 @@ defmodule Tymeslot.Notifications.Email.ApprovalReleaseGuestTest do
 
   @moduletag :emails
   @moduletag :bookings
+  @moduletag sync: :app_env
 
   import Mox
   import Tymeslot.ConfigTestHelpers

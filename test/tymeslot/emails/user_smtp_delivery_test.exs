@@ -12,6 +12,7 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
   @moduletag :emails
   @moduletag :integration
   @moduletag :security
+  @moduletag sync: [:app_env, :logger, :breaker]
 
   import Tymeslot.Test.DirectEmailSends
 

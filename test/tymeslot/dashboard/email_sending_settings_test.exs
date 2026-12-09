@@ -5,6 +5,7 @@ defmodule Tymeslot.Dashboard.EmailSendingSettingsTest do
 
   @moduletag :dashboard
   @moduletag :security
+  @moduletag sync: [:app_env, :telemetry]
 
   import Tymeslot.ConfigTestHelpers
 

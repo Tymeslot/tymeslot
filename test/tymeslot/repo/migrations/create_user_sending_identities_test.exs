@@ -5,6 +5,7 @@ defmodule Tymeslot.Repo.Migrations.CreateUserSendingIdentitiesTest do
 
   @moduletag :database
   @moduletag :migrations
+  @moduletag sync: :migrations
 
   alias Tymeslot.Test.MigrationRunner
 

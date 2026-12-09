@@ -12,6 +12,7 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
 
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: [:app_env, :mailbox, :breaker]
 
   import Tymeslot.Test.DirectEmailSends
 

@@ -5,6 +5,7 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
 
   @moduletag :emails
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

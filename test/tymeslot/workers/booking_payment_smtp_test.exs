@@ -6,6 +6,7 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
   @moduletag :emails
   @moduletag :payments
   @moduletag :integration
+  @moduletag sync: [:app_env, :mailbox]
 
   import Swoosh.TestAssertions
   import Tymeslot.ConfigTestHelpers

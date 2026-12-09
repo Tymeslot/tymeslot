@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingDeleteTest do
   @moduletag :emails
   @moduletag :live
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.EmailSendingTestHelpers

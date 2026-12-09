@@ -5,6 +5,7 @@ defmodule Tymeslot.EmailSending.DestinationTest do
   @moduletag :emails
   @moduletag :security
   @moduletag :unit
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
 

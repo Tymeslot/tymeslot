@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingValidationTest do
   @moduletag :emails
   @moduletag :live
   @moduletag :security
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.EmailSendingTestHelpers

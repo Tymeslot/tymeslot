@@ -16,6 +16,7 @@ defmodule Tymeslot.EmailSendingTest do
 
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: :app_env
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.EmailSendingTestHelpers, only: [custom_sender_owner: 1]

@@ -7,6 +7,8 @@ defmodule Tymeslot.EmailSending.Sender do
   are fetched separately against the same owner, configuration ID and revision.
   """
 
+  alias Tymeslot.AppEnv
+
   @enforce_keys [:kind, :from_name, :from_address]
   defstruct [:kind, :owner_id, :settings_id, :revision, :from_name, :from_address]
 
@@ -22,7 +24,7 @@ defmodule Tymeslot.EmailSending.Sender do
   @doc "Snapshots the platform From identity for an optional booking owner."
   @spec platform(pos_integer() | nil) :: t()
   def platform(owner_id \\ nil) do
-    config = Application.get_env(:tymeslot, :email, [])
+    config = AppEnv.get_env(:tymeslot, :email, [])
 
     %__MODULE__{
       kind: :platform,

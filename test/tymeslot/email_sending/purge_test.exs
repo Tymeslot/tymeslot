@@ -10,6 +10,7 @@ defmodule Tymeslot.EmailSending.PurgeTest do
 
   @moduletag :emails
   @moduletag :integration
+  @moduletag sync: [:app_env, :mailbox]
 
   import Mox
   import Tymeslot.ConfigTestHelpers
