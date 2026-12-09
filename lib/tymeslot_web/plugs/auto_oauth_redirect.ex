@@ -5,9 +5,19 @@ defmodule TymeslotWeb.Plugs.AutoOAuthRedirect do
   Runs after `ReturnTo`, so a guarded page is already in the session before
   the OAuth round trip. Signed-out, error, and flash-bearing landings stay on
   the login page rather than starting another flow.
+
+  The flash is cleared on the way out. The one a guarded page leaves ("You
+  must be logged in") is addressed to the login page this plug skips, and a
+  flash survives every redirect, so it would otherwise ride through the
+  provider's round trip and greet the user on the page they signed in to.
   """
 
   @behaviour Plug
+
+  use Phoenix.VerifiedRoutes,
+    endpoint: TymeslotWeb.Endpoint,
+    router: TymeslotWeb.Router,
+    statics: TymeslotWeb.static_paths()
 
   import Plug.Conn, only: [halt: 1]
 
@@ -22,7 +32,8 @@ defmodule TymeslotWeb.Plugs.AutoOAuthRedirect do
   def call(%Plug.Conn{method: "GET", request_path: "/auth/login"} = conn, _opts) do
     if is_nil(conn.assigns[:current_user]) and sso_only?() and ordinary_entry?(conn) do
       conn
-      |> Controller.redirect(to: "/auth/oauth")
+      |> Controller.clear_flash()
+      |> Controller.redirect(to: ~p"/auth/oauth")
       |> halt()
     else
       conn

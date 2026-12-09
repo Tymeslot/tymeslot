@@ -9,6 +9,7 @@ defmodule TymeslotWeb.AutoOAuthRedirectTest do
   import Tymeslot.Factory, only: [insert: 1, insert: 2]
   import Tymeslot.Test.OAuthProviderStub
 
+  alias Phoenix.Flash
   alias Tymeslot.AppEnv
   alias Tymeslot.AuthTestHelpers
 
@@ -96,6 +97,8 @@ defmodule TymeslotWeb.AutoOAuthRedirectTest do
       |> get(~p"/auth/oauth/callback", %{"code" => "provider-code", "state" => state})
 
     assert redirected_to(conn) == link
+    # The guarded page's "You must be logged in" was meant for the skipped login page.
+    refute Flash.get(conn.assigns.flash, :error)
   end
 
   test "uses a fixed local OAuth start for unsafe return addresses" do
