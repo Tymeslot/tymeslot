@@ -35,7 +35,9 @@ defmodule Tymeslot.CalendarGrid.EventMove do
   link travels in the description it was written into, and the cached link
   and video integration are carried onto the destination's row. The colour
   the organiser chose in Tymeslot is an override keyed by the event's uid, so
-  it is moved to the new one (`ColourOverrides.move_event_colour/3`).
+  it is moved to the new one (`ColourOverrides.move_event_colour/3`), or
+  copied when the original could not be deleted and stays on its calendar
+  (`ColourOverrides.copy_event_colour/3`).
 
   An Exchange item's notes are not in the cache, so they are read from the
   server before anything is written, and the move is refused when they cannot
@@ -315,23 +317,25 @@ defmodule Tymeslot.CalendarGrid.EventMove do
     # Cached under the key the destination's sync will look the event up by,
     # so the next sync updates this row instead of adding a second one.
     cache_destination(%{moved | uid: cached_uid}, created)
-    carry_colour(user_id, event, {moved.calendar_integration_id, cached_uid})
+    source = remove_source(user_id, event)
+    carry_colour(user_id, event, {moved.calendar_integration_id, cached_uid}, source)
     result = %{uid: cached_uid, integration_id: moved.calendar_integration_id}
-
-    result =
-      case remove_source(user_id, event) do
-        :removed -> result
-        left -> Map.put(result, :source, left)
-      end
+    result = if source == :removed, do: result, else: Map.put(result, :source, source)
 
     Availability.changed(user_id)
     {:ok, result}
   end
 
-  # A colour that cannot follow is logged, never a reason to leave the
-  # original in place.
-  defp carry_colour(user_id, event, to) do
-    ColourOverrides.move_event_colour(user_id, {event.calendar_integration_id, event.uid}, to)
+  # Carried once the source's fate is known: an original left behind on its
+  # calendar keeps its colour beside the copy's, while one deleted, or queued
+  # to be, gives its colour up. A colour that cannot follow is logged, never a
+  # reason to leave the original in place.
+  defp carry_colour(user_id, event, to, source) do
+    from = {event.calendar_integration_id, event.uid}
+
+    if source == :left_behind,
+      do: ColourOverrides.copy_event_colour(user_id, from, to),
+      else: ColourOverrides.move_event_colour(user_id, from, to)
   rescue
     error ->
       Logger.warning("Moved calendar event lost its chosen colour",

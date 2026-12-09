@@ -224,6 +224,49 @@ defmodule Tymeslot.CalendarGrid.EventMoveOutcomeTest do
       assert Calendar.overrides_for(user.id) == %{{:external, destination.id, uid} => nil}
     end
 
+    test "an original left behind on its calendar keeps its colour beside the copy's", %{
+      user: user,
+      source: source,
+      destination: destination
+    } do
+      event = insert_event(source, @design_review)
+
+      {:ok, _override} =
+        Calendar.set_event_colour(user.id, {:external, source.id, event.uid}, "tomato")
+
+      expect_create(&created/1)
+      expect_delete({:error, :unauthorized})
+
+      assert {:ok, %{uid: uid, source: :left_behind}} = move(user, event, destination)
+
+      assert Calendar.overrides_for(user.id) == %{
+               {:external, source.id, event.uid} => "tomato",
+               {:external, destination.id, uid} => "tomato"
+             }
+
+      assert_enqueued(
+        worker: ColourWriteBackWorker,
+        args: %{"integration_id" => destination.id, "uid" => uid, "colour" => "tomato"}
+      )
+    end
+
+    test "an original queued for deletion gives its colour up to the copy", %{
+      user: user,
+      source: source,
+      destination: destination
+    } do
+      event = insert_event(source, @design_review)
+
+      {:ok, _override} =
+        Calendar.set_event_colour(user.id, {:external, source.id, event.uid}, "tomato")
+
+      expect_create(&created/1)
+      expect_delete({:error, :network_error})
+
+      assert {:ok, %{uid: uid, source: :queued_delete}} = move(user, event, destination)
+      assert Calendar.overrides_for(user.id) == %{{:external, destination.id, uid} => "tomato"}
+    end
+
     test "an event without one writes nothing back", %{
       user: user,
       source: source,
