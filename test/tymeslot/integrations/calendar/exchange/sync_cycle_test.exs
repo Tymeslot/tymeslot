@@ -107,6 +107,69 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
              ]
     end
 
+    # A mailbox that keeps refusing must not stop the login's own mailbox
+    # syncing: its items are read, the cycle is stamped, and the refusal is
+    # still the outcome, for the worker to record.
+    test "refusing the login leaves the rest of the cycle to complete", %{
+      integration: integration
+    } do
+      # Alex's folder holds no items, so every item row is the login's own.
+      stub_full_sync(
+        intervals: %{@own => [default_interval()], @alex => [@alex_interval]},
+        find_item: own_folder_only(ExchangeFixtures.find_item_response())
+      )
+
+      integration =
+        integration
+        |> Changeset.change(
+          calendar_list: [
+            %CalendarEntry{id: "own-cal", name: "Calendar", primary: true, selected: true},
+            %CalendarEntry{
+              id: "alex-cal",
+              name: "Calendar",
+              owner_address: @alex,
+              selected: true,
+              blocks_availability: true
+            }
+          ]
+        )
+        |> Repo.update!()
+
+      assert :ok = SyncCycle.run(integration)
+      assert [%{summary: "Standup"} = row] = own_items(integration)
+
+      {:ok, %{last_external_sync_at: stamped_at}} = CalendarIntegrationQueries.get(integration.id)
+
+      integration =
+        integration
+        |> Changeset.change(last_external_sync_at: DateTime.add(stamped_at, -1, :hour))
+        |> Repo.update!()
+
+      stub_full_sync(
+        intervals: %{@own => [default_interval()], @alex => {:refused, "ErrorNoFreeBusyAccess"}},
+        find_item: own_folder_only(ExchangeFixtures.find_item_response()),
+        sync_folder_items:
+          own_folder_only(
+            ExchangeFixtures.sync_folder_items_response([{:update, row.provider_event_id}],
+              sync_state: "sync-state-2"
+            )
+          ),
+        get_item: ExchangeFixtures.get_item_response(subject: "Standup, renamed")
+      )
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :permission}} =
+               SyncCycle.run(integration)
+
+      assert [%{summary: "Standup, renamed"}] = own_items(integration)
+
+      # Stamped as a completed cycle: the items and the login's busy time
+      # were read; the refused mailbox is the failure the worker records.
+      assert {:ok, %{last_external_sync_at: synced_at}} =
+               CalendarIntegrationQueries.get(integration.id)
+
+      assert DateTime.compare(synced_at, stamped_at) != :lt
+    end
+
     test "switched to show has its busy time dropped, even beside an empty mailbox of the login",
          %{integration: integration} do
       stub_full_sync(intervals: %{@own => [], @alex => [@alex_interval]})
@@ -135,6 +198,21 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
       ]
     )
     |> Repo.update!()
+  end
+
+  defp own_items(integration),
+    do: integration |> grid_rows() |> Enum.filter(&(&1.provider_calendar_id == "own-cal"))
+
+  # Answers an item read of Alex's folder with nothing, and any other with
+  # `response`.
+  defp own_folder_only(response) do
+    fn body ->
+      cond do
+        not (body =~ ~s(Id="alex-cal")) -> response
+        body =~ "<m:FindItem" -> ExchangeFixtures.empty_find_item_response()
+        true -> ExchangeFixtures.sync_folder_items_response()
+      end
+    end
   end
 
   defp busy_rows(integration) do

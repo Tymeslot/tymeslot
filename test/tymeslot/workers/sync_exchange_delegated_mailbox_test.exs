@@ -17,8 +17,6 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
   @moduletag :calendar
   @moduletag :integrations
 
-  alias Plug.Conn
-  alias Req.Test, as: ReqTest
   alias Tymeslot.ExchangeCase
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Repo
@@ -90,17 +88,12 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
     end
 
     test "discards a server error as one on the login's own mailbox", %{integration: integration} do
-      ReqTest.stub(:tymeslot_http, fn conn ->
-        {:ok, body, conn} = Conn.read_body(conn)
-
-        if body =~ "alex@example.com" do
-          Conn.resp(conn, 503, "Service Unavailable")
-        else
-          conn
-          |> Conn.put_resp_content_type("text/xml")
-          |> Conn.resp(200, availability_response(body, [default_interval()]))
-        end
-      end)
+      stub_full_sync(
+        intervals: %{
+          "user@example.com" => [default_interval()],
+          "alex@example.com" => {:status, 503}
+        }
+      )
 
       assert {:discard, reason} = run(integration)
       assert reason =~ "server error"

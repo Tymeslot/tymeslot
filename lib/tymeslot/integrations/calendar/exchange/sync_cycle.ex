@@ -39,11 +39,20 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   blocks on.
 
   The availability read runs first. The login's own read failing ends the
-  run without writing anything; another person's mailbox failing ends it
-  once the others are written, leaving that mailbox's last busy time in
-  place (`refresh_busy_intervals/3`). The item read failing afterwards costs the grid its
-  freshness and nothing more, which is the right way round: the busy rows are
-  already written and correct.
+  run without writing anything. Another person's mailbox failing does not
+  end it: that mailbox's last busy time stays in place, the rest of the
+  cycle runs and completes as it would, stamps included, and the failure is
+  the cycle's outcome. A mailbox that keeps refusing would otherwise stop
+  the login's own items being read every cycle. The stamps stay honest:
+  `last_external_sync_at` is read as "the items and the login's busy time
+  are current" (the grid's freshness, the sweep's cadence, an event's
+  absence from the item rows), all of which this cycle read, and the
+  refused mailbox is named in `sync_error` beside it, as a CalDAV calendar
+  shared as busy times only is (`CalDAV.Sync`).
+
+  The item read failing afterwards costs the grid its freshness and nothing
+  more, which is the right way round: the busy rows are already written and
+  correct.
 
   That later failure still ends the run, though, and deliberately: `sync/1`
   short-circuits, so the busy rows stay written but the availability cache is
@@ -165,25 +174,31 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   stamps).
 
   Returns `:ok`, or `{:error, reason}` in the CalDAV vocabulary
-  `Exchange.Client` answers in, plus `:no_mailbox_address` and
-  `{:empty_feed_with_populated_cache, role}`. Nothing is recorded against
-  the integration on a failure: what a failure means is the caller's.
+  `Exchange.Client` answers in, plus `:no_mailbox_address`,
+  `{:empty_feed_with_populated_cache, role}` and
+  `{:delegated_mailbox_unreachable, address, reason}`. Nothing is recorded
+  against the integration on a failure: what a failure means is the
+  caller's. A failure of another person's mailbox alone is returned after
+  the cycle has completed for the rest.
   """
   @spec run(CalendarIntegrationSchema.t()) :: :ok | {:error, term()}
   def run(%CalendarIntegrationSchema{} = integration) do
-    with {:ok, uids, item_read} <- sync(integration) do
+    with {:ok, uids, item_read, delegated_failure} <- sync(integration) do
       complete(integration, uids, item_read)
+      delegated_failure || :ok
     end
   end
 
-  # The order is the design, not an accident: availability first, and its
-  # failure stops the run before the item half is touched.
+  # The order is the design, not an accident: availability first, and a
+  # failure of the login's own read stops the run before the item half is
+  # touched. A delegated mailbox's failure does not: it is carried to the end
+  # of a cycle that otherwise completes.
   defp sync(integration) do
     {from, to} = Sync.window()
 
-    with {:ok, busy_uids} <- refresh_busy_intervals(integration, from, to),
+    with {:ok, busy_uids, delegated_failure} <- refresh_busy_intervals(integration, from, to),
          {:ok, item_uids, item_read} <- refresh_items(integration, from, to) do
-      {:ok, busy_uids ++ item_uids, item_read}
+      {:ok, busy_uids ++ item_uids, item_read, delegated_failure}
     end
   end
 
@@ -197,12 +212,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   # A delegated mailbox whose read failed, or came back empty over the rows
   # it holds, keeps its last rows, which block on: the side that keeps time
   # blocked, as a CalDAV calendar shared as busy times only keeps its busy
-  # periods (`CalDAV.Sync`). The cycle still fails, with the first such
-  # failure, once every other read is written. A calendar not read at all
-  # (switched to show, off, or gone from the list) has its rows dropped.
+  # periods (`CalDAV.Sync`). The first such failure is handed back beside
+  # the uids written, for the cycle to report once it has completed. A
+  # calendar not read at all (switched to show, off, or gone from the list)
+  # has its rows dropped.
   #
   # The login's own read failing fails the read before anything is written:
-  # nothing it would leave behind can be trusted over the rows it holds.
+  # nothing it would leave behind can be trusted over the rows it holds. Its
+  # rows failing to be written fail it too.
   defp refresh_busy_intervals(integration, from, to) do
     read_at = DateTime.utc_now()
     context = %{calendar_integration_id: integration.id, synced_at: read_at}
@@ -211,18 +228,25 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
            Provider.read_busy_intervals(integration, start_time: from, end_time: to),
          {:ok, _dropped} <-
            Sync.drop_role_except(integration, @busy_only, Enum.map(reads, &elem(&1, 0))) do
-      written =
-        Enum.map(reads, fn {calendar_id, read} ->
-          {calendar_id, write_calendar(integration, calendar_id, read, context, {from, to})}
-        end)
+      reads
+      |> Enum.map(fn {calendar_id, read} ->
+        {calendar_id, write_calendar(integration, calendar_id, read, context, {from, to})}
+      end)
+      |> outcome(integration.id, read_at)
+    end
+  end
 
-      if match?(
-           {_calendar_id, {:ok, _uids}},
-           List.keyfind(written, IntervalNormaliser.mailbox_calendar_id(), 0)
-         ),
-         do: StandInQueries.settle(integration.id, read_at)
+  # Stand-ins are settled once the login's own rows are cached: theirs is the
+  # read that covers them.
+  defp outcome(written, integration_id, read_at) do
+    case List.keyfind(written, IntervalNormaliser.mailbox_calendar_id(), 0) do
+      {_mailbox, {:ok, _uids}} ->
+        StandInQueries.settle(integration_id, read_at)
+        uids = for {_calendar_id, {:ok, uids}} <- written, uid <- uids, do: uid
+        {:ok, uids, Enum.find_value(written, &failure/1)}
 
-      first_failure(written)
+      {_mailbox, {:error, _reason} = error} ->
+        error
     end
   end
 
@@ -248,12 +272,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   defp write_calendar(_integration, _calendar_id, {:error, _reason} = error, _context, _window),
     do: error
 
-  defp first_failure(written) do
-    Enum.reduce_while(written, {:ok, []}, fn
-      {_calendar_id, {:ok, uids}}, {:ok, acc} -> {:cont, {:ok, acc ++ uids}}
-      {_calendar_id, {:error, _reason} = error}, _acc -> {:halt, error}
-    end)
-  end
+  defp failure({_calendar_id, {:error, _reason} = error}), do: error
+  defp failure({_calendar_id, {:ok, _uids}}), do: nil
 
   # --- The grid half ---
 
