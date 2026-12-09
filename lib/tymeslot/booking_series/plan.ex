@@ -8,9 +8,9 @@ defmodule Tymeslot.BookingSeries.Plan do
 
   `recurring/4` expands the starts from the first through
   `Tymeslot.BookingSeries.Dates`; `flexible/3` takes the starts the booker
-  picked; `for_request/3` picks between them for a submission. All refuse a session count outside the type's
-  (`SeriesSettings.count_range/1`). None checks availability:
-  `Tymeslot.BookingSeries.Check` does.
+  picked; `for_request/3` picks between them for a submission. All refuse a
+  session count outside the type's (`SeriesSettings.count_range/1`). None
+  checks availability: `Tymeslot.BookingSeries.Check` does.
 
   The plan carries the type's scheduling config
   (`Schedules.booking_config/2`), read once: its `owner_timezone` is the
