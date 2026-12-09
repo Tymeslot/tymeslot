@@ -36,6 +36,7 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
 
   alias Phoenix.LiveView
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
+  alias Tymeslot.Locales
   alias Tymeslot.Security.Captcha
 
   @typedoc "A form with a bot check (`Captcha.form/0`)."
@@ -91,7 +92,7 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
         name={field_name(@param_root, "altcha")}
         form={@form_id}
         auto="onfocus"
-        language={Gettext.get_locale(TymeslotWeb.Gettext)}
+        language={Locales.bcp47(Gettext.get_locale(TymeslotWeb.Gettext))}
         configuration={altcha_configuration()}
       >
       </altcha-widget>

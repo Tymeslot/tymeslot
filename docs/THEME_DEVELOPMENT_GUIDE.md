@@ -1504,6 +1504,7 @@ Tymeslot booking pages support internationalization (i18n) with automatic browse
 - 🇨🇿 Czech (`cs`)
 - 🇵🇱 Polish (`pl`)
 - 🇧🇷 Brazilian Portuguese (`pt`)
+- 🇵🇹 European Portuguese (`pt_PT`; `pt-PT` as a language tag)
 - 🇪🇸 Spanish (`es`)
 - 🇳🇱 Dutch (`nl`), on booking pages and in guest email only (a booking-only locale, listed under `booking_only:` in `config :tymeslot, :locales`)
 

@@ -339,7 +339,7 @@ defmodule Tymeslot.Utils.LocaleFormatTest do
     end
 
     test "writes every later day as a plain number in every locale" do
-      for locale <- ~w(en de fr it uk cs pl pt es nl), day <- [2, 13, 31] do
+      for locale <- ~w(en de fr it uk cs pl pt pt_PT es nl), day <- [2, 13, 31] do
         assert {locale, LocaleFormat.format_day_of_month(day, locale)} ==
                  {locale, Integer.to_string(day)}
       end
@@ -552,6 +552,7 @@ defmodule Tymeslot.Utils.LocaleFormatTest do
       assert LocaleFormat.format_weekday_date(~D[2026-10-01], "fr") == "jeudi 1er octobre 2026"
       assert LocaleFormat.format_short_date(~D[2026-10-01], "it") == "1° ott"
       assert LocaleFormat.format_short_date(~D[2026-10-01], "pt") == "1º de out"
+      assert LocaleFormat.format_short_date(~D[2026-10-01], "pt_PT") == "1 de out"
       assert LocaleFormat.format_short_date(~D[2026-10-01], "de") == "1. Okt"
     end
   end
@@ -592,6 +593,7 @@ defmodule Tymeslot.Utils.LocaleFormatTest do
       assert LocaleFormat.format_month_year(9, 2026, "uk") == "Вересень 2026"
       assert LocaleFormat.format_month_year(10, 2026, "pl") == "Październik 2026"
       assert LocaleFormat.format_month_year(10, 2026, "pt") == "Outubro de 2026"
+      assert LocaleFormat.format_month_year(10, 2026, "pt_PT") == "Outubro de 2026"
       assert LocaleFormat.format_month_year(10, 2026, "es") == "Octubre de 2026"
     end
 

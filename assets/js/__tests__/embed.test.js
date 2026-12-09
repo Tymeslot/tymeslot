@@ -1098,6 +1098,19 @@ describe('parameter allowlist enforcement', () => {
     expect(url.searchParams.get('locale')).toBeNull()
   })
 
+  test('passes a regional locale through to the iframe URL, in either spelling', () => {
+    for (const locale of ['pt-PT', 'pt_PT']) {
+      const container = document.createElement('div')
+      container.id = `locale-${locale}`
+      document.body.appendChild(container)
+
+      window.TymeslotBooking.embed(`#locale-${locale}`, 'alice', { locale })
+
+      const url = new URL(container.querySelector('iframe').src)
+      expect(url.searchParams.get('locale')).toBe(locale)
+    }
+  })
+
   test('passes layout=column to the iframe URL', () => {
     const container = document.createElement('div')
     container.id = 'layout-column-test'
@@ -1452,6 +1465,39 @@ describe('chrome text in the embed\'s language', () => {
     )
   })
 
+  test('European Portuguese has its own wording, whichever way the tag is written', () => {
+    for (const locale of ['pt-PT', 'pt_PT', 'PT-pt']) {
+      window.TymeslotBooking.initFloating('alice', { locale })
+      expect(document.getElementById('tymeslot-floating-button').getAttribute('aria-label')).toBe(
+        'Marcar reunião'
+      )
+    }
+  })
+
+  test('a region without strings of its own resolves to its language', () => {
+    for (const [locale, label] of [
+      ['pt-BR', 'Agendar reunião'],
+      ['pt_AO', 'Agendar reunião'],
+      ['de-AT', 'Termin buchen']
+    ]) {
+      window.TymeslotBooking.initFloating('alice', { locale })
+      expect(document.getElementById('tymeslot-floating-button').getAttribute('aria-label')).toBe(
+        label
+      )
+    }
+  })
+
+  test('the loading text of a pt-PT embed is European Portuguese', () => {
+    const container = document.createElement('div')
+    container.id = 'pt-pt-loading'
+    container.setAttribute('data-locale', 'pt-PT')
+    document.body.appendChild(container)
+
+    window.TymeslotBooking.embed('#pt-pt-loading', 'alice', { locale: 'pt-PT' })
+
+    expect(container.textContent).toContain('A carregar a página de marcações...')
+  })
+
   test('the modal names itself and its close button in the locale, but the iframe title never changes', () => {
     window.TymeslotBooking.open('alice', { locale: 'de' })
 
@@ -1515,6 +1561,20 @@ describe('chrome text in the embed\'s language', () => {
       languages.mockReturnValue(['de-AT', 'en'])
       language.mockReturnValue('de-AT')
       expect(buttonLabel()).toBe('Termin buchen')
+    })
+
+    test('follows a Portugal browser to European Portuguese, a Brazil one to Brazilian', () => {
+      languages.mockReturnValue(['pt-PT', 'en'])
+      expect(buttonLabel()).toBe('Marcar reunião')
+
+      languages.mockReturnValue(['pt-BR', 'en'])
+      expect(buttonLabel()).toBe('Agendar reunião')
+    })
+
+    test('uses a pt-PT html lang when no browser language is supported', () => {
+      languages.mockReturnValue(['ja'])
+      document.documentElement.setAttribute('lang', 'pt-PT')
+      expect(buttonLabel()).toBe('Marcar reunião')
     })
 
     test('takes the first supported browser language', () => {

@@ -75,6 +75,12 @@ defmodule TymeslotWeb.EmbedBlockedControllerTest do
       assert body =~ "Buchung nicht verfügbar"
     end
 
+    test "writes a regional locale as a BCP 47 tag", %{conn: conn} do
+      conn = get(conn, ~p"/embed-unavailable?#{%{"locale" => "pt-PT"}}")
+
+      assert html_response(conn, 200) =~ ~s(<html lang="pt-PT">)
+    end
+
     test "sets no session cookie, since it is framed cross-site", %{conn: conn} do
       conn = get(conn, ~p"/embed-unavailable?#{%{"locale" => "de"}}")
 

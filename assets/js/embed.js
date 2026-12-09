@@ -27,8 +27,9 @@
    * `config :tymeslot, :locales`) carries its few lines here. The locale is
    * the embed's `data-locale` (or the `locale` option); without one, the
    * visitor's browser languages (as the booking page itself chooses), then the
-   * host page's `<html lang>`, then English. A regional form like `pt-BR`
-   * resolves to its language. A booking-only locale (`BOOKING_ONLY`) is used
+   * host page's `<html lang>`, then English. A regional form resolves to its
+   * language (`pt-BR` to `pt`) unless the pair is a locale of its own
+   * (`pt-PT`, keyed `pt-pt`), as on the server. A booking-only locale (`BOOKING_ONLY`) is used
    * only when the embed names it: a booking page offers one only once its host
    * adds it, so a browser preference alone does not get it.
    * The iframe's own `title` stays "Booking Widget" in every language: the
@@ -107,6 +108,15 @@
       close: 'Zamknij widżet rezerwacji',
       dialog: 'Widżet rezerwacji'
     },
+    'pt-pt': {
+      book: 'Marcar reunião',
+      unavailable: 'Sistema de marcações indisponível.',
+      loading: 'A carregar a página de marcações...',
+      slow: 'O widget de marcações está a demorar demasiado a carregar.',
+      retry: 'Verifique a sua ligação ou atualize a página.',
+      close: 'Fechar o widget de marcações',
+      dialog: 'Widget de marcações'
+    },
     pt: {
       book: 'Agendar reunião',
       unavailable: 'Sistema de agendamento indisponível.',
@@ -131,7 +141,8 @@
   const BOOKING_ONLY = ['nl'];
 
   function languageCode(locale) {
-    return String(locale || '').toLowerCase().split(/[-_]/)[0];
+    const tag = String(locale || '').toLowerCase().replace(/_/g, '-');
+    return Object.prototype.hasOwnProperty.call(STRINGS, tag) ? tag : tag.split('-')[0];
   }
 
   // The language the booking page in the iframe will use when the embed pins
@@ -429,7 +440,7 @@
         url.searchParams.append('theme', val);
       } else if (key === 'primaryColor' && /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(val)) {
         url.searchParams.append('primary-color', val);
-      } else if (key === 'locale' && /^[a-z]{2}(-[a-zA-Z0-9]+)?$/.test(val)) {
+      } else if (key === 'locale' && /^[a-z]{2}([-_][a-zA-Z0-9]+)?$/.test(val)) {
         url.searchParams.append('locale', val);
       } else if (key === 'layout' && /^(default|column)$/.test(val)) {
         url.searchParams.append('layout', val);
