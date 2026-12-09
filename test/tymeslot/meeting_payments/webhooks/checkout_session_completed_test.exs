@@ -1,10 +1,9 @@
 defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompletedTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :meck
 
   # Every booking_payment is charged on this connected account, and every
   # event arrives from it, as Stripe delivers them for a genuine booking.
@@ -18,6 +17,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompletedTest do
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
 
@@ -280,14 +280,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompletedTest do
           "payment_intent" => "pi_ENQUEUE_FAIL"
         })
 
-      :meck.new(Oban, [:passthrough])
-      :meck.expect(Oban, :insert, fn _job -> {:error, :queue_not_available} end)
+      JobRefusal.refuse_inserts(fn _changeset -> true end, :queue_not_available)
 
-      try do
-        assert {:error, :retry_later, _reason} = CheckoutSessionCompleted.handle(event)
-      after
-        :meck.unload(Oban)
-      end
+      assert {:error, :retry_later, _reason} = CheckoutSessionCompleted.handle(event)
 
       # The whole state transition rolled back with the failed enqueue — a
       # Stripe redelivery or the reconciler sweep must still find work to do.

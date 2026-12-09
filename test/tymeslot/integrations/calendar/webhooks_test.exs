@@ -1,5 +1,5 @@
 defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
-  # Not async: the enqueue failure test replaces `Oban` globally with :meck.
+  # Not async: one test replaces `RateLimiter` globally with :meck.
   use Tymeslot.DataCase, async: false
 
   @moduletag :calendar
@@ -15,6 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimit
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.ReregisterOutlookSubscriptionWorker
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
   alias Tymeslot.Workers.SyncOutlookCalendarWorker
@@ -155,18 +156,13 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
     @tag capture_log: true
     test "does not record the notification when the sync cannot be enqueued",
          %{integration: integration} do
-      :meck.new(Oban, [:passthrough])
-      :meck.expect(Oban, :insert, fn _job -> {:error, :queue_not_available} end)
+      JobRefusal.refuse_inserts(fn _changeset -> true end, :queue_not_available)
 
-      try do
-        assert {:error, :enqueue_failed} =
-                 Webhooks.handle_google_notification(
-                   integration.google_channel_id,
-                   integration.google_channel_secret
-                 )
-      after
-        :meck.unload(Oban)
-      end
+      assert {:error, :enqueue_failed} =
+               Webhooks.handle_google_notification(
+                 integration.google_channel_id,
+                 integration.google_channel_secret
+               )
 
       assert reload(integration).last_google_notification_at == nil
     end
@@ -251,14 +247,9 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
     @tag capture_log: true
     test "does not record the notification when the sync cannot be enqueued",
          %{integration: integration} do
-      :meck.new(Oban, [:passthrough])
-      :meck.expect(Oban, :insert, fn _job -> {:error, :queue_not_available} end)
+      JobRefusal.refuse_inserts(fn _changeset -> true end, :queue_not_available)
 
-      try do
-        Webhooks.handle_outlook_notifications([change_notification(integration)])
-      after
-        :meck.unload(Oban)
-      end
+      Webhooks.handle_outlook_notifications([change_notification(integration)])
 
       # The timestamp is what `DeadChannelAlertWorker` reads to spot a silent
       # channel, so a run of failed inserts must not read as a healthy one.

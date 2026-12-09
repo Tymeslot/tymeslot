@@ -6,13 +6,12 @@ defmodule Tymeslot.Bookings.CancelAwaitingPaymentTest do
   happen, and a Stripe outage is retried.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :meck
 
   import Tymeslot.MeetingTestHelpers
 
@@ -22,6 +21,7 @@ defmodule Tymeslot.Bookings.CancelAwaitingPaymentTest do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
 
   @account "acct_CANCEL_HOST"
@@ -79,14 +79,9 @@ defmodule Tymeslot.Bookings.CancelAwaitingPaymentTest do
   test "a cancellation whose expiry cannot be scheduled is not made", %{user: user} do
     {meeting, _payment} = held_booking(user, :awaiting_payment)
 
-    :meck.new(Oban, [:passthrough])
-    :meck.expect(Oban, :insert, fn _job -> {:error, :queue_not_available} end)
+    JobRefusal.refuse_inserts(fn _changeset -> true end, :queue_not_available)
 
-    try do
-      assert {:error, :queue_not_available} = Meetings.cancel_meeting(meeting)
-    after
-      :meck.unload(Oban)
-    end
+    assert {:error, :queue_not_available} = Meetings.cancel_meeting(meeting)
 
     assert {:ok, %{status: :awaiting_payment}} = MeetingQueries.get_meeting(meeting.id)
   end

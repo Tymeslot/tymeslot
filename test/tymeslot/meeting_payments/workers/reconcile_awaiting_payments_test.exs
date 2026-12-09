@@ -1,10 +1,9 @@
 defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :meck
 
   import ExUnit.CaptureLog
   import Ecto.Query
@@ -17,6 +16,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
   alias Tymeslot.Repo
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.JobRefusal
 
   defp insert_stale_pending(opts) do
     inserted_at =
@@ -119,18 +119,13 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
       )
 
       # The handler's calendar enqueue fails, so it answers `{:error, :retry_later, _}`.
-      :meck.new(Oban, [:passthrough])
-      :meck.expect(Oban, :insert, fn _job -> {:error, :queue_not_available} end)
+      JobRefusal.refuse_inserts(fn _changeset -> true end, :queue_not_available)
 
       log =
-        try do
-          capture_log(fn ->
-            assert {:ok, %{reconciled: 1, skipped: 0}} =
-                     perform_job(ReconcileAwaitingPayments, %{})
-          end)
-        after
-          :meck.unload(Oban)
-        end
+        capture_log(fn ->
+          assert {:ok, %{reconciled: 1, skipped: 0}} =
+                   perform_job(ReconcileAwaitingPayments, %{})
+        end)
 
       assert log =~ "ReconcileAwaitingPayments handler failed"
       assert BookingPaymentQueries.get(bp.id).status == :pending

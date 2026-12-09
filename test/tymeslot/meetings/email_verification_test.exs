@@ -6,9 +6,7 @@ defmodule Tymeslot.Meetings.EmailVerificationTest do
   must start nothing at all, since nobody but the attendee knew of it.
   """
 
-  # async: false: the enqueue-failure case patches Oban.insert/1 with :meck,
-  # which replaces the module for every process, and the silence checks read
-  # Swoosh's shared test process.
+  # async: false: the silence checks read Swoosh's shared test process.
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
 
@@ -22,9 +20,8 @@ defmodule Tymeslot.Meetings.EmailVerificationTest do
 
   @moduletag :bookings
   @moduletag :meetings
-  @moduletag sync: [:meck, :mailbox, :app_env]
+  @moduletag sync: [:mailbox, :app_env]
 
-  alias Ecto.Changeset
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.EmailVerificationJobs
@@ -33,6 +30,7 @@ defmodule Tymeslot.Meetings.EmailVerificationTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Workers.ApprovalExpiryWorker
   alias Tymeslot.Meetings.Workers.EmailVerificationExpiryWorker
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
@@ -541,18 +539,6 @@ defmodule Tymeslot.Meetings.EmailVerificationTest do
   # Every insert of an email job with this action reports a failure; other
   # jobs insert.
   defp refusing(action, fun) do
-    :meck.new(Oban, [:passthrough])
-
-    :meck.expect(Oban, :insert, fn changeset ->
-      if Changeset.get_field(changeset, :args)["action"] == action,
-        do: {:error, :queue_not_available},
-        else: :meck.passthrough([changeset])
-    end)
-
-    try do
-      fun.()
-    after
-      :meck.unload(Oban)
-    end
+    JobRefusal.with_refused_inserts(JobRefusal.action(action), :queue_not_available, fun)
   end
 end

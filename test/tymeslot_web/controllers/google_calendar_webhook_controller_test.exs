@@ -1,9 +1,8 @@
 defmodule TymeslotWeb.GoogleCalendarWebhookControllerTest do
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :controllers
   @moduletag :calendar
-  @moduletag sync: :meck
 
   use Oban.Testing, repo: Tymeslot.Repo
 
@@ -13,6 +12,7 @@ defmodule TymeslotWeb.GoogleCalendarWebhookControllerTest do
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimit
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
 
   describe "webhook/2 - valid request" do
@@ -176,26 +176,21 @@ defmodule TymeslotWeb.GoogleCalendarWebhookControllerTest do
           google_channel_secret: "secret-oban-fail"
         )
 
-      :meck.new(Oban, [:passthrough])
-      :meck.expect(Oban, :insert, fn _job -> {:error, :queue_not_available} end)
+      JobRefusal.refuse_inserts(fn _changeset -> true end, :queue_not_available)
 
-      try do
-        log =
-          capture_log(fn ->
-            conn =
-              conn
-              |> put_req_header("x-goog-channel-id", integration.google_channel_id)
-              |> put_req_header("x-goog-channel-token", integration.google_channel_secret)
-              |> post("/webhooks/google-calendar")
+      log =
+        capture_log(fn ->
+          conn =
+            conn
+            |> put_req_header("x-goog-channel-id", integration.google_channel_id)
+            |> put_req_header("x-goog-channel-token", integration.google_channel_secret)
+            |> post("/webhooks/google-calendar")
 
-            assert conn.status == 200
-          end)
+          assert conn.status == 200
+        end)
 
-        assert log =~ "Failed to enqueue SyncGoogleCalendarWorker"
-        refute_enqueued(worker: SyncGoogleCalendarWorker)
-      after
-        :meck.unload(Oban)
-      end
+      assert log =~ "Failed to enqueue SyncGoogleCalendarWorker"
+      refute_enqueued(worker: SyncGoogleCalendarWorker)
     end
   end
 end

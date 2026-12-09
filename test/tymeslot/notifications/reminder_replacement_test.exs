@@ -5,9 +5,7 @@ defmodule Tymeslot.Notifications.ReminderReplacementTest do
   stop the one for the new time.
   """
 
-  # async: false: one test refuses reminder inserts by patching Oban.insert/1
-  # with :meck, which replaces the module for every process.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Ecto.Query, only: [from: 2]
@@ -15,11 +13,10 @@ defmodule Tymeslot.Notifications.ReminderReplacementTest do
   import Tymeslot.Factory
 
   @moduletag :notifications
-  @moduletag sync: :meck
 
-  alias Ecto.Changeset
   alias Oban.Job
   alias Tymeslot.Notifications.Orchestrator
+  alias Tymeslot.Test.JobRefusal
 
   setup do
     start_time = DateTime.utc_now() |> DateTime.add(2, :day) |> DateTime.truncate(:second)
@@ -38,22 +35,12 @@ defmodule Tymeslot.Notifications.ReminderReplacementTest do
     assert :ok = Orchestrator.schedule_reminder_notifications(meeting)
     assert [old] = reminder_jobs(meeting)
 
-    :meck.new(Oban, [:passthrough])
+    JobRefusal.refuse_inserts(JobRefusal.action("send_reminder_emails"), :queue_not_available)
 
-    :meck.expect(Oban, :insert, fn changeset ->
-      if Changeset.get_field(changeset, :args)["action"] == "send_reminder_emails",
-        do: {:error, :queue_not_available},
-        else: :meck.passthrough([changeset])
+    capture_log(fn ->
+      assert {:error, _reason} =
+               Orchestrator.schedule_reminder_notifications(moved(meeting), replace: true)
     end)
-
-    try do
-      capture_log(fn ->
-        assert {:error, _reason} =
-                 Orchestrator.schedule_reminder_notifications(moved(meeting), replace: true)
-      end)
-    after
-      :meck.unload(Oban)
-    end
 
     assert [%{id: id}] = reminder_jobs(meeting)
     assert id == old.id

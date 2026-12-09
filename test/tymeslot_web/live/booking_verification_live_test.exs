@@ -7,9 +7,7 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
   nor release it. That guarantee lives in the absence of any mutation on GET.
   """
 
-  # async: false: the failed-confirmation case patches Oban.insert/1 with
-  # :meck, which replaces the module for every process.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import ExUnit.CaptureLog
@@ -20,7 +18,6 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
 
   @moduletag :live
   @moduletag :bookings
-  @moduletag sync: :meck
 
   alias Ecto.Changeset
   alias Tymeslot.Invitations
@@ -30,6 +27,7 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
@@ -587,18 +585,10 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
   # Every insert of the confirmation email job reports a failure, so the
   # verification rolls back; other jobs insert.
   defp refusing_confirmation(fun) do
-    :meck.new(Oban, [:passthrough])
-
-    :meck.expect(Oban, :insert, fn changeset ->
-      if Changeset.get_field(changeset, :args)["action"] == "send_confirmation_emails",
-        do: {:error, :queue_not_available},
-        else: :meck.passthrough([changeset])
-    end)
-
-    try do
-      fun.()
-    after
-      :meck.unload(Oban)
-    end
+    JobRefusal.with_refused_inserts(
+      JobRefusal.action("send_confirmation_emails"),
+      :queue_not_available,
+      fun
+    )
   end
 end
