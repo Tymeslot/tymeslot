@@ -199,10 +199,7 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
     # Log what would have happened in production
     Logger.info("Demo mode: Would have created meeting", meeting_uid: meeting.uid)
 
-    Logger.info("Demo mode: Would have sent confirmation email",
-      attendee_email: meeting.attendee_email
-    )
-
+    Logger.info("Demo mode: Would have sent confirmation email")
     Logger.info("Demo mode: Would have created calendar event")
     Logger.info("Demo mode: Would have created video room")
 
