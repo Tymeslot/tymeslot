@@ -111,6 +111,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
           user: user,
           provider: "outlook",
           provider_account_id: "outlook-oid-paused",
+          oauth_scope: "Calendars.ReadWrite",
           is_active: false,
           calendar_list: [%{"id" => "cal1", "name" => "Calendar", "selected" => true}]
         )

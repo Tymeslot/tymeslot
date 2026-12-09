@@ -122,6 +122,16 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
        }}
     end)
 
+    # The wider grant is read straight away: the calendars it makes reachable
+    # are listed, not selected.
+    expect(OutlookCalendarAPIMock, :list_calendars, fn _integration ->
+      {:ok,
+       [
+         %{"id" => "cal1", "name" => "Calendar", "isDefaultCalendar" => true},
+         %{"id" => "shared1", "name" => "Calendar", "canEdit" => true}
+       ]}
+    end)
+
     conn = log_in_user(conn, user)
 
     callback =
@@ -135,6 +145,12 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
     assert [upgraded] = Repo.all(CalendarIntegrationSchema)
     assert upgraded.id == integration.id
     assert upgraded.oauth_scope == granted
+
+    assert Map.new(upgraded.calendar_list, &{&1.id, &1.selected}) == %{
+             "cal1" => true,
+             "shared1" => false
+           }
+
     refute Calendar.needs_scope_upgrade?(upgraded)
   end
 

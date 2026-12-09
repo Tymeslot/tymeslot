@@ -51,6 +51,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
         user: user,
         provider: "google",
         provider_account_id: "sub-1",
+        oauth_scope: "calendar",
         calendar_list: listed()
       )
 
@@ -74,6 +75,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
           user: user,
           provider: provider,
           provider_account_id: "#{provider}-account",
+          oauth_scope: "calendar",
           is_active: false,
           calendar_list: listed()
         )
@@ -98,6 +100,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
         user: user,
         provider: "google",
         provider_account_id: "sub-1",
+        oauth_scope: "calendar",
         calendar_list: listed()
       )
 
@@ -133,6 +136,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
         user: user,
         provider: "google",
         provider_account_id: "sub-1",
+        oauth_scope: "calendar",
         calendar_list: listed()
       )
 
@@ -168,5 +172,147 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
 
     assert id == paused.id
     assert Enum.map(reactivated.calendar_list, & &1.id) == ["cal2"]
+  end
+
+  describe "a reconnect of an integration that already lists its calendars" do
+    @old_scope "https://graph.microsoft.com/Calendars.ReadWrite offline_access"
+    @wider_scope @old_scope <> " https://graph.microsoft.com/Calendars.ReadWrite.Shared"
+
+    defp listed_outlook(user, scope) do
+      insert(:calendar_integration,
+        user: user,
+        provider: "outlook",
+        provider_account_id: "oid-listed",
+        oauth_scope: scope,
+        calendar_list: [
+          %{"id" => "own-default", "name" => "Calendar", "selected" => true},
+          %{"id" => "own-projects", "name" => "Projects", "selected" => false}
+        ]
+      )
+    end
+
+    defp selection(integration),
+      do: Map.new(integration.calendar_list, &{&1.id, &1.selected})
+
+    test "an upgrade that widens the scope lists the newly reachable calendars and keeps the host's choices" do
+      user = insert(:user)
+      existing = listed_outlook(user, @old_scope)
+
+      expect(OutlookCalendarAPIMock, :list_calendars, fn _integration ->
+        {:ok,
+         [
+           %{
+             "id" => "own-default",
+             "name" => "Calendar",
+             "canEdit" => true,
+             "isDefaultCalendar" => true,
+             "owner" => %{"name" => "Host", "address" => "oid-listed@example.com"}
+           },
+           %{
+             "id" => "own-projects",
+             "name" => "Projects",
+             "canEdit" => true,
+             "owner" => %{"name" => "Host", "address" => "oid-listed@example.com"}
+           },
+           %{
+             "id" => "alex-shared",
+             "name" => "Calendar",
+             "canEdit" => true,
+             "owner" => %{"name" => "Alex Smith", "address" => "alex@example.com"}
+           }
+         ]}
+      end)
+
+      assert {:ok, %{id: id}} =
+               CallbackPersistence.upsert(
+                 "outlook",
+                 user.id,
+                 existing.id,
+                 %{tokens("oid-listed") | scope: @wider_scope}
+               )
+
+      assert id == existing.id
+
+      stored = Repo.reload!(existing)
+      assert stored.oauth_scope == @wider_scope
+
+      assert selection(stored) == %{
+               "own-default" => true,
+               "own-projects" => false,
+               "alex-shared" => false
+             }
+
+      assert %{owner_name: "Alex Smith"} =
+               Enum.find(stored.calendar_list, &(&1.id == "alex-shared"))
+    end
+
+    test "a reconnect with the same scope does not rediscover, however the scope is ordered" do
+      user = insert(:user)
+      existing = listed_outlook(user, @old_scope)
+
+      # No expectation: a call to the mock would fail the test.
+      reordered = "offline_access   https://graph.microsoft.com/Calendars.ReadWrite"
+
+      assert {:ok, _reconnected} =
+               CallbackPersistence.upsert(
+                 "outlook",
+                 user.id,
+                 existing.id,
+                 %{tokens("oid-listed") | scope: reordered}
+               )
+
+      assert selection(Repo.reload!(existing)) == %{
+               "own-default" => true,
+               "own-projects" => false
+             }
+    end
+
+    test "a stored scope of nil counts as changed" do
+      user = insert(:user)
+      existing = listed_outlook(user, nil)
+
+      expect(OutlookCalendarAPIMock, :list_calendars, fn _integration ->
+        {:ok,
+         [
+           %{"id" => "own-default", "name" => "Calendar", "canEdit" => true},
+           %{"id" => "extra", "name" => "Extra", "canEdit" => true}
+         ]}
+      end)
+
+      assert {:ok, _reconnected} =
+               CallbackPersistence.upsert(
+                 "outlook",
+                 user.id,
+                 existing.id,
+                 %{tokens("oid-listed") | scope: @old_scope}
+               )
+
+      assert %{"extra" => false} = Map.take(selection(Repo.reload!(existing)), ["extra"])
+    end
+
+    test "a failed rediscovery after an upgrade still completes the reconnect" do
+      user = insert(:user)
+      existing = listed_outlook(user, @old_scope)
+
+      expect(OutlookCalendarAPIMock, :list_calendars, fn _integration ->
+        {:error, :server_error, "Graph answered 500"}
+      end)
+
+      assert {:ok, %{id: id}} =
+               CallbackPersistence.upsert(
+                 "outlook",
+                 user.id,
+                 existing.id,
+                 %{tokens("oid-listed") | scope: @wider_scope}
+               )
+
+      assert id == existing.id
+
+      stored = Repo.reload!(existing)
+      assert stored.oauth_scope == @wider_scope
+
+      assert CalendarIntegrationSchema.decrypt_oauth_tokens(stored).access_token == "new-access"
+      assert selection(stored) == %{"own-default" => true, "own-projects" => false}
+    end
   end
 end
