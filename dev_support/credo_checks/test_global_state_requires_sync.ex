@@ -37,7 +37,8 @@ defmodule CredoChecks.TestGlobalStateRequiresSync do
       a call to `Tymeslot.Test.LogCapture.attach/1` or `.with_capture/2` whose
       options contain a `:logger_level` key.
     * Asserts the *absence* of a log: `refute_receive` or `refute_received`
-      whose pattern mentions `:captured_log`.
+      whose pattern mentions `:captured_log`, unless every `LogCapture.attach`
+      and `with_capture` call in the module passes `scope: :test` (below).
     * Adds or removes a `:logger` handler: `:logger.add_handler/3` or
       `:logger.remove_handler/1`. `:logger`'s server computes the handler list
       for a removal when the request arrives but writes it back later, so a
@@ -61,6 +62,13 @@ defmodule CredoChecks.TestGlobalStateRequiresSync do
   handler is installed once for the suite) and only registers the calling
   process; only lowering the primary level or asserting on absence reaches
   outside the calling test.
+
+  Asserting on absence is safe too when the module captures only with
+  `scope: :test`: every `LogCapture.attach/1` and `with_capture/2` call in it
+  states `scope: :test` in its literal options, so the handler forwards only
+  what the test's own processes log and a concurrent test's line cannot
+  reach the mailbox. A module with no capture call of its own (one capturing
+  through a helper elsewhere) is not given the benefit of the doubt.
 
   ## Inheriting through a case template
 
@@ -289,7 +297,7 @@ defmodule CredoChecks.TestGlobalStateRequiresSync do
       template = used_template(body, templates) -> {:ok, {:template, template}}
       call = mox_global_call(body) -> {:ok, {:mox_global, call}}
       call = lowered_log_level_call(body) -> {:ok, {:log_capture, call}}
-      macro = refute_absence_call(body) -> {:ok, {:refute_absence, macro}}
+      macro = unscoped_refute_absence_call(body) -> {:ok, {:refute_absence, macro}}
       call = logger_handler_call(body) -> {:ok, {:logger_handler, call}}
       statement = schema_change_call(body) -> {:ok, {:schema_change, statement}}
       true -> :none
@@ -374,6 +382,34 @@ defmodule CredoChecks.TestGlobalStateRequiresSync do
   end
 
   defp logger_level_opt?(_args), do: false
+
+  defp unscoped_refute_absence_call(body) do
+    unless test_scoped_capture?(body), do: refute_absence_call(body)
+  end
+
+  # True when the module has at least one capture call and every one of them
+  # states `scope: :test`. A first argument that is not a literal list
+  # (`attach()`, `with_capture(fun)`, a variable) states no scope.
+  defp test_scoped_capture?(body) do
+    {_ast, scoped} =
+      Macro.prewalk(body, [], fn
+        {{:., _dot, [{:__aliases__, _am, segments}, fun]}, _meta, args} = node, acc
+        when fun in @log_capture_functions ->
+          if log_capture_module?(segments),
+            do: {node, [test_scope_opt?(args) | acc]},
+            else: {node, acc}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    scoped != [] and Enum.all?(scoped)
+  end
+
+  defp test_scope_opt?([opts | _rest]) when is_list(opts),
+    do: Keyword.keyword?(opts) and Keyword.get(opts, :scope) == :test
+
+  defp test_scope_opt?(_args), do: false
 
   @refute_macros [:refute_receive, :refute_received]
 
