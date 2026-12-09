@@ -16,6 +16,15 @@ defmodule Tymeslot.Infrastructure.ObanEngine do
   Everything but the two inserts is `Oban.Engines.Basic` unchanged.
 
   A key the caller put in `meta` itself is never overwritten.
+
+  In the test suite (`:process_scoped_test_state`) a test can make inserts
+  fail for itself alone, through `Tymeslot.Test.JobRefusal`: an insert the
+  test's refusal matches returns `{:error, reason}`, as a failed insert
+  would. The refusal is found along the inserting process's `$callers`
+  (`Tymeslot.ProcessScope`), so it reaches the LiveViews and tasks working for
+  the test and no other test's inserts. Only single inserts are refused;
+  `insert_all/2` goes through untouched. Outside the test suite the check is
+  not compiled.
   """
 
   @behaviour Oban.Engine
@@ -24,15 +33,41 @@ defmodule Tymeslot.Infrastructure.ObanEngine do
   alias Oban.Engine
   alias Oban.Engines.Basic
   alias Tymeslot.Infrastructure.CorrelationId
+  # Unused when `@scoped` (below) compiles the refusal out.
+  alias Tymeslot.ProcessScope, warn: false
 
   # A job's args name its user under one of these: `user_id` by convention,
   # `organizer_user_id` in the meeting-driven video jobs.
   # Stored args are string-keyed; a changeset's may still hold atom keys.
   @user_id_arg_keys ["user_id", "organizer_user_id", :user_id, :organizer_user_id]
 
-  @impl Engine
-  def insert_job(conf, changeset, opts),
-    do: Basic.insert_job(conf, put_caller_context(changeset), opts)
+  # Whether a test can refuse its own inserts (see the moduledoc); set in
+  # config/test.exs.
+  @scoped Application.compile_env(:tymeslot, :process_scoped_test_state, false)
+
+  if @scoped do
+    @refusal_key :"$tymeslot_oban_insert_refusal"
+
+    @doc false
+    @spec refusal_key() :: atom()
+    def refusal_key, do: @refusal_key
+
+    @impl Engine
+    def insert_job(conf, changeset, opts) do
+      case ProcessScope.find(@refusal_key, &refusal(&1, changeset)) do
+        {:ok, reason} -> {:error, reason}
+        :error -> Basic.insert_job(conf, put_caller_context(changeset), opts)
+      end
+    end
+
+    defp refusal({refuses?, reason}, changeset) do
+      if refuses?.(changeset), do: {:ok, reason}, else: :error
+    end
+  else
+    @impl Engine
+    def insert_job(conf, changeset, opts),
+      do: Basic.insert_job(conf, put_caller_context(changeset), opts)
+  end
 
   @impl Engine
   def insert_all_jobs(conf, changesets, opts),
