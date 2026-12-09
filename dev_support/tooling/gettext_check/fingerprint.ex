@@ -11,9 +11,17 @@ defmodule Tymeslot.GettextCheck.Fingerprint do
 
   * **Source files that mention gettext.** Every file under the project's
     `elixirc_paths` with a compiled extension, kept only if its contents match
-    `#{inspect(~r/gettext/i)}`. The path is hashed alongside the contents, so
-    adding, renaming or deleting one of these files moves the digest even when
-    no line of any surviving file changed.
+    `#{inspect(~r/gettext/i)}`. The path is hashed alongside each file's
+    digest, so adding, renaming or deleting one of these files moves the
+    result even when no line of any surviving file changed.
+  * **Of each such file, only what extraction reads**, as
+    `Tymeslot.GettextCheck.CallSites` digests it: the gettext calls, the
+    directives choosing their backend, and the attributes their arguments
+    read. Editing a template's markup or a function's logic around a message
+    leaves the result unmoved. This holds only while catalogue references
+    carry no line numbers, since a line number moves with any edit above the
+    call, so with `line_numbers: true` (gettext's own default) each file's
+    whole contents are hashed instead.
   * **The `.pot` catalogues themselves.** The check compares source against
     them, so editing one by hand is a change in the input, not only in the
     answer.
@@ -29,22 +37,18 @@ defmodule Tymeslot.GettextCheck.Fingerprint do
   that holds the string, so a file without the marker cannot produce, move or
   remove a message. That is what buys the skip: roughly two thirds of the tree
   is outside the set, and editing any of it cannot make a catalogue stale.
-
-  The one construct that would break the argument is a project-local macro that
-  expands to a gettext call, letting a caller carry the literal without the
-  word: `defmacro t(msgid), do: quote(do: gettext(unquote(msgid)))`. Nothing in
-  either repository does this, and it would be a bad idea for the same reason
-  extraction cannot follow it. If one is ever added, hash the whole tree
-  instead of filtering: correctness first, the two thirds second.
+  The macro caveat in `Tymeslot.GettextCheck.CallSites` applies here too.
 
   Both repositories' CI run `mix gettext.extract --check-up-to-date` unfiltered
   and uncached, so the skip is a local convenience with a backstop, never the
   only thing standing between a stale catalogue and a release.
   """
 
+  alias Tymeslot.GettextCheck.CallSites
+
   # Bump when the rule above changes, so caches written under the old rule are
   # not honoured under the new one.
-  @rule_version 1
+  @rule_version 2
 
   @extensions ~w[.ex .exs .eex .heex]
   @marker ~r/gettext/i
@@ -57,25 +61,36 @@ defmodule Tymeslot.GettextCheck.Fingerprint do
     * `:source_dirs` - directories to scan, relative to `root`
       (default: `["lib"]`, normally the project's `elixirc_paths`)
     * `:pot_dir` - where the catalogues live (default: `"priv/gettext"`)
+    * `:line_numbers` - whether catalogue references carry line numbers, the
+      project's `write_reference_line_numbers` (default: `true`, gettext's
+      own default, which hashes each source file whole)
   """
   @spec compute(Path.t(), keyword()) :: String.t()
   def compute(root, opts \\ []) do
     source_dirs = Keyword.get(opts, :source_dirs, ["lib"])
     pot_dir = Keyword.get(opts, :pot_dir, "priv/gettext")
+    line_numbers = Keyword.get(opts, :line_numbers, true)
+
+    sources =
+      for {path, contents} <- marked_sources(root, source_dirs) do
+        {path, source_digest(path, contents, line_numbers)}
+      end
+
+    whole =
+      for {path, contents} <- read_all(root, catalogues(root, pot_dir) ++ settings(root)) do
+        {path, sha256(contents)}
+      end
 
     lines =
-      root
-      |> entries(source_dirs, pot_dir)
-      |> Enum.map(fn {path, contents} -> [path, " ", hex(contents), "\n"] end)
+      (sources ++ whole)
+      |> Enum.map(fn {path, digest} -> [path, " ", Base.encode16(digest, case: :lower), "\n"] end)
       |> Enum.sort()
 
-    hex([Integer.to_string(@rule_version), "\n" | lines])
+    hex([Integer.to_string(@rule_version), " ", to_string(line_numbers), "\n" | lines])
   end
 
-  defp entries(root, source_dirs, pot_dir) do
-    marked_sources(root, source_dirs) ++
-      read_all(root, catalogues(root, pot_dir) ++ settings(root))
-  end
+  defp source_digest(_path, contents, true), do: sha256(contents)
+  defp source_digest(path, contents, false), do: CallSites.digest(path, contents)
 
   # The contents are needed to hash the file anyway, so the marker is applied to
   # what was already read rather than costing a second pass over the tree.
@@ -109,5 +124,6 @@ defmodule Tymeslot.GettextCheck.Fingerprint do
     end
   end
 
-  defp hex(iodata), do: :sha256 |> :crypto.hash(iodata) |> Base.encode16(case: :lower)
+  defp sha256(iodata), do: :crypto.hash(:sha256, iodata)
+  defp hex(iodata), do: iodata |> sha256() |> Base.encode16(case: :lower)
 end
