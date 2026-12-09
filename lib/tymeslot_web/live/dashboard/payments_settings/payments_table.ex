@@ -17,8 +17,8 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTable do
 
   alias Tymeslot.MeetingPayments
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.DashboardFormat
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   import TymeslotWeb.Components.PaymentHelpers, only: [format_amount: 2]
 

@@ -491,3 +491,8 @@ msgstr[1] "%{count} stanze riunioni di questa integrazione esistono ancora, comp
 #, elixir-autogen, elixir-format
 msgid "Also delete these meeting rooms. Attendees of upcoming meetings will find their join link no longer works."
 msgstr "Elimina anche queste stanze riunioni. I partecipanti alle riunioni future scopriranno che il loro link di partecipazione non funziona più."
+
+#: lib/tymeslot/integrations/shared/reauth_handling.ex
+#, elixir-autogen, elixir-format
+msgid "The server refused the API key. Edit this integration and enter a new API key."
+msgstr "Il server ha rifiutato la chiave API. Modifica questa integrazione e inserisci una nuova chiave API."

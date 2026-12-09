@@ -204,3 +204,8 @@ msgstr "Ваша головна сторінка входить до кожно�
 #, elixir-autogen, elixir-format
 msgid "For you only: it labels the page in your dashboard."
 msgstr "Лише для вас: так сторінку підписано на вашій панелі керування."
+
+#: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Invitation-only types are shared from their invitations."
+msgstr "Типи зустрічей лише за запрошенням поширюються через їхні запрошення."

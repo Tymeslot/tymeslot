@@ -2,42 +2,40 @@
  * Dashboard Bundle
  *
  * Loaded on dashboard pages (/dashboard/*).
- * Includes dashboard-specific features with lazy-loaded hooks.
  */
 
 import { initializeBundle } from "./bundle_utils"
-import { lazyHook } from "../dynamic_hooks"
 import { ServerUrlField } from "../hooks/server_url_field"
 import { ReminderCustomRow } from "../hooks/reminder_custom_row"
 import { ContactSuggest } from "../hooks/contact_suggest"
 import { installKeyboardClick } from "../keyboard_click"
 import { ChartReadout } from "../hooks/chart_readout"
 import { UnsavedChanges } from "../hooks/unsaved_changes"
+import { EmbedPreview } from "../hooks/embed_preview"
+import { MeetingTypeSortable } from "../hooks/meeting_type_sortable"
+import { QuestionsSortable } from "../hooks/questions_sortable"
+import { CalendarCanvas } from "../hooks/calendar_canvas"
+import { DesktopReminders } from "../hooks/desktop_reminders"
+import { DesktopReminderPermission } from "../hooks/desktop_reminder_permission"
+import { DashboardTour } from "../hooks/dashboard_tour"
+import { AgendaCountdown } from "../hooks/agenda_countdown"
 
-// Define dashboard-specific hooks (lazy-loaded to minimize initial bundle size,
-// except where a hook is too small for a separate request to pay for itself)
+// Define dashboard-specific hooks
+// (CustomColourPicker is already registered in CoreHooks and inherited via initializeBundle)
 const DashboardHooks = {
-  // Registered eagerly: it is a few lines, and it has to be in place before
-  // the first submit of an integration form rather than one request later.
   ServerUrlField,
-  // Eager for the same reason: a lazy load could miss the first focusout.
   ReminderCustomRow,
-  // Eager as well: the first keystroke in an invite field should already
-  // be heard, not the one after a lazy load.
   ContactSuggest,
-  // Eager because it is a few lines and only ever handles a chart keypress.
   ChartReadout,
-  // Eager: a lazy load could miss the first keystroke it has to count.
   UnsavedChanges,
-  EmbedPreview: lazyHook("EmbedPreview", () => import("../hooks/embed_preview")),
-  MeetingTypeSortable: lazyHook("MeetingTypeSortable", () => import("../hooks/meeting_type_sortable")),
-  QuestionsSortable: lazyHook("QuestionsSortable", () => import("../hooks/questions_sortable")),
-  CalendarCanvas: lazyHook("CalendarCanvas", () => import("../hooks/calendar_canvas").then(m => m.CalendarCanvas)),
-  DesktopReminders: lazyHook("DesktopReminders", () => import("../hooks/desktop_reminders").then(m => m.DesktopReminders)),
-  DesktopReminderPermission: lazyHook("DesktopReminderPermission", () => import("../hooks/desktop_reminder_permission").then(m => m.DesktopReminderPermission)),
-  CustomColourPicker: lazyHook("CustomColourPicker", () => import("../hooks/custom_colour_picker").then(m => m.CustomColourPicker)),
-  DashboardTour: lazyHook("DashboardTour", () => import("../hooks/dashboard_tour").then(m => m.DashboardTour)),
-  AgendaCountdown: lazyHook("AgendaCountdown", () => import("../hooks/agenda_countdown").then(m => m.AgendaCountdown)),
+  EmbedPreview,
+  MeetingTypeSortable,
+  QuestionsSortable,
+  CalendarCanvas,
+  DesktopReminders,
+  DesktopReminderPermission,
+  DashboardTour,
+  AgendaCountdown
 };
 
 // Enter and Space on agenda rows and cards that act as buttons.

@@ -13,7 +13,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PeriodLabels do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.CalendarGrid.Period
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   @doc """
   The period's title: a day's full date, a month's name, where an agenda

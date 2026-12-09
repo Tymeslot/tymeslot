@@ -2,15 +2,14 @@
  * Public Booking Bundle
  *
  * Loaded on public booking pages (/:username).
- * Video backgrounds are lazy-loaded only when video elements are detected.
  */
 
 import { initializeBundle } from "./bundle_utils"
-import { lazyHook } from "../dynamic_hooks"
 import { AutoScrollToSlots } from "../utility_hooks"
 import { PaymentRedirectOpenTab } from "../hooks/payment_redirect_open_tab"
 import { WeekGridScroll } from "../hooks/week_grid_scroll"
 import { ClampedText } from "../hooks/clamped_text"
+import { RhythmVideo, QuillVideo, BackgroundMotionToggle } from "../video_hooks"
 import { installRevealIntoView } from "../reveal_into_view"
 
 // `JS.dispatch("tymeslot:reveal", ...)` from a booking page's templates.
@@ -25,17 +24,9 @@ const PublicHooks = {
   WeekGridScroll,
   // "Show more" on a meeting type's description, only when it is cut.
   ClampedText,
-  // Lazy-load video hooks - only load when video elements are mounted
-  RhythmVideo: lazyHook("RhythmVideo", () =>
-    import("../video_hooks").then(m => m.RhythmVideo)
-  ),
-  QuillVideo: lazyHook("QuillVideo", () =>
-    import("../video_hooks").then(m => m.QuillVideo)
-  ),
-  // Only rendered alongside a video background, so it lazy-loads with them.
-  BackgroundMotionToggle: lazyHook("BackgroundMotionToggle", () =>
-    import("../video_hooks").then(m => m.BackgroundMotionToggle)
-  )
+  RhythmVideo,
+  QuillVideo,
+  BackgroundMotionToggle
 };
 
 // Initialize bundle with shared utility (handles retry logic, errors, telemetry)

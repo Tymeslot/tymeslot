@@ -1,4 +1,4 @@
-defmodule TymeslotWeb.Helpers.LocaleFormat do
+defmodule Tymeslot.Utils.LocaleFormat do
   @moduledoc """
   Provides locale-aware formatting for dates, times, and durations.
   Handles different formatting conventions for different languages.

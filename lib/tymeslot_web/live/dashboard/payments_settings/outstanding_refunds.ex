@@ -54,7 +54,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.OutstandingRefunds do
   alias Tymeslot.MeetingPayments
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingState
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   import TymeslotWeb.Components.PaymentHelpers, only: [format_amount: 2]
 

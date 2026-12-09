@@ -19,7 +19,7 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyAsymmetricBuffersTest d
 
   alias Ecto.Changeset
   alias Tymeslot.Availability.Schedules
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.AvailabilityTestHelpers
   alias Tymeslot.Bookings.{CalendarCheck, Create}
   alias Tymeslot.CalendarMock
   alias Tymeslot.Meetings.MeetingSchema
@@ -115,7 +115,7 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyAsymmetricBuffersTest d
       for {time, expected?} <- @asymmetric_expectations do
         assert time in offered == expected?, "display: #{time} offered? expected #{expected?}"
 
-        slot_start = DateTime.new!(date, TimeSlots.parse_time_slot(time), "Etc/UTC")
+        slot_start = DateTime.new!(date, AvailabilityTestHelpers.slot_time(time), "Etc/UTC")
 
         slot = %{
           organizer_user_id: user.id,

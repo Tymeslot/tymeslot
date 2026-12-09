@@ -166,3 +166,8 @@ msgstr "Aggiungi una data"
 #, elixir-autogen, elixir-format
 msgid "Add a time"
 msgstr "Aggiungi un orario"
+
+#: lib/tymeslot_web/components/core_components/flash.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't copy. Your browser blocked the clipboard."
+msgstr "Impossibile copiare. Il browser ha bloccato gli appunti."

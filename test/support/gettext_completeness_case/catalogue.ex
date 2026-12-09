@@ -33,7 +33,8 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
     :domains,
     admin_locales: [],
     booking_only_locales: [],
-    guest_domains: []
+    guest_domains: [],
+    partial_locales: %{}
   ]
 
   @type t :: %__MODULE__{
@@ -41,7 +42,8 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
           domains: [String.t()],
           admin_locales: [String.t()],
           booking_only_locales: [String.t()],
-          guest_domains: [String.t()]
+          guest_domains: [String.t()],
+          partial_locales: %{String.t() => [String.t()]}
         }
 
   @doc """
@@ -56,6 +58,9 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
       scope and only the admin locales are checked; with a list, even an empty one,
       booking-only locales are checked for structure, fuzzy entries and placeholder
       safety in every domain, and for completeness in these domains only.
+    * `:partial_locales`: a map from admin locale to the only domains it must
+      translate completely, for an admin locale offered on some of the app's surfaces
+      and not others. Every other gate applies to it in full. Empty by default.
     * `:admin_locales` and `:booking_only_locales`: the locales to check, read from
       `Tymeslot.Locales` when not given.
   """
@@ -80,7 +85,8 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
       domains: domains,
       admin_locales: admin_locales,
       booking_only_locales: booking_only_locales,
-      guest_domains: guest_domains || []
+      guest_domains: guest_domains || [],
+      partial_locales: Keyword.get(opts, :partial_locales, %{})
     }
 
     pots = Enum.map(domains, &pot_path(gettext_path, &1))
@@ -107,9 +113,15 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
   @spec translated_locales(t()) :: [String.t()]
   def translated_locales(catalogues), do: locales(catalogues) -- [Locales.default_locale()]
 
-  @doc "Guest domains the caller named that have no `.pot` template, so would check nothing."
-  @spec unknown_guest_domains(t()) :: [String.t()]
-  def unknown_guest_domains(catalogues), do: catalogues.guest_domains -- catalogues.domains
+  @doc """
+  Guest and partial-locale domains the caller named that have no `.pot` template, so
+  would check nothing.
+  """
+  @spec unknown_required_domains(t()) :: [String.t()]
+  def unknown_required_domains(catalogues) do
+    named = catalogues.guest_domains ++ Enum.concat(Map.values(catalogues.partial_locales))
+    named |> Enum.uniq() |> Kernel.--(catalogues.domains)
+  end
 
   @doc "Every `{msgctxt, msgid}` in a domain's `.pot` template, sorted."
   @spec template_keys(t(), String.t()) :: [{String.t(), String.t()}]
@@ -229,18 +241,30 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
     |> Enum.map_join("\n", &"      - #{inspect(String.slice(&1, 0, 90))}")
   end
 
-  # A booking-only locale is named as such in every finding, so a reader sees
-  # why its dashboard domains are not listed among the gaps.
-  defp label(catalogues, locale),
-    do:
-      if(locale in catalogues.booking_only_locales, do: "#{locale} (booking-only)", else: locale)
+  # A booking-only or partial locale is named as such in every finding, so a reader
+  # sees why its other domains are not listed among the gaps.
+  defp label(catalogues, locale) do
+    cond do
+      locale in catalogues.booking_only_locales -> "#{locale} (booking-only)"
+      Map.has_key?(catalogues.partial_locales, locale) -> "#{locale} (partial)"
+      true -> locale
+    end
+  end
 
   # An admin locale must translate every domain; a booking-only one only the guest
-  # domains, since no guest reads the rest.
+  # domains, since no guest reads the rest, and a partial one only the domains the
+  # caller named for it.
   defp required_domains(catalogues, locale) do
-    if locale in catalogues.booking_only_locales,
-      do: Enum.filter(catalogues.domains, &(&1 in catalogues.guest_domains)),
-      else: catalogues.domains
+    cond do
+      locale in catalogues.booking_only_locales ->
+        Enum.filter(catalogues.domains, &(&1 in catalogues.guest_domains))
+
+      Map.has_key?(catalogues.partial_locales, locale) ->
+        Enum.filter(catalogues.domains, &(&1 in Map.fetch!(catalogues.partial_locales, locale)))
+
+      true ->
+        catalogues.domains
+    end
   end
 
   defp po_path(gettext_path, locale, domain),

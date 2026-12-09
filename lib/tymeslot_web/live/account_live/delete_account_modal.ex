@@ -19,7 +19,7 @@ defmodule TymeslotWeb.AccountLive.DeleteAccountModal do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Phoenix.LiveView.JS
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   attr :confirmation, :atom, required: true, values: [:password, :email]
   attr :grace_days, :integer, required: true

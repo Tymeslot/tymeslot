@@ -1,4 +1,4 @@
-defmodule Tymeslot.Dashboard.ExtensionSchema do
+defmodule TymeslotWeb.Dashboard.ExtensionSchema do
   @moduledoc """
   Schema validation for dashboard extensions.
 

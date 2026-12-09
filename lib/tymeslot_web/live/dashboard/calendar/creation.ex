@@ -33,6 +33,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
   alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.CalendarGrid.WriteQueue
   alias Tymeslot.CalendarGrid.WriteTask
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.Calendar.Deletion
   alias TymeslotWeb.Dashboard.Calendar.Manipulation
   alias TymeslotWeb.Dashboard.Calendar.SurfaceData
@@ -40,7 +41,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
   alias TymeslotWeb.Dashboard.Calendar.UndoStack
   alias TymeslotWeb.Dashboard.Calendar.Writes
   alias TymeslotWeb.Dashboard.CalendarEditMessages
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   @type socket :: Phoenix.LiveView.Socket.t()
   @type reply ::

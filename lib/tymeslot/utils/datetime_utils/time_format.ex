@@ -22,7 +22,7 @@ defmodule Tymeslot.Utils.DateTimeUtils.TimeFormat do
   grid, and the emails addressed to the organiser. Attendees never saw this
   setting and often read in a different language from the organiser, so
   attendee-facing output is formatted from the attendee's own locale via
-  `TymeslotWeb.Helpers.LocaleFormat.format_time/2`. The rule: **an explicit
+  `Tymeslot.Utils.LocaleFormat.format_time/2`. The rule: **an explicit
   preference formats the person who set it, locale convention formats everyone
   else.**
   """

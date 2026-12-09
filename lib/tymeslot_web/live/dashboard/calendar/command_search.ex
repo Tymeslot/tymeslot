@@ -26,7 +26,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CommandSearch do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   require Logger
 

@@ -20,7 +20,7 @@ defmodule TymeslotWeb.OnboardingLive.MeetingStep do
     only: [icon: 1, input: 1, segmented_control: 1, select: 1, tooltip: 1]
 
   alias Tymeslot.Onboarding.MeetingSetup
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.OnboardingLive.MeetingHandlers
 
   attr :meeting_form, :map, required: true

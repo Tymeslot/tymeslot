@@ -310,6 +310,10 @@ defmodule Tymeslot.Integrations.VideoTest do
       })
       |> Repo.insert!()
 
+      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 200, body: "{}"}}
+      end)
+
       assert {:ok, _updated} =
                Video.update_integration(user.id, integration.id, %{
                  api_key: "new-key"

@@ -37,7 +37,8 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ScheduleComponent do
         assigns.organizer_profile,
         assigns.month_availability_map,
         assigns.user_timezone,
-        ChosenLength.meeting_type(assigns)
+        ChosenLength.meeting_type(assigns),
+        assigns.booking_window_days
       )
 
     assigns =

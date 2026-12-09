@@ -28,6 +28,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
   alias Tymeslot.Scheduling.LinkAccessPolicy
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Components.CoreComponents.Buttons
   alias TymeslotWeb.Components.CoreComponents.Containers
   alias TymeslotWeb.Components.CoreComponents.Feedback
@@ -37,7 +38,6 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
   alias TymeslotWeb.Dashboard.Polls.PollEditor
   alias TymeslotWeb.Dashboard.Polls.PollInvite
   alias TymeslotWeb.Dashboard.Polls.PollShareLink
-  alias TymeslotWeb.Helpers.LocaleFormat
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
   @responses [:yes, :if_need_be, :no]

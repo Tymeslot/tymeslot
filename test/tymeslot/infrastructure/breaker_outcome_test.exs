@@ -141,6 +141,34 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
     end
   end
 
+  describe "classify_per_account_limits/1" do
+    test "a rate limit in any of its shapes is ignored" do
+      for result <- [
+            {:error, {:http_error, 429, "Too many requests"}},
+            {:error, {:http_error, 429}},
+            {:error, :rate_limited, "Rate limited"},
+            {:error, {:rate_limited, 30}},
+            {:provider_error, {:http_error, 429, "Too many requests"}}
+          ] do
+        assert BreakerOutcome.classify_per_account_limits(result) == :ignore, inspect(result)
+      end
+    end
+
+    test "everything else is classified as classify/1 would" do
+      for result <- [
+            {:ok, :room},
+            {:error, {:http_error, 503, "Unavailable"}},
+            {:error, :timeout},
+            {:provider_error, :down},
+            {:error, {:http_error, 404, "Not found"}}
+          ] do
+        assert BreakerOutcome.classify_per_account_limits(result) ==
+                 BreakerOutcome.classify(result),
+               inspect(result)
+      end
+    end
+  end
+
   describe "permanent_credential_error?/1" do
     test "recognises atom markers for a rejected or expired grant" do
       assert BreakerOutcome.permanent_credential_error?(:unauthorized)
@@ -165,6 +193,11 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
     test "recognises the marker inside an {:exception, message} tuple" do
       assert BreakerOutcome.permanent_credential_error?({:exception, "invalid_grant"})
       refute BreakerOutcome.permanent_credential_error?({:exception, "some other failure"})
+    end
+
+    test "recognises an API key the server refused, but not a server out of reach" do
+      assert BreakerOutcome.permanent_credential_error?({:invalid_api_key, "Invalid API key"})
+      refute BreakerOutcome.permanent_credential_error?({:unreachable, "Invalid API key"})
     end
 
     test "returns false for non-UTF-8 binaries instead of raising" do

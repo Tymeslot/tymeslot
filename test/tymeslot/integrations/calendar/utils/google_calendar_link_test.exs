@@ -80,6 +80,23 @@ defmodule Tymeslot.Integrations.Calendar.GoogleCalendarLinkTest do
       assert params(details)["details"] == "Bring the signed contract.\n\nCompany: Acme"
     end
 
+    test "leave out questions without an answer, and the answers altogether when all are blank" do
+      details =
+        Map.merge(@details, %{
+          description: "Bring the signed contract.",
+          custom_fields_snapshot: [
+            %{"id" => "f1", "type" => "short_text", "label" => "Phone"},
+            %{"id" => "f2", "type" => "short_text", "label" => "Company"}
+          ]
+        })
+
+      answered = Map.put(details, :custom_field_answers, %{"f1" => "", "f2" => "Acme"})
+      assert params(answered)["details"] == "Bring the signed contract.\n\nCompany: Acme"
+
+      blank = Map.put(details, :custom_field_answers, %{"f1" => ""})
+      assert params(blank)["details"] == "Bring the signed contract."
+    end
+
     test "are cut at 1500 bytes on a character boundary, ending in an ellipsis" do
       # Two-byte characters, so an odd byte budget falls inside one.
       details = Map.put(@details, :description, String.duplicate("é", 2000))

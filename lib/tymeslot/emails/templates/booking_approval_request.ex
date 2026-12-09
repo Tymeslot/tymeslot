@@ -38,7 +38,7 @@ defmodule Tymeslot.Emails.Templates.BookingApprovalRequest do
   }
 
   alias Tymeslot.Utils.DateTimeUtils
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   alias Tymeslot.BookingPages.BookedThrough
   alias Tymeslot.Emails.Shared.BookingRequestLocation

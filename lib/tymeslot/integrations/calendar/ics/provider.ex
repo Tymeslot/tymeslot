@@ -85,10 +85,6 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   @impl Tymeslot.Integrations.Calendar.Provider
   def connection_test_bucket, do: :ics_url
 
-  @doc "Returns the LiveComponent module for provider configuration UI"
-  @spec setup_component() :: module()
-  def setup_component, do: TymeslotWeb.Components.Dashboard.Integrations.Calendar.IcsUrlConfig
-
   @impl Tymeslot.Integrations.Calendar.Provider
   def config_schema do
     %{

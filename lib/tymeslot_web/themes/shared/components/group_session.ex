@@ -28,7 +28,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.GroupSession do
 
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
 
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
   attr :meeting_type, :any, required: true

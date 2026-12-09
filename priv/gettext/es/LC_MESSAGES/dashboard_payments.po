@@ -156,12 +156,12 @@ msgstr "Reembolso completo"
 msgid "Issue refund"
 msgstr "Emitir el reembolso"
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments are not enabled for this account."
 msgstr "Los pagos de reuniones no están activados para esta cuenta."
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/helpers/payments_access_message.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting payments require an upgraded plan."
 msgstr "Los pagos de reuniones necesitan un plan superior."
@@ -615,3 +615,8 @@ msgstr "Si cambias la moneda, todos los tipos de reunión de pago pasan a ser gr
 #, elixir-autogen, elixir-format
 msgid "Currency updated. Paid meeting-type prices have been reset."
 msgstr "Moneda actualizada. Se borraron los precios de los tipos de reunión de pago."
+
+#: lib/tymeslot_web/helpers/payments_access_message.ex
+#, elixir-autogen, elixir-format
+msgid "Unable to verify subscription status. Please try again."
+msgstr "No se pudo comprobar el estado de la suscripción. Inténtalo de nuevo."

@@ -12,6 +12,11 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
   - Gives the meeting no reschedule or cancel link, since there is no stored
     meeting for one to open
 
+  A submission with a `meeting_params[:series]` is answered as a booked series,
+  `{:ok, %{series: series, meetings: meetings}}`, with every session the real
+  booking would make. Neither the series nor its sessions carry a uid, which
+  is what the booking page builds their manage links from.
+
   ## Mock status contract
 
   The mock meeting's `status` mirrors what a real submission would produce:
@@ -34,20 +39,21 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
 
   alias Ecto.UUID
   alias Tymeslot.AppEnv
+  alias Tymeslot.Bookings.Errors
   alias Tymeslot.Bookings.Submitter
   alias Tymeslot.Bookings.Validation
+  alias Tymeslot.BookingSeries.Plan
   alias Tymeslot.Clock
   alias Tymeslot.Demo
   alias Tymeslot.Emails.RecipientLocale
+  alias Tymeslot.MeetingTypes
+  alias Tymeslot.MeetingTypes.MeetingTypeSchema
 
   require Logger
 
   @typedoc """
-  Minimal meeting map returned by the demo orchestrator.
-
-  This is intentionally untyped because it is a simulated Ecto struct literal
-  (`%{__struct__: Tymeslot.Bookings.Meeting, ...}`) whose shape mirrors the real
-  schema at runtime rather than being a proper struct type.
+  The meeting the demo orchestrator returns: a plain map with the fields of a
+  stored meeting that the booking page reads.
   """
   @type meeting :: map()
 
@@ -60,11 +66,12 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
   @doc """
   Simulates booking submission for demo mode.
 
-  Returns a mock meeting struct that looks real but isn't persisted.
+  Returns a mock meeting that looks real but isn't persisted, or for a series
+  its mock sessions.
   """
   @impl Submitter
   @spec submit_booking(booking_submission_params(), keyword()) ::
-          {:ok, meeting()} | {:error, term()}
+          {:ok, meeting() | %{series: map(), meetings: [meeting()]}} | {:error, term()}
   def submit_booking(params, opts \\ []) do
     Logger.info("Demo mode: Simulating booking submission")
 
@@ -72,18 +79,10 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
 
     with {:ok, normalized_params} <- normalize_params(params),
          {:ok, start_time} <- parse_start_time(normalized_params[:meeting_params]),
-         {:ok, mock_meeting} <-
-           create_mock_meeting(
-             normalized_params,
-             normalized_params[:form_data],
-             start_time,
-             rng,
-             opts
-           ) do
+         {:ok, organizer} <- fetch_organizer(normalized_params.organizer_user_id),
+         {:ok, booked} <- simulate(normalized_params, organizer, start_time, rng) do
       Logger.info("Demo mode: Successfully created mock booking")
-      {:ok, mock_meeting}
-    else
-      {:error, _reason} = err -> err
+      {:ok, booked}
     end
   end
 
@@ -147,83 +146,67 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
 
   defp parse_start_time(_other), do: {:error, :invalid_datetime}
 
-  defp create_mock_meeting(params, validated_data, start_time, rng, _opts) do
-    %{
-      meeting_params: meeting_params,
-      organizer_user_id: organizer_user_id
-    } = params
+  # Read through the Demo provider, as a demo organiser is not in the database.
+  defp fetch_organizer(user_id) do
+    case Demo.get_user_by_id(user_id) do
+      nil -> {:error, :organizer_not_found}
+      user -> {:ok, %{user | profile: Demo.get_profile_by_user_id(user.id)}}
+    end
+  end
 
-    # Compute times
-    duration = meeting_params.duration
-    end_time = DateTime.add(start_time, duration * 60, :second)
+  defp simulate(%{meeting_params: %{series: request}} = params, organizer, _start_time, rng)
+       when is_map(request) do
+    with {:ok, starts} <- session_starts(params, request) do
+      sessions = Enum.map(starts, &%{mock_meeting(params, organizer, &1, rng) | uid: nil})
+      {:ok, %{series: %{uid: nil}, meetings: sessions}}
+    end
+  end
 
-    # Get organizer info with profile via Demo provider to avoid database dependency for demo users
-    organizer =
-      case Demo.get_user_by_id(organizer_user_id) do
-        nil ->
-          nil
+  defp simulate(params, organizer, start_time, rng),
+    do: {:ok, mock_meeting(params, organizer, start_time, rng)}
 
-        user ->
-          case Demo.get_profile_by_user_id(user.id) do
-            nil -> %{user | profile: nil}
-            profile -> %{user | profile: profile}
-          end
-      end
-
-    if is_nil(organizer) do
-      {:error, :organizer_not_found}
+  # Only a stored meeting type offers a series, so it is read from the
+  # database, and planned as the real booking plans it.
+  defp session_starts(%{meeting_params: meeting_params, organizer_user_id: user_id}, request) do
+    with type_id when is_integer(type_id) <- meeting_params[:meeting_type_id],
+         %MeetingTypeSchema{} = type <- MeetingTypes.get_meeting_type(type_id, user_id),
+         {:ok, plan} <- Plan.for_request(type, request, duration_minutes: meeting_params.duration) do
+      {:ok, plan.starts}
     else
-      # Build meeting attributes manually for demo
-      attrs =
-        build_demo_meeting_attributes(
-          validated_data,
-          meeting_params,
-          organizer,
-          start_time,
-          end_time
-        )
+      {:error, reason} -> {:error, Errors.classify_error(reason)}
+      _no_type -> {:error, :series_not_offered}
+    end
+  end
 
-      # Create a mock meeting struct that looks real
-      mock_meeting = %{
-        __struct__: Tymeslot.Bookings.Meeting,
+  defp mock_meeting(params, organizer, start_time, rng) do
+    %{meeting_params: meeting_params, form_data: form_data} = params
+    end_time = DateTime.add(start_time, meeting_params.duration, :minute)
+    now = Clock.utc_now()
+
+    meeting =
+      form_data
+      |> build_demo_meeting_attributes(meeting_params, organizer, start_time, end_time)
+      |> Map.merge(%{
         id: rng.(99_999),
-        uid: attrs.uid,
-        title: attrs.title,
-        summary: attrs.summary,
-        start_time: attrs.start_time,
-        end_time: attrs.end_time,
-        duration: attrs.duration,
-        timezone: attrs.timezone,
-        organizer_user_id: organizer_user_id,
-        organizer_name: attrs.organizer_name,
-        organizer_email: attrs.organizer_email,
-        attendee_name: attrs.attendee_name,
-        attendee_email: attrs.attendee_email,
-        attendee_phone: attrs.attendee_phone,
-        attendee_company: attrs.attendee_company,
-        attendee_message: attrs.attendee_message,
-        location: attrs.location,
+        organizer_user_id: params.organizer_user_id,
         meeting_url: generate_demo_meeting_url(rng),
         organizer_meeting_url: generate_demo_meeting_url(rng),
-        reschedule_url: attrs.reschedule_url,
-        cancel_url: attrs.cancel_url,
         status: mock_status(meeting_params),
-        inserted_at: Clock.utc_now(),
-        updated_at: Clock.utc_now()
-      }
+        inserted_at: now,
+        updated_at: now
+      })
 
-      # Log what would have happened in production
-      Logger.info("Demo mode: Would have created meeting", meeting_uid: mock_meeting.uid)
+    # Log what would have happened in production
+    Logger.info("Demo mode: Would have created meeting", meeting_uid: meeting.uid)
 
-      Logger.info("Demo mode: Would have sent confirmation email",
-        attendee_email: mock_meeting.attendee_email
-      )
+    Logger.info("Demo mode: Would have sent confirmation email",
+      attendee_email: meeting.attendee_email
+    )
 
-      Logger.info("Demo mode: Would have created calendar event")
-      Logger.info("Demo mode: Would have created video room")
+    Logger.info("Demo mode: Would have created calendar event")
+    Logger.info("Demo mode: Would have created video room")
 
-      {:ok, mock_meeting}
-    end
+    meeting
   end
 
   # The owner-preview caller passes the previewed meeting type's real gate

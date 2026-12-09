@@ -23,7 +23,7 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyAllDayTest do
   import Tymeslot.AvailabilityTestHelpers
 
   alias Tymeslot.Availability.Schedules
-  alias Tymeslot.Availability.TimeSlots
+  alias Tymeslot.AvailabilityTestHelpers
   alias Tymeslot.Bookings.{CalendarCheck, Create}
   alias Tymeslot.CalendarMock
   alias Tymeslot.Meetings.MeetingSchema
@@ -199,7 +199,7 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyAllDayTest do
   defp utc_instant(%DateTime{} = datetime), do: DateTime.shift_zone!(datetime, "Etc/UTC")
 
   defp slot(user, date, time, timezone) do
-    start = DateTime.new!(date, TimeSlots.parse_time_slot(time), timezone)
+    start = DateTime.new!(date, AvailabilityTestHelpers.slot_time(time), timezone)
 
     %{
       organizer_user_id: user.id,

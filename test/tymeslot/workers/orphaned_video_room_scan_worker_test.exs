@@ -1,7 +1,7 @@
 defmodule Tymeslot.Workers.OrphanedVideoRoomScanWorkerTest do
   @moduledoc """
-  Drives the daily scan that re-enqueues provider deletion for cancelled
-  meetings still holding a video room, including the rooms orphaned by releases
+  Drives the daily scan that re-enqueues provider deletion for released
+  meetings (cancelled or expired) still holding a video room, including the rooms orphaned by releases
   that predate the fallback resolution.
   """
 
@@ -84,6 +84,63 @@ defmodule Tymeslot.Workers.OrphanedVideoRoomScanWorkerTest do
       worker: VideoSyncWorker,
       args: %{"meeting_id" => live_booking.id, "action" => "delete"}
     )
+  end
+
+  describe "expired meetings" do
+    setup do
+      %{user: create_user_with_profile().user}
+    end
+
+    test "enqueues a delete, with or without a cancellation date", %{user: user} do
+      dated = insert_expired(user, -48, cancelled_at: hours_ago(2))
+      undated = insert_expired(user, -72, updated_at: hours_ago(2))
+
+      assert :ok = perform_job(OrphanedVideoRoomScanWorker, %{})
+
+      assert deletes() == Enum.sort([dated.id, undated.id])
+    end
+
+    test "skips one released moments ago", %{user: user} do
+      insert_expired(user, -48, cancelled_at: hours_ago(0))
+      insert_expired(user, -72, updated_at: hours_ago(0))
+
+      assert :ok = perform_job(OrphanedVideoRoomScanWorker, %{})
+
+      assert deletes() == []
+    end
+
+    test "leaves one whose meeting ended over a month ago alone", %{user: user} do
+      insert_expired(user, -24 * 31, cancelled_at: hours_ago(2))
+
+      assert :ok = perform_job(OrphanedVideoRoomScanWorker, %{})
+
+      assert deletes() == []
+    end
+  end
+
+  defp insert_expired(user, hours_out, dates) do
+    insert_meeting_for_user(
+      user,
+      Map.merge(
+        %{
+          start_offset: hours_out * 3600,
+          duration: 1800,
+          status: :expired,
+          video_provider: "zoom",
+          video_room_id: "expired-#{hours_out}"
+        },
+        Map.new(dates)
+      )
+    )
+  end
+
+  defp hours_ago(hours), do: DateTime.add(DateTime.utc_now(:second), -hours, :hour)
+
+  defp deletes do
+    [worker: VideoSyncWorker, args: %{"action" => "delete"}]
+    |> all_enqueued()
+    |> Enum.map(& &1.args["meeting_id"])
+    |> Enum.sort()
   end
 
   # `hours_out` keeps each meeting in its own slot: a unique index forbids two

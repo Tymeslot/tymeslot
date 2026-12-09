@@ -6,13 +6,13 @@ defmodule Tymeslot.Bookings.Validation do
   All validation is based on the data passed in as parameters.
   """
 
-  alias Tymeslot.Availability.{Calculate, Events, Offer}
+  alias Tymeslot.Availability.{Calculate, Events, Offer, SlotKey}
   alias Tymeslot.Bookings.Errors
   alias Tymeslot.Bookings.ScheduleCheck
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarEvent
-  alias Tymeslot.Utils.{DateTimeUtils, TimeRange}
   alias Tymeslot.Utils.DateTimeUtils.Duration
+  alias Tymeslot.Utils.TimeRange
 
   @default_min_advance_hours 3
   @default_max_advance_days 365
@@ -33,7 +33,8 @@ defmodule Tymeslot.Bookings.Validation do
         }
 
   @doc """
-  Parses and validates meeting time strings into DateTime objects.
+  Parses and validates a meeting's date and its time, a
+  `Tymeslot.Availability.SlotKey`, into DateTime objects.
 
   ## Examples
 
@@ -47,9 +48,8 @@ defmodule Tymeslot.Bookings.Validation do
           {:ok, {DateTime.t(), DateTime.t()}} | {:error, :invalid_datetime}
   def parse_meeting_times(date_string, time_string, duration, timezone) do
     with {:ok, date} <- parse_date(date_string),
-         {:ok, time} <- safe_parse_time_slot(time_string),
          {:ok, duration_minutes} <- parse_duration(duration),
-         {:ok, start_datetime} <- DateTimeUtils.resolve_local(date, time, timezone),
+         {:ok, start_datetime} <- resolve_start(date, time_string, timezone),
          end_datetime <- DateTime.add(start_datetime, duration_minutes, :minute) do
       {:ok, {start_datetime, end_datetime}}
     else
@@ -231,15 +231,10 @@ defmodule Tymeslot.Bookings.Validation do
 
   defp parse_date(_invalid), do: {:error, :invalid_date}
 
-  # `TimeSlots.parse_time_slot/1` raises on unparsable input; its underlying
-  # parser already reports the failure as a tuple, so call that directly and
-  # translate the reason rather than round-tripping through an exception.
-  defp safe_parse_time_slot(time_string) do
-    case DateTimeUtils.parse_time_string(time_string) do
-      {:ok, time} -> {:ok, time}
-      {:error, _reason} -> {:error, :invalid_time}
-    end
-  end
+  defp resolve_start(date, time_string, timezone) when is_binary(time_string),
+    do: SlotKey.resolve(date, time_string, timezone)
+
+  defp resolve_start(_date, _invalid, _timezone), do: {:error, :invalid_time}
 
   defp parse_duration(duration) when is_integer(duration), do: {:ok, duration}
 

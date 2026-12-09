@@ -29,11 +29,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.OpenBooking do
   alias Tymeslot.CalendarGrid.Moves
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.Calendar.Creation
   alias TymeslotWeb.Dashboard.Calendar.Toast
   alias TymeslotWeb.Dashboard.Calendar.UndoStack
   alias TymeslotWeb.Dashboard.CalendarEditMessages
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   @type socket :: Phoenix.LiveView.Socket.t()
   @type reply ::

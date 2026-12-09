@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Manipulation do
   alias Tymeslot.CalendarGrid.RecurrenceScope
   alias Tymeslot.CalendarGrid.WriteQueue
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
+  alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.Calendar.BlockTime
   alias TymeslotWeb.Dashboard.Calendar.Creation
   alias TymeslotWeb.Dashboard.Calendar.Deletion
@@ -41,7 +42,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.Manipulation do
   alias TymeslotWeb.Dashboard.Calendar.UndoStack
   alias TymeslotWeb.Dashboard.Calendar.Writes
   alias TymeslotWeb.Dashboard.CalendarEditMessages
-  alias TymeslotWeb.Helpers.LocaleFormat
 
   @type socket :: Phoenix.LiveView.Socket.t()
 

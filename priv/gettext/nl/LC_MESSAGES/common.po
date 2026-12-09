@@ -166,3 +166,8 @@ msgstr "Vul een datum in"
 #, elixir-autogen, elixir-format
 msgid "Add a time"
 msgstr "Vul een tijd in"
+
+#: lib/tymeslot_web/components/core_components/flash.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't copy. Your browser blocked the clipboard."
+msgstr "Kopiëren is niet gelukt. Je browser blokkeert het klembord."

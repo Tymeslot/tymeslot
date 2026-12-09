@@ -175,8 +175,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
         selected={@selected_embed_type == "floating"}
         title={dgettext("dashboard_embed", "Floating Button")}
         description={dgettext("dashboard_embed", "Fixed button in corner of page")}
-        badge={dgettext("dashboard_embed", "Pro")}
-        badge_tone={:brand}
         myself={@myself}
       >
         <:preview>

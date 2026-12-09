@@ -50,7 +50,7 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
 
   @doc """
   Whether `reason` describes a permanently rejected credential (an expired or
-  revoked OAuth grant) rather than a provider outage.
+  revoked OAuth grant, a refused API key) rather than a provider outage.
 
   A caller that gets `true` back should surface this as a plain `{:error, _}`
   that bypasses the breaker entirely; the tenant needs to reconnect, and
@@ -65,6 +65,9 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
 
   def permanent_credential_error?({:exception, message}) when is_binary(message),
     do: permanent_credential_error?(message)
+
+  # MiroTalk's and Whereby's connection tests: the server answered 401.
+  def permanent_credential_error?({:invalid_api_key, _message}), do: true
 
   def permanent_credential_error?(_reason), do: false
 
@@ -135,6 +138,28 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
   # `execute_function/2` normalises bare values into `{:ok, _}`, so anything
   # still untagged here came from a caller reporting its own result.
   def classify(_other), do: :success
+
+  @doc """
+  `classify/1` for a provider whose rate limits are each account's own, as
+  Zoom's are. A rate limit answers `:ignore`: one account reaching its limit
+  says nothing about the provider's health, and counting it would let that
+  account open the breaker every other account shares.
+  """
+  @spec classify_per_account_limits(term()) :: outcome()
+  def classify_per_account_limits(result) do
+    if rate_limit?(result), do: :ignore, else: classify(result)
+  end
+
+  defp rate_limit?({:provider_error, reason}), do: rate_limit_reason?(reason)
+  defp rate_limit?({:error, reason, _message}), do: rate_limit_reason?(reason)
+  defp rate_limit?({:error, reason}), do: rate_limit_reason?(reason)
+  defp rate_limit?(_result), do: false
+
+  defp rate_limit_reason?(:rate_limited), do: true
+  defp rate_limit_reason?({:rate_limited, _retry_after}), do: true
+  defp rate_limit_reason?({:http_error, 429, _body}), do: true
+  defp rate_limit_reason?({:http_error, 429}), do: true
+  defp rate_limit_reason?(_reason), do: false
 
   @doc """
   Whether an error `reason` says the provider cannot serve the call right

@@ -98,7 +98,7 @@ defmodule Tymeslot.Notifications.BookingDetailsTest do
           meeting: meeting,
           message: "seat notes",
           phone: "+1 555 0100",
-          custom_field_answers: %{"q1" => "seat answer"}
+          custom_field_answers: %{"q1" => "seat answer", "q2" => false}
         )
 
       details = BookingDetails.from_meeting(SeatView.at_event(meeting, participant, 1))

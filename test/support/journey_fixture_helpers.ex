@@ -14,6 +14,7 @@ defmodule Tymeslot.JourneyFixtureHelpers do
   import Tymeslot.Factory
 
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.Test.ClockHelpers
   alias Tymeslot.TestHelpers.Eventually
   alias TymeslotWeb.BookingDriver.Page
 
@@ -25,9 +26,15 @@ defmodule Tymeslot.JourneyFixtureHelpers do
   `opts[:types]` (keyword lists for the factory, plus `:custom_fields`, a
   list of question definitions), by default one 30-minute "Quick Chat". `opts[:profile]` adds fields to the profile.
   Returns `%{user:, profile:, meeting_types:}`, the types in order.
+
+  Freezes the clock first, unless the test froze it already (see
+  `Tymeslot.Test.ClockHelpers.freeze_clock_unless_frozen/0`): the first free
+  slot can be seconds away, and must still be free when the booking is
+  submitted.
   """
   @spec seed_organiser(String.t(), String.t(), keyword()) :: map()
   def seed_organiser(theme_id, username, opts \\ []) do
+    ClockHelpers.freeze_clock_unless_frozen()
     user = insert(:user)
 
     profile =

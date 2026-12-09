@@ -89,13 +89,6 @@ defmodule Tymeslot.Integrations.HealthCheck.ErrorAnalysis do
   def classify_error({:exception, message}) when is_binary(message),
     do: classify_error(message)
 
-  # A credential the provider refused for good. The same rule as the reauth
-  # fast path (`ResponseHandler`) reads, so the badge and the reconnect email
-  # cannot disagree on whether an error is permanent.
-  def classify_error(reason) when is_atom(reason) do
-    if BreakerOutcome.permanent_credential_error?(reason), do: :hard, else: :transient
-  end
-
   def classify_error(reason) when is_binary(reason) do
     if String.valid?(reason) do
       reason_downcased = String.downcase(reason)
@@ -113,7 +106,12 @@ defmodule Tymeslot.Integrations.HealthCheck.ErrorAnalysis do
     end
   end
 
-  def classify_error(_reason), do: :transient
+  # A credential the provider refused for good. The same rule as the reauth
+  # fast path (`ResponseHandler`) reads, so the badge and the reconnect email
+  # cannot disagree on whether an error is permanent.
+  def classify_error(reason) do
+    if BreakerOutcome.permanent_credential_error?(reason), do: :hard, else: :transient
+  end
 
   @doc """
   Calculates the next backoff duration based on error class and current health state.

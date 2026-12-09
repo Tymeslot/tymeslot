@@ -12,7 +12,7 @@ defmodule TymeslotWeb.AccountRestoreHTML do
 
   import TymeslotWeb.Shared.Auth.LayoutComponents, only: [auth_card_layout: 1]
 
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   attr :deletion_date, :string, required: true
   attr :error, :string, default: nil

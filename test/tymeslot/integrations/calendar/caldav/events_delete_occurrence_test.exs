@@ -198,6 +198,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsDeleteOccurrenceTest do
       assert {:ok, %{document: nil}} = delete_occurrence(occurrence(only_override))
       assert_received {:delete, @url}
     end
+
+    # A resource moved to another calendar leaves the same 404 behind.
+    test "a resource that is not there is deleted, or :not_found when asked to say" do
+      stub(Tymeslot.HTTPClientMock, :delete, fn _url, _headers, _opts ->
+        {:ok, %Req.Response{status: 404, body: ""}}
+      end)
+
+      occurrence = occurrence(%{document: calendar(@override), key: "20260112T100000"})
+      assert {:ok, %{document: nil}} = delete_occurrence(occurrence)
+
+      assert Events.delete_occurrence(@client, "/cal/", occurrence,
+               skip_breaker: true,
+               missing: :error
+             ) == {:error, :not_found}
+    end
   end
 
   describe "deleting an occurrence through the provider" do

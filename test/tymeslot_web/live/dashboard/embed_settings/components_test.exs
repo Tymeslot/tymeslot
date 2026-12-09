@@ -30,6 +30,21 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.ComponentsTest do
       assert html =~ "Recommended"
     end
 
+    test "no card is labelled with a plan, as none is gated" do
+      assigns = Map.put(@base_grid_assigns, :selected_embed_type, "inline")
+
+      badges =
+        (&OptionsGrid.options_grid/1)
+        |> render_component(assigns)
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("h2")
+        |> LazyHTML.parent_node()
+        |> LazyHTML.parent_node()
+        |> Enum.map(&(&1 |> LazyHTML.query("span") |> LazyHTML.text() |> String.trim()))
+
+      assert Enum.reject(badges, &(&1 == "")) == ["Recommended", "Popular", "Easiest"]
+    end
+
     test "defaults to column layout when embed_layout is not supplied" do
       # Confirms the attr default matches the product default set in
       # EmbedSettingsComponent (assign_new :embed_layout → "column"). The link

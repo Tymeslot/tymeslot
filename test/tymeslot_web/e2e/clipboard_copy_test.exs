@@ -16,6 +16,10 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
   to stop writing, the clipboard would still hold what it held before. Each
   page also counts its writes, passing every one on, so a copy written twice
   fails as surely as one never written.
+
+  A page served over plain HTTP has no `navigator.clipboard`. The test server
+  is on localhost, which browsers treat as secure, so that case takes the
+  property away from the page and keeps it aside for reading the result.
   """
 
   use TymeslotWeb.BrowserCase, async: false
@@ -43,14 +47,13 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
   }
   """
 
-  setup %{conn: conn} do
-    {:ok, _result} =
-      BrowserContext.add_init_script(conn.context_id,
-        source: @write_counter,
-        timeout: Config.global(:timeout)
-      )
+  @insecure_context """
+  window.__clipboard = navigator.clipboard;
+  Object.defineProperty(navigator, "clipboard", { value: undefined });
+  """
 
-    :ok
+  setup %{conn: conn} do
+    add_init_script(conn, @write_counter)
   end
 
   test "the sidebar copies the booking link and records the first share",
@@ -72,6 +75,27 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
     assert writes(conn) == 1
 
     # The copy also tells the server, which stamps the first share.
+    eventually_shared(user)
+  end
+
+  test "over plain HTTP the link is copied too, and the focus stays on the button",
+       %{conn: conn} do
+    add_init_script(conn, @insecure_context)
+    {conn, user} = log_in_via_browser(conn)
+    insert(:calendar_integration, user: user, is_active: true)
+    %{username: username} = Profiles.get_profile(user.id)
+
+    conn =
+      conn
+      |> visit("/dashboard/settings")
+      |> wait_for_live()
+      |> click("#copy-scheduling-link")
+      |> assert_has("p", text: "Scheduling link copied to clipboard!")
+      |> assert_has("#copy-scheduling-link:focus")
+
+    link = "#{Endpoint.url()}/#{username}"
+    assert evaluate_script(conn, "return window.__clipboard.readText()") == link
+    assert writes(conn) == 0
     eventually_shared(user)
   end
 
@@ -109,6 +133,16 @@ defmodule TymeslotWeb.E2E.ClipboardCopyTest do
 
     assert lines(snippet) == lines(shown)
     eventually_shared(user)
+  end
+
+  defp add_init_script(conn, source) do
+    {:ok, _result} =
+      BrowserContext.add_init_script(conn.context_id,
+        source: source,
+        timeout: Config.global(:timeout)
+      )
+
+    :ok
   end
 
   # What the clipboard holds once `ready?` accepts it, read back through the

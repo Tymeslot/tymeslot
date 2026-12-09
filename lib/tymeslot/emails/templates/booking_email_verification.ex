@@ -33,7 +33,7 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Utils.DateTimeUtils
-  alias TymeslotWeb.Helpers.LocaleFormat
+  alias Tymeslot.Utils.LocaleFormat
 
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest

@@ -199,6 +199,18 @@ defmodule Tymeslot.BookingPages do
   @spec only_listed_on(page()) :: [MeetingTypeSchema.t()]
   defdelegate only_listed_on(page), to: Listing
 
+  @doc "Whether any page can list `meeting_type` (`Listing.listable?/1`)."
+  @spec listable?(map()) :: boolean()
+  defdelegate listable?(meeting_type), to: Listing
+
+  @doc "Whether `meeting_type` is listed on `page` (`Listing.listed_on?/3`)."
+  @spec listed_on?(page() | nil, map(), map()) :: boolean()
+  defdelegate listed_on?(page, memberships, meeting_type), to: Listing
+
+  @doc "Whether `meeting_type` is on no page at all (`Listing.unlisted?/2`)."
+  @spec unlisted?(map(), map()) :: boolean()
+  defdelegate unlisted?(memberships, meeting_type), to: Listing
+
   @doc "The meeting types `page` offers on its start page (`Listing.list_meeting_types/1`)."
   @spec list_meeting_types(page()) :: [MeetingTypeSchema.t()]
   defdelegate list_meeting_types(page), to: Listing
@@ -487,6 +499,19 @@ defmodule Tymeslot.BookingPages do
   end
 
   def for_meeting(profile, _meeting), do: profile
+
+  @doc """
+  Whether one of `user_id`'s booking pages holds `slug`. Only a look ahead,
+  for choosing an address: saving one goes through
+  `claim_meeting_type_slug/2`.
+  """
+  @spec slug_in_use?(integer(), String.t()) :: boolean()
+  def slug_in_use?(user_id, slug) when is_integer(user_id) and is_binary(slug) do
+    case ProfileQueries.id_for_user(user_id) do
+      nil -> false
+      profile_id -> BookingPageQueries.slug_taken?(profile_id, slug)
+    end
+  end
 
   @doc """
   Claims `slug` as a meeting type's address for `user_id`'s profile, inside

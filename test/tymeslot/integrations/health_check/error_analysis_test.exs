@@ -167,6 +167,11 @@ defmodule Tymeslot.Integrations.HealthCheck.ErrorAnalysisTest do
       assert ErrorAnalysis.classify_error("Resource not found") == :transient
     end
 
+    test "classifies a refused API key as hard, and a server out of reach as transient" do
+      assert ErrorAnalysis.classify_error({:invalid_api_key, "Invalid API key"}) == :hard
+      assert ErrorAnalysis.classify_error({:unreachable, "Connection refused"}) == :transient
+    end
+
     test "classifies unknown atoms as transient" do
       assert ErrorAnalysis.classify_error(:unknown_error) == :transient
       assert ErrorAnalysis.classify_error({:weird, :error}) == :transient

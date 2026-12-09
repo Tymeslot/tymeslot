@@ -329,6 +329,86 @@ describe('embed()', () => {
   })
 })
 
+describe('embed() options and container attributes', () => {
+  const addContainer = (id, attributes = {}) => {
+    const container = document.createElement('div')
+    container.id = id
+    Object.entries(attributes).forEach(([name, value]) => container.setAttribute(name, value))
+    document.body.appendChild(container)
+    return container
+  }
+
+  const frameUrl = (container) => new URL(container.querySelector('iframe').src)
+
+  test('one options object shared by two calls carries nothing from the first container', () => {
+    addContainer('first', {
+      'data-meeting-type': 'intro-call',
+      'data-max-width': '500',
+      'data-min-height': '700',
+      'data-prefill-name': 'Ada',
+      'data-prefill-email': 'ada@example.com'
+    })
+    const second = addContainer('second')
+    const shared = { theme: '2' }
+
+    window.TymeslotBooking.embed('#first', 'alice', shared)
+    window.TymeslotBooking.embed('#second', 'alice', shared)
+
+    expect(shared).toEqual({ theme: '2' })
+    expect(frameUrl(second).pathname).toBe('/alice')
+    expect(frameUrl(second).hash).toBe('')
+    expect(second.firstElementChild.style.maxWidth).toBe('640px')
+    expect(second.firstElementChild.style.height).toBe('400px')
+    expect(second.firstElementChild.style.minHeight).toBe('')
+  })
+
+  test('reads theme, colour, language and layout from the container', () => {
+    const container = addContainer('styled', {
+      'data-theme': '2',
+      'data-primary-color': '#ff0000',
+      'data-locale': 'de',
+      'data-layout': 'column'
+    })
+
+    window.TymeslotBooking.embed('#styled', 'alice')
+
+    const params = frameUrl(container).searchParams
+    expect(params.get('theme')).toBe('2')
+    expect(params.get('primary-color')).toBe('#ff0000')
+    expect(params.get('locale')).toBe('de')
+    expect(params.get('layout')).toBe('column')
+    expect(container.firstElementChild.style.maxWidth).toBe('1000px')
+  })
+
+  test('an explicit option wins over the attribute, and an empty one does not', () => {
+    const container = addContainer('both', {
+      'data-theme': '2',
+      'data-locale': 'de',
+      'data-layout': 'column',
+      'data-meeting-type': 'intro-call',
+      'data-max-width': '500',
+      'data-prefill-name': 'Ada'
+    })
+
+    window.TymeslotBooking.embed('#both', 'alice', {
+      theme: '1',
+      locale: undefined,
+      layout: 'default',
+      meetingType: 'deep-dive',
+      maxWidth: 800,
+      prefill: { name: 'Grace' }
+    })
+
+    const url = frameUrl(container)
+    expect(url.pathname).toBe('/alice/deep-dive')
+    expect(url.searchParams.get('theme')).toBe('1')
+    expect(url.searchParams.get('locale')).toBe('de')
+    expect(url.searchParams.get('layout')).toBe('default')
+    expect(url.hash).toBe('#name=Grace')
+    expect(container.firstElementChild.style.maxWidth).toBe('800px')
+  })
+})
+
 describe('postMessage resize handler', () => {
   test('applies height from resize messages originating from the expected domain', () => {
     const container = document.createElement('div')

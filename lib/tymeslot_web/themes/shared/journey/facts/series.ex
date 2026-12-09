@@ -63,10 +63,10 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
   import Phoenix.Component, only: [assign: 2, assign: 3]
 
   alias Phoenix.LiveView.Socket
+  alias Tymeslot.Availability.SlotKey
   alias Tymeslot.BookingSeries.Occurrence
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.SeriesSettings
-  alias Tymeslot.Utils.DateTimeUtils
   alias TymeslotWeb.Themes.Shared.Journey.Fact
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series.CarriedChoice
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series.Preview
@@ -319,8 +319,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
     with date when is_binary(date) <- assigns[:selected_date],
          time when is_binary(time) <- assigns[:selected_time],
          {:ok, day} <- Date.from_iso8601(date),
-         {:ok, clock} <- DateTimeUtils.parse_time_string(time),
-         {:ok, start} <- DateTimeUtils.resolve_local(day, clock, timezone(assigns)) do
+         {:ok, start} <- SlotKey.resolve(day, time, timezone(assigns)) do
       start
     else
       _incomplete -> nil

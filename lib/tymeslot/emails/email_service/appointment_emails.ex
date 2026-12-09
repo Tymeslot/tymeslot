@@ -225,34 +225,6 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
   end
 
   @doc """
-  Sends appointment confirmations to both organizer and attendee.
-  """
-  @spec send_appointment_confirmations(Tymeslot.Emails.EmailService.appointment_details()) ::
-          {{:ok, any()} | {:error, any()}, {:ok, any()} | {:error, any()}}
-  def send_appointment_confirmations(appointment_details) do
-    Logger.info("Sending appointment confirmations")
-
-    organizer_result =
-      send_appointment_confirmation_to_organizer(
-        appointment_details.organizer_email,
-        appointment_details
-      )
-
-    attendee_result =
-      send_appointment_confirmation_to_attendee(
-        appointment_details.attendee_email,
-        appointment_details
-      )
-
-    Logger.info("Appointment confirmations sent",
-      organizer_sent: match?({:ok, _}, organizer_result),
-      attendee_sent: match?({:ok, _}, attendee_result)
-    )
-
-    {organizer_result, attendee_result}
-  end
-
-  @doc """
   Sends a reschedule notice to a meeting guest, asking again whether they can
   attend. `appointment_details` must carry the guest keys named at
   `send_guest_confirmation/2`, plus the reschedule context of
@@ -356,42 +328,6 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
           {:ok, any()} | {:error, any()}
   def send_guest_reminder(guest_email, appointment_details) do
     Delivery.deliver(AppointmentReminder.render(:guest, guest_email, appointment_details))
-  end
-
-  @doc """
-  Sends appointment reminders to both organizer and attendee.
-  Takes a time_until parameter (e.g., "30 minutes", "1 hour", "24 hours").
-  """
-  @spec send_appointment_reminders(
-          Tymeslot.Emails.EmailService.appointment_details(),
-          String.t()
-        ) ::
-          {{:ok, any()} | {:error, any()}, {:ok, any()} | {:error, any()}}
-  def send_appointment_reminders(appointment_details, time_until) do
-    Logger.info("Sending appointment reminders",
-      time_until: time_until
-    )
-
-    appointment_details_with_time = Map.put(appointment_details, :time_until, time_until)
-
-    organizer_result =
-      send_appointment_reminder_to_organizer(
-        appointment_details.organizer_email,
-        appointment_details_with_time
-      )
-
-    attendee_result =
-      send_appointment_reminder_to_attendee(
-        appointment_details.attendee_email,
-        appointment_details_with_time
-      )
-
-    Logger.info("Appointment reminders sent",
-      organizer_sent: match?({:ok, _}, organizer_result),
-      attendee_sent: match?({:ok, _}, attendee_result)
-    )
-
-    {organizer_result, attendee_result}
   end
 
   @doc """

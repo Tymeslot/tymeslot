@@ -55,16 +55,6 @@ config :tymeslot,
 
   # Navigation: Where the logo/home link points to
   site_home_path: "/dashboard",
-  contact_url: nil,
-  about_url: nil,
-  features_url: nil,
-  pricing_url: nil,
-  # Optional "Enterprise" marketing page, surfaced as a footer link when set.
-  # nil by default so Core standalone omits it entirely; a deployment that ships
-  # an enterprise page overrides it with that route.
-  enterprise_url: nil,
-  privacy_policy_url: nil,
-  terms_and_conditions_url: nil,
   # Base URL for documentation articles. Self-hosted instances link to the public SaaS docs.
   docs_article_base_url: "https://tymeslot.app/docs",
 
@@ -355,7 +345,7 @@ config :tymeslot, TymeslotWeb.Gettext, default_locale: "en"
 #   1. A catalogue for every domain in priv/gettext/, plus a
 #      GLOSSARY.<code>.md settling register and terminology.
 #   2. The per-locale formatting code: month and weekday names, date order and
-#      number separators in `TymeslotWeb.Helpers.LocaleFormat`, the clock in
+#      number separators in `Tymeslot.Utils.LocaleFormat`, the clock in
 #      `Tymeslot.Utils.DateTimeUtils.TimeFormat`, the checkout language in
 #      `Tymeslot.MeetingPayments.CheckoutSessions.stripe_locale/1`, and the flag
 #      in `TymeslotWeb.Components.FlagHelpers`.

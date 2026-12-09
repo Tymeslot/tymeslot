@@ -180,6 +180,27 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
       assert body =~ "Company name: Acme Corp"
     end
 
+    test "leaves out a question the guest did not answer", %{conn: conn} do
+      user = insert(:user)
+      profile = insert(:profile, user: user, username: "skippedhost")
+
+      meeting =
+        confirmed_meeting(
+          organizer_user: user,
+          custom_fields_snapshot: [
+            %{"id" => "f1", "type" => "short_text", "label" => "Company name"},
+            %{"id" => "f2", "type" => "short_text", "label" => "Phone"}
+          ],
+          custom_field_answers: %{"f1" => "Acme Corp", "f2" => ""}
+        )
+
+      conn = get(conn, ~p"/#{profile.username}/meeting/#{meeting.uid}/calendar.ics")
+      body = String.replace(conn.resp_body, "\r\n ", "")
+
+      assert body =~ "Company name: Acme Corp"
+      refute body =~ "Phone"
+    end
+
     test "returns 429 when the per-IP rate limit is exceeded", %{conn: conn} do
       # Pin a dedicated remote IP so the bucket is isolated from the other
       # tests in this file (which use the default 127.0.0.1). `Plug.RemoteIp`

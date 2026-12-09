@@ -203,3 +203,8 @@ msgstr "Ihre Hauptseite ist in jedem Tarif enthalten. Weitere Buchungsseiten erf
 #, elixir-autogen, elixir-format
 msgid "For you only: it labels the page in your dashboard."
 msgstr "Nur für Sie: So heißt die Seite in Ihrem Dashboard."
+
+#: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Invitation-only types are shared from their invitations."
+msgstr "Termintypen nur mit Einladung werden über ihre Einladungslinks geteilt."

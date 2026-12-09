@@ -234,6 +234,8 @@ defmodule Tymeslot.Integrations.Calendar.Events do
 
   `opts` reach the provider unchanged; pass `provider_event_id:` when the
   event is addressed by its provider-native id rather than its iCal UID.
+  Outlook and CalDAV count an event that is not there as deleted, unless
+  `missing: :error` asks for `{:error, :not_found}`, as Google always answers.
 
   On a CalDAV-family calendar, `occurrence:` (see
   `Tymeslot.Integrations.Calendar.CalDAV.Events.occurrence/0`) deletes only
@@ -255,17 +257,9 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   can still be reported once the reconciliation has cancelled it. Nothing is
   reconciled when the delete fails.
 
-  An event the account no longer has is not a failed delete: it is already
-  off the calendar, removed by another client or a sync race, and its booking
-  is reconciled exactly as a successful delete's would be, the result marked
-  `already_gone: true`. The delete's `:not_found` does not prove that on its
-  own: it says only that nothing was at the address the delete used, which
-  is also what a stale calendar id gets, for an event moved to another
-  calendar since it was synced. So the event is looked for in
-  every writable calendar of the account (`fetch_event/2`) first: only when
-  none has it is it already gone. When one does, or the lookup itself
-  fails, the delete fails and nothing is reconciled. A provider that cannot
-  fetch a single event has only the 404 to go on.
+  An event the account no longer has is not a failed delete (see
+  `delete_confirmed/3`): its booking is reconciled exactly as a successful
+  delete's would be, the result marked `already_gone: true`.
 
   Returns `{:ok, result}` where `result` carries `:uid`, `:integration_id`,
   `:reconcile_result` and, when a meeting was linked, `:meeting_attendee_email`.
@@ -292,7 +286,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
       ) do
     linked_meeting = live_linked_meeting(integration_id, provider_event_id, uid)
 
-    with {:ok, deleted} <- delete_found(uid, provider_event_id, context, opts) do
+    with {:ok, deleted} <- delete_confirmed(uid, context, opts) do
       reconcile_result = reconcile_deleted(integration_id, provider_event_id, uid)
 
       result =
@@ -320,27 +314,49 @@ defmodule Tymeslot.Integrations.Calendar.Events do
     end
   end
 
-  defp delete_found(uid, provider_event_id, context, opts) do
-    case delete_event(uid, context, opts) do
-      {:error, :not_found} -> confirm_gone(uid, provider_event_id, context, opts)
+  @doc """
+  Deletes an event as `delete_event/3` does with `missing: :error`, and
+  settles what the delete's `:not_found` means.
+
+  That answer says only that nothing was at the address the delete used: the
+  event may be gone, removed by another client or a sync race, or it may have
+  been moved to another calendar since it was synced. So it is looked for in
+  every writable calendar of the account (`fetch_event/2`, with `lookup:`
+  merged into the ref: a series is found by its own UID, not its
+  occurrence's). When none has it, it is off the calendar as asked, and the
+  answer is `{:ok, %{already_gone: true}}`. When one does, the delete failed
+  with `:not_found`; when the lookup fails, with `{:unconfirmed, reason}`. A
+  provider that cannot fetch a single event has only the 404 to go on.
+
+  Otherwise `{:ok, deleted}`, with the `:document` a delete of one occurrence
+  answers, or the delete's own error.
+  """
+  @spec delete_confirmed(String.t(), {integration_id(), user_id()}, keyword()) ::
+          {:ok, %{optional(:document) => String.t() | nil, optional(:already_gone) => true}}
+          | {:error, term()}
+  def delete_confirmed(uid, context, opts) do
+    {lookup, opts} = Keyword.pop(opts, :lookup, %{})
+
+    case delete_event(uid, context, Keyword.put(opts, :missing, :error)) do
+      {:error, :not_found} -> confirm_gone(uid, context, opts, lookup)
       result -> deleted(result)
     end
   end
 
   # An event found anywhere is still on the calendar, so the delete's 404
   # stands as the failure it is. `:unsupported` leaves only the 404 to go on.
-  defp confirm_gone(uid, provider_event_id, context, opts) do
+  defp confirm_gone(uid, context, opts, lookup) do
     event_ref = %{
       uid: uid,
       ical_uid: uid,
-      provider_event_id: provider_event_id,
+      provider_event_id: opts[:provider_event_id],
       calendar_id: opts[:calendar_id]
     }
 
-    case fetch_event(event_ref, context) do
+    case fetch_event(Map.merge(event_ref, lookup), context) do
       {:ok, _found} -> {:error, :not_found}
       {:error, reason} when reason in [:not_found, :unsupported] -> {:ok, %{already_gone: true}}
-      {:error, _reason} = error -> error
+      {:error, reason} -> {:error, {:unconfirmed, reason}}
     end
   end
 
