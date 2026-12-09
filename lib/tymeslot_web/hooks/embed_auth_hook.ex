@@ -108,7 +108,7 @@ defmodule TymeslotWeb.Hooks.EmbedAuthHook do
       Enum.filter(
         [
           {"parent-origin", parent_origin},
-          {"locale", Locales.acceptable(params["locale"], :booking)}
+          {"locale", params["locale"] |> Locales.normalize() |> Locales.acceptable(:booking)}
         ],
         fn {_key, value} -> is_binary(value) end
       )

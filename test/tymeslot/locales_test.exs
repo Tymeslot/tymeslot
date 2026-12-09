@@ -368,6 +368,24 @@ defmodule Tymeslot.LocalesTest do
     end
   end
 
+  describe "normalize/1" do
+    doctest Tymeslot.Locales, only: [normalize: 1]
+
+    test "keeps a registered region in any spelling and drops any other" do
+      for tag <- ["pt-PT", "pt_PT", "PT_pt", " pt-pt "],
+          do: assert(Locales.normalize(tag) == "pt_PT")
+
+      assert Locales.normalize("pt-BR") == "pt"
+      assert Locales.normalize("DE_at") == "de"
+    end
+
+    test "refuses what is not a plausible tag" do
+      assert Locales.normalize(nil) == nil
+      assert Locales.normalize(String.duplicate("a", 36)) == nil
+      assert Locales.normalize(<<0xFF>>) == nil
+    end
+  end
+
   describe "bcp47/1" do
     doctest Tymeslot.Locales, only: [bcp47: 1]
 

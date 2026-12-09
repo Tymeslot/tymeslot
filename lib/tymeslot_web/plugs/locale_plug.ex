@@ -88,10 +88,10 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
 
   Every candidate is whitelisted against the surface's locale codes by
   `Tymeslot.Locales.resolve/3`, so nothing reaches Gettext unless it is a
-  known code. Normalisation therefore only has to let legitimate spellings
-  match: trim, lowercase, and reduce a language-region tag to its primary
-  language subtag (`de-AT` becomes `de`), unless the pair is itself a registered
-  locale (`pt-PT` becomes `pt_PT`).
+  known code. Normalisation (`Tymeslot.Locales.normalize/1`) therefore only
+  has to let legitimate spellings match: trim, lowercase, and reduce a
+  language-region tag to its primary language subtag (`de-AT` becomes `de`),
+  unless the pair is itself a registered locale (`pt-PT` becomes `pt_PT`).
   Raw input is length-capped before any work is done on it.
   """
   alias Tymeslot.Locales
@@ -103,7 +103,7 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
   @booking_session_key :booking_chosen_locale
 
   # Generous for any real language tag (BCP 47 tags in the wild stay well
-  # under this); anything longer is rejected before it is normalised.
+  # under this); a longer one in the header is dropped unread.
   @max_locale_length 35
   @max_header_length 1000
   @max_tags_count 20
@@ -115,19 +115,19 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
   def call(conn, opts) do
     session? = Keyword.get(opts, :session, true)
     surface = Keyword.get(opts, :surface, :booking)
-    choice = conn.params["locale"] |> normalize_locale() |> Locales.acceptable(surface)
+    choice = conn.params["locale"] |> Locales.normalize() |> Locales.acceptable(surface)
 
     conn =
       if session? and choice,
         do: put_session(conn, session_key(surface), choice),
         else: conn
 
-    path_locale = normalize_locale(conn.assigns[:path_locale])
+    path_locale = Locales.normalize(conn.assigns[:path_locale])
     tags = header_tags(conn)
     picked = choice || remembered_choice(conn, surface, session?)
 
     browser =
-      tags |> Enum.map(&normalize_locale/1) |> Enum.filter(&Locales.acceptable?(&1, surface))
+      tags |> Enum.map(&Locales.normalize/1) |> Enum.filter(&Locales.acceptable?(&1, surface))
 
     detected = [picked | browser]
     # The end of the chain: the admin-editable fallback for the surface this
@@ -193,7 +193,7 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
   defp user_locale(conn, opts) do
     with true <- Keyword.get(opts, :prefer_user_locale, false),
          %{locale: locale} <- conn.assigns[:current_user] do
-      normalize_locale(locale)
+      Locales.normalize(locale)
     else
       _no_preference -> nil
     end
@@ -265,29 +265,4 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
   end
 
   defp parse_qvalue(_weight), do: nil
-
-  # Reduces a tag to its lowercased primary language subtag (`de-AT` and
-  # `DE_at` both become `de`). Not a validator: `Locales.resolve/3`
-  # whitelists the result against the surface's codes.
-  defp normalize_locale(input) when is_binary(input) and byte_size(input) <= @max_locale_length do
-    if String.valid?(input) do
-      input
-      |> String.trim()
-      |> String.downcase()
-      |> String.split(["-", "_"], parts: 2)
-      |> language_or_registered_region()
-    end
-  end
-
-  defp normalize_locale(_input), do: nil
-
-  # A region survives only when the pair is itself a registered locale
-  # (`pt-PT` becomes `pt_PT`, the form Gettext's directories and fallback use);
-  # every other region is dropped (`de-AT` becomes `de`, `pt-AO` becomes `pt`).
-  defp language_or_registered_region([language]), do: language
-
-  defp language_or_registered_region([language, region]) do
-    regional = language <> "_" <> String.upcase(region)
-    if Locales.registered?(regional), do: regional, else: language
-  end
 end
