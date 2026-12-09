@@ -43,6 +43,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <.embed_option_card
         type="inline"
+        snippet={Helpers.embed_code("inline", @snippet_options)}
         selected={@selected_embed_type == "inline"}
         title={dgettext("dashboard_embed", "Inline Embed")}
         description={dgettext("dashboard_embed", "Embed directly into your webpage")}
@@ -72,9 +73,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
             </div>
           </div>
         </:preview>
-        <:code>
-          {Helpers.embed_code("inline", @snippet_options)}
-        </:code>
         <:footer_info>
           {dgettext(
             "dashboard_embed",
@@ -86,6 +84,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
       <%!-- Popup Modal option card --%>
       <.embed_option_card
         type="popup"
+        snippet={Helpers.embed_code("popup", @snippet_options)}
         selected={@selected_embed_type == "popup"}
         title={dgettext("dashboard_embed", "Popup Modal")}
         description={dgettext("dashboard_embed", "Trigger a modal overlay with a button")}
@@ -112,9 +111,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
             </div>
           </div>
         </:preview>
-        <:code>
-          {Helpers.embed_code("popup", @snippet_options)}
-        </:code>
         <:footer_info>
           {dgettext(
             "dashboard_embed",
@@ -125,6 +121,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
 
       <.embed_option_card
         type="link"
+        snippet={Helpers.embed_code("link", @snippet_options)}
         selected={@selected_embed_type == "link"}
         title={dgettext("dashboard_embed", "Direct Link")}
         description={dgettext("dashboard_embed", "Simple link to your booking page")}
@@ -159,9 +156,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
             myself={@myself}
           />
         </:settings>
-        <:code>
-          {Helpers.embed_code("link", @snippet_options)}
-        </:code>
         <:footer_info>
           {dgettext(
             "dashboard_embed",
@@ -172,6 +166,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
 
       <.embed_option_card
         type="floating"
+        snippet={Helpers.embed_code("floating", @snippet_options)}
         selected={@selected_embed_type == "floating"}
         title={dgettext("dashboard_embed", "Floating Button")}
         description={dgettext("dashboard_embed", "Fixed button in corner of page")}
@@ -199,9 +194,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
             </div>
           </div>
         </:preview>
-        <:code>
-          {Helpers.embed_code("floating", @snippet_options)}
-        </:code>
         <:footer_info>
           {dgettext(
             "dashboard_embed",
@@ -466,9 +458,13 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
   # Internal component for an individual embed option card.
   slot :preview, required: true
   slot :settings, doc: "controls of this option's own, shown above its snippet"
-  slot :code, required: true
   slot :footer_info, required: true
   attr :type, :string, required: true
+
+  attr :snippet, :string,
+    required: true,
+    doc: "the code shown on the card and copied by its button"
+
   attr :selected, :boolean, default: false
   attr :title, :string, required: true
   attr :description, :string, required: true
@@ -520,13 +516,22 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
             role="region"
             aria-label={dgettext("dashboard_embed", "%{title} code", title: @title)}
             class="bg-tymeslot-900 text-tymeslot-100 rounded-token-lg p-4 pr-20 text-token-xs whitespace-pre overflow-x-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-turquoise-400 focus-visible:ring-offset-2"
-          ><code class="block"><%= @code |> render_slot() |> Phoenix.HTML.Safe.to_iodata() |> IO.iodata_to_binary() |> String.split("\n") |> Enum.map_join("\n", &String.trim/1) |> String.trim() |> Phoenix.HTML.raw() %></code></pre>
+          ><code class="block">{@snippet}</code></pre>
+          <%!-- Copied in the browser, inside the click, so the copy works
+                over plain HTTP and the toast only says so when it did.
+                `booking_link_copied` goes to the LiveView, which records
+                the share. The snippet is re-rendered with every option
+                change, so the button always carries the code shown. --%>
           <.action_button
+            id={"embed-copy-#{@type}"}
+            type="button"
             size={:sm}
             class="absolute top-2 right-2"
-            phx-click="copy_code"
-            phx-value-type={@type}
-            phx-target={@myself}
+            phx-hook="CopyOnClick"
+            phx-click="booking_link_copied"
+            phx-value-channel="embed"
+            data-copy-text={@snippet}
+            data-copy-feedback={dgettext("dashboard_embed", "Code copied to clipboard!")}
           >
             {dgettext("dashboard_embed", "Copy")}
           </.action_button>
