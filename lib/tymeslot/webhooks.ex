@@ -22,6 +22,7 @@ defmodule Tymeslot.Webhooks do
   alias Tymeslot.Security.EncryptedString
 
   alias Tymeslot.Webhooks.{
+    DisableReason,
     HttpDelivery,
     MeetingSnapshot,
     PayloadBuilder,
@@ -142,7 +143,7 @@ defmodule Tymeslot.Webhooks do
   def record_delivery_failure(webhook, reason) do
     with {:ok, updated} <- WebhookQueries.increment_failure_count(webhook, reason) do
       if updated.failure_count >= WebhookSchema.max_failure_count() do
-        WebhookQueries.disable_webhook(updated, "Too many consecutive failures: #{reason}")
+        WebhookQueries.disable_webhook(updated, DisableReason.failure_limit(reason))
       else
         {:ok, updated}
       end

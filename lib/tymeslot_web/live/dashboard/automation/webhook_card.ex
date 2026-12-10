@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCard do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Webhooks.DeliveryStatus
+  alias Tymeslot.Webhooks.DisableReason
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.IntegrationCard
   alias TymeslotWeb.Dashboard.Automation.Helpers
 
@@ -125,9 +126,19 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCard do
       )
 
   defp notice(%{disabled_reason: reason}, false) when is_binary(reason),
-    do: dgettext("dashboard_automation", "Disabled: %{reason}", reason: reason)
+    do:
+      dgettext("dashboard_automation", "Disabled: %{reason}",
+        reason: disabled_reason_label(reason)
+      )
 
   defp notice(_webhook, false), do: nil
+
+  defp disabled_reason_label(reason) do
+    case DisableReason.kind(reason) do
+      :failure_limit -> dgettext("dashboard_automation", "too many consecutive delivery failures")
+      :unknown -> reason
+    end
+  end
 
   defp status_color(last_status) do
     case DeliveryStatus.state(last_status) do
@@ -139,7 +150,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCard do
 
   # The raw reason (e.g. "HTTP 500", "connection refused") is machine
   # diagnostic text, not UI copy, so only the state word is translated; the
-  # reason is interpolated untranslated, same as the disabled-reason badge.
+  # reason is interpolated untranslated.
   defp status_label(last_status) do
     case DeliveryStatus.state(last_status) do
       :success ->

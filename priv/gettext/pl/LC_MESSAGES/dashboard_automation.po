@@ -753,3 +753,8 @@ msgstr "Wyzwalany raz, gdy ktoś prosi o serię sesji wymagającą twojej akcept
 #, elixir-autogen, elixir-format
 msgid "Triggers once when you decline a series request, instead of Booking Declined for each session"
 msgstr "Wyzwalany raz, gdy odrzucisz prośbę o serię, zamiast „Rezerwacja odrzucona” dla każdej sesji"
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_card.ex
+#, elixir-autogen, elixir-format
+msgid "too many consecutive delivery failures"
+msgstr "zbyt wiele nieudanych wysyłek z rzędu"

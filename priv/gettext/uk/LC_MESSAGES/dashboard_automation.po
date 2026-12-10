@@ -757,3 +757,8 @@ msgstr "Спрацьовує один раз, коли хтось запитує
 #, elixir-autogen, elixir-format
 msgid "Triggers once when you decline a series request, instead of Booking Declined for each session"
 msgstr "Спрацьовує один раз, коли ви відхиляєте запит на серію, замість «Бронювання відхилено» для кожної сесії"
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_card.ex
+#, elixir-autogen, elixir-format
+msgid "too many consecutive delivery failures"
+msgstr "забагато послідовних помилок доставки"

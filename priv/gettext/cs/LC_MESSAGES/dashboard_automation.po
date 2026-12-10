@@ -757,3 +757,8 @@ msgstr "Spustí se jednou, když si někdo vyžádá sérii termínů, která po
 #, elixir-autogen, elixir-format
 msgid "Triggers once when you decline a series request, instead of Booking Declined for each session"
 msgstr "Spustí se jednou, když zamítnete žádost o sérii, místo „Rezervace zamítnuta“ pro každý termín"
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_card.ex
+#, elixir-autogen, elixir-format
+msgid "too many consecutive delivery failures"
+msgstr "příliš mnoho po sobě jdoucích chyb doručení"

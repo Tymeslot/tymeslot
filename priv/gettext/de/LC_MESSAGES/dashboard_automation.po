@@ -756,3 +756,8 @@ msgstr "Wird einmal ausgelöst, wenn jemand eine Serie von Terminen anfragt, die
 #, elixir-autogen, elixir-format
 msgid "Triggers once when you decline a series request, instead of Booking Declined for each session"
 msgstr "Wird einmal ausgelöst, wenn Sie eine Serienanfrage ablehnen, statt „Buchung abgelehnt“ für jeden einzelnen Termin"
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_card.ex
+#, elixir-autogen, elixir-format
+msgid "too many consecutive delivery failures"
+msgstr "zu viele aufeinanderfolgende Zustellfehler"

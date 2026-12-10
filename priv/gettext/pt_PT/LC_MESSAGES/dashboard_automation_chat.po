@@ -728,6 +728,7 @@ msgstr "o chat já não está acessível"
 msgid "repeatedly rate-limited by Telegram"
 msgstr "limitado repetidamente pelo Telegram"
 
+#: lib/tymeslot_web/live/dashboard/automation/slack_card.ex
 #: lib/tymeslot_web/live/dashboard/automation/telegram_card.ex
 #, elixir-autogen, elixir-format
 msgid "too many consecutive delivery failures"
@@ -869,3 +870,18 @@ msgstr "Em pausa: o seu plano não inclui automações. Ao mudar para um plano s
 #, elixir-autogen, elixir-format
 msgid "Failed to initialise integration. Please try again."
 msgstr "Não foi possível iniciar a integração. Tente novamente."
+
+#: lib/tymeslot_web/live/dashboard/automation/slack_card.ex
+#, elixir-autogen, elixir-format
+msgid "access was revoked in Slack"
+msgstr "o acesso foi revogado no Slack"
+
+#: lib/tymeslot_web/live/dashboard/automation/slack_card.ex
+#, elixir-autogen, elixir-format
+msgid "the Slack workspace or account was deactivated"
+msgstr "o espaço de trabalho ou a conta do Slack foram desativados"
+
+#: lib/tymeslot_web/live/dashboard/automation/slack_card.ex
+#, elixir-autogen, elixir-format
+msgid "the channel was deleted or the bot can no longer see it"
+msgstr "o canal foi eliminado ou o bot já não o consegue ver"

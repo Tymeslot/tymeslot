@@ -756,3 +756,8 @@ msgstr "Dispara uma vez quando alguém solicita uma série de sessões que preci
 #, elixir-autogen, elixir-format
 msgid "Triggers once when you decline a series request, instead of Booking Declined for each session"
 msgstr "Dispara uma vez quando você recusa um pedido de série, em vez de «Agendamento recusado» para cada sessão"
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_card.ex
+#, elixir-autogen, elixir-format
+msgid "too many consecutive delivery failures"
+msgstr "muitas falhas de entrega consecutivas"

@@ -756,3 +756,8 @@ msgstr "Si attiva una sola volta quando qualcuno richiede una serie di sessioni 
 #, elixir-autogen, elixir-format
 msgid "Triggers once when you decline a series request, instead of Booking Declined for each session"
 msgstr "Si attiva una sola volta quando rifiuti una richiesta di serie, invece di «Prenotazione rifiutata» per ogni sessione"
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_card.ex
+#, elixir-autogen, elixir-format
+msgid "too many consecutive delivery failures"
+msgstr "troppi errori di consegna consecutivi"

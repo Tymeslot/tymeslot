@@ -21,6 +21,7 @@ defmodule Tymeslot.Slack do
   alias Tymeslot.Slack.{
     AccountCleanup,
     API,
+    DisableReason,
     ErrorMessages,
     Install,
     MessageBuilder,
@@ -329,7 +330,7 @@ defmodule Tymeslot.Slack do
   def record_failure(%SlackIntegrationSchema{} = integration, reason) do
     with {:ok, updated} <- SlackQueries.increment_failure(integration) do
       if updated.failure_count >= max_failure_count() do
-        auto_disable(updated, "Too many consecutive failures: #{reason}")
+        auto_disable(updated, DisableReason.failure_limit(reason))
       else
         {:ok, updated}
       end
