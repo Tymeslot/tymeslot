@@ -63,7 +63,7 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
   def mount(socket) do
     {:ok,
      socket
-     |> ModalHook.mount_modal(confirm_identity: nil)
+     |> ModalHook.mount_modal(confirm_identity: false)
      |> assign(error: nil, return_to: nil, client_ip: nil, user_agent: nil)}
   end
 

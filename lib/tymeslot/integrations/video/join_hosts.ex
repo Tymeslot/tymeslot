@@ -54,6 +54,8 @@ defmodule Tymeslot.Integrations.Video.JoinHosts do
       |> String.downcase()
       |> String.trim_trailing(".")
       |> nil_if_empty()
+    else
+      _no_authority -> nil
     end
   end
 

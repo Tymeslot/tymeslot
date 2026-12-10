@@ -111,7 +111,7 @@ defmodule Tymeslot.Profiles.BrandNames do
 
     Enum.any?(Lookalikes.skeletons(Enum.join(core)), fn skeleton ->
       (core != tokens and MapSet.member?(@brands, skeleton)) or
-        glued_brand?([skeleton], MapSet.new())
+        glued_brand?([skeleton], MapSet.new([skeleton]))
     end)
   end
 

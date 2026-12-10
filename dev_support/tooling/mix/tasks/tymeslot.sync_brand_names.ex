@@ -242,16 +242,16 @@ defmodule Mix.Tasks.Tymeslot.SyncBrandNames do
   end
 
   defp read_previous do
-    case File.read(@path) do
-      {:ok, body} ->
-        body
-        |> String.split("\n")
-        |> Enum.reject(&(&1 == "" or String.starts_with?(&1, "#")))
-        |> MapSet.new(&(&1 |> String.split("\t") |> hd()))
+    body =
+      case File.read(@path) do
+        {:ok, body} -> body
+        {:error, _reason} -> ""
+      end
 
-      {:error, _reason} ->
-        MapSet.new()
-    end
+    body
+    |> String.split("\n")
+    |> Enum.reject(&(&1 == "" or String.starts_with?(&1, "#")))
+    |> MapSet.new(&(&1 |> String.split("\t") |> hd()))
   end
 
   defp report(added, removed) do
