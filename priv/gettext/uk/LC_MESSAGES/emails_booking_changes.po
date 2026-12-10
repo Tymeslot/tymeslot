@@ -29,12 +29,12 @@ msgstr "%{name} оновив(-ла) подію, на яку ви записан�
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has updated every occurrence of a repeating event you're attending."
-msgstr "%{name} оновив(-ла) всі повторення регулярної події, на яку ви записані."
+msgstr "%{name} оновив(-ла) повторювану подію, на яку ви записані: зміни стосуються всіх її повторень."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has updated this and every following occurrence of a repeating event you're attending."
-msgstr "%{name} оновив(-ла) це та всі наступні повторення регулярної події, на яку ви записані."
+msgstr "%{name} оновив(-ла) повторювану подію, на яку ви записані: зміни стосуються цього та всіх наступних її повторень."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
