@@ -84,7 +84,13 @@ defmodule Tymeslot.Bookings.RescheduleDeletedMeetingTypeTest do
     assert is_nil(moved.approval_resolved_at)
     assert reload(moved).status == :awaiting_approval
     assert window_hours(moved) == 24
-    assert_enqueued(worker: ApprovalExpiryWorker, args: %{"meeting_id" => moved.id})
+
+    # The first move already queued an expiry job; only one at the new
+    # deadline shows the request was gated again rather than left on it.
+    assert [%{scheduled_at: scheduled_at}] =
+             all_enqueued(worker: ApprovalExpiryWorker, args: %{"meeting_id" => moved.id})
+
+    assert_in_delta DateTime.diff(scheduled_at, moved.approval_deadline_at), 0, 1
   end
 
   test "with the type kept, holds the request on the type's own window" do
