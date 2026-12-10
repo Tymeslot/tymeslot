@@ -303,8 +303,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   end
 
   @doc """
-  Fetches one event by the Graph event id in `provider_event_id`, whichever
-  calendar holds it.
+  Fetches one event by the Graph event id in `provider_event_id`: in the
+  calendar `calendar_id` names when that is a calendar another person shares
+  with the account, which only the calendar's own address reaches, else
+  wherever the account's own mailbox holds it.
 
   Graph gives an event a new id when it moves to another calendar, so a 404
   alone cannot tell a moved event from a deleted one. The event is then looked
@@ -319,9 +321,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   @impl Tymeslot.Integrations.Calendar.Provider
   def fetch_event(integration, %{provider_event_id: event_id} = ref)
       when is_binary(event_id) and event_id != "" do
+    calendar_id = Map.get(ref, :calendar_id)
+
     fetched =
-      case get_live_event(integration, event_id) do
-        {:error, :not_found} -> find_moved(integration, ref)
+      case get_live_event(integration, calendar_id, event_id) do
+        {:error, :not_found} -> find_moved(integration, calendar_id, ref)
         other -> other
       end
 
@@ -330,18 +334,21 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
 
   def fetch_event(_integration, _ref), do: {:error, :unaddressable}
 
-  defp find_moved(integration, %{series_master_id: master_id} = ref) when is_binary(master_id) do
-    case get_live_event(integration, master_id) do
+  # An occurrence lives in its master's calendar.
+  defp find_moved(integration, calendar_id, %{series_master_id: master_id} = ref)
+       when is_binary(master_id) do
+    case get_live_event(integration, calendar_id, master_id) do
       {:ok, _master} -> {:error, :not_found}
       {:error, :not_found} -> find_by_ical_uid(integration, Map.get(ref, :ical_uid))
       error -> error
     end
   end
 
-  defp find_moved(integration, ref), do: find_by_ical_uid(integration, Map.get(ref, :ical_uid))
+  defp find_moved(integration, _calendar_id, ref),
+    do: find_by_ical_uid(integration, Map.get(ref, :ical_uid))
 
-  defp get_live_event(integration, event_id) do
-    case api_module().get_event(integration, event_id) do
+  defp get_live_event(integration, calendar_id, event_id) do
+    case read_event(integration, calendar_id, event_id) do
       {:ok, %{"isCancelled" => true}} -> {:error, :not_found}
       {:ok, raw} -> {:ok, raw}
       {:error, type, _message} when type in [:not_found, :gone] -> {:error, :not_found}
@@ -350,12 +357,33 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
     end
   end
 
+  # The account's own mailbox reaches every event in its own calendars by
+  # id alone; an event in another person's calendar only through that
+  # calendar.
+  defp read_event(integration, calendar_id, event_id) do
+    if shared_calendar?(integration, calendar_id),
+      do: api_module().get_event(integration, event_id, calendar_id: calendar_id),
+      else: api_module().get_event(integration, event_id)
+  end
+
+  defp shared_calendar?(_integration, nil), do: false
+
+  defp shared_calendar?(integration, calendar_id) do
+    Enum.any?(
+      integration.calendar_list || [],
+      &(CalendarEntry.normalize(&1).id == calendar_id and not CalendarEntry.own?(&1))
+    )
+  end
+
   defp find_by_ical_uid(integration, ical_uid) when is_binary(ical_uid) and ical_uid != "" do
     case api_module().find_events_by_ical_uid(integration, ical_uid) do
       {:ok, found} ->
         case Enum.reject(found, &(&1["isCancelled"] == true)) do
-          [] -> {:error, :not_found}
-          [%{"id" => moved_id} | _rest] -> get_live_event(integration, moved_id)
+          [] ->
+            {:error, :not_found}
+
+          [%{"id" => moved_id} = moved | _rest] ->
+            get_live_event(integration, moved["calendarId"], moved_id)
         end
 
       {:error, type, _message} ->
@@ -372,7 +400,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
     do:
       EventNormaliser.normalise_events([raw], %{
         calendar_integration_id: Map.get(ref, :calendar_integration_id),
-        # Graph addresses the event without its calendar: this only labels it.
+        # Only a label: an event found moved keeps the calendar it was asked in.
         provider_calendar_id: Map.get(ref, :calendar_id) || "primary",
         synced_at: DateTime.utc_now()
       })
