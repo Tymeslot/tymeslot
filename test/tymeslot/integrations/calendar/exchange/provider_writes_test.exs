@@ -19,6 +19,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderWritesTest do
   @moduletag :integrations
   @moduletag :calendar
 
+  import ExUnit.CaptureLog
+
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalendarEntry
@@ -157,6 +159,26 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderWritesTest do
                Provider.build_booking_client_config(
                  integration(%{calendar_list: Enum.take(calendars, 1)})
                )
+    end
+
+    # The login usually keeps its rights to a mailbox taken off the list, so
+    # a calendar still nominated for it (an archived or copied meeting type's)
+    # would put the booking in that person's diary.
+    test "build_booking_client_config/1 falls back to the main calendar when the nominated one is no longer listed" do
+      calendars = [%CalendarEntry{id: "own-cal", name: "Calendar", primary: true, selected: true}]
+
+      log =
+        capture_log(fn ->
+          assert %{booking_folder_id: "own-cal"} =
+                   Provider.build_booking_client_config(
+                     integration(%{
+                       calendar_list: calendars,
+                       default_booking_calendar_id: "alex-cal"
+                     })
+                   )
+        end)
+
+      assert log =~ "no longer listed"
     end
 
     test "build_booking_client_config/1 carries the integration the mapping is persisted against" do

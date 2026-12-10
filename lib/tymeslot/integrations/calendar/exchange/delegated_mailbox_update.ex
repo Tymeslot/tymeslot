@@ -14,7 +14,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate do
   The calendars of a mailbox taken off the list are dropped before that merge.
   The merge would otherwise read them as calendars the server stopped listing,
   record them for the dashboard notice and email the owner about a removal
-  they made themselves.
+  they made themselves. Their cached rows go in the same transaction, so the
+  removed person's busy time stops blocking at once.
 
   The login usually keeps its rights to a mailbox taken off the list, so a
   booking aimed at one of its calendars would still land there. A removal is
@@ -29,6 +30,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CalendarSelectionQueries
   alias Tymeslot.Integrations.Calendar.Discovery
+  alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.MeetingTypes.BookingCalendar
@@ -72,6 +74,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate do
   defp persist(integration, mailboxes, calendars) do
     result =
       Repo.transaction(fn ->
+        # Ahead of the integration's row: the order every cache write takes.
+        IntegrationCacheQueries.lock_cache_class(integration.id)
+
         with {:ok, _listed} <- store_mailboxes(integration.id, mailboxes),
              {:ok, {updated, _merged}} <- Selection.persist_discovered(integration, calendars) do
           updated
@@ -94,19 +99,31 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate do
 
       case BookingCalendar.meeting_types_booking_into(fresh.user_id, fresh.id, dropped_ids) do
         [] ->
-          Management.update_calendar_integration(
-            fresh,
-            Map.merge(Selection.calendar_list_attrs(listed), %{
-              delegated_mailboxes: mailboxes,
-              default_booking_calendar_id: kept_default(fresh, dropped_ids)
-            })
-          )
+          with {:ok, updated} <-
+                 Management.update_calendar_integration(
+                   fresh,
+                   Map.merge(Selection.calendar_list_attrs(listed), %{
+                     delegated_mailboxes: mailboxes,
+                     default_booking_calendar_id: kept_default(fresh, dropped_ids)
+                   })
+                 ),
+               {:ok, _dropped} <- drop_cached(fresh.id, dropped_ids),
+               do: {:ok, updated}
 
         names ->
           {:error, {:meeting_types_book_into_removed_mailbox, names}}
       end
     end)
   end
+
+  # The rows cached for a removed mailbox's calendars: its busy time, its
+  # items and the events written into it ahead of a sync. Left in place they
+  # would block until the next sync, and with no other person's mailbox
+  # listed the availability read takes the integration's rows whole.
+  defp drop_cached(_id, []), do: {:ok, 0}
+
+  defp drop_cached(id, calendar_ids),
+    do: IntegrationCacheQueries.replace_cached_rows(id, {:calendars, calendar_ids}, [])
 
   defp kept_default(%{default_booking_calendar_id: id}, dropped_ids),
     do: if(id in dropped_ids, do: nil, else: id)

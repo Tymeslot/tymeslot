@@ -17,6 +17,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdateTest do
   alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.Exchange.Provider
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
+  alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
+  alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Shared.DiscoveryCache
 
   @moduletag :integrations
@@ -47,7 +52,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdateTest do
   end
 
   defp own_calendar,
-    do: %{"id" => "cal-1", "path" => "cal-1", "name" => "Calendar", "selected" => true}
+    do: %{
+      "id" => "cal-1",
+      "path" => "cal-1",
+      "name" => "Calendar",
+      "selected" => true,
+      "primary" => true
+    }
 
   defp alex_calendar(selected?),
     do: %{
@@ -57,6 +68,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdateTest do
       "selected" => selected?,
       "owner_address" => "alex@example.com"
     }
+
+  defp cached(integration, calendar_id, role) do
+    insert(:provider_calendar_event,
+      calendar_integration: integration,
+      provider: "exchange",
+      provider_calendar_id: calendar_id,
+      role: role
+    )
+  end
 
   defp stored(integration), do: Repo.get!(CalendarIntegrationSchema, integration.id)
 
@@ -120,6 +140,37 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdateTest do
       # The owner removed it; the "your server stopped listing" notice and
       # email are for calendars that went without them.
       assert row.removed_calendars == []
+    end
+
+    # With no other person's mailbox left, the availability read takes the
+    # integration's cached rows whole, so the removed mailbox's busy time
+    # would block until the next sync.
+    test "drops a removed mailbox's cached rows, so its busy time stops blocking at once",
+         %{user: user} do
+      integration =
+        exchange(user,
+          delegated_mailboxes: ["alex@example.com"],
+          calendar_list: [own_calendar(), alex_calendar(true)]
+        )
+
+      own = cached(integration, "mailbox", EventRole.busy_only())
+      _alex_busy = cached(integration, "alex-cal", EventRole.busy_only())
+      _alex_item = cached(integration, "alex-cal", EventRole.display_only())
+
+      stub_discovery(%{})
+
+      assert {:ok, _updated} =
+               Calendar.update_exchange_delegated_mailboxes(user.id, integration.id, [])
+
+      assert Enum.map(Repo.all(ProviderCalendarEventSchema), & &1.id) == [own.id]
+
+      assert {:ok, [event]} =
+               Provider.list_events(stored(integration),
+                 start_time: DateTime.add(DateTime.utc_now(), -1, :day),
+                 end_time: DateTime.add(DateTime.utc_now(), 1, :day)
+               )
+
+      assert event.uid == own.uid
     end
 
     # The login keeps its rights to the removed mailbox, so a nomination left
@@ -192,12 +243,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdateTest do
           calendar_list: [own_calendar(), alex_calendar(true)]
         )
 
-      insert(:meeting_type,
-        user: user,
-        is_archived: true,
-        calendar_integration_id: integration.id,
-        target_calendar_id: "alex-cal"
-      )
+      meeting_type =
+        insert(:meeting_type,
+          user: user,
+          is_archived: true,
+          calendar_integration_id: integration.id,
+          target_calendar_id: "alex-cal"
+        )
 
       stub_discovery(%{})
 
@@ -205,6 +257,16 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdateTest do
                Calendar.update_exchange_delegated_mailboxes(user.id, integration.id, [])
 
       assert stored(integration).delegated_mailboxes == []
+
+      # Brought back, or copied, it still names the removed calendar, and
+      # the login can usually still write there: its bookings go into the
+      # login's own calendar instead.
+      booking_client =
+        %{meeting_type | is_archived: false}
+        |> BookingIntegrationResolver.resolve()
+        |> Provider.build_booking_client_config()
+
+      assert booking_client.booking_folder_id == "cal-1"
     end
 
     test "stores nothing when the server refuses a mailbox", %{user: user} do
@@ -272,6 +334,43 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdateTest do
                ])
 
       assert stored(integration).delegated_mailboxes == []
+    end
+  end
+
+  # A calendar list refresh discovers with the mailboxes the integration
+  # listed when it started; it is stored after a change to that list.
+  describe "a calendar list refresh that discovered with the list before a change" do
+    test "does not bring back the calendar of a mailbox removed meanwhile", %{user: user} do
+      integration = exchange(user, delegated_mailboxes: [])
+      stale = %{stored(integration) | delegated_mailboxes: ["alex@example.com"]}
+
+      assert {:ok, {_updated, _merged}} =
+               Selection.persist_discovered(stale, [own_calendar(), alex_calendar(false)])
+
+      assert Enum.map(stored(integration).calendar_list, & &1.id) == ["cal-1"]
+    end
+
+    test "keeps the calendar of a mailbox added meanwhile, without reporting it gone", %{
+      user: user
+    } do
+      integration =
+        exchange(user,
+          delegated_mailboxes: ["alex@example.com"],
+          calendar_list: [own_calendar(), alex_calendar(true)]
+        )
+
+      stale = %{stored(integration) | delegated_mailboxes: []}
+
+      assert {:ok, {_updated, _merged}} = Selection.persist_discovered(stale, [own_calendar()])
+
+      row = stored(integration)
+
+      assert Enum.map(row.calendar_list, &{&1.id, &1.selected}) == [
+               {"cal-1", true},
+               {"alex-cal", true}
+             ]
+
+      assert row.removed_calendars == []
     end
   end
 end

@@ -119,11 +119,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Calendar.AvailabilityView
-  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
+  alias Tymeslot.Integrations.Calendar.Exchange.BookingFolder
   alias Tymeslot.Integrations.Calendar.Exchange.BusyIntervals
   alias Tymeslot.Integrations.Calendar.Exchange.Client
   alias Tymeslot.Integrations.Calendar.Exchange.ClientConfig
@@ -309,7 +309,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
 
   Never `nil`, unlike the CalDAV family's, because this provider always has a
   folder to write to: a mailbox has a default calendar whether or not its owner
-  selected anything, and `booking_folder/1` falls back to it. There is no
+  selected anything, and `Exchange.BookingFolder` falls back to it. There is no
   configuration state in which an Exchange integration exists but cannot
   receive a booking.
   """
@@ -318,7 +318,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
     %{
       ClientConfig.new(integration)
       | calendar_integration_id: integration_id(integration),
-        booking_folder_id: booking_folder(integration)
+        booking_folder_id: BookingFolder.resolve(integration)
     }
   end
 
@@ -487,7 +487,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
 
     folder =
       chosen_folder(event_data[:calendar_id]) || config.booking_folder_id ||
-        booking_folder(client)
+        BookingFolder.resolve(client)
 
     with {:ok, item_id} <-
            Writes.create_item(config, Writes.from_event_data(event_data), folder) do
@@ -613,23 +613,6 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   defp chosen_folder(calendar_id) when calendar_id in [nil, "", "primary"], do: nil
   defp chosen_folder("calendar"), do: :calendar
   defp chosen_folder(calendar_id), do: calendar_id
-
-  # Which folder a booking lands in when its meeting type names none: the
-  # calendar the owner nominated, else the login's main calendar (the one
-  # `Calendar.Blocking` keeps blocking for bookings), else the mailbox's
-  # default, which makes this always resolvable. Never another person's
-  # calendar: it takes only the bookings sent to it.
-  defp booking_folder(integration) do
-    case Map.get(integration, :default_booking_calendar_id) do
-      nominated when nominated in [nil, ""] ->
-        integration
-        |> Map.get(:calendar_list, [])
-        |> Enum.find_value(:calendar, &if(&1.primary and CalendarEntry.own?(&1), do: &1.id))
-
-      nominated ->
-        nominated
-    end
-  end
 
   defp selected_calendar_ids(integration) do
     integration
