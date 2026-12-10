@@ -1004,13 +1004,6 @@ msgstr[1] "Você tem %{count} integrações de calendário, o máximo permitido 
 
 #: lib/tymeslot/security/account_totals.ex
 #, elixir-autogen, elixir-format
-msgid "You have %{count} meeting type, the most one account can have. Archive or delete it to create another."
-msgid_plural "You have %{count} meeting types, the most one account can have. Archive or delete one to create another."
-msgstr[0] "Você tem %{count} tipo de reunião, o máximo permitido por conta. Arquive-o ou exclua-o para criar outro."
-msgstr[1] "Você tem %{count} tipos de reunião, o máximo permitido por conta. Arquive ou exclua um para criar outro."
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
 msgid "You have %{count} poll open or in draft, the most one account can have. Cancel or delete it to start another."
 msgid_plural "You have %{count} polls open or in draft, the most one account can have. Cancel or delete one to start another."
 msgstr[0] "Você tem %{count} enquete aberta ou em rascunho, o máximo permitido por conta. Cancele-a ou exclua-a para criar outra."
@@ -1044,3 +1037,10 @@ msgstr "novas enquetes"
 #, elixir-autogen, elixir-format
 msgid "password confirmations"
 msgstr "confirmações de senha"
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "You have %{count} meeting type, the most one account can have. Delete it to create another."
+msgid_plural "You have %{count} meeting types, the most one account can have. Delete one to create another."
+msgstr[0] "Você tem %{count} tipo de reunião, o máximo permitido por conta. Exclua-o para criar outro."
+msgstr[1] "Você tem %{count} tipos de reunião, o máximo permitido por conta. Exclua um para criar outro."

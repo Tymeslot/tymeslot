@@ -1023,14 +1023,6 @@ msgstr[2] "Masz %{count} integracji kalendarza, a to maksimum dla jednego konta.
 
 #: lib/tymeslot/security/account_totals.ex
 #, elixir-autogen, elixir-format
-msgid "You have %{count} meeting type, the most one account can have. Archive or delete it to create another."
-msgid_plural "You have %{count} meeting types, the most one account can have. Archive or delete one to create another."
-msgstr[0] "Masz %{count} typ spotkania, a to maksimum dla jednego konta. Zarchiwizuj go lub usuń, aby utworzyć nowy."
-msgstr[1] "Masz %{count} typy spotkań, a to maksimum dla jednego konta. Zarchiwizuj lub usuń jeden z nich, aby utworzyć nowy."
-msgstr[2] "Masz %{count} typów spotkań, a to maksimum dla jednego konta. Zarchiwizuj lub usuń jeden z nich, aby utworzyć nowy."
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
 msgid "You have %{count} poll open or in draft, the most one account can have. Cancel or delete it to start another."
 msgid_plural "You have %{count} polls open or in draft, the most one account can have. Cancel or delete one to start another."
 msgstr[0] "Masz %{count} ankietę otwartą lub w wersji roboczej, a to maksimum dla jednego konta. Anuluj ją lub usuń, aby rozpocząć nową."
@@ -1067,3 +1059,11 @@ msgstr "nowych ankiet"
 #, elixir-autogen, elixir-format
 msgid "password confirmations"
 msgstr "potwierdzeń hasłem"
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "You have %{count} meeting type, the most one account can have. Delete it to create another."
+msgid_plural "You have %{count} meeting types, the most one account can have. Delete one to create another."
+msgstr[0] "Masz %{count} typ spotkania, a to maksimum dla jednego konta. Usuń go, aby utworzyć nowy."
+msgstr[1] "Masz %{count} typy spotkań, a to maksimum dla jednego konta. Usuń jeden z nich, aby utworzyć nowy."
+msgstr[2] "Masz %{count} typów spotkań, a to maksimum dla jednego konta. Usuń jeden z nich, aby utworzyć nowy."
