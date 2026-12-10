@@ -12,19 +12,29 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.OutstandingRefunds do
   never refunds on its own, and when the attendee is the one who cancelled no
   refund is even offered, so without this card the money can sit unnoticed.
 
-  An expired booking here was paid for but never confirmed: its payment
-  arrived after the slot was taken, or it was a paid request that lapsed
-  unapproved. Those refund automatically, so such a row is one whose refund
-  has not gone through (yet). A declined request is stored as a cancelled
-  meeting, but it too refunds on its own (`Approval.refunds_on_release?/1`),
-  synchronously as the host declines, so a declined row is one whose
-  automatic refund failed; it must not be told that cancelling never
+  An expired booking here is one of two kinds. Most were paid for but never
+  confirmed: the payment arrived after the slot was taken, or it was a paid
+  request that lapsed unapproved. Those refund automatically, so such a row
+  is one whose refund has not gone through (yet); a seat refused at
+  checkout is refunded the same way and gets the same explanation. The
+  others were confirmed bookings whose move nobody answered: a host's
+  reschedule request the attendee left unanswered
+  (`Bookings.RescheduleRequestExpiry`), or an attendee's move, sent back for
+  approval, that the host left unanswered (`Approval.refunds_on_release?/1`
+  is false for it). Neither refunds anything on its own and their emails
+  say nothing about a refund, so the card tells the host the refund is
+  theirs to make. Both halves are checked: a lapsed reschedule request with
+  no `first_announced_at` still answers true to `refunds_on_release?/1`.
+
+  A declined request is stored as a cancelled meeting, but it too refunds on
+  its own, synchronously as the host declines, so a declined row is one
+  whose automatic refund failed; it must not be told that cancelling never
   refunds. A request that was a confirmed meeting before a reschedule sent
   it back for approval is the exception: declining it refunds nothing, so it
   reads as a cancellation. The card explains each kind it lists in its own
-  words, and dates an expired row by its payment, since an expired meeting
-  carries no cancellation date. A paid seat its participant cancelled reads
-  as a cancellation, dated by when the participant left.
+  words, and dates an expired row by its payment. A paid seat its
+  participant cancelled reads as a cancellation, dated by when the
+  participant left.
 
   A row whose refund is recorded and still pending stays listed, owed until
   it settles: with the pending amount noted beside the row's action while
@@ -93,6 +103,15 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.OutstandingRefunds do
           {dgettext(
             "dashboard_payments",
             "Expired bookings were paid for but never confirmed, for example because the payment arrived after the slot was taken. Their refund is issued automatically; if one is still listed later, refund it here or in Stripe."
+          )}
+        </p>
+        <p
+          :if={Enum.any?(@payments, &(kind(&1) == :lapsed_move))}
+          class="text-token-sm text-tymeslot-700 mb-4"
+        >
+          {dgettext(
+            "dashboard_payments",
+            "These bookings were confirmed, then expired when a request to move them went unanswered. They are not refunded automatically: refund them here or in Stripe."
           )}
         </p>
         <.info_box :if={not connected_for_refunds?(@account)} variant={:warning} class="mb-4">
@@ -200,15 +219,27 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.OutstandingRefunds do
   defp connected_for_refunds?(%{deleted_at: %DateTime{}}), do: false
   defp connected_for_refunds?(_account), do: true
 
-  # Which explanation a row needs: an expired or declined booking refunds on
-  # its own, a cancelled one never does.
+  # Which explanation a row needs: a seat refused at checkout, a booking
+  # that expired unconfirmed and a declined request refund on their own; a
+  # confirmed booking whose move lapsed unanswered, and a cancelled one,
+  # never do. The seat comes first, since the session it was refused from
+  # may itself have ended since.
+  defp kind(%{seat_payment: true, participant_id: nil}), do: :expired
+
   defp kind(%{meeting: meeting}) do
     cond do
-      MeetingState.expired?(meeting) -> :expired
+      MeetingState.expired?(meeting) -> expired_kind(meeting)
       Approval.declined?(meeting) and Approval.refunds_on_release?(meeting) -> :declined
       true -> :cancelled
     end
   end
+
+  # A reschedule request is checked apart from `refunds_on_release?/1`,
+  # which answers true for one whose meeting was never announced.
+  defp expired_kind(%{reschedule_requested_at: %DateTime{}}), do: :lapsed_move
+
+  defp expired_kind(meeting),
+    do: if(Approval.refunds_on_release?(meeting), do: :expired, else: :lapsed_move)
 
   # A seat paid for but never booked (refused at checkout, its slot full
   # say) is dated by its payment: the session it was held on may go ahead.
@@ -225,11 +256,12 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.OutstandingRefunds do
   defp format_date_cell(%{participant: %{cancelled_at: %DateTime{} = left_at}}),
     do: dgettext("dashboard_payments", "Left %{on_date}", on_date: on_date(left_at))
 
-  # An expired meeting carries no cancellation date, so its row is dated by
-  # the payment. A cancelled meeting always carries `cancelled_at`, and an
-  # expired payment `paid_at`, so the bare fallbacks should not arise; they
-  # are tolerated rather than raising, because a vaguer cell beats a 500 on
-  # the payments screen.
+  # An expired meeting is dated by the payment: most carry no cancellation
+  # date, and a lapsed reschedule request's is only its deadline. A
+  # cancelled meeting always carries `cancelled_at`, and an expired payment
+  # `paid_at`, so the bare fallbacks should not arise; they are tolerated
+  # rather than raising, because a vaguer cell beats a 500 on the payments
+  # screen.
   defp format_date_cell(%{meeting: %{status: _status} = meeting} = payment) do
     if MeetingState.expired?(meeting),
       do: expired_date_cell(payment),

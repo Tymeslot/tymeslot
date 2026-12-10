@@ -159,6 +159,17 @@ defmodule Tymeslot.Integrations.HealthCheck.Scheduler do
 
   defp unstarted_as_closed(status, _host), do: status
 
+  # A video probe runs outside the breaker (`ProviderAdapter.test_connection/2`),
+  # so the stored status of a breaker opened by room calls stays `:open` after
+  # the outage; `refusing?/2` follows its recovery timeout instead. Calendar
+  # probes run behind the breaker, where a refused probe would count as a
+  # failed check, so they keep the stored status.
+  defp video_circuit_status(provider_atom, host) do
+    if VideoCircuitBreaker.refusing?(provider_atom, host),
+      do: %{status: :open},
+      else: %{status: :closed}
+  end
+
   defp check_circuit_breaker(type, integration, provider_atom) do
     # Self-hosted providers (the CalDAV family and Exchange for calendars,
     # MiroTalk for video) key their circuit breaker per host, so this must
@@ -175,7 +186,7 @@ defmodule Tymeslot.Integrations.HealthCheck.Scheduler do
 
           :video ->
             host = ProviderBreakers.host_from_base_url(base_url)
-            provider_atom |> VideoCircuitBreaker.status(host) |> unstarted_as_closed(host)
+            video_circuit_status(provider_atom, host)
         end
       rescue
         e ->

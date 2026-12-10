@@ -35,26 +35,20 @@ defmodule Tymeslot.MeetingTypes.LocationOption do
   import Ecto.Changeset
 
   alias Ecto.UUID
-
-  # The `meetings_location_kind_must_be_known` CHECK constraint spells this
-  # list out in SQL, so a new kind needs a migration widening it; stored
-  # `locations` with an unknown kind are repaired by
-  # `RepairUnknownMeetingTypeLocationKinds`.
-  @kinds [:video, :in_person, :phone, :custom]
-  @kinds_by_name Map.new(@kinds, &{Atom.to_string(&1), &1})
+  alias Tymeslot.MeetingTypes.LocationKind
+  alias Tymeslot.Validation.Constraints
 
   @label_max_length 120
-  @details_max_length 500
 
   @typedoc "What an option does at booking time."
-  @type kind :: :video | :in_person | :phone | :custom
+  @type kind :: LocationKind.t()
 
   @type t :: %__MODULE__{}
 
   @primary_key false
   embedded_schema do
     field :id, :string
-    field :kind, Ecto.Enum, values: @kinds
+    field :kind, Ecto.Enum, values: LocationKind.all()
     field :label, :string
     field :details, :string
     field :collect_from_guest, :boolean, default: false
@@ -82,27 +76,11 @@ defmodule Tymeslot.MeetingTypes.LocationOption do
     |> dedupe(:venue_ids)
     |> validate_required([:kind, :label])
     |> validate_length(:label, max: @label_max_length)
-    |> validate_length(:details, max: @details_max_length)
+    |> validate_length(:details, max: Constraints.location_details_max_length())
     |> clear_irrelevant_kind_config(option)
     |> clear_in_person_details()
     |> then(fn cs -> if cs.valid?, do: validate_kind_specific(cs), else: cs end)
   end
-
-  @doc """
-  All known location kinds. `meetings.location_kind` records one of these
-  too, so its schema reads the list from here.
-  """
-  @spec kinds() :: [kind()]
-  def kinds, do: @kinds
-
-  @doc """
-  The kind `value` names, or `:error`. For raw form input, which carries the
-  kind as a string; a cast `kind` field is an atom already.
-  """
-  @spec parse_kind(term()) :: {:ok, kind()} | :error
-  def parse_kind(kind) when kind in @kinds, do: {:ok, kind}
-  def parse_kind(kind) when is_binary(kind), do: Map.fetch(@kinds_by_name, kind)
-  def parse_kind(_kind), do: :error
 
   @doc """
   The one-line location string written to the meeting, the calendar event

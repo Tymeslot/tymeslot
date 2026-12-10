@@ -7,7 +7,7 @@ defmodule Tymeslot.Meetings do
 
   @behaviour Tymeslot.Security.EncryptedStorage
 
-  alias Tymeslot.Bookings.{Cancel, CancelSeat, HostMove, Reschedule, RescheduleRequest}
+  alias Tymeslot.Bookings.{Cancel, CancelSeat, HostMove, RescheduleRequest}
 
   alias Tymeslot.Meetings.{
     CalendarEventConference,
@@ -237,18 +237,6 @@ defmodule Tymeslot.Meetings do
   defdelegate cancel_meeting_with_refund(meeting, acting_user_id, refund_action, opts \\ []),
     to: Cancellation,
     as: :cancel
-
-  @doc """
-  Reschedules an existing meeting.
-
-  The `organizer_user_id` is required. The meeting lookup is scoped to that
-  owner, preventing IDOR attacks from the public booking flow.
-  """
-  @spec reschedule_meeting(String.t(), Reschedule.reschedule_params(), integer()) ::
-          {:ok, Ecto.Schema.t()} | {:error, term()}
-  def reschedule_meeting(meeting_uid, new_params, organizer_user_id) do
-    Reschedule.execute(meeting_uid, new_params, organizer_user_id)
-  end
 
   @doc "Moves a meeting the host manages to `new_start`; see `Tymeslot.Bookings.HostMove.move/3`."
   defdelegate move_by_host(meeting_uid, new_start, organizer_user_id), to: HostMove, as: :move

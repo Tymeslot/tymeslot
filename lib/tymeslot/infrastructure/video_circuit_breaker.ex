@@ -28,6 +28,10 @@ defmodule Tymeslot.Infrastructure.VideoCircuitBreaker do
   @spec status(atom(), String.t() | nil) :: map() | {:error, term()}
   def status(provider, host \\ nil), do: ProviderBreakers.status(:video, provider, host)
 
+  @doc "See `ProviderBreakers.refusing?/3`."
+  @spec refusing?(atom(), String.t() | nil) :: boolean()
+  def refusing?(provider, host \\ nil), do: ProviderBreakers.refusing?(:video, provider, host)
+
   @doc "See `ProviderBreakers.reset/3`."
   @spec reset(atom(), String.t() | nil) :: :ok | {:error, term()}
   def reset(provider, host \\ nil), do: ProviderBreakers.reset(:video, provider, host)

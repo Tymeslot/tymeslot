@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsOutstandingRefundsTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.Bookings.RescheduleRequestExpiry
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Repo
   alias Tymeslot.StripeStub
@@ -275,6 +276,106 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsOutstandingRefundsTest do
       assert html =~ "Cancelling never refunds on its own"
       refute html =~ "You declined these bookings"
       assert has_element?(view, "#outstanding-refund-#{payment.id}")
+    end
+  end
+
+  # A confirmed booking whose move lapsed unanswered expires like a request
+  # nobody approved, but nothing refunds it and its emails do not mention a
+  # refund, so the card is the only thing telling the host the refund is
+  # theirs to make. A first request that lapses is refunded automatically.
+  describe "an expired booking" do
+    @automatic "Their refund is issued automatically"
+    @manual "They are not refunded automatically: refund them here or in Stripe."
+
+    defp paid_request(host, meeting_attrs) do
+      now = DateTime.utc_now(:second)
+
+      meeting =
+        insert(
+          :meeting,
+          Map.merge(
+            %{
+              status: :awaiting_approval,
+              organizer_user_id: host.id,
+              approval_requested_at: now,
+              approval_deadline_at: DateTime.add(now, 24, :hour)
+            },
+            meeting_attrs
+          )
+        )
+
+      payment =
+        cancelled_payment_for(host, %{
+          meeting: meeting,
+          stripe_charge_id: "ch_LAPSED_#{System.unique_integer([:positive])}",
+          paid_at: now
+        })
+
+      {meeting, payment}
+    end
+
+    test "whose move the host never answered says the refund is the host's to make",
+         %{conn: conn} do
+      host = connected_host()
+      {meeting, payment} = paid_request(host, %{first_announced_at: DateTime.utc_now(:second)})
+
+      capture_log(fn ->
+        assert {:ok, %{status: :expired}} = Approval.expire(meeting)
+        Oban.drain_queue(queue: :payments, with_scheduled: true)
+      end)
+
+      {view, html} = open_payments(conn, host)
+
+      assert html =~ @manual
+      refute html =~ @automatic
+      assert has_element?(view, refund_button(payment))
+    end
+
+    # Never announced, so `refunds_on_release?/1` answers true for it: only
+    # the reschedule request itself says no refund is coming.
+    test "whose reschedule request the attendee never answered says the refund is the host's to make",
+         %{conn: conn} do
+      host = connected_host()
+      now = DateTime.utc_now(:second)
+
+      {meeting, payment} =
+        paid_request(host, %{
+          status: :confirmed,
+          approval_requested_at: nil,
+          approval_deadline_at: nil,
+          first_announced_at: nil,
+          start_time: DateTime.add(now, -2, :day),
+          end_time: DateTime.add(now, -2 * 86_400 + 3_600, :second),
+          reschedule_requested_at: DateTime.add(now, -8, :day)
+        })
+
+      capture_log(fn ->
+        assert {:ok, %{status: :expired}} = RescheduleRequestExpiry.expire(meeting)
+      end)
+
+      {view, html} = open_payments(conn, host)
+
+      assert html =~ @manual
+      refute html =~ @automatic
+      assert has_element?(view, refund_button(payment))
+    end
+
+    test "whose first request lapsed unapproved says it refunds automatically",
+         %{conn: conn} do
+      host = connected_host()
+      StripeStub.stub(:create_refund, {:error_fixture, "invalid_request_error"})
+      {meeting, payment} = paid_request(host, %{})
+
+      capture_log(fn ->
+        assert {:ok, %{status: :expired}} = Approval.expire(meeting)
+        Oban.drain_queue(queue: :payments, with_scheduled: true)
+      end)
+
+      {view, html} = open_payments(conn, host)
+
+      assert html =~ @automatic
+      refute html =~ @manual
+      assert has_element?(view, "#outstanding-refund-#{payment.id}", "Expired, paid ")
     end
   end
 

@@ -5,8 +5,9 @@ defmodule Tymeslot.Workers.OrphanedVideoRoomScanWorker do
   integration could reach it. Re-enqueuing `Tymeslot.Workers.VideoSyncWorker` is
   enough: it resolves the integration through
   `Tymeslot.Integrations.Video.IntegrationResolver`, so a room becomes reachable
-  again the moment the user reconnects that provider, and a room that stays
-  unreachable is logged rather than retried for ever.
+  again if the user reconnects that provider within 30 days of its release.
+  Until then a room that stays unreachable is logged on each scan; past it,
+  the scan stops looking for it.
 
   The scan converges because a successful provider delete clears
   `video_room_id`: a released meeting still carrying one is genuinely
@@ -28,8 +29,10 @@ defmodule Tymeslot.Workers.OrphanedVideoRoomScanWorker do
   # job that is still retrying.
   @settle_seconds 3600
 
-  # How long after its meeting an expired booking's room is still retried.
-  @expired_lookback_days 30
+  # How long after its release (cancellation, or the end of an expired meeting)
+  # a room is still retried. Past it, a room nothing can reach stops occupying
+  # the scan's window.
+  @lookback_days 30
 
   @impl Oban.Worker
   def perform(_job) do
@@ -38,7 +41,7 @@ defmodule Tymeslot.Workers.OrphanedVideoRoomScanWorker do
     meetings =
       MeetingListQueries.list_released_with_video_room(
         DateTime.add(now, -@settle_seconds, :second),
-        DateTime.add(now, -@expired_lookback_days, :day)
+        DateTime.add(now, -@lookback_days, :day)
       )
 
     enqueued =

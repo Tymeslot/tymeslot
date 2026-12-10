@@ -230,17 +230,4 @@ defmodule Tymeslot.MeetingTypes.LocationOptionTest do
       assert LocationOption.display(option) == "Our office (12 High Street)"
     end
   end
-
-  describe "parse_kind/1" do
-    test "reads a kind from its posted string or its atom" do
-      assert LocationOption.parse_kind("in_person") == {:ok, :in_person}
-      assert LocationOption.parse_kind(:video) == {:ok, :video}
-    end
-
-    test "refuses anything else" do
-      assert LocationOption.parse_kind("carrier_pigeon") == :error
-      assert LocationOption.parse_kind(:carrier_pigeon) == :error
-      assert LocationOption.parse_kind(nil) == :error
-    end
-  end
 end

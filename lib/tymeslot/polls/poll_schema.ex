@@ -6,7 +6,6 @@ defmodule Tymeslot.Polls.PollSchema do
   import Ecto.Changeset
 
   alias Tymeslot.Auth.UserSchema
-  alias Tymeslot.Bookings.CreateAdHoc
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Meetings.MeetingSchema
@@ -313,7 +312,7 @@ defmodule Tymeslot.Polls.PollSchema do
     |> clear_location([:venue_id, :video_integration_id])
     |> update_change(:location_details, &trim_to_nil/1)
     |> validate_required([:location_details])
-    |> validate_length(:location_details, max: CreateAdHoc.custom_location_max_length())
+    |> validate_length(:location_details, max: Constraints.location_details_max_length())
   end
 
   defp clear_location(changeset, fields),

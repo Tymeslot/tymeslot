@@ -226,6 +226,25 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
     with {:ok, name} <- existing(kind, provider, host), do: CircuitBreaker.status(name)
   end
 
+  @doc """
+  Whether a call through `provider`'s breaker, or its breaker for `host`, would
+  be refused right now.
+
+  Unlike `status/3`, whose stored status stays `:open` until a call goes
+  through the breaker, this follows the recovery timeout: an open breaker past
+  it reads as not refusing. A breaker that is not running refuses nothing.
+  """
+  @spec refusing?(kind(), atom(), String.t() | nil) :: boolean()
+  def refusing?(kind, provider, host \\ nil) do
+    case existing(kind, provider, host) do
+      {:ok, name} -> CircuitBreaker.refusing?(name)
+      {:error, _reason} -> false
+    end
+  catch
+    # The breaker can idle out between `existing/3` and the read.
+    :exit, _reason -> false
+  end
+
   @doc "Closes `provider`'s breaker, or its breaker for `host` (see `status/3`)."
   @spec reset(kind(), atom(), String.t() | nil) :: :ok | {:error, term()}
   def reset(kind, provider, host \\ nil) do

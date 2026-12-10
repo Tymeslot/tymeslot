@@ -21,6 +21,7 @@ defmodule Tymeslot.Meetings.MeetingRules do
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.UniqueInvitation
   alias Tymeslot.Meetings.UniqueSlot
+  alias Tymeslot.Validation.Constraints
 
   @organizer_note_max_length 2000
 
@@ -59,7 +60,7 @@ defmodule Tymeslot.Meetings.MeetingRules do
     |> validate_length(:utm_content, max: 255)
     |> validate_length(:utm_term, max: 255)
     |> validate_length(:referrer_host, max: 255)
-    |> validate_length(:decline_reason, max: 500)
+    |> validate_length(:decline_reason, max: Constraints.decline_reason_max_length())
     |> validate_length(:organizer_note, max: @organizer_note_max_length)
     |> validate_length(:visitor_hash, max: 64)
     # Google Calendar's documented maximum event id length.

@@ -19,6 +19,7 @@ defmodule TymeslotWeb.MeetingRequestLiveTest do
   @moduletag :bookings
 
   alias Ecto.Changeset
+  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.ApprovalToken
@@ -104,6 +105,20 @@ defmodule TymeslotWeb.MeetingRequestLiveTest do
     "/meeting-request/" <> ApprovalToken.sign(meeting) <> query
   end
 
+  # The path and query of a link the request email carries (`:approve_url` or
+  # `:decline_url`), so a test follows what the host is sent rather than a copy
+  # of its query string.
+  defp emailed_path(meeting, link) do
+    %URI{path: path, query: query} =
+      meeting
+      |> ApprovalToken.sign()
+      |> MeetingLinks.approval_urls()
+      |> Map.fetch!(link)
+      |> URI.parse()
+
+    path <> "?" <> query
+  end
+
   defp reload(meeting), do: Repo.get!(MeetingSchema, meeting.id)
 
   describe "loading the page" do
@@ -124,12 +139,23 @@ defmodule TymeslotWeb.MeetingRequestLiveTest do
       assert reload(meeting).status == :awaiting_approval
     end
 
-    test "the decline intent still decides nothing", %{conn: conn} do
+    test "the emailed decline link opens the page with the decline note showing, and decides nothing",
+         %{conn: conn} do
       meeting = held_meeting()
 
-      {:ok, _view, html} = live(conn, request_path(meeting, "?intent=decline"))
+      {:ok, _view, html} = live(conn, emailed_path(meeting, :decline_url))
 
       assert html =~ "Decline booking"
+      assert reload(meeting).status == :awaiting_approval
+    end
+
+    test "the emailed approve link opens the page without the decline note", %{conn: conn} do
+      meeting = held_meeting()
+
+      {:ok, _view, html} = live(conn, emailed_path(meeting, :approve_url))
+
+      assert html =~ "Approve booking"
+      refute html =~ "Decline booking"
       assert reload(meeting).status == :awaiting_approval
     end
 
@@ -203,7 +229,7 @@ defmodule TymeslotWeb.MeetingRequestLiveTest do
     test "declining releases the slot and keeps the reason", %{conn: conn} do
       meeting = held_meeting()
 
-      {:ok, view, _html} = live(conn, request_path(meeting, "?intent=decline"))
+      {:ok, view, _html} = live(conn, emailed_path(meeting, :decline_url))
 
       assert view
              |> form("#decline-request-form", %{"reason" => "Away that week"})
@@ -217,7 +243,7 @@ defmodule TymeslotWeb.MeetingRequestLiveTest do
     test "a NUL byte in the decline reason does not crash the page", %{conn: conn} do
       meeting = held_meeting()
 
-      {:ok, view, _html} = live(conn, request_path(meeting, "?intent=decline"))
+      {:ok, view, _html} = live(conn, emailed_path(meeting, :decline_url))
 
       assert view
              |> form("#decline-request-form", %{"reason" => "Away\x00 that week"})

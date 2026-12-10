@@ -209,7 +209,7 @@ defmodule Tymeslot.ContentTranslations do
               base <> "/details",
               :location_details,
               location.details,
-              500,
+              Constraints.location_details_max_length(),
               true,
               location.label
             )

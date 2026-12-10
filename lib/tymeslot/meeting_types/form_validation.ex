@@ -34,7 +34,7 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Video
-  alias Tymeslot.MeetingTypes.LocationOption
+  alias Tymeslot.MeetingTypes.LocationKind
   alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.UriUtils
@@ -145,7 +145,7 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
 
   # The kind is a string in posted params and an atom in params built from a
   # stored option, so both are read.
-  defp kind(location), do: location |> location_field("kind") |> LocationOption.parse_kind()
+  defp kind(location), do: location |> location_field("kind") |> LocationKind.parse()
 
   defp location_field(location, key) when is_map(location) do
     Map.get(location, key) || Map.get(location, String.to_existing_atom(key))

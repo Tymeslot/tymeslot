@@ -17,6 +17,7 @@ defmodule Tymeslot.Bookings.CreateInvitationTest do
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Create
+  alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Invitations
   alias Tymeslot.MeetingPayments.HeldMeetings
   alias Tymeslot.Meetings
@@ -249,7 +250,7 @@ defmodule Tymeslot.Bookings.CreateInvitationTest do
       organizer_user_id: ctx.user.id
     }
 
-    assert {:ok, moved} = Meetings.reschedule_meeting(meeting.uid, new_params, ctx.user.id)
+    assert {:ok, moved} = Reschedule.execute(meeting.uid, new_params, ctx.user.id)
     assert moved.id == meeting.id
     assert moved.start_time != meeting.start_time
     assert moved.invitation_id == invitation.id

@@ -10,6 +10,8 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
 
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages
 
+  @incident_step_seconds 12 * 60 * 60
+
   # Types keyed on one metadata field: `"<type>:<field>"`. The default is what
   # a missing field reads as; `nil` interpolates as an empty string.
   @keyed_on %{
@@ -147,6 +149,28 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
     ])
   end
 
+  # The queue monitor runs hourly and its messages embed each queue's live
+  # job count, which changes from run to run. Key on the job state, the
+  # queues affected and the band (`ObanQueueMonitorWorker`) instead, so a
+  # steady incident alerts once per window, and one that spreads to another
+  # queue or turns severe alerts again. The names are sorted because the
+  # queue query returns them in no particular order.
+  def dedup_key(type, %{affected_queues: queues} = metadata)
+      when type in [:oban_queue_stuck, :oban_jobs_accumulating] and is_list(queues) do
+    queue_names =
+      queues
+      |> Enum.map(fn {queue, _count} -> queue end)
+      |> Enum.sort()
+      |> Enum.join(",")
+
+    health_key([
+      Atom.to_string(type),
+      Map.get(metadata, :job_state),
+      queue_names,
+      Map.get(metadata, :band)
+    ])
+  end
+
   # Every sweep that discards jobs is its own incident, but two sweeps that
   # each discard one job of the same worker read the same, so key on the
   # jobs themselves.
@@ -155,17 +179,26 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
   end
 
   # The message embeds a live failure count and the last error, which change
-  # from one opening to the next. Key on the breaker and the clock hour it
-  # opened in, so a breaker flapping between open and half-open alerts at
-  # most once an hour, and each other breaker alerts on its own.
+  # from one opening to the next, and every failed recovery probe reopens the
+  # breaker. Key on the breaker, the hour its incident began and the 12-hour
+  # step of the incident the alert falls in, so one outage alerts once every
+  # 12 hours however long it lasts, and a new incident or another breaker
+  # alerts on its own. A longer step would lose the mail breaker's alert:
+  # its email job is discarded after about 14 hours of retries but holds its
+  # key for the 24-hour window, so an outage of 15 to 24 hours would end with
+  # nothing delivered. An alert without an incident start begins its own.
   def dedup_key(:circuit_breaker_open, metadata) do
-    "circuit_breaker_open:#{Map.get(metadata, :breaker)}:#{hour_bucket(metadata, :opened_at)}"
+    started_at = Map.get(metadata, :incident_started_at) || Map.get(metadata, :opened_at)
+    step = incident_step(started_at, Map.get(metadata, :opened_at))
+
+    "circuit_breaker_open:#{Map.get(metadata, :breaker)}:#{hour_bucket(started_at)}:#{step}"
   end
 
-  # The same for sustained pool pressure: the monitor raises one alert per
-  # window while it lasts, which collapses to one per repo and hour.
+  # A pool pressure message embeds a live count of slow checkouts, and the
+  # monitor raises one alert per window while it lasts: key on the repo and
+  # the clock hour it was detected in, one alert per repo and hour.
   def dedup_key(:database_pool_pressure, metadata) do
-    "database_pool_pressure:#{Map.get(metadata, :repo)}:#{hour_bucket(metadata, :detected_at)}"
+    "database_pool_pressure:#{Map.get(metadata, :repo)}:#{hour_bucket(Map.get(metadata, :detected_at))}"
   end
 
   def dedup_key(type, metadata), do: Messages.format_message(type, metadata)
@@ -174,10 +207,19 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
 
   # "2026-09-27T14:05:00Z" becomes "2026-09-27T14": the UTC hour an ISO 8601
   # timestamp falls in.
-  defp hour_bucket(metadata, key) do
-    case Map.get(metadata, key) do
-      timestamp when is_binary(timestamp) -> String.slice(timestamp, 0, 13)
-      _missing -> "unknown"
+  defp hour_bucket(timestamp) when is_binary(timestamp), do: String.slice(timestamp, 0, 13)
+  defp hour_bucket(_missing), do: "unknown"
+
+  # Which 12-hour step of an incident begun at `started_at` the ISO 8601
+  # instant `at` falls in: 0 for its first 12 hours, 1 for the next, and so on.
+  defp incident_step(started_at, at) when is_binary(started_at) and is_binary(at) do
+    with {:ok, started, _offset} <- DateTime.from_iso8601(started_at),
+         {:ok, now, _offset} <- DateTime.from_iso8601(at) do
+      div(max(DateTime.diff(now, started), 0), @incident_step_seconds)
+    else
+      _unparseable -> "unknown"
     end
   end
+
+  defp incident_step(_started_at, _at), do: "unknown"
 end

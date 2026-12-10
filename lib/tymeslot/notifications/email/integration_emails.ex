@@ -105,7 +105,8 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
     with_user_and_integration(
       {user_id, integration_type, integration_id},
       "reauth notification",
-      &send_reauth_notification/3
+      &send_reauth_notification/3,
+      :as_stored
     )
   end
 
@@ -474,10 +475,21 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   # A notice's kind arrives as a job-arg string and is parsed here, once; one
   # this build does not know names no integration it can find, so it is gone
   # too.
-  defp with_user_and_integration({user_id, integration_type, integration_id}, label, fun) do
+  #
+  # `read` says what becomes of a row whose credentials no longer decrypt.
+  # `:decrypted` (the default) flags it for reauthentication and discards the
+  # notice. `:as_stored` hands it over as stored, for a notice that reads no
+  # credential: the reconnect notice is the one that row needs, and treating it
+  # as gone would leave its owner, already flagged, never told.
+  defp with_user_and_integration(
+         {user_id, integration_type, integration_id},
+         label,
+         fun,
+         read \\ :decrypted
+       ) do
     with {:ok, kind} <- parse_kind(integration_type),
          {:ok, user} <- UserQueries.get_user(user_id),
-         {:ok, integration} <- fetch_integration(kind, integration_id) do
+         {:ok, integration} <- fetch_integration(kind, integration_id, read) do
       fun.(user, integration, kind)
     else
       {:error, :not_found} ->
@@ -498,13 +510,16 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
     end
   end
 
-  defp fetch_integration(kind, integration_id) do
+  defp fetch_integration(kind, integration_id, read) do
     case IntegrationTypes.queries(kind).get(integration_id) do
       {:ok, _integration} = ok ->
         ok
 
       {:error, :not_found} = not_found ->
         not_found
+
+      {:error, :requires_reencryption, stored} when read == :as_stored ->
+        {:ok, stored}
 
       {:error, :requires_reencryption, integration} ->
         IntegrationTypes.domain(kind).handle_reauth_required(integration)

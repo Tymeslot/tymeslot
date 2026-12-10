@@ -249,16 +249,22 @@ defmodule Tymeslot.Meetings.MeetingListQueries do
   release that resolves a fallback. `released_before` keeps the scan clear of
   bookings whose own delete job is still in flight.
 
-  An expired meeting is returned only if it ended at or after
-  `expired_ended_after`, so one whose room nothing can reach drops out, and
-  rows that expired long ago are left alone. One without a `cancelled_at` is
-  dated by its last update.
+  A meeting is returned only if it was cancelled, or for an expired one ended,
+  at or after `released_after`. A room nothing can reach, because its
+  integration was disconnected and never replaced, is discarded without
+  clearing `video_room_id`; the bound lets such rows drop out of the window
+  instead of filling it every night and starving newer ones. An expired meeting
+  without a `cancelled_at` is dated by its last update.
   """
   @spec list_released_with_video_room(DateTime.t(), DateTime.t(), pos_integer()) :: [Meeting.t()]
-  def list_released_with_video_room(released_before, expired_ended_after, limit \\ 200) do
+  def list_released_with_video_room(released_before, released_after, limit \\ 200) do
     Meeting
     |> where([m], m.status in ^MeetingState.released())
-    |> where([m], m.status == :cancelled or m.end_time >= ^expired_ended_after)
+    |> where(
+      [m],
+      (m.status == :cancelled and m.cancelled_at >= ^released_after) or
+        (m.status == :expired and m.end_time >= ^released_after)
+    )
     |> where([m], not is_nil(m.video_room_id))
     |> where(
       [m],

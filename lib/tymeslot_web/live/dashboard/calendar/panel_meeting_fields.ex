@@ -19,9 +19,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Bookings.CreateAdHoc
   alias Tymeslot.Locales
   alias Tymeslot.MeetingTypes.ReminderValidation
+  alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.Components.Shared.ReminderPicker
   alias TymeslotWeb.Dashboard.Calendar.PanelMeeting
   alias TymeslotWeb.Dashboard.Calendar.PanelMeetingReminders
@@ -126,7 +126,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
             id="calendar-panel-meeting-location-custom"
             name="location_custom"
             value={@values["location_custom"]}
-            maxlength={CreateAdHoc.custom_location_max_length()}
+            maxlength={Constraints.location_details_max_length()}
             placeholder={
               dgettext("dashboard_calendar_events", "An address, a room or a meeting point")
             }

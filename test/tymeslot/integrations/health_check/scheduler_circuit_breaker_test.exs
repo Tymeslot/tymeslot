@@ -5,6 +5,8 @@ defmodule Tymeslot.Integrations.HealthCheck.SchedulerCircuitBreakerTest do
   import Tymeslot.Factory
 
   alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Infrastructure.ProviderBreakers
+  alias Tymeslot.Infrastructure.VideoCircuitBreaker
   alias Tymeslot.Integrations.HealthCheck.Scheduler
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.IntegrationHealthWorker
@@ -82,6 +84,37 @@ defmodule Tymeslot.Integrations.HealthCheck.SchedulerCircuitBreakerTest do
     end
   end
 
+  describe "schedule_all/1 with a self-hosted video server whose breaker room calls opened" do
+    # Video probes bypass the breaker, so its stored status stays `:open`
+    # after the outage until a room call goes through it again.
+    test "skips the integration while the breaker is within its recovery time" do
+      {integration, host} = mirotalk_integration()
+      trip_video_breaker(host)
+
+      assert :ok = Scheduler.schedule_all(force: true)
+
+      refute_enqueued(
+        worker: IntegrationHealthWorker,
+        args: %{"type" => "video", "integration_id" => integration.id}
+      )
+    end
+
+    test "checks it once the breaker is past its recovery time, though it still reads open" do
+      {integration, host} = mirotalk_integration()
+      trip_video_breaker(host)
+      expire_recovery_timeout(host)
+
+      assert %{status: :open} = VideoCircuitBreaker.status(:mirotalk, host)
+
+      assert :ok = Scheduler.schedule_all(force: true)
+
+      assert_enqueued(
+        worker: IntegrationHealthWorker,
+        args: %{"type" => "video", "integration_id" => integration.id}
+      )
+    end
+  end
+
   describe "CalendarCircuitBreaker host breakers" do
     test "reset/2 closes the breaker a server's calls tripped" do
       host = "reset-#{System.unique_integer([:positive])}.example.com"
@@ -105,5 +138,41 @@ defmodule Tymeslot.Integrations.HealthCheck.SchedulerCircuitBreakerTest do
     end
 
     assert %{status: :open} = CalendarCircuitBreaker.status(provider, host)
+  end
+
+  defp mirotalk_integration do
+    host = "video-#{System.unique_integer([:positive])}.example"
+
+    integration =
+      insert(:video_integration,
+        user: insert(:user),
+        provider: "mirotalk",
+        is_active: true,
+        base_url: "https://#{host}"
+      )
+
+    {integration, host}
+  end
+
+  defp trip_video_breaker(host) do
+    threshold = VideoCircuitBreaker.get_config(:mirotalk).failure_threshold
+
+    for _attempt <- 1..threshold do
+      VideoCircuitBreaker.with_breaker(:mirotalk, [host: host], fn ->
+        {:provider_error, :unreachable}
+      end)
+    end
+
+    assert %{status: :open} = VideoCircuitBreaker.status(:mirotalk, host)
+  end
+
+  # The breaker measures time with System.monotonic_time/1, so move its last
+  # failure past the recovery timeout rather than sleeping.
+  defp expire_recovery_timeout(host) do
+    past = System.monotonic_time(:millisecond) - :timer.hours(1)
+
+    :video
+    |> ProviderBreakers.name(:mirotalk, host)
+    |> :sys.replace_state(&%{&1 | last_failure_time: past})
   end
 end

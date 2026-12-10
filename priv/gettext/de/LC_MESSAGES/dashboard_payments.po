@@ -620,3 +620,8 @@ msgstr "Währung aktualisiert. Preise kostenpflichtiger Termintypen wurden zurü
 #, elixir-autogen, elixir-format
 msgid "Unable to verify subscription status. Please try again."
 msgstr "Abonnementstatus konnte nicht überprüft werden. Bitte versuchen Sie es erneut."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
+#, elixir-autogen, elixir-format
+msgid "These bookings were confirmed, then expired when a request to move them went unanswered. They are not refunded automatically: refund them here or in Stripe."
+msgstr "Diese Buchungen waren bestätigt und sind dann abgelaufen, weil eine Verschiebungsanfrage unbeantwortet blieb. Die Rückerstattung erfolgt nicht automatisch: Erstatten Sie sie hier oder in Stripe."

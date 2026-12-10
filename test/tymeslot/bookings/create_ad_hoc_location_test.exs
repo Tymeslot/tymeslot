@@ -13,6 +13,7 @@ defmodule Tymeslot.Bookings.CreateAdHocLocationTest do
   import Tymeslot.Factory
 
   alias Tymeslot.Bookings.CreateAdHoc
+  alias Tymeslot.Validation.Constraints
   alias Tymeslot.Venues
 
   setup do
@@ -78,7 +79,7 @@ defmodule Tymeslot.Bookings.CreateAdHocLocationTest do
   end
 
   test "a place longer than a location may be is refused", ctx do
-    too_long = String.duplicate("a", CreateAdHoc.custom_location_max_length() + 1)
+    too_long = String.duplicate("a", Constraints.location_details_max_length() + 1)
 
     assert {:error, :invalid_location} =
              CreateAdHoc.execute(Map.put(ctx.params, :location, {:custom, too_long}))
