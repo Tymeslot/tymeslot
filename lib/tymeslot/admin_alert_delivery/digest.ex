@@ -1,4 +1,4 @@
-defmodule Tymeslot.Infrastructure.AdminAlerts.Digest do
+defmodule Tymeslot.AdminAlertDelivery.Digest do
   @moduledoc """
   Collects info-severity admin alerts for one daily email instead of one
   email each.
@@ -30,7 +30,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.Digest do
   ## The error roll-up
 
   The same storage and hand-off carry a second batch, `"errors"`: the error
-  alerts `Tymeslot.Infrastructure.AdminAlerts.ErrorBurst` held back once the
+  alerts `Tymeslot.AdminAlertDelivery.ErrorBurst` held back once the
   hour's immediate emails were spent. `deliver("errors")` runs when that
   window frees a slot, and lists the newest `ErrorBurst.listed/0` entries
   instead of the oldest hundred, counting the rest by type. Each batch is
@@ -39,11 +39,11 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.Digest do
 
   require Logger
 
+  alias Tymeslot.AdminAlertDelivery.DigestEntryQueries
+  alias Tymeslot.AdminAlertDelivery.EmailNotifier
+  alias Tymeslot.AdminAlertDelivery.ErrorBurst
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.AdminAlerts
-  alias Tymeslot.Infrastructure.AdminAlerts.DigestEntryQueries
-  alias Tymeslot.Infrastructure.AdminAlerts.EmailNotifier
-  alias Tymeslot.Infrastructure.AdminAlerts.ErrorBurst
   alias Tymeslot.Infrastructure.ErrorTracking.ErrorTrackingQueries
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Repo

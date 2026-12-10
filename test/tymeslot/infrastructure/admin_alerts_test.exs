@@ -7,6 +7,7 @@ defmodule Tymeslot.Infrastructure.AdminAlertsTest do
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Infrastructure.AdminAlerts.PIIScrubber
@@ -202,6 +203,16 @@ defmodule Tymeslot.Infrastructure.AdminAlertsTest do
       )
 
       assert check_config_events() == []
+    end
+  end
+
+  describe "the configured :admin_alerts_impl" do
+    # The dispatcher has no fallback and rescues everything, so a config naming
+    # a module that does not exist would compile and drop every alert.
+    test "is a loaded module implementing send_alert/2" do
+      assert {:ok, impl} = AppEnv.fetch_node_env(:tymeslot, :admin_alerts_impl)
+      assert Code.ensure_loaded?(impl)
+      assert function_exported?(impl, :send_alert, 2)
     end
   end
 

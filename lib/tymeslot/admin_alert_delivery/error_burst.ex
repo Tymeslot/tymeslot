@@ -1,4 +1,4 @@
-defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurst do
+defmodule Tymeslot.AdminAlertDelivery.ErrorBurst do
   @moduledoc """
   Caps how many error alerts (`:new_error`, `:error_regression`) are emailed
   one by one, folding the rest into a single roll-up email.
@@ -13,7 +13,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurst do
   Over a rolling window (`window_seconds`, default an hour) the first
   `immediate_per_window` error alerts (default 3) are emailed at once, as
   before. Every further one is recorded as a digest entry in the `"errors"`
-  batch (`Tymeslot.Infrastructure.AdminAlerts.Digest`), keyed on the error,
+  batch (`Tymeslot.AdminAlertDelivery.Digest`), keyed on the error,
   so repeats of one error collapse into one counted entry, and a roll-up
   delivery is scheduled for the moment the window frees a slot: an hour
   after the oldest of the alerts that filled it. That delivery sends one
@@ -38,14 +38,13 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurst do
   admin alert schedule: a mail outage loses nothing.
   """
 
+  alias Tymeslot.AdminAlertDelivery.Digest
+  alias Tymeslot.AdminAlertDelivery.DigestEntryQueries
   alias Tymeslot.AppEnv
   alias Tymeslot.Emails.EmailScheduler
-  alias Tymeslot.Infrastructure.AdminAlerts.Digest
-  alias Tymeslot.Infrastructure.AdminAlerts.DigestEntryQueries
-  alias Tymeslot.Jobs
   alias Tymeslot.Repo
   alias Tymeslot.Workers.AdminAlertDigestWorker
-  alias Tymeslot.Workers.EmailWorker
+  alias Tymeslot.Workers.EmailWorker.AdminAlertScheduler
 
   @types [:new_error, :error_regression]
 
@@ -96,7 +95,9 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurst do
 
   defp decide(alert, enriched, recipient, now, window_seconds) do
     {_type, category, severity, message, _metadata, dedup_key} = alert
-    {count, oldest} = emailed_in_window(category, now, window_seconds)
+
+    {count, oldest} =
+      AdminAlertScheduler.emailed_since(category, DateTime.add(now, -window_seconds, :second))
 
     if count < setting(:immediate_per_window, @default_immediate_per_window) do
       EmailScheduler.schedule_admin_alert(recipient, category, severity, message, enriched,
@@ -106,14 +107,6 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurst do
       # The window frees a slot when its oldest email leaves it.
       hold(alert, DateTime.add(oldest || now, window_seconds, :second), now)
     end
-  end
-
-  defp emailed_in_window(category, now, window_seconds) do
-    Jobs.count_inserted_since(
-      EmailWorker,
-      %{"action" => "send_admin_alert", "category" => category},
-      DateTime.add(now, -window_seconds, :second)
-    )
   end
 
   # Keyed on the error rather than the alert, so a new error and its later

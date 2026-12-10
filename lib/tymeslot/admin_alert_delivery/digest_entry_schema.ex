@@ -1,8 +1,8 @@
-defmodule Tymeslot.Infrastructure.AdminAlerts.DigestEntrySchema do
+defmodule Tymeslot.AdminAlertDelivery.DigestEntrySchema do
   @moduledoc """
   An admin alert waiting to be emailed with others: an info-severity alert
   waiting for the daily digest (`batch` `"daily"`), or an error alert held
-  back by `Tymeslot.Infrastructure.AdminAlerts.ErrorBurst` for its roll-up
+  back by `Tymeslot.AdminAlertDelivery.ErrorBurst` for its roll-up
   (`"errors"`).
 
   One row per distinct alert: `alert_hash` is the alert's dedup hash, so a

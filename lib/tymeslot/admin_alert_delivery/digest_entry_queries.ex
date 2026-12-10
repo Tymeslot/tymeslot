@@ -1,4 +1,4 @@
-defmodule Tymeslot.Infrastructure.AdminAlerts.DigestEntryQueries do
+defmodule Tymeslot.AdminAlertDelivery.DigestEntryQueries do
   @moduledoc """
   Data access for `DigestEntrySchema`, the admin alerts waiting for the
   daily digest or the error roll-up.
@@ -6,7 +6,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.DigestEntryQueries do
 
   import Ecto.Query
 
-  alias Tymeslot.Infrastructure.AdminAlerts.DigestEntrySchema
+  alias Tymeslot.AdminAlertDelivery.DigestEntrySchema
   alias Tymeslot.Repo
 
   # Any constant unique to this lock among the application's advisory locks.

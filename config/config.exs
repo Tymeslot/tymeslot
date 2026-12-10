@@ -210,7 +210,7 @@ config :tymeslot,
   # Admin alerts — disabled by default. Self-hosters can enable via the
   # ADMIN_ALERTS_ENABLED env var (set true) plus a valid ADMIN_ALERT_EMAIL.
   # A downstream overlay may override admin_alerts_enabled in its own config.
-  admin_alerts_impl: Tymeslot.Infrastructure.AdminAlerts.EmailNotifier,
+  admin_alerts_impl: Tymeslot.AdminAlertDelivery.EmailNotifier,
   admin_alerts_enabled: false,
   admin_alert_email: nil,
   # Modules implementing Tymeslot.Infrastructure.AdminAlerts.AlertTypeProvider,
@@ -794,7 +794,7 @@ config :error_tracker,
 # New-error and regression alerts: the first `immediate_per_window` of a
 # rolling window are emailed at once; the rest wait for one roll-up email at
 # the end of the window, listing the newest `listed` of them
-# (`Tymeslot.Infrastructure.AdminAlerts.ErrorBurst`). Read on every alert.
+# (`Tymeslot.AdminAlertDelivery.ErrorBurst`). Read on every alert.
 config :tymeslot, :error_alert_burst,
   immediate_per_window: 3,
   window_seconds: 3_600,

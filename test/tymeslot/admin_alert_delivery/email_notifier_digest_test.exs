@@ -1,4 +1,4 @@
-defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierDigestTest do
+defmodule Tymeslot.AdminAlertDelivery.EmailNotifierDigestTest do
   # Info alerts wait for the daily digest instead of each sending an email.
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
@@ -9,15 +9,15 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierDigestTest do
 
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.AdminAlertDelivery.DigestEntrySchema
   alias Tymeslot.Infrastructure.AdminAlerts
-  alias Tymeslot.Infrastructure.AdminAlerts.DigestEntrySchema
   alias Tymeslot.Repo
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.EmailWorker
 
   setup do
     setup_config(:tymeslot,
-      admin_alerts_impl: Tymeslot.Infrastructure.AdminAlerts.EmailNotifier,
+      admin_alerts_impl: Tymeslot.AdminAlertDelivery.EmailNotifier,
       admin_alerts_enabled: true,
       admin_alert_email: "ops@example.com"
     )

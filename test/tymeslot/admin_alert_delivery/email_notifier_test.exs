@@ -1,4 +1,4 @@
-defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
+defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
   use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
@@ -7,9 +7,9 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
 
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.AdminAlertDelivery.DigestEntrySchema
+  alias Tymeslot.AdminAlertDelivery.EmailNotifier
   alias Tymeslot.Infrastructure.AdminAlerts
-  alias Tymeslot.Infrastructure.AdminAlerts.DigestEntrySchema
-  alias Tymeslot.Infrastructure.AdminAlerts.EmailNotifier
   alias Tymeslot.Repo
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.EmailWorker
@@ -18,7 +18,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifierTest do
   setup do
     # Force the EmailNotifier impl regardless of any env override
     with_scoped_config(:tymeslot,
-      admin_alerts_impl: Tymeslot.Infrastructure.AdminAlerts.EmailNotifier
+      admin_alerts_impl: Tymeslot.AdminAlertDelivery.EmailNotifier
     )
 
     :ok

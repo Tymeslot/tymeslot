@@ -1,4 +1,4 @@
-defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurstTest do
+defmodule Tymeslot.AdminAlertDelivery.ErrorBurstTest do
   # A burst of new-error alerts sends the first few emails and one roll-up,
   # not one email per error.
   use Tymeslot.DataCase, async: true
@@ -13,10 +13,10 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurstTest do
 
   alias ErrorTracker.Error
   alias ErrorTracker.Occurrence
+  alias Tymeslot.AdminAlertDelivery.DigestEntrySchema
   alias Tymeslot.Emails.EmailService
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.Infrastructure.AdminAlerts
-  alias Tymeslot.Infrastructure.AdminAlerts.DigestEntrySchema
   alias Tymeslot.Repo
   alias Tymeslot.Workers.AdminAlertDigestWorker
   alias Tymeslot.Workers.EmailWorker
@@ -25,7 +25,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.ErrorBurstTest do
 
   setup do
     with_scoped_config(:tymeslot,
-      admin_alerts_impl: Tymeslot.Infrastructure.AdminAlerts.EmailNotifier,
+      admin_alerts_impl: Tymeslot.AdminAlertDelivery.EmailNotifier,
       admin_alerts_enabled: true,
       admin_alert_email: "ops@example.com",
       error_alert_burst: [immediate_per_window: 3, window_seconds: 3_600, listed: 10]

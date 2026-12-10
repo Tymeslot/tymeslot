@@ -8,10 +8,10 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
   import Mox
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.AdminAlertDelivery.DigestEntrySchema
   alias Tymeslot.Emails.EmailService
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.Infrastructure.AdminAlerts
-  alias Tymeslot.Infrastructure.AdminAlerts.DigestEntrySchema
   alias Tymeslot.Repo
   alias Tymeslot.Workers.AdminAlertDigestWorker
   alias Tymeslot.Workers.EmailWorker
@@ -20,7 +20,7 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
 
   setup do
     with_scoped_config(:tymeslot,
-      admin_alerts_impl: Tymeslot.Infrastructure.AdminAlerts.EmailNotifier,
+      admin_alerts_impl: Tymeslot.AdminAlertDelivery.EmailNotifier,
       admin_alerts_enabled: true,
       admin_alert_email: "ops@example.com"
     )

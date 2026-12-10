@@ -259,6 +259,57 @@ defmodule Tymeslot.Workers.EmailWorker.AdminAlertSchedulerTest do
     )
   end
 
+  describe "delivers?/2" do
+    test "is true for the email worker's admin alert and digest actions" do
+      assert AdminAlertScheduler.delivers?("Tymeslot.Workers.EmailWorker", "send_admin_alert")
+
+      assert AdminAlertScheduler.delivers?(
+               "Tymeslot.Workers.EmailWorker",
+               "send_admin_alert_digest"
+             )
+    end
+
+    test "is false for another of the email worker's actions" do
+      refute AdminAlertScheduler.delivers?("Tymeslot.Workers.EmailWorker", "send_reminder")
+    end
+
+    test "is false for the same action on another worker" do
+      refute AdminAlertScheduler.delivers?(
+               "Tymeslot.Workers.AdminAlertDigestWorker",
+               "send_admin_alert"
+             )
+    end
+  end
+
+  describe "emailed_since/2" do
+    test "counts the category's alert emails since the time given, with the oldest" do
+      since = DateTime.add(DateTime.utc_now(), -60, :second)
+
+      :ok = AdminAlertScheduler.schedule("ops@example.com", "Burst", :error, "one", %{})
+      :ok = AdminAlertScheduler.schedule("ops@example.com", "Burst", :error, "two", %{})
+      :ok = AdminAlertScheduler.schedule("ops@example.com", "Other", :error, "three", %{})
+
+      :ok =
+        AdminAlertScheduler.schedule_digest("ops@example.com", %{
+          "entries" => [],
+          "category" => "Burst"
+        })
+
+      assert {2, %DateTime{} = oldest} = AdminAlertScheduler.emailed_since("Burst", since)
+      assert DateTime.compare(oldest, since) != :lt
+    end
+
+    test "leaves out alert emails enqueued before the time given" do
+      :ok = AdminAlertScheduler.schedule("ops@example.com", "Burst", :error, "one", %{})
+
+      assert {0, nil} =
+               AdminAlertScheduler.emailed_since(
+                 "Burst",
+                 DateTime.add(DateTime.utc_now(), 60, :second)
+               )
+    end
+  end
+
   # The messages logged at `level` or above about the alert with this hash
   # while `fun` runs.
   defp alert_log(alert_hash, level, fun) do

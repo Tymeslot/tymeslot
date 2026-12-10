@@ -1,4 +1,4 @@
-defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifier do
+defmodule Tymeslot.AdminAlertDelivery.EmailNotifier do
   @moduledoc """
   Default implementation of `Tymeslot.Infrastructure.AdminAlerts`.
 
@@ -13,10 +13,10 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifier do
 
   Warnings and errors are delivered as an admin alert email via
   `Tymeslot.Workers.EmailWorker` at once. Info alerts are recorded for the
-  daily digest instead (`Tymeslot.Infrastructure.AdminAlerts.Digest`), where
+  daily digest instead (`Tymeslot.AdminAlertDelivery.Digest`), where
   the same dedup key collapses repeats into one counted entry. New-error and
   regression alerts are emailed at once only up to a few an hour; the rest
-  wait for one roll-up email (`Tymeslot.Infrastructure.AdminAlerts.ErrorBurst`).
+  wait for one roll-up email (`Tymeslot.AdminAlertDelivery.ErrorBurst`).
 
   The headline, the logged metadata and the delivered metadata are all built from
   a `PIIScrubber`-scrubbed copy of the caller's metadata; only the dedup key is
@@ -31,11 +31,11 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifier do
 
   require Logger
 
+  alias Tymeslot.AdminAlertDelivery.Digest
+  alias Tymeslot.AdminAlertDelivery.ErrorBurst
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
-  alias Tymeslot.Infrastructure.AdminAlerts.Digest
-  alias Tymeslot.Infrastructure.AdminAlerts.ErrorBurst
   alias Tymeslot.Infrastructure.AdminAlerts.PIIScrubber
   alias Tymeslot.Infrastructure.DeploymentType
   alias Tymeslot.Workers.EmailWorker.AdminAlertScheduler
@@ -94,7 +94,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifier do
   # occurrence context.
   defp self_referential?(type, %{job_worker: worker, job_action: action})
        when type in [:new_error, :error_regression],
-       do: worker == email_worker_name() and action in AdminAlertScheduler.actions()
+       do: AdminAlertScheduler.delivers?(worker, action)
 
   # A rejected recipient alert about the admin-alert email itself (e.g. the
   # configured `:admin_alert_email` bounces) would otherwise be queued for
@@ -107,12 +107,6 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.EmailNotifier do
     do: action in AdminAlertScheduler.actions()
 
   defp self_referential?(_type, _metadata), do: false
-
-  # Resolved at runtime rather than into a module attribute: naming the module
-  # at compile time would make every change to the email worker recompile this
-  # one. `inspect/1` rather than `to_string/1` because Oban records the worker
-  # without the `Elixir.` prefix.
-  defp email_worker_name, do: inspect(Tymeslot.Workers.EmailWorker)
 
   # The digest is gated exactly like an email: with no usable recipient the
   # digest could never be sent, so nothing is recorded for it.

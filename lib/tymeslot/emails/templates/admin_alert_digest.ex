@@ -1,10 +1,10 @@
 defmodule Tymeslot.Emails.Templates.AdminAlertDigest do
   @moduledoc """
   The daily digest of info-severity admin alerts, and the hourly roll-up of
-  error alerts held back by `Tymeslot.Infrastructure.AdminAlerts.ErrorBurst`
+  error alerts held back by `Tymeslot.AdminAlertDelivery.ErrorBurst`
   (`"kind" => "errors"`).
 
-  Renders the payload `Tymeslot.Infrastructure.AdminAlerts.Digest` hands to the
+  Renders the payload `Tymeslot.AdminAlertDelivery.Digest` hands to the
   email worker, with string keys as the job stores them:
 
     * `"entries"`: one map per distinct alert, with `"alert_type"`,
