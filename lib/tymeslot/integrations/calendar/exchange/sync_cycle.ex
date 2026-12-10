@@ -154,8 +154,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.ItemCache
@@ -179,7 +181,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   `{:delegated_mailbox_unreachable, address, reason}`. Nothing is recorded
   against the integration on a failure: what a failure means is the
   caller's. A failure of another person's mailbox alone is returned after
-  the cycle has completed for the rest.
+  the cycle has completed for the rest, and always as
+  `{:delegated_mailbox_unreachable, address, reason}`
+  (`DelegatedMailboxes.read_failure/2`), so it is never taken for a failure
+  of the login's own.
   """
   @spec run(CalendarIntegrationSchema.t()) :: :ok | {:error, term()}
   def run(%CalendarIntegrationSchema{} = integration) do
@@ -232,20 +237,20 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
       |> Enum.map(fn {calendar_id, read} ->
         {calendar_id, write_calendar(integration, calendar_id, read, context, {from, to})}
       end)
-      |> outcome(integration.id, read_at)
+      |> outcome(integration, read_at)
     end
   end
 
   # Stand-ins are settled once the login's own rows are cached, but for those
   # in another person's calendar whose rows were not: each is covered by the
   # read of its own mailbox.
-  defp outcome(written, integration_id, read_at) do
+  defp outcome(written, integration, read_at) do
     case List.keyfind(written, IntervalNormaliser.mailbox_calendar_id(), 0) do
       {_mailbox, {:ok, _uids}} ->
         unread = for {calendar_id, {:error, _reason}} <- written, do: calendar_id
-        StandInQueries.settle(integration_id, read_at, unread)
+        StandInQueries.settle(integration.id, read_at, unread)
         uids = for {_calendar_id, {:ok, uids}} <- written, uid <- uids, do: uid
-        {:ok, uids, Enum.find_value(written, &failure/1)}
+        {:ok, uids, Enum.find_value(written, &failure(integration, &1))}
 
       {_mailbox, {:error, _reason} = error} ->
         error
@@ -274,8 +279,20 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   defp write_calendar(_integration, _calendar_id, {:error, _reason} = error, _context, _window),
     do: error
 
-  defp failure({_calendar_id, {:error, _reason} = error}), do: error
-  defp failure({_calendar_id, {:ok, _uids}}), do: nil
+  # Every calendar but the login's own mailbox is another person's here, so
+  # its failure, in the read or in caching it, names that person's mailbox
+  # and is never taken for the login's own.
+  defp failure(integration, {calendar_id, {:error, reason}}),
+    do: {:error, DelegatedMailboxes.read_failure(owner_address(integration, calendar_id), reason)}
+
+  defp failure(_integration, {_calendar_id, {:ok, _uids}}), do: nil
+
+  defp owner_address(integration, calendar_id) do
+    Enum.find_value(integration.calendar_list || [], fn calendar ->
+      entry = CalendarEntry.normalize(calendar)
+      if entry.id == calendar_id, do: entry.owner_address
+    end)
+  end
 
   # --- The grid half ---
 

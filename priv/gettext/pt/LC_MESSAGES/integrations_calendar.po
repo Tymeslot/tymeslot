@@ -866,3 +866,8 @@ msgstr "Uma caixa de correio que você adicionou não existe neste servidor."
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
 msgstr "O Tymeslot não conseguiu ler os horários ocupados de uma caixa de correio que você adicionou: peça a essa pessoa que compartilhe o calendário com você ou remova o endereço da lista."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
+msgstr "O Tymeslot não conseguiu acessar uma caixa de correio que você adicionou. Os últimos horários ocupados conhecidos dela são mantidos até que a próxima sincronização consiga lê-la de novo."

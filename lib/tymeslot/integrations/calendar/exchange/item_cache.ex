@@ -207,8 +207,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemCache do
   @doc """
   The failure of a read of `client`'s folder, when that folder is a calendar
   of another person's mailbox the integration lists: `{:error, reason}`,
-  naming the mailbox for a refusal its server answered
-  (`DelegatedMailboxes.unreachable/2`). `nil` for one of the login's own
+  naming the mailbox whatever the reason (`DelegatedMailboxes.read_failure/2`). `nil` for one of the login's own
   folders, and for a refused state token, which the caller recovers from
   with a full read.
 
@@ -228,7 +227,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemCache do
            |> Kernel.||([])
            |> Enum.map(&CalendarEntry.normalize/1)
            |> Enum.find(&(&1.id == key and not CalendarEntry.own?(&1))) do
-      {:error, DelegatedMailboxes.unreachable(address, reason)}
+      {:error, DelegatedMailboxes.read_failure(address, reason)}
     else
       _own_or_recoverable -> nil
     end

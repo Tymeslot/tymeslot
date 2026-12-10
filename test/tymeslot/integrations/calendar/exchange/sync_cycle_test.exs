@@ -108,6 +108,45 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
              ]
     end
 
+    test "a timeout keeps its last busy time and is named as its own failure", %{
+      integration: integration
+    } do
+      stub_full_sync(intervals: %{@own => [default_interval()], @alex => [@alex_interval]})
+      integration = put_alex_calendar(integration, blocks_availability: true)
+      assert :ok = SyncCycle.run(integration)
+
+      stub_full_sync(
+        intervals: %{
+          @own => [{"2026-09-04T09:00:00Z", "2026-09-04T10:00:00Z"}],
+          @alex => {:transport_error, :timeout}
+        }
+      )
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, _timeout}} =
+               SyncCycle.run(integration)
+
+      assert busy_rows(integration) == [
+               {"alex-cal", "2026-09-03T11:00:00.000000Z"},
+               {"mailbox", "2026-09-04T09:00:00.000000Z"}
+             ]
+    end
+
+    test "an empty answer over its cached busy time keeps it, naming the mailbox", %{
+      integration: integration
+    } do
+      stub_full_sync(intervals: %{@own => [default_interval()], @alex => [@alex_interval]})
+      integration = put_alex_calendar(integration, blocks_availability: true)
+      assert :ok = SyncCycle.run(integration)
+
+      stub_full_sync(intervals: %{@own => [default_interval()], @alex => []})
+
+      assert {:error,
+              {:delegated_mailbox_unreachable, @alex,
+               {:empty_feed_with_populated_cache, "busy_only"}}} = SyncCycle.run(integration)
+
+      assert {"alex-cal", "2026-09-03T11:00:00.000000Z"} in busy_rows(integration)
+    end
+
     # A mailbox that keeps refusing must not stop the login's own mailbox
     # syncing: its items are read, the cycle is stamped, and the refusal is
     # still the outcome, for the worker to record.

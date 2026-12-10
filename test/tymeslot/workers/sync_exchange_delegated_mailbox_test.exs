@@ -3,8 +3,10 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
   The verdict, the stored `sync_error` and the health streak of an Exchange
   sync whose read of another person's mailbox (one the owner added and set
   to block) fails: a refusal of the login, of its busy time or its items, a
-  mailbox the server does not have, any other code the server answers for
-  it, and a server error.
+  mailbox the server does not have, a 401 or 403 on its read alone, and a
+  failure that is not a refusal (any other code, a server error, a timeout).
+  Every one completes the cycle; none is taken for a failure of the login's
+  own mailbox.
   """
 
   use Tymeslot.DataCase, async: true
@@ -126,28 +128,83 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
       assert Repo.reload!(integration).sync_error == nil
     end
 
-    test "retries any other code the server answers for it", %{integration: integration} do
-      stub_alex_refused("ErrorProxyRequestProcessingFailed")
+    test "completes on a 401 for the mailbox alone, without asking to reconnect", %{
+      integration: integration
+    } do
+      stub_alex(status: 401)
 
-      assert {:error,
-              {:delegated_mailbox_unreachable, "alex@example.com",
-               "ErrorProxyRequestProcessingFailed"}} = run(integration)
+      assert :ok = run(integration)
+      assert sync_failures(integration) == 0
 
-      assert Repo.reload!(integration).sync_error ==
-               "Tymeslot could not complete the request against the calendar server."
+      stored = Repo.reload!(integration)
+      refute stored.needs_reauth
+
+      assert stored.sync_error ==
+               "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
     end
 
-    test "discards a server error as one on the login's own mailbox", %{integration: integration} do
+    test "completes on a 403 for the mailbox's items alone, without asking to reconnect", %{
+      integration: integration
+    } do
       stub_full_sync(
-        intervals: %{
-          "user@example.com" => [default_interval()],
-          "alex@example.com" => {:status, 503}
-        }
+        intervals: %{"user@example.com" => [default_interval()], "alex@example.com" => []},
+        find_item: fn body ->
+          if body =~ ~s(Id="alex-cal"),
+            do: {:status, 403},
+            else: ExchangeFixtures.find_item_response()
+        end
       )
 
-      assert {:discard, reason} = run(integration)
-      assert reason =~ "server error"
-      assert Repo.reload!(integration).sync_error =~ "Tymeslot will retry automatically"
+      assert :ok = run(integration)
+      assert sync_failures(integration) == 0
+
+      stored = Repo.reload!(integration)
+      refute stored.needs_reauth
+
+      assert stored.sync_error ==
+               "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+    end
+
+    # Not retried: a retry would read the login's own mailbox again, and the
+    # next cycle reads this one again anyway.
+    test "completes on a timeout, telling the owner its last busy times are kept", %{
+      integration: integration
+    } do
+      stub_alex(transport_error: :timeout)
+
+      assert :ok = run(integration)
+      assert sync_failures(integration) == 0
+
+      assert Repo.reload!(integration).sync_error ==
+               "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
+    end
+
+    test "completes on a server error for the mailbox alone", %{integration: integration} do
+      stub_alex(status: 503)
+
+      assert :ok = run(integration)
+      assert sync_failures(integration) == 0
+
+      assert Repo.reload!(integration).sync_error ==
+               "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
+    end
+
+    test "completes on any other code the server answers for it", %{integration: integration} do
+      stub_alex_refused("ErrorProxyRequestProcessingFailed")
+
+      assert :ok = run(integration)
+
+      assert Repo.reload!(integration).sync_error ==
+               "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
+    end
+
+    test "a failure of the login's own mailbox is still the connection's", %{
+      integration: integration
+    } do
+      stub_full_sync(intervals: %{"user@example.com" => {:status, 401}, "alex@example.com" => []})
+
+      assert {:discard, _reason} = run(integration)
+      assert Repo.reload!(integration).needs_reauth
     end
   end
 
@@ -155,11 +212,13 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
     do:
       Map.get(HealthCheck.sync_failure_counts(:calendar, integration.user_id), integration.id, 0)
 
-  defp stub_alex_refused(code) do
+  defp stub_alex_refused(code), do: stub_alex(refused: code)
+
+  defp stub_alex([{kind, detail}]) do
     stub_full_sync(
       intervals: %{
         "user@example.com" => [default_interval()],
-        "alex@example.com" => {:refused, code}
+        "alex@example.com" => {kind, detail}
       }
     )
   end

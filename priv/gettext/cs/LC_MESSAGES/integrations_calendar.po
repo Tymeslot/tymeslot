@@ -867,3 +867,8 @@ msgstr "Poštovní schránka, kterou jste přidali, na tomto serveru neexistuje.
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
 msgstr "Tymeslot nemohl přečíst obsazené časy poštovní schránky, kterou jste přidali: požádejte jejího vlastníka, aby s vámi sdílel svůj kalendář, nebo schránku odeberte."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
+msgstr "Tymeslot se nemohl připojit k poštovní schránce, kterou jste přidali. Její poslední známé obsazené časy zůstanou zachovány, dokud ji příští synchronizace znovu nenačte."

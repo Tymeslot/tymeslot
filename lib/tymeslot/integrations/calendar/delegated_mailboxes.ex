@@ -54,7 +54,7 @@ defmodule Tymeslot.Integrations.Calendar.DelegatedMailboxes do
   Any other reason is the connection's, not the mailbox's (a server error, a
   timeout, the host's circuit breaker, rejected credentials), and is returned
   as it is, so it is handled as the same failure of the login's own mailbox
-  would be.
+  would be. A sync words its failures with `read_failure/2` instead.
   """
   @spec unreachable(String.t(), term()) ::
           {:delegated_mailbox_unreachable, String.t(), :permission | :not_found | String.t()}
@@ -63,6 +63,31 @@ defmodule Tymeslot.Integrations.Calendar.DelegatedMailboxes do
     do: {:delegated_mailbox_unreachable, address, mailbox_reason(code)}
 
   def unreachable(_address, reason), do: reason
+
+  @doc """
+  The failure of a sync's read of a mailbox in the list, or of caching what
+  was read: always names the address, whatever the reason.
+
+  A sync reads these mailboxes only once the login's own has answered in the
+  same cycle, so nothing that goes wrong with one of them is the
+  connection's. A refusal the server answered is worded as `unreachable/2`
+  words it, and a 401 or 403 is `:permission`: the login's credentials have
+  just been accepted, so it is this mailbox that refuses them. Any other
+  reason (a timeout, a server error, a guarded empty answer) is kept as it is,
+  for the next cycle to read the mailbox again. A failure already naming its
+  mailbox is returned unchanged.
+  """
+  @spec read_failure(String.t() | nil, term()) ::
+          {:delegated_mailbox_unreachable, String.t() | nil, term()}
+  def read_failure(_address, {:delegated_mailbox_unreachable, _named, _reason} = failure),
+    do: failure
+
+  def read_failure(address, {:response_code, _code} = reason), do: unreachable(address, reason)
+
+  def read_failure(address, reason) when reason in [:unauthorized, :forbidden],
+    do: {:delegated_mailbox_unreachable, address, :permission}
+
+  def read_failure(address, reason), do: {:delegated_mailbox_unreachable, address, reason}
 
   # Discovery's `GetFolder` and the availability read's `GetUserAvailability`
   # say the same two things in different codes.
@@ -81,20 +106,22 @@ defmodule Tymeslot.Integrations.Calendar.DelegatedMailboxes do
 
   @doc """
   Whether `sync_error` is the notice an Exchange sync leaves when a mailbox
-  in the list refused its read or does not exist. Such a sync completed for
+  in the list could not be read: it refused the login, does not exist, or
+  failed in any other way (`read_failure/2`). Such a sync completed for
   everything else, so the connection counts as healthy and the notice is
   shown on its own (`Tymeslot.Workers.SyncHealth`).
   """
-  @spec refusal_notice?(String.t() | nil) :: boolean()
-  def refusal_notice?(sync_error) when is_binary(sync_error) do
+  @spec mailbox_notice?(String.t() | nil) :: boolean()
+  def mailbox_notice?(sync_error) when is_binary(sync_error) do
+    # One reason for each of the notices the sync words.
     Enum.any?(
-      [:permission, :not_found],
+      [:permission, :not_found, :timeout],
       &(SyncExchangeCalendarWorker.sync_error_message({:delegated_mailbox_unreachable, nil, &1}) ==
           sync_error)
     )
   end
 
-  def refusal_notice?(_sync_error), do: false
+  def mailbox_notice?(_sync_error), do: false
 
   @doc """
   Checks a list for the rules that need no other field: its length, and that

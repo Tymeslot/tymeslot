@@ -42,7 +42,8 @@ defmodule Tymeslot.ExchangeSyncStubs do
   mailbox address to that mailbox's intervals, for a run that reads other
   people's mailboxes beside the login's own, where `{:refused, code}` in
   place of a mailbox's intervals answers its read with that response code,
-  and `{:status, status}` with that HTTP status.
+  `{:status, status}` with that HTTP status, and `{:transport_error, reason}`
+  with that transport failure (`:timeout`, say) and no response at all.
   `:find_item`, `:sync_folder_items` and `:get_item` may also be functions
   of the request body, for a run whose requests must be told apart by the
   folder or the ids they name.
@@ -66,6 +67,9 @@ defmodule Tymeslot.ExchangeSyncStubs do
       case ews_response(request_body, responses) do
         {:status, status} ->
           Conn.resp(conn, status, "")
+
+        {:transport_error, reason} ->
+          ReqTest.transport_error(conn, reason)
 
         body ->
           conn
@@ -126,6 +130,7 @@ defmodule Tymeslot.ExchangeSyncStubs do
         case intervals_for(responses.intervals, request_body) do
           {:refused, code} -> ExchangeFixtures.refused_availability_response(code)
           {:status, _status} = status -> status
+          {:transport_error, _reason} = error -> error
           intervals -> availability_response(request_body, intervals)
         end
 
