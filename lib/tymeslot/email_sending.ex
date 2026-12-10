@@ -167,14 +167,15 @@ defmodule Tymeslot.EmailSending do
   # Withdrawn access sends from the platform and leaves the saved identity
   # untouched, so it is used again, as it was, once access returns.
   defp owner_sender(owner_id) do
-    with %SendingIdentitySchema{enabled: true} = settings <-
+    with true <- deployment_enabled?(),
+         %SendingIdentitySchema{enabled: true} = settings <-
            SendingIdentityQueries.get_for_user(owner_id),
          :ok <- access(owner_id),
          :ok <- tested?(settings) do
       {:ok, Sender.from_settings(settings)}
     else
       {:error, _reason} = error -> error
-      _missing_disabled_or_refused -> {:ok, Sender.platform(owner_id)}
+      _switched_off_missing_disabled_or_refused -> {:ok, Sender.platform(owner_id)}
     end
   end
 
