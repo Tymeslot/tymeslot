@@ -250,7 +250,10 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
                  "id" => "evt_expired_#{System.unique_integer([:positive])}",
                  "account" => "acct_TEST",
                  "data" => %{
-                   "object" => %{"id" => "cs_CANCELLED_RETURN", "client_reference_id" => meeting.id}
+                   "object" => %{
+                     "id" => "cs_CANCELLED_RETURN",
+                     "client_reference_id" => meeting.id
+                   }
                  }
                },
                "checkout.session.expired",
