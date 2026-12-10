@@ -48,7 +48,7 @@ defmodule Tymeslot.Emails.Templates.BookingLink do
 
   defp html_body(user, booking_url) do
     safe_url = Sanitise.sanitize_url(booking_url) || ""
-    dashboard_url = UrlBuilder.build_url("/dashboard")
+    dashboard_url = UrlBuilder.dashboard_url(:home)
 
     mjml_content = """
     #{Text.centered_html(Greeting.html(user), padding: "8px 0 4px 0", font_size: "16px")}
@@ -95,7 +95,7 @@ defmodule Tymeslot.Emails.Templates.BookingLink do
     #{dgettext("emails_account", "Add it to your email signature")}
     #{signature_line(booking_url)}
 
-    #{dgettext("emails_account", "Manage your page: %{url}", url: UrlBuilder.build_url("/dashboard"))}
+    #{dgettext("emails_account", "Manage your page: %{url}", url: UrlBuilder.dashboard_url(:home))}
     """
   end
 

@@ -16,6 +16,7 @@ defmodule Tymeslot.Utils.LocaleFormatDateShapesTest do
           {"cs", "čtvrtek 5. února 2026", "5. úno", "čt 5. úno"},
           {"uk", "Четвер, 5 лютого 2026", "5 лют", "Чт 5 лют"},
           {"pl", "czwartek, 5 lutego 2026", "5 lut", "czw. 5 lut"},
+          {"pt_PT", "quinta-feira, 5 de fevereiro de 2026", "5 de fev", "qui 5 de fev"},
           {"es", "jueves, 5 de febrero de 2026", "5 de feb", "jue 5 de feb"},
           {"nl", "donderdag 5 februari 2026", "5 feb.", "do 5 feb."}
         ] do
@@ -56,6 +57,7 @@ defmodule Tymeslot.Utils.LocaleFormatDateShapesTest do
           {"cs", "5. úno 2026"},
           {"pl", "5 lut 2026"},
           {"pt", "5 de fev de 2026"},
+          {"pt_PT", "5 de fev de 2026"},
           {"es", "5 de feb de 2026"},
           {"nl", "5 feb. 2026"}
         ] do
@@ -76,6 +78,7 @@ defmodule Tymeslot.Utils.LocaleFormatDateShapesTest do
           {"fr", "jeudi 5 février 2026 · 14:30"},
           {"cs", "čtvrtek 5. února 2026 · 14:30"},
           {"pt", "quinta-feira, 5 de fevereiro de 2026 · 14:30"},
+          {"pt_PT", "quinta-feira, 5 de fevereiro de 2026 · 14:30"},
           {"es", "jueves, 5 de febrero de 2026 · 14:30"},
           {"nl", "donderdag 5 februari 2026 · 14:30"}
         ] do

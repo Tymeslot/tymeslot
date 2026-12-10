@@ -13,4 +13,13 @@ defmodule TymeslotWeb.ErrorHTMLTest do
 
     assert html =~ ~s(<html lang="de">)
   end
+
+  test "the 404 page writes a regional locale as a BCP 47 tag" do
+    html =
+      Gettext.with_locale(TymeslotWeb.Gettext, "pt_PT", fn ->
+        render_to_string(TymeslotWeb.ErrorHTML, "404", "html", [])
+      end)
+
+    assert html =~ ~s(<html lang="pt-PT">)
+  end
 end

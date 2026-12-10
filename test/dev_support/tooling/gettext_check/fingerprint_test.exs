@@ -100,6 +100,21 @@ defmodule Tymeslot.GettextCheck.FingerprintTest do
       assert fingerprint(root) == fingerprint(root)
     end
 
+    test "without line numbers, ignores an edit that leaves every call as it was", %{root: root} do
+      narrowed = &Fingerprint.compute(&1, line_numbers: false)
+      before_narrowed = narrowed.(root)
+      before_whole = fingerprint(root)
+
+      write(root, "lib/translated.ex", ~s|def a, do: gettext("Hi")\ndef z, do: :ok\n|)
+
+      assert narrowed.(root) == before_narrowed
+      refute fingerprint(root) == before_whole
+
+      write(root, "lib/translated.ex", ~s|def a, do: gettext("Hello")\ndef z, do: :ok\n|)
+
+      refute narrowed.(root) == before_narrowed
+    end
+
     test "covers .heex templates, not only .ex sources", %{root: root} do
       write(root, "lib/page.html.heex", ~s|<p>{gettext("Hi")}</p>\n|)
       before = fingerprint(root)

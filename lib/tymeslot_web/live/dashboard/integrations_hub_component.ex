@@ -324,13 +324,21 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
     )
   end
 
+  @tab_params ~w(calendars video payments)
+
+  @doc """
+  The `?tab=` values the hub opens a tab for. Any other value opens the
+  Calendars tab, so a link carrying a misspelt one lands there unannounced.
+  """
+  @spec tab_params() :: [String.t()]
+  def tab_params, do: @tab_params
+
   # `?tab=payments` is only honoured when the host may access payments;
   # otherwise it falls back to calendars rather than rendering a gated tab.
   defp parse_tab(%{"tab" => "payments"}, false), do: :calendars
 
-  defp parse_tab(%{"tab" => tab}, _payments_allowed?)
-       when tab in ~w(calendars video payments),
-       do: String.to_existing_atom(tab)
+  defp parse_tab(%{"tab" => tab}, _payments_allowed?) when tab in @tab_params,
+    do: String.to_existing_atom(tab)
 
   defp parse_tab(_params, _payments_allowed?), do: :calendars
 

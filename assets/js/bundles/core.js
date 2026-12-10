@@ -14,7 +14,6 @@ import topbar from "../../vendor/topbar.cjs"
 import { initializeBundle } from "./bundle_utils"
 import { PageReload, VideoHoverPreview, ModalFocusTrap, SidebarEscape } from "../ui_interaction_hooks"
 import { Flash, ConnectionStatus, AutoFocus, ScrollReset, CopyOnClick, scrollPageToTop, shouldScrollToTopOnNavigate } from "../utility_hooks"
-import { ClipboardCopy } from "../clipboard_hook"
 import { RecaptchaV3Hook } from "../hooks/recaptcha_v3_hook"
 import { AltchaHook } from "../hooks/altcha_hook"
 import { EmailLogoUpload } from "../hooks/email_logo_upload"
@@ -68,7 +67,6 @@ const CoreHooks = {
   AutoFocus,
   ScrollReset,
   CopyOnClick,
-  ClipboardCopy,
 
   // Spam protection — mounts only on forms that carry the RecaptchaV3 hook
   // (auth signup, public booking, contact forms), so registering it globally is

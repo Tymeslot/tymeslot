@@ -65,7 +65,10 @@ defmodule Tymeslot.Auth.OAuth.SignupConfirmation do
              email: email,
              name: oauth_data[:name],
              provider: to_string(provider),
-             confirm_url: confirm_url(sign(provider, oauth_data, profile_params)),
+             confirm_url:
+               UrlBuilder.oauth_signup_confirmation_url(
+                 sign(provider, oauth_data, profile_params)
+               ),
              locale: Gettext.get_locale(TymeslotWeb.Gettext)
            }) do
       :ok
@@ -77,8 +80,6 @@ defmodule Tymeslot.Auth.OAuth.SignupConfirmation do
         Logger.error("Failed to schedule sign-up confirmation", reason: LogFormat.reason(reason))
     end
   end
-
-  defp confirm_url(token), do: UrlBuilder.build_url("/auth/oauth/confirm/#{token}")
 
   defp sign(provider, oauth_data, profile_params) do
     SignedToken.sign(:oauth_signup_confirmation, %{

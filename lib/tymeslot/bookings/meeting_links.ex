@@ -162,12 +162,12 @@ defmodule Tymeslot.Bookings.MeetingLinks do
   """
   @spec host_view_url(Ecto.UUID.t()) :: String.t()
   def host_view_url(meeting_id) when is_binary(meeting_id),
-    do: UrlBuilder.build_url("/dashboard/meetings?" <> URI.encode_query(meeting: meeting_id))
+    do: UrlBuilder.dashboard_url(:meetings, meeting: meeting_id)
 
   defp view_url(%{id: id}) when is_binary(id), do: host_view_url(id)
   defp view_url(_unsaved), do: meetings_list_url()
 
-  defp meetings_list_url, do: UrlBuilder.build_url("/dashboard/meetings")
+  defp meetings_list_url, do: UrlBuilder.dashboard_url(:meetings)
 
   @doc """
   The booker's link to the page managing every session of `series`, on the

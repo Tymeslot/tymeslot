@@ -21,6 +21,10 @@ defmodule Tymeslot.Locales do
   # (dev). See `TymeslotWeb.Gettext.Pseudo`.
   @pseudo_code "pseudo"
 
+  # Generous for any real language tag (BCP 47 tags in the wild stay well
+  # under this); anything longer is refused before it is normalised.
+  @max_tag_length 35
+
   @type surface :: :admin | :booking
   @type locale :: %{code: String.t(), name: String.t(), country_code: atom()}
 
@@ -130,6 +134,66 @@ defmodule Tymeslot.Locales do
     do: code in codes or (pseudo? and code == @pseudo_code)
 
   defp acceptable_in?(_code, _codes, _pseudo?), do: false
+
+  @doc """
+  Whether `code` is a registered locale on either surface, whatever the
+  surface. Used to decide whether a regional request tag (`pt-PT`) names a
+  locale of its own or only its language (`de-AT` reduces to `de`).
+  """
+  @spec registered?(term()) :: boolean()
+  def registered?(code), do: acceptable_in?(code, codes(:booking), false)
+
+  @doc """
+  The BCP 47 language tag for a locale code, for anywhere the code leaves
+  Elixir: the HTML `lang` attribute, JavaScript's `Intl`, embed snippets, ICS
+  files. A regional code is written with an underscore for Gettext (`"pt_PT"`)
+  but as `"pt-PT"` in a language tag, and `Intl` rejects the underscore form
+  outright. A bare language code is already a valid tag.
+
+      iex> Tymeslot.Locales.bcp47("pt_PT")
+      "pt-PT"
+
+      iex> Tymeslot.Locales.bcp47("de")
+      "de"
+  """
+  @spec bcp47(String.t()) :: String.t()
+  def bcp47(code) when is_binary(code), do: String.replace(code, "_", "-")
+
+  @doc """
+  The locale code a language tag names, the reverse of `bcp47/1`, for a tag
+  read from a request (`?locale=`, `Accept-Language`) or a stored setting.
+
+  Trims and lowercases, then reduces a language-region tag to its language
+  (`de-AT` and `DE_at` both become `"de"`), unless the pair is itself a
+  registered locale (`pt-PT` and `pt_pt` both become `"pt_PT"`). Returns
+  `nil` for anything other than a valid string of a plausible tag's length.
+  Not a validator: `acceptable/2` or `resolve/3` whitelists the result.
+
+      iex> Tymeslot.Locales.normalize("pt-PT")
+      "pt_PT"
+
+      iex> Tymeslot.Locales.normalize("de-AT")
+      "de"
+  """
+  @spec normalize(term()) :: String.t() | nil
+  def normalize(tag) when is_binary(tag) and byte_size(tag) <= @max_tag_length do
+    if String.valid?(tag) do
+      tag
+      |> String.trim()
+      |> String.downcase()
+      |> String.split(["-", "_"], parts: 2)
+      |> language_or_registered_region()
+    end
+  end
+
+  def normalize(_tag), do: nil
+
+  defp language_or_registered_region([language]), do: language
+
+  defp language_or_registered_region([language, region]) do
+    regional = language <> "_" <> String.upcase(region)
+    if registered?(regional), do: regional, else: language
+  end
 
   @doc """
   Returns `code` unchanged when it is acceptable on `surface` (see

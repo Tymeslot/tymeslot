@@ -92,5 +92,20 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFieldsTest do
       assert Jason.decode!(strings)["expired"] =~ "abgelaufen"
       refute html =~ "g-recaptcha-response"
     end
+
+    test "under ALTCHA the widget's language is the BCP 47 tag of a regional locale" do
+      use_provider("altcha")
+      Gettext.put_locale(TymeslotWeb.Gettext, "pt_PT")
+      assigns = %{}
+
+      html =
+        rendered_to_string(~H"""
+        <SecurityFields.captcha_field form={:contact} id_prefix="contact" param_root="contact" />
+        """)
+
+      [widget] = html |> Floki.parse_fragment!() |> Floki.find("altcha-widget")
+
+      assert Floki.attribute(widget, "language") == ["pt-PT"]
+    end
   end
 end

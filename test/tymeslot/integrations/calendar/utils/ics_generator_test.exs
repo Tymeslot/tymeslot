@@ -222,6 +222,23 @@ defmodule Tymeslot.Integrations.Calendar.IcsGeneratorTest do
       refute ics_content =~ "Video Call"
     end
 
+    test "tags text properties with the BCP 47 tag of a regional locale, not the Gettext code" do
+      meeting_details = %{
+        title: "Meeting",
+        start_time: ~U[2026-01-15 14:00:00Z],
+        end_time: ~U[2026-01-15 15:00:00Z],
+        uid: "meeting-123",
+        organizer_email: "john@example.com",
+        meeting_url: "https://meet.example.com/room123"
+      }
+
+      ics_content = IcsGenerator.generate_ics(meeting_details, "pt_PT")
+
+      assert ics_content =~ "SUMMARY;LANGUAGE=pt-PT:Meeting"
+      assert ics_content =~ "LOCATION;LANGUAGE=pt-PT:"
+      refute ics_content =~ "LANGUAGE=pt_PT"
+    end
+
     test "translates video meeting label in description into German" do
       meeting_details = %{
         title: "Meeting",

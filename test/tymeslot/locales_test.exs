@@ -152,10 +152,11 @@ defmodule Tymeslot.LocalesTest do
 
       Enum.each(locales, fn locale ->
         # Each entry carries exactly the three keys callers read: an ISO 639-1
-        # language code, the locale's own endonym, and the ISO 3166-1 alpha-3
-        # country code the flag is picked from.
+        # language code (with a region only for a regional variant such as
+        # pt_PT), the locale's own endonym, and the ISO 3166-1 alpha-3 country
+        # code the flag is picked from.
         assert Enum.sort(Map.keys(locale)) == [:code, :country_code, :name]
-        assert locale.code =~ ~r/^[a-z]{2}$/
+        assert locale.code =~ ~r/^[a-z]{2}(_[A-Z]{2})?$/
         assert String.trim(locale.name) != ""
         assert Atom.to_string(locale.country_code) =~ ~r/^[a-z]{3}$/
       end)
@@ -185,6 +186,7 @@ defmodule Tymeslot.LocalesTest do
                "it",
                "pl",
                "pt",
+               "pt_PT",
                "uk"
              ]
     end
@@ -200,7 +202,7 @@ defmodule Tymeslot.LocalesTest do
 
     test "the booking tier adds booking-only locales in name order" do
       assert Locales.supported_codes(:booking) ==
-               ["cs", "de", "en", "es", "fr", "it", "nl", "pl", "pt", "uk"]
+               ["cs", "de", "en", "es", "fr", "it", "nl", "pl", "pt", "pt_PT", "uk"]
 
       assert dutch() in Locales.supported(:booking)
     end
@@ -363,6 +365,37 @@ defmodule Tymeslot.LocalesTest do
     test "defaults to false when the flag is absent" do
       without_scoped_config(:tymeslot, :pseudo_locale_enabled)
       refute Locales.pseudo_enabled?()
+    end
+  end
+
+  describe "normalize/1" do
+    doctest Tymeslot.Locales, only: [normalize: 1]
+
+    test "keeps a registered region in any spelling and drops any other" do
+      for tag <- ["pt-PT", "pt_PT", "PT_pt", " pt-pt "],
+          do: assert(Locales.normalize(tag) == "pt_PT")
+
+      assert Locales.normalize("pt-BR") == "pt"
+      assert Locales.normalize("DE_at") == "de"
+    end
+
+    test "refuses what is not a plausible tag" do
+      assert Locales.normalize(nil) == nil
+      assert Locales.normalize(String.duplicate("a", 36)) == nil
+      assert Locales.normalize(<<0xFF>>) == nil
+    end
+  end
+
+  describe "bcp47/1" do
+    doctest Tymeslot.Locales, only: [bcp47: 1]
+
+    test "writes a regional Gettext code as a BCP 47 tag, every underscore included" do
+      assert Locales.bcp47("pt_PT") == "pt-PT"
+      assert Locales.bcp47("zh_Hant_TW") == "zh-Hant-TW"
+    end
+
+    test "leaves a bare language code as it is" do
+      assert Locales.bcp47("pt") == "pt"
     end
   end
 

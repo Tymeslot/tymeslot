@@ -87,7 +87,8 @@ defmodule TymeslotWeb.Dashboard.BookingLinkCopyTest do
     {:ok, view, _html} = live(conn, ~p"/dashboard/embed")
     assert is_nil(shared_at(profile))
 
-    view |> element("button[phx-click='copy_code'][phx-value-type='inline']") |> render_click()
+    assert has_element?(view, ~s{#embed-copy-inline[phx-hook="CopyOnClick"]})
+    view |> element("#embed-copy-inline") |> render_click()
 
     assert %DateTime{} = shared_at(profile)
 

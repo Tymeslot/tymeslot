@@ -178,8 +178,8 @@ a language switcher that quietly serves English.
 
 The comment above `config :tymeslot, :locales` lists everything else a new locale needs: the
 per-locale formatting code, and any application built on this repository that keeps its own
-translated content and reads the same list. Use a bare language code (`pt`, not `pt_BR`);
-region tags never reach the locale resolver.
+translated content and reads the same list. Use a bare language code (`pt`, not `pt_BR`).
+A regional variant that is a language of its own is the one exception, written `<language>_<REGION>` (`pt_PT`, European Portuguese, beside `pt`, Brazilian). It is translated and maintained as an independent language with its own glossary (`GLOSSARY.pt_PT.md`): it never falls back to the other variant's catalogue, and its translator works from the English source, not from the sister catalogue. `LocalePlug` drops every region that is not registered this way.
 
 ## Adding a booking-only locale
 

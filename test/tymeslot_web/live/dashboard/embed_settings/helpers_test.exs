@@ -545,6 +545,45 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.HelpersTest do
                ">Termin vereinbaren</a>"
     end
 
+    test "a regional locale is written as a BCP 47 tag in every snippet" do
+      options = %{
+        username: "alice",
+        base_url: "https://x.test",
+        booking_url: "https://x.test/alice",
+        locale: "pt_PT"
+      }
+
+      inline = Helpers.embed_code("inline", options)
+      assert inline =~ ~s(data-locale="pt-PT")
+      refute inline =~ "pt_PT"
+
+      popup = Helpers.embed_code("popup", options)
+      assert popup =~ "locale: 'pt-PT'"
+      refute popup =~ "pt_PT"
+
+      link = Helpers.embed_code("link", Map.put(options, :layout, "column"))
+      assert link =~ ~s(href="https://x.test/alice?layout=column&locale=pt-PT")
+      refute link =~ "pt_PT"
+    end
+
+    test "the popup and link text of a regional locale are in that locale, not in English" do
+      options = %{username: "alice", base_url: "https://x.test", locale: "pt_PT"}
+
+      {popup_text, link_text} =
+        Gettext.with_locale(TymeslotWeb.Gettext, "pt_PT", fn ->
+          {Gettext.dgettext(TymeslotWeb.Gettext, "embed", "Book a Meeting"),
+           Gettext.dgettext(TymeslotWeb.Gettext, "embed", "Schedule a meeting")}
+        end)
+
+      refute popup_text == "Book a Meeting"
+      refute link_text == "Schedule a meeting"
+
+      assert Helpers.embed_code("popup", options) =~ ">#{popup_text}</a>"
+
+      assert Helpers.embed_code("link", Map.put(options, :booking_url, "https://x.test/alice")) =~
+               ">#{link_text}</a>"
+    end
+
     test "inline snippet drops a malformed locale value" do
       # The embed locale sanitiser is a format allowlist (two-letter code with an
       # optional region suffix), so a malformed value is stripped and no

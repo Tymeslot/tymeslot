@@ -190,7 +190,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       view_url: nil,
       calendar_ics_url: nil,
       google_calendar_url: nil,
-      dashboard_url: UrlBuilder.build_url("/dashboard/meetings")
+      dashboard_url: UrlBuilder.dashboard_url(:meetings)
     }
   end
 

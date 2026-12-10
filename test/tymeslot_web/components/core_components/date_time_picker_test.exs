@@ -145,6 +145,17 @@ defmodule TymeslotWeb.Components.CoreComponents.DateTimePickerTest do
       assert %{"today" => "2026-11-15"} =
                config(date(id: "d", name: "n", value: "", label: "L", today: ~D[2026-11-15]))
     end
+
+    test "hands the hook the locale as a BCP 47 tag, not the Gettext code" do
+      Gettext.with_locale(TymeslotWeb.Gettext, "pt_PT", fn ->
+        assert %{"locale" => "pt-PT", "longMonths" => months} =
+                 config(date(id: "d", name: "n", value: "", label: "L"))
+
+        assert Enum.at(months, 9) == "outubro"
+      end)
+
+      assert %{"locale" => "en"} = config(date(id: "d", name: "n", value: "", label: "L"))
+    end
   end
 
   describe "time_picker/1" do
