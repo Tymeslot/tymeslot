@@ -5,19 +5,16 @@ defmodule Tymeslot.Auth.EmailChangeUnsentTest do
   a free one, so the failure cannot reveal which addresses are registered.
   """
 
-  # async: false: the email inserts are refused by patching Oban.insert/1 with
-  # :meck, which replaces the module for every process.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import ExUnit.CaptureLog
   import Tymeslot.Factory
 
   @moduletag :auth
-  @moduletag sync: :meck
 
-  alias Ecto.Changeset
   alias Tymeslot.Auth
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.Helpers.ClientIP
 
@@ -72,18 +69,10 @@ defmodule Tymeslot.Auth.EmailChangeUnsentTest do
   # Only the notice to the current address is refused: the verification email
   # inserts first, so this also shows the two commit together or not at all.
   defp refusing_email_change_jobs(fun) do
-    :meck.new(Oban, [:passthrough])
-
-    :meck.expect(Oban, :insert, fn changeset ->
-      if Changeset.get_field(changeset, :args)["action"] == "send_email_change_notification",
-        do: {:error, :queue_not_available},
-        else: :meck.passthrough([changeset])
-    end)
-
-    try do
-      fun.()
-    after
-      :meck.unload(Oban)
-    end
+    JobRefusal.with_refused_inserts(
+      JobRefusal.action("send_email_change_notification"),
+      :queue_not_available,
+      fun
+    )
   end
 end

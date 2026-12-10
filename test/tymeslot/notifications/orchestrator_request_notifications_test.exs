@@ -6,7 +6,7 @@ defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
   nudge does not, so a lost request email must not also cost the nudge.
   """
 
-  # async: false — :meck patches Oban globally for the duration of each test.
+  # async: false: the request-lifecycle tests patch `Webhooks` globally with :meck.
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
 
@@ -17,10 +17,10 @@ defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
   @moduletag :bookings
   @moduletag sync: [:meck, :app_env]
 
-  alias Ecto.Changeset
   alias Tymeslot.Meetings.Workers.ApprovalExpiryWorker
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Notifications.Orchestrator
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Webhooks
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SlackWorker
@@ -40,21 +40,10 @@ defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
     insert(:meeting, Map.merge(defaults, attrs))
   end
 
-  # Fails only the Oban.insert call for the request-email job, letting every
-  # other insert (the nudge, the expiry) go through unpatched.
+  # Fails only the insert of the request-email job, letting every other
+  # insert (the nudge, the expiry) go through.
   defp fail_request_email_inserts do
-    unload_if_mocked(Oban)
-    :meck.new(Oban, [:passthrough])
-
-    :meck.expect(Oban, :insert, fn changeset ->
-      if Changeset.get_field(changeset, :args)["action"] == "send_booking_request_emails" do
-        {:error, %Changeset{changeset | valid?: false, errors: [base: {"simulated", []}]}}
-      else
-        :meck.passthrough([changeset])
-      end
-    end)
-
-    on_exit(fn -> unload_if_mocked(Oban) end)
+    JobRefusal.refuse_inserts(JobRefusal.action("send_booking_request_emails"), :simulated)
   end
 
   defp unload_if_mocked(module) do

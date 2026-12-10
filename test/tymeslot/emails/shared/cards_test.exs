@@ -1,9 +1,6 @@
 defmodule Tymeslot.Emails.Shared.CardsTest do
-  # Not async: asserts the absence of a log event, and the capture handler is
-  # global.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   @moduletag :emails
-  @moduletag sync: :logger
 
   alias Tymeslot.Emails.Shared.Cards
   alias Tymeslot.Test.LogCapture
@@ -105,7 +102,7 @@ defmodule Tymeslot.Emails.Shared.CardsTest do
     end
 
     test "logs no security event when rendering a message" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       html = Cards.message_content_card("Message", "Path ../docs -- see 0x1F")
 

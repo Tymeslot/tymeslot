@@ -1,52 +1,30 @@
 defmodule Tymeslot.MeetingPayments.TelemetryTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :telemetry
 
   alias Tymeslot.MeetingPayments.Telemetry, as: PaymentsTelemetry
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
+  alias Tymeslot.Test.TelemetryCapture
 
   describe "emit_status_changed/3" do
     test "emits a telemetry event when from and to differ" do
-      handler_id = "test-status-changed-#{System.unique_integer([:positive])}"
-
-      :telemetry.attach(
-        handler_id,
-        PaymentsTelemetry.status_changed_event(),
-        fn _name, measurements, metadata, _config ->
-          send(self(), {:status_changed, measurements, metadata})
-        end,
-        nil
-      )
-
-      on_exit(fn -> :telemetry.detach(handler_id) end)
+      ref = TelemetryCapture.attach([PaymentsTelemetry.status_changed_event()])
 
       assert :ok = PaymentsTelemetry.emit_status_changed(:pending, :paid, :webhook_paid)
 
-      assert_received {:status_changed, %{count: 1},
+      assert_received {[_, _, :booking_payment, :status_changed], ^ref, %{count: 1},
                        %{from: :pending, to: :paid, reason: :webhook_paid}}
     end
 
     test "does not emit when status is unchanged" do
-      handler_id = "test-status-unchanged-#{System.unique_integer([:positive])}"
-
-      :telemetry.attach(
-        handler_id,
-        PaymentsTelemetry.status_changed_event(),
-        fn _name, _measurements, _metadata, _config ->
-          send(self(), :unexpected_event)
-        end,
-        nil
-      )
-
-      on_exit(fn -> :telemetry.detach(handler_id) end)
+      ref = TelemetryCapture.attach([PaymentsTelemetry.status_changed_event()])
 
       assert :ok = PaymentsTelemetry.emit_status_changed(:paid, :paid, :webhook_paid)
 
-      refute_received :unexpected_event
+      refute_received {_event, ^ref, _measurements, _metadata}
     end
   end
 
@@ -62,7 +40,7 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
           stripe_checkout_session_id: "cs_TEL_OK"
         )
 
-      :telemetry_test.attach_event_handlers(self(), [PaymentsTelemetry.webhook_event() ++ [:stop]])
+      TelemetryCapture.attach([PaymentsTelemetry.webhook_event() ++ [:stop]])
 
       event = %{
         "id" => "evt_TEL_OK",
@@ -98,7 +76,7 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
         )
 
       ref =
-        :telemetry_test.attach_event_handlers(self(), [
+        TelemetryCapture.attach([
           [:tymeslot, :meeting_payments, :booking_payment, :succeeded]
         ])
 
@@ -144,7 +122,7 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
         )
 
       ref =
-        :telemetry_test.attach_event_handlers(self(), [
+        TelemetryCapture.attach([
           [:tymeslot, :meeting_payments, :booking_payment, :succeeded]
         ])
 
@@ -186,7 +164,7 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
           last_event_id: "evt_TEL_REPLAY"
         )
 
-      :telemetry_test.attach_event_handlers(self(), [PaymentsTelemetry.webhook_event() ++ [:stop]])
+      TelemetryCapture.attach([PaymentsTelemetry.webhook_event() ++ [:stop]])
 
       event = %{
         "id" => "evt_TEL_REPLAY",
@@ -206,7 +184,7 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
     end
 
     test "emits :error processed metadata on an invalid event" do
-      :telemetry_test.attach_event_handlers(self(), [PaymentsTelemetry.webhook_event() ++ [:stop]])
+      TelemetryCapture.attach([PaymentsTelemetry.webhook_event() ++ [:stop]])
 
       assert {:error, :permanent, :invalid_event} =
                CheckoutSessionExpired.handle(%{"bogus" => true})
@@ -228,7 +206,7 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
           stripe_checkout_session_id: "cs_STATUS"
         )
 
-      :telemetry_test.attach_event_handlers(self(), [PaymentsTelemetry.status_changed_event()])
+      TelemetryCapture.attach([PaymentsTelemetry.status_changed_event()])
 
       event = %{
         "id" => "evt_STATUS",

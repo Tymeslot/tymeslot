@@ -11,17 +11,13 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTeamsTest do
   second event beside the booking's own (#145).
   """
 
-  # Not async: room creation runs through the application-wide Teams circuit
-  # breaker, which DataCase resets only between non-async modules.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :video
   @moduletag :integration
-  @moduletag sync: :logger
 
-  import ExUnit.CaptureLog
   import Mox
   import Tymeslot.Factory
 
@@ -31,6 +27,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTeamsTest do
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.{CalendarEventWorker, VideoRoomWorker, VideoSyncWorker}
 
   setup :verify_on_exit!
@@ -168,12 +165,11 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTeamsTest do
     end
 
     test "logs no error while it waits for the booking's calendar event", %{meeting: meeting} do
-      errors =
-        capture_log([level: :error], fn ->
-          assert :ok = perform_job(VideoRoomWorker, %{"meeting_id" => meeting.id})
-        end)
+      LogCapture.attach(level: :error, scope: :test)
 
-      assert errors == ""
+      assert :ok = perform_job(VideoRoomWorker, %{"meeting_id" => meeting.id})
+
+      assert LogCapture.drain() == []
     end
 
     test "attaches the meeting to the booking's event once calendar sync has written it", %{

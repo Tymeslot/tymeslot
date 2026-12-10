@@ -64,6 +64,8 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   an edit, and then waits for it as for one asked for at the create.
   """
 
+  import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
+
   require Logger
 
   alias Tymeslot.Clock
@@ -304,9 +306,9 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   @spec booking_event_update_fields(MeetingSchema.t()) :: map()
   def booking_event_update_fields(%MeetingSchema{
         provider_event_id: event_id,
-        video_room_id: event_id
+        video_room_id: room_id
       })
-      when is_binary(event_id),
+      when is_event_room(room_id, event_id),
       do: %{}
 
   def booking_event_update_fields(%MeetingSchema{provider_event_id: event_id} = meeting)

@@ -1,20 +1,18 @@
 defmodule Tymeslot.Bookings.CreateAdHocTest do
-  # async: false — one test patches Oban.insert/1 with :meck to simulate a
-  # failed enqueue, and :meck replaces the module globally for every process.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Tymeslot.Factory
 
-  alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.Bookings.CreateAdHoc
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Workers.VideoRoomWorker
   alias TymeslotWeb.Endpoint
 
   @moduletag :bookings
-  @moduletag sync: :meck
 
   describe "execute/1" do
     setup do
@@ -266,23 +264,9 @@ defmodule Tymeslot.Bookings.CreateAdHocTest do
 
       # Only the video room insert fails; every other enqueue on this path (the
       # invitation and the confirmation emails) must still reach the queue.
-      :meck.new(Oban, [:passthrough])
+      JobRefusal.refuse_inserts(JobRefusal.worker(VideoRoomWorker), :queue_unavailable)
 
-      :meck.expect(Oban, :insert, fn changeset ->
-        if Changeset.get_field(changeset, :worker) == "Tymeslot.Workers.VideoRoomWorker" do
-          {:error, :queue_unavailable}
-        else
-          :meck.passthrough([changeset])
-        end
-      end)
-
-      meeting =
-        try do
-          assert {:ok, meeting} = CreateAdHoc.execute(params)
-          meeting
-        after
-          :meck.unload(Oban)
-        end
+      assert {:ok, meeting} = CreateAdHoc.execute(params)
 
       refute_enqueued(worker: Tymeslot.Workers.VideoRoomWorker)
 

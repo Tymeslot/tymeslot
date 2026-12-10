@@ -1,9 +1,6 @@
 defmodule Tymeslot.Integrations.Calendar.EventsReadTest do
-  # async: false: a test refutes a log event, and a `:logger` handler sees
-  # every concurrently running test's events.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :integrations
-  @moduletag sync: :logger
 
   alias Tymeslot.Integrations.Calendar.Runtime.EventsRead
   alias Tymeslot.Integrations.Calendar.Shared.FetchAggregate.Outcome
@@ -347,7 +344,7 @@ defmodule Tymeslot.Integrations.Calendar.EventsReadTest do
       start_dt = DateTime.add(@base_time, -3600, :second)
       end_dt = DateTime.add(@base_time, 3600, :second)
 
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       assert {:error, %Outcome{failed: [%{source: "cal-broken", reason: :timeout}]},
               "/cal/partial-success"} =

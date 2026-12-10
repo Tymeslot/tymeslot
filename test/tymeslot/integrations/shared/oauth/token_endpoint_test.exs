@@ -1,9 +1,7 @@
 defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
-  # async: false: LogCapture attaches a global `:logger` handler.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integrations
-  @moduletag sync: :logger
 
   import Mox
 
@@ -70,7 +68,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
 
     test "redacts the response body of a failed exchange" do
       respond(400, ~s({"access_token":"leaked-123","error":"invalid_request"}))
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       assert {:error, {:http_error, 400, _body}} =
                TokenEndpoint.exchange_code(@token_url, %{code: "c"},
@@ -111,7 +109,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
     test "reports a 200 without an access token as an error" do
       for body <- [~s({"refresh_token":"rt"}), ~s({"access_token":""})] do
         respond(200, body)
-        LogCapture.attach()
+        LogCapture.attach(scope: :test)
 
         assert {:error, {:http_error, 200, "Token response without an access token"}} =
                  TokenEndpoint.refresh(@token_url, %{}, log_context: [integration_id: 42])
@@ -144,7 +142,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
         {:error, :timeout}
       end)
 
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       assert {:error, {:network_error, :timeout}} =
                TokenEndpoint.refresh(@token_url, %{}, log_context: [integration_id: 42])
@@ -219,7 +217,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
   describe "a 200 whose body is not JSON" do
     test "is an error for an exchange, not a raise" do
       respond(200, "<html>Sign in to the network</html>")
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       assert {:error, {:http_error, 200, "Invalid JSON response from token endpoint"}} =
                TokenEndpoint.exchange_code(@token_url, %{}, log_context: [provider: :google])
@@ -244,7 +242,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
   describe "failure log lines" do
     test "redact the response body" do
       respond(400, ~s({"access_token": "secret-123", "error": "invalid_request"}))
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       TokenEndpoint.refresh(@token_url, %{refresh_token: "ref-123"})
 
@@ -256,7 +254,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
     test "truncate extremely long bodies" do
       long_error = String.duplicate("error_msg_content ", 500)
       respond(500, long_error)
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       TokenEndpoint.refresh(@token_url, %{refresh_token: "ref-123"})
 
@@ -271,7 +269,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
     # neighbouring line from another module on timestamp.
     test "name the integration behind the failure" do
       respond(400, ~s({"error":"invalid_grant"}))
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       TokenEndpoint.refresh(@token_url, %{},
         log_context: [integration_id: 42, user_id: 7, provider: :google]
@@ -291,7 +289,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
     # formatter already emits.
     test "drop log context keys outside the allowed set, and nils" do
       respond(400, ~s({"error":"invalid_grant"}))
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       TokenEndpoint.refresh(@token_url, %{},
         log_context: [

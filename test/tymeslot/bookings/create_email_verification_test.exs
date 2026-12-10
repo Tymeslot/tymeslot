@@ -10,9 +10,7 @@ defmodule Tymeslot.Bookings.CreateEmailVerificationTest do
   address nobody has proved.
   """
 
-  # async: false: the email insert is refused by patching Oban.insert/1 with
-  # :meck, which replaces the module for every process.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   import ExUnit.CaptureLog
@@ -22,15 +20,14 @@ defmodule Tymeslot.Bookings.CreateEmailVerificationTest do
 
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: :meck
 
-  alias Ecto.Changeset
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Invitations
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Workers.EmailVerificationExpiryWorker
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
@@ -199,18 +196,6 @@ defmodule Tymeslot.Bookings.CreateEmailVerificationTest do
   # Every insert of an email job with this action reports a failure; other
   # jobs insert.
   defp refusing(action, fun) do
-    :meck.new(Oban, [:passthrough])
-
-    :meck.expect(Oban, :insert, fn changeset ->
-      if Changeset.get_field(changeset, :args)["action"] == action,
-        do: {:error, :queue_not_available},
-        else: :meck.passthrough([changeset])
-    end)
-
-    try do
-      fun.()
-    after
-      :meck.unload(Oban)
-    end
+    JobRefusal.with_refused_inserts(JobRefusal.action(action), :queue_not_available, fun)
   end
 end

@@ -4,16 +4,15 @@ defmodule TymeslotWeb.Live.Themes.CustomizationLoadTest do
   once on the static render and once on the connected mount, never again from
   the theme's own mount or `handle_params`.
   """
-  # The query handler is global, so a concurrent test would add its own reads.
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :themes
   @moduletag :live
-  @moduletag sync: :telemetry
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory
 
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -26,20 +25,7 @@ defmodule TymeslotWeb.Live.Themes.CustomizationLoadTest do
     insert(:calendar_integration, user: user, is_active: true)
     insert(:meeting_type, user: user, name: "Quick Chat", duration_minutes: 30)
 
-    parent = self()
-    ref = make_ref()
-    handler_id = "customization-load-#{inspect(ref)}"
-
-    :telemetry.attach(
-      handler_id,
-      [:tymeslot, :repo, :query],
-      fn _event, _measurements, %{source: source}, _config ->
-        if source == "theme_customizations", do: send(parent, {:customization_read, ref})
-      end,
-      nil
-    )
-
-    on_exit(fn -> :telemetry.detach(handler_id) end)
+    ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])
 
     %{profile: profile, ref: ref}
   end
@@ -55,7 +41,11 @@ defmodule TymeslotWeb.Live.Themes.CustomizationLoadTest do
 
   defp reads(ref, count \\ 0) do
     receive do
-      {:customization_read, ^ref} -> reads(ref, count + 1)
+      {[:tymeslot, :repo, :query], ^ref, _measurements, %{source: "theme_customizations"}} ->
+        reads(ref, count + 1)
+
+      {[:tymeslot, :repo, :query], ^ref, _measurements, _metadata} ->
+        reads(ref, count)
     after
       0 -> count
     end

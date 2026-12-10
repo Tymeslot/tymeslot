@@ -1,8 +1,7 @@
 defmodule Tymeslot.Integrations.Calendar.Shared.ErrorHandlerTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integrations
-  @moduletag sync: :logger
 
   alias Tymeslot.Integrations.Calendar.Shared.ErrorHandler
   alias Tymeslot.Test.LogCapture
@@ -32,7 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorHandlerTest do
     end
 
     test "logs the code itself rather than an unknown error" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       ErrorHandler.sanitize_error_message({:response_code, "ErrorTimeoutExpired"}, :exchange)
 
@@ -192,7 +191,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorHandlerTest do
 
   describe "classify_and_format/3 logging" do
     test "logs the failure at warning with its category and operation" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       ErrorHandler.classify_and_format(:timeout, :zimbra, %{operation: "discovery"})
 

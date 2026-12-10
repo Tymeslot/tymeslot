@@ -5,17 +5,17 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :workers
-  @moduletag sync: [:meck, :logger]
+  @moduletag sync: :logger
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
 
-  alias Ecto.Changeset
   alias Oban.Job
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.Webhooks
   alias Tymeslot.Workers.EmailWorker
@@ -95,20 +95,14 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
         {:error, %Mint.TransportError{reason: :econnrefused}}
       end)
 
-      :meck.new(Oban, [:passthrough])
-
-      :meck.expect(Oban, :insert, fn changeset ->
-        if Changeset.get_field(changeset, :args)["action"] == "send_confirmation_emails",
-          do: {:error, :queue_not_available},
-          else: :meck.passthrough([changeset])
-      end)
-
-      try do
-        assert {:error, {:announcement_failed, _reason}} =
-                 perform_job(VideoRoomWorker, args, attempt: 5)
-      after
-        :meck.unload(Oban)
-      end
+      JobRefusal.with_refused_inserts(
+        JobRefusal.action("send_confirmation_emails"),
+        :queue_not_available,
+        fn ->
+          assert {:error, {:announcement_failed, _reason}} =
+                   perform_job(VideoRoomWorker, args, attempt: 5)
+        end
+      )
 
       assert %{announced_at: nil} = Repo.get!(MeetingSchema, meeting.id)
 
