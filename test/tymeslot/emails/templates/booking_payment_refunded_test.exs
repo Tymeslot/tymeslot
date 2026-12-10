@@ -114,7 +114,7 @@ defmodule Tymeslot.Emails.Templates.BookingPaymentRefundedTest do
   describe "render/1 Reply-To" do
     test "uses the selected brand while replies continue to reach the booking host" do
       sender = %Sender{
-        kind: :user_smtp,
+        kind: :custom_sender,
         owner_id: 123,
         settings_id: 456,
         revision: 1,

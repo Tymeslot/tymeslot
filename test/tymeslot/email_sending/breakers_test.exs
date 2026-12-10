@@ -11,7 +11,7 @@ defmodule Tymeslot.EmailSending.BreakersTest do
     id = System.unique_integer([:positive])
 
     sender = %Sender{
-      kind: :user_smtp,
+      kind: :custom_sender,
       owner_id: id,
       settings_id: id,
       revision: 1,

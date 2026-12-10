@@ -38,8 +38,8 @@ defmodule Tymeslot.EmailSendingTest do
 
     with_config(:tymeslot,
       custom_sender_enabled: true,
-      user_smtp_destination_module: Tymeslot.EmailSendingTest.Destination,
-      user_smtp_cacertfile: certs.cacertfile,
+      custom_sender_destination_module: Tymeslot.EmailSendingTest.Destination,
+      custom_sender_cacertfile: certs.cacertfile,
       smtp_domain_test_port: relay.port
     )
 
@@ -125,7 +125,7 @@ defmodule Tymeslot.EmailSendingTest do
       assert SendingIdentityQueries.get_for_user(newcomer.id) == nil
       refute_received {:smtp_relay, :ehlo}
       # The refusal spends nothing from the owner's test budget.
-      assert :ok = RateLimiter.consume(:user_smtp_test, newcomer.id, 5)
+      assert :ok = RateLimiter.consume(:custom_sender_test, newcomer.id, 5)
     end
 
     test "an acknowledgement claimed only by a stale struct is refused", %{newcomer: newcomer} do
@@ -167,7 +167,7 @@ defmodule Tymeslot.EmailSendingTest do
   end
 
   test "charges test attempts to the owner before opening an SMTP connection", %{user: user} do
-    assert :ok = RateLimiter.consume(:user_smtp_test, user.id, 5)
+    assert :ok = RateLimiter.consume(:custom_sender_test, user.id, 5)
     assert {:error, :rate_limited} = save(user)
     assert SendingIdentityQueries.get_for_user(user.id) == nil
     refute_received {:smtp_relay, :ehlo}
@@ -353,7 +353,7 @@ defmodule Tymeslot.EmailSendingTest do
     relay = FakeSmtpRelay.start(starttls: moved)
 
     with_config(:tymeslot,
-      user_smtp_cacertfile: moved.cacertfile,
+      custom_sender_cacertfile: moved.cacertfile,
       smtp_domain_test_port: relay.port
     )
 

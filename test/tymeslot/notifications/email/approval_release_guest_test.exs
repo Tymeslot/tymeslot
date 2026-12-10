@@ -54,7 +54,7 @@ defmodule Tymeslot.Notifications.Email.ApprovalReleaseGuestTest do
     :ok = EmailScheduler.schedule_released_guest_cancellations(meeting.id)
 
     expect(EmailServiceMock, :send_guest_cancellation, 2, fn _email, details ->
-      assert details.email_sender.kind == :user_smtp
+      assert details.email_sender.kind == :custom_sender
       {:ok, :sent}
     end)
 
@@ -70,7 +70,7 @@ defmodule Tymeslot.Notifications.Email.ApprovalReleaseGuestTest do
       job = guest_job(meeting)
 
       expect(EmailServiceMock, :send_guest_cancellation, 2, fn email, details ->
-        assert details.email_sender.kind == :user_smtp
+        assert details.email_sender.kind == :custom_sender
 
         if email == "missed@example.com",
           do: {:error, unquote(reason)},

@@ -19,7 +19,7 @@ defmodule Tymeslot.EmailSending.Breakers do
   @doc "The Registry name for a specific owner, settings record, and revision."
   @spec name(Sender.t()) :: GenServer.name()
   def name(%Sender{owner_id: owner_id, settings_id: settings_id, revision: revision}) do
-    {:via, Registry, {@registry, {:user_smtp, owner_id, settings_id, revision}}}
+    {:via, Registry, {@registry, {:custom_sender, owner_id, settings_id, revision}}}
   end
 
   @doc """
@@ -30,7 +30,7 @@ defmodule Tymeslot.EmailSending.Breakers do
   and what it throws or exits with propagates, as for every other breaker.
   """
   @spec call(Sender.t(), (-> CircuitBreaker.result()), keyword()) :: CircuitBreaker.result()
-  def call(%Sender{kind: :user_smtp} = sender, fun, opts) when is_function(fun, 0) do
+  def call(%Sender{kind: :custom_sender} = sender, fun, opts) when is_function(fun, 0) do
     breaker = name(sender)
 
     with :ok <- ensure_started(breaker) do
@@ -45,13 +45,13 @@ defmodule Tymeslot.EmailSending.Breakers do
     # registry restarts. `CircuitBreaker.call/3` returns `fun`'s own
     # exceptions, so none of them reaches this clause.
     ArgumentError ->
-      Logger.warning("User SMTP circuit breaker unavailable")
+      Logger.warning("Custom sender circuit breaker unavailable")
       {:error, :breaker_unavailable}
   catch
     # The breaker can expire between lazy startup and the permission request.
     # A retry recreates it; falling back to the platform breaker is unsafe.
     :exit, {_reason, {GenServer, :call, [^breaker, :request_permission, _timeout]}} ->
-      Logger.warning("User SMTP circuit breaker terminated")
+      Logger.warning("Custom sender circuit breaker terminated")
       {:error, :breaker_unavailable}
   end
 
@@ -74,12 +74,12 @@ defmodule Tymeslot.EmailSending.Breakers do
   rescue
     # As in `request/3`: the registry lookup raises while it restarts.
     ArgumentError ->
-      Logger.warning("User SMTP circuit breaker unavailable")
+      Logger.warning("Custom sender circuit breaker unavailable")
       {:error, :breaker_unavailable}
   catch
     # The breaker supervisor is restarting or did not answer.
     :exit, _reason ->
-      Logger.warning("User SMTP circuit breaker unavailable")
+      Logger.warning("Custom sender circuit breaker unavailable")
       {:error, :breaker_unavailable}
   end
 

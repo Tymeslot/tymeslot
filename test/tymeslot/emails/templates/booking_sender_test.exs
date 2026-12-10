@@ -180,7 +180,7 @@ defmodule Tymeslot.Emails.Templates.BookingSenderTest do
 
   defp sender do
     %Sender{
-      kind: :user_smtp,
+      kind: :custom_sender,
       owner_id: 1,
       settings_id: 1,
       revision: 1,

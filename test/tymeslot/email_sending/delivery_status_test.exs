@@ -50,8 +50,8 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
   setup %{certificates: certificates} do
     with_config(:tymeslot,
       custom_sender_enabled: true,
-      user_smtp_destination_module: Destination,
-      user_smtp_cacertfile: certificates.cacertfile
+      custom_sender_destination_module: Destination,
+      custom_sender_cacertfile: certificates.cacertfile
     )
 
     freeze_clock(@now)
@@ -243,7 +243,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
         end
       end)
 
-    assert log =~ "User SMTP delivery status unavailable"
+    assert log =~ "Custom sender delivery status unavailable"
     refute log =~ "raw-relay-password-secret"
     assert Repo.reload!(context.settings) == context.settings
   end
@@ -375,7 +375,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
           end)
 
         assert System.monotonic_time(:millisecond) - started < 2_000
-        assert log =~ "User SMTP delivery status unavailable"
+        assert log =~ "Custom sender delivery status unavailable"
         refute log =~ "smtp-password-secret"
         assert_receive {:smtp_relay, {:message, _body}}
 
@@ -405,7 +405,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
           end)
 
         assert System.monotonic_time(:millisecond) - started < 1_000
-        assert log =~ "User SMTP delivery status unavailable"
+        assert log =~ "Custom sender delivery status unavailable"
       after
         release_connection(holder)
       end

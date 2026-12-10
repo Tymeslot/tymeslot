@@ -186,7 +186,7 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
 
   # Custom SMTP has an independent breaker and connection budget. Returning
   # its refusals keeps an accepted booking from silently losing guest copies.
-  defp guest_result(results, %{email_sender: %Sender{kind: :user_smtp}} = meeting, kind),
+  defp guest_result(results, %{email_sender: %Sender{kind: :custom_sender}} = meeting, kind),
     do: DeliveryOutcome.from_results("guest #{kind}", [meeting_id: meeting.id], results)
 
   defp guest_result(_results, _meeting, _kind), do: :ok

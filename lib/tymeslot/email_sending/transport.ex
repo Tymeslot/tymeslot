@@ -126,7 +126,7 @@ defmodule Tymeslot.EmailSending.Transport do
   end
 
   defp send_safely(email, candidate, notification) do
-    destination = AppEnv.get_env(:tymeslot, :user_smtp_destination_module, Destination)
+    destination = AppEnv.get_env(:tymeslot, :custom_sender_destination_module, Destination)
 
     case destination.resolve(candidate.host, candidate.port) do
       {:ok, endpoint} ->
@@ -145,11 +145,11 @@ defmodule Tymeslot.EmailSending.Transport do
     # Exceptions may contain SMTP credentials in their arguments. Never pass
     # the exception or stacktrace to a job, log, or caller-facing changeset.
     _error ->
-      Logger.warning("User SMTP transport failed unexpectedly")
+      Logger.warning("Custom sender transport failed unexpectedly")
       {:error, :delivery_failed}
   catch
     _kind, _reason ->
-      Logger.warning("User SMTP transport terminated unexpectedly")
+      Logger.warning("Custom sender transport terminated unexpectedly")
       {:error, :delivery_failed}
   end
 
@@ -163,7 +163,7 @@ defmodule Tymeslot.EmailSending.Transport do
       username: candidate.username,
       password: candidate.password,
       tls_verify: :peer,
-      cacertfile: AppEnv.get_env(:tymeslot, :user_smtp_cacertfile),
+      cacertfile: AppEnv.get_env(:tymeslot, :custom_sender_cacertfile),
       log_config: false
     )
     |> Keyword.put(:relay, endpoint.address |> :inet.ntoa() |> to_string())

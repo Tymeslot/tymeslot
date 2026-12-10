@@ -200,7 +200,7 @@ defmodule Tymeslot.Notifications.Email.CustomGuestRecoveryTest do
 
   defp expect_guest_attempt(fun, reason) do
     expect(EmailServiceMock, fun, 2, fn email, details ->
-      assert details.email_sender.kind == :user_smtp
+      assert details.email_sender.kind == :custom_sender
       if email == "missed@example.com", do: {:error, reason}, else: {:ok, :sent}
     end)
   end

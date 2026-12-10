@@ -143,7 +143,7 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
   @spec from_organizer(Swoosh.Email.t(), String.t() | nil, Sender.t() | nil) :: Swoosh.Email.t()
   def from_organizer(email, name, sender \\ nil)
 
-  def from_organizer(email, _name, %Sender{kind: :user_smtp} = sender),
+  def from_organizer(email, _name, %Sender{kind: :custom_sender} = sender),
     do: from(email, {fetch_from_name(sender), fetch_from_email(sender)})
 
   def from_organizer(email, name, sender),

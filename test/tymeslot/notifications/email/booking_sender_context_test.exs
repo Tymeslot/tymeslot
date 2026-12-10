@@ -148,7 +148,7 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
 
     assert :ok = MeetingEmails.handle_confirmation_emails(%{"meeting_id" => meeting.id})
 
-    assert {:ok, %Sender{kind: :user_smtp}} =
+    assert {:ok, %Sender{kind: :custom_sender}} =
              MeetingEmails.with_meeting(meeting.id, "sender retry", &{:ok, &1.email_sender})
   end
 

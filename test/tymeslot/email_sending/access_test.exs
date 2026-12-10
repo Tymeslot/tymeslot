@@ -91,7 +91,7 @@ defmodule Tymeslot.EmailSending.AccessTest do
     assert Repo.get!(SendingIdentitySchema, identity.id).enabled
 
     {:ok, _settings} = AppSettings.update(%{custom_sender_enabled: true})
-    assert {:ok, %Sender{kind: :user_smtp, settings_id: id}} = resolve(owner)
+    assert {:ok, %Sender{kind: :custom_sender, settings_id: id}} = resolve(owner)
     assert id == identity.id
   end
 
@@ -109,14 +109,14 @@ defmodule Tymeslot.EmailSending.AccessTest do
     assert Repo.get!(SendingIdentitySchema, identity.id).enabled
 
     with_config(:tymeslot, :feature_access_checker, Tymeslot.Features.DefaultAccessChecker)
-    assert {:ok, %Sender{kind: :user_smtp}} = resolve(owner)
+    assert {:ok, %Sender{kind: :custom_sender}} = resolve(owner)
   end
 
   describe "a sender resolved before access was withdrawn cannot load credentials" do
     setup %{owner: owner} do
       {:ok, _settings} = AppSettings.update(%{custom_sender_enabled: true})
       saved_smtp_settings(owner, @identity, enabled: true)
-      assert {:ok, %Sender{kind: :user_smtp} = sender} = resolve(owner)
+      assert {:ok, %Sender{kind: :custom_sender} = sender} = resolve(owner)
       assert {:ok, _credentials} = EmailSending.delivery_credentials(sender)
       %{sender: sender}
     end

@@ -56,8 +56,8 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
   setup %{certificates: certificates} do
     with_config(:tymeslot,
       custom_sender_enabled: true,
-      user_smtp_destination_module: Destination,
-      user_smtp_cacertfile: certificates.cacertfile
+      custom_sender_destination_module: Destination,
+      custom_sender_cacertfile: certificates.cacertfile
     )
 
     freeze_clock(@now)
@@ -200,7 +200,7 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
 
     test "moving to a new server emails the owner", context do
       moved = FakeSmtpRelay.certificates(~c"smtp.example.net")
-      with_config(:tymeslot, user_smtp_cacertfile: moved.cacertfile)
+      with_config(:tymeslot, custom_sender_cacertfile: moved.cacertfile)
       use_relay(moved)
 
       assert {:ok, saved} =

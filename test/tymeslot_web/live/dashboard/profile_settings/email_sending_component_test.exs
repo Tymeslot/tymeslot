@@ -70,8 +70,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
   setup %{certificates: certificates} do
     with_config(:tymeslot,
       custom_sender_enabled: true,
-      user_smtp_destination_module: Destination,
-      user_smtp_cacertfile: certificates.cacertfile,
+      custom_sender_destination_module: Destination,
+      custom_sender_cacertfile: certificates.cacertfile,
       email_service_module: Tymeslot.Emails.EmailService
     )
 
@@ -382,7 +382,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
   end
 
   test "exhausted test-send budget is shown without opening a connection", context do
-    for _attempt <- 1..5, do: :ok = RateLimiter.consume(:user_smtp_test, context.user.id, 1)
+    for _attempt <- 1..5, do: :ok = RateLimiter.consume(:custom_sender_test, context.user.id, 1)
     {:ok, view, _html} = open_smtp_settings(context.conn)
     html = save(view)
     assert has_element?(view, "#app-flash-group-error", ErrorMessages.message(:rate_limited))
@@ -580,7 +580,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
   end
 
   test "a crashed test reports a fixed error without the submitted credentials", context do
-    with_config(:tymeslot, user_smtp_destination_module: RaisingDestination)
+    with_config(:tymeslot, custom_sender_destination_module: RaisingDestination)
     {:ok, view, _html} = open_smtp_settings(context.conn)
 
     log =

@@ -43,7 +43,7 @@ defmodule Tymeslot.EmailSending.Connections do
     # Only the acquisition request: the lock manager can stop, or fail to
     # answer, between its lookup and the call.
     :exit, {_reason, {GenServer, :call, [Lock, {:acquire, _key}, _timeout]}} ->
-      Logger.warning("User SMTP connection reservation unavailable")
+      Logger.warning("Custom sender connection reservation unavailable")
       {:error, :connection_unavailable}
   end
 
@@ -53,7 +53,7 @@ defmodule Tymeslot.EmailSending.Connections do
     # Tag callback outcomes so a returned error cannot look like a refused
     # acquisition and accidentally run the same SMTP work in another slot.
     case Lock.with_lock(
-           {:user_smtp_connection, owner_id, slot},
+           {:custom_sender_connection, owner_id, slot},
            fn -> {:smtp_connection_result, fun.()} end,
            mode: :non_blocking
          ) do

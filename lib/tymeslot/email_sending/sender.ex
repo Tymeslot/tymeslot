@@ -13,7 +13,7 @@ defmodule Tymeslot.EmailSending.Sender do
   defstruct [:kind, :owner_id, :settings_id, :revision, :from_name, :from_address]
 
   @type t :: %__MODULE__{
-          kind: :platform | :user_smtp,
+          kind: :platform | :custom_sender,
           owner_id: pos_integer() | nil,
           settings_id: pos_integer() | nil,
           revision: pos_integer() | nil,
@@ -38,7 +38,7 @@ defmodule Tymeslot.EmailSending.Sender do
   @spec from_settings(Tymeslot.EmailSending.SendingIdentitySchema.t()) :: t()
   def from_settings(settings) do
     %__MODULE__{
-      kind: :user_smtp,
+      kind: :custom_sender,
       owner_id: settings.user_id,
       settings_id: settings.id,
       revision: settings.revision,

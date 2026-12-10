@@ -78,7 +78,7 @@ defmodule Tymeslot.EmailSending.PurgeTest do
 
   test "a purged identity resolves to the platform sender", %{identities: [enabled | _]} do
     owner = %{organizer_user_id: enabled.user_id}
-    assert {:ok, %Sender{kind: :user_smtp}} = EmailSending.resolve_booking_sender(owner)
+    assert {:ok, %Sender{kind: :custom_sender}} = EmailSending.resolve_booking_sender(owner)
 
     EmailSending.purge_all_credentials()
 

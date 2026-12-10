@@ -1,4 +1,4 @@
-defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
+defmodule Tymeslot.Emails.CustomSenderDeliveryTest do
   @moduledoc """
   Drives resolved booking senders through real SMTP and independent breakers.
 
@@ -60,8 +60,8 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
   setup %{certificates: certificates} do
     with_config(:tymeslot,
       custom_sender_enabled: true,
-      user_smtp_destination_module: Destination,
-      user_smtp_cacertfile: certificates.cacertfile
+      custom_sender_destination_module: Destination,
+      custom_sender_cacertfile: certificates.cacertfile
     )
 
     owner = EmailSendingTestHelpers.custom_sender_owner(verified_at: Clock.utc_now())
@@ -129,7 +129,7 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
   end
 
   test "custom transport exceptions cannot escape through results or task logs", context do
-    with_config(:tymeslot, user_smtp_destination_module: RaisingDestination)
+    with_config(:tymeslot, custom_sender_destination_module: RaisingDestination)
 
     log =
       capture_log(fn ->
@@ -137,7 +137,7 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
                  Delivery.deliver(email(context.sender), sender: context.sender)
       end)
 
-    assert log =~ "User SMTP transport failed unexpectedly"
+    assert log =~ "Custom sender transport failed unexpectedly"
     refute log =~ "smtp-password-secret"
     refute_received {_reference, :smtp_session_opened}
     assert CircuitBreaker.status(Breakers.name(context.sender)).failure_count == 1

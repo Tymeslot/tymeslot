@@ -31,7 +31,7 @@ defmodule Tymeslot.Notifications.ContentBuilderTest do
       owner = insert(:user)
 
       sender = %Sender{
-        kind: :user_smtp,
+        kind: :custom_sender,
         owner_id: owner.id,
         settings_id: 42,
         revision: 3,

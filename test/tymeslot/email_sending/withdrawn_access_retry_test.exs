@@ -75,8 +75,8 @@ defmodule Tymeslot.EmailSending.WithdrawnAccessRetryTest do
 
     with_config(:tymeslot,
       custom_sender_enabled: true,
-      user_smtp_destination_module: Destination,
-      user_smtp_cacertfile: certificates.cacertfile,
+      custom_sender_destination_module: Destination,
+      custom_sender_cacertfile: certificates.cacertfile,
       withdrawn_smtp_test_port: relay.port,
       feature_access_checker: WithdrawingChecker,
       email_service_module: Tymeslot.Emails.EmailService,

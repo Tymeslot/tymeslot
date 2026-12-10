@@ -67,7 +67,7 @@ defmodule Tymeslot.Emails.Delivery do
   email breaker by default; tests pass their own so that no other delivery
   can change the counts they assert on.
 
-  `sender:` selects a resolved scheduling identity. User SMTP uses its own
+  `sender:` selects a resolved scheduling identity. A custom sender uses its own
   configuration-revision breaker and rechecks credentials before connecting.
   Scheduling and test sends share a ten-connection-per-owner cap on each node;
   contention returns `{:error, :rate_limited}` without changing breaker state.
@@ -86,7 +86,7 @@ defmodule Tymeslot.Emails.Delivery do
     end
   end
 
-  defp deliver_selected(email, %Sender{kind: :user_smtp} = sender, _opts) do
+  defp deliver_selected(email, %Sender{kind: :custom_sender} = sender, _opts) do
     with :ok <- check_sender_identity(email, sender) do
       Connections.with_owner(sender.owner_id, fn ->
         case EmailSending.delivery_credentials(sender) do

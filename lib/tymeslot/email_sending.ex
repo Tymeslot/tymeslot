@@ -88,7 +88,8 @@ defmodule Tymeslot.EmailSending do
     owner_id = Map.get(resource, :organizer_user_id)
 
     case Map.get(resource, :email_sender) do
-      %Sender{owner_id: ^owner_id, kind: kind} = sender when kind in [:platform, :user_smtp] ->
+      %Sender{owner_id: ^owner_id, kind: kind} = sender
+      when kind in [:platform, :custom_sender] ->
         {:ok, sender}
 
       nil ->
@@ -112,7 +113,7 @@ defmodule Tymeslot.EmailSending do
   """
   @spec delivery_credentials(Sender.t()) :: {:ok, map()} | {:error, atom()}
   def delivery_credentials(
-        %Sender{kind: :user_smtp, owner_id: owner_id, settings_id: id, revision: revision} =
+        %Sender{kind: :custom_sender, owner_id: owner_id, settings_id: id, revision: revision} =
           sender
       )
       when is_integer(owner_id) and owner_id > 0 and owner_id <= @max_id and
@@ -327,7 +328,7 @@ defmodule Tymeslot.EmailSending do
   """
   @spec record_delivery_outcome(Sender.t(), term()) :: :ok
   def record_delivery_outcome(
-        %Sender{kind: :user_smtp, owner_id: owner_id, settings_id: id, revision: revision} =
+        %Sender{kind: :custom_sender, owner_id: owner_id, settings_id: id, revision: revision} =
           sender,
         result
       )
@@ -341,11 +342,11 @@ defmodule Tymeslot.EmailSending do
     end
   rescue
     _error ->
-      Logger.warning("User SMTP delivery status unavailable")
+      Logger.warning("Custom sender delivery status unavailable")
       :ok
   catch
     _kind, _reason ->
-      Logger.warning("User SMTP delivery status terminated")
+      Logger.warning("Custom sender delivery status terminated")
       :ok
   end
 
@@ -411,7 +412,7 @@ defmodule Tymeslot.EmailSending do
   defp delete_version(_user_id, :new), do: {:error, :not_found}
 
   defp charge_test(user_id) do
-    case RateLimiter.consume(:user_smtp_test, user_id, 1) do
+    case RateLimiter.consume(:custom_sender_test, user_id, 1) do
       :ok -> :ok
       {:error, {:rate_limited, _remaining}} -> {:error, :rate_limited}
     end

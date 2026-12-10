@@ -111,11 +111,11 @@ defmodule Tymeslot.Mailer.SMTPAdapter do
     open_owned_by(options, owner, true)
   rescue
     _error ->
-      Logger.warning("User SMTP session failed unexpectedly")
+      Logger.warning("Custom sender session failed unexpectedly")
       {:error, :invalid_smtp_response}
   catch
     _kind, _reason ->
-      Logger.warning("User SMTP session terminated unexpectedly")
+      Logger.warning("Custom sender session terminated unexpectedly")
       {:error, :invalid_smtp_response}
   end
 
