@@ -1,14 +1,18 @@
 defmodule Tymeslot.Infrastructure.ObanEngineTest do
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :infrastructure
   @moduletag :workers
 
+  alias Ecto.Adapters.SQL.Sandbox
+  alias Ecto.Changeset
   alias Ecto.Multi
   alias Tymeslot.Infrastructure.CorrelationId
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.ObanEngine
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
 
   @queue :oban_engine_test
 
@@ -113,6 +117,73 @@ defmodule Tymeslot.Infrastructure.ObanEngineTest do
       job = insert_with_context(correlation_id: "bad id\n")
 
       assert job.meta == %{}
+    end
+  end
+
+  describe "a test refusing inserts" do
+    test "answers a matching insert with the refusal and stores nothing" do
+      JobRefusal.refuse_inserts(JobRefusal.worker(ContextWorker), :queue_not_available)
+
+      assert Oban.insert(ContextWorker.new(%{})) == {:error, :queue_not_available}
+      assert all_enqueued(worker: ContextWorker) == []
+    end
+
+    test "lets an insert the refusal does not match through" do
+      JobRefusal.refuse_inserts(&(Changeset.get_field(&1, :args)["n"] == 1), :refused)
+
+      assert {:error, :refused} = Oban.insert(ContextWorker.new(%{"n" => 1}))
+      assert {:ok, %Oban.Job{}} = Oban.insert(ContextWorker.new(%{"n" => 2}))
+      assert [%{args: %{"n" => 2}}] = all_enqueued(worker: ContextWorker)
+    end
+
+    test "fails an Ecto.Multi insert, rolling the transaction back" do
+      JobRefusal.refuse_inserts()
+
+      assert {:error, :job, :refused_by_test, _changes} =
+               Multi.new()
+               |> Oban.insert(:job, ContextWorker.new(%{}))
+               |> Repo.transaction()
+    end
+
+    test "reaches an insert made by a task working for the test" do
+      JobRefusal.refuse_inserts()
+
+      assert Task.await(Task.async(fn -> Oban.insert(ContextWorker.new(%{})) end)) ==
+               {:error, :refused_by_test}
+    end
+
+    test "never reaches an insert made outside the test's process tree" do
+      JobRefusal.refuse_inserts()
+      parent = self()
+
+      spawn(fn ->
+        Sandbox.allow(Repo, parent, self())
+        send(parent, {:inserted, Oban.insert(ContextWorker.new(%{}))})
+      end)
+
+      assert_receive {:inserted, {:ok, %Oban.Job{}}}
+    end
+
+    test "lets inserts through again once with_refused_inserts/3 returns" do
+      result =
+        JobRefusal.with_refused_inserts(JobRefusal.worker(ContextWorker), :refused, fn ->
+          Oban.insert(ContextWorker.new(%{}))
+        end)
+
+      assert result == {:error, :refused}
+      assert {:ok, %Oban.Job{}} = Oban.insert(ContextWorker.new(%{}))
+    end
+
+    test "puts an earlier refusal back once with_refused_inserts/3 returns" do
+      JobRefusal.refuse_inserts(JobRefusal.all(), :outer)
+
+      inner =
+        JobRefusal.with_refused_inserts(JobRefusal.all(), :inner, fn ->
+          Oban.insert(ContextWorker.new(%{}))
+        end)
+
+      assert inner == {:error, :inner}
+      assert Oban.insert(ContextWorker.new(%{})) == {:error, :outer}
     end
   end
 end

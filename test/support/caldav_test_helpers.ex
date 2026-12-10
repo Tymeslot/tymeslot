@@ -93,6 +93,120 @@ defmodule Tymeslot.CalDAVTestHelpers do
   end
 
   @doc """
+  A principal's answer to the calendarserver.org proxy PROPFIND, in the shape
+  Nextcloud and Baïkal (both sabre/dav) send: the principals that made it
+  their write delegate under `calendar-proxy-write-for`, their read delegate
+  under `calendar-proxy-read-for`. Zimbra's and iCloud's answers are not
+  verified against a live server.
+  """
+  @spec proxy_for_xml([String.t()], [String.t()]) :: String.t()
+  def proxy_for_xml(write_for, read_for) do
+    """
+    <d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:cs="http://calendarserver.org/ns/">
+      <d:response>
+        <d:href>/remote.php/dav/principals/users/bob/</d:href>
+        <d:propstat>
+          <d:prop>
+            <cs:calendar-proxy-write-for>#{hrefs(write_for)}</cs:calendar-proxy-write-for>
+            <cs:calendar-proxy-read-for>#{hrefs(read_for)}</cs:calendar-proxy-read-for>
+          </d:prop>
+          <d:status>HTTP/1.1 200 OK</d:status>
+        </d:propstat>
+      </d:response>
+    </d:multistatus>
+    """
+  end
+
+  @doc """
+  The proxy PROPFIND answered by a server without the calendarserver.org
+  proxy extension (Radicale, a plain RFC 4791 server): both properties named
+  back in a 404 `propstat`, as RFC 4918 §9.1 has it.
+  """
+  @spec proxy_for_not_found_xml() :: String.t()
+  def proxy_for_not_found_xml do
+    """
+    <d:multistatus xmlns:d="DAV:">
+      <d:response>
+        <d:href>/remote.php/dav/principals/users/bob/</d:href>
+        <d:propstat>
+          <d:prop>
+            <x1:calendar-proxy-write-for xmlns:x1="http://calendarserver.org/ns/"/>
+            <x1:calendar-proxy-read-for xmlns:x1="http://calendarserver.org/ns/"/>
+          </d:prop>
+          <d:status>HTTP/1.1 404 Not Found</d:status>
+        </d:propstat>
+      </d:response>
+    </d:multistatus>
+    """
+  end
+
+  @doc """
+  A delegator's principal answering for its display name, calendar home and
+  addresses. `name` may be blank and `address` `nil`, the way a principal
+  without them answers.
+  """
+  @spec delegator_principal_xml(String.t(), String.t(), String.t(), String.t() | nil) ::
+          String.t()
+  def delegator_principal_xml(principal_href, name, home_href, address) do
+    address_hrefs = if address, do: "<d:href>mailto:#{address}</d:href>", else: ""
+
+    """
+    <d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">
+      <d:response>
+        <d:href>#{principal_href}</d:href>
+        <d:propstat>
+          <d:prop>
+            <d:displayname>#{name}</d:displayname>
+            <cal:calendar-home-set><d:href>#{home_href}</d:href></cal:calendar-home-set>
+            <cal:calendar-user-address-set>#{address_hrefs}<d:href>#{principal_href}</d:href></cal:calendar-user-address-set>
+          </d:prop>
+          <d:status>HTTP/1.1 200 OK</d:status>
+        </d:propstat>
+      </d:response>
+    </d:multistatus>
+    """
+  end
+
+  @doc """
+  A Depth 1 listing of the calendar home at `home_href`: the home itself, then
+  one calendar per `{href, display_name, privileges}`, where `privileges` is a
+  list of `DAV:` privilege names such as `["read", "write"]`.
+  """
+  @spec calendar_listing_xml(String.t(), [{String.t(), String.t(), [String.t()]}]) ::
+          String.t()
+  def calendar_listing_xml(home_href, calendars) do
+    responses =
+      Enum.map_join(calendars, fn {href, name, privileges} ->
+        """
+        <d:response>
+          <d:href>#{href}</d:href>
+          <d:propstat>
+            <d:prop>
+              <d:resourcetype><d:collection/><cal:calendar/></d:resourcetype>
+              <d:displayname>#{name}</d:displayname>
+              <d:current-user-privilege-set>#{Enum.map_join(privileges, &"<d:privilege><d:#{&1}/></d:privilege>")}</d:current-user-privilege-set>
+            </d:prop>
+            <d:status>HTTP/1.1 200 OK</d:status>
+          </d:propstat>
+        </d:response>
+        """
+      end)
+
+    """
+    <d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">
+      <d:response>
+        <d:href>#{home_href}</d:href>
+        <d:propstat>
+          <d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop>
+          <d:status>HTTP/1.1 200 OK</d:status>
+        </d:propstat>
+      </d:response>
+      #{responses}
+    </d:multistatus>
+    """
+  end
+
+  @doc """
   Answers the two PROPFINDs `CalDAV.Discovery.calendar_user_addresses/1`
   sends, as an Open-Xchange account owning `addresses` would, for a
   `Req.Test` stub that still answers the test's other requests itself:
@@ -113,4 +227,6 @@ defmodule Tymeslot.CalDAVTestHelpers do
 
     Conn.send_resp(conn, 207, xml)
   end
+
+  defp hrefs(hrefs), do: Enum.map_join(hrefs, &"<d:href>#{&1}</d:href>")
 end

@@ -8,7 +8,7 @@ defmodule Tymeslot.Bookings.Orchestrator do
 
   @behaviour Tymeslot.Bookings.Submitter
 
-  alias Tymeslot.Bookings.{Create, Errors, Policy, Refusal, RescheduleSeat, Submitter}
+  alias Tymeslot.Bookings.{Create, Errors, Policy, Refusal, Reschedule, RescheduleSeat, Submitter}
   alias Tymeslot.BookingSeries
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingQueries
@@ -191,6 +191,6 @@ defmodule Tymeslot.Bookings.Orchestrator do
 
   defp reschedule_meeting(meeting_uid, meeting_params, organizer_user_id)
        when is_integer(organizer_user_id) do
-    Meetings.reschedule_meeting(meeting_uid, meeting_params, organizer_user_id)
+    Reschedule.execute(meeting_uid, meeting_params, organizer_user_id)
   end
 end

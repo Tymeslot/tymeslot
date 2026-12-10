@@ -430,7 +430,6 @@ from_name =
 config :tymeslot, :email,
   from_name: from_name,
   from_email: from_email,
-  support_email: System.get_env("EMAIL_SUPPORT_ADDRESS") || from_email,
   contact_recipient: System.get_env("EMAIL_CONTACT_RECIPIENT") || from_email,
   domain:
     System.get_env("PHX_HOST") ||
@@ -522,6 +521,21 @@ end
 case String.downcase(System.get_env("MEETING_PAYMENTS_ENABLED", "false")) do
   truthy when truthy in ["true", "1", "yes"] ->
     config :tymeslot, :meeting_payments_enabled, true
+
+  _ ->
+    :ok
+end
+
+# Whether users may send booking emails from their own email server. Unset
+# leaves it to the admin settings page; a recognised value pins the setting
+# there (Tymeslot.AppSettings.EnvPins), and any other value is reported at
+# boot and changes nothing.
+case String.downcase(System.get_env("CUSTOM_SENDER_ENABLED", "")) do
+  truthy when truthy in ["true", "1", "yes"] ->
+    config :tymeslot, :custom_sender_enabled, true
+
+  falsy when falsy in ["false", "0", "no"] ->
+    config :tymeslot, :custom_sender_enabled, false
 
   _ ->
     :ok

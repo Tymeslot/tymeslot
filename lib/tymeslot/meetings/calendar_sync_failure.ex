@@ -1,0 +1,54 @@
+defmodule Tymeslot.Meetings.CalendarSyncFailure do
+  @moduledoc """
+  Tells a meeting's owner that its calendar event could not be written and
+  needs their attention, for the failures `Tymeslot.Meetings.CalendarEventSync`
+  gives up on.
+
+  The operator is alerted here, where the failure is known, with the reason
+  as it is; the owner's email goes out from a job, so a failed send is
+  retried, and the alert is not repeated with it. A failure the owner caused
+  and only they can undo raises no alert: there is nothing for an operator
+  to do about it.
+  """
+
+  alias Tymeslot.Emails.EmailScheduler
+  alias Tymeslot.Emails.Templates.CalendarSyncError
+  alias Tymeslot.Infrastructure.AdminAlerts
+  alias Tymeslot.Infrastructure.Logging.LogFormat
+
+  require Logger
+
+  # The calendar the meeting was booked into left its integration's list:
+  # it was deleted, or its share or delegation was withdrawn. Deselecting a
+  # calendar keeps it listed, so that alone never reaches this reason.
+  @owner_only [:booking_calendar_unavailable]
+
+  @doc """
+  Schedules the owner's email for `meeting`, saying why in `error_reason`
+  (see `CalendarSyncError.storable_reason/1`), and raises the operator alert
+  unless the owner alone can act on the reason (see the moduledoc).
+  """
+  @spec notify_owner(map(), term()) :: :ok | {:error, term()}
+  def notify_owner(meeting, error_reason) do
+    Logger.info("Scheduling calendar sync error notification to owner",
+      meeting_id: meeting.id,
+      error: LogFormat.reason(error_reason)
+    )
+
+    if error_reason not in @owner_only, do: alert_operator(meeting, error_reason)
+
+    EmailScheduler.schedule_calendar_sync_error(meeting.id, error_reason)
+  end
+
+  defp alert_operator(meeting, error_reason) do
+    AdminAlerts.report(:calendar_sync_error,
+      summary: "Calendar sync failed for meeting",
+      reason: error_reason,
+      context: %{
+        meeting_id: meeting.id,
+        owner_email: CalendarSyncError.recipient_email(meeting),
+        calendar_integration_id: Map.get(meeting, :calendar_integration_id)
+      }
+    )
+  end
+end

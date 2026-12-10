@@ -7,13 +7,10 @@ defmodule Tymeslot.Integrations.Calendar.ProviderEventTimeParseTest do
   uid, which authorises cancelling the booking.
   """
 
-  # async: false: the capture handler sees every process's log events, and
-  # these tests match on a message other provider tests could also produce.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integrations
   @moduletag :calendar
-  @moduletag sync: :logger
 
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
@@ -22,7 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderEventTimeParseTest do
   @message "Could not parse a calendar event time"
 
   setup do
-    LogCapture.attach()
+    LogCapture.attach(scope: :test)
     :ok
   end
 

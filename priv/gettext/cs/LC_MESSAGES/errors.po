@@ -862,6 +862,26 @@ msgstr "je již adresou jedné z vašich rezervačních stránek"
 msgid "is already the address of one of your meeting types"
 msgstr "je již adresou jednoho z vašich typů schůzek"
 
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be a public SMTP hostname"
+msgstr "musí být veřejný název hostitele SMTP"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be valid UTF-8"
+msgstr "musí být platný text UTF-8"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must match the selected SMTP port"
+msgstr "musí odpovídat vybranému portu SMTP"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must not contain control characters"
+msgstr "nesmí obsahovat řídicí znaky"
+
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Invitation links work only for one-to-one meeting types."
@@ -876,6 +896,11 @@ msgstr "musí být v budoucnosti"
 #, elixir-autogen, elixir-format
 msgid "invitation links"
 msgstr "odkazy na pozvání"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be entered again for the new server"
+msgstr "je třeba zadat znovu pro nový server"
 
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format
@@ -951,3 +976,26 @@ msgstr "Placené skupinové typy schůzek nelze rezervovat jako sérii."
 #, elixir-autogen, elixir-format
 msgid "The form was sent a moment too soon after it opened. Please check your details and send it again."
 msgstr "Formulář byl odeslán příliš brzy po otevření. Zkontrolujte prosím své údaje a odešlete ho znovu."
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} není platná adresa poštovní schránky"
+
+#: lib/tymeslot_web/gettext/ecto_error_msgids.ex
+#, elixir-autogen, elixir-format
+msgid "can list at most %{count} mailboxes"
+msgid_plural "can list at most %{count} mailboxes"
+msgstr[0] "může obsahovat nejvýše %{count} poštovní schránku"
+msgstr[1] "může obsahovat nejvýše %{count} poštovní schránky"
+msgstr[2] "může obsahovat nejvýše %{count} poštovních schránek"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "can only be set on an Exchange integration"
+msgstr "lze nastavit jen u integrace Exchange"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "is your own mailbox"
+msgstr "je vaše vlastní poštovní schránka"

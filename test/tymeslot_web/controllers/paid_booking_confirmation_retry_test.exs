@@ -4,13 +4,14 @@ defmodule TymeslotWeb.PaidBookingConfirmationRetryTest do
 
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: [:meck, :mailbox, :app_env]
+  @moduletag sync: [:mailbox, :app_env]
 
   import Tymeslot.Factory
 
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.PaymentTestHelpers
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
 
@@ -77,21 +78,11 @@ defmodule TymeslotWeb.PaidBookingConfirmationRetryTest do
     payload: payload
   } do
     # The confirmation's insert reports a failure; every other job inserts.
-    :meck.new(Oban, [:passthrough])
-
-    :meck.expect(Oban, :insert, fn
-      %Ecto.Changeset{changes: %{args: %{"action" => "send_confirmation_emails"}}} ->
-        {:error, :queue_not_available}
-
-      changeset ->
-        :meck.passthrough([changeset])
-    end)
-
-    try do
-      assert conn |> post_connect(payload) |> response(503) == ""
-    after
-      :meck.unload(Oban)
-    end
+    JobRefusal.with_refused_inserts(
+      JobRefusal.action("send_confirmation_emails"),
+      :queue_not_available,
+      fn -> assert conn |> post_connect(payload) |> response(503) == "" end
+    )
 
     reloaded_payment = Repo.reload!(payment)
     assert reloaded_payment.status == :pending

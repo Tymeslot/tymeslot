@@ -232,7 +232,8 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ProviderCommon do
       base_url: integration.base_url,
       username: decrypted.username,
       password: decrypted.password,
-      calendar_paths: integration.calendar_paths
+      calendar_paths: integration.calendar_paths,
+      known_calendars: integration.calendar_list
     }
 
     provider_module.discover_calendars(provider_module.new(config))

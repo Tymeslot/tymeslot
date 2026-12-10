@@ -138,11 +138,6 @@ msgstr "Gerir calendários"
 msgid "No calendars connected yet"
 msgstr "Ainda não há calendários ligados"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
-#, elixir-autogen, elixir-format
-msgid "Not a Google Calendar"
-msgstr "Não é um Google Calendar"
-
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Paused"
@@ -198,6 +193,7 @@ msgstr "Sincronize a sua disponibilidade para evitar marcações duplicadas."
 msgid "These calendars are currently ignored during conflict checking."
 msgstr "Estes calendários estão atualmente a ser ignorados na verificação de conflitos."
 
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "This calendar integration is no longer available."
@@ -458,3 +454,8 @@ msgstr "Os contactos desta conta passam a ser sugeridos quando convida pessoas."
 #, elixir-autogen, elixir-format
 msgid "Suggest contacts from this account's address books when you invite people"
 msgstr "Sugerir contactos dos livros de endereços desta conta quando convida pessoas"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
+#, elixir-autogen, elixir-format
+msgid "Allow Tymeslot to use calendars other people share with you"
+msgstr "Permitir que o Tymeslot use os calendários que outras pessoas partilham consigo"

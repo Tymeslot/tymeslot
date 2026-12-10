@@ -6,6 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
   """
 
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :integration
@@ -21,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
   alias Tymeslot.Integrations.Calendar.Runtime.EventFetcher
   alias Tymeslot.MeetingTypes
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.SyncExchangeCalendarWorker
 
   @moduletag :capture_log
 
@@ -189,6 +191,161 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
                OwnerActions.set_calendar_state(user.id, integration.id, "boss", :block)
 
       assert state_of(integration, "boss") == :block
+    end
+  end
+
+  describe "a calendar of another person's Exchange mailbox" do
+    # It stands for that whole mailbox, as the login's main calendar stands
+    # for the login's own, but is used like any other calendar: its busy time
+    # is read only while it is shown and set to block.
+    setup %{user: user} do
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "exchange",
+          default_booking_calendar_id: "main",
+          calendar_list: [
+            %{id: "main", name: "Calendar", primary: true, selected: true},
+            %{id: "team", name: "Team", selected: true, blocks_availability: false},
+            %{id: "alex-cal", name: "Calendar", owner_address: "alex@example.com"}
+          ]
+        )
+
+      %{integration: integration}
+    end
+
+    test "moves between off, show only and show and block", %{
+      user: user,
+      integration: integration
+    } do
+      for state <- [:block, :show, :off, :block] do
+        assert {:ok, _updated} =
+                 OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", state)
+
+        assert state_of(integration, "alex-cal") == state
+      end
+    end
+
+    test "is not shown or hidden through the main calendar's switch", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:error, :not_exchange_main} =
+               OwnerActions.set_calendar_shown(user.id, integration.id, "alex-cal", true)
+
+      assert state_of(integration, "alex-cal") == :off
+    end
+
+    test "keeps showing and blocking while a meeting type books into it", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:ok, _updated} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", :block)
+
+      insert(:meeting_type,
+        user: user,
+        calendar_integration_id: integration.id,
+        target_calendar_id: "alex-cal"
+      )
+
+      for state <- [:off, :show] do
+        assert {:error, :booking_calendar} =
+                 OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", state)
+      end
+
+      assert state_of(integration, "alex-cal") == :block
+    end
+
+    # Its busy time is read only while it blocks, so a sync is asked for at
+    # once rather than at the next scheduled one, which would leave it
+    # blocking nothing until then.
+    test "asks for a sync when it starts to block, and only then", %{
+      user: user,
+      integration: integration
+    } do
+      job = [worker: SyncExchangeCalendarWorker, args: %{calendar_integration_id: integration.id}]
+
+      assert {:ok, _updated} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", :show)
+
+      refute_enqueued(job)
+
+      assert {:ok, _updated} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", :block)
+
+      assert_enqueued(job)
+    end
+
+    test "asks for a sync when a meeting type starts booking into it", %{
+      user: user,
+      integration: integration
+    } do
+      job = [worker: SyncExchangeCalendarWorker, args: %{calendar_integration_id: integration.id}]
+
+      assert {:ok, _updated} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", :show)
+
+      assert {:ok, _meeting_type} =
+               MeetingTypes.create_meeting_type(%{
+                 user_id: user.id,
+                 name: "Cover for Alex",
+                 duration_minutes: 30,
+                 calendar_integration_id: integration.id,
+                 target_calendar_id: "alex-cal"
+               })
+
+      assert state_of(integration, "alex-cal") == :block
+      assert_enqueued(job)
+    end
+
+    test "asks for no sync when the meeting type booking into it is not written", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:ok, _updated} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", :show)
+
+      assert {:error, %Ecto.Changeset{}} =
+               MeetingTypes.create_meeting_type(%{
+                 user_id: user.id,
+                 name: "",
+                 duration_minutes: 30,
+                 calendar_integration_id: integration.id,
+                 target_calendar_id: "alex-cal"
+               })
+
+      assert state_of(integration, "alex-cal") == :show
+
+      refute_enqueued(
+        worker: SyncExchangeCalendarWorker,
+        args: %{calendar_integration_id: integration.id}
+      )
+    end
+
+    test "asks for a sync when it becomes the default booking calendar", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:ok, _updated} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", :show)
+
+      assert {:ok, _updated} = Blocking.set_default_booking_calendar(integration, "alex-cal")
+
+      assert state_of(integration, "alex-cal") == :block
+
+      assert_enqueued(
+        worker: SyncExchangeCalendarWorker,
+        args: %{calendar_integration_id: integration.id}
+      )
+    end
+
+    test "leaves the login's own folders as they were: one cannot block", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:error, :cannot_block} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "team", :block)
     end
   end
 

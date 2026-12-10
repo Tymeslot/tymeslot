@@ -10,6 +10,7 @@ defmodule Tymeslot.MeetingsContext.LifecycleTest do
   import Mox
 
   alias Tymeslot.Bookings.Create
+  alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.TestMocks
@@ -128,7 +129,7 @@ defmodule Tymeslot.MeetingsContext.LifecycleTest do
       }
 
       assert {:ok, rescheduled} =
-               Meetings.reschedule_meeting(meeting.uid, new_params, user.id)
+               Reschedule.execute(meeting.uid, new_params, user.id)
 
       assert DateTime.to_date(rescheduled.start_time) == new_date
       assert rescheduled.status == :confirmed
@@ -153,7 +154,7 @@ defmodule Tymeslot.MeetingsContext.LifecycleTest do
       }
 
       assert {:error, _reason} =
-               Meetings.reschedule_meeting(meeting.uid, new_params, user.id)
+               Reschedule.execute(meeting.uid, new_params, user.id)
     end
   end
 end

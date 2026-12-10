@@ -82,7 +82,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequest do
           stage_subtitle: details.meeting_type
         )
 
-      MjmlEmail.base_email()
+      MjmlEmail.base_email(sender: Map.get(details, :email_sender))
       |> to({details.organizer_name, organizer_email})
       |> MjmlEmail.put_reply_to(details.attendee_name, details.attendee_email)
       |> subject(organizer_subject(details))
@@ -118,7 +118,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequest do
             )
         )
 
-      MjmlEmail.base_email()
+      MjmlEmail.base_email(sender: Map.get(details, :email_sender))
       |> to({details.attendee_name, attendee_email})
       |> MjmlEmail.put_reply_to(details.organizer_name, details.organizer_email)
       |> subject(attendee_subject(details))

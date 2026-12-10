@@ -8,44 +8,28 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleLoadOnceTest do
   read what it loaded.
 
   Counted at the query itself, the lookup by the booking's uid (which names
-  the uid first, unlike a count that leaves the booking out), in whichever
-  process makes it.
+  the uid first, unlike a count that leaves the booking out), in any process
+  working for the test: the test itself for the static render, the LiveView,
+  and the tasks it starts.
   """
-  # The query handler is global, so a concurrent test would add its own reads.
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :bookings
   @moduletag :live
   @moduletag :integration
-  @moduletag sync: :telemetry
 
   import Mox
   import Tymeslot.BookingTestHelpers
 
   alias Tymeslot.RescheduleTestSetup
+  alias Tymeslot.Test.TelemetryCapture
 
   setup :verify_on_exit!
 
   setup tags do
     context = RescheduleTestSetup.reschedule_journey(tags)
-    uid = context[:meeting].uid
-
-    parent = self()
-    ref = make_ref()
-    handler_id = "reschedule-load-#{inspect(ref)}"
-
-    :telemetry.attach(
-      handler_id,
-      [:tymeslot, :repo, :query],
-      fn _event, _measurements, %{source: source, params: params}, _config ->
-        if source == "meetings" and match?([^uid | _], params),
-          do: send(parent, {:booking_load, ref})
-      end,
-      nil
-    )
-
-    on_exit(fn -> :telemetry.detach(handler_id) end)
+    ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])
 
     Keyword.merge(context, ref: ref)
   end
@@ -58,7 +42,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleLoadOnceTest do
   } do
     {:ok, _view, _html} = live(conn, page_path(profile, meeting))
 
-    assert loads(ref) == 2
+    assert loads(ref, meeting.uid) == 2
   end
 
   @tag :capture_log
@@ -74,7 +58,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleLoadOnceTest do
       navigate_to_booking_form(conn, profile, meeting_type, reschedule_meeting_uid: meeting.uid)
 
     assert render(view) =~ ~s(value="Test Attendee")
-    assert loads(ref) == 2
+    assert loads(ref, meeting.uid) == 2
   end
 
   test "applying the URL again loads the booking afresh", %{
@@ -85,19 +69,24 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleLoadOnceTest do
   } do
     path = page_path(profile, meeting)
     {:ok, view, _html} = live(conn, path)
-    _mounted = loads(ref)
+    _mounted = loads(ref, meeting.uid)
 
     render_patch(view, path)
 
-    assert loads(ref) == 1
+    assert loads(ref, meeting.uid) == 1
   end
 
   defp page_path(profile, meeting),
     do: "/#{profile.username}?timezone=UTC&reschedule_meeting_uid=#{meeting.uid}"
 
-  defp loads(ref, count \\ 0) do
+  defp loads(ref, uid, count \\ 0) do
     receive do
-      {:booking_load, ^ref} -> loads(ref, count + 1)
+      {[:tymeslot, :repo, :query], ^ref, _measurements,
+       %{source: "meetings", params: [^uid | _rest]}} ->
+        loads(ref, uid, count + 1)
+
+      {[:tymeslot, :repo, :query], ^ref, _measurements, _metadata} ->
+        loads(ref, uid, count)
     after
       0 -> count
     end

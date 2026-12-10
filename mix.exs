@@ -4,7 +4,7 @@ defmodule Tymeslot.MixProject do
   def project do
     [
       app: :tymeslot,
-      version: "1.56.0",
+      version: "1.57.0",
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
@@ -165,12 +165,13 @@ defmodule Tymeslot.MixProject do
       # Plug for setting conn.remote_ip from proxy headers
       {:remote_ip, "~> 1.1"},
       {:stream_data, "~> 1.1", only: :test},
-      # The browser suite's driver. Pinned to the last releases that support
-      # Playwright 1.63, the version `assets/package.json` installs and the
-      # one the SaaS media and e2e_matrix tools use, so one browser build
-      # serves all three; move all of them together.
-      {:phoenix_test_playwright, "~> 0.18.0", only: :test, runtime: false},
-      {:playwright_ex, "~> 0.14.0", only: :test, runtime: false},
+      # The browser suite's driver. Pinned to the minor releases that drive
+      # Playwright 1.64 (playwright_ex rejects an older driver at startup),
+      # the version `assets/package.json` installs and the one the SaaS
+      # media and e2e_matrix tools use, so one browser build serves all
+      # three; move all of them together.
+      {:phoenix_test_playwright, "~> 0.19.0", only: :test, runtime: false},
+      {:playwright_ex, "~> 0.16.0", only: :test, runtime: false},
       {:phoenix_ecto, "~> 4.6"}
     ]
   end
@@ -217,6 +218,9 @@ defmodule Tymeslot.MixProject do
       # The Vitest suite under assets/, which `mix test` does not reach. A
       # `mix precommit` step and a CI step of its own.
       "test.js": [&run_js_tests/1],
+      # npm's advisories against assets/package-lock.json. A `mix precommit`
+      # step, and a nightly CI check of its own.
+      "npm.audit": [&run_npm_audit/1],
       "assets.setup": [
         "tailwind.install --if-missing",
         "tymeslot.tailwind.verify",
@@ -314,6 +318,13 @@ defmodule Tymeslot.MixProject do
 
     npm!(["test"], assets)
   end
+
+  # Reads only the lockfile, so it needs no node_modules. Like `hex.audit`, it
+  # asks the live registry, so its answer can change without any commit here.
+  # Every package it reads is a dev-only test tool, so the gate fails only on
+  # high and critical advisories; the nightly audit reports every severity.
+  defp run_npm_audit(_args),
+    do: npm!(["audit", "--audit-level=high"], Path.expand("assets", __DIR__))
 
   defp npm!(args, dir) do
     unless System.find_executable("npm") do

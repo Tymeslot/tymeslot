@@ -7,6 +7,8 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.IgnorerTest do
   import ExUnit.CaptureLog
 
   alias ErrorTracker.Error
+  alias ErrorTracker.Stacktrace
+  alias Phoenix.Socket.V2.JSONSerializer
   alias Tymeslot.Infrastructure.ErrorTracking.Ignorer
 
   defmodule ServerFaultError do
@@ -15,6 +17,19 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.IgnorerTest do
 
   # ErrorTracker records an exception's kind as `to_string(module)`.
   defp error_for(module), do: %Error{kind: to_string(module)}
+
+  # What ErrorTracker records for the exception the socket's serializer
+  # raises reading `frame`, attributed from the real stack.
+  defp undecodable_frame_error(frame) do
+    JSONSerializer.decode!(frame, opcode: :text)
+  rescue
+    exception ->
+      {:ok, stacktrace} = Stacktrace.new(__STACKTRACE__)
+      {:ok, error} = Error.new(exception.__struct__, Exception.message(exception), stacktrace)
+      error
+  else
+    message -> flunk("expected #{inspect(frame)} to be undecodable, got #{inspect(message)}")
+  end
 
   # The context shapes ErrorTracker's integrations record.
   @request %{"request.path" => "/jane/30min", "request.method" => "GET"}
@@ -115,6 +130,34 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.IgnorerTest do
 
       refute Ignorer.ignore?(error, @job)
       refute Ignorer.ignore?(error, %{})
+    end
+
+    test "ignores a frame a client sent a LiveView WebSocket that could not be decoded" do
+      for frame <- [~s({"topic":"lv:phx-1","event":"phx_join"}), "not json", ~s(["1","1"])],
+          path <- ["/live/websocket", "/embed-live/websocket"] do
+        error = undecodable_frame_error(frame)
+
+        assert Ignorer.ignore?(error, %{"request.path" => path}),
+               "expected #{inspect(frame)} on #{path} ignored (#{error.source_function})"
+      end
+    end
+
+    test "tracks the same decoding failure outside a LiveView WebSocket" do
+      error = undecodable_frame_error("not json")
+
+      refute Ignorer.ignore?(error, @request)
+      refute Ignorer.ignore?(error, %{"request.path" => "/live/longpoll"})
+      refute Ignorer.ignore?(error, @job)
+    end
+
+    test "tracks an exception raised elsewhere on a LiveView WebSocket" do
+      error = %Error{
+        kind: "Elixir.RuntimeError",
+        reason: "boom",
+        source_function: "Phoenix.Socket.V2.JSONSerializer.encode!/1"
+      }
+
+      refute Ignorer.ignore?(error, %{"request.path" => "/live/websocket"})
     end
 
     test "ignores a query PostgreSQL refused for a null byte sent to a request or a LiveView" do

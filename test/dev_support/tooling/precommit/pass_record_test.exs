@@ -78,10 +78,11 @@ defmodule Tymeslot.Precommit.PassRecordTest do
     assert {[^migrations], []} = PassRecord.split(PassRecord.open(ctx.opts), [migrations])
   end
 
-  test "hex.audit is never recorded, since its answer is not in the tree", ctx do
-    pass(PassRecord.open(ctx.opts), [@hex])
+  test "the registry audits are never recorded, since their answers are not in the tree", ctx do
+    npm = {"npm.audit", ~w[npm.audit], :dev}
+    pass(PassRecord.open(ctx.opts), [@hex, npm])
 
-    assert {[@hex], []} = PassRecord.split(PassRecord.open(ctx.opts), [@hex])
+    assert {[@hex, ^npm], []} = PassRecord.split(PassRecord.open(ctx.opts), [@hex, npm])
   end
 
   test "a tree that moved during the run records nothing", ctx do

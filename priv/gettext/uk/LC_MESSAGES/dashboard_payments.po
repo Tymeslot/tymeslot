@@ -625,3 +625,8 @@ msgstr "Валюту оновлено. Ціни на платні типи зу�
 #, elixir-autogen, elixir-format
 msgid "Unable to verify subscription status. Please try again."
 msgstr "Не вдалося перевірити статус підписки. Спробуйте ще раз."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
+#, elixir-autogen, elixir-format
+msgid "These bookings were confirmed, then expired when a request to move them went unanswered. They are not refunded automatically: refund them here or in Stripe."
+msgstr "Ці бронювання було підтверджено, але згодом вони стали простроченими, бо запит на перенесення залишився без відповіді. Кошти за них автоматично не повертаються: поверніть їх тут або в Stripe."

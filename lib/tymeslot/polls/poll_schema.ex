@@ -6,7 +6,6 @@ defmodule Tymeslot.Polls.PollSchema do
   import Ecto.Changeset
 
   alias Tymeslot.Auth.UserSchema
-  alias Tymeslot.Bookings.CreateAdHoc
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Meetings.MeetingSchema
@@ -30,7 +29,7 @@ defmodule Tymeslot.Polls.PollSchema do
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
 
-  @type t :: %__MODULE__{}
+  @type t :: %__MODULE__{email_sender: Tymeslot.EmailSending.Sender.t() | nil}
 
   schema "polls" do
     field(:title, :string)
@@ -72,6 +71,10 @@ defmodule Tymeslot.Polls.PollSchema do
     # has one (`Tymeslot.Polls.PollLocation`).
     field(:location_kind, Ecto.Enum, values: [:video, :in_person, :custom])
     field(:location_details, :string)
+
+    # One execution shares this nonsecret identity across all recipient copies.
+    # It is never cast from user input or persisted with the poll.
+    field(:email_sender, :any, virtual: true)
 
     belongs_to(:user, UserSchema, type: :id)
     belongs_to(:meeting_type, MeetingTypeSchema, type: :id)
@@ -309,7 +312,7 @@ defmodule Tymeslot.Polls.PollSchema do
     |> clear_location([:venue_id, :video_integration_id])
     |> update_change(:location_details, &trim_to_nil/1)
     |> validate_required([:location_details])
-    |> validate_length(:location_details, max: CreateAdHoc.custom_location_max_length())
+    |> validate_length(:location_details, max: Constraints.location_details_max_length())
   end
 
   defp clear_location(changeset, fields),

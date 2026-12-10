@@ -278,7 +278,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeeting do
 
   # A Place typed for the event carries into the meeting
   # (`carry_place/2`), and an event's may run past a meeting's limit
-  # (`CreateAdHoc.custom_location_max_length/0`).
+  # (`Constraints.location_details_max_length/0`).
   def refusal_message(:location, :too_long),
     do:
       dgettext(

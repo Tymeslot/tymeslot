@@ -844,6 +844,26 @@ msgstr "is al het adres van een van je boekingspagina's"
 msgid "is already the address of one of your meeting types"
 msgstr "is al het adres van een van je soorten afspraken"
 
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be a public SMTP hostname"
+msgstr "moet een openbare SMTP-hostnaam zijn"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be valid UTF-8"
+msgstr "moet geldige UTF-8 zijn"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must match the selected SMTP port"
+msgstr "moet overeenkomen met de gekozen SMTP-poort"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must not contain control characters"
+msgstr "mag geen besturingstekens bevatten"
+
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Invitation links work only for one-to-one meeting types."
@@ -858,6 +878,11 @@ msgstr "moet in de toekomst liggen"
 #, elixir-autogen, elixir-format
 msgid "invitation links"
 msgstr "uitnodigingslinks"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be entered again for the new server"
+msgstr "moet opnieuw worden ingevoerd voor de nieuwe server"
 
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format
@@ -933,3 +958,25 @@ msgstr "Betaalde groepsafspraken kunnen niet als reeks worden geboekt."
 #, elixir-autogen, elixir-format
 msgid "The form was sent a moment too soon after it opened. Please check your details and send it again."
 msgstr "Het formulier is te snel na het openen verstuurd. Controleer je gegevens en verstuur het opnieuw."
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} is geen geldig postvakadres"
+
+#: lib/tymeslot_web/gettext/ecto_error_msgids.ex
+#, elixir-autogen, elixir-format
+msgid "can list at most %{count} mailboxes"
+msgid_plural "can list at most %{count} mailboxes"
+msgstr[0] "kan maximaal %{count} postvak bevatten"
+msgstr[1] "kan maximaal %{count} postvakken bevatten"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "can only be set on an Exchange integration"
+msgstr "kan alleen worden ingesteld bij een Exchange-koppeling"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "is your own mailbox"
+msgstr "is je eigen postvak"

@@ -98,7 +98,10 @@ defmodule TymeslotWeb.Hooks.ModalHook do
     leave_editor: {:show_leave_editor_modal, :leave_editor_modal_data},
     stage_preview: {:show_stage_preview_modal, :stage_preview_modal_data},
     disconnect: {:show_disconnect_modal, :disconnect_modal_data},
-    refund: {:show_refund_modal, :refund_modal_data}
+    refund: {:show_refund_modal, :refund_modal_data},
+    custom_sender_acknowledgement:
+      {:show_custom_sender_acknowledgement_modal, :custom_sender_acknowledgement_modal_data},
+    delete_custom_sender: {:show_delete_custom_sender_modal, :delete_custom_sender_modal_data}
   }
 
   # A modal Core does not register (one of SaaS's) names its own keys.

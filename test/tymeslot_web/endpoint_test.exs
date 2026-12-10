@@ -108,6 +108,23 @@ defmodule TymeslotWeb.EndpointTest do
     end
   end
 
+  describe "LiveView socket protocol" do
+    # Without upgrade headers a request that passes connect fails the upgrade
+    # with a 400, while a refused connect answers 403.
+    test "refuses a WebSocket connect that names no protocol version or 1.0.0", %{conn: conn} do
+      for path <- ["/live/websocket", "/embed-live/websocket"],
+          query <- ["", "?vsn=1.0.0"] do
+        assert get(conn, path <> query).status == 403, "expected #{path}#{query} refused"
+      end
+    end
+
+    test "accepts the 2.0.0 protocol the LiveView client names", %{conn: conn} do
+      for path <- ["/live/websocket", "/embed-live/websocket"] do
+        assert get(conn, path <> "?vsn=2.0.0").status == 400
+      end
+    end
+  end
+
   describe "robots.txt" do
     test "serves robots.txt file", %{conn: conn} do
       conn = get(conn, "/robots.txt")

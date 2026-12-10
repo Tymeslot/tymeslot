@@ -224,6 +224,7 @@ A **series** is several sessions of one meeting type that a booker books with a 
 |---|---|
 | session (one meeting within a booking series) | **sessão** (`Sessão %{position} de %{count}`, `Gerenciar todas as sessões`); feminine, so eyebrows agree: `Confirmadas`, `Canceladas` |
 | series (a booking series) | **série** (`Nova série`) |
+| recurring bookings (the Pro feature that lets a booker book a series) | **agendamentos recorrentes** (`Agendamentos recorrentes`, `Agendamentos em grupo e recorrentes`); masculine plural, like **agendamento em grupo**. A recurring calendar event (`dashboard_calendar_*`, `emails`) stays **evento recorrente**, with its **ocorrências**; never call the feature *eventos recorrentes* |
 
 ### Booking pages (a host's extra pages)
 

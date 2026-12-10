@@ -91,6 +91,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentView do
         rename_error={@rename_error}
         rename_value={@rename_value}
         target={@myself}
+        current_user={@current_user}
         on_cancel={JS.push("close_manage_calendars", target: @myself)}
       />
 

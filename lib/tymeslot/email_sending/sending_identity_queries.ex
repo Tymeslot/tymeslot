@@ -1,0 +1,240 @@
+defmodule Tymeslot.EmailSending.SendingIdentityQueries do
+  @moduledoc """
+  Owner-scoped SMTP settings persistence. Revision checks happen again at the
+  write boundary after network tests finish, so stale tests cannot win edits.
+  """
+
+  import Ecto.Query
+
+  alias Ecto.Changeset
+  alias Tymeslot.Clock
+  alias Tymeslot.EmailSending.Sender
+  alias Tymeslot.EmailSending.SendingIdentitySchema
+  alias Tymeslot.Repo
+
+  @write_deadline_ms 250
+
+  @doc "The bounded database budget for one status write, in milliseconds."
+  @spec write_deadline_ms() :: pos_integer()
+  def write_deadline_ms, do: @write_deadline_ms
+
+  @doc "Returns the owner's settings, without decrypting credentials."
+  @spec get_for_user(pos_integer()) :: SendingIdentitySchema.t() | nil
+  def get_for_user(user_id), do: Repo.get_by(SendingIdentitySchema, user_id: user_id)
+
+  @doc "Inserts a new tested configuration, translating a concurrent create to stale."
+  @spec insert(Changeset.t()) :: {:ok, SendingIdentitySchema.t()} | {:error, term()}
+  def insert(changeset) do
+    case Repo.insert(changeset) do
+      {:error, %Changeset{errors: errors} = invalid} ->
+        if Keyword.has_key?(errors, :user_id), do: {:error, :stale}, else: {:error, invalid}
+
+      result ->
+        result
+    end
+  end
+
+  @doc "Updates a loaded owner-scoped row only while its revision still matches."
+  @spec update(Changeset.t()) :: {:ok, SendingIdentitySchema.t()} | {:error, term()}
+  def update(changeset) do
+    changeset
+    |> Changeset.optimistic_lock(:revision)
+    |> Repo.update(stale_error_field: :revision)
+    |> stale_result()
+  end
+
+  @doc "Deletes only the owner's matching revision, including its stored credentials."
+  @spec delete(pos_integer(), pos_integer(), pos_integer()) :: :ok | {:error, :stale}
+  def delete(user_id, id, revision) do
+    query =
+      from(s in SendingIdentitySchema,
+        where: s.user_id == ^user_id and s.id == ^id and s.revision == ^revision
+      )
+
+    case Repo.delete_all(query) do
+      {1, _deleted_rows} -> :ok
+      {0, _deleted_rows} -> {:error, :stale}
+    end
+  end
+
+  @doc """
+  Purges the next `limit` identities after `after_id`, in id order, that still
+  hold a credential or are enabled: disables each, removes both credentials,
+  its test evidence and its failure state, and bumps its revision, capped at
+  `revision_ceiling` so a row at the ceiling stays unusable rather than
+  growing. Rows are kept, so their host and From values survive. Returns the
+  purged rows' `{id, user_id}`, in id order. One statement, so a concurrent
+  owner save on any of these rows either wins first or goes stale.
+  """
+  @spec purge_credentials_batch(non_neg_integer(), pos_integer(), pos_integer()) ::
+          [{pos_integer(), pos_integer()}]
+  def purge_credentials_batch(after_id, limit, revision_ceiling) do
+    batch =
+      from(s in SendingIdentitySchema,
+        where:
+          s.id > ^after_id and
+            (s.enabled or not is_nil(s.username_encrypted) or not is_nil(s.password_encrypted)),
+        order_by: s.id,
+        limit: ^limit,
+        select: s.id,
+        lock: "FOR UPDATE"
+      )
+
+    purge =
+      from(s in SendingIdentitySchema,
+        where: s.id in subquery(batch),
+        select: {s.id, s.user_id},
+        update: [
+          set: [
+            enabled: false,
+            username_encrypted: nil,
+            password_encrypted: nil,
+            tested_revision: nil,
+            tested_at: nil,
+            last_error: nil,
+            last_failed_at: nil,
+            failing_notice_owed: false,
+            revision: fragment("LEAST(? + 1, ?)", s.revision, ^revision_ceiling),
+            updated_at: ^Clock.utc_now()
+          ]
+        ]
+      )
+
+    {_count, purged} = Repo.update_all(purge, [])
+    Enum.sort(purged)
+  end
+
+  @doc """
+  Records an already sanitised failure `code` only against the selected
+  enabled, tested SMTP revision.
+
+  An identity that is already failing is updated at most once per five
+  minutes, or at once when the reason changes. A healthy identity (no
+  `last_error`) becomes failing and owes its owner a notice
+  (`failing_notice_owed`), a debt that stays recorded until a notice is
+  claimed or a success clears it. Of two concurrent first failures only one
+  sees the healthy row.
+
+  Returns `{:recorded, owed?, notified_at}` from the written row, or
+  `:unchanged` when nothing was written: a coalesced repeat, or a sender that
+  no longer matches the saved row. These operational fields do not change
+  configuration revisions or test evidence, so reporting the first failed
+  copy cannot invalidate its remaining copies.
+
+  The common case, an identity already failing, is one statement and no
+  transaction.
+  """
+  @spec record_failure(Sender.t(), String.t(), DateTime.t()) ::
+          {:recorded, boolean(), DateTime.t() | nil} | :unchanged
+  def record_failure(sender, code, now) do
+    cutoff = DateTime.add(now, -5, :minute)
+
+    repeated =
+      sender
+      |> current_sender_query()
+      |> where(
+        [s],
+        not is_nil(s.last_error) and
+          (s.last_error != ^code or is_nil(s.last_failed_at) or s.last_failed_at <= ^cutoff)
+      )
+
+    with :unchanged <- write_failure(repeated, last_error: code, last_failed_at: now) do
+      sender
+      |> current_sender_query()
+      |> where([s], is_nil(s.last_error))
+      |> write_failure(last_error: code, last_failed_at: now, failing_notice_owed: true)
+    end
+  end
+
+  defp write_failure(query, changes) do
+    written =
+      query
+      |> select([s], {s.failing_notice_owed, s.failing_notified_at})
+      |> Repo.update_all([set: changes], status_options())
+
+    case written do
+      {1, [{owed, notified_at}]} -> {:recorded, owed, notified_at}
+      {0, []} -> :unchanged
+    end
+  end
+
+  @doc """
+  Claims the owner's owed failing-sender notice: true, with the debt settled
+  and the claim stamped at `now`, when a notice is owed and none was claimed
+  after `cutoff`. Run inside `with_status_write/1` with the notice's insert.
+  """
+  @spec claim_failing_notice(Sender.t(), DateTime.t(), DateTime.t()) :: boolean()
+  def claim_failing_notice(sender, cutoff, now) do
+    query =
+      from(s in SendingIdentitySchema,
+        where:
+          s.user_id == ^sender.owner_id and s.id == ^sender.settings_id and
+            s.failing_notice_owed and
+            (is_nil(s.failing_notified_at) or s.failing_notified_at <= ^cutoff)
+      )
+
+    {count, _rows} =
+      Repo.update_all(
+        query,
+        [set: [failing_notice_owed: false, failing_notified_at: now]],
+        status_options()
+      )
+
+    count == 1
+  end
+
+  @doc """
+  Runs `fun` in one bounded status transaction, rolling back on
+  `Repo.rollback/1`. Raises instead of waiting when the pool is saturated.
+  """
+  @spec with_status_write((-> result)) :: {:ok, result} | {:error, term()} when result: var
+  def with_status_write(fun), do: Repo.transaction(fun, status_options())
+
+  @doc """
+  Clears a recorded account failure, and any notice it still owed, after
+  actual relay acceptance, without revision changes.
+  """
+  @spec clear_failure(Sender.t()) :: :ok
+  def clear_failure(sender) do
+    sender
+    |> current_sender_query()
+    |> where([s], not is_nil(s.last_error))
+    |> Repo.update_all(
+      [set: [last_error: nil, last_failed_at: nil, failing_notice_owed: false]],
+      status_options()
+    )
+
+    :ok
+  end
+
+  defp current_sender_query(sender) do
+    from(s in SendingIdentitySchema,
+      where:
+        s.user_id == ^sender.owner_id and s.id == ^sender.settings_id and
+          s.revision == ^sender.revision and s.enabled and s.tested_revision == s.revision and
+          not is_nil(s.tested_at) and s.from_name == ^sender.from_name and
+          s.from_address == ^sender.from_address
+    )
+  end
+
+  # Status follows SMTP acceptance but precedes the recipient's durable claim.
+  # Never queue for a pool connection or consume its normal 15-second timeout:
+  # EmailWorker budgets this extra bound for every recipient, including calendar
+  # updates whose recipient count can exceed the booking and poll limits. A
+  # saturated pool raises instead, and the write (with any notice) is skipped.
+  defp status_options do
+    timeout = @write_deadline_ms
+
+    [
+      queue: false,
+      timeout: timeout,
+      deadline: System.monotonic_time(:millisecond) + timeout
+    ]
+  end
+
+  defp stale_result({:error, %Changeset{errors: errors} = invalid}) do
+    if Keyword.has_key?(errors, :revision), do: {:error, :stale}, else: {:error, invalid}
+  end
+
+  defp stale_result(result), do: result
+end

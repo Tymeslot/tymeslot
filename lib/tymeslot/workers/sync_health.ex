@@ -41,8 +41,16 @@ defmodule Tymeslot.Workers.SyncHealth do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.HealthCheck
 
-  @typedoc "The verdict a sync worker's `perform/1` returns to Oban."
-  @type verdict :: :ok | {:snooze, pos_integer()} | {:discard, term()} | {:error, term()}
+  @typedoc """
+  The verdict of a sync cycle. `{:completed, notice}` is a cycle that
+  completed with something to tell the owner, stored as the integration's
+  `sync_error` (a msgid); `Tymeslot.Workers.CalendarSyncJob` hands Oban `:ok`
+  for it. Every other verdict is what Oban gets.
+  """
+  @type verdict :: job_result() | {:completed, String.t()}
+
+  @typedoc "What a sync worker's `perform/1` returns to Oban."
+  @type job_result :: :ok | {:snooze, pos_integer()} | {:discard, term()} | {:error, term()}
 
   @doc """
   Records `verdict` against `integration`'s calendar health state.
@@ -54,7 +62,18 @@ defmodule Tymeslot.Workers.SyncHealth do
   def record_outcome(integration, verdict)
 
   def record_outcome(integration, :ok) do
-    clear_reauth_flag(integration)
+    clear_reauth_flag(integration, nil)
+    HealthCheck.mark_synced_successfully(:calendar, integration.id)
+  end
+
+  # A completed cycle, whatever it has to tell the owner: a mailbox the
+  # integration lists beside the login's own that refused its read is the
+  # owner's to settle with that mailbox's owner, not a failing connection.
+  # Counting it would build a streak that marks the whole integration
+  # unhealthy, notifies, and in the end pauses it, while the login's own
+  # calendar syncs.
+  def record_outcome(integration, {:completed, notice}) do
+    clear_reauth_flag(integration, notice)
     HealthCheck.mark_synced_successfully(:calendar, integration.id)
   end
 
@@ -87,8 +106,8 @@ defmodule Tymeslot.Workers.SyncHealth do
   # (`ReauthHandling.flag_and_notify/3`), so the reauth email is capped at
   # one per integration per 30 days by the notification job's uniqueness
   # window, not sent per cycle.
-  defp clear_reauth_flag(integration) do
-    case CalendarIntegrationQueries.clear_reauth_flag(integration) do
+  defp clear_reauth_flag(integration, notice) do
+    case CalendarIntegrationQueries.clear_reauth_flag(integration, notice) do
       {:ok, _updated} ->
         :ok
 

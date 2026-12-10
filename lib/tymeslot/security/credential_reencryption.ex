@@ -5,7 +5,8 @@ defmodule Tymeslot.Security.CredentialReencryption do
 
   Walks every encrypted column across the integration tables, decrypts each value
   under whichever key its version prefix indicates, and rewrites it with the
-  current primary key. The sweep is:
+  current primary key, under the same context when the domain binds a column's
+  values to their row (see `Tymeslot.Security.EncryptedStorage`). The sweep is:
 
     * **idempotent / resumable** — values already at the current version are left
       untouched, so a re-run (or a run after a crash) is a no-op for migrated data;
@@ -21,6 +22,7 @@ defmodule Tymeslot.Security.CredentialReencryption do
   """
 
   alias Tymeslot.Contacts
+  alias Tymeslot.EmailSending
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.Integrations.Video
@@ -30,6 +32,7 @@ defmodule Tymeslot.Security.CredentialReencryption do
   alias Tymeslot.Profiles
   alias Tymeslot.Security.CredentialReencryption.KeyReport
   alias Tymeslot.Security.CredentialReencryptionQueries, as: Queries
+  alias Tymeslot.Security.EncryptedStorage
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Slack
   alias Tymeslot.Telegram
@@ -40,10 +43,13 @@ defmodule Tymeslot.Security.CredentialReencryption do
   # The context modules that own at-rest secrets. Each implements
   # `Tymeslot.Security.EncryptedStorage`, so the sweep discovers a domain's
   # table and encrypted columns through its public boundary rather than
-  # reaching into its schema — a domain gaining a new `*_encrypted` field is
-  # picked up automatically as long as its schema's
-  # `encrypted_credential_fields/0` stays authoritative.
+  # reaching into its schema. A domain gaining a new `*_encrypted` field is
+  # picked up automatically as long as its schema's list of encrypted columns
+  # stays authoritative. A column bound to its row is declared as
+  # `{column, {row_fields, context_fun}}`, and the sweep reads those row
+  # fields to open and rewrite each value under its own context.
   @contexts [
+    EmailSending,
     Calendar,
     Contacts,
     Video,
@@ -90,7 +96,7 @@ defmodule Tymeslot.Security.CredentialReencryption do
     with :ok <- check_configured(),
          :ok <- check_batch_size(batch_size) do
       tables =
-        Map.new(covered_tables(), fn {table, columns} ->
+        Map.new(covered_storage(), fn {table, columns} ->
           {table, sweep_table(table, columns, batch_size)}
         end)
 
@@ -113,24 +119,28 @@ defmodule Tymeslot.Security.CredentialReencryption do
   @spec key_report(keyword()) :: KeyReport.report()
   defdelegate key_report(opts \\ []), to: KeyReport, as: :run
 
-  @doc "The tables and encrypted columns the sweep covers."
-  @spec covered_tables() :: [{String.t(), [atom()]}]
-  def covered_tables do
+  @doc """
+  The tables and encrypted columns the sweep covers, as each domain declares
+  them: a column bound to its row carries how to compute its context.
+  """
+  @spec covered_storage() :: [EncryptedStorage.table()]
+  def covered_storage do
     Enum.flat_map(@contexts, &List.wrap(&1.encrypted_storage()))
   end
 
   defp sweep_table(table, columns, batch_size) do
     table
-    |> Queries.stream_rows(columns, batch_size)
+    |> Queries.stream_rows(EncryptedStorage.select_fields(columns), batch_size)
     |> Enum.reduce(empty_stats(), &sweep_row(table, columns, &1, &2))
   end
 
   defp sweep_row(table, columns, row, stats) do
     {updates, stats} =
-      Enum.reduce(columns, {[], stats}, fn column, {updates, acc} ->
+      Enum.reduce(columns, {[], stats}, fn spec, {updates, acc} ->
+        column = EncryptedStorage.column_name(spec)
         old_value = Map.get(row, column)
 
-        case reencrypt_value(old_value) do
+        case reencrypt_value(old_value, EncryptedStorage.context(spec, row)) do
           :skip -> {updates, acc}
           :already_current -> {updates, bump(acc, :already_current)}
           :unrecoverable -> {updates, bump(acc, :unrecoverable)}
@@ -149,16 +159,16 @@ defmodule Tymeslot.Security.CredentialReencryption do
     end
   end
 
-  defp reencrypt_value(nil), do: :skip
+  defp reencrypt_value(nil, _context), do: :skip
 
-  defp reencrypt_value(value) when is_binary(value) do
-    if Encryption.current?(value) do
+  defp reencrypt_value(value, context) when is_binary(value) do
+    if Encryption.current?(value, context) do
       :already_current
     else
-      case Encryption.decrypt_with_status(value) do
+      case Encryption.decrypt_with_status(value, context) do
         # Too short to be real ciphertext — leave untouched.
         {:ok, nil} -> :skip
-        {:ok, plaintext} -> {:migrated, Encryption.encrypt(plaintext)}
+        {:ok, plaintext} -> {:migrated, Encryption.encrypt(plaintext, context)}
         {:error, :requires_reencryption} -> :unrecoverable
       end
     end

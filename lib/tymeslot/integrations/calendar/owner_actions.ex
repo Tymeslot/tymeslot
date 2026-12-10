@@ -3,8 +3,8 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   The changes an organiser makes to one of their own connected calendars from
   the dashboard: switching it on or off, renaming it, recolouring it, ticking
   its calendars and choosing which of them block availability, letting a
-  subscription count every event as busy, refreshing
-  it, retrying the changes its server kept refusing, dismissing the notice
+  subscription count every event as busy, changing the other people's
+  mailboxes an Exchange login lists, refreshing it, retrying the changes its server kept refusing, dismissing the notice
   about calendars its server stopped listing, and deleting it.
 
   Every function takes the acting user's id and the integration's id. It
@@ -17,7 +17,9 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   The budgets are the existing ones: the shared integration write budget for
   changes to what is synced and booked, the looser appearance budget for name
   and colour and for dismissing a notice, and the refresh budget for a refresh, which a retry of stuck
-  changes is too: it asks for a sync.
+  changes is too: it asks for a sync. Changing an Exchange login's mailboxes
+  draws on the refresh budget as well, since it rediscovers the calendars as
+  a refresh does.
   """
 
   alias Tymeslot.Contacts
@@ -30,6 +32,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   alias Tymeslot.Integrations.Calendar.CalendarSelectionQueries
   alias Tymeslot.Integrations.Calendar.Deletion
   alias Tymeslot.Integrations.Calendar.Discovery
+  alias Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
   alias Tymeslot.Integrations.Calendar.ProviderConfig
@@ -182,6 +185,18 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
           {:ok, integration()} | {:error, refusal() | :booking_calendar | term()}
   def set_calendar_blocking(user_id, integration_id, calendar_id, blocks?) do
     with_owned(user_id, integration_id, :write, &Blocking.set(&1, calendar_id, blocks?))
+  end
+
+  @doc """
+  Replaces the other people's mailboxes an Exchange integration lists, and
+  its calendars with those the new list discovers; nothing is stored when the
+  server refuses a mailbox (see `Exchange.DelegatedMailboxUpdate`).
+  """
+  @spec update_exchange_delegated_mailboxes(pos_integer(), pos_integer(), [String.t()]) ::
+          {:ok, integration()}
+          | {:error, refusal() | :not_exchange | Ecto.Changeset.t() | term()}
+  def update_exchange_delegated_mailboxes(user_id, integration_id, addresses) do
+    with_owned(user_id, integration_id, :refresh, &DelegatedMailboxUpdate.update(&1, addresses))
   end
 
   @doc """

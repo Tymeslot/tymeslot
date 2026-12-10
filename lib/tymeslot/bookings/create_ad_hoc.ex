@@ -21,6 +21,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
   alias Tymeslot.MeetingTypes.ReminderValidation
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Repo
+  alias Tymeslot.Validation.Constraints
   alias Tymeslot.Venues
 
   @type params :: %{
@@ -52,9 +53,6 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
           | {:custom, String.t()}
           | {:meeting_type, LocationOption.kind(), String.t()}
 
-  # Same limit as the details of a custom location on a meeting type
-  # (`Tymeslot.MeetingTypes.LocationOption`).
-  @custom_location_max_length 500
   @no_location %{location: nil, location_kind: nil, venue_id: nil}
 
   @type error ::
@@ -114,10 +112,6 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
     end
   end
 
-  @doc "The longest place an organiser may type in (`{:custom, text}`)."
-  @spec custom_location_max_length() :: pos_integer()
-  def custom_location_max_length, do: @custom_location_max_length
-
   # The meeting's location fields, as a booking on a meeting type fills them
   # (`Tymeslot.Bookings.MeetingAttributes`): the one-line text its calendar
   # entry and emails show, what kind of place it is, and the saved venue it
@@ -142,7 +136,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
         {:ok, @no_location}
 
       place ->
-        if String.length(place) <= @custom_location_max_length,
+        if String.length(place) <= Constraints.location_details_max_length(),
           do: {:ok, %{location: place, location_kind: :custom, venue_id: nil}},
           else: {:error, :invalid_location}
     end

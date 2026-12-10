@@ -5,6 +5,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FolderDiscoveryTest do
 
   @moduletag :integrations
 
+  alias Tymeslot.ExchangeCase
+  alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.Exchange.FolderDiscovery
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
@@ -171,6 +173,25 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FolderDiscoveryTest do
       assert FolderDiscovery.parse_calendars(document("")) == {:error, :no_response_messages}
     end
 
+    test "marks a folder the login may not create items in read-only" do
+      folders =
+        calendar_folder("cal-1", "Calendar", rights("true")) <>
+          calendar_folder("cal-2", "Shared", rights("false"))
+
+      assert {:ok, entries} = FolderDiscovery.parse_calendars(response(folders))
+
+      assert Enum.map(entries, &{&1.id, &1.read_only}) == [{"cal-1", false}, {"cal-2", true}]
+    end
+
+    test "leaves a folder writable when the server states no rights" do
+      # Absent rights are not a refusal: claiming read-only would be asserting
+      # something the server never said.
+      assert {:ok, [only]} =
+               FolderDiscovery.parse_calendars(response(calendar_folder("cal-1", "Calendar")))
+
+      assert only.read_only == false
+    end
+
     test "resolves the EWS elements by namespace rather than by prefix" do
       # The prefixes are ones no xpath in this codebase spells, so every value
       # below can only have been extracted by namespace URI. An unbound prefix
@@ -210,6 +231,69 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FolderDiscoveryTest do
     end
   end
 
+  describe "parse_calendar_folder/2" do
+    test "reads the delegated calendar, owned by the mailbox it was asked of" do
+      doc = parse(ExchangeFixtures.get_folder_response("alex-cal", "Calendar"))
+
+      assert {:ok, %CalendarEntry{} = entry} =
+               FolderDiscovery.parse_calendar_folder(doc, "alex@example.com")
+
+      assert entry.id == "alex-cal"
+      assert entry.name == "Calendar"
+      assert entry.owner_address == "alex@example.com"
+      assert entry.owner_name == nil
+      assert entry.read_only == false
+      # Primary means the login's own default calendar, never someone else's.
+      assert entry.primary == false
+      assert entry.selected == false
+    end
+
+    test "marks a calendar the login may only read read-only" do
+      doc = parse(ExchangeFixtures.get_folder_response("jo-cal", "Calendar", false))
+
+      assert {:ok, %CalendarEntry{read_only: true}} =
+               FolderDiscovery.parse_calendar_folder(doc, "jo@example.com")
+    end
+
+    test "leaves the calendar writable when the server states no rights" do
+      doc = parse(ExchangeFixtures.get_folder_response("jo-cal", "Calendar", nil))
+
+      assert {:ok, %CalendarEntry{read_only: false}} =
+               FolderDiscovery.parse_calendar_folder(doc, "jo@example.com")
+    end
+
+    test "surfaces a mailbox the login may not open" do
+      doc = parse(ExchangeFixtures.failed_response("GetFolder", "ErrorAccessDenied"))
+
+      assert FolderDiscovery.parse_calendar_folder(doc, "jo@example.com") ==
+               {:error, {:response_code, "ErrorAccessDenied"}}
+    end
+
+    test "fails a successful answer that carries no calendar folder" do
+      doc = parse(ExchangeCase.response_envelope("GetFolder", "<m:Folders/>"))
+
+      assert FolderDiscovery.parse_calendar_folder(doc, "jo@example.com") ==
+               {:error, :no_calendar_folder}
+    end
+  end
+
+  defp parse(body) do
+    {:ok, doc} = Soap.parse(body)
+    doc
+  end
+
+  # A `t:EffectiveRights` block stating `create_contents` as the
+  # `CreateContents` right, the one that decides whether a booking can be
+  # written.
+  defp rights(create_contents) do
+    """
+    <t:EffectiveRights>
+      <t:CreateContents>#{create_contents}</t:CreateContents>
+      <t:Read>true</t:Read>
+    </t:EffectiveRights>
+    """
+  end
+
   # A calendar folder the server answered without a `FolderId`, which is what
   # a `Default` folder shape must never do but a broken one might.
   defp idless_folder do
@@ -220,11 +304,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FolderDiscoveryTest do
     """
   end
 
-  defp calendar_folder(id, name) do
+  defp calendar_folder(id, name, rights \\ "") do
     """
     <t:CalendarFolder>
       <t:FolderId Id="#{id}" ChangeKey="ck-#{id}"/>
       <t:DisplayName>#{name}</t:DisplayName>
+      #{rights}
       <t:TotalCount>3</t:TotalCount>
       <t:ChildFolderCount>0</t:ChildFolderCount>
     </t:CalendarFolder>

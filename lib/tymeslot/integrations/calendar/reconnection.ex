@@ -14,8 +14,20 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
      calendar selection chosen by the user.
 
   The caller is responsible for pre-ticking the user's existing selections
-  (typically `integration.calendar_paths`) in the picker UI so a same-
-  account reconnect keeps the prior choices unless the user changes them.
+  (`selected_paths/1`) in the picker UI so a same-account reconnect keeps the
+  prior choices unless the user changes them.
+
+  The calendars other people delegated to the account survive a reconnect,
+  whether or not it changes the account: they are the owner's own setting,
+  not the login's. A CalDAV-family discovery is given the calendars the
+  integration lists, so a delegated one is only dropped when the server says
+  it is gone (`CalDAV.ProxyDiscovery`). An Exchange discovery reads the
+  login's own mailbox alone, and the stored calendars of the mailboxes the
+  integration lists are carried over as they are
+  (`Selection.against_listed_mailboxes/2`). Reading them would let one
+  mailbox the login can no longer open fail the reconnect, and the list
+  cannot be edited until the login works again; the next sync reports such a
+  mailbox instead.
   """
 
   alias Tymeslot.Integrations.Calendar.Blocking
@@ -58,13 +70,17 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
     default_discover = fn provider, url, username, password ->
       # Past the host breaker: a reconnect is how a server that recovered
       # gets used again, and the breaker its outage opened would refuse it.
+      # The connection form asks for credentials alone, so the settings that
+      # are not credentials come from the integration.
       Workflows.discover_and_filter_calendars(
         provider,
         url,
         username,
         password,
         integration.user_id,
-        skip_breaker: true
+        skip_breaker: true,
+        verify_ssl: integration.verify_ssl,
+        known_calendars: integration.calendar_list
       )
     end
 
@@ -133,7 +149,21 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
     end
   end
 
-  defp kept_paths(%CalendarIntegrationSchema{calendar_paths: chosen}, %{calendars: calendars}) do
+  @doc """
+  The paths of the calendars `integration` syncs now, for a reconnect picker
+  to come up with them ticked. Read from the calendar list as well as from
+  `calendar_paths`, which only the CalDAV families keep.
+  """
+  @spec selected_paths(integration()) :: [String.t()]
+  def selected_paths(%CalendarIntegrationSchema{} = integration) do
+    Enum.uniq(
+      Enum.filter(integration.calendar_paths || [], &is_binary/1) ++
+        Selection.derive_selected_paths(integration.calendar_list || [])
+    )
+  end
+
+  defp kept_paths(%CalendarIntegrationSchema{} = integration, %{calendars: calendars}) do
+    chosen = selected_paths(integration)
     discovered = Enum.map(calendars, &CalendarEntry.normalize(&1).path)
 
     case Enum.filter(discovered, fn path ->
@@ -234,15 +264,19 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
     end
   end
 
-  defp apply_account_change(%CalendarIntegrationSchema{provider: provider}, params, discover) do
+  defp apply_account_change(%CalendarIntegrationSchema{} = integration, params, discover) do
     case discover.(
-           provider,
+           integration.provider,
            Map.get(params, "url"),
            Map.get(params, "username"),
            Map.get(params, "password")
          ) do
       {:ok, %{calendars: calendars, discovery_credentials: credentials}} ->
-        {:ok, :needs_calendar_selection, %{calendars: calendars, credentials: credentials}}
+        {:ok, :needs_calendar_selection,
+         %{
+           calendars: Selection.against_listed_mailboxes(integration, calendars),
+           credentials: credentials
+         }}
 
       # Discovery hands back `{category, message}`, with the category derived
       # from the raw provider error before the message was localised. Branch

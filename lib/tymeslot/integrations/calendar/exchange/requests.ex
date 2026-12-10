@@ -89,14 +89,31 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
 
   @item_properties_xml Enum.map_join(@item_properties, &~s(<t:FieldURI FieldURI="#{&1}"/>))
 
+  # `Default` states no rights; `EffectiveRights` says which folders are writable.
+  @folder_shape ~s(<m:FolderShape><t:BaseShape>Default</t:BaseShape><t:AdditionalProperties>) <>
+                  ~s(<t:FieldURI FieldURI="folder:EffectiveRights"/></t:AdditionalProperties></m:FolderShape>)
+
   @doc "Enumerates the mailbox's folders so calendars can be picked out."
   @spec find_folder() :: String.t()
   def find_folder do
     """
     <m:FindFolder Traversal="Deep">
-      <m:FolderShape><t:BaseShape>Default</t:BaseShape></m:FolderShape>
+      #{@folder_shape}
       <m:ParentFolderIds><t:DistinguishedFolderId Id="msgfolderroot"/></m:ParentFolderIds>
     </m:FindFolder>
+    """
+  end
+
+  @doc "Fetches the default calendar folder of the mailbox at `address`."
+  @spec get_calendar_folder(String.t()) :: String.t()
+  def get_calendar_folder(address) when is_binary(address) do
+    """
+    <m:GetFolder>
+      #{@folder_shape}
+      <m:FolderIds><t:DistinguishedFolderId Id="calendar">
+        <t:Mailbox><t:EmailAddress>#{XmlEscape.escape(address)}</t:EmailAddress></t:Mailbox>
+      </t:DistinguishedFolderId></m:FolderIds>
+    </m:GetFolder>
     """
   end
 

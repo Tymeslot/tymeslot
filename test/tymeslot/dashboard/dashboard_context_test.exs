@@ -36,8 +36,8 @@ defmodule Tymeslot.Dashboard.DashboardContextTest do
       assert agenda.next.title == "Kickoff"
     end
 
-    test "returns an empty map for non-overview actions", %{user: user} do
-      assert DashboardContext.get_dashboard_data_for_action(user, "Etc/UTC", :settings) == %{}
+    # The :settings action's sending identity is covered by EmailSendingSettingsTest.
+    test "returns an empty map for actions that load nothing", %{user: user} do
       assert DashboardContext.get_dashboard_data_for_action(user, "Etc/UTC", :integrations) == %{}
     end
 

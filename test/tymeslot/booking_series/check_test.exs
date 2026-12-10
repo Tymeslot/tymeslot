@@ -6,11 +6,10 @@ defmodule Tymeslot.BookingSeries.CheckTest do
   bookings, group seats and booking limits counted across the series itself.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: :telemetry
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
@@ -23,6 +22,7 @@ defmodule Tymeslot.BookingSeries.CheckTest do
   alias Tymeslot.CalendarMock
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
 
   setup :verify_on_exit!
 
@@ -477,34 +477,20 @@ defmodule Tymeslot.BookingSeries.CheckTest do
              queries_during(fn -> Check.check(twenty, opts) end)
   end
 
-  # The queries `fun` issues from the test process, counted through the
+  # The queries `fun` issues on the test's behalf, counted through the
   # repo's telemetry.
   defp queries_during(fun) do
-    test_pid = self()
-    handler_id = "series-check-queries-#{inspect(make_ref())}"
+    ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])
 
-    :ok =
-      :telemetry.attach(
-        handler_id,
-        [:tymeslot, :repo, :query],
-        fn _event, _measurements, _metadata, _config ->
-          if self() == test_pid, do: send(test_pid, {:series_check_query, handler_id})
-        end,
-        nil
-      )
+    assert {:ok, [_first | _rest]} = fun.()
 
-    try do
-      assert {:ok, [_first | _rest]} = fun.()
-    after
-      :telemetry.detach(handler_id)
-    end
-
-    count_messages({:series_check_query, handler_id}, 0)
+    count_queries(ref, 0)
   end
 
-  defp count_messages(message, count) do
+  defp count_queries(ref, count) do
     receive do
-      ^message -> count_messages(message, count + 1)
+      {[:tymeslot, :repo, :query], ^ref, _measurements, _metadata} ->
+        count_queries(ref, count + 1)
     after
       0 -> count
     end

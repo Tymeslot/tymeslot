@@ -84,7 +84,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Provider do
       writable_calendar_paths: MapKeys.get(config, :writable_calendar_paths),
       free_busy_paths: MapKeys.get(config, :free_busy_paths),
       skip_breaker: MapKeys.get(config, :skip_breaker) || false,
-      calendar_integration_id: MapKeys.get(config, :calendar_integration_id)
+      calendar_integration_id: MapKeys.get(config, :calendar_integration_id),
+      known_calendars: MapKeys.get(config, :known_calendars)
     }
 
     CaldavCommon.build_client(common_config, provider: detected_provider)
@@ -161,7 +162,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Provider do
       base_url: integration.base_url,
       username: integration.username,
       password: integration.password,
-      calendar_paths: integration.calendar_paths
+      calendar_paths: integration.calendar_paths,
+      known_calendars: integration.calendar_list
     }
 
     # Pure I/O — rate limiting and caching this call is the caller's job

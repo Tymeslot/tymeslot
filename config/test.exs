@@ -35,9 +35,6 @@ config :tymeslot, :poll_email_limits,
   per_recipient_day: 1_000,
   link_requests_per_poll_hour: 1_000
 
-# Core uses Tymeslot.PubSub in tests
-config :tymeslot, :pubsub_name, Tymeslot.PubSub
-
 # Force core router for tests
 config :tymeslot, :router, TymeslotWeb.Router
 
@@ -263,7 +260,6 @@ config :tymeslot, :teams_oauth_helper, Tymeslot.TeamsOAuthHelperMock
 config :tymeslot, :zoom_oauth_helper, Tymeslot.ZoomOAuthHelperMock
 config :tymeslot, :http_client_module, Tymeslot.HTTPClientMock
 config :tymeslot, :req_test_plug, {Req.Test, :tymeslot_http}
-config :tymeslot, :email_service, Tymeslot.EmailServiceMock
 config :tymeslot, :transcoder, Tymeslot.Media.TranscoderMock
 config :tymeslot, :health_check_module, Tymeslot.Integrations.HealthCheckMock
 
@@ -276,27 +272,14 @@ config :tymeslot, :test_subscription_mock_hooks, []
 # is tested with its own value.
 config :tymeslot, :caldav_reauth_after_failed_cycles, 1
 
-# MiroTalk test configuration
-config :tymeslot, :mirotalk_api,
-  api_key: "test-api-key",
-  base_url: "https://test.mirotalk.com"
-
 # Configure email settings for test
 from_email = System.get_env("EMAIL_FROM_ADDRESS") || "hello@tymeslot.app"
 
 config :tymeslot, :email,
   from_name: System.get_env("EMAIL_FROM_NAME") || "Tymeslot",
   from_email: from_email,
-  support_email: System.get_env("EMAIL_SUPPORT_ADDRESS") || from_email,
   contact_recipient: System.get_env("EMAIL_CONTACT_RECIPIENT") || from_email,
   domain: System.get_env("PHX_HOST") || "tymeslot.app"
-
-# Configure radicale for test
-config :tymeslot, :radicale,
-  url: "http://localhost:5232",
-  username: "test",
-  password: "test",
-  calendar_path: "/test/calendar.ics/"
 
 # Every SSO provider off, whatever the shell exports: config/runtime.exs
 # does not read ENABLE_*_AUTH in test. Tests that need a provider on set
@@ -380,11 +363,6 @@ config :tymeslot, Tymeslot.Integrations.Stripe,
   tag_requests: true
 
 config :tymeslot, :show_branding, true
-
-# Pricing configuration for tests
-config :tymeslot, :pricing,
-  pro_monthly_cents: 500,
-  pro_annual_cents: 5000
 
 # Browser suite (PhoenixTest.Playwright). otp_app names the app whose
 # ecto_repos the case checks out; it passes the sandbox metadata to the

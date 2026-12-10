@@ -40,6 +40,16 @@ defmodule Tymeslot.Security.Encryption do
   dropped from the keyring is the operator's to fix, by adding the key back;
   `absent_key_version/1` tells it apart, so such an integration is reported
   rather than flagged, and the boot check names the missing ids.
+
+  ## Context binding
+
+  The arity-1 functions authenticate every value with the same associated
+  data, so a ciphertext opens wherever it is stored. The context variants
+  (`encrypt/2`, `decrypt_with_status/2`, and the key inspection functions)
+  append a caller-chosen context to that associated data, binding the value to
+  the row and column it was written for: copied anywhere else, it no longer
+  opens. A `nil` context is the arity-1 behaviour. The key version and the
+  envelope format are the same either way, so rotation treats both alike.
   """
 
   require Logger
@@ -47,6 +57,12 @@ defmodule Tymeslot.Security.Encryption do
   alias Tymeslot.Security.Encryption.{ConfigError, Keyring}
 
   @aad Keyring.aad()
+
+  @typedoc """
+  What a value is bound to, appended to the associated data; `nil` for the
+  unbound arity-1 behaviour.
+  """
+  @type context :: String.t() | nil
 
   @legacy_version 0
 
@@ -68,7 +84,19 @@ defmodule Tymeslot.Security.Encryption do
   def encrypt(nil), do: nil
 
   @spec encrypt(binary()) :: binary()
-  def encrypt(plaintext) when is_binary(plaintext) do
+  def encrypt(plaintext) when is_binary(plaintext), do: encrypt(plaintext, nil)
+
+  @doc """
+  Encrypts a string value under the current primary key, bound to `context`.
+
+  The value only opens with the same context (see `decrypt_with_status/2`).
+  A `nil` context is `encrypt/1`. Returns `nil` for a `nil` input.
+  """
+  @spec encrypt(binary() | nil, context()) :: binary() | nil
+  def encrypt(nil, _context), do: nil
+
+  def encrypt(plaintext, context) when is_binary(plaintext) do
+    aad = aad(context)
     %{current_version: version, keys: keys, legacy_key: legacy_key} = keyring()
 
     {key, prefix} =
@@ -80,7 +108,7 @@ defmodule Tymeslot.Security.Encryption do
     nonce = :crypto.strong_rand_bytes(@nonce_size)
 
     {ciphertext, tag} =
-      :crypto.crypto_one_time_aead(:aes_256_gcm, key, nonce, plaintext, @aad, true)
+      :crypto.crypto_one_time_aead(:aes_256_gcm, key, nonce, plaintext, aad, true)
 
     prefix <> nonce <> tag <> ciphertext
   end
@@ -129,8 +157,18 @@ defmodule Tymeslot.Security.Encryption do
   """
   @spec decrypt_with_status(binary() | nil) ::
           {:ok, binary() | nil} | {:error, :requires_reencryption}
-  def decrypt_with_status(encrypted) do
-    case open(encrypted) do
+  def decrypt_with_status(encrypted), do: decrypt_with_status(encrypted, nil)
+
+  @doc """
+  `decrypt_with_status/1` for a value written by `encrypt/2`: it opens only
+  with the context it was encrypted under, and a value moved to another
+  context reports `{:error, :requires_reencryption}`. A `nil` context is
+  `decrypt_with_status/1`.
+  """
+  @spec decrypt_with_status(binary() | nil, context()) ::
+          {:ok, binary() | nil} | {:error, :requires_reencryption}
+  def decrypt_with_status(encrypted, context) do
+    case open(encrypted, aad(context)) do
       {:ok, _version, plaintext} -> {:ok, plaintext}
       :empty -> {:ok, nil}
       {:error, :requires_reencryption} = error -> error
@@ -139,16 +177,17 @@ defmodule Tymeslot.Security.Encryption do
 
   @doc """
   Reports which key version opens a stored value, without returning it.
+  A value written by `encrypt/2` needs its `context`.
 
   Returns `{:ok, version}` (`0` for the legacy key), `:empty` for `nil` or a
   value too short to be ciphertext, or `{:error, :requires_reencryption}` when
   no configured key opens it. The key report and the re-encryption sweep use
   it to tell the operator what each key still holds.
   """
-  @spec key_version(binary() | nil) ::
+  @spec key_version(binary() | nil, context()) ::
           {:ok, non_neg_integer()} | :empty | {:error, :requires_reencryption}
-  def key_version(encrypted) do
-    case open(encrypted) do
+  def key_version(encrypted, context \\ nil) do
+    case open(encrypted, aad(context)) do
       {:ok, version, _plaintext} -> {:ok, version}
       other -> other
     end
@@ -169,11 +208,11 @@ defmodule Tymeslot.Security.Encryption do
   The prefix of a legacy v0 value is a random nonce byte, so the attribution
   is a strong hint rather than proof: bounding the ids it accepts keeps a v0
   value from being taken for one under an arbitrary id. Its plaintext is never
-  returned.
+  returned. A value written by `encrypt/2` needs its `context`.
   """
-  @spec absent_key_version(binary() | nil) :: {:ok, 1..255} | :error
-  def absent_key_version(encrypted) do
-    with {:error, :requires_reencryption} <- open(encrypted),
+  @spec absent_key_version(binary() | nil, context()) :: {:ok, 1..255} | :error
+  def absent_key_version(encrypted, context \\ nil) do
+    with {:error, :requires_reencryption} <- open(encrypted, aad(context)),
          <<version, _rest::binary>> when byte_size(encrypted) >= @versioned_min_size <-
            encrypted,
          true <- absent_id?(version, keyring().keys) do
@@ -196,10 +235,12 @@ defmodule Tymeslot.Security.Encryption do
 
   A value counts as current only when it verifies under the primary key, so a
   legacy blob whose leading nonce byte coincides with the primary version id is
-  never mistaken for migrated data.
+  never mistaken for migrated data. A value written by `encrypt/2` needs its
+  `context`.
   """
-  @spec current?(binary() | nil) :: boolean()
-  def current?(encrypted), do: key_version(encrypted) == {:ok, current_version()}
+  @spec current?(binary() | nil, context()) :: boolean()
+  def current?(encrypted, context \\ nil),
+    do: key_version(encrypted, context) == {:ok, current_version()}
 
   @doc """
   The primary key version new writes are stamped with. `0` means no versioned
@@ -264,32 +305,39 @@ defmodule Tymeslot.Security.Encryption do
   # version id still opens.
   defp open(
          <<version, nonce::binary-size(@nonce_size), tag::binary-size(@tag_size),
-           ciphertext::binary>> = encrypted
+           ciphertext::binary>> = encrypted,
+         aad
        )
        when byte_size(encrypted) >= @versioned_min_size do
     %{keys: keys, legacy_key: legacy_key} = keyring()
 
     with {:ok, key} <- Map.fetch(keys, version),
-         {:ok, plaintext} <- aead_decrypt(key, nonce, tag, ciphertext) do
+         {:ok, plaintext} <- aead_decrypt(key, nonce, tag, ciphertext, aad) do
       {:ok, version, plaintext}
     else
-      _not_versioned -> legacy_open(encrypted, legacy_key)
+      _not_versioned -> legacy_open(encrypted, legacy_key, aad)
     end
   end
 
-  defp open(encrypted) when is_binary(encrypted) and byte_size(encrypted) >= @legacy_min_size do
-    legacy_open(encrypted, keyring().legacy_key)
+  defp open(encrypted, aad)
+       when is_binary(encrypted) and byte_size(encrypted) >= @legacy_min_size do
+    legacy_open(encrypted, keyring().legacy_key, aad)
   end
 
-  defp open(_value), do: :empty
+  defp open(_value, _aad), do: :empty
+
+  # The context is appended after a separator, so the unbound associated data
+  # is never a context's: no context can reproduce the arity-1 value.
+  defp aad(nil), do: @aad
+  defp aad(context) when is_binary(context) and context != "", do: @aad <> ":" <> context
 
   defp absent_id?(version, keys) do
     highest = keys |> Map.keys() |> Enum.max(fn -> 1 end)
     version in 1..max(highest, 1)//1 and not Map.has_key?(keys, version)
   end
 
-  defp aead_decrypt(key, nonce, tag, ciphertext) do
-    case :crypto.crypto_one_time_aead(:aes_256_gcm, key, nonce, ciphertext, @aad, tag, false) do
+  defp aead_decrypt(key, nonce, tag, ciphertext, aad) do
+    case :crypto.crypto_one_time_aead(:aes_256_gcm, key, nonce, ciphertext, aad, tag, false) do
       :error -> :error
       plaintext -> {:ok, plaintext}
     end
@@ -297,13 +345,14 @@ defmodule Tymeslot.Security.Encryption do
 
   # With the legacy key retired, a value no versioned key opens cannot be told
   # apart from a v0 value, so it is reported as unreadable and left untouched.
-  defp legacy_open(_value, nil), do: {:error, :requires_reencryption}
+  defp legacy_open(_value, nil, _aad), do: {:error, :requires_reencryption}
 
   defp legacy_open(
          <<nonce::binary-size(@nonce_size), tag::binary-size(@tag_size), ciphertext::binary>>,
-         key
+         key,
+         aad
        ) do
-    case aead_decrypt(key, nonce, tag, ciphertext) do
+    case aead_decrypt(key, nonce, tag, ciphertext, aad) do
       {:ok, plaintext} -> {:ok, @legacy_version, plaintext}
       :error -> {:error, :requires_reencryption}
     end

@@ -68,8 +68,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemCache do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.Exchange.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery
@@ -148,11 +150,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemCache do
   # nothing to say costs one `IdOnly` round trip and no cache write at all.
   @doc """
   Applies every folder's changes since its stored token, and answers the uids
-  it touched.
+  it touched, with the failure of a calendar of another person's mailbox, if
+  any (`delegated_failure/3`).
 
-  The first folder to fail ends the refresh with its error and no token is
-  stored for any of them, so the retry re-reads the same span rather than
-  acknowledging a partial one.
+  The first of the login's own folders to fail ends the refresh with its
+  error and no token is stored for any of them, so the retry re-reads the
+  same span rather than acknowledging a partial one. A calendar of another
+  person's mailbox failing does not: its rows and its stored token stay as
+  they were, the other folders are applied, and the first such failure is
+  answered beside the uids.
 
   A folder whose token the server refuses is the one failure this recovers
   from rather than reports. Its token is dropped and the answer is
@@ -171,42 +177,77 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemCache do
   applied.
   """
   @spec incremental_refresh(CalendarIntegrationSchema.t(), DateTime.t(), DateTime.t()) ::
-          {:ok, [String.t()]}
+          {:ok, [String.t()], {:error, term()} | nil}
           | {:error, :full_sync_required, CalendarIntegrationSchema.t(),
              %{String.t() => String.t()}}
           | {:error, term()}
   def incremental_refresh(integration, from, to) do
     integration
     |> item_clients()
-    |> Enum.reduce_while({:ok, [], %{}, false}, fn client, {:ok, uids, states, full?} ->
-      case sync_one_folder(integration, client, from, to) do
-        {:ok, folder_uids, state} ->
-          {:cont, {:ok, uids ++ folder_uids, put_state(states, client, state), full?}}
-
-        {:full_read, state} ->
-          {:cont, {:ok, uids, put_state(states, client, state), true}}
-
-        {:error, reason} ->
-          {:halt, {:error, reason, folder_key(client)}}
-      end
-    end)
+    |> Enum.reduce_while({:ok, [], %{}, false, nil}, &sync_folder(integration, &1, &2, from, to))
     |> finish_incremental(integration)
+  end
+
+  defp sync_folder(integration, client, {:ok, uids, states, full?, failed}, from, to) do
+    case sync_one_folder(integration, client, from, to) do
+      {:ok, folder_uids, state} ->
+        {:cont, {:ok, uids ++ folder_uids, put_state(states, client, state), full?, failed}}
+
+      {:full_read, state} ->
+        {:cont, {:ok, uids, put_state(states, client, state), true, failed}}
+
+      {:error, reason} ->
+        case delegated_failure(integration, client, reason) do
+          nil -> {:halt, {:error, reason, folder_key(client)}}
+          failure -> {:cont, {:ok, uids, states, full?, failed || failure}}
+        end
+    end
+  end
+
+  @doc """
+  The failure of a read of `client`'s folder, when that folder is a calendar
+  of another person's mailbox the integration lists: `{:error, reason}`,
+  naming the mailbox whatever the reason (`DelegatedMailboxes.read_failure/2`). `nil` for one of the login's own
+  folders, and for a refused state token, which the caller recovers from
+  with a full read.
+
+  Both item reads keep such a folder's rows and go on with the others, as
+  the availability read keeps such a mailbox's busy time: a mailbox whose
+  owner withdrew the login's rights would otherwise stop the login's own
+  items being read at all.
+  """
+  @spec delegated_failure(CalendarIntegrationSchema.t(), map(), term()) ::
+          {:error, term()} | nil
+  def delegated_failure(integration, client, reason) do
+    key = folder_key(client)
+
+    with false <- ItemSync.invalid_sync_state?(reason),
+         %CalendarEntry{owner_address: address} when is_binary(address) <-
+           integration.calendar_list
+           |> Kernel.||([])
+           |> Enum.map(&CalendarEntry.normalize/1)
+           |> Enum.find(&(&1.id == key and not CalendarEntry.own?(&1))) do
+      {:error, DelegatedMailboxes.read_failure(address, reason)}
+    else
+      _own_or_recoverable -> nil
+    end
   end
 
   defp put_state(states, _client, nil), do: states
   defp put_state(states, client, state), do: Map.put(states, folder_key(client), state)
 
-  # The token is persisted only once every folder has succeeded. Storing one
-  # for a folder that synced while a later folder failed would have the failed
-  # run's successes acknowledged and the retry skip them.
-  defp finish_incremental({:ok, uids, states, false}, integration) do
+  # The token is persisted only once every one of the login's own folders has
+  # succeeded. Storing one for a folder that synced while a later folder
+  # failed would have the failed run's successes acknowledged and the retry
+  # skip them.
+  defp finish_incremental({:ok, uids, states, false, failed}, integration) do
     persist_sync_states(states, integration)
-    {:ok, uids}
+    {:ok, uids, failed}
   end
 
   # The tokens travel unstored to the full read, whose bootstrap stores them
   # once the read has succeeded.
-  defp finish_incremental({:ok, _uids, states, true}, integration) do
+  defp finish_incremental({:ok, _uids, states, true, _failed}, integration) do
     Logger.info("Exchange change feed reported a series change; forcing a full item read",
       calendar_integration_id: integration.id
     )

@@ -136,6 +136,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelperTest do
           user: user,
           provider: "google",
           provider_account_id: "google-retrying",
+          # The grant is unchanged, so the reconnect does not relist calendars.
+          oauth_scope: "openid email https://www.googleapis.com/auth/calendar",
           calendar_list: [%{"id" => "cal1", "name" => "Primary", "selected" => true}]
         )
 

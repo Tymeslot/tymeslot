@@ -3,10 +3,13 @@ defmodule Tymeslot.FreeBusyTest do
 
   @moduletag :database
 
+  import Mox
   import Tymeslot.Factory
 
   alias Tymeslot.Availability.Bookability
   alias Tymeslot.FreeBusy
+
+  setup :verify_on_exit!
 
   describe "feed token lifecycle" do
     test "enable_feed generates a token and is idempotent" do
@@ -383,6 +386,93 @@ defmodule Tymeslot.FreeBusyTest do
       assert DateTime.truncate(start, :second) == ~U[2030-06-03 09:00:00Z]
     end
   end
+
+  # The cache holds an Outlook account's default calendar only; the booking
+  # page reads its other blocking calendars live, and so must the feed.
+  describe "feed/2 and an Outlook account's calendars outside its cache" do
+    setup do
+      profile = insert(:profile)
+
+      integration =
+        insert(:calendar_integration,
+          user: profile.user,
+          provider: "outlook",
+          calendar_list: [
+            %{id: "AAMk-default", primary: true, selected: true},
+            %{
+              id: "AAMk-pat",
+              selected: true,
+              owner_name: "Pat Principal",
+              owner_address: "pat@example.com"
+            },
+            %{id: "AAMk-team", selected: true, blocks_availability: false}
+          ]
+        )
+
+      insert(:provider_calendar_event,
+        calendar_integration: integration,
+        provider: "outlook",
+        provider_calendar_id: "AAMk-default",
+        start_at: ~U[2030-06-03 09:00:00Z],
+        end_at: ~U[2030-06-03 10:00:00Z]
+      )
+
+      %{profile: profile}
+    end
+
+    test "publishes another person's blocking calendar, read live", %{profile: profile} do
+      expect(OutlookCalendarAPIMock, :list_events, fn _integration, "AAMk-pat", _from, _to ->
+        {:ok, [graph_event("pat-1", "2030-06-03T11:00:00", "2030-06-03T12:00:00", "busy")]}
+      end)
+
+      ics = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
+
+      assert ics =~ "FREEBUSY;FBTYPE=BUSY:20300603T090000Z/20300603T100000Z"
+      assert ics =~ "FREEBUSY;FBTYPE=BUSY:20300603T110000Z/20300603T120000Z"
+    end
+
+    test "leaves out an event that calendar marks free", %{profile: profile} do
+      expect(OutlookCalendarAPIMock, :list_events, fn _integration, "AAMk-pat", _from, _to ->
+        {:ok, [graph_event("pat-1", "2030-06-03T11:00:00", "2030-06-03T12:00:00", "free")]}
+      end)
+
+      ics = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
+
+      refute ics =~ "20300603T110000Z"
+    end
+
+    test "still publishes the cached busy time when that calendar cannot be read", %{
+      profile: profile
+    } do
+      expect(OutlookCalendarAPIMock, :list_events, fn _integration, "AAMk-pat", _from, _to ->
+        {:error, :unauthorized, "Access is denied."}
+      end)
+
+      ics = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
+
+      assert ics =~ "FREEBUSY;FBTYPE=BUSY:20300603T090000Z/20300603T100000Z"
+    end
+
+    # The dashboard pages through weeks with these, so they stay on the cache.
+    test "busy_intervals/3 reads the cache alone", %{profile: profile} do
+      starts =
+        profile
+        |> FreeBusy.busy_intervals(~U[2030-06-01 00:00:00Z], ~U[2030-06-10 00:00:00Z])
+        |> Enum.map(fn {s, _e} -> DateTime.truncate(s, :second) end)
+
+      assert starts == [~U[2030-06-03 09:00:00Z]]
+    end
+  end
+
+  defp graph_event(id, from, to, show_as),
+    do: %{
+      "id" => id,
+      "iCalUId" => "ical-" <> id,
+      "subject" => "Pat's meeting",
+      "showAs" => show_as,
+      "start" => %{"dateTime" => from, "timeZone" => "UTC"},
+      "end" => %{"dateTime" => to, "timeZone" => "UTC"}
+    }
 
   describe "feed/2" do
     test "renders a VFREEBUSY document with correct interval bounds and ORGANIZER" do

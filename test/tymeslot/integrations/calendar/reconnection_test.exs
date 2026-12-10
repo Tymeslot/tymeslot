@@ -505,6 +505,32 @@ defmodule Tymeslot.Integrations.Calendar.ReconnectionTest do
       assert resumed.calendar_paths == ["/calendars/alice/home/"]
     end
 
+    test "keeps the calendars an Exchange integration chose, which it keeps no paths for" do
+      integration =
+        insert_decrypted_caldav_integration(%{
+          provider: "exchange",
+          is_active: false,
+          calendar_paths: [],
+          calendar_list: [
+            %{"id" => "cal-1", "path" => "cal-1", "name" => "Calendar", "selected" => true},
+            %{"id" => "cal-2", "path" => "cal-2", "name" => "Holidays", "selected" => false}
+          ]
+        })
+
+      assert {:ok, resumed} =
+               Reconnection.reconnect_and_resume_for_user(
+                 integration.user_id,
+                 integration.id,
+                 @new_credentials,
+                 discover: discovering(["cal-1", "cal-2"])
+               )
+
+      assert Enum.map(resumed.calendar_list, &{&1.id, &1.selected}) == [
+               {"cal-1", true},
+               {"cal-2", false}
+             ]
+    end
+
     test "refused credentials leave the integration paused" do
       integration = insert_decrypted_caldav_integration(%{is_active: false})
 

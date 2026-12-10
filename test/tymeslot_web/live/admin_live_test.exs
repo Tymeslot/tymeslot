@@ -7,6 +7,7 @@ defmodule TymeslotWeb.AdminLiveTest do
 
   import Phoenix.LiveViewTest
   import Tymeslot.Factory
+  import Tymeslot.AppSettingsEnvHelpers
   import Tymeslot.AuthTestHelpers
 
   alias Phoenix.Flash
@@ -14,6 +15,7 @@ defmodule TymeslotWeb.AdminLiveTest do
   alias Tymeslot.AppSettings
   alias Tymeslot.Auth
   alias Tymeslot.Auth.AdminRoles
+  alias Tymeslot.EmailSending
   alias TymeslotWeb.Helpers.ClientIP
 
   setup do
@@ -167,6 +169,35 @@ defmodule TymeslotWeb.AdminLiveTest do
       assert %{booking_analytics_enabled: false} = AppSettings.get!()
       refute Analytics.enabled?()
       assert html =~ "Booking analytics turned off."
+    end
+
+    test "the admin email tab shows the custom sender setting and toggles it", %{conn: conn} do
+      # A CUSTOM_SENDER_ENABLED exported in the shell reaches the test BEAM
+      # through runtime.exs; start from the shipped default, unpinned.
+      restore_app_settings_env(%{})
+      unpin_setting(:custom_sender_enabled)
+      Application.put_env(:tymeslot, :custom_sender_enabled, false)
+      user = insert(:user)
+
+      {:ok, lv, html} = live(conn, ~p"/admin/email")
+      assert html =~ "Let users send booking emails from their own email server"
+      assert html =~ "Off hides the option entirely."
+      # Off by default: the Disabled tag is the active one.
+      assert has_element?(
+               lv,
+               ~s|button[phx-value-key="custom_sender_enabled"][phx-value-enabled="false"][disabled]|
+             )
+
+      html = lv |> setting_tag(:custom_sender_enabled, "true") |> render_click()
+
+      assert %{custom_sender_enabled: true} = AppSettings.get!()
+      assert EmailSending.available?(user.id)
+      assert html =~ "Users can now send booking emails from their own email server."
+
+      lv |> setting_tag(:custom_sender_enabled, "false") |> render_click()
+
+      assert %{custom_sender_enabled: false} = AppSettings.get!()
+      refute EmailSending.available?(user.id)
     end
 
     test "the tag matching the effective value is disabled so re-clicks are no-ops", %{conn: conn} do

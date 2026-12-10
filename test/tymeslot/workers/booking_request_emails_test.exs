@@ -98,8 +98,11 @@ defmodule Tymeslot.Workers.BookingRequestEmailsTest do
       assert {:ok, verified_meeting} = ApprovalToken.verify(token)
       assert verified_meeting.id == meeting.id
 
-      assert urls.approve_url == urls.review_url <> "?intent=approve"
-      assert urls.decline_url == urls.review_url <> "?intent=decline"
+      # Both answers land on the review page; what `?intent=` opens is
+      # asserted where the page is mounted, in `MeetingRequestLiveTest`.
+      assert String.starts_with?(urls.approve_url, urls.review_url <> "?")
+      assert String.starts_with?(urls.decline_url, urls.review_url <> "?")
+      refute urls.approve_url == urls.decline_url
     end
 
     test "sends nothing once the request has been answered" do

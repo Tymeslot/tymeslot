@@ -122,6 +122,10 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   @doc """
   Gets the calendar client for creating bookings from a Meeting,
   MeetingType, or bare user id context.
+
+  A meeting whose integration no longer lists the calendar it was booked
+  into gets `{:error, :booking_calendar_unavailable}`, as in
+  `resolve_client/1`, rather than its integration's default calendar.
   """
   @spec booking_client(
           user_id()
@@ -130,8 +134,18 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
           | MeetingTypeSchema.t()
           | nil
         ) ::
-          client() | nil
-  def booking_client(context \\ nil) do
+          client() | nil | {:error, :booking_calendar_unavailable}
+  def booking_client(context \\ nil)
+
+  def booking_client(%MeetingSchema{calendar_integration_id: integration_id} = meeting)
+      when is_integer(integration_id) do
+    case BookingIntegrationResolver.resolve(meeting) do
+      %{id: ^integration_id} = integration -> in_recorded_calendar(integration, meeting)
+      integration -> create_booking_client_from_integration(integration)
+    end
+  end
+
+  def booking_client(context) do
     context
     |> BookingIntegrationResolver.resolve()
     |> create_booking_client_from_integration()
@@ -211,14 +225,18 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
 
   @doc """
   Resolves a calendar client from various context types.
+
+  A meeting is resolved to the calendar it was booked into, and
+  `{:error, :booking_calendar_unavailable}` when its integration no longer
+  lists that calendar and cannot address its event elsewhere.
   """
   @spec resolve_client(user_id() | MeetingSchema.t() | {integration_id(), user_id()} | nil) ::
-          client() | nil
+          client() | nil | {:error, :booking_calendar_unavailable}
   def resolve_client(context) do
     case context do
-      %MeetingSchema{calendar_integration_id: integration_id, organizer_user_id: user_id}
+      %MeetingSchema{calendar_integration_id: integration_id} = meeting
       when is_integer(integration_id) ->
-        get_client_by_integration_id(integration_id, user_id)
+        meeting_client(meeting)
 
       %MeetingSchema{organizer_user_id: user_id} when is_integer(user_id) ->
         client(user_id)
@@ -235,6 +253,51 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   end
 
   # --- Private Implementation ---
+
+  # A meeting's event is rescheduled and cancelled in the calendar it was
+  # booked into, which need not be its integration's default booking
+  # calendar: addressed in the default one, an Outlook update or delete
+  # misses the event. A meeting that recorded no calendar keeps the default.
+  #
+  # A recorded calendar the integration no longer lists (gone from a
+  # rediscovery, such as a withdrawn delegation) builds no CalDAV client, and
+  # the default one is no stand-in for it: a CalDAV event is addressed by its
+  # uid under its collection, so in the default calendar a delete finds
+  # nothing and counts as done, and an update misses the event or writes a
+  # copy of it there. The write fails with `:booking_calendar_unavailable` instead, which
+  # `Tymeslot.Meetings.CalendarEventSync` reports to the owner. Every other
+  # provider builds a client for any calendar id, so never reaches it.
+  defp meeting_client(%MeetingSchema{calendar_integration_id: integration_id} = meeting) do
+    case Management.fetch_integration_for_user(integration_id, meeting.organizer_user_id) do
+      {:error, :not_found} ->
+        nil
+
+      {:ok, integration} ->
+        in_recorded_calendar(integration, meeting)
+    end
+  end
+
+  defp in_recorded_calendar(integration, %MeetingSchema{calendar_path: path} = meeting)
+       when is_binary(path) do
+    case integration
+         |> BookingIntegrationResolver.booking_into(path)
+         |> booking_client_for_integration() do
+      nil ->
+        Logger.warning("Recorded booking calendar unavailable; leaving its event untouched",
+          meeting_id: meeting.id,
+          integration_id: integration.id,
+          provider: integration.provider
+        )
+
+        {:error, :booking_calendar_unavailable}
+
+      client ->
+        client
+    end
+  end
+
+  defp in_recorded_calendar(integration, _meeting),
+    do: booking_client_for_integration(integration)
 
   # The calendar a meeting or meeting type recorded belongs to the integration
   # it recorded. Once resolution has fallen through to another integration,

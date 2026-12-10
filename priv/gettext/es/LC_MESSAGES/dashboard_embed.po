@@ -41,7 +41,7 @@ msgstr "Ya permitidos: %{domains}"
 msgid "Book a Meeting →"
 msgstr "Reservar una reunión →"
 
-#: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
 #, elixir-autogen, elixir-format
 msgid "Code copied to clipboard!"
 msgstr "Código copiado al portapapeles"

@@ -553,3 +553,8 @@ msgid_plural "Your %{integration} integration has been failing connection checks
 msgstr[0] "Kontroly připojení vaší integrace %{integration} selhávají už nejméně %{count} den. Pozastavili jsme ji, aby zbytečně nespotřebovávala prostředky a nevytvářela nadbytečná hlášení. Nic nebylo smazáno: nastavení, vybrané kalendáře i historie zůstávají zachovány."
 msgstr[1] "Kontroly připojení vaší integrace %{integration} selhávají už nejméně %{count} dny. Pozastavili jsme ji, aby zbytečně nespotřebovávala prostředky a nevytvářela nadbytečná hlášení. Nic nebylo smazáno: nastavení, vybrané kalendáře i historie zůstávají zachovány."
 msgstr[2] "Kontroly připojení vaší integrace %{integration} selhávají už nejméně %{count} dní. Pozastavili jsme ji, aby zbytečně nespotřebovávala prostředky a nevytvářela nadbytečná hlášení. Nic nebylo smazáno: nastavení, vybrané kalendáře i historie zůstávají zachovány."
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar this booking uses is no longer in your calendar list, so Tymeslot did not add or change its event there. Add the calendar back, or update the event in that calendar yourself."
+msgstr "Kalendář, který tato rezervace používá, už není ve vašem seznamu kalendářů, takže v něm Tymeslot událost nepřidal ani nezměnil. Přidejte kalendář zpět, nebo událost v tomto kalendáři upravte sami."

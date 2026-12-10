@@ -131,6 +131,7 @@ A **series** is several sessions of one meeting type that a booker books with a 
 |---|---|
 | session (one meeting within a booking series) | **sessione** (`Sessione %{position} di %{count}`, `Gestisci tutte le sessioni`); feminine, so eyebrows agree: `Confermate`, `Annullate`. Not `riunione` for one session of a series |
 | series (a booking series) | **serie** (`Nuova serie`) |
+| recurring bookings (the Pro feature that lets a booker book a series) | **prenotazioni ricorrenti** (`Recurring bookings` → `Prenotazioni ricorrenti`, `Group and recurring bookings` → `Prenotazioni di gruppo e ricorrenti`). Plural feminine; the feature name, while each booking it creates is a **serie** of **sessioni** (`una serie di sessioni in un'unica prenotazione`) |
 
 ### Extended termbase
 

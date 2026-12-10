@@ -3,7 +3,6 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   Database queries for meeting types.
   """
   import Ecto.Query, warn: false
-  alias Tymeslot.ContentTranslations
   alias Tymeslot.Invitations.InvitationSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
@@ -135,34 +134,18 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   end
 
   @doc """
-  Creates a new meeting type.
-
-  `opts` are forwarded to `MeetingTypeSchema.changeset/3` so callers can
-  thread payment-validation context (`:price_settable`,
-  `:host_charges_enabled`, `:currency_minimum_cents`) into the changeset.
-
-  The changeset never casts `translations`, which only
-  `Tymeslot.ContentTranslations` writes. A copy carries its source's in the
-  `:translations` option (`Tymeslot.MeetingTypes.Duplication.translations/1`),
-  pruned to the copy's own texts and checked
-  (`Tymeslot.ContentTranslations.put_copied/2`).
+  Inserts a meeting type from a changeset the caller has built and checked.
   """
-  @spec create_meeting_type(map(), keyword()) ::
+  @spec insert_meeting_type(Ecto.Changeset.t()) ::
           {:ok, MeetingTypeSchema.t()} | {:error, Ecto.Changeset.t()}
-  def create_meeting_type(attrs, opts \\ []) do
-    {translations, opts} = Keyword.pop(opts, :translations)
-
-    %MeetingTypeSchema{}
-    |> MeetingTypeSchema.changeset(attrs, opts)
-    |> ContentTranslations.put_copied(translations)
-    |> Repo.insert()
-  end
+  def insert_meeting_type(%Ecto.Changeset{} = changeset), do: Repo.insert(changeset)
 
   @doc """
   Updates a meeting type.
 
-  `opts` are forwarded to `MeetingTypeSchema.changeset/3` (see
-  `create_meeting_type/2`).
+  `opts` are forwarded to `MeetingTypeSchema.changeset/3`, which takes the
+  payment-validation context (`:price_settable`, `:host_charges_enabled`,
+  `:currency_minimum_cents`).
   """
   @spec update_meeting_type(MeetingTypeSchema.t(), map(), keyword()) ::
           {:ok, MeetingTypeSchema.t()} | {:error, Ecto.Changeset.t()}
@@ -275,6 +258,25 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
             not is_nil(mt.target_calendar_id),
         distinct: true,
         select: mt.target_calendar_id
+      )
+    )
+  end
+
+  @doc """
+  The names of the user's unarchived meeting types that book into one of
+  `calendar_ids` of `calendar_integration_id`, alphabetically.
+  """
+  @spec names_targeting(integer(), integer(), [String.t()]) :: [String.t()]
+  def names_targeting(_user_id, _calendar_integration_id, []), do: []
+
+  def names_targeting(user_id, calendar_integration_id, calendar_ids) do
+    Repo.all(
+      from(mt in MeetingTypeSchema,
+        where:
+          mt.user_id == ^user_id and mt.calendar_integration_id == ^calendar_integration_id and
+            mt.target_calendar_id in ^calendar_ids and not mt.is_archived,
+        order_by: [asc: mt.name, asc: mt.id],
+        select: mt.name
       )
     )
   end

@@ -171,4 +171,31 @@ defmodule TymeslotWeb.Components.ContainersTest do
       assert html =~ "Reminders"
     end
   end
+
+  describe "info_box spacing" do
+    defp info_box_classes(spacing) do
+      html =
+        render_component(&Containers.info_box/1,
+          spacing: spacing,
+          id: "box",
+          inner_block: [%{inner_block: fn _changed, _arg -> "Notice" end}]
+        )
+
+      [box] = html |> Floki.parse_document!() |> Floki.find("#box")
+      box |> Floki.attribute("class") |> hd() |> String.split()
+    end
+
+    test "a standalone box carries its own bottom margin" do
+      classes = info_box_classes(:standalone)
+      assert "mb-8" in classes
+      assert "p-6" in classes
+    end
+
+    test "a stacked box leaves its spacing to the parent" do
+      classes = info_box_classes(:stacked)
+      refute Enum.any?(classes, &String.starts_with?(&1, "mb-"))
+      assert "p-4" in classes
+      refute "p-6" in classes
+    end
+  end
 end

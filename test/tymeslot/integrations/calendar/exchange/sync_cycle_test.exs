@@ -16,13 +16,16 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
   @moduletag :calendar
   @moduletag :integrations
 
+  alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.ExchangeCase
   alias Tymeslot.ExchangeFixtures
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Exchange.SyncCycle
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Security.Encryption
 
   @base_url "https://cycle.example.com/EWS/Exchange.asmx"
@@ -61,6 +64,337 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
 
     assert {:ok, %{last_external_sync_at: %DateTime{}, last_full_sync_at: %DateTime{}}} =
              CalendarIntegrationQueries.get(integration.id)
+  end
+
+  describe "another person's mailbox" do
+    @own "user@example.com"
+    @alex "alex@example.com"
+    @alex_interval {"2026-09-03T11:00:00Z", "2026-09-03T12:00:00Z"}
+
+    test "has its busy time cached under their calendar, apart from the login's own", %{
+      integration: integration
+    } do
+      stub_full_sync(intervals: %{@own => [default_interval()], @alex => [@alex_interval]})
+      integration = put_alex_calendar(integration, blocks_availability: true)
+
+      assert :ok = SyncCycle.run(integration)
+
+      assert busy_rows(integration) == [
+               {"alex-cal", "2026-09-03T11:00:00.000000Z"},
+               {"mailbox", "2026-09-03T09:00:00.000000Z"}
+             ]
+    end
+
+    test "refusing the login keeps its last busy time and the login's own is still cached", %{
+      integration: integration
+    } do
+      stub_full_sync(intervals: %{@own => [default_interval()], @alex => [@alex_interval]})
+      integration = put_alex_calendar(integration, blocks_availability: true)
+      assert :ok = SyncCycle.run(integration)
+
+      stub_full_sync(
+        intervals: %{
+          @own => [{"2026-09-04T09:00:00Z", "2026-09-04T10:00:00Z"}],
+          @alex => {:refused, "ErrorNoFreeBusyAccess"}
+        }
+      )
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :permission}} =
+               SyncCycle.run(integration)
+
+      assert busy_rows(integration) == [
+               {"alex-cal", "2026-09-03T11:00:00.000000Z"},
+               {"mailbox", "2026-09-04T09:00:00.000000Z"}
+             ]
+    end
+
+    test "a timeout keeps its last busy time and is named as its own failure", %{
+      integration: integration
+    } do
+      stub_full_sync(intervals: %{@own => [default_interval()], @alex => [@alex_interval]})
+      integration = put_alex_calendar(integration, blocks_availability: true)
+      assert :ok = SyncCycle.run(integration)
+
+      stub_full_sync(
+        intervals: %{
+          @own => [{"2026-09-04T09:00:00Z", "2026-09-04T10:00:00Z"}],
+          @alex => {:transport_error, :timeout}
+        }
+      )
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, _timeout}} =
+               SyncCycle.run(integration)
+
+      assert busy_rows(integration) == [
+               {"alex-cal", "2026-09-03T11:00:00.000000Z"},
+               {"mailbox", "2026-09-04T09:00:00.000000Z"}
+             ]
+    end
+
+    test "an empty answer over its cached busy time keeps it, naming the mailbox", %{
+      integration: integration
+    } do
+      stub_full_sync(intervals: %{@own => [default_interval()], @alex => [@alex_interval]})
+      integration = put_alex_calendar(integration, blocks_availability: true)
+      assert :ok = SyncCycle.run(integration)
+
+      stub_full_sync(intervals: %{@own => [default_interval()], @alex => []})
+
+      assert {:error,
+              {:delegated_mailbox_unreachable, @alex,
+               {:empty_feed_with_populated_cache, "busy_only"}}} = SyncCycle.run(integration)
+
+      assert {"alex-cal", "2026-09-03T11:00:00.000000Z"} in busy_rows(integration)
+    end
+
+    # A mailbox that keeps refusing must not stop the login's own mailbox
+    # syncing: its items are read, the cycle is stamped, and the refusal is
+    # still the outcome, for the worker to record.
+    test "refusing the login leaves the rest of the cycle to complete", %{
+      integration: integration
+    } do
+      # Alex's folder holds no items, so every item row is the login's own.
+      stub_full_sync(
+        intervals: %{@own => [default_interval()], @alex => [@alex_interval]},
+        find_item: own_folder_only(ExchangeFixtures.find_item_response())
+      )
+
+      integration =
+        integration
+        |> Changeset.change(
+          calendar_list: [
+            %CalendarEntry{id: "own-cal", name: "Calendar", primary: true, selected: true},
+            %CalendarEntry{
+              id: "alex-cal",
+              name: "Calendar",
+              owner_address: @alex,
+              selected: true,
+              blocks_availability: true
+            }
+          ]
+        )
+        |> Repo.update!()
+
+      assert :ok = SyncCycle.run(integration)
+      assert [%{summary: "Standup"} = row] = own_items(integration)
+
+      {:ok, %{last_external_sync_at: stamped_at}} = CalendarIntegrationQueries.get(integration.id)
+
+      integration =
+        integration
+        |> Changeset.change(last_external_sync_at: DateTime.add(stamped_at, -1, :hour))
+        |> Repo.update!()
+
+      stub_full_sync(
+        intervals: %{@own => [default_interval()], @alex => {:refused, "ErrorNoFreeBusyAccess"}},
+        find_item: own_folder_only(ExchangeFixtures.find_item_response()),
+        sync_folder_items:
+          own_folder_only(
+            ExchangeFixtures.sync_folder_items_response([{:update, row.provider_event_id}],
+              sync_state: "sync-state-2"
+            )
+          ),
+        get_item: ExchangeFixtures.get_item_response(subject: "Standup, renamed")
+      )
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :permission}} =
+               SyncCycle.run(integration)
+
+      assert [%{summary: "Standup, renamed"}] = own_items(integration)
+
+      # Stamped as a completed cycle: the items and the login's busy time
+      # were read; the refused mailbox is the failure the worker records.
+      assert {:ok, %{last_external_sync_at: synced_at}} =
+               CalendarIntegrationQueries.get(integration.id)
+
+      assert DateTime.compare(synced_at, stamped_at) != :lt
+    end
+
+    # An event just written to Alex's calendar is in none of Alex's busy time
+    # the cache holds, so it blocks by its own row until a read of Alex's
+    # mailbox covers it; the login's own read does not.
+    test "refusing the login keeps a stand-in in their calendar blocking", %{
+      integration: integration
+    } do
+      stub_full_sync(intervals: %{@own => [default_interval()], @alex => [@alex_interval]})
+      integration = put_alex_calendar(integration, blocks_availability: true)
+      assert :ok = SyncCycle.run(integration)
+
+      alex_stand_in = stand_in(integration, "alex-cal")
+      own_stand_in = stand_in(integration, "calendar")
+
+      stub_full_sync(
+        intervals: %{@own => [default_interval()], @alex => {:refused, "ErrorNoFreeBusyAccess"}}
+      )
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :permission}} =
+               integration |> Repo.reload!() |> SyncCycle.run()
+
+      assert role_of(alex_stand_in) == "both"
+      assert role_of(own_stand_in) == "display_only"
+    end
+
+    # Its owner withdrawing the login's rights to the folder must not stop the
+    # login's own items being read: the full item read goes on past it.
+    test "refusing its items keeps their rows and the login's own are read in full", %{
+      integration: integration
+    } do
+      integration = put_own_and_alex_calendars(integration)
+      alex_item = item_row(integration, "alex-cal", "Alex's meeting")
+
+      stub_full_sync(
+        intervals: %{@own => [default_interval()], @alex => [@alex_interval]},
+        find_item: refused_for_alex(ExchangeFixtures.find_item_response(), "FindItem")
+      )
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :permission}} =
+               SyncCycle.run(integration)
+
+      assert [%{summary: "Standup"}] = own_items(integration)
+      assert Repo.get!(ProviderCalendarEventSchema, alex_item.id).summary == "Alex's meeting"
+
+      assert {:ok, %{last_external_sync_at: %DateTime{}, last_full_sync_at: %DateTime{}}} =
+               CalendarIntegrationQueries.get(integration.id)
+    end
+
+    test "refusing its changes keeps their rows and the login's own are read incrementally", %{
+      integration: integration
+    } do
+      integration = put_own_and_alex_calendars(integration)
+
+      stub_full_sync(
+        intervals: %{@own => [default_interval()], @alex => [@alex_interval]},
+        find_item: own_folder_only(ExchangeFixtures.find_item_response())
+      )
+
+      assert :ok = SyncCycle.run(integration)
+      assert [row] = own_items(integration)
+      alex_item = item_row(integration, "alex-cal", "Alex's meeting")
+
+      stub_full_sync(
+        intervals: %{@own => [default_interval()], @alex => [@alex_interval]},
+        sync_folder_items:
+          refused_for_alex(
+            ExchangeFixtures.sync_folder_items_response([{:update, row.provider_event_id}],
+              sync_state: "sync-state-2"
+            ),
+            "SyncFolderItems"
+          ),
+        get_item: ExchangeFixtures.get_item_response(subject: "Standup, renamed")
+      )
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :permission}} =
+               integration |> Repo.reload!() |> SyncCycle.run()
+
+      assert [%{summary: "Standup, renamed"}] = own_items(integration)
+      assert Repo.get!(ProviderCalendarEventSchema, alex_item.id).summary == "Alex's meeting"
+    end
+
+    test "switched to show has its busy time dropped, even beside an empty mailbox of the login",
+         %{integration: integration} do
+      stub_full_sync(intervals: %{@own => [], @alex => [@alex_interval]})
+      integration = put_alex_calendar(integration, blocks_availability: true)
+      assert :ok = SyncCycle.run(integration)
+      assert busy_rows(integration) == [{"alex-cal", "2026-09-03T11:00:00.000000Z"}]
+
+      integration = put_alex_calendar(integration, blocks_availability: false)
+
+      assert :ok = SyncCycle.run(integration)
+      assert busy_rows(integration) == []
+    end
+  end
+
+  defp put_alex_calendar(integration, blocks_availability: blocks?) do
+    integration
+    |> Changeset.change(
+      calendar_list: [
+        %CalendarEntry{
+          id: "alex-cal",
+          name: "Calendar",
+          owner_address: "alex@example.com",
+          selected: true,
+          blocks_availability: blocks?
+        }
+      ]
+    )
+    |> Repo.update!()
+  end
+
+  defp put_own_and_alex_calendars(integration) do
+    integration
+    |> Changeset.change(
+      calendar_list: [
+        %CalendarEntry{id: "own-cal", name: "Calendar", primary: true, selected: true},
+        %CalendarEntry{
+          id: "alex-cal",
+          name: "Calendar",
+          owner_address: "alex@example.com",
+          selected: true,
+          blocks_availability: true
+        }
+      ]
+    )
+    |> Repo.update!()
+  end
+
+  defp item_row(integration, calendar_id, summary) do
+    insert(:provider_calendar_event,
+      calendar_integration: integration,
+      provider: "exchange",
+      provider_calendar_id: calendar_id,
+      provider_event_id: "item-in-#{calendar_id}",
+      summary: summary,
+      role: "display_only",
+      start_at: ~U[2026-09-03 13:00:00.000000Z],
+      end_at: ~U[2026-09-03 14:00:00.000000Z]
+    )
+  end
+
+  # Answers a read of Alex's folder with the server refusing the login, and
+  # any other with `response`.
+  defp refused_for_alex(response, operation) do
+    fn body ->
+      if body =~ ~s(Id="alex-cal"),
+        do: ExchangeFixtures.failed_response(operation, "ErrorAccessDenied"),
+        else: response
+    end
+  end
+
+  defp stand_in(integration, calendar_id) do
+    insert(:provider_calendar_event,
+      calendar_integration: integration,
+      provider: "exchange",
+      provider_calendar_id: calendar_id,
+      role: "both",
+      start_at: ~U[2026-09-03 15:00:00.000000Z],
+      end_at: ~U[2026-09-03 16:00:00.000000Z],
+      updated_at: DateTime.add(DateTime.utc_now(), -1, :minute)
+    )
+  end
+
+  defp role_of(row), do: Repo.get!(ProviderCalendarEventSchema, row.id).role
+
+  defp own_items(integration),
+    do: integration |> grid_rows() |> Enum.filter(&(&1.provider_calendar_id == "own-cal"))
+
+  # Answers an item read of Alex's folder with nothing, and any other with
+  # `response`.
+  defp own_folder_only(response) do
+    fn body ->
+      cond do
+        not (body =~ ~s(Id="alex-cal")) -> response
+        body =~ "<m:FindItem" -> ExchangeFixtures.empty_find_item_response()
+        true -> ExchangeFixtures.sync_folder_items_response()
+      end
+    end
+  end
+
+  defp busy_rows(integration) do
+    [integration.id]
+    |> CalendarEventQueries.list_blocking_for_range(window_start(), window_end())
+    |> Enum.filter(&(&1.role == "busy_only"))
+    |> Enum.map(&{&1.provider_calendar_id, DateTime.to_iso8601(&1.start_at)})
+    |> Enum.sort()
   end
 
   describe "a refused availability read" do

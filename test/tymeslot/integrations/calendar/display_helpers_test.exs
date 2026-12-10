@@ -29,4 +29,22 @@ defmodule Tymeslot.Integrations.Calendar.DisplayHelpersTest do
                DisplayHelpers.connection_error_message(:timeout)
     end
   end
+
+  describe "extract_calendar_display_name/1" do
+    test "a shared calendar's display name carries its owner" do
+      assert DisplayHelpers.extract_calendar_display_name(%{
+               name: "Calendar",
+               owner_name: "Alex Smith"
+             }) == "Calendar (Alex Smith)"
+
+      assert DisplayHelpers.extract_calendar_display_name(%{name: "Calendar"}) == "Calendar"
+    end
+
+    test "falls back to the owner's address when there is no owner name" do
+      assert DisplayHelpers.extract_calendar_display_name(%{
+               name: "Calendar",
+               owner_address: "alex@example.com"
+             }) == "Calendar (alex@example.com)"
+    end
+  end
 end

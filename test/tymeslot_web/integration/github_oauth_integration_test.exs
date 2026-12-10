@@ -39,7 +39,7 @@ defmodule TymeslotWeb.Integration.GitHubOAuthIntegrationTest do
         })
 
       # Assert: Authentication fails due to state mismatch
-      assert redirected_to(conn, 302) == "/?auth=login"
+      assert redirected_to(conn, 302) == "/auth/login?error=oauth"
 
       assert Flash.get(conn.assigns.flash, :error) ==
                "Security validation failed. Please try again."
@@ -118,7 +118,7 @@ defmodule TymeslotWeb.Integration.GitHubOAuthIntegrationTest do
         })
 
       # Assert: Rejected at state validation, before any token exchange
-      assert redirected_to(conn, 302) == "/?auth=login"
+      assert redirected_to(conn, 302) == "/auth/login?error=oauth"
 
       assert Flash.get(conn.assigns.flash, :error) ==
                "Security validation failed. Please try again."

@@ -42,6 +42,7 @@ defmodule Tymeslot.BookingSeries.SeriesSchema do
           first_start_at: DateTime.t() | nil,
           cancelled_at: DateTime.t() | nil,
           invitee_data_erased_at: DateTime.t() | nil,
+          email_sender: Tymeslot.EmailSending.Sender.t() | nil,
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
@@ -63,6 +64,9 @@ defmodule Tymeslot.BookingSeries.SeriesSchema do
     field :first_start_at, :utc_datetime_usec
     field :cancelled_at, :utc_datetime_usec
     field :invitee_data_erased_at, :utc_datetime_usec
+    # The organiser's sending identity, resolved once per email job and
+    # copied into every recipient's payload. Never persisted.
+    field :email_sender, :any, virtual: true
 
     belongs_to :organizer_user, Tymeslot.Auth.UserSchema,
       foreign_key: :organizer_user_id,

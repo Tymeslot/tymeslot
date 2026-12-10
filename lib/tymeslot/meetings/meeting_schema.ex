@@ -11,7 +11,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.UniqueInvitation
   alias Tymeslot.Meetings.UniqueSlot
-  alias Tymeslot.MeetingTypes.LocationOption
+  alias Tymeslot.MeetingTypes.LocationKind
 
   @type calendar_sync_status :: :externally_deleted | :externally_modified
 
@@ -26,7 +26,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           end_time: DateTime.t() | nil,
           duration: integer() | nil,
           location: String.t() | nil,
-          location_kind: LocationOption.kind() | nil,
+          location_kind: LocationKind.t() | nil,
           location_option_id: String.t() | nil,
           venue_id: integer() | nil,
           address_to_arrange: boolean(),
@@ -48,6 +48,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           organizer_email: String.t() | nil,
           organizer_title: String.t() | nil,
           organizer_user_id: integer() | nil,
+          email_sender: Tymeslot.EmailSending.Sender.t() | nil,
           calendar_integration_id: integer() | nil,
           calendar_path: String.t() | nil,
           attendee_name: String.t() | nil,
@@ -153,7 +154,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     # string, which stops carrying meaning the moment a host writes their own
     # label; the option id pins the choice so a later edit to the meeting type
     # cannot rewrite what this booking agreed to.
-    field(:location_kind, Ecto.Enum, values: LocationOption.kinds())
+    field(:location_kind, Ecto.Enum, values: LocationKind.all())
     field(:location_option_id, :string)
     field(:meeting_type, :string)
 
@@ -177,6 +178,9 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     # address that seat, and the seat's place in a booking series, which the
     # group meeting row does not carry.
     field(:seat, :map, virtual: true)
+    # Notification-only identity snapshot. It holds no credentials and is never
+    # cast or persisted; a handler shares it across all recipient views.
+    field(:email_sender, :any, virtual: true)
 
     # Organizer details
     field(:organizer_name, :string)

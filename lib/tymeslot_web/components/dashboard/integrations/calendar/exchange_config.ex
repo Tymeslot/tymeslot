@@ -33,6 +33,8 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.ExchangeConfig 
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Integrations.Calendar.DisplayHelpers
+
   alias TymeslotWeb.Components.Dashboard.Integrations.Calendar.SharedFormComponents,
     as: SharedForm
 
@@ -176,6 +178,29 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.ExchangeConfig 
         )}
       </p>
 
+      <div>
+        <.input
+          id="exchange_delegated_mailboxes"
+          type="textarea"
+          name="integration[delegated_mailboxes]"
+          label={dgettext("dashboard_calendar_providers", "Other people's mailboxes (optional)")}
+          value={Map.get(@form_values, "delegated_mailboxes", "")}
+          rows={3}
+          placeholder="alex@example.com"
+          errors={FormValidationHelpers.field_errors(@form_errors, :delegated_mailboxes)}
+          phx-blur={
+            JS.push("validate_field", value: %{"field" => "delegated_mailboxes"}, target: @target)
+          }
+          autocomplete="off"
+        />
+        <p class="mt-1 text-token-sm text-tymeslot-500">
+          {dgettext(
+            "dashboard_calendar_providers",
+            "One address per line. Add the mailboxes whose calendars you manage, such as a manager's. Their owner must have shared their calendar with you in Outlook."
+          )}
+        </p>
+      </div>
+
       <div class="flex items-start gap-3 rounded-token-md bg-tymeslot-50 p-4">
         <.input
           type="checkbox"
@@ -256,6 +281,11 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.ExchangeConfig 
       <input type="hidden" name="integration[mailbox]" value={Map.get(@form_values, "mailbox", "")} />
       <input
         type="hidden"
+        name="integration[delegated_mailboxes]"
+        value={Map.get(@form_values, "delegated_mailboxes", "")}
+      />
+      <input
+        type="hidden"
         name="integration[verify_ssl]"
         value={Map.get(@form_values, "verify_ssl", "true")}
       />
@@ -290,7 +320,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.ExchangeConfig 
                 class="flex-1 cursor-pointer"
               >
                 <div class="font-semibold text-tymeslot-800">
-                  {calendar.name || dgettext("dashboard_calendar_providers", "Unnamed Calendar")}
+                  {DisplayHelpers.extract_calendar_display_name(calendar)}
                 </div>
               </label>
             </div>

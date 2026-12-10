@@ -41,6 +41,8 @@ defmodule Tymeslot.Emails.EmailService do
           required(:location) => String.t(),
           required(:location_type) => atom(),
           required(:meeting_type) => String.t(),
+          optional(:organizer_user_id) => pos_integer() | nil,
+          optional(:email_sender) => Tymeslot.EmailSending.Sender.t(),
           optional(:attendee_locale) => String.t(),
           optional(:organizer_locale) => String.t(),
           optional(:booking_page_name) => String.t() | nil,
@@ -241,6 +243,12 @@ defmodule Tymeslot.Emails.EmailService do
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_email_change_confirmations(user, old_email, new_email), to: AccountEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_custom_sender_failing(user, category), to: AccountEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_custom_sender_changed(user, change, changed_at), to: AccountEmails
 
   # Calendar emails
 

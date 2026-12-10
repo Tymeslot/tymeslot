@@ -712,3 +712,28 @@ msgstr "Predefinição: Desligada, porque uma variável obsoleta RECAPTCHA_*_ENA
 #, elixir-autogen, elixir-format
 msgid "This instance's public address starts with http://, and ALTCHA only runs on pages served over HTTPS, so visitors cannot send any form it protects. Serve Tymeslot over HTTPS and set URL_SCHEME=https, or choose another bot check."
 msgstr "O endereço público desta instância começa por http://, e o ALTCHA só funciona em páginas servidas por HTTPS, pelo que os visitantes não conseguem enviar nenhum formulário protegido por ele. Disponibilize o Tymeslot por HTTPS e defina URL_SCHEME=https, ou escolha outra verificação contra bots."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Email sending"
+msgstr "Envio de e-mails"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Let users send booking emails from their own email server"
+msgstr "Permitir que os utilizadores enviem e-mails de marcação a partir do próprio servidor de e-mail"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can connect their own SMTP server for booking, poll and calendar emails. Off hides the option entirely."
+msgstr "Os utilizadores podem ligar o próprio servidor SMTP para os e-mails de marcações, sondagens e calendário. Quando desativado, a opção fica totalmente oculta."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can no longer send booking emails from their own email server."
+msgstr "Os utilizadores deixaram de poder enviar e-mails de marcação a partir do próprio servidor de e-mail."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can now send booking emails from their own email server."
+msgstr "Os utilizadores já podem enviar e-mails de marcação a partir do próprio servidor de e-mail."

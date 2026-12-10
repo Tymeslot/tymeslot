@@ -837,6 +837,26 @@ msgstr "est déjà l’adresse d’une de vos pages de réservation"
 msgid "is already the address of one of your meeting types"
 msgstr "est déjà l’adresse d’un de vos types de réunion"
 
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be a public SMTP hostname"
+msgstr "doit être un nom d'hôte SMTP public"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be valid UTF-8"
+msgstr "doit être un texte UTF-8 valide"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must match the selected SMTP port"
+msgstr "doit correspondre au port SMTP sélectionné"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must not contain control characters"
+msgstr "ne doit pas contenir de caractères de contrôle"
+
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Invitation links work only for one-to-one meeting types."
@@ -851,6 +871,11 @@ msgstr "doit être dans le futur"
 #, elixir-autogen, elixir-format
 msgid "invitation links"
 msgstr "liens d’invitation"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be entered again for the new server"
+msgstr "doit être saisi à nouveau pour le nouveau serveur"
 
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format
@@ -926,3 +951,25 @@ msgstr "Les types de réunion de groupe payants ne peuvent pas être réservés 
 #, elixir-autogen, elixir-format
 msgid "The form was sent a moment too soon after it opened. Please check your details and send it again."
 msgstr "Le formulaire a été envoyé trop peu de temps après son ouverture. Veuillez vérifier vos informations, puis l’envoyer à nouveau."
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} n’est pas une adresse de boîte aux lettres valide"
+
+#: lib/tymeslot_web/gettext/ecto_error_msgids.ex
+#, elixir-autogen, elixir-format
+msgid "can list at most %{count} mailboxes"
+msgid_plural "can list at most %{count} mailboxes"
+msgstr[0] "peut indiquer au plus %{count} boîte aux lettres"
+msgstr[1] "peut indiquer au plus %{count} boîtes aux lettres"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "can only be set on an Exchange integration"
+msgstr "ne peut être défini que sur une intégration Exchange"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "is your own mailbox"
+msgstr "est votre propre boîte aux lettres"

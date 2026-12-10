@@ -40,7 +40,10 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   leaves that to the caller, which commits.
   """
 
+  require Logger
+
   alias Tymeslot.Availability
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationLockQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -50,6 +53,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
+  alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.MeetingTypes.BookingCalendar
   alias Tymeslot.Utils.UriUtils
 
@@ -105,7 +109,10 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   #     off or blocking;
   #   * an Exchange mailbox's main calendar is shown and blocks apart (its
   #     busy time stands for the mailbox), and only it can be shown that
-  #     way; the mailbox's other folders cannot block.
+  #     way; the mailbox's other folders cannot block;
+  #   * a calendar of another person's mailbox an Exchange login lists
+  #     stands for that mailbox, and is used like any other calendar: off,
+  #     shown, or shown and blocking.
   defp change(%{id: id}, calendar_id, requested) do
     calendar_id = to_string(calendar_id)
 
@@ -113,15 +120,47 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     |> CalendarSelectionQueries.with_locked(fn fresh ->
       with %CalendarEntry{} = entry <-
              find(fresh.calendar_list, calendar_id) || {:error, :not_found},
-           :ok <- check(fresh, entry, requested) do
-        Selection.persist_calendar_list(
-          fresh,
-          apply_change(fresh.calendar_list, entry.id, requested)
-        )
+           :ok <- check(fresh, entry, requested),
+           {:ok, updated} <-
+             Selection.persist_calendar_list(
+               fresh,
+               apply_change(fresh.calendar_list, entry.id, requested)
+             ) do
+        {:ok, {updated, starts_reading?(fresh, entry, requested)}}
       end
     end)
+    |> read_mailbox()
     |> invalidate_on_success()
   end
+
+  # Another person's mailbox is read only while a calendar of it blocks
+  # (`Exchange.DelegatedAvailability`), so one that starts to block has no
+  # busy time cached and would block nothing until the next scheduled sync.
+  # One is asked for at once instead. The write has happened either way, so a
+  # request that cannot be queued is logged rather than returned.
+  defp starts_reading?(integration, entry, requested) do
+    kind(integration, entry) == :exchange_delegated and not Selection.blocking?(entry) and
+      Selection.blocking?(changed(entry, requested))
+  end
+
+  defp read_mailbox({:ok, {updated, false}}), do: {:ok, updated}
+
+  defp read_mailbox({:ok, {updated, true}}) do
+    case SyncSchedule.request_sync(updated) do
+      {:ok, _job} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning("Could not request a sync of a newly blocking mailbox",
+          calendar_integration_id: updated.id,
+          error: LogFormat.reason(reason)
+        )
+    end
+
+    {:ok, updated}
+  end
+
+  defp read_mailbox(error), do: error
 
   defp check(integration, entry, change) do
     kind = kind(integration, entry)
@@ -145,6 +184,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   defp kind(integration, entry) do
     cond do
       not ProviderConfig.ews?(integration.provider) -> :other
+      not CalendarEntry.own?(entry) -> :exchange_delegated
       entry.primary -> :exchange_main
       true -> :exchange_folder
     end
@@ -169,13 +209,15 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   Whether `entry` of `integration` blocks the booking page, for a surface
   that says so. An Exchange mailbox blocks through its main calendar alone,
   shown or not, and through the whole mailbox when it lists none (see
-  `AvailabilityView`); any other calendar when it is used and set to block.
+  `AvailabilityView`); another person's mailbox an Exchange login lists, and
+  any other calendar, when it is used and set to block.
   """
   @spec blocks?(%{:provider => String.t() | atom(), optional(atom()) => any()}, CalendarEntry.t()) ::
           boolean()
   def blocks?(%{provider: provider} = integration, %CalendarEntry{} = entry) do
     cond do
       not ProviderConfig.ews?(provider) -> Selection.blocking?(entry)
+      not CalendarEntry.own?(entry) -> Selection.blocking?(entry)
       mailbox_without_main?(integration) -> true
       true -> entry.primary and entry.blocks_availability
     end
@@ -204,9 +246,9 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   Whether `calendar_id` is a booking calendar of `integration`: the calendar
   bookings on it go to, or one a meeting type of its owner names.
 
-  On an Exchange mailbox only the main calendar is held to the rule: busy
-  time is read for the mailbox through it, and another folder cannot block
-  whatever it is set to.
+  On an Exchange login only the main calendar and the calendars of other
+  people's mailboxes are held to the rule: busy time is read for a mailbox
+  through them, and another folder cannot block whatever it is set to.
   """
   @spec booking_calendar?(integration(), String.t()) :: boolean()
   def booking_calendar?(integration, calendar_id),
@@ -279,8 +321,12 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
 
   defp held_to_rule?(integration, calendar_id) do
     not ProviderConfig.ews?(integration.provider) or
-      match?(%CalendarEntry{primary: true}, find(integration.calendar_list, calendar_id))
+      stands_for_mailbox?(find(integration.calendar_list, calendar_id))
   end
+
+  defp stands_for_mailbox?(%CalendarEntry{primary: true}), do: true
+  defp stands_for_mailbox?(%CalendarEntry{} = entry), do: not CalendarEntry.own?(entry)
+  defp stands_for_mailbox?(_unlisted), do: false
 
   defp booking_calendar_ids(integration) do
     default_booking_ids(integration) ++
@@ -345,11 +391,16 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     end
   end
 
+  # The sync a calendar of another person's mailbox needs once it blocks is
+  # requested in the caller's transaction, so it is queued only if the
+  # meeting type is written.
   defp promote(fresh, calendar_id) do
     case find(fresh.calendar_list, calendar_id) do
-      %CalendarEntry{blocks_availability: false} ->
-        with {:ok, _updated} <-
+      %CalendarEntry{blocks_availability: false} = entry ->
+        with {:ok, updated} <-
                Selection.persist_calendar_list(fresh, put(fresh.calendar_list, calendar_id, true)),
+             {:ok, _updated} <-
+               read_mailbox({:ok, {updated, starts_reading?(fresh, entry, {:blocks, true})}}),
              do: {:ok, :promoted}
 
       _blocking_or_unlisted ->
@@ -367,20 +418,24 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   def set_default_booking_calendar(%{id: id}, calendar_id) do
     id
     |> CalendarSelectionQueries.with_locked(fn fresh ->
-      attrs =
+      {attrs, starts_reading?} =
         case find(fresh.calendar_list, calendar_id) do
-          %CalendarEntry{blocks_availability: false} ->
-            Selection.calendar_list_attrs(put(fresh.calendar_list, calendar_id, true))
+          %CalendarEntry{blocks_availability: false} = entry ->
+            {Selection.calendar_list_attrs(put(fresh.calendar_list, calendar_id, true)),
+             starts_reading?(fresh, entry, {:blocks, true})}
 
           _blocking_or_unlisted ->
-            %{}
+            {%{}, false}
         end
 
-      Management.update_calendar_integration(
-        fresh,
-        Map.put(attrs, :default_booking_calendar_id, calendar_id)
-      )
+      with {:ok, updated} <-
+             Management.update_calendar_integration(
+               fresh,
+               Map.put(attrs, :default_booking_calendar_id, calendar_id)
+             ),
+           do: {:ok, {updated, starts_reading?}}
     end)
+    |> read_mailbox()
     |> invalidate_on_success()
   end
 

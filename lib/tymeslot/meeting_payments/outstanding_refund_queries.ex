@@ -20,11 +20,13 @@ defmodule Tymeslot.MeetingPayments.OutstandingRefundQueries do
   @doc """
   Lists the host's payments whose meeting has been cancelled while the host
   still holds the attendee's money, and those whose meeting expired before
-  it was settled: a payment that completed after its slot was taken, or a
-  paid request that lapsed unapproved, whose automatic refund has not gone
-  through (yet). A paid seat its participant cancelled is listed too, with
-  that participant preloaded: the session goes ahead, so only the
-  participant says the money is owed.
+  it was settled. A payment that completed after its slot was taken, or a
+  paid request that lapsed unapproved, is one whose automatic refund has not
+  gone through (yet); a confirmed booking whose move lapsed unanswered (a
+  reschedule request, or a move sent back for approval) is never refunded
+  automatically, and stays listed until the host refunds it. A paid seat
+  its participant cancelled is listed too, with that participant preloaded:
+  the session goes ahead, so only the participant says the money is owed.
 
   Derived from the meeting's status and the payment's own balance rather than
   from a stored "refund owed" flag, so it cannot drift out of step with either
@@ -105,7 +107,10 @@ defmodule Tymeslot.MeetingPayments.OutstandingRefundQueries do
   # booking ends expired when its payment completed after the slot was taken
   # (`CheckoutSessionCompleted`), or when a paid request lapsed unapproved
   # (`Meetings.Approval`); both owe a full refund and refund it on their own,
-  # so a row here is one whose refund has not gone through yet; one still
+  # so a row here is one whose refund has not gone through yet. A confirmed
+  # booking also ends expired when a move nobody answered lapses
+  # (`Bookings.RescheduleRequestExpiry`, or a move sent back for approval),
+  # and that refunds nothing on its own, so the host must. A refund still
   # pending stays listed until it settles. Derived
   # from the meeting's status and the payment's own balance rather than from
   # a stored "refund owed" flag, so it cannot drift out of step with either

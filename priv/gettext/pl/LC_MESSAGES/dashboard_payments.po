@@ -621,3 +621,8 @@ msgstr "Waluta zmieniona. Ceny płatnych typów spotkań zostały wyzerowane."
 #, elixir-autogen, elixir-format
 msgid "Unable to verify subscription status. Please try again."
 msgstr "Nie udało się sprawdzić statusu subskrypcji. Spróbuj ponownie."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
+#, elixir-autogen, elixir-format
+msgid "These bookings were confirmed, then expired when a request to move them went unanswered. They are not refunded automatically: refund them here or in Stripe."
+msgstr "Te rezerwacje zostały potwierdzone, a potem wygasły, bo prośba o zmianę terminu pozostała bez odpowiedzi. Zwrot nie jest wykonywany automatycznie: zwróć środki stąd lub w Stripe."

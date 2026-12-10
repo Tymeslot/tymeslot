@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
   alias Tymeslot.Integrations.Calendar.CalendarSelectionQueries
   alias Tymeslot.Integrations.Calendar.EventSelection
   alias Tymeslot.Integrations.Calendar.Management
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.RemovedCalendars
   alias Tymeslot.Utils.UriUtils
 
@@ -47,7 +48,10 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
 
   A calendar already in `existing_list` keeps the owner's choices, whether it
   is selected and whether it blocks availability. A new one arrives
-  deselected, with the blocking default its discovery gave it.
+  deselected, with the blocking default its discovery gave it, but for
+  another person's calendar (`CalendarEntry.own?/1`), which arrives not
+  blocking either: that person's busy time must not take slots from the
+  owner's booking page until the owner chooses it.
   """
   @spec unify_discovered_with_existing(list(), list()) :: [CalendarEntry.t()]
   def unify_discovered_with_existing(discovered, existing_list) do
@@ -60,10 +64,16 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
     |> Enum.map(&CalendarEntry.with_defaults/1)
     |> Enum.map(fn entry ->
       case lookup_choices(existing_map, [entry.path, entry.id]) do
-        nil -> %{entry | selected: false}
+        nil -> switched_off(entry)
         choices -> Map.merge(entry, choices)
       end
     end)
+  end
+
+  defp switched_off(entry) do
+    if CalendarEntry.own?(entry),
+      do: %{entry | selected: false},
+      else: %{entry | selected: false, blocks_availability: false}
   end
 
   @doc """
@@ -150,7 +160,8 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
     result =
       CalendarSelectionQueries.with_locked(id, fn fresh ->
         merged =
-          discovered
+          fresh
+          |> against_listed_mailboxes(discovered)
           |> unify_discovered_with_existing(fresh.calendar_list)
           |> keep_selection_if_emptied(fresh.calendar_list)
 
@@ -171,6 +182,51 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
     end
   end
 
+  @doc """
+  For an Exchange integration, `discovered` measured against the other
+  people's mailboxes the integration lists: a calendar of a mailbox not on
+  the list is left out, and the stored calendars of a listed mailbox that
+  `discovered` holds nothing of are appended as stored. Any other provider's
+  `discovered` is returned as it is.
+
+  Measured against the locked row, a discovery that was on the network while
+  the list changed (`Exchange.DelegatedMailboxUpdate`) brings back no
+  calendar of a mailbox taken off it, and records none of a mailbox added to
+  it as gone from the server. A reconnect, whose discovery reads the login's
+  own mailbox alone, keeps every listed mailbox's calendars the same way. A
+  listed mailbox the server refuses fails a discovery that asks about it as a
+  whole, so it never reaches here.
+  """
+  @spec against_listed_mailboxes(
+          Tymeslot.Integrations.Calendar.CalendarIntegrationSchema.t(),
+          list()
+        ) :: list()
+  def against_listed_mailboxes(integration, discovered) do
+    if ProviderConfig.ews?(integration.provider) do
+      listed = MapSet.new(integration.delegated_mailboxes || [])
+      discovered = Enum.filter(discovered, &(owner(&1) in [nil | MapSet.to_list(listed)]))
+      read = MapSet.new(discovered, &owner/1)
+
+      unread =
+        (integration.calendar_list || [])
+        |> Enum.map(&(&1 |> CalendarEntry.normalize() |> CalendarEntry.with_defaults()))
+        |> Enum.filter(
+          &(MapSet.member?(listed, owner(&1)) and not MapSet.member?(read, owner(&1)))
+        )
+
+      discovered ++ unread
+    else
+      discovered
+    end
+  end
+
+  defp owner(calendar) do
+    case CalendarEntry.normalize(calendar).owner_address do
+      address when address in [nil, ""] -> nil
+      address -> String.downcase(address)
+    end
+  end
+
   defp blocking_ids(calendar_list),
     do: calendar_list |> blocking_calendars() |> Enum.map(& &1.id) |> Enum.sort()
 
@@ -184,7 +240,7 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
   # calendar deliberately still works, because that goes through
   # `persist_calendar_list/2` directly rather than through discovery.
   defp keep_selection_if_emptied(merged, existing) do
-    if derive_selected_paths(merged) == [] and derive_selected_paths(existing || []) != [] do
+    if derive_selected_paths(merged) == [] and derive_selected_paths(List.wrap(existing)) != [] do
       existing
     else
       merged

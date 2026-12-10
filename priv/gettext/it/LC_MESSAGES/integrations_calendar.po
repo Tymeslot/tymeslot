@@ -834,3 +834,40 @@ msgstr "%{provider} non ha risposto in tempo. Se il server è raggiungibile solo
 #, elixir-autogen, elixir-format
 msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
 msgstr "Verifica che l'indirizzo del server sia corretto. Di solito termina con /EWS/Exchange.asmx"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} non è un indirizzo di casella di posta valido"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "List at most %{count} mailboxes"
+msgid_plural "List at most %{count} mailboxes"
+msgstr[0] "Elenca al massimo %{count} casella di posta"
+msgstr[1] "Elenca al massimo %{count} caselle di posta"
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "There is no mailbox %{address} on this server."
+msgstr "Su questo server non esiste alcuna casella di posta %{address}."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
+msgstr "Tymeslot non è riuscito ad aprire il calendario di %{address}: chiedi al proprietario di condividerlo con te, oppure rimuovi l'indirizzo."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A mailbox you added does not exist on this server."
+msgstr "Una casella di posta che hai aggiunto non esiste su questo server."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+msgstr "Tymeslot non è riuscito a leggere gli orari occupati di una casella di posta che hai aggiunto: chiedi al proprietario di condividere il suo calendario con te, oppure rimuovi l'indirizzo."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
+msgstr "Tymeslot non è riuscito a raggiungere una casella di posta che hai aggiunto. I suoi ultimi orari occupati noti vengono conservati finché la prossima sincronizzazione non la leggerà di nuovo."

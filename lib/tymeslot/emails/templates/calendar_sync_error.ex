@@ -41,6 +41,7 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
   @described [
     :refused,
     :calendar_event_not_updatable,
+    :booking_calendar_unavailable,
     :not_found,
     :server_error,
     :network_error,
@@ -180,6 +181,15 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
       dgettext(
         "emails_integrations",
         "The event exists in your calendar but could not be updated, so it may still show the old details."
+      )
+
+  # Reached on a new booking as well as on a change, so it cannot say that
+  # an event exists.
+  defp describe_error(:booking_calendar_unavailable),
+    do:
+      dgettext(
+        "emails_integrations",
+        "The calendar this booking uses is no longer in your calendar list, so Tymeslot did not add or change its event there. Add the calendar back, or update the event in that calendar yourself."
       )
 
   defp describe_error(:not_found),

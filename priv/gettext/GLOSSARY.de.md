@@ -191,6 +191,8 @@ A **series** is several sessions of one meeting type that a booker books with a 
 |---|---|
 | session (one meeting within a booking series) | **Termin** (`Termin %{position} von %{count}`, `Alle Termine verwalten`); never `Sitzung` |
 | series (a booking series) | **Serie** (`Neue Serie`) |
+| recurring bookings (the Pro feature, as named in plans, pricing and marketing) | **wiederkehrende Buchungen** (`Wiederkehrende Buchungen`, `Gruppen- und wiederkehrende Buchungen`). A recurring calendar event is a different thing: **wiederkehrendes Ereignis** |
+| series booking (the meeting-type setting that turns the feature on) | **Serienbuchung** (`Bei aktivierter Serienbuchung …`) |
 
 ### Booking pages (a host's extra pages)
 

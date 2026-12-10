@@ -12,6 +12,7 @@ defmodule Tymeslot.Notifications.EmailHandlers do
   alias Tymeslot.Notifications.Email.AuthEmails
   alias Tymeslot.Notifications.Email.BookingVerificationEmails
   alias Tymeslot.Notifications.Email.CancellationEmails
+  alias Tymeslot.Notifications.Email.EmailSendingEmails
   alias Tymeslot.Notifications.Email.EndChangeEmails
   alias Tymeslot.Notifications.Email.GroupMeetingEmails
   alias Tymeslot.Notifications.Email.GuestEmails
@@ -31,6 +32,7 @@ defmodule Tymeslot.Notifications.EmailHandlers do
     AuthEmails,
     BookingVerificationEmails,
     CancellationEmails,
+    EmailSendingEmails,
     EndChangeEmails,
     GroupMeetingEmails,
     GuestEmails,
@@ -65,16 +67,23 @@ defmodule Tymeslot.Notifications.EmailHandlers do
   (an open mail circuit, a rate limit) is `EmailWorker`'s decision, made from
   the error reason.
 
-  `job_id` is the id of the Oban job running the action, or `nil` for a job
+  `job` is the Oban job running the action, or its id, or `nil` for a job
   that was never persisted (which cannot be rescued, so needs no guard).
   """
-  @spec execute_email_action(String.t(), %{String.t() => term()}, integer() | nil) ::
+  @spec execute_email_action(String.t(), %{String.t() => term()}, Oban.Job.t() | integer() | nil) ::
           :ok | {:error, term()} | {:discard, String.t()}
-  def execute_email_action(action, args, job_id \\ nil) do
+  def execute_email_action(action, args, job \\ nil) do
     case EmailActions.handler(action) do
       {:ok, {module, fun}} -> apply(module, fun, [args])
-      {:ok, {module, fun, :with_job_id}} -> apply(module, fun, [args, job_id])
+      {:ok, {module, fun, :with_job_id}} -> apply(module, fun, [args, job_id(job)])
+      {:ok, {module, fun, :with_job}} -> apply(module, fun, [args, job_struct(job)])
       :error -> {:discard, "Unknown action: #{action}"}
     end
   end
+
+  defp job_id(%Oban.Job{id: id}), do: id
+  defp job_id(id), do: id
+
+  defp job_struct(%Oban.Job{} = job), do: job
+  defp job_struct(_id_or_nil), do: nil
 end

@@ -7,12 +7,10 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.PatternComparisonBoundTest d
   cuts a series short, which is what these tests observe instead of time.
   """
 
-  # Absence of a log event is asserted, and the capture handler is global.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :calendar
   @moduletag :unit
-  @moduletag sync: :logger
 
   alias Tymeslot.Integrations.Calendar.Recurrence.Pattern
   alias Tymeslot.Test.LogCapture
@@ -25,7 +23,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.PatternComparisonBoundTest d
     do: LogCapture.dump(event) =~ "Recurrence expansion stopped after"
 
   setup do
-    LogCapture.attach(level: :warning)
+    LogCapture.attach(level: :warning, scope: :test)
   end
 
   test "a daily rule is told apart from a yearly one without expanding it for sixty years" do

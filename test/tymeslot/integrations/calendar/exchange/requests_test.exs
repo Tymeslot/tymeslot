@@ -54,6 +54,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.RequestsTest do
       assert xml =~ ~s(<t:BaseShape>Default</t:BaseShape>)
     end
 
+    test "asks for each folder's effective rights" do
+      assert {:ok, doc} = Requests.find_folder() |> Soap.envelope() |> Soap.parse()
+
+      assert Soap.xpath(
+               doc,
+               ~x"//m:FindFolder/m:FolderShape/t:AdditionalProperties/t:FieldURI/@FieldURI"s
+             ) == "folder:EffectiveRights"
+    end
+
     test "is well-formed XML the enveloped values read back out of" do
       assert {:ok, doc} = Requests.find_folder() |> Soap.envelope() |> Soap.parse()
 
@@ -62,6 +71,36 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.RequestsTest do
 
       assert Soap.xpath(doc, ~x"//m:ParentFolderIds/t:DistinguishedFolderId/@Id"s) ==
                "msgfolderroot"
+    end
+  end
+
+  describe "get_calendar_folder/1" do
+    test "names the default calendar of the given mailbox, with its effective rights" do
+      assert {:ok, doc} =
+               "alex@example.com"
+               |> Requests.get_calendar_folder()
+               |> Soap.envelope()
+               |> Soap.parse()
+
+      assert Soap.xpath(doc, ~x"//m:GetFolder/m:FolderIds/t:DistinguishedFolderId/@Id"s) ==
+               "calendar"
+
+      assert Soap.xpath(
+               doc,
+               ~x"//m:FolderIds/t:DistinguishedFolderId/t:Mailbox/t:EmailAddress/text()"s
+             ) == "alex@example.com"
+
+      assert Soap.xpath(
+               doc,
+               ~x"//m:GetFolder/m:FolderShape/t:AdditionalProperties/t:FieldURI/@FieldURI"s
+             ) == "folder:EffectiveRights"
+    end
+
+    test "escapes the address" do
+      xml = Requests.get_calendar_folder("a<b@example.com")
+
+      assert xml =~ "<t:EmailAddress>a&lt;b@example.com</t:EmailAddress>"
+      assert {:ok, _doc} = xml |> Soap.envelope() |> Soap.parse()
     end
   end
 

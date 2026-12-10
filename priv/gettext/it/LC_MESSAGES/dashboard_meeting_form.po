@@ -79,7 +79,7 @@ msgstr "Impossibile salvare le modifiche"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
 #, elixir-autogen, elixir-format
 msgid "Custom booking questions are available on Pro plans."
-msgstr "Le domande di prenotazione personalizzate sono disponibili nei piani Pro."
+msgstr "Le domande di raccolta dati personalizzate sono disponibili nei piani Pro."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/details_panel.ex
 #, elixir-autogen, elixir-format

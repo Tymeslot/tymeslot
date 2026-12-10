@@ -62,7 +62,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequestOutcome do
             )
         )
 
-      MjmlEmail.base_email()
+      MjmlEmail.base_email(sender: Map.get(details, :email_sender))
       |> to({details.attendee_name, attendee_email})
       |> MjmlEmail.put_reply_to(details.organizer_name, details.organizer_email)
       |> subject(subject_line(variant, details))

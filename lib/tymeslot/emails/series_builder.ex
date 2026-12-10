@@ -20,6 +20,7 @@ defmodule Tymeslot.Emails.SeriesBuilder do
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Shared.JoinUrl
+  alias Tymeslot.EmailSending.Sender
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.Recipient
@@ -90,6 +91,7 @@ defmodule Tymeslot.Emails.SeriesBuilder do
       series_url: MeetingLinks.series_url(series, organizer_profile(series)),
       total: total(series.unit_price_cents, Keyword.get(opts, :currency), count)
     })
+    |> Sender.copy_from(series)
   end
 
   @doc """

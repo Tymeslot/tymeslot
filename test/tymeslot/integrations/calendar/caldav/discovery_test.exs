@@ -212,6 +212,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryTest do
             conn
             |> Conn.put_resp_header("content-type", "application/xml")
             |> Conn.send_resp(207, "<D:multistatus xmlns:D=\"DAV:\"/>")
+
+          n == 5 ->
+            # The delegated-calendar step asks the same principal who
+            # delegated to it; this server has no proxy extension.
+            assert conn.request_path == "/principals/users/user/"
+            Conn.send_resp(conn, 404, "")
         end
       end)
 

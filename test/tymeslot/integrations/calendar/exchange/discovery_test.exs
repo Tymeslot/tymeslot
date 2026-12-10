@@ -21,8 +21,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DiscoveryTest do
   import Mox
   import Tymeslot.Factory
 
+  alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Discovery
+  alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
   alias Tymeslot.Integrations.Calendar.Shared.DiscoveryCache
 
   @moduletag :integrations
@@ -134,6 +137,114 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DiscoveryTest do
     end
   end
 
+  describe "discovering the mailboxes delegated to an Exchange login" do
+    setup do
+      %{user: insert(:user)}
+    end
+
+    test "lists each listed mailbox's calendar, owned by that mailbox", %{user: user} do
+      stub_discovery(%{
+        "alex@example.com" => ExchangeFixtures.get_folder_response("alex-cal", "Calendar"),
+        "jo@example.com" => ExchangeFixtures.get_folder_response("jo-cal", "Calendar", false)
+      })
+
+      assert {:ok, %{calendars: calendars}} =
+               discover(user, delegated_mailboxes: ["alex@example.com", "jo@example.com"])
+
+      assert Enum.map(calendars, &{&1.id, &1.owner_address, &1.read_only}) == [
+               {@folder_id, nil, false},
+               {"alex-cal", "alex@example.com", false},
+               {"jo-cal", "jo@example.com", true}
+             ]
+    end
+
+    test "names a mailbox the login may not open", %{user: user} do
+      stub_discovery(%{
+        "jo@example.com" => ExchangeFixtures.failed_response("GetFolder", "ErrorAccessDenied")
+      })
+
+      # Its own category, so the connection form shows it on the list of
+      # mailboxes rather than above the whole form.
+      assert {:error, {:delegated_mailbox, message}} =
+               discover(user, delegated_mailboxes: ["jo@example.com"])
+
+      assert message ==
+               "Tymeslot could not open the calendar of jo@example.com: ask its owner to share it with you, or remove it."
+    end
+
+    test "names a mailbox the server does not have", %{user: user} do
+      stub_discovery(%{
+        "jo@example.com" =>
+          ExchangeFixtures.failed_response("GetFolder", "ErrorNonExistentMailbox")
+      })
+
+      assert {:error, {:delegated_mailbox, "There is no mailbox jo@example.com on this server."}} =
+               discover(user, delegated_mailboxes: ["jo@example.com"])
+    end
+
+    test "falls back to the generic message for any other refusal", %{user: user} do
+      stub_discovery(%{
+        "jo@example.com" =>
+          ExchangeFixtures.failed_response("GetFolder", "ErrorInternalServerError")
+      })
+
+      assert {:error, {:unknown, message}} =
+               discover(user, delegated_mailboxes: ["jo@example.com"])
+
+      assert message =~ "An unexpected error occurred with"
+      refute message =~ "jo@example.com"
+    end
+
+    # A server error says nothing about the mailbox, so it is not pinned on
+    # Jo: the owner is told what the same failure of their own mailbox says.
+    test "words a server error opening a mailbox as it would for the login's own", %{
+      user: user
+    } do
+      stub_server_error(fn body -> body =~ "<m:GetFolder>" end)
+      assert {:error, delegated} = discover(user, delegated_mailboxes: ["jo@example.com"])
+
+      stub_server_error(fn _body -> true end)
+      assert {:error, own} = discover(user, delegated_mailboxes: [])
+
+      assert delegated == own
+      refute elem(delegated, 1) =~ "jo@example.com"
+    end
+
+    test "a failed refresh leaves the stored calendars as they were", %{user: user} do
+      # Jo's calendar was selected while the mailbox was shared. A refresh
+      # that cannot open it any more must not read as Jo's calendar having
+      # gone, or the selection, and with it the bookings into it, are lost.
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "exchange",
+          base_url: "https://mail.example.com/EWS/Exchange.asmx",
+          delegated_mailboxes: ["jo@example.com"],
+          calendar_list: [
+            %{"id" => @folder_id, "path" => @folder_id, "name" => "Calendar", "selected" => true},
+            %{
+              "id" => "jo-cal",
+              "path" => "jo-cal",
+              "name" => "Calendar",
+              "selected" => true,
+              "owner_address" => "jo@example.com"
+            }
+          ]
+        )
+
+      stored = Repo.get!(CalendarIntegrationSchema, integration.id).calendar_list
+
+      stub_discovery(%{
+        "jo@example.com" => ExchangeFixtures.failed_response("GetFolder", "ErrorAccessDenied")
+      })
+
+      assert {:error, message} = Workflows.update_integration_with_discovery(integration)
+      assert message =~ "jo@example.com"
+
+      assert Repo.get!(CalendarIntegrationSchema, integration.id).calendar_list == stored
+    end
+  end
+
   describe "rediscovering a saved Exchange account" do
     test "is metered like any other server the user names" do
       user = insert(:user)
@@ -154,5 +265,23 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DiscoveryTest do
       assert {:ok, [%{id: @folder_id}]} = hd(results)
       assert {:error, {:rate_limited, _message}} = List.last(results)
     end
+  end
+
+  defp stub_server_error(fails?) do
+    stub(Tymeslot.HTTPClientMock, :post, fn _url, body, _headers, _opts ->
+      if fails?.(body),
+        do: {:ok, %Req.Response{status: 503, body: "Service Unavailable"}},
+        else: {:ok, %Req.Response{status: 200, body: @find_folder_response}}
+    end)
+  end
+
+  defp stub_discovery(delegated) do
+    stub(Tymeslot.HTTPClientMock, :post, fn _url, body, _headers, _opts ->
+      {:ok,
+       %Req.Response{
+         status: 200,
+         body: ExchangeFixtures.discovery_response(body, @find_folder_response, delegated)
+       }}
+    end)
   end
 end

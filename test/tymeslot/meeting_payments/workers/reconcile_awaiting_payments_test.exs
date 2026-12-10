@@ -1,10 +1,9 @@
 defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :meck
 
   import ExUnit.CaptureLog
   import Ecto.Query
@@ -17,6 +16,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
   alias Tymeslot.Repo
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.JobRefusal
 
   defp insert_stale_pending(opts) do
     inserted_at =
@@ -31,7 +31,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
         meeting: meeting,
         status: :pending,
         stripe_account_id: "acct_TEST",
-        stripe_checkout_session_id: Keyword.get(opts, :session_id, "cs_STALE")
+        stripe_checkout_session_id: Keyword.get(opts, :session_id, "cs_RECONCILE_STALE")
       )
 
     # Backdate inserted_at to make the row stale.
@@ -58,17 +58,17 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
 
   describe "perform/1" do
     test "polls Stripe and reconciles a paid session to paid+confirmed" do
-      {meeting, bp} = insert_stale_pending(session_id: "cs_PAID")
+      {meeting, bp} = insert_stale_pending(session_id: "cs_RECONCILE_PAID")
 
       StripeStub.expect(
         :retrieve_checkout_session,
-        paid_session("cs_PAID", meeting, bp, "pi_RECONCILED")
+        paid_session("cs_RECONCILE_PAID", meeting, bp, "pi_RECONCILE_RECONCILED")
       )
 
       assert {:ok, %{reconciled: 1, skipped: 0}} =
                perform_job(ReconcileAwaitingPayments, %{})
 
-      assert [%{path: "/v1/checkout/sessions/cs_PAID", headers: headers}] =
+      assert [%{path: "/v1/checkout/sessions/cs_RECONCILE_PAID", headers: headers}] =
                StripeStub.requests(:retrieve_checkout_session)
 
       assert headers["stripe-account"] == "acct_TEST"
@@ -76,19 +76,19 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
       reloaded = BookingPaymentQueries.get(bp.id)
       assert reloaded.status == :paid
       assert reloaded.paid_at
-      assert reloaded.stripe_payment_intent_id == "pi_RECONCILED"
+      assert reloaded.stripe_payment_intent_id == "pi_RECONCILE_RECONCILED"
 
       {:ok, reloaded_meeting} = MeetingQueries.get_meeting(meeting.id)
       assert reloaded_meeting.status == :confirmed
     end
 
     test "polls Stripe and reconciles an expired session to failed+expired" do
-      {meeting, bp} = insert_stale_pending(session_id: "cs_EXPIRED")
+      {meeting, bp} = insert_stale_pending(session_id: "cs_RECONCILE_EXPIRED")
 
       StripeStub.expect(
         :retrieve_checkout_session,
         StripeFixtures.object("checkout_session_expired", %{
-          "id" => "cs_EXPIRED",
+          "id" => "cs_RECONCILE_EXPIRED",
           "payment_status" => "unpaid",
           "status" => "expired",
           "client_reference_id" => meeting.id
@@ -98,7 +98,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
       assert {:ok, %{reconciled: 1, skipped: 0}} =
                perform_job(ReconcileAwaitingPayments, %{})
 
-      assert [%{path: "/v1/checkout/sessions/cs_EXPIRED", headers: headers}] =
+      assert [%{path: "/v1/checkout/sessions/cs_RECONCILE_EXPIRED", headers: headers}] =
                StripeStub.requests(:retrieve_checkout_session)
 
       assert headers["stripe-account"] == "acct_TEST"
@@ -111,26 +111,21 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
     end
 
     test "a handler failure is logged and leaves the payment pending for the next sweep" do
-      {meeting, bp} = insert_stale_pending(session_id: "cs_HANDLER_FAILS")
+      {meeting, bp} = insert_stale_pending(session_id: "cs_RECONCILE_HANDLER_FAILS")
 
       StripeStub.expect(
         :retrieve_checkout_session,
-        paid_session("cs_HANDLER_FAILS", meeting, bp, "pi_HANDLER_FAILS")
+        paid_session("cs_RECONCILE_HANDLER_FAILS", meeting, bp, "pi_RECONCILE_HANDLER_FAILS")
       )
 
       # The handler's calendar enqueue fails, so it answers `{:error, :retry_later, _}`.
-      :meck.new(Oban, [:passthrough])
-      :meck.expect(Oban, :insert, fn _job -> {:error, :queue_not_available} end)
+      JobRefusal.refuse_inserts(JobRefusal.all(), :queue_not_available)
 
       log =
-        try do
-          capture_log(fn ->
-            assert {:ok, %{reconciled: 1, skipped: 0}} =
-                     perform_job(ReconcileAwaitingPayments, %{})
-          end)
-        after
-          :meck.unload(Oban)
-        end
+        capture_log(fn ->
+          assert {:ok, %{reconciled: 1, skipped: 0}} =
+                   perform_job(ReconcileAwaitingPayments, %{})
+        end)
 
       assert log =~ "ReconcileAwaitingPayments handler failed"
       assert BookingPaymentQueries.get(bp.id).status == :pending
@@ -142,13 +137,13 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
     test "settles a paid session of a cancelled booking once, then leaves it" do
       {meeting, bp} =
         insert_stale_pending(
-          session_id: "cs_CANCELLED_PAID",
+          session_id: "cs_RECONCILE_CANCELLED_PAID",
           meeting: [status: :cancelled, cancelled_at: DateTime.utc_now(:second)]
         )
 
       StripeStub.expect(
         :retrieve_checkout_session,
-        paid_session("cs_CANCELLED_PAID", meeting, bp, "pi_CANCELLED_PAID")
+        paid_session("cs_RECONCILE_CANCELLED_PAID", meeting, bp, "pi_RECONCILE_CANCELLED_PAID")
       )
 
       assert {:ok, %{reconciled: 1}} = perform_job(ReconcileAwaitingPayments, %{})
@@ -161,17 +156,17 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
       assert {:ok, %{reconciled: 0, skipped: 0, errors: 0}} =
                perform_job(ReconcileAwaitingPayments, %{})
 
-      assert [%{path: "/v1/checkout/sessions/cs_CANCELLED_PAID"}] =
+      assert [%{path: "/v1/checkout/sessions/cs_RECONCILE_CANCELLED_PAID"}] =
                StripeStub.requests(:retrieve_checkout_session)
     end
 
     test "leaves still-open sessions alone" do
-      {meeting, bp} = insert_stale_pending(session_id: "cs_OPEN")
+      {meeting, bp} = insert_stale_pending(session_id: "cs_RECONCILE_OPEN")
 
       StripeStub.expect(
         :retrieve_checkout_session,
         StripeFixtures.object("checkout_session_payment", %{
-          "id" => "cs_OPEN",
+          "id" => "cs_RECONCILE_OPEN",
           "payment_status" => "unpaid",
           "status" => "open",
           "client_reference_id" => meeting.id
@@ -193,7 +188,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
 
       insert_stale_pending(
         inserted_at: DateTime.add(now, -10, :minute),
-        session_id: "cs_FRESH"
+        session_id: "cs_RECONCILE_FRESH"
       )
 
       # No Stripe stub: any request fails the test.
@@ -202,7 +197,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
     end
 
     test "tolerates Stripe errors and reports them in the result" do
-      {_meeting, bp} = insert_stale_pending(session_id: "cs_ERR")
+      {_meeting, bp} = insert_stale_pending(session_id: "cs_RECONCILE_ERR")
 
       StripeStub.stub(:retrieve_checkout_session, {:error_fixture, "api_error"})
 
