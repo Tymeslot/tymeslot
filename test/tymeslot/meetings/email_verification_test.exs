@@ -6,7 +6,8 @@ defmodule Tymeslot.Meetings.EmailVerificationTest do
   must start nothing at all, since nobody but the attendee knew of it.
   """
 
-  # async: false: the silence checks read Swoosh's shared test process.
+  # async: false: the silence checks read Swoosh's shared test process, and
+  # the real email service is switched on node-wide to fill it.
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
 

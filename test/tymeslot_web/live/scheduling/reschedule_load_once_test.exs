@@ -8,8 +8,9 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleLoadOnceTest do
   read what it loaded.
 
   Counted at the query itself, the lookup by the booking's uid (which names
-  the uid first, unlike a count that leaves the booking out), in whichever
-  process makes it.
+  the uid first, unlike a count that leaves the booking out), in any process
+  working for the test: the test itself for the static render, the LiveView,
+  and the tasks it starts.
   """
   use TymeslotWeb.LiveCase, async: true
 
