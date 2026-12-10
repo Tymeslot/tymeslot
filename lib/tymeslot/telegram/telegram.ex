@@ -82,11 +82,7 @@ defmodule Tymeslot.Telegram do
 
   @spec toggle_integration(TelegramIntegrationSchema.t()) ::
           {:ok, TelegramIntegrationSchema.t()}
-          | {:error,
-             Ecto.Changeset.t()
-             | :insufficient_plan
-             | :feature_access_checker_failed
-             | :invalid_state}
+          | {:error, Ecto.Changeset.t() | Features.access_error() | :invalid_state}
   def toggle_integration(%TelegramIntegrationSchema{} = integration) do
     status = TelegramIntegrationSchema.derive_status(integration).status
 
@@ -101,7 +97,7 @@ defmodule Tymeslot.Telegram do
 
   @spec reenable_integration(TelegramIntegrationSchema.t()) ::
           {:ok, TelegramIntegrationSchema.t()}
-          | {:error, Ecto.Changeset.t() | :insufficient_plan | :feature_access_checker_failed}
+          | {:error, Ecto.Changeset.t() | Features.access_error()}
   def reenable_integration(integration) do
     with :ok <- Features.check_access(integration.user_id, :automations_allowed) do
       TelegramQueries.enable_integration(integration)

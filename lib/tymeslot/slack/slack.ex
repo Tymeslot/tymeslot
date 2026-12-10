@@ -110,11 +110,7 @@ defmodule Tymeslot.Slack do
 
   @spec toggle_integration(SlackIntegrationSchema.t()) ::
           {:ok, SlackIntegrationSchema.t()}
-          | {:error,
-             Ecto.Changeset.t()
-             | :insufficient_plan
-             | :feature_access_checker_failed
-             | :invalid_state}
+          | {:error, Ecto.Changeset.t() | Features.access_error() | :invalid_state}
   def toggle_integration(%SlackIntegrationSchema{} = integration) do
     status = SlackIntegrationSchema.status(integration)
 
@@ -128,7 +124,7 @@ defmodule Tymeslot.Slack do
 
   @spec reenable_integration(SlackIntegrationSchema.t()) ::
           {:ok, SlackIntegrationSchema.t()}
-          | {:error, Ecto.Changeset.t() | :insufficient_plan | :feature_access_checker_failed}
+          | {:error, Ecto.Changeset.t() | Features.access_error()}
   def reenable_integration(integration) do
     with :ok <- Features.check_access(integration.user_id, :automations_allowed),
          do: SlackQueries.enable_integration(integration)

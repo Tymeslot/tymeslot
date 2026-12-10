@@ -22,6 +22,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
   alias Tymeslot.Onboarding.OnboardingQueries
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Telegram
+  alias Tymeslot.Test.ProcessAccessChecker
 
   setup :verify_on_exit!
 
@@ -198,6 +199,83 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
       {:ok, refreshed} = Telegram.get_integration(integration.id, user.id)
       assert refreshed.is_active == true
       assert refreshed.disabled_at == nil
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Automations switched off
+  # ---------------------------------------------------------------------------
+
+  # The page mounts with automations allowed; the refusal comes at the click.
+  describe "with automations switched off" do
+    setup do
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
+        feature_access_checker: ProcessAccessChecker
+      )
+    end
+
+    test "pausing shows the plan message and leaves the integration active", %{
+      conn: conn,
+      user: user
+    } do
+      integration = own_bot_integration(user)
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      open_telegram_tab(view)
+      ProcessAccessChecker.answer({:error, :feature_disabled})
+
+      view |> element("#telegram-toggle-#{integration.id}") |> render_click()
+
+      html = render(view)
+      assert html =~ "This automation feature is available on the Pro plan."
+      refute html =~ "Failed to update status"
+
+      {:ok, refreshed} = Telegram.get_integration(integration.id, user.id)
+      assert refreshed.is_active
+    end
+
+    test "re-enabling shows the plan message and leaves the integration disabled", %{
+      conn: conn,
+      user: user
+    } do
+      integration =
+        own_bot_integration(user, %{
+          is_active: false,
+          disabled_at: DateTime.utc_now(:second),
+          disabled_reason: "auth_failure"
+        })
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      open_telegram_tab(view)
+      ProcessAccessChecker.answer({:error, :feature_disabled})
+
+      view |> element("button", "Re-enable") |> render_click()
+
+      html = render(view)
+      assert html =~ "This automation feature is available on the Pro plan."
+      refute html =~ "Failed to re-enable"
+
+      {:ok, refreshed} = Telegram.get_integration(integration.id, user.id)
+      assert %DateTime{} = refreshed.disabled_at
+    end
+
+    test "starting a shared-bot link shows the plan message and creates no stub", %{
+      conn: conn,
+      user: user
+    } do
+      ConfigTestHelpers.with_scoped_config(:tymeslot, telegram_shared_bot: true)
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      open_telegram_tab(view)
+      ProcessAccessChecker.answer({:error, :feature_disabled})
+
+      view |> element("button", "Add Telegram Account") |> render_click()
+
+      html = render(view)
+      assert html =~ "This automation feature is available on the Pro plan."
+      refute html =~ "Failed to initialise integration"
+      refute html =~ "Open in Telegram"
+      assert Telegram.list_integrations(user.id) == []
     end
   end
 

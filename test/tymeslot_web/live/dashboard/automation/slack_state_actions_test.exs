@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
   alias Tymeslot.RateLimiterTestHelpers
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Slack
+  alias Tymeslot.Test.ProcessAccessChecker
 
   setup :verify_on_exit!
 
@@ -281,6 +282,59 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
 
       {:ok, refreshed} = Slack.get_integration(integration.id, user.id)
       assert refreshed.disabled_at == nil
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Automations switched off
+  # ---------------------------------------------------------------------------
+
+  # The page mounts with automations allowed; the refusal comes at the click.
+  describe "with automations switched off" do
+    setup do
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
+        feature_access_checker: ProcessAccessChecker
+      )
+    end
+
+    test "pausing shows the plan message and leaves the integration active", %{
+      conn: conn,
+      user: user
+    } do
+      integration = webhook_integration(user)
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      open_slack_tab(view)
+      ProcessAccessChecker.answer({:error, :feature_disabled})
+
+      view |> element("#slack-toggle-#{integration.id}") |> render_click()
+
+      html = render(view)
+      assert html =~ "This automation feature is available on the Pro plan."
+      refute html =~ "Failed to update status"
+
+      {:ok, refreshed} = Slack.get_integration(integration.id, user.id)
+      assert refreshed.is_active
+    end
+
+    test "re-enabling shows the plan message and leaves the integration disabled", %{
+      conn: conn,
+      user: user
+    } do
+      integration = webhook_integration(user, %{disabled_at: DateTime.utc_now(:second)})
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      open_slack_tab(view)
+      ProcessAccessChecker.answer({:error, :feature_disabled})
+
+      view |> element("button", "Re-enable") |> render_click()
+
+      html = render(view)
+      assert html =~ "This automation feature is available on the Pro plan."
+      refute html =~ "Failed to re-enable"
+
+      {:ok, refreshed} = Slack.get_integration(integration.id, user.id)
+      assert %DateTime{} = refreshed.disabled_at
     end
   end
 
