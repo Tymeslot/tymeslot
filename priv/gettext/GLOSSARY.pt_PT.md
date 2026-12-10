@@ -122,6 +122,8 @@ These settle terms that earlier drafts translated more than one way. Use exactly
 | availability schedule (the named set of weekly hours a meeting type is booked against) | **horário** (pl. **horários**): *Horário predefinido*, *Eliminar horário*; "weekly schedule" **horário semanal**. "Your schedule" meaning the calendar of commitments: **a sua agenda** | plano de disponibilidade; agenda for the named entity |
 | time slot | **hora** (*Escolha uma hora*), or **horário disponível** where *hora* could be read as a duration | vaga |
 | group booking | **marcação de grupo** | marcação em grupo |
+| recurring bookings (the Pro feature: a booker books a series of sessions of one meeting type in one go) | **marcações recorrentes** (sing. **marcação recorrente**); combined with group bookings, **marcações de grupo e recorrentes**. What is booked is a **série** (*série de sessões*, *Série marcada*, *pedido de série*), each meeting in it a **sessão** | marcações periódicas, marcações repetidas |
+| recurring event (a calendar event with a repeat rule, not the booking feature) | **evento recorrente**; its instances are **ocorrências** | sessões (reserved for a booked series) |
 | video call | **videochamada** | chamada de vídeo |
 | street address / web address | **morada** / **endereço** | endereço (for a street address) |
 | photo | **fotografia** | foto |

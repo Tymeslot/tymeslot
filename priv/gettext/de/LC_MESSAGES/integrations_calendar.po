@@ -834,3 +834,35 @@ msgstr "%{provider} hat nicht rechtzeitig geantwortet. Ist der Server nur aus de
 #, elixir-autogen, elixir-format
 msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
 msgstr "Prüfen Sie, ob die Serveradresse korrekt ist. Sie endet üblicherweise auf /EWS/Exchange.asmx"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} ist keine gültige Postfachadresse"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "List at most %{count} mailboxes"
+msgid_plural "List at most %{count} mailboxes"
+msgstr[0] "Geben Sie höchstens %{count} Postfach an"
+msgstr[1] "Geben Sie höchstens %{count} Postfächer an"
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "There is no mailbox %{address} on this server."
+msgstr "Auf diesem Server gibt es kein Postfach %{address}."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
+msgstr "Tymeslot konnte den Kalender von %{address} nicht öffnen: Bitten Sie die betreffende Person, ihn für Sie freizugeben, oder entfernen Sie die Adresse."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A mailbox you added does not exist on this server."
+msgstr "Ein von Ihnen hinzugefügtes Postfach gibt es auf diesem Server nicht."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+msgstr "Tymeslot konnte die belegten Zeiten eines von Ihnen hinzugefügten Postfachs nicht lesen: Bitten Sie die betreffende Person, ihren Kalender für Sie freizugeben, oder entfernen Sie das Postfach."

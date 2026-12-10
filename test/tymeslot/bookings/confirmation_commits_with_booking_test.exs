@@ -9,8 +9,6 @@ defmodule Tymeslot.Bookings.ConfirmationCommitsWithBookingTest do
   endpoint in `TymeslotWeb.PaidBookingConfirmationRetryTest`.
   """
 
-  # async: false: the confirmation insert is refused by patching Oban.insert/1
-  # with :meck, which replaces the module for every process.
   use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
 
@@ -23,14 +21,14 @@ defmodule Tymeslot.Bookings.ConfirmationCommitsWithBookingTest do
 
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: [:meck, :mailbox, :app_env]
+  @moduletag sync: [:mailbox, :app_env]
 
-  alias Ecto.Changeset
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Bookings.CreateAdHoc
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.VideoRoomWorker
@@ -257,18 +255,10 @@ defmodule Tymeslot.Bookings.ConfirmationCommitsWithBookingTest do
 
   # Every confirmation-email insert reports a failure; other jobs insert.
   defp refusing_confirmation(fun) do
-    :meck.new(Oban, [:passthrough])
-
-    :meck.expect(Oban, :insert, fn changeset ->
-      if Changeset.get_field(changeset, :args)["action"] == "send_confirmation_emails",
-        do: {:error, :queue_not_available},
-        else: :meck.passthrough([changeset])
-    end)
-
-    try do
-      fun.()
-    after
-      :meck.unload(Oban)
-    end
+    JobRefusal.with_refused_inserts(
+      JobRefusal.action("send_confirmation_emails"),
+      :queue_not_available,
+      fun
+    )
   end
 end

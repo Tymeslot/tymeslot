@@ -13,7 +13,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     onto the meeting, and deletion of an event whose mapping cannot be kept
     (both in `Tymeslot.Meetings.CalendarEventMapping`),
   - sending an error notification to the calendar owner on persistent create
-    failures, and on an update the provider can neither apply nor recover.
+    failures, on an update the provider can neither apply nor recover, and on
+    an update or delete whose booked calendar has left the integration.
 
   Each entry point returns a result that the calling Oban worker
   (`Tymeslot.Workers.CalendarEventWorker`) maps to a retry/error outcome:
@@ -26,12 +27,10 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   the relevant query module — no raw `Repo.*` writes live here.
   """
 
+  import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
+
   alias Ecto.UUID
-  alias Tymeslot.Emails.EmailScheduler
-  alias Tymeslot.Emails.Templates.CalendarSyncError
-  alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.ErrorTracking
-  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarEventBuilder
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.Management, as: CalendarManagement
@@ -40,6 +39,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   alias Tymeslot.Meetings.CalendarEventCache
   alias Tymeslot.Meetings.CalendarEventConference
   alias Tymeslot.Meetings.CalendarEventMapping
+  alias Tymeslot.Meetings.CalendarSyncFailure
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Repo
@@ -55,7 +55,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     case MeetingQueries.get_meeting(meeting_id) do
       {:ok, meeting} ->
         if MeetingState.expects_calendar_event?(meeting) and not calendar_mapping?(meeting),
-          do: send_calendar_error_notification(meeting, reason)
+          do: CalendarSyncFailure.notify_owner(meeting, reason)
 
         :ok
 
@@ -157,6 +157,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     meeting
     |> update_or_create_calendar_event(event_data, attempt)
     |> flag_if_unauthorized(meeting)
+    |> report_if_calendar_unavailable(meeting)
   end
 
   # An update or delete refused as unauthorised is the same lost grant a
@@ -167,6 +168,22 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   end
 
   defp flag_if_unauthorized(result, _meeting), do: result
+
+  # The calendar the meeting was booked into has left its integration's list
+  # (`ClientManager` explains why no other calendar stands in for it), so the
+  # booking's event is not written, moved or deleted until the owner does it
+  # there. They are told now: the worker does not retry, since only the
+  # calendar coming back would change the outcome.
+  defp report_if_calendar_unavailable({:error, :booking_calendar_unavailable} = error, meeting) do
+    Logger.error("Booking calendar no longer listed, calendar event left unchanged",
+      meeting_id: meeting.id
+    )
+
+    CalendarSyncFailure.notify_owner(meeting, :booking_calendar_unavailable)
+    error
+  end
+
+  defp report_if_calendar_unavailable(result, _meeting), do: result
 
   @doc """
   Deletes the calendar event for the given meeting.
@@ -209,6 +226,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
           meeting
           |> delete_event_for_meeting(meeting_id)
           |> flag_if_unauthorized(meeting)
+          |> report_if_calendar_unavailable(meeting)
         end
 
       {:error, :not_found} ->
@@ -292,7 +310,9 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   # before the new event is recorded, since the video queue does not wait for
   # this one and can attach a room to `event_id` while the new event is being
   # written.
-  defp replacement_step(%{video_room_id: event_id}, event_id), do: :update
+  defp replacement_step(%{video_room_id: room_id}, event_id)
+       when is_event_room(room_id, event_id),
+       do: :update
 
   defp replacement_step(%{provider_event_id: event_id} = meeting, event_id) do
     if MeetingState.expects_calendar_event?(meeting), do: :replace, else: :skip
@@ -479,7 +499,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
         )
 
         if attempt >= 5 do
-          send_calendar_error_notification(meeting, :calendar_event_not_updatable)
+          CalendarSyncFailure.notify_owner(meeting, :calendar_event_not_updatable)
         end
 
         {:error, :calendar_event_not_updatable}
@@ -601,11 +621,14 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
       {:connection_failed, _details} ->
         {:error, :connection_failed}
 
+      :booking_calendar_unavailable ->
+        report_if_calendar_unavailable({:error, error_type}, meeting)
+
       # Declined outright, so the worker ends the job now rather than on the
       # fifth attempt, and the owner hears of it now too.
       :refused ->
         Logger.error("Calendar refused the event", meeting_id: meeting_id)
-        send_calendar_error_notification(meeting, :refused)
+        CalendarSyncFailure.notify_owner(meeting, :refused)
         {:error, :refused}
 
       reason ->
@@ -615,32 +638,10 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
         )
 
         if attempt >= 5 do
-          send_calendar_error_notification(meeting, reason)
+          CalendarSyncFailure.notify_owner(meeting, reason)
         end
 
         {:error, reason}
     end
-  end
-
-  # The operator is alerted here, where the failure is known, with the reason
-  # as it is; the owner's email goes out from a job, so a failed send is
-  # retried, and the alert is not repeated with it.
-  defp send_calendar_error_notification(meeting, error_reason) do
-    Logger.info("Scheduling calendar sync error notification to owner",
-      meeting_id: meeting.id,
-      error: LogFormat.reason(error_reason)
-    )
-
-    AdminAlerts.report(:calendar_sync_error,
-      summary: "Calendar sync failed for meeting",
-      reason: error_reason,
-      context: %{
-        meeting_id: meeting.id,
-        owner_email: CalendarSyncError.recipient_email(meeting),
-        calendar_integration_id: Map.get(meeting, :calendar_integration_id)
-      }
-    )
-
-    EmailScheduler.schedule_calendar_sync_error(meeting.id, error_reason)
   end
 end

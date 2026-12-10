@@ -23,6 +23,8 @@ defmodule Tymeslot.Meetings.VideoRooms do
   write lives in `Tymeslot.Meetings.VideoRoomAttachment`.
   """
 
+  import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
+
   require Logger
 
   alias Tymeslot.AppEnv
@@ -432,7 +434,7 @@ defmodule Tymeslot.Meetings.VideoRooms do
       nil ->
         :ok
 
-      ^event_id ->
+      room_id when is_event_room(room_id, event_id) ->
         :ok
 
       room_id ->

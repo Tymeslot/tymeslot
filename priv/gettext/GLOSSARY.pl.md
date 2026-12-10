@@ -227,6 +227,7 @@ A **series** is several sessions of one meeting type that a booker books with a 
 |---|---|
 | session (one meeting within a booking series) | **sesja** (`Sesja %{position} z %{count}`, `Zarządzaj wszystkimi sesjami`) |
 | series (a booking series) | **seria** (`Nowa seria`) |
+| recurring bookings (the Pro feature that lets a booker book a series in one go; plan, pricing and marketing copy) | **rezerwacje cykliczne** (`Rezerwacje cykliczne: seria sesji za jednym razem`, `Rezerwacje grupowe i cykliczne`); never "powtarzające się rezerwacje" or "rezerwacje seryjne". A recurring calendar event is **wydarzenie cykliczne**: same adjective, so the noun carries the difference (rezerwacja for this feature, wydarzenie for an entry in a calendar) |
 
 ### Booking pages (a host's extra pages)
 

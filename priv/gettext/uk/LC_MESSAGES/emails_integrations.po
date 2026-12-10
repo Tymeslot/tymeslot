@@ -553,3 +553,8 @@ msgid_plural "Your %{integration} integration has been failing connection checks
 msgstr[0] "Ваша інтеграція %{integration} не проходить перевірки підключення щонайменше %{count} день. Ми призупинили її, щоб вона не витрачала ресурси й не створювала зайвих сповіщень. Нічого не видалено: ваші налаштування, вибрані календарі та історію збережено."
 msgstr[1] "Ваша інтеграція %{integration} не проходить перевірки підключення щонайменше %{count} дні. Ми призупинили її, щоб вона не витрачала ресурси й не створювала зайвих сповіщень. Нічого не видалено: ваші налаштування, вибрані календарі та історію збережено."
 msgstr[2] "Ваша інтеграція %{integration} не проходить перевірки підключення щонайменше %{count} днів. Ми призупинили її, щоб вона не витрачала ресурси й не створювала зайвих сповіщень. Нічого не видалено: ваші налаштування, вибрані календарі та історію збережено."
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar this booking uses is no longer in your calendar list, so Tymeslot did not add or change its event there. Add the calendar back, or update the event in that calendar yourself."
+msgstr "Календаря, який використовує це бронювання, більше немає у вашому списку календарів, тож Tymeslot не додав і не змінив у ньому подію. Додайте календар знову або оновіть подію в цьому календарі самостійно."

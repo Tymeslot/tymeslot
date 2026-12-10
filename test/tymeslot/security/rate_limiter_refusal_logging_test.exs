@@ -11,15 +11,13 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
   second line per refusal would bury the ones worth reading.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
-  @moduletag sync: :logger
-
-  import ExUnit.CaptureLog
 
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.RateLimiter.Limits
+  alias Tymeslot.Test.LogCapture
 
   @quiet ~w(
     altcha_challenge analytics_ip analytics_visitor availability_add_break availability_quick_break
@@ -48,10 +46,6 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
 
   @silent @quiet ++ @audited_by_auth ++ @logged_by_sync ++ @logged_by_caller
 
-  setup do
-    :ok
-  end
-
   test "exactly these limits refuse without logging" do
     silent = for {name, entry} <- Limits.all(), entry[:log] == false, do: name
     assert Enum.sort(silent) == Enum.sort(@silent)
@@ -75,8 +69,10 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
 
     for _i <- 1..smallest_limit(entry), do: :ok = RateLimiter.check(name, key)
 
-    capture_log([level: :warning], fn ->
+    LogCapture.with_capture([level: :warning, scope: :test], fn ->
       assert {:error, :rate_limited, _message} = RateLimiter.check(name, key)
+
+      Enum.map_join(LogCapture.drain(), "\n", &LogCapture.message_text(&1.msg))
     end)
   end
 

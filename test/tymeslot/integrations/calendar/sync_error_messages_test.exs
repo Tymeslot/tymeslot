@@ -7,7 +7,8 @@ defmodule Tymeslot.Integrations.Calendar.SyncErrorMessagesTest do
   #
   # The CalDAV sync worker stores `CalDAV.Errors.describe_error/1`; the
   # Exchange sync worker words its own refusals (a SOAP fault, an unreadable
-  # free/busy answer, a guarded empty result) and hands every transport
+  # free/busy answer, a guarded empty result, a delegated mailbox refusing
+  # the login or missing) and hands every transport
   # failure to `describe_error/1`; the subscription worker stores
   # `Ics.Feed.sync_error_message/1`; and the token refresh job's fixed
   # sentence is pinned in its own test.
@@ -48,6 +49,9 @@ defmodule Tymeslot.Integrations.Calendar.SyncErrorMessagesTest do
     :no_response_code,
     {:response_code, "ErrorAccessDenied"},
     {:free_busy_view_type, "None"},
+    {:delegated_mailbox_unreachable, "alex@example.com", :permission},
+    {:delegated_mailbox_unreachable, "alex@example.com", :not_found},
+    {:delegated_mailbox_unreachable, "alex@example.com", "ErrorProxyRequestProcessingFailed"},
     :timeout,
     {:unexpected_status, 503}
   ]

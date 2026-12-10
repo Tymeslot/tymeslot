@@ -494,7 +494,17 @@ msgstr[2] "%{count} pokojów spotkań z tej integracji nadal istnieje, łącznie
 msgid "Also delete these meeting rooms. Attendees of upcoming meetings will find their join link no longer works."
 msgstr "Usuń także te pokoje spotkań. Link do dołączenia, który mają uczestnicy nadchodzących spotkań, przestanie działać."
 
+#: lib/tymeslot_web/controllers/integrations/oauth_callback_handler.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft did not grant access to shared calendars. Your organisation's administrator may need to approve it."
+msgstr "Microsoft nie przyznał dostępu do udostępnionych ci kalendarzy. Być może potrzebna jest zgoda administratora twojej organizacji."
+
 #: lib/tymeslot/integrations/shared/reauth_handling.ex
 #, elixir-autogen, elixir-format
 msgid "The server refused the API key. Edit this integration and enter a new API key."
 msgstr "Serwer odrzucił klucz API. Edytuj tę integrację i wpisz nowy klucz API."
+
+#: lib/tymeslot_web/controllers/integrations/oauth_callback_handler.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft does not grant personal accounts the permission for shared calendars. Your calendar stays connected as before."
+msgstr "Microsoft nie przyznaje kontom osobistym uprawnienia do udostępnionych ci kalendarzy. Kalendarz pozostaje podłączony tak jak dotąd."

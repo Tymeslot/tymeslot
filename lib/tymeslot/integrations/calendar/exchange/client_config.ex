@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientConfig do
   and a caller inventing a key needs to say so here first.
   """
 
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
 
   @derive {Inspect, except: [:password]}
@@ -42,6 +43,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientConfig do
     # shaped for the CalDAV family and always sets it. An EWS folder is named
     # by an opaque `FolderId`, never a path, so nothing here reads it.
     calendar_paths: [],
+    # Other people's mailboxes the login can open, lower-cased. Empty on the
+    # connection-test config, which only proves the login itself.
+    delegated_mailboxes: [],
+    # The integration's calendars, which name the other mailboxes whose busy
+    # time the availability read takes in (`Exchange.DelegatedAvailability`).
+    # Empty on the connection-test and discovery configs.
+    calendar_list: [],
     verify_ssl: true,
     # Set only for a connection test or discovery a person asked for, which
     # has to reach a server whose host breaker is open; see
@@ -57,6 +65,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientConfig do
           password: String.t() | nil,
           provider: String.t() | nil,
           provider_account_email: String.t() | nil,
+          delegated_mailboxes: [String.t()],
+          calendar_list: [CalendarEntry.t() | map()],
           calendar_integration_id: integer() | nil,
           calendar_id: folder_id() | nil,
           booking_folder_id: folder_id() | nil,
@@ -85,18 +95,22 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientConfig do
   # `integration.username` directly would yield nil on a freshly loaded row, so
   # both steps are required and neither is optional.
   #
-  # Two fields are merged back on top because `to_provider_config/1` is shaped
-  # for the CalDAV family and deliberately carries neither: `verify_ssl`, which
-  # an on-premises server with a self-signed certificate needs, and
+  # Four fields are merged back on top because `to_provider_config/1` is shaped
+  # for the CalDAV family and deliberately carries none of them: `verify_ssl`,
+  # which an on-premises server with a self-signed certificate needs,
   # `provider_account_email`, without which the availability read has no
-  # mailbox to address. It is stored in plaintext, so it survives untouched.
+  # mailbox to address, `delegated_mailboxes`, the other mailboxes the login
+  # can open, and `calendar_list`, which says which of those block. All are
+  # stored in plaintext, so they survive untouched.
   def new(%CalendarIntegrationSchema{} = integration) do
     integration
     |> CalendarIntegrationSchema.decrypt_credentials()
     |> CalendarIntegrationSchema.to_provider_config()
     |> Map.merge(%{
       verify_ssl: integration.verify_ssl,
-      provider_account_email: integration.provider_account_email
+      provider_account_email: integration.provider_account_email,
+      delegated_mailboxes: integration.delegated_mailboxes,
+      calendar_list: integration.calendar_list
     })
     |> new()
   end

@@ -17,6 +17,7 @@ defmodule Tymeslot.Precommit.AffectedTest do
     {"sobelow", ~w[sobelow], :dev},
     {"deps.audit", ~w[deps.audit], :dev},
     {"hex.audit", ~w[hex.audit], :dev},
+    {"npm.audit", ~w[npm.audit], :dev},
     {"migrations", ~w[excellent_migrations.check_safety], :dev},
     {"workflows", ~w[actionlint], :dev},
     {"css tokens", ~w[css.check_tokens], :dev},
@@ -201,6 +202,7 @@ defmodule Tymeslot.Precommit.AffectedTest do
                {"sobelow", "no web, config, auth or upload code changed"},
                {"deps.audit", "mix.exs and mix.lock unchanged"},
                {"hex.audit", "reads the live Hex registry; the full gate runs it"},
+               {"npm.audit", "no npm lockfile changed"},
                {"migrations", "no migration changed"},
                {"workflows", "no workflow changed"},
                {"css tokens", "no booking-theme CSS changed"},
@@ -223,7 +225,9 @@ defmodule Tymeslot.Precommit.AffectedTest do
         {"assets/js/utility_hooks.js", ["js"]},
         {"assets/js/__tests__/flash_auto_dismiss.test.js", ["js"]},
         {"assets/vendor/topbar.cjs", ["js"]},
-        {"assets/package-lock.json", ["js"]},
+        {"assets/package-lock.json", ["npm.audit", "js"]},
+        {"assets/package.json", ["npm.audit", "js"]},
+        {"dev_support/media/package-lock.json", ["npm.audit"]},
         {"assets/vitest.config.js", ["js"]}
       ]
 

@@ -111,5 +111,55 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliserTest do
 
       refute busy.uid == tentative.uid
     end
+
+    test "keeps the login's own uid exactly as rows already cached carry it" do
+      # A changed uid would replace every cached row of every Exchange mailbox
+      # at the next sync.
+      [own] = normalise([interval(~U[2026-09-01 09:00:00Z], ~U[2026-09-01 10:00:00Z])])
+
+      assert own.uid == "tymeslot:exchange-busy:42:1788253200:1788256800:busy"
+    end
+
+    test "distinguishes another person's mailbox from the login's own at the same time" do
+      own = interval(~U[2026-09-01 09:00:00Z], ~U[2026-09-01 10:00:00Z])
+      alex = Map.put(own, :calendar_id, "alex-cal")
+
+      assert [own_event, alex_event] = normalise([own, alex])
+
+      refute own_event.uid == alex_event.uid
+      assert String.starts_with?(alex_event.uid, IntervalNormaliser.uid_prefix())
+      # Each is a row of its own, not one row standing for two events.
+      assert Enum.map([own_event, alex_event], & &1.provider_metadata["count"]) == [1, 1]
+    end
+
+    test "distinguishes two other people's mailboxes at the same time" do
+      own = interval(~U[2026-09-01 09:00:00Z], ~U[2026-09-01 10:00:00Z])
+
+      [alex] = normalise([Map.put(own, :calendar_id, "alex-cal")])
+      [sam] = normalise([Map.put(own, :calendar_id, "sam-cal")])
+
+      refute alex.uid == sam.uid
+    end
+  end
+
+  describe "the calendar an interval is filed under" do
+    test "is the mailbox placeholder for the login's own" do
+      [event] = normalise([interval(~U[2026-09-01 09:00:00Z], ~U[2026-09-01 10:00:00Z])])
+
+      assert event.provider_calendar_id == "mailbox"
+    end
+
+    test "is the calendar another person's interval was read for" do
+      [event] =
+        normalise([
+          Map.put(
+            interval(~U[2026-09-01 09:00:00Z], ~U[2026-09-01 10:00:00Z]),
+            :calendar_id,
+            "alex-cal"
+          )
+        ])
+
+      assert event.provider_calendar_id == "alex-cal"
+    end
   end
 end

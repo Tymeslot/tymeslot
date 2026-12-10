@@ -114,6 +114,43 @@ defmodule CredoChecks.TestGlobalStateRequiresSyncTest do
       |> assert_issue(fn issue -> assert issue.trigger == "async: true" end)
     end
 
+    test "flags refute_receive on :captured_log when one capture is not scope: :test" do
+      """
+      defmodule Tymeslot.Audit.HalfScopedTest do
+        use Tymeslot.DataCase, async: true
+
+        test "does not log" do
+          LogCapture.attach(scope: :test)
+          refute_receive {:captured_log, _}, 100
+        end
+
+        test "does not log either" do
+          LogCapture.with_capture([level: :warning], fn -> :ok end)
+          refute_received {:captured_log, _}
+        end
+      end
+      """
+      |> to_source_file("test/tymeslot/audit/half_scoped_test.exs")
+      |> run_check(TestGlobalStateRequiresSync)
+      |> assert_issue()
+    end
+
+    test "flags refute_receive on :captured_log in a module with no capture call of its own" do
+      """
+      defmodule Tymeslot.Audit.HelperCapturedTest do
+        use Tymeslot.DataCase, async: true
+
+        test "does not log" do
+          capture_through_a_helper()
+          refute_receive {:captured_log, _}, 100
+        end
+      end
+      """
+      |> to_source_file("test/tymeslot/audit/helper_captured_test.exs")
+      |> run_check(TestGlobalStateRequiresSync)
+      |> assert_issue()
+    end
+
     test "flags refute_received on :captured_log while async: true" do
       """
       defmodule Tymeslot.Audit.QuietReceivedTest do
@@ -442,6 +479,27 @@ defmodule CredoChecks.TestGlobalStateRequiresSyncTest do
       end
       """
       |> to_source_file("test/tymeslot/audit/presence_only_test.exs")
+      |> run_check(TestGlobalStateRequiresSync)
+      |> refute_issues()
+    end
+
+    test "accepts refute_receive on :captured_log when every capture is scope: :test" do
+      """
+      defmodule Tymeslot.Audit.ScopedQuietTest do
+        use Tymeslot.DataCase, async: true
+
+        test "does not log" do
+          LogCapture.attach(level: :warning, scope: :test)
+          refute_receive {:captured_log, _}, 100
+        end
+
+        test "does not log either" do
+          LogCapture.with_capture([scope: :test], fn -> :ok end)
+          refute_received {:captured_log, _}
+        end
+      end
+      """
+      |> to_source_file("test/tymeslot/audit/scoped_quiet_test.exs")
       |> run_check(TestGlobalStateRequiresSync)
       |> refute_issues()
     end

@@ -497,7 +497,17 @@ msgstr[2] "%{count} кімнат для зустрічей із цієї інт�
 msgid "Also delete these meeting rooms. Attendees of upcoming meetings will find their join link no longer works."
 msgstr "Також видалити ці кімнати для зустрічей. Учасники майбутніх зустрічей побачать, що їхнє посилання на приєднання більше не працює."
 
+#: lib/tymeslot_web/controllers/integrations/oauth_callback_handler.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft did not grant access to shared calendars. Your organisation's administrator may need to approve it."
+msgstr "Microsoft не надав доступу до спільних календарів. Можливо, це має схвалити адміністратор вашої організації."
+
 #: lib/tymeslot/integrations/shared/reauth_handling.ex
 #, elixir-autogen, elixir-format
 msgid "The server refused the API key. Edit this integration and enter a new API key."
 msgstr "Сервер відхилив ключ API. Відредагуйте цю інтеграцію та введіть новий ключ API."
+
+#: lib/tymeslot_web/controllers/integrations/oauth_callback_handler.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft does not grant personal accounts the permission for shared calendars. Your calendar stays connected as before."
+msgstr "Microsoft не надає особистим обліковим записам дозволу на доступ до спільних календарів. Ваш календар, як і раніше, залишається підключеним."

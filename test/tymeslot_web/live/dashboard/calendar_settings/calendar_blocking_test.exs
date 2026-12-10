@@ -17,7 +17,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CalendarBlockingTest do
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
+  alias Tymeslot.Repo
 
   setup :verify_on_exit!
   setup :setup_dashboard_user
@@ -174,6 +177,69 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CalendarBlockingTest do
     end
   end
 
+  describe "another person's mailbox on an Exchange connection" do
+    setup %{user: user} do
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "exchange",
+          default_booking_calendar_id: "main",
+          calendar_list: [
+            %{id: "main", name: "Calendar", primary: true, selected: true},
+            %{id: "team", name: "Team", selected: true, blocks_availability: false},
+            %{id: "alex-cal", name: "Calendar", owner_address: "alex@example.com"}
+          ]
+        )
+
+      %{integration: integration}
+    end
+
+    test "offers off, show only and show and block, naming whose mailbox it reads", %{
+      conn: conn,
+      user: user,
+      integration: integration
+    } do
+      view = open_manage_modal(conn, integration)
+
+      assert has_element?(
+               view,
+               "#calendar-selection-calendar-2",
+               "Exchange reports busy times for alex@example.com's whole mailbox from this calendar."
+             )
+
+      render_click(option(view, 2, "state", "block"))
+      assert %{selected: true, blocks_availability: true} = entry(integration, user, "alex-cal")
+
+      render_click(option(view, 2, "state", "show"))
+      assert %{selected: true, blocks_availability: false} = entry(integration, user, "alex-cal")
+
+      render_click(option(view, 2, "state", "off"))
+      assert %{selected: false} = entry(integration, user, "alex-cal")
+    end
+
+    test "still offers the login's other folder off or show only", %{
+      conn: conn,
+      integration: integration
+    } do
+      view = open_manage_modal(conn, integration)
+
+      assert has_element?(view, "#calendar-selection-calendar-1-state-show")
+      refute has_element?(view, "#calendar-selection-calendar-1-state-block")
+      assert has_element?(view, "#calendar-selection-calendar-1", "main calendar only")
+    end
+
+    test "counts it as blocking only while it is shown and set to block", %{
+      conn: conn,
+      integration: integration
+    } do
+      view = open_manage_modal(conn, integration)
+      assert has_element?(view, "#calendar-selection-count", "1 blocking your availability")
+
+      render_click(option(view, 2, "state", "block"))
+      assert has_element?(view, "#calendar-selection-count", "2 blocking your availability")
+    end
+  end
+
   describe "an Exchange mailbox that lists no main calendar" do
     # Its busy time is read for the whole mailbox and blocks; the screen must
     # say so rather than show every folder as not blocking.
@@ -198,6 +264,32 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CalendarBlockingTest do
       assert has_element?(view, "#calendar-selection-count", "1 blocking your availability")
       assert has_element?(view, "#calendar-selection-calendar-0", "whole mailbox")
       refute has_element?(view, "#calendar-selection-calendar-0", "main calendar only")
+    end
+
+    test "counts another person's blocking mailbox beside it", %{
+      conn: conn,
+      user: user,
+      integration: integration
+    } do
+      integration
+      |> Changeset.change(
+        calendar_list:
+          integration.calendar_list ++
+            [
+              %CalendarEntry{
+                id: "alex-cal",
+                name: "Calendar",
+                owner_address: "alex@example.com",
+                selected: true
+              }
+            ]
+      )
+      |> Repo.update!()
+
+      view = open_manage_modal(conn, integration)
+
+      assert has_element?(view, "#calendar-selection-count", "2 blocking your availability")
+      assert %{selected: true} = entry(integration, user, "alex-cal")
     end
   end
 

@@ -103,6 +103,7 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
           | {:role, String.t()}
           | {:calendar, String.t(), String.t()}
           | {:role_except_calendars, String.t(), [String.t()]}
+          | {:calendars, [String.t()]}
 
   @doc """
   Takes the integration cache lock for `calendar_integration_id`, in the
@@ -201,7 +202,8 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   and a read answering for one calendar alone (a CalDAV calendar shared as
   busy times only) to `{:calendar, provider_calendar_id, role}`.
   `{:role_except_calendars, role, provider_calendar_ids}` is the role's rows
-  of every calendar but those named.
+  of every calendar but those named, and `{:calendars, provider_calendar_ids}`
+  every row of the calendars named, whatever its role.
 
   A row put back keeps its id and the columns that are Tymeslot's own rather
   than the provider's (its video, what its guests were last told, whose event
@@ -282,6 +284,10 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
            [e],
            e.role == ^role and e.provider_calendar_id not in ^provider_calendar_ids
          )
+
+  defp where_scope(query, {:calendars, provider_calendar_ids})
+       when is_list(provider_calendar_ids),
+       do: where(query, [e], e.provider_calendar_id in ^provider_calendar_ids)
 
   @doc """
   Deletes cached events that ended before `cutoff`, timed events by `end_at`

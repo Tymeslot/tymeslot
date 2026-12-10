@@ -163,7 +163,59 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityIntegrationTest do
     end
   end
 
+  describe "another person's mailbox" do
+    # Busy time read from a delegated mailbox is cached under its calendar,
+    # apart from the login's own, so each blocks only while its own calendar
+    # is set to: the host's choice for their main calendar decides nothing
+    # about Alex's, and Alex's nothing about theirs.
+    for {label, main, alex, own_busy?, alex_busy?} <- [
+          {"blocks while the host's main calendar does not",
+           %{selected: true, blocks_availability: false},
+           %{selected: true, blocks_availability: true}, false, true},
+          {"does not block while set to show only, though the host's main calendar does",
+           %{selected: true, blocks_availability: true},
+           %{selected: true, blocks_availability: false}, true, false},
+          {"does not block once switched off, whatever is still cached for it",
+           %{selected: true, blocks_availability: true},
+           %{selected: false, blocks_availability: true}, true, false},
+          {"blocks beside the host's own when both block",
+           %{selected: false, blocks_availability: true},
+           %{selected: true, blocks_availability: true}, true, true}
+        ] do
+      test "#{label}", %{profile: profile, integration: integration} do
+        set_calendars(integration, [
+          struct!(
+            %CalendarEntry{id: "main", name: "Calendar", primary: true},
+            unquote(Macro.escape(main))
+          ),
+          struct!(
+            %CalendarEntry{id: "alex-cal", name: "Calendar", owner_address: "alex@example.com"},
+            unquote(Macro.escape(alex))
+          )
+        ])
+
+        own_date = next_bookable_weekday(10)
+        alex_date = next_bookable_weekday(20)
+        cache_row(integration, EventRole.busy_only(), own_date, "exchange-own", "mailbox")
+        cache_row(integration, EventRole.busy_only(), alex_date, "exchange-alex", "alex-cal")
+
+        assert {:ok, own_slots} = slots_for(own_date, profile)
+        assert {:ok, alex_slots} = slots_for(alex_date, profile)
+
+        assert own_slots == [] == unquote(own_busy?)
+        assert alex_slots == [] == unquote(alex_busy?)
+        refute_received :live_http_call
+      end
+    end
+  end
+
   # --- Helpers ---
+
+  defp set_calendars(integration, calendar_list) do
+    integration
+    |> Changeset.change(calendar_list: calendar_list)
+    |> Repo.update!()
+  end
 
   defp set_folders(integration, main) do
     integration
@@ -179,11 +231,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityIntegrationTest do
   # The whole business day the bookable profile offers (11:00–17:00 Etc/UTC),
   # so a row covering it leaves no slot behind for a rounding difference to
   # rescue.
-  defp cache_row(integration, role, date, uid) do
+  defp cache_row(integration, role, date, uid, calendar_id \\ "calendar") do
     insert(:provider_calendar_event,
       calendar_integration: integration,
       provider: "exchange",
-      provider_calendar_id: "calendar",
+      provider_calendar_id: calendar_id,
       role: role,
       uid: uid,
       summary: "Busy",

@@ -19,6 +19,10 @@ defmodule Tymeslot.Precommit.Affected do
     * **hex.audit** never runs: it reads the live Hex registry, not the
       diff, so no diff can tell whether its answer moved. The full gate
       runs it.
+    * **npm.audit** reads the live npm registry too, but runs when a
+      `package.json` or `package-lock.json` changed, so that a dependency
+      bump shows it cleared the advisories it was meant to. Otherwise the
+      full gate runs it.
     * **dialyzer** never runs either. The module graph is dense enough that
       an ordinary change re-analyses hundreds of modules, which makes it the
       step that decides how long the gate takes, while it rarely fails. The
@@ -90,6 +94,10 @@ defmodule Tymeslot.Precommit.Affected do
     assets/vitest.setup.js
   ]
 
+  # Every npm project in either repository: Core's assets/, and the consuming
+  # repository's assets and dev tooling.
+  @npm_files ~w[package.json package-lock.json]
+
   # Sobelow reads the web layer, configuration, and anything handling params,
   # uploads or auth. The last group has no single home, so it is matched by
   # name: an over-match only runs a step that takes seconds.
@@ -121,6 +129,7 @@ defmodule Tymeslot.Precommit.Affected do
     "deps.unlock" => {:deps, "mix.exs and mix.lock unchanged"},
     "deps.audit" => {:deps, "mix.exs and mix.lock unchanged"},
     "hex.audit" => {:never, "reads the live Hex registry; the full gate runs it"},
+    "npm.audit" => {:npm, "no npm lockfile changed"},
     "dialyzer.incremental" =>
       {:never, "too slow for a targeted run; the full gate and CI run it"},
     "sobelow" => {:security, "no web, config, auth or upload code changed"},
@@ -306,6 +315,7 @@ defmodule Tymeslot.Precommit.Affected do
   defp touches?(:workflows, path), do: String.starts_with?(path, @workflow_prefixes)
   defp touches?(:migrations, path), do: String.starts_with?(path, @migration_prefixes)
   defp touches?(:css, path), do: String.starts_with?(path, @css_prefixes)
+  defp touches?(:npm, path), do: Path.basename(path) in @npm_files
   defp touches?(:js, path), do: String.starts_with?(path, @js_prefixes) or path in @js_files
 
   defp touches?(:security, path),

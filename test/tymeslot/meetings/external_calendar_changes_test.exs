@@ -5,11 +5,10 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
   deletion was being handled.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
   @moduletag :meetings
-  @moduletag sync: :telemetry
 
   import Mox
 
@@ -17,6 +16,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
   alias Tymeslot.Meetings.ExternalCalendarChanges
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingTransitionQueries
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
 
   @armed_key :cancel_after_sync_status_update
@@ -26,17 +26,10 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
   setup do
     TestMocks.setup_email_mocks()
 
-    handler_id = "external-calendar-changes-test-#{inspect(make_ref())}"
-
-    :ok =
-      :telemetry.attach(
-        handler_id,
-        [:tymeslot, :repo, :query],
-        &__MODULE__.cancel_once_sync_status_is_recorded/4,
-        nil
-      )
-
-    on_exit(fn -> :telemetry.detach(handler_id) end)
+    TelemetryCapture.attach_handler(
+      [[:tymeslot, :repo, :query]],
+      &cancel_once_sync_status_is_recorded/3
+    )
 
     user = insert(:user)
     integration = insert(:calendar_integration, user: user)
@@ -71,9 +64,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
   # Runs in the calling process. Once the external deletion is recorded, the
   # auto-cancel re-reads the meeting and then writes; a concurrent
   # cancellation committing between that read and that write is the race.
-  @doc false
-  @spec cancel_once_sync_status_is_recorded(list(), map(), map(), term()) :: term()
-  def cancel_once_sync_status_is_recorded(_event, _measurements, metadata, _config) do
+  defp cancel_once_sync_status_is_recorded(_event, _measurements, metadata) do
     case {Process.get(@armed_key), metadata[:source], metadata[:query]} do
       {{:after_update, meeting_id}, "meetings", "UPDATE " <> _rest = query} ->
         if query =~ ~r/SET "calendar_sync_status"/,

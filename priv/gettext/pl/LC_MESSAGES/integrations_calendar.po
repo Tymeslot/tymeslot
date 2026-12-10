@@ -834,3 +834,36 @@ msgstr "Upłynął limit czasu oczekiwania na odpowiedź (%{provider}). Jeśli s
 #, elixir-autogen, elixir-format
 msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
 msgstr "Sprawdź, czy adres serwera jest poprawny. Zwykle kończy się na /EWS/Exchange.asmx"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} nie jest poprawnym adresem skrzynki"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "List at most %{count} mailboxes"
+msgid_plural "List at most %{count} mailboxes"
+msgstr[0] "Podaj najwyżej %{count} skrzynkę"
+msgstr[1] "Podaj najwyżej %{count} skrzynki"
+msgstr[2] "Podaj najwyżej %{count} skrzynek"
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "There is no mailbox %{address} on this server."
+msgstr "Na tym serwerze nie ma skrzynki %{address}."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
+msgstr "Tymeslot nie może otworzyć kalendarza skrzynki %{address}: poproś jej właściciela o udostępnienie ci tego kalendarza albo usuń ten adres z listy."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A mailbox you added does not exist on this server."
+msgstr "Dodana przez ciebie skrzynka nie istnieje na tym serwerze."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+msgstr "Tymeslot nie może odczytać zajętych terminów dodanej przez ciebie skrzynki: poproś jej właściciela o udostępnienie ci swojego kalendarza albo usuń tę skrzynkę z listy."

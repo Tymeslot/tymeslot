@@ -951,3 +951,25 @@ msgstr "Les types de réunion de groupe payants ne peuvent pas être réservés 
 #, elixir-autogen, elixir-format
 msgid "The form was sent a moment too soon after it opened. Please check your details and send it again."
 msgstr "Le formulaire a été envoyé trop peu de temps après son ouverture. Veuillez vérifier vos informations, puis l’envoyer à nouveau."
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} n’est pas une adresse de boîte aux lettres valide"
+
+#: lib/tymeslot_web/gettext/ecto_error_msgids.ex
+#, elixir-autogen, elixir-format
+msgid "can list at most %{count} mailboxes"
+msgid_plural "can list at most %{count} mailboxes"
+msgstr[0] "peut indiquer au plus %{count} boîte aux lettres"
+msgstr[1] "peut indiquer au plus %{count} boîtes aux lettres"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "can only be set on an Exchange integration"
+msgstr "ne peut être défini que sur une intégration Exchange"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "is your own mailbox"
+msgstr "est votre propre boîte aux lettres"

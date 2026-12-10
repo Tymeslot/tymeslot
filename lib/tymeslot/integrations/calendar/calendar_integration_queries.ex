@@ -346,14 +346,18 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   calendar — see `Calendar.Auth.Tokens.maybe_clear_sync_error/2`. Only a sync
   that actually read the calendar carries the proof.
 
+  `sync_error` is set to `notice` rather than cleared when the cycle
+  completed with something still to tell the owner (a mailbox it lists that
+  refused its read).
+
   Ecto skips the statement entirely when neither field has changed, so the
   overwhelming majority of cycles cost nothing here.
   """
-  @spec clear_reauth_flag(CalendarIntegrationSchema.t()) ::
+  @spec clear_reauth_flag(CalendarIntegrationSchema.t(), String.t() | nil) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
-  def clear_reauth_flag(%CalendarIntegrationSchema{} = integration) do
+  def clear_reauth_flag(%CalendarIntegrationSchema{} = integration, notice \\ nil) do
     integration
-    |> Changeset.change(%{sync_error: nil, needs_reauth: false})
+    |> Changeset.change(%{sync_error: notice, needs_reauth: false})
     |> Repo.update()
   end
 

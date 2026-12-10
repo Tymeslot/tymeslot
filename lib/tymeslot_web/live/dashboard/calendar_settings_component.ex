@@ -393,30 +393,11 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     end
   end
 
-  def handle_event("upgrade_google_scope", %{"id" => id}, socket) do
-    with {:ok, int_id} <- parse_int(id),
-         {:ok, url} <-
-           Calendar.initiate_google_scope_upgrade(socket.assigns.current_user.id, int_id) do
-      send(self(), {:external_redirect, url})
-      {:noreply, socket}
-    else
-      {:error, :invalid_provider} ->
-        Flash.error(dgettext("dashboard_calendar_settings", "Not a Google Calendar"))
-        {:noreply, socket}
+  def handle_event("upgrade_scope", %{"id" => id}, socket),
+    do: reauthorise(socket, id, &Calendar.initiate_scope_upgrade/2)
 
-      {:error, :not_found} ->
-        Flash.error(dgettext("dashboard_calendar_settings", "Integration not found"))
-        {:noreply, socket}
-
-      {:error, msg} when is_binary(msg) ->
-        Flash.error(msg)
-        {:noreply, socket}
-
-      _other ->
-        Flash.error(dgettext("dashboard_calendar_settings", "Invalid request"))
-        {:noreply, socket}
-    end
-  end
+  def handle_event("reconnect_oauth", %{"id" => id}, socket),
+    do: reauthorise(socket, id, &Calendar.initiate_reconnect/2)
 
   # --- Async Handlers ---
 
@@ -640,4 +621,26 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
         "dashboard_calendar_settings",
         "Events this calendar marks as free no longer block time"
       )
+
+  # Sends the browser to the provider to reauthorise one of the user's OAuth
+  # integrations; `initiate` starts the flow and returns its URL.
+  defp reauthorise(socket, id, initiate) do
+    with {:ok, int_id} <- parse_int(id),
+         {:ok, url} <- initiate.(socket.assigns.current_user.id, int_id) do
+      send(self(), {:external_redirect, url})
+      {:noreply, socket}
+    else
+      {:error, :not_found} ->
+        Flash.error(dgettext("dashboard_calendar_settings", "Integration not found"))
+        {:noreply, socket}
+
+      {:error, msg} when is_binary(msg) ->
+        Flash.error(msg)
+        {:noreply, socket}
+
+      _other ->
+        Flash.error(dgettext("dashboard_calendar_settings", "Invalid request"))
+        {:noreply, socket}
+    end
+  end
 end

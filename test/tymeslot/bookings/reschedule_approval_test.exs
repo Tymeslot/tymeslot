@@ -27,6 +27,7 @@ defmodule Tymeslot.Bookings.RescheduleApprovalTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Workers.ApprovalExpiryWorker
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.VideoRoomWorker
@@ -144,6 +145,26 @@ defmodule Tymeslot.Bookings.RescheduleApprovalTest do
         worker: EmailWorker,
         args: %{"action" => "send_reschedule_request", "meeting_id" => meeting.id}
       )
+    end
+
+    test "a request the host cannot be sent leaves the booking confirmed at its old time" do
+      %{meeting: meeting, params: params} = gated_booking(true)
+
+      # Committed without its request emails, the booking would sit in the
+      # gate until the expiry sweep cancelled it, the host never having been
+      # asked.
+      JobRefusal.refuse_inserts(
+        JobRefusal.action("send_booking_request_emails"),
+        :simulated_failure
+      )
+
+      assert {:error, :failed_to_update_meeting} =
+               Reschedule.execute(meeting.uid, params, meeting.organizer_user_id)
+
+      unchanged = reload(meeting)
+      assert unchanged.status == :confirmed
+      assert unchanged.start_time == meeting.start_time
+      refute_enqueued(worker: ApprovalExpiryWorker, args: %{"meeting_id" => meeting.id})
     end
 
     test "starts a fresh expiry clock for the new time" do

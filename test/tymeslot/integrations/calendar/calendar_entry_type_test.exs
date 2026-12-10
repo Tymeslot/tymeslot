@@ -35,6 +35,65 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntryTypeTest do
     end
   end
 
+  describe "owner fields" do
+    test "owner fields round-trip through cast and dump" do
+      {:ok, entry} =
+        CalendarEntry.cast(%{
+          "id" => "x",
+          "owner_name" => "Alex",
+          "owner_address" => "alex@example.com"
+        })
+
+      assert {:ok, dumped} = CalendarEntry.dump(entry)
+      assert {:ok, reloaded} = CalendarEntry.cast(dumped)
+
+      assert reloaded.owner_name == "Alex"
+      assert reloaded.owner_address == "alex@example.com"
+      refute Map.has_key?(reloaded.raw, "owner_name")
+      refute Map.has_key?(reloaded.raw, "owner_address")
+    end
+
+    test "a calendar without owner keys is the account's own" do
+      {:ok, entry} = CalendarEntry.cast(%{"id" => "x"})
+
+      assert entry.owner_name == nil
+      assert entry.owner_address == nil
+      assert CalendarEntry.owner_label(entry) == nil
+    end
+
+    test "a legacy raw owner key is not read as owner_name" do
+      {:ok, entry} = CalendarEntry.cast(%{"id" => "x", "owner" => "Me Myself"})
+
+      assert entry.owner_name == nil
+      assert entry.owner_address == nil
+      assert entry.raw["owner"] == "Me Myself"
+      assert CalendarEntry.owner_label(entry) == nil
+    end
+
+    test "with_defaults/1 and normalize/1 leave the owner fields alone" do
+      entry = CalendarEntry.normalize(%{id: "x", owner_name: "Alex", owner_address: "a@b.c"})
+      defaulted = CalendarEntry.with_defaults(entry)
+
+      assert defaulted.owner_name == "Alex"
+      assert defaulted.owner_address == "a@b.c"
+    end
+
+    test "owner_label prefers the name, then the address" do
+      assert CalendarEntry.owner_label(%CalendarEntry{
+               owner_name: "Alex",
+               owner_address: "alex@example.com"
+             }) == "Alex"
+
+      assert CalendarEntry.owner_label(%CalendarEntry{owner_address: "alex@example.com"}) ==
+               "alex@example.com"
+
+      assert CalendarEntry.owner_label(%{owner_name: "  ", owner_address: "alex@example.com"}) ==
+               "alex@example.com"
+
+      assert CalendarEntry.owner_label(%{"owner_name" => "Alex"}) == "Alex"
+    end
+  end
+
   describe "blocks_availability" do
     test "reads a missing key as blocking, so a legacy entry keeps blocking" do
       assert {:ok, %CalendarEntry{blocks_availability: true}} =

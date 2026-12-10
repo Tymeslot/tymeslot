@@ -7,13 +7,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
   read and shows through the `display_only` row of the item read. An event
   just created on the dashboard, moved to Exchange or given a new time is in
   neither yet, so its row is filed as `both` and blocks by itself, unless it
-  is in a folder the availability read leaves out (`role/1`).
+  is in a folder the availability read leaves out (`role/1`). The read
+  answers for a mailbox's main calendar: the login's own, or that of another
+  person's mailbox the login lists (`Exchange.MainCalendarQueries`).
 
   Two things about such a row last only until the next sync:
 
-    * **Its role.** Once an availability read has covered the event, the row
-      must stop blocking, or the time it was cached at stays blocked after the
-      event moves in Outlook (`settle/2`).
+    * **Its role.** Once an availability read of its mailbox has covered the
+      event, the row must stop blocking, or the time it was cached at stays
+      blocked after the event moves in Outlook (`settle/3`).
     * **Its uid.** EWS does not report the iCalendar UID on a create, so a new
       event's row is keyed by its item id, while the item read keys it by the
       UID. The row is re-keyed rather than joined by a second one (`adopt/2`).
@@ -38,7 +40,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
 
   @doc """
   The role of the cached row `row` the dashboard has just written for an
-  Exchange event: `both`, or `display_only` in a folder other than the
+  Exchange event: `both`, or `display_only` in a folder other than a
   mailbox's main calendar, whose events the availability read leaves out
   (`AvailabilityView`). A mailbox whose main calendar is not known blocks.
   """
@@ -56,11 +58,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
 
   @doc """
   Files the integration's `both` rows last written before `read_at` as
-  `display_only`. `read_at` is when an availability read that has since been
-  cached began: a row written later may not be in it, and blocks on.
+  `display_only`, but for those in the calendars `unread`. `read_at` is when
+  an availability read that has since been cached began: a row written later
+  may not be in it, and blocks on. `unread` are the calendars of other
+  people's mailboxes whose read failed or was not cached: their busy time is
+  the last one cached, which a row in them may not be in either.
   """
-  @spec settle(pos_integer(), DateTime.t()) :: :ok
-  def settle(integration_id, read_at) do
+  @spec settle(pos_integer(), DateTime.t(), [String.t()]) :: :ok
+  def settle(integration_id, read_at, unread) do
     both = EventRole.both()
 
     # An integration deleted meanwhile has no rows left to settle.
@@ -69,6 +74,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
         integration_id
         |> rows()
         |> where([e], e.role == ^both and e.updated_at < ^read_at)
+        |> where([e], e.provider_calendar_id not in ^unread)
         |> Repo.update_all(set: [role: EventRole.display_only()])
       end)
 

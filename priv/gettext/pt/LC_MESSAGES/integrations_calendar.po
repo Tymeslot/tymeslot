@@ -834,3 +834,35 @@ msgstr "O %{provider} não respondeu a tempo. Se o servidor só puder ser acessa
 #, elixir-autogen, elixir-format
 msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
 msgstr "Confira se o endereço do servidor está correto. Ele normalmente termina em /EWS/Exchange.asmx"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} não é um endereço de caixa de correio válido"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "List at most %{count} mailboxes"
+msgid_plural "List at most %{count} mailboxes"
+msgstr[0] "Liste no máximo %{count} caixa de correio"
+msgstr[1] "Liste no máximo %{count} caixas de correio"
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "There is no mailbox %{address} on this server."
+msgstr "Não existe nenhuma caixa de correio %{address} neste servidor."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
+msgstr "O Tymeslot não conseguiu abrir o calendário de %{address}: peça a essa pessoa que o compartilhe com você ou remova o endereço da lista."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A mailbox you added does not exist on this server."
+msgstr "Uma caixa de correio que você adicionou não existe neste servidor."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+msgstr "O Tymeslot não conseguiu ler os horários ocupados de uma caixa de correio que você adicionou: peça a essa pessoa que compartilhe o calendário com você ou remova o endereço da lista."

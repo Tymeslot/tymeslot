@@ -9,7 +9,7 @@ defmodule TymeslotWeb.MeetingRequestLiveTest do
   `mount/3`.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
   import Tymeslot.AvailabilityTestHelpers
@@ -17,7 +17,6 @@ defmodule TymeslotWeb.MeetingRequestLiveTest do
 
   @moduletag :live
   @moduletag :bookings
-  @moduletag sync: :meck
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Reschedule
@@ -26,6 +25,7 @@ defmodule TymeslotWeb.MeetingRequestLiveTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
 
   setup do
@@ -304,20 +304,12 @@ defmodule TymeslotWeb.MeetingRequestLiveTest do
       meeting = held_meeting()
       {:ok, view, _html} = live(conn, request_path(meeting))
 
-      :meck.new(Oban, [:passthrough])
-
-      :meck.expect(Oban, :insert, fn changeset ->
-        if Changeset.get_field(changeset, :args)["action"] == "send_confirmation_emails",
-          do: {:error, :queue_not_available},
-          else: :meck.passthrough([changeset])
-      end)
-
       html =
-        try do
-          view |> element("[data-testid='approve-request']") |> render_click()
-        after
-          :meck.unload(Oban)
-        end
+        JobRefusal.with_refused_inserts(
+          JobRefusal.action("send_confirmation_emails"),
+          :queue_not_available,
+          fn -> view |> element("[data-testid='approve-request']") |> render_click() end
+        )
 
       assert html =~ "Please wait a moment and try again."
       assert reload(meeting).status == :awaiting_approval

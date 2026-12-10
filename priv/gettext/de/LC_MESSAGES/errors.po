@@ -951,3 +951,25 @@ msgstr "Kostenpflichtige Gruppen-Termintypen können nicht als Serie gebucht wer
 #, elixir-autogen, elixir-format
 msgid "The form was sent a moment too soon after it opened. Please check your details and send it again."
 msgstr "Das Formular wurde unmittelbar nach dem Öffnen abgesendet. Bitte prüfen Sie Ihre Angaben und senden Sie es erneut ab."
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} ist keine gültige Postfachadresse"
+
+#: lib/tymeslot_web/gettext/ecto_error_msgids.ex
+#, elixir-autogen, elixir-format
+msgid "can list at most %{count} mailboxes"
+msgid_plural "can list at most %{count} mailboxes"
+msgstr[0] "darf höchstens %{count} Postfach auflisten"
+msgstr[1] "darf höchstens %{count} Postfächer auflisten"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "can only be set on an Exchange integration"
+msgstr "kann nur bei einer Exchange-Integration festgelegt werden"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "is your own mailbox"
+msgstr "ist Ihr eigenes Postfach"

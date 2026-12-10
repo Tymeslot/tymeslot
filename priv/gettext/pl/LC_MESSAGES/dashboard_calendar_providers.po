@@ -260,7 +260,6 @@ msgstr "Synchronizuj kalendarze z konta mailbox.org"
 msgid "Testing..."
 msgstr "Testowanie…"
 
-#: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
 #, elixir-autogen, elixir-format
 msgid "Unnamed Calendar"
@@ -660,3 +659,67 @@ msgstr "W sekcji Logowanie i bezpieczeństwo wybierz Hasła dla aplikacji i utw�
 #, elixir-autogen, elixir-format
 msgid "iCloud needs an app-specific password, not your Apple ID password."
 msgstr "iCloud wymaga hasła dla aplikacji, a nie hasła do Apple ID."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Exchange reports busy times for %{owner}'s whole mailbox from this calendar."
+msgstr "Exchange podaje zajęte terminy całej skrzynki pocztowej użytkownika %{owner} przez ten kalendarz."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Add"
+msgstr "Dodaj"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Add a mailbox"
+msgstr "Dodaj skrzynkę"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Checking..."
+msgstr "Sprawdzanie…"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Mailboxes updated"
+msgstr "Zaktualizowano skrzynki"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
+#, elixir-autogen, elixir-format
+msgid "One address per line. Add the mailboxes whose calendars you manage, such as a manager's. Their owner must have shared their calendar with you in Outlook."
+msgstr "Jeden adres w każdym wierszu. Dodaj skrzynki, których kalendarzami zarządzasz, np. skrzynkę przełożonego. Właściciel skrzynki musi udostępnić ci swój kalendarz w programie Outlook."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/config_view_component.ex
+#, elixir-autogen, elixir-format
+msgid "Other people's mailboxes"
+msgstr "Skrzynki innych osób"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
+#, elixir-autogen, elixir-format
+msgid "Other people's mailboxes (optional)"
+msgstr "Skrzynki innych osób (opcjonalnie)"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Remove %{address}"
+msgstr "Usuń skrzynkę %{address}"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "The mailboxes could not be updated. Please try again."
+msgstr "Nie udało się zaktualizować skrzynek. Spróbuj ponownie."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "The main calendar of each mailbox is listed below with its owner's address. Its owner must have shared that calendar with you in Outlook."
+msgstr "Poniżej znajdziesz kalendarz główny każdej skrzynki z adresem jej właściciela. Właściciel musi udostępnić ci ten kalendarz w programie Outlook."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "%{names} books into this mailbox's calendar. Choose another calendar for it first."
+msgid_plural "%{names} book into this mailbox's calendar. Choose another calendar for them first."
+msgstr[0] "Typ spotkania %{names} zapisuje rezerwacje w kalendarzu tej skrzynki. Najpierw wybierz dla niego inny kalendarz."
+msgstr[1] "Typy spotkań %{names} zapisują rezerwacje w kalendarzu tej skrzynki. Najpierw wybierz dla nich inny kalendarz."
+msgstr[2] "Typy spotkań %{names} zapisują rezerwacje w kalendarzu tej skrzynki. Najpierw wybierz dla nich inny kalendarz."

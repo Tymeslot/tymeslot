@@ -280,6 +280,25 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   end
 
   @doc """
+  The names of the user's unarchived meeting types that book into one of
+  `calendar_ids` of `calendar_integration_id`, alphabetically.
+  """
+  @spec names_targeting(integer(), integer(), [String.t()]) :: [String.t()]
+  def names_targeting(_user_id, _calendar_integration_id, []), do: []
+
+  def names_targeting(user_id, calendar_integration_id, calendar_ids) do
+    Repo.all(
+      from(mt in MeetingTypeSchema,
+        where:
+          mt.user_id == ^user_id and mt.calendar_integration_id == ^calendar_integration_id and
+            mt.target_calendar_id in ^calendar_ids and not mt.is_archived,
+        order_by: [asc: mt.name, asc: mt.id],
+        select: mt.name
+      )
+    )
+  end
+
+  @doc """
   Whether the caller runs inside a transaction, so a write leaves what must
   wait for the commit (dropping a cache) to the caller that commits.
   """

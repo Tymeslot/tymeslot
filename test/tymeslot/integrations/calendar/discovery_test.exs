@@ -113,30 +113,36 @@ defmodule Tymeslot.Integrations.Calendar.DiscoveryTest do
           password_encrypted: Encryption.encrypt("app-password")
         )
 
-      stub(Tymeslot.HTTPClientMock, :request, fn :propfind, url, _body, _headers, _opts ->
-        assert url =~ "/remote.php/dav/calendars/alice/", "probed wrong URL: #{url}"
+      stub(Tymeslot.HTTPClientMock, :request, fn :propfind, url, body, _headers, _opts ->
+        # The principal probe the delegated-calendar step sends after the
+        # listing; with no principal, the listing's calendars stand alone.
+        if body =~ "current-user-principal" do
+          {:ok, %Req.Response{status: 404, body: ""}}
+        else
+          assert url =~ "/remote.php/dav/calendars/alice/", "probed wrong URL: #{url}"
 
-        {:ok,
-         %Req.Response{
-           status: 207,
-           body: """
-           <d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">
-             <d:response>
-               <d:href>/remote.php/dav/calendars/alice/personal/</d:href>
-               <d:propstat>
-                 <d:prop>
-                   <d:displayname>Personal</d:displayname>
-                   <d:resourcetype>
-                     <d:collection/>
-                     <cal:calendar/>
-                   </d:resourcetype>
-                 </d:prop>
-                 <d:status>HTTP/1.1 200 OK</d:status>
-               </d:propstat>
-             </d:response>
-           </d:multistatus>
-           """
-         }}
+          {:ok,
+           %Req.Response{
+             status: 207,
+             body: """
+             <d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">
+               <d:response>
+                 <d:href>/remote.php/dav/calendars/alice/personal/</d:href>
+                 <d:propstat>
+                   <d:prop>
+                     <d:displayname>Personal</d:displayname>
+                     <d:resourcetype>
+                       <d:collection/>
+                       <cal:calendar/>
+                     </d:resourcetype>
+                   </d:prop>
+                   <d:status>HTTP/1.1 200 OK</d:status>
+                 </d:propstat>
+               </d:response>
+             </d:multistatus>
+             """
+           }}
+        end
       end)
 
       assert {:ok, calendars} = Discovery.discover_calendars_for_integration(integration)

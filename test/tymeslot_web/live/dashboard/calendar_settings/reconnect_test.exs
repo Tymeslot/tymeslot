@@ -1,8 +1,8 @@
 defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectTest do
   @moduledoc """
   Tests the Reconnect button on calendar cards in the calendar settings
-  LiveComponent. For OAuth providers (Google, Outlook) the parent
-  re-uses its `connect_provider` event to kick off the OAuth flow,
+  LiveComponent. For OAuth providers (Google, Outlook) its
+  `reconnect_oauth` event starts the flow for that integration,
   sending `{:external_redirect, url}` to the parent LiveView, which
   then redirects the browser. For CalDAV-family providers the button
   targets `CaldavReconnectModal` directly via `show_reconnect`; that
@@ -16,9 +16,13 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectTest do
   @moduletag :calendar
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper
+  alias Tymeslot.Integrations.Shared.MicrosoftConfig
+  alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Security.Encryption
 
   setup :verify_on_exit!
@@ -28,7 +32,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectTest do
   describe "OAuth reconnect (Google)" do
     test "clicking Reconnect on a Google integration redirects to the Google OAuth URL",
          %{conn: conn, user: user} do
-      _integration =
+      integration =
         insert(:calendar_integration,
           user: user,
           provider: "google",
@@ -49,7 +53,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectTest do
 
       view
       |> element(
-        "button[phx-click='connect_provider'][phx-value-provider='google'][aria-label='Reconnect integration']"
+        "button[phx-click='reconnect_oauth'][phx-value-id='#{integration.id}'][aria-label='Reconnect integration']"
       )
       |> render_click()
 
@@ -60,7 +64,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectTest do
   describe "OAuth reconnect (Outlook)" do
     test "clicking Reconnect on an Outlook integration redirects to the Outlook OAuth URL",
          %{conn: conn, user: user} do
-      _integration =
+      integration =
         insert(:calendar_integration,
           user: user,
           provider: "outlook",
@@ -82,11 +86,137 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectTest do
 
       view
       |> element(
-        "button[phx-click='connect_provider'][phx-value-provider='outlook'][aria-label='Reconnect integration']"
+        "button[phx-click='reconnect_oauth'][phx-value-id='#{integration.id}'][aria-label='Reconnect integration']"
       )
       |> render_click()
 
       assert_redirect(view, expected_url)
+    end
+  end
+
+  describe "Outlook shared calendar access" do
+    setup do
+      with_scoped_config(:tymeslot,
+        outlook_calendar_oauth_helper: OAuthHelper,
+        outlook_oauth: [
+          client_id: "outlook-client",
+          client_secret: "outlook-secret",
+          state_secret: "outlook-state-secret"
+        ]
+      )
+    end
+
+    test "an Outlook connection without shared access offers an upgrade", %{
+      conn: conn,
+      user: user
+    } do
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "outlook",
+          name: "Work Outlook",
+          base_url: "https://graph.microsoft.com/v1.0",
+          oauth_scope: "https://graph.microsoft.com/Calendars.ReadWrite offline_access",
+          provider_account_email: "owner@example.com",
+          is_active: true
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      view
+      |> element("button[phx-click='upgrade_scope'][phx-value-id='#{integration.id}']")
+      |> render_click()
+
+      {url, _flash} = assert_redirect(view)
+      uri = URI.parse(url)
+      query = URI.decode_query(uri.query)
+
+      assert "#{uri.scheme}://#{uri.host}#{uri.path}" ==
+               "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
+
+      assert query["scope"] == MicrosoftConfig.calendar_scope()
+      assert query["login_hint"] == "owner@example.com"
+
+      assert {:ok, %{integration_id: integration_id, scope: state_scope}} =
+               State.verify(query["state"], :microsoft, user.id)
+
+      assert integration_id == integration.id
+      assert state_scope == MicrosoftConfig.calendar_scope()
+    end
+
+    # Repairing a connection must not depend on consent to something new: an
+    # organisation that requires an administrator to approve shared calendars
+    # would leave it unrepairable.
+    test "reconnecting a connection without shared access asks for nothing new", %{
+      conn: conn,
+      user: user
+    } do
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "outlook",
+          base_url: "https://graph.microsoft.com/v1.0",
+          oauth_scope: "https://graph.microsoft.com/Calendars.ReadWrite offline_access",
+          provider_account_email: "owner@example.com",
+          needs_reauth: true
+        )
+
+      query = reconnect(conn, integration)
+
+      assert query["scope"] == MicrosoftConfig.scope()
+      refute query["scope"] =~ "Calendars.ReadWrite.Shared"
+      assert query["login_hint"] == "owner@example.com"
+
+      assert {:ok, %{integration_id: integration_id}} =
+               State.verify(query["state"], :microsoft, user.id)
+
+      assert integration_id == integration.id
+    end
+
+    test "reconnecting a connection with shared access keeps it", %{conn: conn, user: user} do
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "outlook",
+          base_url: "https://graph.microsoft.com/v1.0",
+          oauth_scope: "Calendars.ReadWrite Calendars.ReadWrite.Shared offline_access"
+        )
+
+      assert reconnect(conn, integration)["scope"] == MicrosoftConfig.calendar_scope()
+    end
+
+    test "an Outlook connection with shared access offers no upgrade", %{conn: conn, user: user} do
+      insert(:calendar_integration,
+        user: user,
+        provider: "outlook",
+        name: "Work Outlook",
+        base_url: "https://graph.microsoft.com/v1.0",
+        oauth_scope: "Calendars.ReadWrite Calendars.ReadWrite.Shared offline_access",
+        is_active: true
+      )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      assert has_element?(view, "button[aria-label='Reconnect integration']")
+      refute has_element?(view, "button[phx-click='upgrade_scope']")
+    end
+
+    # Microsoft never grants a personal account the shared-calendars scope.
+    test "a personal Microsoft account offers no upgrade", %{conn: conn, user: user} do
+      insert(:calendar_integration,
+        user: user,
+        provider: "outlook",
+        name: "Personal Outlook",
+        base_url: "https://graph.microsoft.com/v1.0",
+        oauth_scope: "https://graph.microsoft.com/Calendars.ReadWrite offline_access",
+        provider_tenant_id: "9188040d-6c67-4c5b-b112-36a304b66dad",
+        is_active: true
+      )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      assert has_element?(view, "button[aria-label='Reconnect integration']")
+      refute has_element?(view, "button[phx-click='upgrade_scope']")
     end
   end
 
@@ -358,5 +488,16 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectTest do
       # The editable URL input from the non-locked branch must not be rendered.
       refute Floki.find(doc, ~s|input[type="url"][name="reconnect[url]"]|) != []
     end
+  end
+
+  defp reconnect(conn, integration) do
+    {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+    view
+    |> element("button[phx-click='reconnect_oauth'][phx-value-id='#{integration.id}']")
+    |> render_click()
+
+    {url, _flash} = assert_redirect(view)
+    url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
   end
 end

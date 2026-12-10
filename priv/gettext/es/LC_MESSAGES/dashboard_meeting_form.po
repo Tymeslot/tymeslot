@@ -919,7 +919,7 @@ msgstr "Desactiva la confirmación del correo para exigir un pago."
 #: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Recurring bookings are not included in your current plan."
-msgstr "Las reservas periódicas no están incluidas en tu plan actual."
+msgstr "Las reservas recurrentes no están incluidas en tu plan actual."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format

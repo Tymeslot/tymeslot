@@ -13,13 +13,12 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
   meeting, or every later submit is routed back through the spent seat move.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :scheduling
   @moduletag :bookings
   @moduletag :live
   @moduletag :integration
-  @moduletag sync: :telemetry
 
   use Oban.Testing, repo: Tymeslot.Repo
 
@@ -34,6 +33,7 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
   alias Tymeslot.Repo
   alias Tymeslot.RescheduleTestSetup
   alias Tymeslot.Security.Token
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
@@ -429,7 +429,7 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
       profile: profile,
       seat: seat
     } do
-      ref = count_seat_lookups(seat.management_token)
+      lookups = count_seat_lookups(seat.management_token)
 
       {:ok, view, _html} =
         live(
@@ -441,35 +441,26 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
       view = walk_from_schedule_to_booking_form(view, "UTC")
 
       assert render(view) =~ ~s(value="Moving Participant")
-      assert seat_lookups(ref) == 2
+      assert seat_lookups(lookups) == 2
     end
   end
 
   # The lookup by token filters on the token's hash, so this seat's own
   # lookups are the participant queries carrying its hash.
   defp count_seat_lookups(token) do
-    parent = self()
-    ref = make_ref()
-    handler_id = "seat-lookup-#{inspect(ref)}"
-    hash = Token.hash_token(token)
-
-    :telemetry.attach(
-      handler_id,
-      [:tymeslot, :repo, :query],
-      fn _event, _measurements, %{source: source, params: params}, _config ->
-        if source == "meeting_participants" and hash in params,
-          do: send(parent, {:seat_lookup, ref})
-      end,
-      nil
-    )
-
-    on_exit(fn -> :telemetry.detach(handler_id) end)
-    ref
+    {TelemetryCapture.attach([[:tymeslot, :repo, :query]]), Token.hash_token(token)}
   end
 
-  defp seat_lookups(ref, count \\ 0) do
+  defp seat_lookups({ref, hash}), do: seat_lookups(ref, hash, 0)
+
+  defp seat_lookups(ref, hash, count) do
     receive do
-      {:seat_lookup, ^ref} -> seat_lookups(ref, count + 1)
+      {[:tymeslot, :repo, :query], ^ref, _measurements,
+       %{source: "meeting_participants", params: params}} ->
+        seat_lookups(ref, hash, if(hash in params, do: count + 1, else: count))
+
+      {[:tymeslot, :repo, :query], ^ref, _measurements, _metadata} ->
+        seat_lookups(ref, hash, count)
     after
       0 -> count
     end
