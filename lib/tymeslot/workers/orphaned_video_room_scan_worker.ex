@@ -5,8 +5,9 @@ defmodule Tymeslot.Workers.OrphanedVideoRoomScanWorker do
   integration could reach it. Re-enqueuing `Tymeslot.Workers.VideoSyncWorker` is
   enough: it resolves the integration through
   `Tymeslot.Integrations.Video.IntegrationResolver`, so a room becomes reachable
-  again the moment the user reconnects that provider, and a room that stays
-  unreachable is logged rather than retried for ever.
+  again if the user reconnects that provider within 30 days of its release.
+  Until then a room that stays unreachable is logged on each scan; past it,
+  the scan stops looking for it.
 
   The scan converges because a successful provider delete clears
   `video_room_id`: a released meeting still carrying one is genuinely
