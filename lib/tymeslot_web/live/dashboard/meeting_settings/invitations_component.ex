@@ -136,6 +136,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsComponent do
 
         {:noreply, load_entries(socket)}
 
+      {:error, {:total_reached, _kind} = refusal} ->
+        Flash.error(AccountTotals.message(refusal))
+        {:noreply, load_entries(socket)}
+
       _refused ->
         Flash.error(dgettext("dashboard_meeting_types", "That invitation can't be changed."))
         {:noreply, load_entries(socket)}

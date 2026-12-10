@@ -304,6 +304,27 @@ defmodule Tymeslot.Security.AccountTotalsTest do
 
       assert {:ok, _invitation} = Invitations.create(user.id, type, %{})
     end
+
+    test "reopen/2 refuses a revoked link at the total and leaves it revoked", %{
+      user: user,
+      type: type
+    } do
+      {:ok, revoked} = Invitations.create(user.id, type, %{})
+      {:ok, _revoked} = Invitations.revoke(user.id, revoked.id)
+      {:ok, _first} = Invitations.create(user.id, type, %{})
+      {:ok, _second} = Invitations.create(user.id, type, %{})
+
+      assert Invitations.reopen(user.id, revoked.id) == {:error, {:total_reached, :invitations}}
+      assert %{revoked_at: %DateTime{}, reopened_at: nil} = Repo.reload!(revoked)
+    end
+
+    test "reopen/2 reopens a revoked link while there is room", %{user: user, type: type} do
+      {:ok, revoked} = Invitations.create(user.id, type, %{})
+      {:ok, _revoked} = Invitations.revoke(user.id, revoked.id)
+      {:ok, _first} = Invitations.create(user.id, type, %{})
+
+      assert {:ok, %{revoked_at: nil}} = Invitations.reopen(user.id, revoked.id)
+    end
   end
 
   test "a total set to nil is no total" do
