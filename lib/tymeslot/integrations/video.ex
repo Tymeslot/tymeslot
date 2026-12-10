@@ -560,27 +560,31 @@ defmodule Tymeslot.Integrations.Video do
   @doc """
   Generates an OAuth reconnect URL for an existing integration.
   Passes login_hint and integration_id for targeted re-authorization. Needs
-  no recent sign-in: the callback refuses an account other than the one
-  connected (`Tymeslot.Integrations.Video.OAuthCallback`).
+  a recent sign-in (`opts[:session_token]`), as a new connection does: the
+  callback refuses an account other than the one connected only when the row
+  recorded which account that was, so a reconnect could otherwise attach any
+  account the user signs in to.
   """
-  @spec oauth_reconnect_url(pos_integer(), VideoIntegrationSchema.t()) ::
-          {:ok, String.t()} | {:error, String.t()}
-  def oauth_reconnect_url(user_id, integration) do
-    opts = [
-      integration_id: integration.id,
-      login_hint: integration.provider_account_email
-    ]
+  @spec oauth_reconnect_url(pos_integer(), VideoIntegrationSchema.t(), keyword()) ::
+          {:ok, String.t()} | {:error, :reauthentication_required | String.t()}
+  def oauth_reconnect_url(user_id, integration, opts \\ []) do
+    with :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]) do
+      reconnect_opts = [
+        integration_id: integration.id,
+        login_hint: integration.provider_account_email
+      ]
 
-    case ProviderConfig.parse_known(integration.provider) do
-      {:ok, parsed} ->
-        if OAuth.supported?(parsed) do
-          OAuth.reconnect_url(parsed, user_id, opts)
-        else
+      case ProviderConfig.parse_known(integration.provider) do
+        {:ok, parsed} ->
+          if OAuth.supported?(parsed) do
+            OAuth.reconnect_url(parsed, user_id, reconnect_opts)
+          else
+            {:error, "Provider does not support OAuth reconnection"}
+          end
+
+        _other ->
           {:error, "Provider does not support OAuth reconnection"}
-        end
-
-      _other ->
-        {:error, "Provider does not support OAuth reconnection"}
+      end
     end
   end
 end

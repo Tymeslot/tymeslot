@@ -462,7 +462,7 @@ defmodule Tymeslot.Integrations.VideoTest do
   # These paths were previously untestable: the reconnect call passes options
   # on an arity the OAuth behaviours did not declare, so the Mox doubles could
   # not answer it. The behaviours now declare it.
-  describe "oauth_reconnect_url/2" do
+  describe "oauth_reconnect_url/3" do
     test "targets the connected Google account with scopes and login hint" do
       user = insert(:user)
 
@@ -480,7 +480,7 @@ defmodule Tymeslot.Integrations.VideoTest do
         "https://accounts.google.com/o/oauth2/v2/auth?login_hint=someone@example.com"
       end)
 
-      assert {:ok, url} = Video.oauth_reconnect_url(user.id, integration)
+      assert {:ok, url} = Video.oauth_reconnect_url(user.id, integration, recent_auth(user))
       assert String.contains?(url, "accounts.google.com")
     end
 
@@ -500,7 +500,7 @@ defmodule Tymeslot.Integrations.VideoTest do
         "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
       end)
 
-      assert {:ok, url} = Video.oauth_reconnect_url(user.id, integration)
+      assert {:ok, url} = Video.oauth_reconnect_url(user.id, integration, recent_auth(user))
       assert String.contains?(url, "login.microsoftonline.com")
     end
 
@@ -520,7 +520,7 @@ defmodule Tymeslot.Integrations.VideoTest do
         "https://zoom.us/oauth/authorize?client_id=test-client-id"
       end)
 
-      assert {:ok, url} = Video.oauth_reconnect_url(user.id, integration)
+      assert {:ok, url} = Video.oauth_reconnect_url(user.id, integration, recent_auth(user))
       assert String.contains?(url, "zoom.us")
     end
 
@@ -532,7 +532,9 @@ defmodule Tymeslot.Integrations.VideoTest do
         raise RuntimeError, "Zoom Client Secret not configured"
       end)
 
-      assert {:error, message} = Video.oauth_reconnect_url(user.id, integration)
+      assert {:error, message} =
+               Video.oauth_reconnect_url(user.id, integration, recent_auth(user))
+
       assert message =~ "ZOOM_CLIENT_SECRET"
     end
 
@@ -540,7 +542,26 @@ defmodule Tymeslot.Integrations.VideoTest do
       user = insert(:user)
       integration = insert(:video_integration, user: user, provider: "mirotalk")
 
-      assert {:error, _reason} = Video.oauth_reconnect_url(user.id, integration)
+      assert {:error, _reason} =
+               Video.oauth_reconnect_url(user.id, integration, recent_auth(user))
+    end
+
+    # A row that never recorded its provider account id accepts whichever
+    # account comes back, so starting the consent is what must be guarded.
+    test "refuses a session that has not signed in recently, before any consent starts" do
+      user = insert(:user)
+
+      integration =
+        insert(:video_integration, user: user, provider: "zoom", provider_account_id: nil)
+
+      token = recent_session_token(user)
+      age_sessions(user)
+
+      assert {:error, :reauthentication_required} =
+               Video.oauth_reconnect_url(user.id, integration, session_token: token)
+
+      assert {:error, :reauthentication_required} =
+               Video.oauth_reconnect_url(user.id, integration)
     end
   end
 end

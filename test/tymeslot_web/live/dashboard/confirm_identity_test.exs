@@ -188,6 +188,39 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
     end
   end
 
+  describe "reconnecting a video account" do
+    setup :setup_dashboard_user
+
+    test "is refused while the sign-in has lapsed, and goes to the provider once confirmed",
+         %{conn: conn, user: user} do
+      integration =
+        insert(:video_integration,
+          user: user,
+          provider: "zoom",
+          is_active: true,
+          needs_reauth: true,
+          provider_account_id: nil
+        )
+
+      reconnect = "button[phx-click='reconnect_integration'][phx-value-id='#{integration.id}']"
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
+
+      age_sessions(user)
+      view |> element(reconnect) |> render_click()
+
+      assert has_element?(view, @dialog, "Confirm it's you")
+
+      confirm(view)
+
+      expect(Tymeslot.ZoomOAuthHelperMock, :authorization_url, fn _uid, _uri, _opts ->
+        "https://zoom.us/oauth/authorize"
+      end)
+
+      view |> element(reconnect) |> render_click()
+      assert_redirect(view, "https://zoom.us/oauth/authorize")
+    end
+  end
+
   describe "an account without a password" do
     setup %{conn: conn} do
       with_scoped_config(:tymeslot, :social_auth, google_enabled: true, github_enabled: false)

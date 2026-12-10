@@ -191,7 +191,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
 
         # Credentials that no longer decrypt are precisely what re-running
         # OAuth repairs, so this state reconnects like any other rather than
-        # being treated as an error. `oauth_reconnect_url/2` reads only the
+        # being treated as an error. `oauth_reconnect_url/3` reads only the
         # provider, the row id and the account email, none of which are
         # encrypted, so it works on an undecryptable row.
         {:error, :requires_reencryption, integration} ->
@@ -299,9 +299,15 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
   # Private functions
 
   defp reconnect(socket, user_id, integration) do
-    case Video.oauth_reconnect_url(user_id, integration) do
+    case Video.oauth_reconnect_url(user_id, integration,
+           session_token: socket.assigns.session_token
+         ) do
       {:ok, url} ->
         {:noreply, redirect(socket, external: url)}
+
+      {:error, :reauthentication_required} ->
+        ConfirmIdentityComponent.request()
+        {:noreply, socket}
 
       {:error, _reason} ->
         Flash.error(dgettext("dashboard_video", "Failed to reconnect. Please try again."))
