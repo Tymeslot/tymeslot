@@ -5,6 +5,7 @@ defmodule Tymeslot.MeetingTypes do
   alias Tymeslot.Availability
   alias Tymeslot.BookingPage.Publication
   alias Tymeslot.Clock
+  alias Tymeslot.ContentTranslations
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings
@@ -163,19 +164,27 @@ defmodule Tymeslot.MeetingTypes do
   Creates a new meeting type.
 
   `opts` are forwarded to the changeset for payment-validation context, bar
-  `:translations`, a copy's translations
-  (`MeetingTypeQueries.create_meeting_type/2`).
+  `:translations`: a copy carries its source's
+  (`Tymeslot.MeetingTypes.Duplication.translations/1`), pruned to the copy's
+  own texts and checked (`Tymeslot.ContentTranslations.put_copied/2`). The
+  changeset never casts `translations`, which only
+  `Tymeslot.ContentTranslations` writes.
   """
   @spec create_meeting_type(map(), keyword()) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t() | :not_found}
   def create_meeting_type(attrs, opts \\ []) do
+    {translations, opts} = Keyword.pop(opts, :translations)
+
     result =
       Repo.transaction(fn ->
-        changeset = MeetingTypeSchema.changeset(%MeetingTypeSchema{}, attrs, opts)
+        changeset =
+          %MeetingTypeSchema{}
+          |> MeetingTypeSchema.changeset(attrs, opts)
+          |> ContentTranslations.put_copied(translations)
 
         with {:ok, changeset} <- Slugs.claim_address(changeset),
              {:ok, promotion} <- BookingCalendar.promote(changeset),
-             {:ok, meeting_type} <- MeetingTypeQueries.create_meeting_type(attrs, opts) do
+             {:ok, meeting_type} <- MeetingTypeQueries.insert_meeting_type(changeset) do
           {meeting_type, promotion}
         else
           {:error, reason} -> Repo.rollback(reason)

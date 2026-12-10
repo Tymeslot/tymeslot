@@ -3,7 +3,6 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   Database queries for meeting types.
   """
   import Ecto.Query, warn: false
-  alias Tymeslot.ContentTranslations
   alias Tymeslot.Invitations.InvitationSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
@@ -140,23 +139,21 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   `opts` are forwarded to `MeetingTypeSchema.changeset/3` so callers can
   thread payment-validation context (`:price_settable`,
   `:host_charges_enabled`, `:currency_minimum_cents`) into the changeset.
-
-  The changeset never casts `translations`, which only
-  `Tymeslot.ContentTranslations` writes. A copy carries its source's in the
-  `:translations` option (`Tymeslot.MeetingTypes.Duplication.translations/1`),
-  pruned to the copy's own texts and checked
-  (`Tymeslot.ContentTranslations.put_copied/2`).
   """
   @spec create_meeting_type(map(), keyword()) ::
           {:ok, MeetingTypeSchema.t()} | {:error, Ecto.Changeset.t()}
   def create_meeting_type(attrs, opts \\ []) do
-    {translations, opts} = Keyword.pop(opts, :translations)
-
     %MeetingTypeSchema{}
     |> MeetingTypeSchema.changeset(attrs, opts)
-    |> ContentTranslations.put_copied(translations)
-    |> Repo.insert()
+    |> insert_meeting_type()
   end
+
+  @doc """
+  Inserts a meeting type from a changeset the caller has built and checked.
+  """
+  @spec insert_meeting_type(Ecto.Changeset.t()) ::
+          {:ok, MeetingTypeSchema.t()} | {:error, Ecto.Changeset.t()}
+  def insert_meeting_type(%Ecto.Changeset{} = changeset), do: Repo.insert(changeset)
 
   @doc """
   Updates a meeting type.
