@@ -673,6 +673,10 @@ config :tymeslot, :poll_email_limits,
   # Voting-link requests on one poll, from anyone
   link_requests_per_poll_hour: 30
 
+# How many days an account stays `:new` to Tymeslot.Security.AccountStanding.
+# Read at run time.
+config :tymeslot, :new_account_days, 7
+
 # Payment amount bounds in cents to prevent extreme charges
 config :tymeslot, :payment_amount_limits,
   min_cents: 50,
