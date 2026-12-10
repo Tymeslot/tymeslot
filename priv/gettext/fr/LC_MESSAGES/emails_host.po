@@ -666,8 +666,8 @@ msgstr[1] "%{count} nouvelles réponses à %{title}"
 #, elixir-autogen, elixir-format
 msgid "%{count} person has voted so far."
 msgid_plural "%{count} people have voted so far."
-msgstr[0] "%{count} personne a voté jusqu'ici."
-msgstr[1] "%{count} personnes ont voté jusqu'ici."
+msgstr[0] "%{count} personne a voté jusqu’ici."
+msgstr[1] "%{count} personnes ont voté jusqu’ici."
 
 #: lib/tymeslot/emails/shared/poll_standings.ex
 #, elixir-autogen, elixir-format

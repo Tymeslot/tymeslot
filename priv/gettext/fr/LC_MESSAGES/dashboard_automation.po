@@ -595,7 +595,7 @@ msgstr "Le webhook a été redirigé sans adresse de destination"
 #: lib/tymeslot/webhooks.ex
 #, elixir-autogen, elixir-format
 msgid "URL resolves to a private or restricted address"
-msgstr "L'URL correspond à une adresse privée ou restreinte"
+msgstr "L’URL correspond à une adresse privée ou restreinte"
 
 #: lib/tymeslot/webhooks.ex
 #, elixir-autogen, elixir-format
@@ -645,12 +645,12 @@ msgstr "Identifiant de livraison"
 #: lib/tymeslot_web/live/dashboard/automation/webhook_documentation.ex
 #, elixir-autogen, elixir-format
 msgid "The delivery ID is the same on every retry of one delivery and different for every other delivery. A failed or timed-out delivery can be retried, so your endpoint may receive the same event twice: record the delivery ID and ignore a request whose ID you have already processed."
-msgstr "L'identifiant de livraison est le même à chaque nouvelle tentative d'une même livraison et différent pour toute autre livraison. Une livraison échouée ou expirée peut être retentée, votre point de terminaison peut donc recevoir deux fois le même événement : enregistrez l'identifiant de livraison et ignorez toute requête dont vous avez déjà traité l'identifiant."
+msgstr "L’identifiant de livraison est le même à chaque nouvelle tentative d’une même livraison et différent pour toute autre livraison. Une livraison échouée ou expirée peut être retentée, votre point de terminaison peut donc recevoir deux fois le même événement : enregistrez l’identifiant de livraison et ignorez toute requête dont vous avez déjà traité l’identifiant."
 
 #: lib/tymeslot_web/live/dashboard/automation_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Automation channels"
-msgstr "Canaux d'automatisation"
+msgstr "Canaux d’automatisation"
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_card.ex
 #, elixir-autogen, elixir-format
@@ -690,7 +690,7 @@ msgstr "Régénérer le jeton"
 #: lib/tymeslot_web/live/dashboard/automation/webhook_documentation.ex
 #, elixir-autogen, elixir-format
 msgid "For stronger protection, verify the signature. The header has the form t=TIMESTAMP,v1=SIGNATURE. Compute the HMAC-SHA256 of the timestamp, a full stop and the raw request body, keyed with your webhook token, and compare its hexadecimal form with the signature. Reject requests whose timestamp is more than five minutes old."
-msgstr "Pour une protection renforcée, vérifiez la signature. L'en-tête a la forme t=TIMESTAMP,v1=SIGNATURE. Calculez le HMAC-SHA256 de l'horodatage, d'un point et du corps brut de la requête, avec votre jeton de webhook comme clé, puis comparez sa forme hexadécimale à la signature. Rejetez les requêtes dont l'horodatage date de plus de cinq minutes."
+msgstr "Pour une protection renforcée, vérifiez la signature. L’en-tête a la forme t=TIMESTAMP,v1=SIGNATURE. Calculez le HMAC-SHA256 de l’horodatage, d’un point et du corps brut de la requête, avec votre jeton de webhook comme clé, puis comparez sa forme hexadécimale à la signature. Rejetez les requêtes dont l’horodatage date de plus de cinq minutes."
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_documentation.ex
 #, elixir-autogen, elixir-format
@@ -760,4 +760,4 @@ msgstr "Se déclenche une seule fois lorsque vous refusez une demande de série,
 #: lib/tymeslot_web/live/dashboard/automation/webhook_card.ex
 #, elixir-autogen, elixir-format
 msgid "too many consecutive delivery failures"
-msgstr "trop d'échecs de livraison consécutifs"
+msgstr "trop d’échecs de livraison consécutifs"

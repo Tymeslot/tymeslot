@@ -594,7 +594,7 @@ msgstr "Rappels"
 #: lib/tymeslot_web/components/shared/reminder_picker.ex
 #, elixir-autogen, elixir-format
 msgid "Reminders cannot be set for more than 1 year in advance"
-msgstr "Les rappels ne peuvent pas être programmés plus d'un an à l'avance"
+msgstr "Les rappels ne peuvent pas être programmés plus d’un an à l’avance"
 
 #: lib/tymeslot_web/components/shared/reminder_picker.ex
 #, elixir-autogen, elixir-format

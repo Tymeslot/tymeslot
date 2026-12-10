@@ -34,12 +34,12 @@ msgstr "Choisir un lieu"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event.ex
 #, elixir-autogen, elixir-format
 msgid "Choose where the event takes place."
-msgstr "Choisissez où se déroule l'événement."
+msgstr "Choisissez où se déroule l’événement."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Creates a one-off event with its own booking link. People sign up until registration closes, and it is on your calendar at once."
-msgstr "Crée un événement ponctuel avec son propre lien de réservation. Les participants s'inscrivent jusqu'à la clôture des inscriptions, et il figure aussitôt dans votre calendrier."
+msgstr "Crée un événement ponctuel avec son propre lien de réservation. Les participants s’inscrivent jusqu’à la clôture des inscriptions, et il figure aussitôt dans votre calendrier."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_new_form.ex
 #, elixir-autogen, elixir-format
@@ -54,7 +54,7 @@ msgstr "Événement créé. Son lien de réservation : %{link}"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event.ex
 #, elixir-autogen, elixir-format
 msgid "Give the event a title."
-msgstr "Donnez un titre à l'événement."
+msgstr "Donnez un titre à l’événement."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event_fields.ex
 #, elixir-autogen, elixir-format
@@ -84,7 +84,7 @@ msgstr "Clôture des inscriptions (facultatif, %{timezone})"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event.ex
 #, elixir-autogen, elixir-format
 msgid "Registration has to close in the future, and no later than the event starts."
-msgstr "La clôture des inscriptions doit être dans le futur et au plus tard au début de l'événement."
+msgstr "La clôture des inscriptions doit être dans le futur et au plus tard au début de l’événement."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event_fields.ex
 #, elixir-autogen, elixir-format
@@ -94,12 +94,12 @@ msgstr "Lieux enregistrés"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event.ex
 #, elixir-autogen, elixir-format
 msgid "The event could not be created. Please try again."
-msgstr "L'événement n'a pas pu être créé. Veuillez réessayer."
+msgstr "L’événement n’a pas pu être créé. Veuillez réessayer."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event.ex
 #, elixir-autogen, elixir-format
 msgid "The event has to start in the future."
-msgstr "L'événement doit commencer dans le futur."
+msgstr "L’événement doit commencer dans le futur."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event_fields.ex
 #, elixir-autogen, elixir-format

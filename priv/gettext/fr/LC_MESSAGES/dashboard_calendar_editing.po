@@ -737,7 +737,7 @@ msgstr "Impossible de confirmer l’enregistrement. Vérifiez votre calendrier."
 #: lib/tymeslot_web/live/dashboard/calendar/panel_guests.ex
 #, elixir-autogen, elixir-format
 msgid "Added %{email}. They will be invited once the change has synced to your calendar."
-msgstr "%{email} ajouté. L'invitation sera envoyée une fois la modification synchronisée avec votre calendrier."
+msgstr "%{email} ajouté. L’invitation sera envoyée une fois la modification synchronisée avec votre calendrier."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_guests.ex
 #, elixir-autogen, elixir-format

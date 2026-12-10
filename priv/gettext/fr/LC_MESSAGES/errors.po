@@ -380,7 +380,7 @@ msgstr "Vous avez déjà un type de réunion portant ce nom"
 #: lib/tymeslot/meeting_types/lengths.ex
 #, elixir-autogen, elixir-format
 msgid "group bookings cannot offer more than one duration"
-msgstr "les réservations de groupe ne peuvent proposer qu'une seule durée"
+msgstr "les réservations de groupe ne peuvent proposer qu’une seule durée"
 
 #: lib/tymeslot/security/universal_sanitizer.ex
 #, elixir-autogen, elixir-format
@@ -840,7 +840,7 @@ msgstr "est déjà l’adresse d’un de vos types de réunion"
 #: lib/tymeslot/email_sending/sending_identity_schema.ex
 #, elixir-autogen, elixir-format
 msgid "must be a public SMTP hostname"
-msgstr "doit être un nom d'hôte SMTP public"
+msgstr "doit être un nom d’hôte SMTP public"
 
 #: lib/tymeslot/email_sending/sending_identity_schema.ex
 #, elixir-autogen, elixir-format
@@ -930,7 +930,7 @@ msgstr "donnerait un lien de réservation réservé ; choisissez un autre nom ou
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format
 msgid "must be at most %{max} at this rhythm, so that every session falls within a year"
-msgstr "ne peut pas dépasser %{max} à ce rythme, afin que chaque séance tombe dans l'année"
+msgstr "ne peut pas dépasser %{max} à ce rythme, afin que chaque séance tombe dans l’année"
 
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format

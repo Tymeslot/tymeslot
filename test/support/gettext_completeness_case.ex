@@ -43,6 +43,8 @@ defmodule Tymeslot.GettextCompletenessCase do
       in production; a dropped one silently loses the value it carried.
     * **Plural forms**: every plural entry carries exactly as many msgstrs as its
       catalogue's `nplurals`.
+    * **Typography**: no French msgstr writes an elision with the ASCII apostrophe;
+      the French glossary requires ’ (U+2019), and a mix of both shows on one page.
     * **Catalogue size**: no domain holds more than `:max_msgids` messages (default
       200). Catalogues are kept small on purpose, so a change to one area of the app
       means reading one small file; a domain past the limit should be split by area.
@@ -271,6 +273,16 @@ defmodule Tymeslot.GettextCompletenessCase do
           Translations whose placeholders differ from their msgid's. An unknown one raises
           at render time, in that locale only; a dropped one loses the value it carried:
           #{Catalogue.format_list(mismatched)}
+          """
+        end
+
+        test "French translations use the typographic apostrophe", %{catalogues: catalogues} do
+          ascii = Catalogue.ascii_apostrophes(catalogues)
+
+          assert ascii == [], """
+          French msgstrs with an ASCII apostrophe between letters. The French glossary
+          requires ’ (U+2019): write l’organisateur, not l'organisateur.
+          #{Catalogue.format_list(ascii)}
           """
         end
 

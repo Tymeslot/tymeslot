@@ -346,7 +346,7 @@ msgstr "Annuler"
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Change time"
-msgstr "Changer d'horaire"
+msgstr "Changer d’horaire"
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
@@ -502,7 +502,7 @@ msgstr "Réessayer"
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "We couldn't check the host's calendar just now. Please try again in a moment."
-msgstr "Nous n'avons pas pu consulter le calendrier de l'organisateur pour le moment. Veuillez réessayer dans un instant."
+msgstr "Nous n’avons pas pu consulter le calendrier de l’organisateur pour le moment. Veuillez réessayer dans un instant."
 
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
@@ -557,7 +557,7 @@ msgstr[1] "Demander %{count} séances"
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} hasn't answered your request yet."
-msgstr "%{host} n'a pas encore répondu à votre demande."
+msgstr "%{host} n’a pas encore répondu à votre demande."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -569,7 +569,7 @@ msgstr[1] "%{type} : %{count} séances avec %{host}"
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "Awaiting approval"
-msgstr "En attente d'approbation"
+msgstr "En attente d’approbation"
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -596,7 +596,7 @@ msgstr "Annulée"
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelling doesn't refund your payment automatically. Contact %{host} about a refund."
-msgstr "L'annulation n'entraîne pas de remboursement automatique. Contactez %{host} pour obtenir un remboursement."
+msgstr "L’annulation n’entraîne pas de remboursement automatique. Contactez %{host} pour obtenir un remboursement."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -621,7 +621,7 @@ msgstr "Il ne reste aucune séance à venir dans cette série."
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "Nothing was left to cancel. The list shows where each session stands."
-msgstr "Il n'y avait plus rien à annuler. La liste indique où en est chaque séance."
+msgstr "Il n’y avait plus rien à annuler. La liste indique où en est chaque séance."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -631,7 +631,7 @@ msgstr "Passée"
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The sessions could not be cancelled. Please try again."
-msgstr "Les séances n'ont pas pu être annulées. Veuillez réessayer."
+msgstr "Les séances n’ont pas pu être annulées. Veuillez réessayer."
 
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
@@ -689,7 +689,7 @@ msgstr "votre organisateur"
 #, elixir-autogen, elixir-format
 msgid "Yes, cancel it"
 msgid_plural "Yes, cancel them"
-msgstr[0] "Oui, l'annuler"
+msgstr[0] "Oui, l’annuler"
 msgstr[1] "Oui, les annuler"
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
@@ -700,7 +700,7 @@ msgstr "séance %{position}, %{when}"
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each session now stands."
-msgstr "L'organisateur a répondu à votre demande entre-temps, rien n'a donc été retiré. La liste indique où en est chaque séance."
+msgstr "L’organisateur a répondu à votre demande entre-temps, rien n’a donc été retiré. La liste indique où en est chaque séance."
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format

@@ -39,7 +39,7 @@ msgstr "Sélectionnez un type de réunion"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "That time was just booked. Choose another."
-msgstr "Ce créneau vient d'être réservé. Choisissez-en un autre."
+msgstr "Ce créneau vient d’être réservé. Choisissez-en un autre."
 
 #: lib/tymeslot_web/themes/quill/voice.ex
 #, elixir-autogen, elixir-format
@@ -135,13 +135,13 @@ msgstr "Réserver une autre séance"
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "I have no free times at the moment."
-msgstr "Je n'ai aucun horaire libre pour le moment."
+msgstr "Je n’ai aucun horaire libre pour le moment."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "I'm fully booked this month."
-msgstr "Je n'ai plus de disponibilités ce mois-ci."
+msgstr "Je n’ai plus de disponibilités ce mois-ci."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/offer_moment.ex
 #, elixir-autogen, elixir-format

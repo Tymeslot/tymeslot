@@ -24,12 +24,12 @@ msgstr "Non"
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "One of the selected times is no longer available. Please refresh and try again."
-msgstr "L'un des horaires sélectionnés n'est plus disponible. Veuillez actualiser la page et réessayer."
+msgstr "L’un des horaires sélectionnés n’est plus disponible. Veuillez actualiser la page et réessayer."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "One of your responses wasn't recognised. Please refresh and try again."
-msgstr "L'une de vos réponses n'a pas été reconnue. Veuillez actualiser la page et réessayer."
+msgstr "L’une de vos réponses n’a pas été reconnue. Veuillez actualiser la page et réessayer."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
@@ -59,7 +59,7 @@ msgstr "La vérification de sécurité est actuellement indisponible. Cela peut 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "This poll has been cancelled and is no longer accepting responses."
-msgstr "Ce sondage a été annulé et n'accepte plus de réponses."
+msgstr "Ce sondage a été annulé et n’accepte plus de réponses."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -124,7 +124,7 @@ msgstr "Vos réponses ont été enregistrées."
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Email me my voting link"
-msgstr "M'envoyer mon lien de vote"
+msgstr "M’envoyer mon lien de vote"
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -164,7 +164,7 @@ msgstr "Ce sondage reçoit beaucoup de demandes en ce moment. Veuillez réessaye
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "This voting link is no longer valid. Please ask for a new one on the poll's page."
-msgstr "Ce lien de vote n'est plus valide. Demandez-en un nouveau sur la page du sondage."
+msgstr "Ce lien de vote n’est plus valide. Demandez-en un nouveau sur la page du sondage."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
@@ -189,7 +189,7 @@ msgstr "Cette adresse est déjà inscrite au sondage ; nous lui avons renvoyé s
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "We've sent a personal voting link to the address you entered. Open it to vote; your responses count once you save them there."
-msgstr "Nous avons envoyé un lien de vote personnel à l'adresse saisie. Ouvrez-le pour voter ; vos réponses sont prises en compte dès que vous les y enregistrez."
+msgstr "Nous avons envoyé un lien de vote personnel à l’adresse saisie. Ouvrez-le pour voter ; vos réponses sont prises en compte dès que vous les y enregistrez."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -214,7 +214,7 @@ msgstr "Ce sondage est réservé aux personnes invitées. Pour voter, utilisez l
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Too many emails to this address recently; try again later."
-msgstr "Trop d'e-mails ont été envoyés récemment à cette adresse. Veuillez réessayer plus tard."
+msgstr "Trop d’e-mails ont été envoyés récemment à cette adresse. Veuillez réessayer plus tard."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -224,7 +224,7 @@ msgstr "Ce sondage est réservé aux personnes invitées, et le vote est clos."
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "This personal voting link isn't valid or no longer works."
-msgstr "Ce lien de vote personnel n'est pas valide ou ne fonctionne plus."
+msgstr "Ce lien de vote personnel n’est pas valide ou ne fonctionne plus."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format

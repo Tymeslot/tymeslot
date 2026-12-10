@@ -21,7 +21,7 @@ msgstr[1] "%{count} séances"
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has been sent the confirmation and the calendar invite."
-msgstr "%{name} a reçu la confirmation et l'invitation d'agenda."
+msgstr "%{name} a reçu la confirmation et l’invitation d’agenda."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
@@ -145,7 +145,7 @@ msgstr "Message"
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Nobody answered in time, so the slot was released and %{name} was told."
-msgstr "Personne n'a répondu à temps : le créneau a été libéré et %{name} en a été informé."
+msgstr "Personne n’a répondu à temps : le créneau a été libéré et %{name} en a été informé."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
@@ -175,7 +175,7 @@ msgstr "Communiqué à %{name}."
 #: lib/tymeslot_web/live/meeting_request_live.ex
 #, elixir-autogen, elixir-format
 msgid "That time has since been booked by somebody else, so this request can no longer be approved."
-msgstr "Ce créneau a entre-temps été réservé par quelqu'un d'autre, cette demande ne peut donc plus être acceptée."
+msgstr "Ce créneau a entre-temps été réservé par quelqu’un d’autre, cette demande ne peut donc plus être acceptée."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
@@ -190,7 +190,7 @@ msgstr "Le créneau est de nouveau libre et %{name} en a été informé."
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "This link is no longer valid. It may have expired, or the request may have been removed."
-msgstr "Ce lien n'est plus valide. Il a peut-être expiré, ou la demande a été supprimée."
+msgstr "Ce lien n’est plus valide. Il a peut-être expiré, ou la demande a été supprimée."
 
 #: lib/tymeslot_web/live/meeting_request_live.ex
 #, elixir-autogen, elixir-format
@@ -210,7 +210,7 @@ msgstr "Cette demande avait déjà reçu une réponse."
 #: lib/tymeslot_web/live/meeting_request_live.ex
 #, elixir-autogen, elixir-format
 msgid "This request has changed since this page was opened, so it can no longer be answered here. Open the most recent request email to answer it."
-msgstr "Cette demande a changé depuis l'ouverture de cette page et ne peut plus être traitée ici. Ouvrez le dernier e-mail de demande pour y répondre."
+msgstr "Cette demande a changé depuis l’ouverture de cette page et ne peut plus être traitée ici. Ouvrez le dernier e-mail de demande pour y répondre."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format

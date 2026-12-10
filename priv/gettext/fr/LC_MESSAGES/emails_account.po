@@ -799,7 +799,7 @@ msgstr "Votre compte Tymeslot est prêt. Acceptez l’invitation pour vous conne
 #: lib/tymeslot/email_sending.ex
 #, elixir-autogen, elixir-format
 msgid "SMTP sending test"
-msgstr "Test d'envoi SMTP"
+msgstr "Test d’envoi SMTP"
 
 #: lib/tymeslot/email_sending.ex
 #, elixir-autogen, elixir-format

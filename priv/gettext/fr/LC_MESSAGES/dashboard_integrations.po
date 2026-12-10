@@ -404,12 +404,12 @@ msgstr "%{name} : les nouvelles réservations n’obtiennent pas de lien vidéo.
 #: lib/tymeslot/integrations/shared/input_validators.ex
 #, elixir-autogen, elixir-format
 msgid "Enter the address on its own and put the username and password in their own fields."
-msgstr "Saisissez uniquement l'adresse et renseignez le nom d'utilisateur et le mot de passe dans leurs propres champs."
+msgstr "Saisissez uniquement l’adresse et renseignez le nom d’utilisateur et le mot de passe dans leurs propres champs."
 
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
 msgid "Integration categories"
-msgstr "Catégories d'intégrations"
+msgstr "Catégories d’intégrations"
 
 #: lib/tymeslot_web/components/dashboard/integrations/shared/ui_components.ex
 #, elixir-autogen, elixir-format

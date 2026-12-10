@@ -307,8 +307,8 @@ msgstr "Supprimer %{name}"
 #, elixir-autogen, elixir-format
 msgid "1 change made here was not saved to this calendar."
 msgid_plural "%{count} changes made here were not saved to this calendar."
-msgstr[0] "%{count} modification effectuée ici n'a pas été enregistrée dans ce calendrier."
-msgstr[1] "%{count} modifications effectuées ici n'ont pas été enregistrées dans ce calendrier."
+msgstr[0] "%{count} modification effectuée ici n’a pas été enregistrée dans ce calendrier."
+msgstr[1] "%{count} modifications effectuées ici n’ont pas été enregistrées dans ce calendrier."
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
@@ -334,8 +334,8 @@ msgstr "Renvoi des modifications en cours. Ce calendrier sera mis à jour sous p
 #, elixir-autogen, elixir-format
 msgid "1 change made here was not saved to this calendar. Last error: %{error}"
 msgid_plural "%{count} changes made here were not saved to this calendar. Last error: %{error}"
-msgstr[0] "%{count} modification effectuée ici n'a pas été enregistrée dans ce calendrier. Dernière erreur : %{error}"
-msgstr[1] "%{count} modifications effectuées ici n'ont pas été enregistrées dans ce calendrier. Dernière erreur : %{error}"
+msgstr[0] "%{count} modification effectuée ici n’a pas été enregistrée dans ce calendrier. Dernière erreur : %{error}"
+msgstr[1] "%{count} modifications effectuées ici n’ont pas été enregistrées dans ce calendrier. Dernière erreur : %{error}"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
@@ -361,7 +361,7 @@ msgstr[1] "Dernière synchronisation il y a %{count} minutes"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Last synced just now"
-msgstr "Dernière synchronisation à l'instant"
+msgstr "Dernière synchronisation à l’instant"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
 #, elixir-autogen, elixir-format
