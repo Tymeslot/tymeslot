@@ -430,7 +430,6 @@ from_name =
 config :tymeslot, :email,
   from_name: from_name,
   from_email: from_email,
-  support_email: System.get_env("EMAIL_SUPPORT_ADDRESS") || from_email,
   contact_recipient: System.get_env("EMAIL_CONTACT_RECIPIENT") || from_email,
   domain:
     System.get_env("PHX_HOST") ||
