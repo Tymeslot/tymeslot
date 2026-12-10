@@ -937,6 +937,21 @@ if config_env() != :test and allow_private_ips_for_video != "" do
          allow_private_ips_for_video in ["true", "1", "yes"]
 end
 
+# Integration addresses (CalDAV servers, calendar feeds, self-hosted video) are
+# refused at save when they name a port other than the usual web ones: none,
+# 80, 443, 5232 or 8000-8999 (Tymeslot.Security.SsrfGuard.validate_port/2).
+# EXTRA_INTEGRATION_PORTS widens that for a server that listens elsewhere, as a
+# comma-separated list of ports and ranges such as "3000,9000-9100". A value
+# that is not one stops the boot rather than being ignored. The private-address
+# opt-outs above (calendar, video) lift the port rule too.
+extra_integration_ports = String.trim(System.get_env("EXTRA_INTEGRATION_PORTS", ""))
+
+if config_env() != :test and extra_integration_ports != "" do
+  config :tymeslot,
+         :extra_integration_ports,
+         Tymeslot.Security.SsrfGuard.parse_ports!(extra_integration_ports)
+end
+
 # Webhook-scoped sibling of the above. In :prod, outbound webhook deliveries to
 # a URL whose hostname resolves to a private/loopback/link-local address are
 # blocked (Tymeslot.Webhooks.SsrfValidator). Operators who intentionally point

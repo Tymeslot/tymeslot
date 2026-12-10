@@ -56,6 +56,7 @@ defmodule Tymeslot.Integrations.Video.Update do
   alias Tymeslot.Integrations.Video.Reconnect
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
+  alias Tymeslot.Security.SsrfGuard
 
   # What a Jitsi or Nextcloud Talk integration connects with: a server of the
   # organiser's choosing and a client id and secret. Jitsi's provider validates
@@ -108,6 +109,7 @@ defmodule Tymeslot.Integrations.Video.Update do
              :ok <- check_url_account_free(integration, attrs),
              :ok <-
                JoinHostRestriction.check(user_id, integration.provider, attrs, integration),
+             :ok <- check_new_address_ports(integration, attrs),
              :ok <- validate_update(integration, attrs) do
           integration |> save_update(attrs) |> AccountKey.refuse_taken_key()
         end
@@ -175,6 +177,22 @@ defmodule Tymeslot.Integrations.Video.Update do
           do: attrs,
           else: Map.put(attrs, :provider_account_id, new_key)
     end
+  end
+
+  # A new address is held to the port rule before the probe sends anything to
+  # it. The stored one is not, so a row saved on another port can still be
+  # renamed or given new credentials.
+  defp check_new_address_ports(integration, attrs) do
+    allow_private = SsrfGuard.allow_private_for_video?()
+
+    @address_fields
+    |> Enum.filter(&(Map.has_key?(attrs, &1) and Map.get(attrs, &1) != Map.get(integration, &1)))
+    |> Enum.find_value(:ok, fn field ->
+      case SsrfGuard.validate_port(Map.get(attrs, field), allow_private: allow_private) do
+        :ok -> nil
+        refusal -> refusal
+      end
+    end)
   end
 
   defp require_recent_auth(integration, attrs, opts) do

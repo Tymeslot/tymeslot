@@ -76,10 +76,27 @@ defmodule Tymeslot.Security.SsrfGuard do
   private, loopback or link-local addresses, and the request is pinned to one
   of them, or it is refused before anything is sent. `https://`, `localhost`
   and address literals are unaffected.
+
+  ## Ports
+
+  `validate_port/2` holds an integration's address to the ports web servers
+  listen on, so an account cannot point the server at a mail or database port
+  on someone else's host. It runs when an address is entered or changed, never
+  at request time: an integration saved on another port keeps syncing, since
+  refusing it there would silently break a working calendar. It shares the
+  `:prod` gate and the private-address opt-outs with the address checks.
   """
+
+  use Gettext, backend: TymeslotWeb.Gettext
+
+  require Logger
 
   alias Tymeslot.AppEnv
   alias Tymeslot.Security.{DnsResolution, DnsResolutionBehaviour, UrlValidation}
+
+  # No port (the scheme's own), 80, 443, Radicale's 5232, and the block
+  # self-hosted servers commonly sit on behind 8008, 8080 or 8443.
+  @standard_ports [80..80, 443..443, 5232..5232, 8000..8999]
 
   @doc """
   Validates that `url` does not resolve to a private/local network address.
@@ -169,6 +186,109 @@ defmodule Tymeslot.Security.SsrfGuard do
     else
       {:error, :internal_name_unverified}
     end
+  end
+
+  @doc """
+  Save-time check that an integration address names a port web servers
+  listen on: none, 80, 443, 5232 or 8000 to 8999, plus whatever the operator
+  adds through `config :tymeslot, :extra_integration_ports`
+  (`EXTRA_INTEGRATION_PORTS`).
+
+  Call it where an address is entered or changed, before anything connects
+  to it, and never on the request path; see "Ports" in the moduledoc. Gated
+  and relaxed as `validate_pinned/2` is: outside `:prod`, or with private
+  addresses allowed (`allow_private:`, defaulting to the calendar opt-out),
+  every port passes. A refusal is logged with its port and host, the evidence
+  for widening the list, and returns a message naming the ports allowed.
+
+  A value that is not an absolute URL with a host passes; the URL validators
+  around this check refuse it.
+  """
+  @spec validate_port(String.t() | nil, keyword()) :: :ok | {:error, String.t()}
+  def validate_port(url, opts \\ []) do
+    cond do
+      not production?() -> :ok
+      Keyword.get(opts, :allow_private, allow_private_for_calendar?()) -> :ok
+      true -> check_port(url)
+    end
+  end
+
+  @doc """
+  Parses an operator's list of extra integration ports, such as
+  `"3000, 9000-9100"`, into ranges for `config :tymeslot,
+  :extra_integration_ports`.
+
+  Raises `ArgumentError` on an entry that is not a port or an ascending range
+  of ports, so a mistyped `EXTRA_INTEGRATION_PORTS` stops the boot rather than
+  being ignored.
+  """
+  @spec parse_ports!(String.t()) :: [Range.t()]
+  def parse_ports!(spec) when is_binary(spec) do
+    spec
+    |> String.split(",")
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.map(&parse_port_entry!/1)
+  end
+
+  defp parse_port_entry!(entry) do
+    case entry |> String.split("-", parts: 2) |> Enum.map(&parse_port_number/1) do
+      [port] when is_integer(port) -> port..port
+      [first, last] when is_integer(first) and is_integer(last) and first <= last -> first..last
+      _invalid -> raise ArgumentError, invalid_port_entry_message(entry)
+    end
+  end
+
+  defp parse_port_number(text) do
+    case Integer.parse(String.trim(text)) do
+      {port, ""} when port in 1..65_535 -> port
+      _other -> nil
+    end
+  end
+
+  defp invalid_port_entry_message(entry) do
+    "EXTRA_INTEGRATION_PORTS: #{inspect(entry)} is not a port or a range of ports " <>
+      "(such as 3000 or 9000-9100)"
+  end
+
+  defp check_port(url) when is_binary(url) do
+    case URI.parse(url) do
+      %URI{host: host, port: port} when is_binary(host) and is_integer(port) ->
+        if Enum.any?(allowed_ports(), &(port in &1)) do
+          :ok
+        else
+          Logger.warning("Integration address refused for its port", port: port, host: host)
+          {:error, port_refusal_message()}
+        end
+
+      _other ->
+        :ok
+    end
+  end
+
+  defp check_port(_url), do: :ok
+
+  defp port_refusal_message do
+    dgettext(
+      "integrations",
+      "Tymeslot only connects to the usual web ports. Leave the port out of the address, or use one of these: %{ports}.",
+      ports: Enum.map_join(allowed_ports(), ", ", &port_label/1)
+    )
+  end
+
+  defp port_label(%Range{first: port, last: port}), do: Integer.to_string(port)
+  defp port_label(%Range{first: first, last: last}), do: "#{first}-#{last}"
+
+  defp allowed_ports do
+    extra =
+      :tymeslot
+      |> AppEnv.get_env(:extra_integration_ports, [])
+      |> Enum.map(fn
+        port when is_integer(port) -> port..port
+        %Range{} = range -> range
+      end)
+
+    @standard_ports ++ extra
   end
 
   @doc """

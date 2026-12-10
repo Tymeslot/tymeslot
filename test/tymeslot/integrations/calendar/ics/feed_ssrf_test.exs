@@ -72,6 +72,29 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
     end
   end
 
+  describe "fetch_events/2 on a port the save-time rule refuses" do
+    setup do
+      with_scoped_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :dns_resolver_module, IcsFeedSsrfPermissiveResolver)
+      :ok
+    end
+
+    # The port rule applies where an address is entered. A feed saved on such
+    # a port before the rule keeps syncing, so the request still goes out.
+    test "still fetches the feed" do
+      test_pid = self()
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        send(test_pid, {:fetched_port, conn.port})
+        Conn.send_resp(conn, 200, "BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n")
+      end)
+
+      assert {:ok, _events} = Feed.fetch_events("https://feeds.example.com:25/calendar.ics")
+      assert_received {:fetched_port, 25}
+    end
+  end
+
   describe "fetch_events/2 transport failure" do
     test "reports a connection failure as a transport error" do
       ReqTest.stub(:tymeslot_http, fn conn ->

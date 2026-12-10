@@ -43,6 +43,7 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
   alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Shared.PathUtils
+  alias Tymeslot.Security.SsrfGuard
   alias Tymeslot.Utils.UriUtils
 
   @type integration :: CalendarIntegrationSchema.t()
@@ -90,8 +91,25 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
     end
 
     discover = Keyword.get(opts, :discover, default_discover)
-    apply_account_change(integration, params, discover)
+
+    with :ok <- check_new_address_port(integration, Map.get(params, "url")) do
+      apply_account_change(integration, params, discover)
+    end
   end
+
+  # A new address is held to the port rule before discovery connects to it.
+  # The stored one is not, so an integration saved on another port can still
+  # be reconnected where it is.
+  defp check_new_address_port(%CalendarIntegrationSchema{base_url: stored}, url)
+       when is_binary(url) do
+    submitted = PathUtils.normalize_base_url(url)
+
+    if is_binary(stored) and PathUtils.normalize_base_url(stored) == submitted,
+      do: :ok,
+      else: SsrfGuard.validate_port(submitted)
+  end
+
+  defp check_new_address_port(_integration, _url), do: :ok
 
   @doc """
   Starts `reconnect/3` for one of `user_id`'s own integrations, looked up by
