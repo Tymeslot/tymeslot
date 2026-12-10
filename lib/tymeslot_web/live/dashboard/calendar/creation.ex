@@ -33,6 +33,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
   alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.CalendarGrid.WriteQueue
   alias Tymeslot.CalendarGrid.WriteTask
+  alias Tymeslot.Security.SendingBudget
   alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.Calendar.Deletion
   alias TymeslotWeb.Dashboard.Calendar.Manipulation
@@ -101,7 +102,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
          {:ok, socket} <- start(socket, draft, create) do
       {%{accepted: true}, SurfaceData.push_events(socket, false)}
     else
-      {:error, :rate_limited, _message} = refusal ->
+      {:error, kind, _message} = refusal when kind in [:rate_limited, :sending_limit] ->
         {_level, message} = CalendarEditMessages.refusal(refusal)
         {%{accepted: false, field: nil, error: message}, socket}
 
@@ -128,14 +129,16 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
 
   @doc """
   Starts writing `params` for the draft `draft`, within the calendar edit
-  rate limit (a create can email guests, and is always a provider write).
+  rate limit (a create is always a provider write) and the organiser's
+  sending budget, which its guests' invitations spend.
   """
   @spec start(socket(), String.t(), CreateParams.t()) ::
-          {:ok, socket()} | {:error, :rate_limited, String.t()}
+          {:ok, socket()} | {:error, :rate_limited | :sending_limit, String.t()}
   def start(socket, draft, %CreateParams{} = params) when is_binary(draft) do
     user_id = socket.assigns.current_user.id
 
-    with :ok <- EditGuard.rate_limit(user_id) do
+    with :ok <- EditGuard.rate_limit(user_id),
+         :ok <- SendingBudget.charge(user_id, params.guests) do
       :ok =
         WriteTask.start(
           {:calendar_create_result, {draft, params.title}},

@@ -29,6 +29,7 @@ defmodule Tymeslot.Bookings.Create do
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
+  alias Tymeslot.Security.SendingBudget
 
   @type meeting_params :: %{
           required(:date) => Date.t() | String.t(),
@@ -89,7 +90,8 @@ defmodule Tymeslot.Bookings.Create do
   def execute(meeting_params, form_data, opts \\ []) do
     with {:ok, booking_data} <- Prepare.booking_data(meeting_params, form_data),
          :ok <- Prepare.validate_custom_field_answers(booking_data),
-         {:ok, :validated} <- validate_booking(booking_data) do
+         {:ok, :validated} <- validate_booking(booking_data),
+         :ok <- charge_guest_invitations(booking_data) do
       create_meeting_and_all_side_effects_atomically(booking_data, opts)
     else
       {:error, reason} -> {:error, Errors.classify_error(reason)}
@@ -97,6 +99,19 @@ defmodule Tymeslot.Bookings.Create do
   end
 
   # Private functions
+
+  # The booking is the visitor's, but the guests they bring are invited in
+  # the host's name, so their addresses, and only those, are charged to the
+  # host's sending budget, once the booking has passed every other check.
+  # Over the budget, the booking is refused whole rather than made without
+  # its guests: the visitor is told, and can book without them, where a
+  # booking quietly missing its guests would leave them uninvited.
+  defp charge_guest_invitations(%{organizer_user_id: host_id} = booking_data) do
+    case SendingBudget.charge(host_id, CreateGroup.guest_emails(booking_data)) do
+      :ok -> :ok
+      {:error, :sending_limit, _owner_message} -> {:error, :guests_over_sending_limit}
+    end
+  end
 
   defp validate_booking(booking_data) do
     with :ok <- Prepare.validate_admission(booking_data),

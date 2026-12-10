@@ -62,7 +62,13 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   require Logger
 
   # Refusals the booking flow makes as designed; not failures worth an error log.
-  @expected_refusals [:invitation_required, :invitation_unavailable, :slot_taken, :seat_held]
+  @expected_refusals [
+    :invitation_required,
+    :invitation_unavailable,
+    :slot_taken,
+    :seat_held,
+    :guests_over_sending_limit
+  ]
 
   @doc """
   Submits a booking using the booking orchestrator.

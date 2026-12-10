@@ -38,6 +38,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Meetings.AttendeeNotifications
+  alias Tymeslot.Security.SendingBudget
   alias TymeslotWeb.Dashboard.Calendar.CalendarSurface
   alias TymeslotWeb.Dashboard.Calendar.Creation
   alias TymeslotWeb.Dashboard.Calendar.PanelState
@@ -59,17 +60,15 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   def of(event),
     do: event |> Map.get(:attendees) |> List.wrap() |> Enum.map(&Attendee.normalise/1)
 
-  @doc "Invites `raw` to the event the panel shows: saves the list, then emails them."
+  @doc """
+  Invites `raw` to the event the panel shows, within the organiser's sending
+  budget (`Tymeslot.Security.SendingBudget`): saves the list, then emails them.
+  """
   @spec invite(socket(), String.t()) :: socket()
   def invite(socket, raw) when is_binary(raw) do
     with {:ok, event} <- panel_event(socket),
-         :ok <- Transfer.not_moving(socket, event),
-         {:ok, email} <- address(socket, raw),
-         :ok <- new_guest(event, email),
-         :ok <- room_for_one_more(event),
-         :ok <- gates(socket, event) do
-      added = Attendee.new(email: email)
-      guests = of(event) ++ [added]
+         {:ok, email} <- invitable(socket, event, raw) do
+      guests = of(event) ++ [Attendee.new(email: email)]
 
       socket
       |> write(event, guests)
@@ -82,6 +81,18 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   end
 
   def invite(socket, _raw), do: socket
+
+  # Every check inviting `raw` to `event` passes, the charge to the
+  # organiser's sending budget last, so a refused invitation spends nothing.
+  defp invitable(socket, event, raw) do
+    with :ok <- Transfer.not_moving(socket, event),
+         {:ok, email} <- address(socket, raw),
+         :ok <- new_guest(event, email),
+         :ok <- room_for_one_more(event),
+         :ok <- gates(socket, event),
+         :ok <- SendingBudget.charge(socket.assigns.current_user.id, [email]),
+         do: {:ok, email}
+  end
 
   @doc "Typing in the guest field clears what it said about the last address."
   @spec typed(socket()) :: socket()
@@ -545,8 +556,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   defp refuse(socket, {:error, _reason} = refusal),
     do: flash(socket, CalendarEditMessages.refusal(refusal))
 
-  defp refuse(socket, {:error, :rate_limited, _message} = refusal),
-    do: flash(socket, CalendarEditMessages.refusal(refusal))
+  defp refuse(socket, {:error, kind, _message} = refusal)
+       when kind in [:rate_limited, :sending_limit],
+       do: flash(socket, CalendarEditMessages.refusal(refusal))
 
   defp refuse(socket, _ignored), do: socket
 

@@ -48,6 +48,7 @@ defmodule Tymeslot.Bookings.Errors do
           | :overlapping_starts
           | :invalid_count
           | :guests_not_allowed_on_series
+          | :guests_over_sending_limit
           | {:occurrences_unavailable, [Occurrence.t()]}
           | refusal()
 
@@ -97,7 +98,8 @@ defmodule Tymeslot.Bookings.Errors do
     series_required: :series_required,
     overlapping_starts: :overlapping_starts,
     invalid_count: :invalid_count,
-    guests_not_allowed_on_series: :guests_not_allowed_on_series
+    guests_not_allowed_on_series: :guests_not_allowed_on_series,
+    guests_over_sending_limit: :guests_over_sending_limit
   }
 
   # `Tymeslot.Bookings.ScheduleCheck` is shared by `Create` and `Reschedule`,

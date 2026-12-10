@@ -41,6 +41,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeeting do
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.Guests
+  alias Tymeslot.Security.SendingBudget
   alias TymeslotWeb.Dashboard.Calendar.Creation
   alias TymeslotWeb.Dashboard.Calendar.PanelMeetingReminders
   alias TymeslotWeb.Dashboard.Calendar.PanelNew
@@ -153,7 +154,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeeting do
 
     with {:ok, create} <- PanelNew.cast_form(socket, form, :optional),
          {:ok, params} <- MeetingParams.build(create, form, user.id),
-         :ok <- MeetingParams.rate_limit(user.id) do
+         :ok <- MeetingParams.rate_limit(user.id),
+         :ok <- SendingBudget.charge(user.id, MeetingParams.invitees(params)) do
       request = make_ref()
       send(self(), {:execute_create_ad_hoc_meeting, request, params})
       assign(socket, :panel, Map.merge(panel, %{status: :saving, meeting_request: request}))
@@ -164,6 +166,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeeting do
           panel,
           dgettext("dashboard_calendar_events", "Too many new meetings. Please wait a moment.")
         )
+
+      {:error, :sending_limit, message} ->
+        refuse(socket, panel, message)
 
       {:error, field, reason} ->
         refuse(socket, panel, refusal_message(field, reason))
