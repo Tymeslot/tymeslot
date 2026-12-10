@@ -46,6 +46,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LocationEditorCo
   alias Phoenix.LiveView
   alias Phoenix.LiveView.JS
   alias Tymeslot.MeetingTypes.GroupLocationRule
+  alias Tymeslot.MeetingTypes.LocationKind
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.LocationSelection
   alias TymeslotWeb.Components.CoreComponents.Forms
@@ -507,7 +508,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LocationEditorCo
   # The posted kind is a string; one outside the known kinds is left for the
   # changeset to refuse, and gets the catch-all label meanwhile.
   defp posted_kind(params) do
-    case LocationOption.parse_kind(params["kind"]) do
+    case LocationKind.parse(params["kind"]) do
       {:ok, kind} -> kind
       :error -> nil
     end
