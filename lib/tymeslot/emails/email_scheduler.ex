@@ -160,7 +160,7 @@ defmodule Tymeslot.Emails.EmailScheduler do
     to: AccountScheduler
 
   defdelegate schedule_custom_sender_failing(user_id, category), to: AccountScheduler
-  defdelegate schedule_custom_sender_changed(user_id, change), to: AccountScheduler
+  defdelegate schedule_custom_sender_changed(user_id, change, opts \\ []), to: AccountScheduler
   defdelegate schedule_custom_sender_purged(user_ids), to: AccountScheduler
 
   # Calendar emails

@@ -5,8 +5,9 @@ defmodule Tymeslot.EmailSending do
   snapshot the public sender once and load credentials separately at delivery.
 
   Saving asks for no re-authentication, so every committed change except a
-  display-name edit emails the owner (`EmailScheduler.schedule_custom_sender_changed/2`),
-  scheduled in the transaction that writes it.
+  display-name edit emails the owner (`EmailScheduler.schedule_custom_sender_changed/3`),
+  scheduled in the transaction that writes it. A tested save that is then
+  switched on sends one notice, not two.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -254,10 +255,7 @@ defmodule Tymeslot.EmailSending do
          changeset = SendingIdentitySchema.changeset(settings, attrs),
          {:ok, candidate} <- Changeset.apply_action(changeset, :validate),
          {:ok, _receipt} <- test_candidate(user, candidate),
-         {:ok, saved} <-
-           with_change_notice(user_id, saved_change(settings, changeset), fn ->
-             persist_tested(settings, changeset)
-           end) do
+         {:ok, saved} <- save_tested(user_id, settings, changeset) do
       {:ok, Settings.from_schema(saved)}
     else
       {:error, %Changeset{} = invalid} -> {:error, redact_form(invalid)}
@@ -508,6 +506,17 @@ defmodule Tymeslot.EmailSending do
       else: SendingIdentityQueries.update(changeset)
   end
 
+  # A save leaves activation as it was, so a switched-off sender is still
+  # off afterwards: its notice waits for the activation that usually follows.
+  defp save_tested(user_id, settings, changeset) do
+    with_change_notice(
+      user_id,
+      saved_change(settings, changeset),
+      fn -> persist_tested(settings, changeset) end,
+      awaiting_activation: not settings.enabled
+    )
+  end
+
   defp tested?(%SendingIdentitySchema{
          revision: revision,
          tested_revision: revision,
@@ -538,15 +547,18 @@ defmodule Tymeslot.EmailSending do
   end
 
   # Runs `write` and schedules the owner's change notice in one transaction,
-  # so a change never commits without its email. `nil` is no notice. Returns
-  # what `write` returned: `{:ok, result}`, a bare `:ok`, or its error.
-  defp with_change_notice(_user_id, nil, write), do: write.()
+  # so a change never commits without its email. `nil` is no notice. `opts`
+  # go to the scheduler. Returns what `write` returned: `{:ok, result}`, a
+  # bare `:ok`, or its error.
+  defp with_change_notice(user_id, change, write, opts \\ [])
 
-  defp with_change_notice(user_id, change, write) do
+  defp with_change_notice(_user_id, nil, write, _opts), do: write.()
+
+  defp with_change_notice(user_id, change, write, opts) do
     transaction =
       Repo.transaction(fn ->
         with {:ok, written} <- written(write.()),
-             :ok <- EmailScheduler.schedule_custom_sender_changed(user_id, change) do
+             :ok <- EmailScheduler.schedule_custom_sender_changed(user_id, change, opts) do
           written
         else
           {:error, reason} -> Repo.rollback(reason)

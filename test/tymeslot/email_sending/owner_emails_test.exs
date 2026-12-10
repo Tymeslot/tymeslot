@@ -28,7 +28,7 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
   alias Tymeslot.Clock
   alias Tymeslot.Emails.Delivery
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.{Breakers, Sender, SendingIdentitySchema}
+  alias Tymeslot.EmailSending.{Breakers, Sender, SendingIdentitySchema, Settings}
   alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Meetings.MeetingSchema
@@ -188,6 +188,37 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
       assert changes(owner) == ["added"]
     end
 
+    test "setting up a first custom sender and switching it on emails the owner once",
+         context do
+      use_relay(context.certificates)
+      owner = EmailSendingTestHelpers.custom_sender_owner(verified_at: @now)
+
+      assert {:ok, saved} = EmailSending.test_and_save_settings(owner, first_sender(), :new)
+      refute saved.enabled
+      assert {:ok, enabled} = EmailSending.enable_settings(owner, Settings.version(saved))
+      assert enabled.enabled
+
+      assert changes(owner) == ["added"]
+    end
+
+    test "switching a sender on after its held notice went out emails the owner again",
+         context do
+      use_relay(context.certificates)
+      owner = EmailSendingTestHelpers.custom_sender_owner(verified_at: @now)
+
+      assert {:ok, saved} = EmailSending.test_and_save_settings(owner, first_sender(), :new)
+
+      stub_with(Tymeslot.EmailServiceMock, Tymeslot.Emails.EmailService)
+
+      assert %{success: 1} =
+               Oban.drain_queue(queue: :emails, with_scheduled: true, with_safety: false)
+
+      assert_received {:email, %Email{subject: "Your email sending settings were changed"}}
+      assert changes(owner) == []
+      assert {:ok, _enabled} = EmailSending.enable_settings(owner, Settings.version(saved))
+      assert changes(owner) == ["enabled"]
+    end
+
     test "switching custom sending off and on emails the owner each time", context do
       assert {:ok, disabled} =
                EmailSending.disable_settings(context.owner, version(context.settings))
@@ -343,6 +374,18 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
   end
 
   defp version(%SendingIdentitySchema{id: id, revision: revision}), do: {id, revision}
+
+  defp first_sender do
+    %{
+      host: "smtp.example.com",
+      port: 587,
+      security: :starttls,
+      username: "login",
+      password: "secret",
+      from_address: "hello@example.com",
+      from_name: "Hello"
+    }
+  end
 
   defp email(sender) do
     Email.new()
