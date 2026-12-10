@@ -21,18 +21,27 @@ defmodule Tymeslot.Security.SendingBudget do
   - each address's own, so that one mailbox receives only so many such
     invitations whoever sends them (`:first_contact_recipient`).
 
-  Only a first invitation is charged. Updates, reminders and cancellations
-  go to people whose invitation was charged already, and refusing a
-  cancellation would harm its recipient, so they are never counted. Nor is
-  anything checked where email is delivered: by then the action has
-  succeeded and been reported, and a refusal there would silently drop its
-  invitations.
+  Every address charged is recorded against the account
+  (`sending_budget_recipients`, hashed). An update or cancellation about an
+  event goes to people already on it, who were charged when this account
+  invited them, so `charge_new_recipients/2` charges only those it never
+  invited: the guests of an event made in another calendar and synced in,
+  whom the platform would otherwise email in the account's name for free.
+  It is charged as the change is asked for, so a refused cancellation
+  leaves the event, and its guests, as they were. A notice sent later than
+  it was asked for, by a job, goes only to the addresses recorded
+  (`charged/2`), since anyone who joined the event meanwhile was never
+  charged.
+
+  Nothing is charged where email is delivered: by then the action has
+  succeeded and been reported, and a refusal there would silently drop it.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Security.AccountStanding
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Security.SendingBudget.ChargedRecipientQueries
 
   @budgets %{
     new: :sending_budget_new,
@@ -54,6 +63,9 @@ defmodule Tymeslot.Security.SendingBudget do
 
   Two concurrent charges may both read an address as having room, and its
   limit can then be passed by one; the account's budget is never passed.
+
+  The addresses charged are recorded for the account, so that notices to
+  them about the same events are not charged again (`charge_new_recipients/2`).
   """
   @spec charge(pos_integer(), [String.t()]) :: :ok | refusal()
   def charge(user_id, emails) when is_integer(user_id) and user_id > 0 and is_list(emails) do
@@ -63,10 +75,43 @@ defmodule Tymeslot.Security.SendingBudget do
     end
   end
 
+  @doc """
+  Charges, as `charge/2` does, those of `emails` the account `user_id` has
+  never been charged for, before a notice about an event already sent to
+  them goes out: an update, a cancellation, a removal. The addresses it
+  was charged for before cost nothing again.
+  """
+  @spec charge_new_recipients(pos_integer(), [String.t()]) :: :ok | refusal()
+  def charge_new_recipients(user_id, emails)
+      when is_integer(user_id) and user_id > 0 and is_list(emails) do
+    recipients = normalise(emails)
+    recorded = ChargedRecipientQueries.recorded(user_id, Enum.map(recipients, &hash/1))
+
+    case Enum.reject(recipients, &MapSet.member?(recorded, hash(&1))) do
+      [] -> :ok
+      new -> charge_recipients(user_id, new)
+    end
+  end
+
+  @doc """
+  Those of `emails` the account `user_id` has been charged for, as given:
+  who a notice sent later than it was asked for may reach.
+  """
+  @spec charged(pos_integer() | nil, [String.t()]) :: [String.t()]
+  def charged(user_id, emails) when is_integer(user_id) and is_list(emails) do
+    hashes = emails |> Enum.filter(&is_binary/1) |> Enum.map(&(&1 |> normalise_one() |> hash()))
+    recorded = ChargedRecipientQueries.recorded(user_id, Enum.uniq(hashes))
+
+    Enum.filter(emails, &(is_binary(&1) and MapSet.member?(recorded, hash(normalise_one(&1)))))
+  end
+
+  def charged(nil, _emails), do: []
+
   defp charge_recipients(user_id, recipients) do
     with :ok <- recipients_have_room(recipients),
          :ok <- charge_account(user_id, length(recipients)) do
       Enum.each(recipients, &RateLimiter.consume(:first_contact_recipient, &1, 1))
+      ChargedRecipientQueries.record(user_id, Enum.map(recipients, &hash/1))
     end
   end
 
@@ -89,10 +134,14 @@ defmodule Tymeslot.Security.SendingBudget do
   defp normalise(emails) do
     emails
     |> Enum.filter(&is_binary/1)
-    |> Enum.map(&(&1 |> String.trim() |> String.downcase()))
+    |> Enum.map(&normalise_one/1)
     |> Enum.reject(&(&1 == ""))
     |> Enum.uniq()
   end
+
+  defp normalise_one(email), do: email |> String.trim() |> String.downcase()
+
+  defp hash(address), do: :crypto.hash(:sha256, address)
 
   defp budget_message(0),
     do:

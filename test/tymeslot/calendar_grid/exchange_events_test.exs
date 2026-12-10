@@ -228,6 +228,8 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
 
   describe "the guests of an event created on the calendar" do
     setup ctx do
+      # Charged as the calendar surface charges the guests of a new event.
+      invited!(ctx.user, ["guest@example.com"])
       %{event: event} = create_on_grid(ctx, %{attendees: ["guest@example.com"]})
       assert [%{"ical_uid" => "item-1", "method" => "request"}] = invitations()
       %{event: event}

@@ -6,6 +6,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSendingBudgetTest do
   refused before anything is written or sent once the budget is spent, and
   invitations sent from the calendar spend the budget guests added to a
   booking draw from too.
+
+  The notices about an event synced in from another calendar (Tell guests,
+  a delete that tells them, a removal) charge its guests the organiser never
+  invited through Tymeslot, and are refused the same way.
   """
 
   use TymeslotWeb.LiveCase, async: true
@@ -16,10 +20,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSendingBudgetTest do
   @moduletag :live
 
   import Mox
+  import Phoenix.LiveView, only: [send_update: 3]
   import Tymeslot.Factory, only: [insert: 2]
   import TymeslotWeb.CalendarSurfaceHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CreatedEvent
+  alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
@@ -27,7 +34,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSendingBudgetTest do
   alias Tymeslot.Security.AccountStanding
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SendingBudget
+  alias Tymeslot.Workers.CalendarEventDeleteWorker
   alias Tymeslot.Workers.EmailWorker
+  alias TymeslotWeb.Dashboard.Calendar.CalendarSurface
 
   @spent "You have reached your sending limit for invitations. Please try again later."
 
@@ -208,6 +217,93 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSendingBudgetTest do
                      100
 
       assert Repo.all(MeetingSchema) == []
+    end
+  end
+
+  describe "notices about an event synced in from another calendar" do
+    setup %{integration: integration} do
+      # Made in another calendar app with two guests, so the platform never
+      # invited them; no ORGANIZER line, so the event counts as the user's.
+      standup =
+        event(integration, "work", "Standup", ~U[2026-10-14 09:00:00Z], 30,
+          attendees: [%{"email" => "ada@example.com"}, %{"email" => "ben@example.com"}]
+        )
+
+      %{standup: standup}
+    end
+
+    defp change_and_tell(lv, standup) do
+      standup |> Changeset.change(location: "Room 9") |> Repo.update!()
+      send_update(lv.pid, CalendarSurface, id: "calendar", action: :events_updated)
+      send_update(lv.pid, CalendarSurface, id: "calendar", action: :reload)
+      lv |> element("#calendar-panel-tell-guests") |> render_click()
+    end
+
+    test "Tell guests charges the guests once and is refused when they do not fit", %{
+      conn: conn,
+      user: user,
+      standup: standup
+    } do
+      spend_budget(user, 29)
+      lv = open_panel(conn, standup)
+
+      change_and_tell(lv, standup)
+
+      assert has_element?(lv, "#app-flash-group", "you can invite 1 more person for now")
+      refute_enqueued(worker: Worker)
+      assert RateLimiter.remaining(:sending_budget_new, user.id) == 1
+    end
+
+    test "Tell guests costs nothing for guests invited through Tymeslot", %{
+      conn: conn,
+      user: user,
+      standup: standup
+    } do
+      invited!(user, ["ada@example.com", "ben@example.com"])
+      spend_budget(user, 28)
+      lv = open_panel(conn, standup)
+
+      change_and_tell(lv, standup)
+
+      assert has_element?(lv, "#calendar-toast", "Guests will get an update.")
+      assert_enqueued(worker: Worker, args: %{"event_id" => standup.id, "action" => "update"})
+      assert RateLimiter.remaining(:sending_budget_new, user.id) == 0
+    end
+
+    test "a delete that tells the guests is refused when they do not fit, and nothing goes", %{
+      conn: conn,
+      user: user,
+      standup: standup
+    } do
+      spend_budget(user, 29)
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      canvas_push(lv, "calendar:delete", %{"id" => "event-#{standup.id}"})
+      assert has_element?(lv, "#calendar-delete-confirm", "It has 2 guests.")
+
+      lv |> element("#calendar-delete-notify") |> render_click()
+
+      assert has_element?(lv, "#app-flash-group", "you can invite 1 more person for now")
+      refute_enqueued(worker: CalendarEventDeleteWorker)
+      assert Repo.reload(standup)
+    end
+
+    test "removing a guest never invited is refused once the budget is spent", %{
+      conn: conn,
+      user: user,
+      standup: standup
+    } do
+      spend_budget(user, 30)
+      lv = open_panel(conn, standup)
+
+      lv
+      |> element(~s|#calendar-panel-guests button[phx-value-email="ada@example.com"]|)
+      |> render_click()
+
+      lv |> element("#calendar-remove-guest-confirm") |> render_click()
+
+      assert has_element?(lv, "#app-flash-group", @spent)
+      refute_receive {:provider_update, _payload}, 100
+      refute_enqueued(worker: EmailWorker)
     end
   end
 end

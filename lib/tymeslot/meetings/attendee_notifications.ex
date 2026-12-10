@@ -56,6 +56,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeDetector
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeSummary
+  alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
   alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
   alias Tymeslot.Meetings.AttendeeNotifications.IcalMethod
@@ -117,10 +118,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
   @doc """
   Schedules the debounced update of `event` for its attendees, once the
-  user has confirmed it. Checks nobody's right to send it: the calendar
-  surface reaches it through `Tymeslot.CalendarGrid.Changes.tell_guests/5`,
-  which first asks `EditGuard.guest_update/3` (the event is writable and
-  the user organises it).
+  user has confirmed it, unchecked: `CalendarGrid.GuestUpdate.tell/5` first
+  asks `EditGuard.guest_update/3` (the event is writable and the user
+  organises it) and charges the guests (`Charges`), and the job reaches only
+  the addresses charged by the time it runs.
   """
   @spec event_updated_confirm(event, ChangeSummary.t(), [attendee]) ::
           {:ok, :sent} | {:error, term}
@@ -160,7 +161,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
       |> Enum.reject(&(is_nil(&1) or &1 in excluded))
       |> Enum.uniq()
 
-    notify_series_updated(original_event, updated_event, recipients, owner_user_id, scope)
+    with :ok <- Charges.before_send(recipients, updated_event, owner_user_id),
+         do:
+           notify_series_updated(original_event, updated_event, recipients, owner_user_id, scope)
   end
 
   defp notify_series_updated(_original, _updated, [], _owner_user_id, _scope), do: {:ok, :noop}
@@ -540,22 +543,24 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
   # `extra` overrides the defaults: the organiser a caller already knows,
   # whether a cancellation takes the whole series, and a new series' rule.
-  # Returns the first failure to enqueue, after trying every attendee.
+  # Answers a refused charge (sending none) or the first failure to enqueue.
   defp send_immediate(event, attendees, method, sequence, extra) do
     timing = invitation_timing(event)
     ical_uid = SeriesIdentity.entry_uid(event)
 
-    attendees
-    |> schedule_each(event, timing, ical_uid, method, sequence, extra)
-    |> tap(fn
-      :ok when method == :request ->
-        SeriesEntries.record(event, [
-          event |> SeriesIdentity.timing() |> Map.merge(%{uid: ical_uid, sequence: sequence})
-        ])
+    with :ok <- Charges.before_send(attendees, event, extra[:user_id] || user_id_for(event)) do
+      attendees
+      |> schedule_each(event, timing, ical_uid, method, sequence, extra)
+      |> tap(fn
+        :ok when method == :request ->
+          SeriesEntries.record(event, [
+            event |> SeriesIdentity.timing() |> Map.merge(%{uid: ical_uid, sequence: sequence})
+          ])
 
-      _cancel_or_failed ->
-        :ok
-    end)
+        _cancel_or_failed ->
+          :ok
+      end)
+    end
   end
 
   defp schedule_each(attendees, event, timing, ical_uid, method, sequence, extra) do

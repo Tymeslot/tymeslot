@@ -131,4 +131,52 @@ defmodule Tymeslot.Security.SendingBudgetTest do
       assert RateLimiter.remaining(:first_contact_recipient, "shared@example.com") == 3
     end
   end
+
+  describe "charge_new_recipients/2" do
+    test "charges only the addresses the account was never charged for", %{user: user} do
+      assert :ok = SendingBudget.charge(user.id, ["ada@example.com"])
+      assert room(user) == 29
+
+      assert :ok =
+               SendingBudget.charge_new_recipients(user.id, ["ADA@example.com", "ben@example.com"])
+
+      assert room(user) == 28
+
+      assert :ok =
+               SendingBudget.charge_new_recipients(user.id, ["ada@example.com", "ben@example.com"])
+
+      assert room(user) == 28
+    end
+
+    test "is refused whole, recording nothing, when the new addresses do not fit", %{user: user} do
+      assert :ok = RateLimiter.consume(:sending_budget_new, user.id, 29)
+
+      assert {:error, :sending_limit, _message} =
+               SendingBudget.charge_new_recipients(user.id, ["ada@example.com", "ben@example.com"])
+
+      assert SendingBudget.charged(user.id, ["ada@example.com", "ben@example.com"]) == []
+    end
+
+    test "counts what another account was charged for as new", %{user: user} do
+      other = insert(:user, inserted_at: @now)
+      assert :ok = SendingBudget.charge(other.id, ["ada@example.com"])
+
+      assert :ok = SendingBudget.charge_new_recipients(user.id, ["ada@example.com"])
+      assert room(user) == 29
+    end
+  end
+
+  describe "charged/2" do
+    test "keeps the addresses the account was charged for, as given", %{user: user} do
+      assert :ok = SendingBudget.charge(user.id, ["ada@example.com"])
+
+      assert SendingBudget.charged(user.id, ["Ada@Example.com", "ben@example.com"]) == [
+               "Ada@Example.com"
+             ]
+    end
+
+    test "keeps nothing without an account" do
+      assert SendingBudget.charged(nil, ["ada@example.com"]) == []
+    end
+  end
 end

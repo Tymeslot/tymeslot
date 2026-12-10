@@ -38,6 +38,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Meetings.AttendeeNotifications
+  alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Security.SendingBudget
   alias TymeslotWeb.Dashboard.Calendar.CalendarSurface
   alias TymeslotWeb.Dashboard.Calendar.Creation
@@ -121,7 +122,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
 
   def request_remove(socket, _email), do: socket
 
-  @doc "Removes the guest the open prompt names: saves the list, then emails them."
+  @doc """
+  Removes the guest the open prompt names: saves the list, then emails them.
+  A guest the organiser never invited through Tymeslot is charged to their
+  sending budget first (`AttendeeNotifications.Charges.charge/3`), and a
+  refusal leaves the guest on the event.
+  """
   @spec confirm_remove(socket()) :: socket()
   def confirm_remove(%{assigns: %{remove_guest_prompt: %{email: email, event_id: id}}} = socket) do
     socket = assign(socket, :remove_guest_prompt, nil)
@@ -129,13 +135,21 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
     with %{event_id: ^id} <- socket.assigns.panel,
          {:ok, event} <- Map.fetch(socket.assigns.events_by_id, id),
          :ok <- gates(socket, event),
-         {[_first | _rest], kept} <- Enum.split_with(of(event), &(&1.email == email)) do
+         {[_first | _rest] = removed, kept} <- Enum.split_with(of(event), &(&1.email == email)),
+         :ok <- Charges.charge(event, removed, socket.assigns.current_user.id) do
       write(socket, event, kept)
     else
-      {[], _kept} -> socket
-      {:error, _reason} = refusal -> refuse(socket, refusal)
-      {:error, :rate_limited, _message} = refusal -> refuse(socket, refusal)
-      _gone -> socket
+      {[], _kept} ->
+        socket
+
+      {:error, _reason} = refusal ->
+        refuse(socket, refusal)
+
+      {:error, kind, _message} = refusal when kind in [:rate_limited, :sending_limit] ->
+        refuse(socket, refusal)
+
+      _gone ->
+        socket
     end
   end
 
@@ -198,6 +212,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
 
       {:error, _reason} = refusal ->
         tell_refused(socket, refusal)
+
+      {:error, :sending_limit, _message} = refusal ->
+        refuse(socket, refusal)
 
       _nothing_to_tell ->
         socket

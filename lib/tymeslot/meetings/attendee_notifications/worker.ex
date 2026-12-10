@@ -58,6 +58,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Worker do
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
   alias Tymeslot.Repo
+  alias Tymeslot.Security.SendingBudget
 
   require Logger
 
@@ -204,13 +205,18 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Worker do
     held = max(event.ical_sequence, SeriesEntries.sent_sequence(event, ical_uid) || 0)
     {method, sequence} = IcalMethod.for(:event_updated, current_sequence: held)
 
-    excluded = Recipients.excluded(event, user_id_for(event))
+    owner_user_id = user_id_for(event)
+    excluded = Recipients.excluded(event, owner_user_id)
 
+    # Only the addresses the organiser was charged for: anyone a sync added
+    # since the update was asked for was never charged, and nothing is
+    # charged here, where the owner can no longer be told of a refusal.
     recipient_emails =
       retained
       |> Enum.reject(fn attendee -> Recipients.email(attendee) in excluded end)
       |> Enum.map(&Map.get(&1, :email))
       |> Enum.reject(&is_nil/1)
+      |> then(&SendingBudget.charged(owner_user_id, &1))
 
     with :ok <- dispatch_to(recipient_emails, event, ical_uid, method, sequence) do
       {:ok, sequence}

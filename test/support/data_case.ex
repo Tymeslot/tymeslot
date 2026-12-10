@@ -35,6 +35,7 @@ defmodule Tymeslot.DataCase do
       import Tymeslot.DataCase
       import Tymeslot.Factory
       import Tymeslot.RecentAuthHelpers
+      import Tymeslot.SendingBudgetHelpers
     end
   end
 

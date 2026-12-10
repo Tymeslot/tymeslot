@@ -34,6 +34,7 @@ defmodule TymeslotWeb.ConnCase do
       import Phoenix.ConnTest
       import TymeslotWeb.ConnCase
       import Tymeslot.RecentAuthHelpers
+      import Tymeslot.SendingBudgetHelpers
     end
   end
 

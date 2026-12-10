@@ -78,7 +78,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.WorkerTest do
         |> Repo.update()
 
       {:ok, job} =
-        %{"event_id" => event.id, "kind" => "provider_calendar_event", "action" => "update"}
+        event
+        |> update_args()
         |> Worker.new()
         |> Oban.insert()
 
@@ -470,7 +471,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.WorkerTest do
     )
   end
 
+  # The update as "Tell guests" asks for it, having charged the guests on
+  # the event to its owner's sending budget.
   defp update_args(event) do
+    if stored = Repo.reload(event), do: invited_guests!(stored)
     %{"event_id" => event.id, "kind" => "provider_calendar_event", "action" => "update"}
   end
 
