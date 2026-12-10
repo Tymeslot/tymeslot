@@ -38,7 +38,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
         title={dgettext("dashboard_email_sending", "Email sending")}
         title_id="email-sending-heading"
       >
-        <%!-- A flex gap, not space-y: info_box carries a bottom margin of its own. --%>
         <div class="flex flex-col gap-6">
           <div id="smtp-status" data-state={@state}>
             <.setting_row
@@ -54,10 +53,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
           </div>
 
           <%!-- Each outcome is announced by its toast, so these stay out of live regions. --%>
-          <.info_box :if={@notice} id="smtp-notice" variant={:success} class="mb-0! p-4!">
+          <.info_box :if={@notice} id="smtp-notice" variant={:success} spacing={:stacked}>
             {@notice}
           </.info_box>
-          <.info_box :if={@error_message} id="smtp-error" variant={:error} class="mb-0! p-4!">
+          <.info_box :if={@error_message} id="smtp-error" variant={:error} spacing={:stacked}>
             {@error_message}
           </.info_box>
 
@@ -94,7 +93,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                 :if={@settings && @settings.enabled && @settings.last_error}
                 id="smtp-delivery-error"
                 variant={:error}
-                class="mb-0! p-4!"
+                spacing={:stacked}
               >
                 {ErrorMessages.message(@settings.last_error)}
               </.info_box>
@@ -211,7 +210,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                     "A test message is sent only to your current verified account email."
                   )}
                 </p>
-                <.info_box :if={!@verified} variant={:error} class="mb-0! p-4!">
+                <.info_box :if={!@verified} variant={:error} spacing={:stacked}>
                   {ErrorMessages.message(:unverified_user)}
                 </.info_box>
                 <.action_button
