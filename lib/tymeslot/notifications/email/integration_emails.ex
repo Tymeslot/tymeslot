@@ -381,7 +381,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
          false <- nothing_to_announce?(changes, args),
          {:ok, details} <-
            CalendarEventDetails.update_details(user, current_event, changes, args),
-         {:ok, details, _sender} <- BookingDelivery.prepare(details) do
+         {:ok, details, _sender} <- prepare_sender(details) do
       deliver_event_update(
         args["attendee_emails"],
         details,
@@ -389,33 +389,43 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
         job_id
       )
     else
-      {:error, :not_found} ->
-        Logger.warning("Event or user not found for update notification",
-          event_uid: event_uid
-        )
-
-        {:discard, @event_gone}
-
-      {:error, :owner_not_found} ->
-        {:discard, @user_gone}
-
-      {:error, :no_timing} ->
-        Logger.warning("Cached event has no start or end, cannot describe the update",
-          event_uid: event_uid
-        )
-
-        {:discard, @no_timing}
-
-      true ->
-        Logger.info("No effective changes detected, skipping notification",
-          event_uid: event_uid
-        )
-
-        :ok
-
-      {:error, reason} ->
-        DeliveryOutcome.from_error(reason, "Failed to prepare event update sender")
+      not_sent -> event_update_not_sent(not_sent, event_uid)
     end
+  end
+
+  # Why an update notification went to nobody: `true` when nothing changed
+  # that a guest would see, otherwise the error of the step that stopped it.
+  defp event_update_not_sent({:error, :not_found}, event_uid) do
+    Logger.warning("Event or user not found for update notification", event_uid: event_uid)
+    {:discard, @event_gone}
+  end
+
+  defp event_update_not_sent({:error, {:sender, :owner_not_found}}, _event_uid),
+    do: {:discard, @user_gone}
+
+  defp event_update_not_sent({:error, :no_timing}, event_uid) do
+    Logger.warning("Cached event has no start or end, cannot describe the update",
+      event_uid: event_uid
+    )
+
+    {:discard, @no_timing}
+  end
+
+  defp event_update_not_sent(true, event_uid) do
+    Logger.info("No effective changes detected, skipping notification", event_uid: event_uid)
+    :ok
+  end
+
+  defp event_update_not_sent({:error, {:sender, reason}}, _event_uid),
+    do: DeliveryOutcome.from_error(reason, "Failed to prepare event update sender")
+
+  defp event_update_not_sent({:error, reason}, _event_uid),
+    do: DeliveryOutcome.from_error(reason, "Failed to prepare event update notification")
+
+  # Marks a sender resolution failure apart from the steps before it, which
+  # describe the update, so each is reported as what it is.
+  defp prepare_sender(details) do
+    with {:error, reason} <- BookingDelivery.prepare(details), do: {:error, {:sender, reason}}
   end
 
   # A job that carries the event as the update left it describes that: it
