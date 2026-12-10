@@ -277,6 +277,69 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
       assert_enqueued(job)
     end
 
+    test "asks for a sync when a meeting type starts booking into it", %{
+      user: user,
+      integration: integration
+    } do
+      job = [worker: SyncExchangeCalendarWorker, args: %{calendar_integration_id: integration.id}]
+
+      assert {:ok, _updated} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", :show)
+
+      assert {:ok, _meeting_type} =
+               MeetingTypes.create_meeting_type(%{
+                 user_id: user.id,
+                 name: "Cover for Alex",
+                 duration_minutes: 30,
+                 calendar_integration_id: integration.id,
+                 target_calendar_id: "alex-cal"
+               })
+
+      assert state_of(integration, "alex-cal") == :block
+      assert_enqueued(job)
+    end
+
+    test "asks for no sync when the meeting type booking into it is not written", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:ok, _updated} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", :show)
+
+      assert {:error, %Ecto.Changeset{}} =
+               MeetingTypes.create_meeting_type(%{
+                 user_id: user.id,
+                 name: "",
+                 duration_minutes: 30,
+                 calendar_integration_id: integration.id,
+                 target_calendar_id: "alex-cal"
+               })
+
+      assert state_of(integration, "alex-cal") == :show
+
+      refute_enqueued(
+        worker: SyncExchangeCalendarWorker,
+        args: %{calendar_integration_id: integration.id}
+      )
+    end
+
+    test "asks for a sync when it becomes the default booking calendar", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:ok, _updated} =
+               OwnerActions.set_calendar_state(user.id, integration.id, "alex-cal", :show)
+
+      assert {:ok, _updated} = Blocking.set_default_booking_calendar(integration, "alex-cal")
+
+      assert state_of(integration, "alex-cal") == :block
+
+      assert_enqueued(
+        worker: SyncExchangeCalendarWorker,
+        args: %{calendar_integration_id: integration.id}
+      )
+    end
+
     test "leaves the login's own folders as they were: one cannot block", %{
       user: user,
       integration: integration

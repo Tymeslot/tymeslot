@@ -391,11 +391,16 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     end
   end
 
+  # The sync a calendar of another person's mailbox needs once it blocks is
+  # requested in the caller's transaction, so it is queued only if the
+  # meeting type is written.
   defp promote(fresh, calendar_id) do
     case find(fresh.calendar_list, calendar_id) do
-      %CalendarEntry{blocks_availability: false} ->
-        with {:ok, _updated} <-
+      %CalendarEntry{blocks_availability: false} = entry ->
+        with {:ok, updated} <-
                Selection.persist_calendar_list(fresh, put(fresh.calendar_list, calendar_id, true)),
+             {:ok, _updated} <-
+               read_mailbox({:ok, {updated, starts_reading?(fresh, entry, {:blocks, true})}}),
              do: {:ok, :promoted}
 
       _blocking_or_unlisted ->
@@ -413,20 +418,24 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   def set_default_booking_calendar(%{id: id}, calendar_id) do
     id
     |> CalendarSelectionQueries.with_locked(fn fresh ->
-      attrs =
+      {attrs, starts_reading?} =
         case find(fresh.calendar_list, calendar_id) do
-          %CalendarEntry{blocks_availability: false} ->
-            Selection.calendar_list_attrs(put(fresh.calendar_list, calendar_id, true))
+          %CalendarEntry{blocks_availability: false} = entry ->
+            {Selection.calendar_list_attrs(put(fresh.calendar_list, calendar_id, true)),
+             starts_reading?(fresh, entry, {:blocks, true})}
 
           _blocking_or_unlisted ->
-            %{}
+            {%{}, false}
         end
 
-      Management.update_calendar_integration(
-        fresh,
-        Map.put(attrs, :default_booking_calendar_id, calendar_id)
-      )
+      with {:ok, updated} <-
+             Management.update_calendar_integration(
+               fresh,
+               Map.put(attrs, :default_booking_calendar_id, calendar_id)
+             ),
+           do: {:ok, {updated, starts_reading?}}
     end)
+    |> read_mailbox()
     |> invalidate_on_success()
   end
 
