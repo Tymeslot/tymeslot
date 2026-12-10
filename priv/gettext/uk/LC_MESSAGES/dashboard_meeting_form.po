@@ -925,7 +925,7 @@ msgstr "Вимкніть підтвердження електронної по�
 #: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Recurring bookings are not included in your current plan."
-msgstr "Повторювані бронювання не входять до вашого поточного тарифу."
+msgstr "Регулярні бронювання не входять до вашого поточного тарифу."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format

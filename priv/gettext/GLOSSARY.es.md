@@ -147,7 +147,7 @@ comment, so the ambiguity is visible rather than silently resolved.
 | booking link | **enlace de reservas** |
 | upcoming | **próximas** |
 | past | **anteriores** |
-| recurring | **periódica** |
+| recurring (a calendar event that repeats) | **periódico/periódica** (`evento periódico`); for the Pro feature that books a series, see *Booking series*: **reservas recurrentes** |
 | one-off / single | **única** |
 | all day | **todo el día** |
 | busy | **ocupado** |
@@ -248,6 +248,7 @@ A **series** is several sessions of one meeting type that a booker books with a 
 |---|---|
 | session (one meeting within a booking series) | **sesión** (`Sesión %{position} de %{count}`, `Gestionar todas las sesiones`); feminine, so eyebrows agree: `Confirmadas`, `Canceladas` |
 | series (a booking series) | **serie** (`Nueva serie`) |
+| recurring bookings (the Pro feature: booking a series in one go) | **reservas recurrentes** (`Reservas recurrentes`, `Reservas de grupo y recurrentes`). Never `reservas periódicas`: **periódico** is kept for a recurring calendar event (`evento periódico`), a different thing |
 
 ### Booking pages (a host's extra pages)
 

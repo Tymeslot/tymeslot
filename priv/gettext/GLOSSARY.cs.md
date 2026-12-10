@@ -162,6 +162,7 @@ A **series** is several sessions of one meeting type that a booker books with a 
 |---|---|
 | session (one meeting within a booking series) | **termín** (m. inanimate: *termín / termíny / termínů*; `Termín %{position} z %{count}`, `Zrušit termín`, `Spravovat všechny termíny`). Never `schůzka` for a session of a series, so it matches `booking_errors` |
 | series (a booking series) | **série** (`Nová série`) |
+| recurring bookings (the Pro feature that lets a booker book a series) | **opakované rezervace** **[DECIDED]** (f. pl., gen. *opakovaných rezervací*): *Recurring bookings* → **Opakované rezervace**, *Group and recurring bookings* → **Skupinové a opakované rezervace**, *Recurring bookings: a series of sessions in one go* → **Opakované rezervace: série termínů najednou**. Always *opakovaný* for the feature, never *opakující se rezervace*; *opakující se* stays with recurring calendar events (*opakující se událost*, see *recurring* above), so the two never share a word |
 
 ### Booking pages (a host's extra pages)
 

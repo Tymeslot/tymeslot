@@ -130,6 +130,7 @@ A **series** is several sessions of one meeting type that a booker books with a 
 |---|---|
 | session (one meeting within a booking series) | **сесія** (`Сесія %{position} з %{count}`, `Керувати всіма сесіями`); this is the product term for a session of a booking series, separate from the marketing uses listed under *Sessions, lessons, no-shows* |
 | series (a booking series) | **серія** (`Нова серія`) |
+| recurring bookings (the Pro feature that lets a booker book a series) | **регулярні бронювання** (`Регулярні бронювання`, `Групові та регулярні бронювання`). Never `повторювані бронювання`: `повторюваний` also reads as *duplicate* (`повторювані нагадування`, `повторюваних ключів`). A recurring *calendar event* (an event with a recurrence rule, synced from or edited in a calendar) is a different concept and stays **повторювана подія**; do not carry the booking term over to it |
 
 ### Booking pages (a host's extra pages)
 
