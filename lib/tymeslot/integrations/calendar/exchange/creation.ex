@@ -10,17 +10,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Creation do
   mailbox `GetUserAvailability` is addressed to, and `verify_ssl`, which an
   on-premises server behind a self-signed certificate needs.
 
-  Discovered folders are persisted writable, which is the same thing
-  `Exchange.FolderDiscovery` says by declining to set `read_only` at all:
-  `FindFolder` reports no rights, so a flag either way would assert something
-  the server never said, so the flag means only what a server states.
-
-  What the server does not state is still not known here. A folder the account
-  can read but not write is offered as a booking target like any other, and the
-  refusal arrives when the first booking is written to it. `FindFolder` gives
-  nothing better to go on, and a folder-by-folder rights probe at connection
-  time would cost a round trip each to answer a question that changes without
-  notice anyway.
+  Discovered folders are persisted with the `read_only` flag
+  `Exchange.FolderDiscovery` derives from each folder's `EffectiveRights`: a
+  folder whose `CreateContents` right is `false` is never offered as a booking
+  target. A server that reports no rights leaves the flag `false`, so such a
+  folder is offered like any other and the refusal arrives when the first
+  booking is written to it.
   """
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
