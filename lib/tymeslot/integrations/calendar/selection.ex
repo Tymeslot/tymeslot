@@ -240,7 +240,7 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
   # calendar deliberately still works, because that goes through
   # `persist_calendar_list/2` directly rather than through discovery.
   defp keep_selection_if_emptied(merged, existing) do
-    if derive_selected_paths(merged) == [] and derive_selected_paths(existing || []) != [] do
+    if derive_selected_paths(merged) == [] and derive_selected_paths(List.wrap(existing)) != [] do
       existing
     else
       merged

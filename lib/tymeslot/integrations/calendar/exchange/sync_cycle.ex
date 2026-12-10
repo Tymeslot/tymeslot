@@ -288,7 +288,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   defp failure(_integration, {_calendar_id, {:ok, _uids}}), do: nil
 
   defp owner_address(integration, calendar_id) do
-    Enum.find_value(integration.calendar_list || [], fn calendar ->
+    Enum.find_value(List.wrap(integration.calendar_list), fn calendar ->
       entry = CalendarEntry.normalize(calendar)
       if entry.id == calendar_id, do: entry.owner_address
     end)
