@@ -321,7 +321,10 @@ defmodule Tymeslot.MixProject do
 
   # Reads only the lockfile, so it needs no node_modules. Like `hex.audit`, it
   # asks the live registry, so its answer can change without any commit here.
-  defp run_npm_audit(_args), do: npm!(["audit"], Path.expand("assets", __DIR__))
+  # Every package it reads is a dev-only test tool, so the gate fails only on
+  # high and critical advisories; the nightly audit reports every severity.
+  defp run_npm_audit(_args),
+    do: npm!(["audit", "--audit-level=high"], Path.expand("assets", __DIR__))
 
   defp npm!(args, dir) do
     unless System.find_executable("npm") do
