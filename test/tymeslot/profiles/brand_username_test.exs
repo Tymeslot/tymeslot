@@ -77,6 +77,24 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
       end
     end
 
+    test "is refused with a word that makes the page pass for the brand's shop, bank or notice" do
+      for username <-
+            ~w(target-store target-shop shell-card target-pay shell-bank target-banking
+               shell-orders target-checkout target-notices shell-notification target-app
+               target-id targetstore shellcard) do
+        assert BrandNames.impersonates?(username), "#{username} should be refused"
+      end
+    end
+
+    test "those words with anything but a brand are free" do
+      for username <-
+            ~w(anna-bank flower-shop the-shop coffee-shop book-store anna-pay my-card
+               mobile-app id-photo bank-holiday workshop barbershop bookstore restore
+               postcard riverbank foodbank storefront cardio payroll border) do
+        refute BrandNames.impersonates?(username), "#{username} should be free"
+      end
+    end
+
     test "short words glued into ordinary ones are not read as a brand and an affix" do
       # `us` + `ing`, `account` + `ing`, `de` + `lays`, `es` + `tate`.
       for username <- ~w(using accounting delays estate helping staffing) do

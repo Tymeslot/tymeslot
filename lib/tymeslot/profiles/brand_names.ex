@@ -47,15 +47,19 @@ defmodule Tymeslot.Profiles.BrandNames do
           )
 
   # Words that, put before or after a brand, make a page read as that
-  # brand's own desk, with the country codes of the markets Tymeslot serves
-  # (`target-uk`).
+  # brand's own desk, shop, bank or notice (`target-store`, `shell-card`),
+  # with the country codes of the markets Tymeslot serves (`target-uk`).
+  # Only a listed brand makes one count, so `anna-bank` and `flower-shop`
+  # stay free.
   @affix_words ~w(
     support help helpdesk helpline desk care customer customers service services
     security secure verify verification verified login signin logon auth
-    billing payment payments invoice invoices refund refunds claim claims
+    billing payment payments pay invoice invoices refund refunds claim claims
     reward rewards account accounts official team staff admin alert alerts
-    notice update recovery unlock delivery tracking parcel parcels shipping
-    wallet online contact info center centre
+    notice notices notification notifications update recovery unlock
+    delivery tracking parcel parcels shipping order orders checkout
+    bank banking card cards wallet store shop
+    online contact info center centre app id
     pomoc wsparcie obsluga konto logowanie hilfe kundenservice kundendienst
     sicherheit aide assistance securite compte ayuda soporte cuenta ajuda
     suporte conta assistenza supporto sicurezza klantenservice podpora ucet
