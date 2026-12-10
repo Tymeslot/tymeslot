@@ -30,6 +30,13 @@ defmodule TymeslotWeb.Endpoint do
     secure: Application.compile_env(:tymeslot, :secure_cookies, false)
   ]
 
+  # Only the wire protocol the LiveView JavaScript client speaks, which it
+  # always names (`vsn=2.0.0`). Phoenix would also accept 1.0.0, and assumes
+  # it when a client names no version: a hand-built client that copies a join
+  # frame but drops the query string would get the 1.0.0 serializer and crash
+  # its socket on the first frame. Limited to 2.0.0, it is refused at connect.
+  @socket_serializers [{Phoenix.Socket.V2.JSONSerializer, "~> 2.0.0"}]
+
   socket "/live", Phoenix.LiveView.Socket,
     websocket: [
       connect_info: [
@@ -43,7 +50,8 @@ defmodule TymeslotWeb.Endpoint do
       # 60 seconds keepalive timeout
       timeout: 60_000,
       # Reduce noise from disconnection logs
-      transport_log: false
+      transport_log: false,
+      serializer: @socket_serializers
     ],
     longpoll: [
       connect_info: [
@@ -51,7 +59,8 @@ defmodule TymeslotWeb.Endpoint do
         :x_headers,
         :user_agent,
         session: @session_options
-      ]
+      ],
+      serializer: @socket_serializers
     ]
 
   # Embed socket — no session cookie verification so cross-site iframes
@@ -65,14 +74,16 @@ defmodule TymeslotWeb.Endpoint do
         :user_agent
       ],
       timeout: 60_000,
-      transport_log: false
+      transport_log: false,
+      serializer: @socket_serializers
     ],
     longpoll: [
       connect_info: [
         :peer_data,
         :x_headers,
         :user_agent
-      ]
+      ],
+      serializer: @socket_serializers
     ]
 
   # Lets browser tests share the test's Ecto sandbox connection
