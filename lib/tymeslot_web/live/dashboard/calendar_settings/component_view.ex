@@ -87,7 +87,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentView do
         id="calendar-selection"
         show={@managing_calendar_id != nil}
         integration={Enum.find(@integrations, &(&1.id == @managing_calendar_id))}
-        booking_calendar_ids={Map.get(@booking_calendar_ids, @managing_calendar_id, [])}
+        booking_calendars={Map.get(@booking_calendars, @managing_calendar_id)}
         rename_error={@rename_error}
         rename_value={@rename_value}
         target={@myself}

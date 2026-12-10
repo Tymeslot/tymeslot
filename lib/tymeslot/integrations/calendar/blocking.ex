@@ -44,6 +44,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
 
   alias Tymeslot.Availability
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.BookingEligibility
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationLockQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -353,11 +354,15 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
       BookingCalendar.ids(integration.user_id, integration.id)
   end
 
-  # The calendar a booking on the integration goes to when nothing names one:
-  # for a CalDAV-family integration the path the booking client resolves
-  # (its stored booking calendar, else the first selected writable path),
-  # for any other its stored booking calendar, else the provider's primary.
-  defp default_booking_ids(integration) do
+  @doc """
+  The calendar a booking on `integration` goes to when nothing names one, as
+  a list of none or one id: for a CalDAV-family integration the path the
+  booking client resolves (its stored booking calendar, else the first
+  selected writable path), for any other its stored booking calendar, else
+  the provider's primary.
+  """
+  @spec default_booking_ids(integration()) :: [String.t()]
+  def default_booking_ids(integration) do
     if ProviderConfig.caldav_based?(integration.provider) do
       case CalendarPathResolver.resolve(integration) do
         nil -> []
@@ -457,6 +462,44 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     end)
     |> read_mailbox()
     |> invalidate_on_success()
+  end
+
+  @doc """
+  Makes `calendar_id` the calendar bookings on `integration` go to when no
+  meeting type names one (`set_default_booking_calendar/2`), as the owner
+  chooses it. A calendar that cannot take bookings (`takes_bookings?/2`), or
+  one the integration does not list, is refused with
+  `{:error, :not_bookable}`.
+
+  The calendar it replaces keeps blocking, as every booking calendar does once
+  chosen, and meetings already booked stay in the calendar they were written
+  to.
+  """
+  @spec choose_default_booking_calendar(integration(), String.t()) ::
+          {:ok, integration()} | {:error, :not_bookable | Ecto.Changeset.t() | term()}
+  def choose_default_booking_calendar(integration, calendar_id) do
+    case find(integration.calendar_list, calendar_id) do
+      nil -> {:error, :not_bookable}
+      listed -> choose(integration, CalendarEntry.normalize(listed))
+    end
+  end
+
+  defp choose(integration, entry) do
+    if takes_bookings?(integration, entry),
+      do: set_default_booking_calendar(integration, entry.id),
+      else: {:error, :not_bookable}
+  end
+
+  @doc """
+  Whether `entry` of `integration` can be chosen as the calendar its bookings
+  go to: one it uses, that it can write to and that is held to the booking
+  rule, so that the owner's own events in it keep blocking. A mailbox folder
+  of an Exchange login other than its main calendar is not: it cannot block.
+  """
+  @spec takes_bookings?(integration(), CalendarEntry.t()) :: boolean()
+  def takes_bookings?(integration, %CalendarEntry{} = entry) do
+    BookingEligibility.bookable?(integration) and entry.selected and not entry.read_only and
+      not entry.free_busy_only and kind(integration, entry) != :exchange_folder
   end
 
   defp find(calendar_list, calendar_id) do

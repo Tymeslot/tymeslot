@@ -447,8 +447,9 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
   defp open_selection(socket, integration, payload) do
     booking_paths =
       socket.assigns.current_user.id
-      |> Calendar.booking_calendar_ids_by_integration([integration])
-      |> Map.get(integration.id, [])
+      |> Calendar.booking_calendars_by_integration([integration])
+      |> Map.fetch!(integration.id)
+      |> Map.fetch!(:ids)
 
     assign(socket,
       phase: :calendar_selection,

@@ -196,6 +196,24 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   end
 
   @doc """
+  Makes one of an integration's calendars the one its bookings go to when a
+  meeting type names none (see `Blocking.choose_default_booking_calendar/2`).
+  `{:error, :not_bookable}` for a calendar that cannot take bookings.
+
+  It draws on the integration write budget, as it changes where bookings are
+  written, and on the refresh budget as well when it makes another person's
+  mailbox block, as a selection change does.
+  """
+  @spec set_default_booking_calendar(pos_integer(), pos_integer(), String.t()) ::
+          {:ok, integration()} | {:error, refusal() | :not_bookable | term()}
+  def set_default_booking_calendar(user_id, integration_id, calendar_id) do
+    with_owned(user_id, integration_id, :write, fn integration ->
+      with :ok <- charge_mailbox_read(integration, calendar_id, {:blocks, true}, user_id),
+           do: Blocking.choose_default_booking_calendar(integration, calendar_id)
+    end)
+  end
+
+  @doc """
   Replaces the other people's mailboxes an Exchange integration lists, and
   its calendars with those the new list discovers; nothing is stored when the
   server refuses a mailbox (see `Exchange.DelegatedMailboxUpdate`).
