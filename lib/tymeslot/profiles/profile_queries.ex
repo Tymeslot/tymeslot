@@ -288,12 +288,16 @@ defmodule Tymeslot.Profiles.ProfileQueries do
   end
 
   @doc """
-  Updates a profile's username.
+  Updates a profile's username. `opts` go to
+  `ProfileSchema.username_changeset/3`.
   """
-  @spec update_username(ProfileSchema.t(), String.t()) ::
+  @spec update_username(ProfileSchema.t(), String.t(), keyword()) ::
           {:ok, ProfileSchema.t()} | {:error, Ecto.Changeset.t()}
-  def update_username(%ProfileSchema{} = profile, username),
-    do: profile |> ProfileSchema.username_changeset(%{username: username}) |> Repo.update()
+  def update_username(%ProfileSchema{} = profile, username, opts \\ []) do
+    profile
+    |> ProfileSchema.username_changeset(%{username: username}, opts)
+    |> Repo.update()
+  end
 
   @doc """
   Gives a profile `username` only if its stored username is still blank,

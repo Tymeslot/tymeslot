@@ -37,6 +37,11 @@ config :tymeslot,
   # Usernames nobody may choose beyond the built-in ones, for routes an overlay
   # adds: a username is the first segment of its host's booking links.
   extra_reserved_usernames: [],
+  # Whether a new username that passes for a well-known brand (`paypal`,
+  # `dhl-support`) is refused; see `Tymeslot.Profiles.ReservedPaths.reserved?/1`.
+  # On, since anyone can sign up on a public instance; an instance whose users
+  # are all known may turn it off.
+  reserve_brand_usernames: true,
   # Whether meeting payments (booker pays at booking time) is enabled.
   # Self-hosters opt in by setting :meeting_payments_enabled to true.
   # A downstream overlay may override this in its own config.

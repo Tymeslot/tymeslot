@@ -3,11 +3,13 @@ defmodule Tymeslot.Profiles.Usernames do
   Subcomponent for managing profile usernames: generating the system
   default, whether a username can be taken and why a write refused one, and
   the write path every username change takes (see
-  `Tymeslot.Profiles.change_username/2` and
-  `Tymeslot.Profiles.ensure_default_username/1`).
+  `Tymeslot.Profiles.change_username/2`,
+  `Tymeslot.Profiles.ensure_default_username/1` and an operator's `grant/2`).
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
+
+  require Logger
 
   alias Tymeslot.BookingPage.Publication
   alias Tymeslot.Profiles.ProfileQueries
@@ -122,6 +124,29 @@ defmodule Tymeslot.Profiles.Usernames do
   def ensure_default(%ProfileSchema{} = profile),
     do: write(profile, generate_default_username(profile.user_id), :system)
 
+  @doc """
+  Gives `profile` a username that is reserved only because it passes for a
+  brand (`Tymeslot.Profiles.BrandNames`), for an operator handing a company
+  its own name once it has shown the name is theirs. There is no screen for
+  it; run it from a remote console:
+
+      Tymeslot.Profiles.get_profile(user_id)
+      |> Tymeslot.Profiles.Usernames.grant("acme")
+
+  Everything else about the username is still enforced: its format, the
+  words reserved for the system (`ReservedPaths.system_reserved?/1`) and
+  that no other profile holds it. It is no change of the user's own, so it
+  costs them no change attempt. The name stays theirs until they change it
+  themselves, since a profile's current username is never re-checked.
+  """
+  @spec grant(ProfileSchema.t(), username) :: {:ok, ProfileSchema.t()} | {:error, term()}
+  def grant(%ProfileSchema{} = profile, username) do
+    with {:ok, granted} <- write(profile, username, :granted) do
+      Logger.info("Reserved username granted", user_id: granted.user_id, username: username)
+      {:ok, granted}
+    end
+  end
+
   # Private helpers
 
   defp write(%ProfileSchema{username: username} = profile, username, _writer),
@@ -129,7 +154,7 @@ defmodule Tymeslot.Profiles.Usernames do
 
   defp write(profile, username, writer) do
     with :ok <- UsernameValidator.validate(username),
-         :ok <- refuse_reserved(username),
+         :ok <- refuse_reserved(username, writer),
          :ok <- rate_limit(profile, writer),
          {:ok, updated_profile} <- store(profile, username, writer) do
       Publication.maybe_publish(updated_profile.user_id)
@@ -152,8 +177,15 @@ defmodule Tymeslot.Profiles.Usernames do
 
   # Every reserved username, the demo provider's included, is refused here,
   # before the rate limit, so a refused choice costs no change attempt.
-  defp refuse_reserved(username) do
-    if ReservedPaths.reserved?(String.trim(username)),
+  # A granted username is checked against the system words alone: the grant
+  # exists to waive the brand check.
+  defp refuse_reserved(username, writer) do
+    reserved? =
+      if writer == :granted,
+        do: &ReservedPaths.system_reserved?/1,
+        else: &ReservedPaths.reserved?/1
+
+    if reserved?.(String.trim(username)),
       do: {:error, dgettext("errors", "This username is reserved")},
       else: :ok
   end
@@ -167,9 +199,13 @@ defmodule Tymeslot.Profiles.Usernames do
   defp store(profile, username, :rate_limited),
     do: ProfileQueries.update_username(profile, username)
 
+  defp store(profile, username, :granted),
+    do: ProfileQueries.update_username(profile, username, allow_brand: true)
+
   # A system write (the default given when onboarding moves on without a
   # username) is not the user's change, so it costs them no attempt.
   defp rate_limit(_profile, :system), do: :ok
+  defp rate_limit(_profile, :granted), do: :ok
 
   defp rate_limit(profile, :rate_limited),
     do: RateLimiter.check(:username_change, "user:" <> Integer.to_string(profile.user_id))

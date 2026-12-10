@@ -1,0 +1,639 @@
+# Brands that phishing pages impersonate. Tymeslot.Profiles.BrandNames
+# refuses a new username that matches one, unless the instance turns brand
+# protection off (config :tymeslot, :reserve_brand_usernames).
+#
+# Curated by hand for Tymeslot and maintained here. Seeded on 2026-12-10 by
+# cross-checking two public lists of phishing targets, brand names only:
+#   - Phishpedia's target list (https://github.com/lindsey98/Phishpedia, CC0-1.0)
+#   - PhishTank's target list (https://phishtank.org/target_search.php)
+# then adding the banks, couriers, marketplaces, tax offices and scheduling
+# services of the markets Tymeslot is offered in.
+#
+# Each line is one name, in lowercase letters and digits with any spaces and
+# punctuation removed. Look-alike characters are folded before matching
+# (0 as o, 1 as l or i, 3 as e, 5 as s, rn as m), so list the real spelling.
+# The section a name sits in decides how it is matched:
+#
+#   [anywhere]  refused anywhere in a username: `paypa1-help`, `mypaypal`.
+#               Only for names of five or more characters that are no word
+#               and sit inside no common word.
+#   [token]     refused as the whole username or as one part between
+#               hyphens or underscores: `dhl`, `dhl-parcels`, but not
+#               `coaching` for `ing`. For short names and for names that
+#               sit inside common words (`revolut` in `revolution`).
+#   [exact]     refused only as the whole username: names that are also
+#               everyday words (`square`, `steam`), so `green-square` stays free.
+#
+# Any of them joined to an impersonation word (`target-support`,
+# `secure-apple`) is refused as well.
+
+[anywhere]
+# Payments and money transfer
+afterpay
+alipay
+americanexpress
+applepay
+bancontact
+bizum
+clearpay
+dinersclub
+dotpay
+giropay
+googlepay
+izettle
+mastercard
+mercadopago
+moneygram
+multibanco
+neteller
+nubank
+pagseguro
+payoneer
+paypal
+paypay
+paysafecard
+picpay
+przelewy24
+satispay
+skrill
+transferwise
+unionpay
+venmo
+westernunion
+zettle
+# Shopping, marketplaces and retail
+alibaba
+aliexpress
+amazon
+auchan
+autoscout24
+bestbuy
+carrefour
+costco
+craigslist
+groupon
+leboncoin
+magalu
+marktplaats
+mediamarkt
+mercadolibre
+mercadolivre
+mercari
+otomoto
+rakuten
+rozetka
+shopee
+shopify
+tesco
+vinted
+wallapop
+walmart
+zalando
+# Banks: United Kingdom and Ireland
+bankofireland
+bankofscotland
+barclays
+firstdirect
+metrobank
+monzo
+natwest
+santander
+virginmoney
+# Banks: Americas, Africa, Asia-Pacific and the Gulf
+ameritrade
+bancolombia
+bankofamerica
+capitalone
+capitec
+citibank
+comerica
+commbank
+creditkarma
+emiratesnbd
+fifththird
+icicibank
+jpmorgan
+keybank
+kiwibank
+mtbank
+navyfederal
+nedbank
+scotiabank
+standardbank
+standardchartered
+suncorp
+suntrust
+tdbank
+usbank
+wellsfargo
+westpac
+# Banks: Netherlands and Belgium
+abnamro
+asnbank
+belfius
+ingbank
+nordea
+rabobank
+snsbank
+swedbank
+triodos
+# Banks: Germany, Austria and Switzerland
+bawag
+comdirect
+commerzbank
+consorsbank
+creditsuisse
+deutschebank
+erstebank
+hypovereinsbank
+ingdiba
+postbank
+postfinance
+raiffeisen
+sparkasse
+targobank
+volksbank
+# Banks: France
+bnpparibas
+boursorama
+caissedepargne
+creditagricole
+creditmutuel
+hellobank
+labanquepostale
+societegenerale
+# Banks: Spain, Portugal and Brazil
+activobank
+bancodobrasil
+bankinter
+bradesco
+c6bank
+caixabank
+caixageral
+kutxabank
+millenniumbcp
+novobanco
+sabadell
+unicaja
+# Banks: Italy
+bancoposte
+fineco
+intesasanpaolo
+mediolanum
+montedeipaschi
+posteitaliane
+unicredit
+# Banks: Poland
+aliorbank
+bankmillennium
+citihandlowy
+inteligo
+nestbank
+pekao
+pkobp
+velobank
+# Banks: Czechia
+ceskasporitelna
+komercnibanka
+raiffeisenbank
+# Banks: Ukraine
+monobank
+oschadbank
+privat24
+privatbank
+ukrsibbank
+# Couriers and postal services
+aramex
+australiapost
+canadapost
+ceskaposta
+chronopost
+colissimo
+correios
+correos
+deutschepost
+fedex
+inpost
+laposte
+maersk
+novaposhta
+packeta
+parcelforce
+pocztapolska
+postnl
+purolator
+royalmail
+sfexpress
+swisspost
+ukrposhta
+zasilkovna
+# Email, telecoms and internet providers
+appleid
+bouyguestelecom
+centurylink
+comcast
+earthlink
+etisalat
+giffgaff
+gmail
+google
+googledrive
+hotmail
+icloud
+itunes
+kyivstar
+lifecell
+microsoft
+microsoft365
+movistar
+office365
+onedrive
+protonmail
+sharepoint
+swisscom
+talktalk
+telefonica
+telekom
+telstra
+tmobile
+verizon
+virginmedia
+vodafone
+xfinity
+yahoo
+yandex
+youtube
+# Cloud, software, files and e-signature
+1password
+adobesign
+atlassian
+bitdefender
+chatgpt
+cloudflare
+digitalocean
+disneyplus
+docusign
+dropbox
+echosign
+github
+gitlab
+godaddy
+gotomeeting
+hellosign
+hostinger
+hubspot
+kaspersky
+lastpass
+mailchimp
+mcafee
+namecheap
+netflix
+netsuite
+openai
+pandadoc
+primevideo
+quickbooks
+rackspace
+salesforce
+skype
+spotify
+squarespace
+turbotax
+webex
+wetransfer
+whatsapp
+wordpress
+# Social networks and dating
+facebook
+instagram
+linkedin
+pinterest
+reddit
+snapchat
+tiktok
+tumblr
+twitter
+vkontakte
+wechat
+# Crypto exchanges and wallets
+binance
+bitbay
+bitfinex
+bitget
+bitpanda
+bitstamp
+bybit
+coinbase
+cryptocom
+huobi
+kucoin
+localbitcoins
+metamask
+myetherwallet
+opensea
+paxful
+trezor
+trustwallet
+uniswap
+# Gaming
+battlenet
+bet365
+epicgames
+nintendo
+playstation
+roblox
+runescape
+steamcommunity
+# Travel, transport and food delivery
+airbnb
+airfrance
+americanairlines
+britishairways
+deliveroo
+doordash
+easyjet
+expedia
+glovo
+justeat
+lieferando
+lufthansa
+qatarairways
+ryanair
+ubereats
+wizzair
+# Government and tax
+agenciatributaria
+epuap
+finanzamt
+gosuslugi
+govbr
+govuk
+mobywatel
+receitafederal
+urssaf
+# Scheduling services
+acuityscheduling
+appointlet
+booksy
+calendarhero
+calendly
+chilipiper
+cronofy
+fresha
+googlecalendar
+koalendar
+microsoftbookings
+mindbody
+oncehub
+savvycal
+setmore
+simplybook
+tidycal
+treatwell
+vagaro
+youcanbookme
+
+[token]
+# Payments and money transfer
+amex
+blik
+cashapp
+jcb
+klarna
+mbway
+payu
+revolut
+tpay
+twint
+zelle
+# Shopping, marketplaces and retail
+aldi
+alza
+americanas
+biedronka
+ceneo
+ebay
+etsy
+ikea
+lidl
+olx
+rossmann
+shein
+temu
+zoopla
+# Banks: United Kingdom and Ireland
+aib
+hsbc
+lloyds
+rbs
+tsb
+# Banks: Americas, Africa, Asia-Pacific and the Gulf
+absa
+anz
+asb
+bmo
+bnz
+cibc
+citi
+dbs
+desjardins
+etrade
+interac
+nab
+ocbc
+pnc
+rbc
+truist
+usaa
+# Banks: Netherlands and Belgium
+bunq
+ing
+kbc
+knab
+# Banks: Germany, Austria and Switzerland
+cembra
+dkb
+n26
+ubs
+# Banks: France
+bnp
+lcl
+# Banks: Spain, Portugal and Brazil
+bbva
+bpi
+cgd
+itau
+# Banks: Italy
+bper
+intesa
+# Banks: Poland
+alior
+ipko
+mbank
+pko
+# Banks: Czechia
+csob
+fio
+# Banks: Ukraine
+pumb
+# Couriers and postal services
+bpost
+brt
+ctt
+dhl
+dpd
+evri
+gls
+meest
+ontrac
+tnt
+ups
+usps
+# Email, telecoms and internet providers
+aol
+att
+daum
+gmx
+msn
+naver
+onet
+optus
+sfr
+strato
+telus
+tonline
+webde
+zoho
+# Cloud, software, files and e-signature
+adp
+authy
+aws
+ionos
+okta
+ovh
+viber
+xero
+# Social networks and dating
+badoo
+# Crypto exchanges and wallets
+luno
+okx
+# Gaming
+1xbet
+xbox
+# Travel, transport and food delivery
+klm
+uber
+# Government and tax
+ameli
+diia
+dvla
+hmrc
+inss
+irs
+nhs
+pzu
+zus
+# Scheduling services
+10to8
+calcom
+zcal
+zeeg
+
+[exact]
+# Payments and money transfer
+cielo
+discover
+ideal
+maestro
+sofort
+square
+stripe
+sumup
+visa
+wise
+# Shopping, marketplaces and retail
+allegro
+kleinanzeigen
+zabka
+# Banks: United Kingdom and Ireland
+coutts
+halifax
+nationwide
+starling
+# Banks: Americas, Africa, Asia-Pacific and the Gulf
+bendigo
+chase
+fidelity
+regions
+robinhood
+schwab
+vanguard
+# Banks: Netherlands and Belgium
+argenta
+# Banks: Spain, Portugal and Brazil
+caixa
+inter
+millennium
+# Banks: Czechia
+airbank
+moneta
+# Couriers and postal services
+hermes
+poczta
+yodel
+# Email, telecoms and internet providers
+apple
+azure
+interia
+libero
+orange
+outlook
+proton
+seznam
+sky
+spectrum
+teams
+three
+virgilio
+# Cloud, software, files and e-signature
+acrobat
+adobe
+avast
+box
+canva
+discord
+intuit
+norton
+notion
+signal
+slack
+telegram
+zoom
+# Social networks and dating
+bumble
+messenger
+meta
+threads
+tinder
+twitch
+# Crypto exchanges and wallets
+blockchain
+exodus
+gemini
+kraken
+ledger
+phantom
+zonda
+# Gaming
+blizzard
+steam
+# Travel, transport and food delivery
+bolt
+booking
+# Government and tax
+elster
+# Scheduling services
+acuity
+doodle
+timely
