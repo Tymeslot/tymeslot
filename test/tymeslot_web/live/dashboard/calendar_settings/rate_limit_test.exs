@@ -47,7 +47,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.RateLimitTest do
       })
       |> render_submit()
 
-      assert render(view) =~ "reached the limit"
+      assert render_async(view) =~ "reached the limit"
     end
   end
 

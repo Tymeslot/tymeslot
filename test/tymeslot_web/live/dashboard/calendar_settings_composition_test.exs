@@ -224,17 +224,18 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
 
         # 2. Enter credentials and discover — the stubbed 207 yields two
         #    calendars, which render as a checklist in the same modal.
-        discovered =
-          view
-          |> form("#calendar-discovery-form-#{@provider}", %{
-            "integration" => %{
-              "name" => "My #{@label}",
-              "url" => "https://caldav.example.com",
-              "username" => "user",
-              "password" => "pass"
-            }
-          })
-          |> render_submit()
+        view
+        |> form("#calendar-discovery-form-#{@provider}", %{
+          "integration" => %{
+            "name" => "My #{@label}",
+            "url" => "https://caldav.example.com",
+            "username" => "user",
+            "password" => "pass"
+          }
+        })
+        |> render_submit()
+
+        discovered = render_async(view)
 
         assert discovered =~ "Work"
         assert discovered =~ "Personal"

@@ -248,6 +248,23 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
      )}
   end
 
+  def handle_async(:discover_calendars, {:ok, result}, socket) do
+    apply_discovery_result(result, socket)
+  end
+
+  def handle_async(:discover_calendars, {:exit, reason}, socket) do
+    Logger.error("Calendar discovery task crashed", reason: LogFormat.reason(reason))
+
+    {:noreply,
+     assign(socket,
+       form_errors: %{
+         discovery:
+           dgettext("dashboard_calendar_settings", "Something went wrong. Please try again.")
+       },
+       is_saving: false
+     )}
+  end
+
   defp handle_create_integration_result({:ok, _integration}, socket) do
     send(self(), {:integration_added, :calendar})
     Flash.info(dgettext("dashboard_calendar_settings", "Calendar integration added successfully"))
@@ -351,36 +368,53 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
     discover(provider, sanitized_params, socket, [])
   end
 
+  # Discovery makes several PROPFIND or EWS round trips, each allowed up to
+  # its own timeout, so it runs off the socket's process: the form keeps
+  # answering events and shows `is_saving` while it waits. A discovery still
+  # running is cancelled first, so a second submission's result is the one
+  # applied and the first stops talking to the server. Leaving the form
+  # removes this component, and LiveView cancels a removed component's tasks.
   defp discover(provider, sanitized_params, socket, opts) do
-    case Calendar.discover_and_filter_calendars(
-           provider,
-           sanitized_params["url"],
-           sanitized_params["username"],
-           sanitized_params["password"],
-           socket.assigns.current_user.id,
-           opts
-         ) do
-      {:ok, %{calendars: calendars, discovery_credentials: credentials}} ->
-        {:noreply,
-         socket
-         |> assign(:discovered_calendars, calendars)
-         |> assign(:discovery_credentials, credentials)
-         |> assign(:show_calendar_selection, true)
-         |> assign(:is_saving, false)}
+    user_id = socket.assigns.current_user.id
+    url = sanitized_params["url"]
+    username = sanitized_params["username"]
+    password = sanitized_params["password"]
 
-      # Names the mailbox it could not open, so it is shown on that list.
-      {:error, {:delegated_mailbox, message}} ->
-        {:noreply,
-         socket
-         |> assign(:form_errors, %{delegated_mailboxes: message})
-         |> assign(:is_saving, false)}
+    {:noreply,
+     socket
+     |> cancel_async(:discover_calendars)
+     |> start_async(
+       :discover_calendars,
+       Tasks.with_context(fn ->
+         Calendar.discover_and_filter_calendars(provider, url, username, password, user_id, opts)
+       end)
+     )}
+  end
 
-      {:error, reason} ->
-        {:noreply,
+  defp apply_discovery_result(
+         {:ok, %{calendars: calendars, discovery_credentials: credentials}},
          socket
-         |> assign(:form_errors, %{discovery: DisplayHelpers.normalize_discovery_error(reason)})
-         |> assign(:is_saving, false)}
-    end
+       ) do
+    {:noreply,
+     assign(socket,
+       discovered_calendars: calendars,
+       discovery_credentials: credentials,
+       show_calendar_selection: true,
+       is_saving: false
+     )}
+  end
+
+  # Names the mailbox it could not open, so it is shown on that list.
+  defp apply_discovery_result({:error, {:delegated_mailbox, message}}, socket) do
+    {:noreply, assign(socket, form_errors: %{delegated_mailboxes: message}, is_saving: false)}
+  end
+
+  defp apply_discovery_result({:error, reason}, socket) do
+    {:noreply,
+     assign(socket,
+       form_errors: %{discovery: DisplayHelpers.normalize_discovery_error(reason)},
+       is_saving: false
+     )}
   end
 
   defp exchange_field(socket, field, value) do

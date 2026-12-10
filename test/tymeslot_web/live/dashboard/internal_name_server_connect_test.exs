@@ -163,6 +163,8 @@ defmodule TymeslotWeb.Dashboard.InternalNameServerConnectTest do
       }
     })
     |> render_submit()
+
+    render_async(view)
   end
 
   defp open_talk_form(conn) do
