@@ -46,16 +46,18 @@ defmodule Tymeslot.Integrations.Video.JoinHosts do
   """
   @spec host(String.t() | nil) :: String.t() | nil
   def host(url) do
-    with authority when is_binary(authority) <- authority(url) do
-      authority
-      |> String.split("@")
-      |> List.last()
-      |> strip_port()
-      |> String.downcase()
-      |> String.trim_trailing(".")
-      |> nil_if_empty()
-    else
-      _no_authority -> nil
+    case authority(url) do
+      authority when is_binary(authority) ->
+        authority
+        |> String.split("@")
+        |> List.last()
+        |> strip_port()
+        |> String.downcase()
+        |> String.trim_trailing(".")
+        |> nil_if_empty()
+
+      _no_authority ->
+        nil
     end
   end
 
