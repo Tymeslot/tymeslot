@@ -8,10 +8,9 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   ## Linked meetings
 
   An event that is the calendar copy of a Tymeslot booking takes the booking
-  with it: once the provider has deleted the event, the meeting is reconciled
-  as externally deleted (see `Calendar.Events.delete_event_and_reconcile/4`),
-  and the result says whether that cancellation went through. Nothing is
-  reconciled when the delete fails.
+  with it: once the provider has deleted it, the meeting is reconciled as
+  externally deleted (see `BookingCopy.delete_event_and_reconcile/4`), and the
+  result says whether that went through. A failed delete reconciles nothing.
 
   ## Recurring events
 
@@ -80,6 +79,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   require Logger
 
   alias Tymeslot.Availability
+  alias Tymeslot.CalendarGrid.BookingCopy
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventVideoDiscard
   alias Tymeslot.CalendarGrid.EventVideoRooms
@@ -322,7 +322,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
         calendar_id: Map.get(event, :provider_calendar_id)
       )
 
-    case CalendarEvents.delete_event_and_reconcile(
+    case BookingCopy.delete_event_and_reconcile(
            uid,
            provider_event_id,
            {integration_id, user_id},

@@ -2,8 +2,8 @@ defmodule Tymeslot.Integrations.Calendar.EventsTest do
   @moduledoc """
   The write-side surface of `Calendar.Events` that the calendar grid relies
   on: deletes dispatch through the configured `:calendar_module` seam (so
-  tests can drive them), a delete reconciles the meeting it removes, and
-  failed writes are queued for retry only when a retry can succeed.
+  tests can drive them), and failed writes are queued for retry only when a
+  retry can succeed.
   """
 
   use Tymeslot.DataCase, async: true
@@ -15,8 +15,6 @@ defmodule Tymeslot.Integrations.Calendar.EventsTest do
 
   alias Tymeslot.Integrations.Calendar.Events
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
-  alias Tymeslot.Meetings.MeetingQueries
-  alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
@@ -41,187 +39,6 @@ defmodule Tymeslot.Integrations.Calendar.EventsTest do
 
       assert :ok = Events.delete_event("uid-2")
       assert_received {:deleted, "uid-2", nil, []}
-    end
-  end
-
-  describe "delete_event_and_reconcile/4" do
-    setup do
-      TestMocks.setup_email_mocks()
-      %{integration: insert(:calendar_integration)}
-    end
-
-    test "cancels the linked meeting and reports its attendee", %{integration: integration} do
-      user_id = integration.user_id
-
-      meeting =
-        insert(:meeting,
-          calendar_integration_id: integration.id,
-          provider_event_id: "prov-linked",
-          attendee_email: "guest@example.com"
-        )
-
-      expect(Tymeslot.CalendarMock, :delete_event, fn "uid-linked",
-                                                      {_integration_id, ^user_id},
-                                                      [
-                                                        missing: :error,
-                                                        provider_event_id: "prov-linked"
-                                                      ] ->
-        :ok
-      end)
-
-      assert {:ok, result} =
-               Events.delete_event_and_reconcile(
-                 "uid-linked",
-                 "prov-linked",
-                 {integration.id, user_id},
-                 provider_event_id: "prov-linked"
-               )
-
-      assert result == %{
-               uid: "uid-linked",
-               integration_id: integration.id,
-               reconcile_result: :ok,
-               meeting_attendee_email: "guest@example.com"
-             }
-
-      {:ok, updated} = MeetingQueries.get_meeting(meeting.id)
-      assert updated.status == :cancelled
-      assert updated.calendar_sync_status == :externally_deleted
-    end
-
-    test "reconciles an event the calendar no longer has, marked already gone", %{
-      integration: integration
-    } do
-      meeting =
-        insert(:meeting,
-          calendar_integration_id: integration.id,
-          provider_event_id: "prov-gone",
-          attendee_email: "guest@example.com"
-        )
-
-      expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _context, _opts ->
-        {:error, :not_found}
-      end)
-
-      # The 404 is confirmed against the account before the booking goes.
-      expect(Tymeslot.CalendarMock, :fetch_event, fn ref, _context ->
-        send(self(), {:looked_up, ref})
-        {:error, :not_found}
-      end)
-
-      assert {:ok, result} =
-               Events.delete_event_and_reconcile(
-                 "uid-gone",
-                 "prov-gone",
-                 {integration.id, integration.user_id},
-                 provider_event_id: "prov-gone",
-                 calendar_id: "cal-gone"
-               )
-
-      assert_received {:looked_up,
-                       %{uid: "uid-gone", provider_event_id: "prov-gone", calendar_id: "cal-gone"}}
-
-      assert %{already_gone: true, reconcile_result: :ok} = result
-
-      {:ok, updated} = MeetingQueries.get_meeting(meeting.id)
-      assert {updated.status, updated.calendar_sync_status} == {:cancelled, :externally_deleted}
-    end
-
-    test "omits the attendee when no meeting is linked", %{integration: integration} do
-      expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _context, _opts -> :ok end)
-
-      assert {:ok, result} =
-               Events.delete_event_and_reconcile(
-                 "uid-free",
-                 nil,
-                 {integration.id, integration.user_id},
-                 []
-               )
-
-      assert result == %{uid: "uid-free", integration_id: integration.id, reconcile_result: :ok}
-    end
-
-    test "takes a 404 at its word when the provider cannot look the event up", %{
-      integration: integration
-    } do
-      expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _context, _opts ->
-        {:error, :not_found}
-      end)
-
-      expect(Tymeslot.CalendarMock, :fetch_event, fn _ref, _context -> {:error, :unsupported} end)
-
-      assert {:ok, %{already_gone: true}} =
-               Events.delete_event_and_reconcile(
-                 "uid-unsupported",
-                 nil,
-                 {integration.id, integration.user_id},
-                 []
-               )
-    end
-
-    # A 404 says only that nothing was at the address the delete used: an
-    # event the account still has, or whose absence could not be checked, is
-    # not gone, and its booking stands.
-    for {lookup, reason} <- [
-          {{:ok, [:found_elsewhere]}, :not_found},
-          {{:error, :network_error}, {:unconfirmed, :network_error}}
-        ] do
-      test "leaves the linked meeting alone when the 404's lookup answers #{inspect(lookup)}",
-           %{integration: integration} do
-        meeting =
-          insert(:meeting,
-            calendar_integration_id: integration.id,
-            provider_event_id: "prov-elsewhere"
-          )
-
-        expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _context, _opts ->
-          {:error, :not_found}
-        end)
-
-        expect(Tymeslot.CalendarMock, :fetch_event, fn _ref, _context -> unquote(lookup) end)
-
-        assert {:error, unquote(reason)} =
-                 Events.delete_event_and_reconcile(
-                   "uid-elsewhere",
-                   "prov-elsewhere",
-                   {integration.id, integration.user_id},
-                   provider_event_id: "prov-elsewhere"
-                 )
-
-        {:ok, unchanged} = MeetingQueries.get_meeting(meeting.id)
-        assert unchanged.status == meeting.status
-        assert unchanged.calendar_sync_status == nil
-      end
-    end
-
-    # A calendar that is gone from the integration is not an event that is
-    # gone from the calendar: its bookings stand.
-    for reason <- [:unauthorized, :no_calendar_integration] do
-      test "leaves the linked meeting alone when the delete fails with #{reason}", %{
-        integration: integration
-      } do
-        meeting =
-          insert(:meeting,
-            calendar_integration_id: integration.id,
-            provider_event_id: "prov-kept"
-          )
-
-        expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _context, _opts ->
-          {:error, unquote(reason)}
-        end)
-
-        assert {:error, unquote(reason)} =
-                 Events.delete_event_and_reconcile(
-                   "uid-kept",
-                   "prov-kept",
-                   {integration.id, integration.user_id},
-                   []
-                 )
-
-        {:ok, unchanged} = MeetingQueries.get_meeting(meeting.id)
-        assert unchanged.status == meeting.status
-        assert unchanged.calendar_sync_status == nil
-      end
     end
   end
 

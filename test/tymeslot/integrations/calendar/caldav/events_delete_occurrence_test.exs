@@ -14,16 +14,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsDeleteOccurrenceTest do
   @moduletag :integrations
 
   import Mox
-  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Client
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
   alias Tymeslot.Integrations.Calendar.CalDAV.Provider, as: CalDAVProvider
-  alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
   alias Tymeslot.Integrations.Calendar.Providers.CaldavCommon
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
-  alias Tymeslot.Integrations.Calendar.Runtime.Operations
 
   setup :verify_on_exit!
 
@@ -246,46 +243,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsDeleteOccurrenceTest do
                )
 
       assert @new_exdate in lines(document)
-    end
-  end
-
-  describe "deleting an occurrence through the calendar context" do
-    setup do
-      with_scoped_config(:tymeslot, :calendar_module, Operations)
-
-      user = insert(:user)
-
-      integration =
-        insert(:calendar_integration,
-          user: user,
-          provider: "caldav",
-          base_url: "https://caldav.example.com",
-          calendar_paths: ["/cal/"]
-        )
-
-      %{user: user, integration: integration}
-    end
-
-    test "delete_event_and_reconcile/4 answers with the series' new document", %{
-      user: user,
-      integration: integration
-    } do
-      expect_put(self(), &ok_response/0)
-
-      assert {:ok, result} =
-               CalendarEvents.delete_event_and_reconcile(
-                 "weekly-sync@example.com",
-                 @href,
-                 {integration.id, user.id},
-                 occurrence: occurrence(),
-                 provider_event_id: @href
-               )
-
-      assert_received {:put, @url, body, "\"etag-1\""}
-      assert result.document == body
-      assert @new_exdate in lines(result.document)
-      assert result.uid == "weekly-sync@example.com"
-      assert result.integration_id == integration.id
     end
   end
 end

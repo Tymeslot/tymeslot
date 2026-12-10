@@ -11,7 +11,6 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   alias Tymeslot.Availability.Reach
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.Clock
-  alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalDAV.Client, as: CalDAVClient
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueWiring
@@ -25,7 +24,6 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Meetings.MeetingSchema
-  alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Profiles.ProfileQueries
@@ -250,71 +248,6 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   end
 
   @doc """
-  Deletes an event on the provider, then reconciles any Tymeslot meeting
-  linked to it as externally deleted.
-
-  The linked meeting is looked up before the delete, so its attendee email
-  can still be reported once the reconciliation has cancelled it. Nothing is
-  reconciled when the delete fails.
-
-  An event the account no longer has is not a failed delete (see
-  `delete_confirmed/3`): its booking is reconciled exactly as a successful
-  delete's would be, the result marked `already_gone: true`.
-
-  Returns `{:ok, result}` where `result` carries `:uid`, `:integration_id`,
-  `:reconcile_result` and, when a meeting was linked, `:meeting_attendee_email`.
-  A delete of one occurrence (the `occurrence:` option of `delete_event/3`)
-  also carries `:document`, the document the rest of the series now lives in.
-
-  An `{:error, _}` return means the provider refused the delete and the event
-  is still on the calendar. A reconciliation that fails once the event is
-  gone is not that: it is reported in `:reconcile_result`, whether it came
-  back as an error or blew up, so callers can tell the organiser their
-  booking may still stand rather than that the delete failed.
-  """
-  @spec delete_event_and_reconcile(
-          String.t(),
-          String.t() | nil,
-          {integration_id(), user_id()},
-          keyword()
-        ) :: {:ok, map()} | {:error, term()}
-  def delete_event_and_reconcile(
-        uid,
-        provider_event_id,
-        {integration_id, _user_id} = context,
-        opts
-      ) do
-    linked_meeting = live_linked_meeting(integration_id, provider_event_id, uid)
-
-    with {:ok, deleted} <- delete_confirmed(uid, context, opts) do
-      reconcile_result = reconcile_deleted(integration_id, provider_event_id, uid)
-
-      result =
-        Map.merge(deleted, %{
-          uid: uid,
-          integration_id: integration_id,
-          reconcile_result: reconcile_result
-        })
-
-      case linked_meeting do
-        {:ok, meeting} -> {:ok, Map.put(result, :meeting_attendee_email, meeting.attendee_email)}
-        {:error, :not_found} -> {:ok, result}
-      end
-    end
-  end
-
-  # Only a meeting that still expects its calendar event is cancelled by the
-  # delete; the copy of a cancelled, declined, expired or voided one is a
-  # plain event.
-  defp live_linked_meeting(integration_id, provider_event_id, uid) do
-    with {:ok, meeting} <- Sync.find_meeting(integration_id, provider_event_id, uid) do
-      if MeetingState.expects_calendar_event?(meeting),
-        do: {:ok, meeting},
-        else: {:error, :not_found}
-    end
-  end
-
-  @doc """
   Deletes an event as `delete_event/3` does with `missing: :error`, and
   settles what the delete's `:not_found` means.
 
@@ -363,23 +296,6 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   defp deleted(:ok), do: {:ok, %{}}
   defp deleted({:ok, %{document: document}}), do: {:ok, %{document: document}}
   defp deleted(error), do: error
-
-  # The event is already off the calendar by the time this runs, so a raise
-  # here must not escape as a failed delete: the caller would report an event
-  # that no longer exists as still needing deleting, and say nothing about the
-  # booking that was left standing. Reported as a failed reconciliation
-  # instead, which is what it is.
-  defp reconcile_deleted(integration_id, provider_event_id, uid) do
-    Sync.reconcile(integration_id, provider_event_id, uid, :deleted)
-  rescue
-    error ->
-      ErrorTracking.report_error(error, __STACKTRACE__, %{
-        calendar_integration_id: integration_id,
-        provider_event_id: provider_event_id
-      })
-
-      {:error, error}
-  end
 
   @doc """
   Whether a calendar event is linked to a Tymeslot meeting, matched by
