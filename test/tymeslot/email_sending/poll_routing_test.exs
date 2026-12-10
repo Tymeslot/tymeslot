@@ -292,7 +292,7 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
 
   defp settings(owner, address \\ "polls@brand.example.com") do
     Repo.insert!(
-      struct!(
+      EmailSendingTestHelpers.put_credentials(
         %SendingIdentitySchema{
           user_id: owner.id,
           host: "smtp.example.com",
@@ -305,7 +305,8 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
           tested_revision: 1,
           tested_at: Clock.utc_now()
         },
-        EmailSendingTestHelpers.encrypted_credentials(owner.id, "smtp-login", "smtp-password")
+        "smtp-login",
+        "smtp-password"
       )
     )
   end

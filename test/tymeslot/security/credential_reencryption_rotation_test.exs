@@ -69,8 +69,8 @@ defmodule Tymeslot.Security.CredentialReencryptionRotationTest do
     assert %{migrated_values: 2, unrecoverable: 0} = smtp
 
     swept = Repo.get!(SendingIdentitySchema, identity.id)
-    username_context = "user_sending_identities:username:#{user.id}"
-    password_context = "user_sending_identities:password:#{user.id}"
+    username_context = "user_sending_identities:username:#{user.id}:587:smtp.example.com"
+    password_context = "user_sending_identities:password:#{user.id}:587:smtp.example.com"
 
     assert Encryption.key_version(swept.username_encrypted, username_context) == {:ok, 2}
     assert Encryption.key_version(swept.password_encrypted, password_context) == {:ok, 2}

@@ -51,9 +51,6 @@ defmodule Tymeslot.EmailSendingTestHelpers do
   @doc "Inserts a tested, disabled identity with caller-supplied fixture credentials."
   @spec saved_smtp_settings(UserSchema.t(), map(), keyword()) :: SendingIdentitySchema.t()
   def saved_smtp_settings(user, attrs, overrides \\ []) do
-    credentials =
-      encrypted_credentials(user.id, Map.fetch!(attrs, "username"), Map.fetch!(attrs, "password"))
-
     settings = %{
       user_id: user.id,
       host: Map.fetch!(attrs, "host"),
@@ -67,20 +64,33 @@ defmodule Tymeslot.EmailSendingTestHelpers do
       tested_at: DateTime.utc_now()
     }
 
-    Repo.insert!(struct!(SendingIdentitySchema, Enum.concat([settings, credentials, overrides])))
+    SendingIdentitySchema
+    |> struct!(Enum.concat(settings, overrides))
+    |> put_credentials(Map.fetch!(attrs, "username"), Map.fetch!(attrs, "password"))
+    |> Repo.insert!()
   end
 
   @doc """
-  Both credential columns of `user_id`'s sending identity, encrypted under
-  the owner-bound context the application writes them with.
+  `identity` with both credential columns encrypted under the context the
+  application writes them with, bound to its owner, host and port.
   """
-  @spec encrypted_credentials(pos_integer(), String.t(), String.t()) :: keyword(binary())
-  def encrypted_credentials(user_id, username, password) do
+  @spec put_credentials(SendingIdentitySchema.t(), String.t(), String.t()) ::
+          SendingIdentitySchema.t()
+  def put_credentials(%SendingIdentitySchema{} = identity, username, password),
+    do: struct!(identity, encrypted_credentials(identity, username, password))
+
+  @doc """
+  Both credential columns for an identity on `server` (a map holding its
+  `user_id`, `host` and `port`), encrypted under the context the application
+  writes them with.
+  """
+  @spec encrypted_credentials(map(), String.t(), String.t()) :: keyword(binary())
+  def encrypted_credentials(server, username, password) do
     [
       username_encrypted:
-        Encryption.encrypt(username, SendingIdentitySchema.credential_context(user_id, :username)),
+        Encryption.encrypt(username, SendingIdentitySchema.credential_context(server, :username)),
       password_encrypted:
-        Encryption.encrypt(password, SendingIdentitySchema.credential_context(user_id, :password))
+        Encryption.encrypt(password, SendingIdentitySchema.credential_context(server, :password))
     ]
   end
 end

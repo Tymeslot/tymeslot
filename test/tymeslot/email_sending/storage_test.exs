@@ -83,7 +83,8 @@ defmodule Tymeslot.EmailSending.StorageTest do
     assert Repo.get(SendingIdentitySchema, settings.id) == nil
   end
 
-  defp context(user_id, field), do: "user_sending_identities:#{field}:#{user_id}"
+  defp context(user_id, field),
+    do: "user_sending_identities:#{field}:#{user_id}:587:smtp.example.com"
 
   defp insert_settings(user, overrides \\ []) do
     %SendingIdentitySchema{

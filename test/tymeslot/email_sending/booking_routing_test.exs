@@ -157,7 +157,7 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
 
   defp settings(owner, username, password, address) do
     settings =
-      struct!(
+      EmailSendingTestHelpers.put_credentials(
         %SendingIdentitySchema{
           user_id: owner.id,
           host: "smtp.example.com",
@@ -170,7 +170,8 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
           tested_revision: 1,
           tested_at: Clock.utc_now()
         },
-        EmailSendingTestHelpers.encrypted_credentials(owner.id, username, password)
+        username,
+        password
       )
 
     Repo.insert!(settings)

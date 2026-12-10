@@ -28,7 +28,7 @@ defmodule Tymeslot.Security.EncryptedStorage do
   read and rewrite each value under the same context.
 
   A context must be non-empty, unique across every table and column, and
-  prefixed with the table source (`"user_sending_identities:password:42"`),
+  prefixed with the table source (`"user_sending_identities:password:42:587:smtp.example.com"`),
   so no two columns can ever share one and accept each other's values.
   """
   @type column :: atom() | {atom(), {row_fields :: [atom()], (map() -> String.t())}}

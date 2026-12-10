@@ -72,16 +72,20 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
 
   @doc """
   Encrypts valid credential changes immediately before persistence, each
-  bound to its owner and field (`credential_context/2`).
+  bound to its owner, server and field (`credential_context/2`).
   """
   @spec encrypt_credentials(Ecto.Changeset.t()) :: Ecto.Changeset.t()
   def encrypt_credentials(%Ecto.Changeset{valid?: true} = changeset) do
-    user_id = get_field(changeset, :user_id)
+    server = %{
+      user_id: get_field(changeset, :user_id),
+      host: get_field(changeset, :host),
+      port: get_field(changeset, :port)
+    }
 
     Enum.reduce(@credential_fields, changeset, fn {plain, encrypted}, acc ->
       case fetch_change(acc, plain) do
         {:ok, value} ->
-          ciphertext = Encryption.encrypt(value, credential_context(user_id, plain))
+          ciphertext = Encryption.encrypt(value, credential_context(server, plain))
           acc |> put_change(encrypted, ciphertext) |> delete_change(plain)
 
         :error ->
@@ -93,39 +97,47 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
   def encrypt_credentials(changeset), do: changeset
 
   @doc """
-  Decrypts a stored credential (`:username` or `:password`) under its owner's
-  context. A ciphertext moved from another user's row or the other column
+  Decrypts a stored credential (`:username` or `:password`) under the row's
+  owner and server. A ciphertext moved from another user's row or the other
+  column, or left behind when the row's host or port changed underneath it,
   reports `{:error, :requires_reencryption}`.
   """
   @spec decrypt_credential(t(), :username | :password) ::
           {:ok, binary() | nil} | {:error, :requires_reencryption}
-  def decrypt_credential(%__MODULE__{user_id: user_id} = settings, field) do
+  def decrypt_credential(%__MODULE__{} = settings, field) do
     encrypted = Keyword.fetch!(@credential_fields, field)
 
     Encryption.decrypt_with_status(
       Map.fetch!(settings, encrypted),
-      credential_context(user_id, field)
+      credential_context(settings, field)
     )
   end
 
   @doc """
-  The encryption context binding a credential to its owner and field. Bound
-  to the user rather than the row, which has no id yet when a new identity's
-  credentials are encrypted; a user owns one identity.
+  The encryption context binding a credential to its owner, its server and
+  its field. Bound to the user rather than the row, which has no id yet when
+  a new identity's credentials are encrypted; a user owns one identity. The
+  host and port are bound so that a row whose server was rewritten in place
+  cannot hand its credentials to the new server. The host comes last, so the
+  context stays unambiguous whatever characters it holds.
   """
-  @spec credential_context(pos_integer(), :username | :password) :: String.t()
-  def credential_context(user_id, field)
-      when is_integer(user_id) and user_id > 0 and field in [:username, :password],
-      do: "user_sending_identities:#{field}:#{user_id}"
+  @spec credential_context(
+          %{user_id: pos_integer(), host: String.t(), port: pos_integer()},
+          :username | :password
+        ) :: String.t()
+  def credential_context(%{user_id: user_id, host: host, port: port}, field)
+      when is_integer(user_id) and user_id > 0 and is_binary(host) and host != "" and
+             is_integer(port) and port > 0 and field in [:username, :password],
+      do: "user_sending_identities:#{field}:#{user_id}:#{port}:#{host}"
 
   @doc """
   The ciphertext columns as the rotation sweep reads them: each with the row
-  field and function computing its context.
+  fields and function computing its context.
   """
   @spec encrypted_storage_columns() :: [Tymeslot.Security.EncryptedStorage.column()]
   def encrypted_storage_columns do
     for {plain, encrypted} <- @credential_fields do
-      {encrypted, {[:user_id], &credential_context(&1.user_id, plain)}}
+      {encrypted, {[:user_id, :host, :port], &credential_context(&1, plain)}}
     end
   end
 

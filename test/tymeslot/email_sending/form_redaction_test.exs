@@ -42,7 +42,7 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
 
     settings =
       Repo.insert!(
-        struct!(
+        EmailSendingTestHelpers.put_credentials(
           %SendingIdentitySchema{
             user_id: owner.id,
             host: "smtp.example.com",
@@ -55,11 +55,8 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
             tested_revision: 1,
             tested_at: DateTime.utc_now()
           },
-          EmailSendingTestHelpers.encrypted_credentials(
-            owner.id,
-            "stored-login-secret",
-            "stored-password-secret"
-          )
+          "stored-login-secret",
+          "stored-password-secret"
         )
       )
 

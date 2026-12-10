@@ -217,7 +217,7 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
         )
         |> Changeset.change(
           EmailSendingTestHelpers.encrypted_credentials(
-            owner.id,
+            %{original | host: "smtp.changed.example"},
             "updated-login",
             "updated-password"
           )
@@ -297,6 +297,26 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
       assert {:error, :credentials_unavailable} = EmailSending.delivery_credentials(sender)
     end
 
+    # A row rewritten in the database, bypassing the changeset that clears
+    # credentials on a server change, must not send them to the new server.
+    test "credentials stop opening when the stored host or port is rewritten", %{owner: owner} do
+      stored = settings(owner)
+      assert {:ok, sender} = EmailSending.resolve_booking_sender(resource(owner))
+
+      assert {:ok, %{password: "smtp-password-secret"}} =
+               EmailSending.delivery_credentials(sender)
+
+      for rewrite <- [[host: "relay.attacker.example"], [port: 465, security: :implicit_tls]] do
+        stored |> Changeset.change(rewrite) |> Repo.update!()
+
+        assert {:error, :credentials_unavailable} = EmailSending.delivery_credentials(sender)
+
+        stored
+        |> Changeset.change(host: stored.host, port: 587, security: :starttls)
+        |> Repo.update!()
+      end
+    end
+
     test "disabling the feature during an execution fails custom delivery closed", %{owner: owner} do
       settings(owner)
       booking = resource(owner)
@@ -317,7 +337,7 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
   # Resolution does not test SMTP: seed the same tested-row invariants as the
   # settings lifecycle so these boundary tests need no network fixture.
   defp settings(owner, attrs \\ %{}) do
-    struct!(
+    EmailSendingTestHelpers.put_credentials(
       %SendingIdentitySchema{
         user_id: owner.id,
         host: "smtp.customer.example",
@@ -330,11 +350,8 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
         tested_revision: 1,
         tested_at: DateTime.utc_now()
       },
-      EmailSendingTestHelpers.encrypted_credentials(
-        owner.id,
-        "smtp-login-secret",
-        "smtp-password-secret"
-      )
+      "smtp-login-secret",
+      "smtp-password-secret"
     )
     |> struct!(attrs)
     |> Repo.insert!()

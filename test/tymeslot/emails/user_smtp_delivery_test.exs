@@ -294,7 +294,7 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
   end
 
   defp sender(user) do
-    struct!(
+    EmailSendingTestHelpers.put_credentials(
       %SendingIdentitySchema{
         user_id: user.id,
         host: "smtp.example.com",
@@ -307,11 +307,8 @@ defmodule Tymeslot.Emails.UserSmtpDeliveryTest do
         tested_revision: 1,
         tested_at: Clock.utc_now()
       },
-      EmailSendingTestHelpers.encrypted_credentials(
-        user.id,
-        "smtp-user-#{user.id}",
-        "smtp-password-secret"
-      )
+      "smtp-user-#{user.id}",
+      "smtp-password-secret"
     )
     |> Repo.insert!()
     |> Sender.from_settings()

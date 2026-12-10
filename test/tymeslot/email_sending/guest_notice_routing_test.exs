@@ -214,7 +214,7 @@ defmodule Tymeslot.EmailSending.GuestNoticeRoutingTest do
 
   defp settings(owner) do
     settings =
-      struct!(
+      EmailSendingTestHelpers.put_credentials(
         %SendingIdentitySchema{
           user_id: owner.id,
           host: "smtp.example.com",
@@ -227,7 +227,8 @@ defmodule Tymeslot.EmailSending.GuestNoticeRoutingTest do
           tested_revision: 1,
           tested_at: Clock.utc_now()
         },
-        EmailSendingTestHelpers.encrypted_credentials(owner.id, "owner-account", "owner-secret")
+        "owner-account",
+        "owner-secret"
       )
 
     Repo.insert!(settings)

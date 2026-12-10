@@ -26,7 +26,7 @@ defmodule Tymeslot.Notifications.Email.ApprovalReleaseGuestTest do
 
     settings =
       Repo.insert!(
-        struct!(
+        EmailSendingTestHelpers.put_credentials(
           %SendingIdentitySchema{
             user_id: owner.id,
             host: "smtp.customer.example",
@@ -39,7 +39,8 @@ defmodule Tymeslot.Notifications.Email.ApprovalReleaseGuestTest do
             tested_revision: 1,
             tested_at: DateTime.utc_now()
           },
-          EmailSendingTestHelpers.encrypted_credentials(owner.id, "smtp-user", "smtp-password")
+          "smtp-user",
+          "smtp-password"
         )
       )
 

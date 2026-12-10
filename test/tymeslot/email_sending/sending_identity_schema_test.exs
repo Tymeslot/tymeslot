@@ -238,28 +238,66 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchemaTest do
     assert saved.password_encrypted == settings.password_encrypted
   end
 
-  test "binds each credential to its owner and field" do
+  test "binds each credential to its owner, server and field" do
     saved = stored_settings()
 
     assert Encryption.decrypt_with_status(
              saved.password_encrypted,
-             "user_sending_identities:password:7"
+             "user_sending_identities:password:7:587:smtp.example.com"
            ) == {:ok, "smtp-secret"}
 
     assert {:error, :requires_reencryption} =
              Encryption.decrypt_with_status(saved.password_encrypted)
 
-    assert {:error, :requires_reencryption} =
-             Encryption.decrypt_with_status(
-               saved.password_encrypted,
-               "user_sending_identities:username:7"
-             )
+    for context <- [
+          "user_sending_identities:username:7:587:smtp.example.com",
+          "user_sending_identities:password:8:587:smtp.example.com",
+          "user_sending_identities:password:7:465:smtp.example.com",
+          "user_sending_identities:password:7:587:relay.attacker.example",
+          "user_sending_identities:password:7"
+        ] do
+      assert {:error, :requires_reencryption} =
+               Encryption.decrypt_with_status(saved.password_encrypted, context)
+    end
+  end
+
+  test "a host rewritten underneath the stored ciphertexts no longer opens them" do
+    rewritten = %{stored_settings() | host: "relay.attacker.example"}
+
+    assert SendingIdentitySchema.decrypt_credential(rewritten, :username) ==
+             {:error, :requires_reencryption}
+
+    assert SendingIdentitySchema.decrypt_credential(rewritten, :password) ==
+             {:error, :requires_reencryption}
+  end
+
+  test "a port rewritten underneath the stored ciphertexts no longer opens them" do
+    rewritten = %{stored_settings() | port: 465, security: :implicit_tls}
+
+    assert SendingIdentitySchema.decrypt_credential(rewritten, :username) ==
+             {:error, :requires_reencryption}
+
+    assert SendingIdentitySchema.decrypt_credential(rewritten, :password) ==
+             {:error, :requires_reencryption}
+  end
+
+  test "a port change with new credentials binds them to the new port" do
+    saved =
+      stored_settings()
+      |> SendingIdentitySchema.changeset(%{
+        port: 465,
+        security: :implicit_tls,
+        username: "new-user",
+        password: "new-secret"
+      })
+      |> SendingIdentitySchema.encrypt_credentials()
+      |> Changeset.apply_changes()
+
+    assert SendingIdentitySchema.decrypt_credential(saved, :username) == {:ok, "new-user"}
+    assert SendingIdentitySchema.decrypt_credential(saved, :password) == {:ok, "new-secret"}
 
     assert {:error, :requires_reencryption} =
-             Encryption.decrypt_with_status(
-               saved.password_encrypted,
-               "user_sending_identities:password:8"
-             )
+             SendingIdentitySchema.decrypt_credential(%{saved | port: 587}, :password)
   end
 
   # A persisted identity of user 7 with both ciphertexts stored.

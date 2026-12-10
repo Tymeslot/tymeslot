@@ -236,7 +236,7 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
   # propagation. The transport's TLS/authentication lifecycle is covered in
   # EmailSendingTest; an enabled row still satisfies its database invariants.
   defp settings(owner, attrs \\ %{}) do
-    struct!(
+    EmailSendingTestHelpers.put_credentials(
       %SendingIdentitySchema{
         user_id: owner.id,
         host: "smtp.customer.example",
@@ -249,7 +249,8 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
         tested_revision: 1,
         tested_at: DateTime.utc_now()
       },
-      EmailSendingTestHelpers.encrypted_credentials(owner.id, "booking-user", "booking-password")
+      "booking-user",
+      "booking-password"
     )
     |> struct!(attrs)
     |> Repo.insert!()

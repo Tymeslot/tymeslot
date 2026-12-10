@@ -310,7 +310,7 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
 
   defp settings(owner, from_address) do
     Repo.insert!(
-      struct!(
+      EmailSendingTestHelpers.put_credentials(
         %SendingIdentitySchema{
           user_id: owner.id,
           host: "smtp.example.com",
@@ -323,11 +323,8 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
           tested_revision: 1,
           tested_at: Clock.utc_now()
         },
-        EmailSendingTestHelpers.encrypted_credentials(
-          owner.id,
-          "calendar-account",
-          "calendar-secret"
-        )
+        "calendar-account",
+        "calendar-secret"
       )
     )
   end

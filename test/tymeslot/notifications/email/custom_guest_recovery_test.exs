@@ -28,7 +28,7 @@ defmodule Tymeslot.Notifications.Email.CustomGuestRecoveryTest do
     owner = insert(:user)
 
     Repo.insert!(
-      struct!(
+      EmailSendingTestHelpers.put_credentials(
         %SendingIdentitySchema{
           user_id: owner.id,
           host: "smtp.customer.example",
@@ -41,7 +41,8 @@ defmodule Tymeslot.Notifications.Email.CustomGuestRecoveryTest do
           tested_revision: 1,
           tested_at: DateTime.utc_now()
         },
-        EmailSendingTestHelpers.encrypted_credentials(owner.id, "smtp-user", "smtp-password")
+        "smtp-user",
+        "smtp-password"
       )
     )
 
