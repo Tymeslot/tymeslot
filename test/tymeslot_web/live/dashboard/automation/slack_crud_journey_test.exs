@@ -288,6 +288,37 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCrudJourneyTest do
       assert Enum.sort(updated.events) == Enum.sort(all_events)
     end
 
+    @tag :capture_log
+    test "an edit past the write limit flashes the refusal and changes nothing", %{
+      conn: conn,
+      user: user,
+      integration: integration
+    } do
+      message = RateLimiterTestHelpers.exhaust_limit!(:webhook_write, user.id)
+      view = open_slack_tab(conn)
+
+      view
+      |> element(edit_button(integration))
+      |> render_click()
+
+      view
+      |> form("form[phx-submit='slack_update']", %{
+        "slack" => %{
+          "name" => "Blocked Rename",
+          "webhook_url" => "",
+          "webhook_channel_hint" => "#general",
+          "events" => ["meeting.cancelled"]
+        }
+      })
+      |> render_submit()
+
+      assert render(view) =~ HTML.html_escape(message)
+
+      assert [unchanged] = Slack.list_integrations(user.id)
+      assert unchanged.name == "Original Name"
+      assert unchanged.events == ["meeting.created"]
+    end
+
     test "leaving the webhook URL blank keeps the stored credential", %{
       conn: conn,
       user: user,
