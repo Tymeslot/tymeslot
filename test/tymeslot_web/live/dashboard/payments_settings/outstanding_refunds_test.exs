@@ -126,6 +126,26 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.OutstandingRefundsTest do
 
       assert html =~ "Not booked, paid 3 Nov 2026"
     end
+
+    # Refused at checkout, it is refunded automatically, whatever became of
+    # the session it was refused from.
+    test "is explained as an automatic refund, not a cancellation" do
+      html =
+        render_card(
+          payments: [
+            payment(
+              meeting:
+                build(:group_meeting, status: :cancelled, cancelled_at: ~U[2026-11-04 09:00:00Z]),
+              seat_payment: true,
+              participant_id: nil,
+              paid_at: ~U[2026-11-03 09:00:00Z]
+            )
+          ]
+        )
+
+      assert html =~ "Their refund is issued automatically"
+      refute html =~ "Cancelling never refunds on its own"
+    end
   end
 
   # Italian puts the article before the date, elided before a day read with

@@ -625,3 +625,8 @@ msgstr "Měna byla změněna. Ceny placených typů schůzek byly vynulovány."
 #, elixir-autogen, elixir-format
 msgid "Unable to verify subscription status. Please try again."
 msgstr "Stav předplatného se nepodařilo ověřit. Zkuste to prosím znovu."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
+#, elixir-autogen, elixir-format
+msgid "These bookings were confirmed, then expired when a request to move them went unanswered. They are not refunded automatically: refund them here or in Stripe."
+msgstr "Tyto rezervace byly potvrzeny, ale pak vypršely, protože žádost o jejich přesunutí zůstala bez odpovědi. Peníze se za ně automaticky nevracejí: vraťte je zde nebo ve Stripe."

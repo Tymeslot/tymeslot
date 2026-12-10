@@ -620,3 +620,8 @@ msgstr "Devise mise à jour. Les prix des types de réunion payants ont été r�
 #, elixir-autogen, elixir-format
 msgid "Unable to verify subscription status. Please try again."
 msgstr "Impossible de vérifier le statut de l’abonnement. Veuillez réessayer."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
+#, elixir-autogen, elixir-format
+msgid "These bookings were confirmed, then expired when a request to move them went unanswered. They are not refunded automatically: refund them here or in Stripe."
+msgstr "Ces réservations avaient été confirmées, puis ont expiré faute de réponse à une demande de report. Elles ne sont pas remboursées automatiquement : remboursez-les ici ou dans Stripe."
