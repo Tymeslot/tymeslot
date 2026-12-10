@@ -31,19 +31,19 @@ defmodule Tymeslot.EmailSending.Connections do
   The caller remains the lock holder and runs `fun` in its own process, keeping
   the delivery pipeline's ambiguity callbacks and claims in their original scope.
   An unavailable lock manager fails closed; no send runs without a reservation.
+  Whatever `fun` raises, throws or exits with propagates unchanged, after the
+  reservation is released.
   """
   @spec with_owner(pos_integer(), (-> result)) :: result | {:error, refusal()}
         when result: term()
   def with_owner(owner_id, fun)
       when is_integer(owner_id) and owner_id > 0 and is_function(fun, 0) do
     with_slot(owner_id, 1, fun)
-  rescue
-    _error ->
-      Logger.warning("User SMTP connection reservation unavailable")
-      {:error, :connection_unavailable}
   catch
-    _kind, _reason ->
-      Logger.warning("User SMTP connection reservation terminated")
+    # Only the acquisition request: the lock manager can stop, or fail to
+    # answer, between its lookup and the call.
+    :exit, {_reason, {GenServer, :call, [Lock, {:acquire, _key}, _timeout]}} ->
+      Logger.warning("User SMTP connection reservation unavailable")
       {:error, :connection_unavailable}
   end
 

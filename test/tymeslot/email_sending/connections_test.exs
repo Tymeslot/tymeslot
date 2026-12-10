@@ -1,13 +1,10 @@
 defmodule Tymeslot.EmailSending.ConnectionsTest do
   @moduledoc "Verifies owner-scoped SMTP reservations release on return and holder death."
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :emails
   @moduletag :security
-  @moduletag sync: :logger
-
-  import ExUnit.CaptureLog
 
   alias Tymeslot.EmailSending.Connections
 
@@ -40,17 +37,33 @@ defmodule Tymeslot.EmailSending.ConnectionsTest do
     assert {:ok, :recovered} = Connections.with_owner(owner_id, fn -> {:ok, :recovered} end)
   end
 
-  test "callback exceptions are sanitized and still release the reservation" do
+  test "callback exceptions propagate and still release the reservation" do
     owner_id = System.unique_integer([:positive])
     for _slot <- 1..(Connections.limit() - 1), do: hold(owner_id)
 
-    log =
-      capture_log(fn ->
-        assert {:error, :connection_unavailable} =
-                 Connections.with_owner(owner_id, fn -> raise "smtp-password-secret" end)
-      end)
+    assert_raise RuntimeError, "delivery bookkeeping failed", fn ->
+      Connections.with_owner(owner_id, fn -> raise "delivery bookkeeping failed" end)
+    end
 
-    refute log =~ "smtp-password-secret"
+    assert {:ok, :released} = Connections.with_owner(owner_id, fn -> {:ok, :released} end)
+  end
+
+  test "exits and throws from the callback propagate, including another server's call exit" do
+    owner_id = System.unique_integer([:positive])
+
+    assert catch_exit(Connections.with_owner(owner_id, fn -> exit(:send_failed) end)) ==
+             :send_failed
+
+    assert catch_throw(Connections.with_owner(owner_id, fn -> throw(:send_thrown) end)) ==
+             :send_thrown
+
+    assert {:noproc, {GenServer, :call, [:"no such server", :status, _timeout]}} =
+             catch_exit(
+               Connections.with_owner(owner_id, fn ->
+                 GenServer.call(:"no such server", :status)
+               end)
+             )
+
     assert {:ok, :released} = Connections.with_owner(owner_id, fn -> {:ok, :released} end)
   end
 
