@@ -419,9 +419,6 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   defp event_update_not_sent({:error, {:sender, reason}}, _event_uid),
     do: DeliveryOutcome.from_error(reason, "Failed to prepare event update sender")
 
-  defp event_update_not_sent({:error, reason}, _event_uid),
-    do: DeliveryOutcome.from_error(reason, "Failed to prepare event update notification")
-
   # Marks a sender resolution failure apart from the steps before it, which
   # describe the update, so each is reported as what it is.
   defp prepare_sender(details) do

@@ -122,7 +122,12 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
   context stays unambiguous whatever characters it holds.
   """
   @spec credential_context(
-          %{user_id: pos_integer(), host: String.t(), port: pos_integer()},
+          %{
+            required(:user_id) => pos_integer(),
+            required(:host) => String.t(),
+            required(:port) => pos_integer(),
+            optional(atom()) => any()
+          },
           :username | :password
         ) :: String.t()
   def credential_context(%{user_id: user_id, host: host, port: port}, field)
