@@ -116,6 +116,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
          "calendar_event_move:42:1d"
        ]},
     meeting_type_write: {42, ["meeting_type_write:42"]},
+    poll_create: {42, ["poll_create:42:10m", "poll_create:42:1d"]},
     meeting_type_autosave: {42, ["meeting_type_autosave:42"]},
     meeting_filter: {42, ["meeting_filter:42"]},
     avatar_upload: {42, ["avatar_upload:42"]},

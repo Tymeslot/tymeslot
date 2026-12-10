@@ -663,6 +663,19 @@ config :tymeslot, :invitation_limits,
   per_host_hour: 60,
   per_host_day: 300
 
+# The most of each kind one account may hold at once (see
+# Tymeslot.Security.AccountTotals). A deployment raises any of them in its own
+# config, e.g. `config :tymeslot, :account_totals, meeting_types: 500`, and
+# `nil` turns one off. Read at runtime.
+config :tymeslot, :account_totals,
+  meeting_types: 100,
+  # Drafts and polls still open for votes
+  open_polls: 200,
+  calendar_integrations: 20,
+  video_integrations: 20,
+  # Invitation links not yet revoked, expired or booked
+  invitations: 100
+
 # Poll email rate limits, counted per address emailed (see
 # Tymeslot.Polls.EmailLimits). A deployment overrides any key in its own
 # config, e.g. `config :tymeslot, :poll_email_limits, per_recipient_day: 20`.

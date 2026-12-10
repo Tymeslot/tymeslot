@@ -29,6 +29,7 @@ defmodule Tymeslot.Polls do
   }
 
   alias Tymeslot.Repo
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.EncryptedString
 
   @pubsub Tymeslot.PubSub
@@ -69,6 +70,10 @@ defmodule Tymeslot.Polls do
 
   A host without a calendar connected is refused with `{:error, :no_calendar}`:
   the voting page stays closed until they have one.
+
+  A host already holding their total of drafts and open polls is refused with
+  `{:error, {:total_reached, :open_polls}}` (`Tymeslot.Security.AccountTotals`),
+  and one creating polls too fast with `{:error, {:throttled, message}}`.
   """
   @spec create_poll(integer(), map()) ::
           {:ok, PollSchema.t()}
@@ -83,6 +88,8 @@ defmodule Tymeslot.Polls do
              | :no_username
              | :no_calendar
              | {:rate_limited, non_neg_integer()}
+             | AccountTotals.refusal()
+             | {:throttled, String.t()}
              | Ecto.Changeset.t()}
   defdelegate create_poll(user_id, attrs), to: Creation
 
@@ -94,7 +101,8 @@ defmodule Tymeslot.Polls do
   held on it (`PollSchema.draft_invitees/1`) rather than invited, and nothing
   is emailed. It needs no calendar or username yet. Its meeting type and
   times are held to the rules `create_poll/2` applies, so a draft never
-  carries a time already past or more times than a poll may have.
+  carries a time already past or more times than a poll may have. It is held
+  to the same total and rate limit as `create_poll/2`.
   """
   @spec create_draft(integer(), map()) ::
           {:ok, PollSchema.t()}
@@ -104,6 +112,8 @@ defmodule Tymeslot.Polls do
              | :location_not_found
              | :too_many_slots
              | :slot_in_past
+             | AccountTotals.refusal()
+             | {:throttled, String.t()}
              | Ecto.Changeset.t()}
   defdelegate create_draft(user_id, attrs), to: Creation
 

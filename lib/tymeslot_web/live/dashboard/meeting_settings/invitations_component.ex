@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsComponent do
   alias Tymeslot.Clock
   alias Tymeslot.Invitations
   alias Tymeslot.Invitations.InvitationStatus
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Utils.DateTimeUtils
   alias TymeslotWeb.Components.CoreComponents.Feedback
   alias TymeslotWeb.Dashboard.DashboardFormat
@@ -76,6 +77,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsComponent do
 
       {:error, :rate_limited, message} ->
         {:noreply, socket |> assign(form_error: message) |> assign_form(params)}
+
+      {:error, {:total_reached, _kind} = refusal} ->
+        {:noreply,
+         socket |> assign(form_error: AccountTotals.message(refusal)) |> assign_form(params)}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply,

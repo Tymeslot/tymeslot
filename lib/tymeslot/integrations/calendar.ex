@@ -415,27 +415,14 @@ defmodule Tymeslot.Integrations.Calendar do
   Validates and creates a read-only feed subscription, given a recent sign-in.
   """
   @spec create_subscription_with_validation(user_id(), %{String.t() => term()}, keyword()) ::
-          {:ok, integration()}
-          | {:error,
-             {:form_errors, %{String.t() => term()}}
-             | {:changeset, Ecto.Changeset.t()}
-             | {:rate_limited, String.t()}
-             | :unattributable
-             | :reauthentication_required}
+          {:ok, integration()} | {:error, Creation.refusal()}
   defdelegate create_subscription_with_validation(user_id, params, opts \\ []), to: Creation
 
   @doc """
   Validates and creates a read-only Exchange (EWS) integration (recent sign-in).
   """
   @spec create_exchange_with_validation(user_id(), %{String.t() => term()}, keyword()) ::
-          {:ok, integration()}
-          | {:error,
-             {:form_errors, %{String.t() => term()}}
-             | {:changeset, Ecto.Changeset.t()}
-             | {:rate_limited, String.t()}
-             | :unattributable
-             | :duplicate_integration
-             | :reauthentication_required}
+          {:ok, integration()} | {:error, Creation.refusal() | :duplicate_integration}
   defdelegate create_exchange_with_validation(user_id, params, opts),
     to: ExchangeCreation,
     as: :create_with_validation

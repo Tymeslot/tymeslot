@@ -25,6 +25,7 @@ defmodule Tymeslot.Integrations.Video.OAuthCallback do
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Integrations.Video.Zoom.ZoomOAuthHelper
+  alias Tymeslot.Security.AccountTotals
 
   # Every helper exchanges with the same `(code, redirect_uri, opts)` shape;
   # the state and its flow are verified here, before the code is spent.
@@ -216,7 +217,7 @@ defmodule Tymeslot.Integrations.Video.OAuthCallback do
       fn existing -> Reconnect.save(existing, reactivation_attrs) end,
       fn ->
         AccountMatch.create_with_race_protection(
-          fn -> VideoIntegrationQueries.create(create_attrs) end,
+          fn -> create(create_attrs) end,
           fn ->
             VideoIntegrationQueries.get_by_account_for_user(
               user_id,
@@ -248,9 +249,14 @@ defmodule Tymeslot.Integrations.Video.OAuthCallback do
          )}
 
       {:error, :not_found} ->
-        VideoIntegrationQueries.create(
-          Map.merge(token_attrs, %{user_id: user_id, name: name, provider: provider})
-        )
+        create(Map.merge(token_attrs, %{user_id: user_id, name: name, provider: provider}))
     end
+  end
+
+  # A new account, as opposed to one reconnected or reactivated, counts
+  # against the user's total of video integrations.
+  defp create(%{user_id: user_id} = attrs) do
+    with :ok <- AccountTotals.check(:video_integrations, user_id),
+         do: VideoIntegrationQueries.create(attrs)
   end
 end

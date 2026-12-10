@@ -270,6 +270,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     |> fetch_readable()
   end
 
+  @doc "Counts the user's calendar integrations, active or not."
+  @spec count_for_user(pos_integer()) :: non_neg_integer()
+  def count_for_user(user_id) do
+    CalendarIntegrationSchema
+    |> where([c], c.user_id == ^user_id)
+    |> Repo.aggregate(:count)
+  end
+
   @doc """
   Creates a new calendar integration.
   """

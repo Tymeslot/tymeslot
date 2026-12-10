@@ -281,6 +281,14 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
   defp except_integration(query, nil), do: query
   defp except_integration(query, id), do: where(query, [v], v.id != ^id)
 
+  @doc "Counts the user's video integrations, active or not."
+  @spec count_for_user(pos_integer()) :: non_neg_integer()
+  def count_for_user(user_id) do
+    VideoIntegrationSchema
+    |> where([v], v.user_id == ^user_id)
+    |> Repo.aggregate(:count)
+  end
+
   @doc """
   Creates a new video integration.
   """

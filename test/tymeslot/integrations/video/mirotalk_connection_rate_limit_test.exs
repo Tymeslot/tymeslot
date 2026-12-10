@@ -15,6 +15,7 @@ defmodule Tymeslot.Integrations.Video.MiroTalkConnectionRateLimitTest do
   @moduletag :security
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.HealthCheck.Assessor
@@ -32,7 +33,9 @@ defmodule Tymeslot.Integrations.Video.MiroTalkConnectionRateLimitTest do
       {:ok, %Req.Response{status: 200, body: "{}"}}
     end)
 
-    :ok
+    # Spending the bucket connects as many integrations as it allows, which is
+    # the account's total of video integrations; the total is not under test.
+    with_scoped_config(:tymeslot, :account_totals, video_integrations: nil)
   end
 
   describe "interactive connection tests" do

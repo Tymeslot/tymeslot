@@ -34,6 +34,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
   alias Ecto.Changeset
   alias Tymeslot.Polls
   alias Tymeslot.Polls.{Invitations, PollLocation, PollSchema}
+  alias Tymeslot.Security.AccountTotals
 
   alias TymeslotWeb.Dashboard.Polls.{
     AvailabilityWeek,
@@ -426,6 +427,15 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
       # that, so it is said once rather than under a field.
       {:error, :no_calendar} ->
         Flash.error(PollInvite.error_message(:no_calendar))
+        {:noreply, socket}
+
+      # Refusals about the host's account rather than this poll.
+      {:error, {:total_reached, _kind} = refusal} ->
+        Flash.error(AccountTotals.message(refusal))
+        {:noreply, socket}
+
+      {:error, {:throttled, message}} ->
+        Flash.error(message)
         {:noreply, socket}
 
       {:error, reason} ->

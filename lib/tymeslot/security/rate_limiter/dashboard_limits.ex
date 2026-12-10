@@ -1,7 +1,7 @@
 defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
   @moduledoc """
   The rate limits for the dashboard's write actions, per organiser: webhooks,
-  integrations, calendar edits, meeting types, uploads, theme and embed
+  integrations, calendar edits, meeting types, polls, uploads, theme and embed
   settings, the meeting actions, and the organiser's sending budget with the
   per-address limit that goes with it. `Limits` merges these entries into its
   own with `merge_disjoint/1`, and its moduledoc describes the shape of an
@@ -146,6 +146,15 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
       limit: 60,
       window_ms: 30 * @minute,
       operation: "meeting type write"
+    ],
+    # New polls and drafts, charged once the submission is valid
+    # (`Tymeslot.Polls.Creation`).
+    poll_create: [
+      prefix: "poll_create",
+      scope: :user,
+      tiers: [{"10m", 20, 10 * @minute}, {"1d", 100, @day}],
+      operation: "poll creation",
+      action: dgettext_noop("errors", "new polls")
     ],
     meeting_type_autosave: [
       prefix: "meeting_type_autosave",

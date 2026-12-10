@@ -42,13 +42,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Creation do
   """
   @spec create_with_validation(user_id(), %{String.t() => term()}, keyword()) ::
           {:ok, CalendarIntegrationSchema.t()}
-          | {:error,
-             {:form_errors, %{String.t() => term()}}
-             | {:changeset, Ecto.Changeset.t()}
-             | {:rate_limited, String.t()}
-             | :unattributable
-             | :duplicate_integration
-             | :reauthentication_required}
+          | {:error, Creation.refusal() | :duplicate_integration}
   def create_with_validation(user_id, params, opts \\ [])
       when is_integer(user_id) and is_map(params) do
     metadata = Keyword.get(opts, :metadata, %{})

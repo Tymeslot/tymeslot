@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Integrations.Video.InputValidation, as: VideoInputValidation
   alias Tymeslot.Integrations.Video.ProviderConfig
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.VideoSettings.ComponentView
@@ -329,6 +330,9 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
   defp handle_create_result({:error, %Ecto.Changeset{} = changeset}, _provider, socket) do
     base_error(socket, FormErrors.first(changeset, field_labels()))
   end
+
+  defp handle_create_result({:error, {:total_reached, _kind} = refusal}, _provider, socket),
+    do: base_error(socket, AccountTotals.message(refusal))
 
   # A provider with a single fixed host (kMeet) allows one active integration.
   defp handle_create_result({:error, :provider_already_connected}, _provider, socket) do

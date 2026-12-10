@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
   alias Tymeslot.Integrations.Calendar.Exchange.Creation, as: ExchangeCreation
   alias Tymeslot.Integrations.Calendar.InputValidation, as: CalendarInputValidation
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Utils.SanitizeMerge
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.CalendarSettings.Components
@@ -276,6 +277,11 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
        },
        is_saving: false
      )}
+  end
+
+  defp handle_create_integration_result({:error, {:total_reached, _kind} = refusal}, socket) do
+    {:noreply,
+     assign(socket, form_errors: %{generic: [AccountTotals.message(refusal)]}, is_saving: false)}
   end
 
   defp handle_create_integration_result({:error, {:form_errors, errors}}, socket) do

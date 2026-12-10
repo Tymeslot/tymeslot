@@ -89,6 +89,14 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
     Repo.all(query)
   end
 
+  @doc "Counts the user's meeting types that are not archived."
+  @spec count_unarchived(integer()) :: non_neg_integer()
+  def count_unarchived(user_id) do
+    MeetingTypeSchema
+    |> where([mt], mt.user_id == ^user_id and not mt.is_archived)
+    |> Repo.aggregate(:count)
+  end
+
   @doc """
   Gets a meeting type by ID and user ID.
   """

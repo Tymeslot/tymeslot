@@ -33,6 +33,7 @@ defmodule Tymeslot.Integrations.Video do
   alias Tymeslot.Integrations.Video.Urls
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.EncryptedString
 
   @behaviour Tymeslot.Security.EncryptedStorage
@@ -194,7 +195,11 @@ defmodule Tymeslot.Integrations.Video do
   # ---------------
   @doc """
   Connects a video account for `user_id`. Needs a recent sign-in
-  (`opts[:session_token]`, see the moduledoc).
+  (`opts[:session_token]`, see the moduledoc). A user already holding their
+  total of video integrations is refused with
+  `{:error, {:total_reached, :video_integrations}}`
+  (`Tymeslot.Security.AccountTotals`), as is an OAuth connection of a new
+  account (`complete_oauth/4`).
   """
   @spec create_integration(
           pos_integer(),
@@ -231,7 +236,8 @@ defmodule Tymeslot.Integrations.Video do
   # are connected through their callback (`complete_oauth/4`) rather than
   # here, so they skip the checks that need a user-supplied config.
   defp create_pipeline(provider, attrs) do
-    with :ok <- check_no_duplicate(provider, attrs),
+    with :ok <- AccountTotals.check(:video_integrations, attrs.user_id),
+         :ok <- check_no_duplicate(provider, attrs),
          :ok <- validate_new_config(provider, attrs),
          :ok <- JoinHostRestriction.check(attrs.user_id, provider, attrs),
          :ok <- probe_on_create(provider, attrs) do
