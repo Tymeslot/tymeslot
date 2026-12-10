@@ -1054,11 +1054,13 @@ Tymeslot supports multiple OAuth providers for authentication and calendar/video
    - Select **Delegated permissions** and add the following:
      ```
      Calendars.ReadWrite - Read and write to user calendars
+     Calendars.ReadWrite.Shared - Read and write user and shared calendars
      User.Read - Sign in and read user profile
      offline_access - Maintain access to data you have given it access to
      openid - Sign users in
      profile - View users' basic profile
      ```
+   - `Calendars.ReadWrite.Shared` is only requested when a user clicks **Upgrade** on an Outlook calendar connection, to reach calendars other people share with them. Microsoft grants it to work or school accounts only, and an organisation may require an administrator to grant consent for it before its users can upgrade.
    - Click **Add permissions**
    - (Optional) Click **Grant admin consent** if deploying for an organization
 
