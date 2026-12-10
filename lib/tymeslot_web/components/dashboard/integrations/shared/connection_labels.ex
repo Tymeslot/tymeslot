@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels 
   alike.
   """
 
+  alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Shared.StoredReason
 
@@ -34,14 +35,18 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels 
 
   The failure is shown only once `HealthCheck.attention_status/2` calls the
   connection `:unhealthy` (a streak of failed syncs), not after a single one,
-  and a successful sync clears it. Every calendar sync writer stores a fixed
-  msgid, so it is translated here like a reconnection reason.
+  and a successful sync clears it. A sync that completed but for another
+  person's mailbox the connection lists, which refused its read, leaves a
+  notice there that is shown however healthy the connection is
+  (`DelegatedMailboxes.refusal_notice?/1`). Every calendar sync writer stores
+  a fixed msgid, so it is translated here like a reconnection reason.
   """
   @spec calendar_notice(map(), map() | nil) :: String.t() | nil
   def calendar_notice(integration, health_state) do
     reconnect_reason(integration) ||
-      if HealthCheck.attention_status(integration, health_state) == :unhealthy,
-        do: stored_reason(integration)
+      if HealthCheck.attention_status(integration, health_state) == :unhealthy or
+           DelegatedMailboxes.refusal_notice?(Map.get(integration, :sync_error)),
+         do: stored_reason(integration)
   end
 
   defp stored_reason(%{sync_error: reason}) when is_binary(reason) do

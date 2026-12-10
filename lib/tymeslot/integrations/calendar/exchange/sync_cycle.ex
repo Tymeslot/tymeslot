@@ -39,10 +39,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   blocks on.
 
   The availability read runs first. The login's own read failing ends the
-  run without writing anything. Another person's mailbox failing does not
-  end it: that mailbox's last busy time stays in place, the rest of the
-  cycle runs and completes as it would, stamps included, and the failure is
-  the cycle's outcome. A mailbox that keeps refusing would otherwise stop
+  run without writing anything. Another person's mailbox failing, in either
+  read, does not end it: that mailbox's last busy time and items stay in
+  place, the rest of the cycle runs and completes as it would, stamps
+  included, and the failure is the cycle's outcome. A mailbox that keeps refusing would otherwise stop
   the login's own items being read every cycle. The stamps stay honest:
   `last_external_sync_at` is read as "the items and the login's busy time
   are current" (the grid's freshness, the sweep's cadence, an event's
@@ -196,9 +196,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   defp sync(integration) do
     {from, to} = Sync.window()
 
-    with {:ok, busy_uids, delegated_failure} <- refresh_busy_intervals(integration, from, to),
-         {:ok, item_uids, item_read} <- refresh_items(integration, from, to) do
-      {:ok, busy_uids ++ item_uids, item_read, delegated_failure}
+    with {:ok, busy_uids, busy_failure} <- refresh_busy_intervals(integration, from, to),
+         {:ok, item_uids, item_read, item_failure} <- refresh_items(integration, from, to) do
+      {:ok, busy_uids ++ item_uids, item_read, busy_failure || item_failure}
     end
   end
 
@@ -279,9 +279,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
 
   # --- The grid half ---
 
-  # One client config per selected calendar. A failure on any one of them
-  # fails the item read rather than caching a partial view: half a mailbox on
-  # the grid is a grid nobody can trust.
+  # One client config per selected calendar. A failure on any of the login's
+  # own fails the item read rather than caching a partial view: half a
+  # mailbox on the grid is a grid nobody can trust. A calendar of another
+  # person's mailbox failing keeps its last rows and is carried to the end of
+  # the cycle, as in the availability half (`ItemCache.delegated_failure/3`).
   #
   # Which of the two reads runs is decided per integration rather than per
   # folder, so a run is either a full replacement or a set of incremental
@@ -309,8 +311,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
       full_refresh_items(integration, from, to, %{})
     else
       case ItemCache.incremental_refresh(integration, from, to) do
-        {:ok, uids} ->
-          {:ok, uids, :incremental}
+        {:ok, uids, failure} ->
+          {:ok, uids, :incremental, failure}
 
         {:error, :full_sync_required, integration, pending} ->
           full_refresh_items(integration, from, to, pending)
@@ -324,21 +326,33 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   defp full_refresh_items(integration, from, to, pending) do
     read_at = DateTime.utc_now()
 
-    with {:ok, events} <- fetch_all_calendars(integration, from, to),
+    with {:ok, events, unread, failure} <- fetch_all_calendars(integration, from, to),
          {:ok, _adopted} <- StandInQueries.adopt(integration.id, events),
-         {:ok, uids} <- write(integration, @display_only, events, {from, to}, read_at: read_at) do
+         {:ok, uids} <-
+           write(integration, events, {from, to}, read_at: read_at, except_calendars: unread) do
       ItemCache.bootstrap_sync_states(integration, pending)
-      {:ok, uids, :full}
+      {:ok, uids, :full, failure}
     end
   end
 
+  # Answers the events read, the folders of other people's mailboxes that
+  # could not be, and the first of their failures.
   defp fetch_all_calendars(integration, from, to) do
     integration
     |> Provider.item_client_configs()
-    |> Enum.reduce_while({:ok, []}, fn client, {:ok, acc} ->
+    |> Enum.reduce_while({:ok, [], [], nil}, fn client, {:ok, acc, unread, failed} ->
       case fetch_one_calendar(integration, client, from, to) do
-        {:ok, events} -> {:cont, {:ok, acc ++ events}}
-        {:error, _reason} = error -> {:halt, error}
+        {:ok, events} ->
+          {:cont, {:ok, acc ++ events, unread, failed}}
+
+        {:error, reason} = error ->
+          case ItemCache.delegated_failure(integration, client, reason) do
+            nil ->
+              {:halt, error}
+
+            failure ->
+              {:cont, {:ok, acc, [to_string(client.calendar_id) | unread], failed || failure}}
+          end
       end
     end)
   end
@@ -360,14 +374,22 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   # --- Writing ---
 
   # Guarded per role. Asking whether the integration holds *any* rows would
-  # have a populated availability half veto an honestly empty grid half.
-  defp write(integration, role, events, window, opts) do
+  # have a populated availability half veto an honestly empty grid half, and
+  # the rows kept for folders that could not be read are not the ones being
+  # replaced either.
+  defp write(integration, events, window, opts) do
+    scope =
+      case Keyword.fetch!(opts, :except_calendars) do
+        [] -> @display_only
+        unread -> {:role_except_calendars, @display_only, unread}
+      end
+
     with {:guard, :ok} <-
-           {:guard, Sync.refuse_empty_over_populated(integration, role, events, window)},
-         {:ok, _count} <- Sync.full_refresh_for_role(integration, role, events, opts) do
+           {:guard, Sync.refuse_empty_over_populated(integration, scope, events, window)},
+         {:ok, _count} <- Sync.full_refresh_for_role(integration, @display_only, events, opts) do
       {:ok, Enum.map(events, & &1.uid)}
     else
-      {:guard, {:error, reason}} -> {:error, {reason, role}}
+      {:guard, {:error, reason}} -> {:error, {reason, @display_only}}
       {:error, reason} -> {:error, reason}
     end
   end

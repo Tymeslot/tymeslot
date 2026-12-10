@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.DelegatedMailboxes do
   """
 
   alias Tymeslot.Integrations.Calendar.CredentialFields
+  alias Tymeslot.Workers.SyncExchangeCalendarWorker
 
   @max_mailboxes 20
 
@@ -77,6 +78,23 @@ defmodule Tymeslot.Integrations.Calendar.DelegatedMailboxes do
        do: :not_found
 
   defp mailbox_reason(code), do: code
+
+  @doc """
+  Whether `sync_error` is the notice an Exchange sync leaves when a mailbox
+  in the list refused its read or does not exist. Such a sync completed for
+  everything else, so the connection counts as healthy and the notice is
+  shown on its own (`Tymeslot.Workers.SyncHealth`).
+  """
+  @spec refusal_notice?(String.t() | nil) :: boolean()
+  def refusal_notice?(sync_error) when is_binary(sync_error) do
+    Enum.any?(
+      [:permission, :not_found],
+      &(SyncExchangeCalendarWorker.sync_error_message({:delegated_mailbox_unreachable, nil, &1}) ==
+          sync_error)
+    )
+  end
+
+  def refusal_notice?(_sync_error), do: false
 
   @doc """
   Checks a list for the rules that need no other field: its length, and that

@@ -29,6 +29,18 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabelsT
       assert ConnectionLabels.calendar_notice(integration, nil) == nil
     end
 
+    # A sync that completed but for a mailbox the connection lists keeps the
+    # connection healthy; the owner still has to hear about that mailbox.
+    test "shows a mailbox's refusal while the connection is healthy" do
+      notice =
+        "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+
+      integration = %{is_active: true, needs_reauth: false, sync_error: notice}
+
+      assert ConnectionLabels.calendar_notice(integration, @healthy) == notice
+      assert ConnectionLabels.calendar_notice(integration, nil) == notice
+    end
+
     test "gives the reconnection reason first, paused or not" do
       flagged = %{is_active: false, needs_reauth: true, sync_error: "Please reconnect."}
 

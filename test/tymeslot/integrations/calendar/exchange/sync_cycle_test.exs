@@ -195,6 +195,62 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
       assert role_of(own_stand_in) == "display_only"
     end
 
+    # Its owner withdrawing the login's rights to the folder must not stop the
+    # login's own items being read: the full item read goes on past it.
+    test "refusing its items keeps their rows and the login's own are read in full", %{
+      integration: integration
+    } do
+      integration = put_own_and_alex_calendars(integration)
+      alex_item = item_row(integration, "alex-cal", "Alex's meeting")
+
+      stub_full_sync(
+        intervals: %{@own => [default_interval()], @alex => [@alex_interval]},
+        find_item: refused_for_alex(ExchangeFixtures.find_item_response(), "FindItem")
+      )
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :permission}} =
+               SyncCycle.run(integration)
+
+      assert [%{summary: "Standup"}] = own_items(integration)
+      assert Repo.get!(ProviderCalendarEventSchema, alex_item.id).summary == "Alex's meeting"
+
+      assert {:ok, %{last_external_sync_at: %DateTime{}, last_full_sync_at: %DateTime{}}} =
+               CalendarIntegrationQueries.get(integration.id)
+    end
+
+    test "refusing its changes keeps their rows and the login's own are read incrementally", %{
+      integration: integration
+    } do
+      integration = put_own_and_alex_calendars(integration)
+
+      stub_full_sync(
+        intervals: %{@own => [default_interval()], @alex => [@alex_interval]},
+        find_item: own_folder_only(ExchangeFixtures.find_item_response())
+      )
+
+      assert :ok = SyncCycle.run(integration)
+      assert [row] = own_items(integration)
+      alex_item = item_row(integration, "alex-cal", "Alex's meeting")
+
+      stub_full_sync(
+        intervals: %{@own => [default_interval()], @alex => [@alex_interval]},
+        sync_folder_items:
+          refused_for_alex(
+            ExchangeFixtures.sync_folder_items_response([{:update, row.provider_event_id}],
+              sync_state: "sync-state-2"
+            ),
+            "SyncFolderItems"
+          ),
+        get_item: ExchangeFixtures.get_item_response(subject: "Standup, renamed")
+      )
+
+      assert {:error, {:delegated_mailbox_unreachable, @alex, :permission}} =
+               integration |> Repo.reload!() |> SyncCycle.run()
+
+      assert [%{summary: "Standup, renamed"}] = own_items(integration)
+      assert Repo.get!(ProviderCalendarEventSchema, alex_item.id).summary == "Alex's meeting"
+    end
+
     test "switched to show has its busy time dropped, even beside an empty mailbox of the login",
          %{integration: integration} do
       stub_full_sync(intervals: %{@own => [], @alex => [@alex_interval]})
@@ -223,6 +279,46 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
       ]
     )
     |> Repo.update!()
+  end
+
+  defp put_own_and_alex_calendars(integration) do
+    integration
+    |> Changeset.change(
+      calendar_list: [
+        %CalendarEntry{id: "own-cal", name: "Calendar", primary: true, selected: true},
+        %CalendarEntry{
+          id: "alex-cal",
+          name: "Calendar",
+          owner_address: "alex@example.com",
+          selected: true,
+          blocks_availability: true
+        }
+      ]
+    )
+    |> Repo.update!()
+  end
+
+  defp item_row(integration, calendar_id, summary) do
+    insert(:provider_calendar_event,
+      calendar_integration: integration,
+      provider: "exchange",
+      provider_calendar_id: calendar_id,
+      provider_event_id: "item-in-#{calendar_id}",
+      summary: summary,
+      role: "display_only",
+      start_at: ~U[2026-09-03 13:00:00.000000Z],
+      end_at: ~U[2026-09-03 14:00:00.000000Z]
+    )
+  end
+
+  # Answers a read of Alex's folder with the server refusing the login, and
+  # any other with `response`.
+  defp refused_for_alex(response, operation) do
+    fn body ->
+      if body =~ ~s(Id="alex-cal"),
+        do: ExchangeFixtures.failed_response(operation, "ErrorAccessDenied"),
+        else: response
+    end
   end
 
   defp stand_in(integration, calendar_id) do

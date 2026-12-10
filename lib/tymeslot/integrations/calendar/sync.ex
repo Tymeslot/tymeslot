@@ -72,7 +72,10 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   """
   @spec refuse_empty_over_populated(
           CalendarIntegrationSchema.t(),
-          String.t() | {:calendar, String.t(), String.t()} | nil,
+          String.t()
+          | {:calendar, String.t(), String.t()}
+          | {:role_except_calendars, String.t(), [String.t()]}
+          | nil,
           [CalendarEvent.t()],
           {DateTime.t(), DateTime.t()}
         ) :: :ok | {:error, :empty_feed_with_populated_cache}
@@ -197,7 +200,9 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   `CalDAV.OfflineQueue`-style recovery keyed on that flag never applies to it.
 
   `read_at: datetime` in `opts` leaves a row written since the read began
-  (`IntegrationCacheQueries.replace_cached_rows/4`).
+  (`IntegrationCacheQueries.replace_cached_rows/4`), and
+  `except_calendars: provider_calendar_ids` the rows of calendars the read
+  could not answer for, which keep their last rows.
   """
   @spec full_refresh_for_role(
           CalendarIntegrationSchema.t(),
@@ -211,8 +216,11 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
         calendar_events,
         opts \\ []
       )
-      when is_binary(role) and is_list(calendar_events),
-      do: full_refresh(integration, {:role, role}, role, calendar_events, opts)
+      when is_binary(role) and is_list(calendar_events) do
+    {except, opts} = Keyword.pop(opts, :except_calendars, [])
+    scope = if except == [], do: {:role, role}, else: {:role_except_calendars, role, except}
+    full_refresh(integration, scope, role, calendar_events, opts)
+  end
 
   @doc """
   `full_refresh_for_role/4` for the rows of one calendar alone: a read that
