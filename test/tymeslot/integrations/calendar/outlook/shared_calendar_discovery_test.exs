@@ -51,6 +51,76 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedCalendarDiscoveryTest do
     end
   end
 
+  # The shape Graph gives a personal Microsoft account signed in under an
+  # address of its own domain: every calendar, the default included, is
+  # owned by an internal `outlook_…` address, and the built-in birthday and
+  # holiday calendars cannot be shared onwards.
+  test "a personal account's own calendars under its internal address are not labelled" do
+    integration = outlook_integration("mail@example.org")
+    internal = %{"name" => "Sam Host", "address" => "outlook_E8430000AB12CD34@outlook.com"}
+
+    stub_calendars([
+      %{
+        "id" => "own-default",
+        "name" => "Calendar",
+        "canEdit" => true,
+        "canShare" => true,
+        "isDefaultCalendar" => true,
+        "owner" => internal
+      },
+      %{
+        "id" => "own-birthdays",
+        "name" => "Birthdays",
+        "canEdit" => false,
+        "canShare" => false,
+        "isDefaultCalendar" => false,
+        "owner" => internal
+      },
+      %{
+        "id" => "own-holidays",
+        "name" => "United Kingdom holidays",
+        "canEdit" => false,
+        "canShare" => false,
+        "isDefaultCalendar" => false,
+        "owner" => %{internal | "address" => "OUTLOOK_e8430000ab12cd34@outlook.com"}
+      }
+    ])
+
+    assert {:ok, calendars} = Provider.discover_calendars(integration)
+    assert length(calendars) == 3
+    assert Enum.reject(calendars, &match?(%{owner_name: nil, owner_address: nil}, &1)) == []
+  end
+
+  # A delegate with full rights may share the principal's calendar onwards,
+  # so `canShare` cannot mark a calendar as the account's own.
+  test "a calendar the account may share onwards is still labelled with its owner" do
+    integration = outlook_integration(@account_email)
+
+    stub_calendars([
+      %{
+        "id" => "own-default",
+        "name" => "Calendar",
+        "canShare" => true,
+        "isDefaultCalendar" => true,
+        "owner" => %{"name" => "Host", "address" => @account_email}
+      },
+      %{
+        "id" => "boss-delegated",
+        "name" => "Calendar",
+        "canEdit" => true,
+        "canShare" => true,
+        "isDefaultCalendar" => false,
+        "owner" => %{"name" => "Pat Principal", "address" => "pat@example.com"}
+      }
+    ])
+
+    assert {:ok, calendars} = Provider.discover_calendars(integration)
+    by_id = Map.new(calendars, &{&1.id, &1})
+
+    assert %{owner_name: "Pat Principal", owner_address: "pat@example.com"} =
+             by_id["boss-delegated"]
+  end
+
   test "labels shared and delegated calendars with their owner, and the account's own with none" do
     integration = outlook_integration(@account_email)
 
