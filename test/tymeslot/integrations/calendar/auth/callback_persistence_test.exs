@@ -272,7 +272,9 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
       assert Map.new(stored.calendar_list, &{&1.id, &1.blocks_availability}) == %{
                "own-default" => true,
                "own-projects" => false,
-               "alex-shared" => true
+               # Another person's newly listed calendar never starts blocking
+               # until the host chooses it.
+               "alex-shared" => false
              }
 
       assert stored.default_booking_calendar_id == "own-projects"

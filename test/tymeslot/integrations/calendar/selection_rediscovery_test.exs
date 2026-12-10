@@ -2,7 +2,8 @@ defmodule Tymeslot.Integrations.Calendar.SelectionRediscoveryTest do
   @moduledoc """
   A rediscovered calendar keeps the owner's choices, whether it is selected
   and whether it blocks availability, and a new one arrives deselected with
-  the blocking default its discovery gave it.
+  the blocking default its discovery gave it; another person's calendar
+  arrives neither selected nor blocking.
   """
   use ExUnit.Case, async: true
   @moduletag :calendar
@@ -51,6 +52,24 @@ defmodule Tymeslot.Integrations.Calendar.SelectionRediscoveryTest do
       assert [work, birthdays] = Selection.unify_discovered_with_existing(discovered, [])
       assert {work.selected, work.blocks_availability} == {false, true}
       assert {birthdays.selected, birthdays.blocks_availability} == {false, false}
+    end
+
+    # Another person's calendar a rediscovery finds (a CalDAV proxy grant, a
+    # mailbox an Exchange login lists) must not start blocking the host's
+    # availability with that person's diary before the host chooses it.
+    test "brings another person's newly discovered calendar in off, neither shown nor blocking" do
+      discovered = [
+        %{id: "/dav/sam/calendar/", name: "Calendar"},
+        %{id: "/dav/alex/calendar/", name: "Calendar", owner_name: "Alex"},
+        %{id: "jo-cal", name: "Calendar", owner_address: "jo@example.com"}
+      ]
+
+      existing = [%{"id" => "/dav/sam/calendar/", "selected" => true}]
+
+      assert [own, alex, jo] = Selection.unify_discovered_with_existing(discovered, existing)
+      assert {own.selected, own.blocks_availability} == {true, true}
+      assert {alex.selected, alex.blocks_availability} == {false, false}
+      assert {jo.selected, jo.blocks_availability} == {false, false}
     end
   end
 end
