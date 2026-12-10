@@ -588,6 +588,13 @@ defmodule Tymeslot.Integrations.Calendar do
     as: :reconnect_and_resume_for_user
 
   @doc """
+  The paths of the calendars a reconnect picker comes up with ticked: the
+  ones `integration` syncs now. See `Reconnection.selected_paths/1`.
+  """
+  @spec reconnect_selected_paths(integration()) :: [String.t()]
+  defdelegate reconnect_selected_paths(integration), to: Reconnection, as: :selected_paths
+
+  @doc """
   Finalise the account-change branch by persisting the user's selected
   calendars alongside the new credentials. See
   `reconnect_caldav_integration/3` and `Reconnection.finalise_for_user/3`.

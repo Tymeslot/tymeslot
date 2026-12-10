@@ -445,7 +445,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
     assign(socket,
       phase: :calendar_selection,
       discovery_payload: payload,
-      selected_paths: Enum.filter(integration.calendar_paths || [], &is_binary/1),
+      selected_paths: Calendar.reconnect_selected_paths(integration),
       booking_paths: booking_paths,
       form_errors: %{},
       is_submitting: false

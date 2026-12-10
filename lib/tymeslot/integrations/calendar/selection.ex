@@ -159,12 +159,10 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
   def persist_discovered(%{id: id}, discovered) do
     result =
       CalendarSelectionQueries.with_locked(id, fn fresh ->
-        {discovered, unread} = against_listed_mailboxes(fresh, discovered)
-
         merged =
-          discovered
+          fresh
+          |> against_listed_mailboxes(discovered)
           |> unify_discovered_with_existing(fresh.calendar_list)
-          |> Kernel.++(unread)
           |> keep_selection_if_emptied(fresh.calendar_list)
 
         with {:ok, updated} <- write_selection(fresh, calendar_list_attrs(merged)) do
@@ -184,30 +182,41 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
     end
   end
 
-  # An Exchange discovery reads the other people's mailboxes the integration
-  # listed when it started, and the list may have changed before it is back
-  # (`Exchange.DelegatedMailboxUpdate`). Measured against the list on the
-  # locked row, a calendar of a mailbox taken off it meanwhile is not brought
-  # back, and one of a mailbox added meanwhile, which the discovery could not
-  # have read, is kept as stored rather than recorded as gone from the server.
-  # A listed mailbox the server no longer opens fails the discovery as a
-  # whole, so it never reaches here.
-  defp against_listed_mailboxes(fresh, discovered) do
-    if ProviderConfig.ews?(fresh.provider) do
-      listed = MapSet.new(fresh.delegated_mailboxes || [])
+  @doc """
+  For an Exchange integration, `discovered` measured against the other
+  people's mailboxes the integration lists: a calendar of a mailbox not on
+  the list is left out, and the stored calendars of a listed mailbox that
+  `discovered` holds nothing of are appended as stored. Any other provider's
+  `discovered` is returned as it is.
+
+  Measured against the locked row, a discovery that was on the network while
+  the list changed (`Exchange.DelegatedMailboxUpdate`) brings back no
+  calendar of a mailbox taken off it, and records none of a mailbox added to
+  it as gone from the server. A reconnect, whose discovery reads the login's
+  own mailbox alone, keeps every listed mailbox's calendars the same way. A
+  listed mailbox the server refuses fails a discovery that asks about it as a
+  whole, so it never reaches here.
+  """
+  @spec against_listed_mailboxes(
+          Tymeslot.Integrations.Calendar.CalendarIntegrationSchema.t(),
+          list()
+        ) :: list()
+  def against_listed_mailboxes(integration, discovered) do
+    if ProviderConfig.ews?(integration.provider) do
+      listed = MapSet.new(integration.delegated_mailboxes || [])
       discovered = Enum.filter(discovered, &(owner(&1) in [nil | MapSet.to_list(listed)]))
       read = MapSet.new(discovered, &owner/1)
 
       unread =
-        (fresh.calendar_list || [])
-        |> Enum.map(&CalendarEntry.normalize/1)
+        (integration.calendar_list || [])
+        |> Enum.map(&(&1 |> CalendarEntry.normalize() |> CalendarEntry.with_defaults()))
         |> Enum.filter(
           &(MapSet.member?(listed, owner(&1)) and not MapSet.member?(read, owner(&1)))
         )
 
-      {discovered, unread}
+      discovered ++ unread
     else
-      {discovered, []}
+      discovered
     end
   end
 
