@@ -70,6 +70,8 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
     default_discover = fn provider, url, username, password ->
       # Past the host breaker: a reconnect is how a server that recovered
       # gets used again, and the breaker its outage opened would refuse it.
+      # The connection form asks for credentials alone, so the settings that
+      # are not credentials come from the integration.
       Workflows.discover_and_filter_calendars(
         provider,
         url,
@@ -77,6 +79,7 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
         password,
         integration.user_id,
         skip_breaker: true,
+        verify_ssl: integration.verify_ssl,
         known_calendars: integration.calendar_list
       )
     end

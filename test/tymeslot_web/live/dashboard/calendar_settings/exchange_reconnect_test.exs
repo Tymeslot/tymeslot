@@ -39,9 +39,14 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ExchangeReconnectTest do
     :ok
   end
 
-  # Answers the login's own `FindFolder` with its calendar, `cal-1`.
+  # Answers the login's own `FindFolder` with its calendar, `cal-1`, and
+  # tells the test the connect options each request was sent with.
   defp stub_exchange do
-    stub(Tymeslot.HTTPClientMock, :post, fn _url, body, _headers, _opts ->
+    test_pid = self()
+
+    stub(Tymeslot.HTTPClientMock, :post, fn _url, body, _headers, opts ->
+      send(test_pid, {:connect_options, opts[:connect_options]})
+
       {:ok,
        %Req.Response{
          status: 200,
@@ -142,5 +147,16 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ExchangeReconnectTest do
       |> Provider.build_booking_client_config()
 
     assert booking_client.booking_folder_id == "alex-cal"
+  end
+
+  test "reconnects a server with a self-signed certificate the integration accepts",
+       %{conn: conn, user: user} do
+    integration = exchange(user, verify_ssl: false)
+
+    stub_exchange()
+    view = reconnect(conn, integration)
+
+    assert_received {:connect_options, [transport_opts: [verify: :verify_none]]}
+    assert has_element?(view, "#caldav-reconnect-calendars-form")
   end
 end
