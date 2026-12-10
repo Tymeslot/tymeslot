@@ -73,10 +73,15 @@ defmodule Tymeslot.EmailSending do
   Resolves a scheduling resource's authoritative owner to a credential-free sender.
 
   An attached sender is reused only for the same owner, preserving one identity
-  across an execution's recipient copies. Legacy callers without an owner can
-  use the platform only while the feature is off. Callers must establish the
-  owner as `:organizer_user_id` from their loaded resource or trusted snapshot,
-  never the recipient. Poll and payment handlers map their host ID to this key.
+  across an execution's recipient copies. Callers must establish the owner as
+  `:organizer_user_id` from their loaded resource or trusted snapshot, never
+  the recipient. Poll and payment handlers map their host ID to this key.
+
+  A resource whose `:organizer_user_id` is `nil` has no owner (meetings
+  without an organizer exist) and sends from the platform. While the feature
+  is on, a resource without the key, or with an owner who no longer exists,
+  is refused with `{:error, :owner_not_found}`, so a caller that never
+  established the owner cannot bypass the owner's own server.
   """
   @spec resolve_booking_sender(map()) :: {:ok, Sender.t()} | {:error, atom()}
   def resolve_booking_sender(resource) when is_map(resource) do
@@ -87,7 +92,9 @@ defmodule Tymeslot.EmailSending do
         {:ok, sender}
 
       nil ->
-        resolve_owner_sender(owner_id)
+        if deployment_enabled?(),
+          do: resolve_owner_sender(Map.fetch(resource, :organizer_user_id)),
+          else: {:ok, Sender.platform(owner_id)}
 
       _invalid_or_foreign ->
         {:error, :invalid_sender}
@@ -126,21 +133,17 @@ defmodule Tymeslot.EmailSending do
 
   def delivery_credentials(_sender), do: {:error, :invalid_sender}
 
-  defp resolve_owner_sender(owner_id) do
-    cond do
-      not deployment_enabled?() ->
-        {:ok, Sender.platform(owner_id)}
+  defp resolve_owner_sender({:ok, nil}), do: {:ok, Sender.platform(nil)}
 
-      not (is_integer(owner_id) and owner_id > 0 and owner_id <= @max_id) ->
-        {:error, :owner_not_found}
-
-      true ->
-        case Auth.get_user(owner_id) do
-          {:ok, _owner} -> owner_sender(owner_id)
-          {:error, :not_found} -> {:error, :owner_not_found}
-        end
+  defp resolve_owner_sender({:ok, owner_id})
+       when is_integer(owner_id) and owner_id > 0 and owner_id <= @max_id do
+    case Auth.get_user(owner_id) do
+      {:ok, _owner} -> owner_sender(owner_id)
+      {:error, :not_found} -> {:error, :owner_not_found}
     end
   end
+
+  defp resolve_owner_sender(_missing_or_invalid), do: {:error, :owner_not_found}
 
   # Withdrawn access sends from the platform and leaves the saved identity
   # untouched, so it is used again, as it was, once access returns.

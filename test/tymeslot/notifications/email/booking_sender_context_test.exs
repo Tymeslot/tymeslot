@@ -45,15 +45,14 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
     assert loaded.organizer_user_id == nil
   end
 
-  test "a missing owner discards before any recipient callback" do
+  test "an ownerless booking carries the platform sender to its recipient callback" do
     meeting = insert(:meeting)
 
-    assert {:discard, reason} =
-             MeetingEmails.with_meeting(meeting.id, "sender test", fn _meeting ->
-               flunk("an ownerless booking cannot use a previous SMTP identity")
-             end)
+    assert {:ok, loaded} =
+             MeetingEmails.with_meeting(meeting.id, "sender test", &{:ok, &1})
 
-    assert MeetingEmails.expected_discard?(reason)
+    assert loaded.organizer_user_id == nil
+    assert loaded.email_sender == Sender.platform(nil)
   end
 
   test "a deleted owner's booking discards before any recipient callback" do

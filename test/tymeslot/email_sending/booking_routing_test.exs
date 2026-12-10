@@ -24,6 +24,8 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
   @moduletag :emails
   @moduletag :integration
 
+  @platform "bookings@platform.example"
+
   defmodule Destination do
     @moduledoc false
     @behaviour Tymeslot.EmailSending.Destination
@@ -153,6 +155,31 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
     message()
     assert :ok = run(job, 3)
     refute_received {:smtp_relay, {:message, _more}}
+  end
+
+  test "a meeting without an organizer is confirmed from the platform sender", context do
+    use_relay(context.certificates, auth_users: %{"owner-account" => "owner-secret"})
+
+    with_config(:tymeslot,
+      email: Keyword.put(Application.fetch_env!(:tymeslot, :email), :from_email, @platform)
+    )
+
+    meeting =
+      insert(:meeting,
+        organizer_user_id: nil,
+        organizer_email: context.owner.email,
+        attendee_email: "guest@example.com"
+      )
+
+    job =
+      %{"action" => "send_confirmation_emails", "meeting_id" => meeting.id}
+      |> EmailWorker.new()
+      |> Oban.insert!()
+
+    assert :ok = run(job)
+
+    assert_received {:email, %{to: [{_name, "guest@example.com"}], from: {_from, @platform}}}
+    refute_received {:smtp_relay, {:message, _custom}}
   end
 
   defp settings(owner, username, password, address) do

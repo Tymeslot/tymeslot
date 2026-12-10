@@ -42,10 +42,26 @@ defmodule Tymeslot.EmailSending.SenderResolverTest do
         assert {:error, :invalid_sender} = EmailSending.resolve_booking_sender(invalid)
       end
 
-      for invalid <- [nil, 0, -1, "1", 1.0, 9_223_372_036_854_775_808] do
+      assert {:error, :owner_not_found} =
+               EmailSending.resolve_booking_sender(%{attendee_email: "guest@example.com"})
+
+      for invalid <- [0, -1, "1", 1.0, 9_223_372_036_854_775_808] do
         assert {:error, :owner_not_found} =
                  EmailSending.resolve_booking_sender(%{organizer_user_id: invalid})
       end
+    end
+
+    test "a resource without an organizer sends from the platform" do
+      assert {:ok, sender} = EmailSending.resolve_booking_sender(%{organizer_user_id: nil})
+      assert sender == Sender.platform(nil)
+      assert %Sender{kind: :platform, owner_id: nil} = sender
+      assert sender.from_address == "bookings@platform.example"
+
+      assert {:ok, ^sender} =
+               EmailSending.resolve_booking_sender(%{
+                 organizer_user_id: nil,
+                 email_sender: sender
+               })
     end
 
     test "a deleted owner cannot resolve an old resource", %{owner: owner} do
