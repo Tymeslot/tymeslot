@@ -8,6 +8,11 @@ defmodule Tymeslot.Profiles.ReservedPaths do
   alias Tymeslot.Demo
   alias Tymeslot.Locales
   alias Tymeslot.Profiles.BrandNames
+  alias Tymeslot.Profiles.ReservedWordFile
+
+  @system_words_path Path.expand("../../../priv/reserved_usernames/system_words.txt", __DIR__)
+  @external_resource @system_words_path
+  @system_words ReservedWordFile.words!(@system_words_path)
 
   @doc """
   Whether `username` is reserved, so no organiser may choose it.
@@ -48,6 +53,7 @@ defmodule Tymeslot.Profiles.ReservedPaths do
   @doc """
   Returns a list of top-level paths and usernames that are reserved for system use.
   Includes system routes, security-sensitive terms, brand-related paths, inappropriate content,
+  the protocol and account words in `priv/reserved_usernames/system_words.txt`,
   and the words a deployment adds for routes of its own (`config :tymeslot, :extra_reserved_usernames`).
   """
   @spec list() :: [String.t()]
@@ -56,6 +62,7 @@ defmodule Tymeslot.Profiles.ReservedPaths do
     TymeslotWeb.static_paths() ++
       locale_paths() ++
       system_paths() ++
+      @system_words ++
       AppEnv.get_env(:tymeslot, :extra_reserved_usernames, []) ++
       brand_paths() ++
       security_paths() ++

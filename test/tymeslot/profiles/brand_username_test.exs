@@ -18,6 +18,7 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
   alias Tymeslot.Profiles.ReservedWordFile
   alias Tymeslot.Profiles.Settings
   alias Tymeslot.Profiles.Usernames
+  alias Tymeslot.Security.FieldValidators.UsernameValidator
 
   @lists Path.expand("../../../priv/reserved_usernames", __DIR__)
 
@@ -113,6 +114,13 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
       assert length(names) > 3000
       assert Enum.filter(names, &(String.length(&1) < 4)) == []
     end
+
+    test "every extra system word is a username someone could otherwise choose" do
+      words = ReservedWordFile.words!(Path.join(@lists, "system_words.txt"))
+
+      assert words != []
+      assert Enum.reject(words, &(UsernameValidator.validate(&1) == :ok)) == []
+    end
   end
 
   describe "choosing a username" do
@@ -140,6 +148,9 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
       with_scoped_config(:tymeslot, :reserve_brand_usernames, false)
 
       assert {:error, "This username is reserved"} = Profiles.change_username(profile, "admin")
+      # From the extended system word list.
+      assert {:error, "This username is reserved"} =
+               Profiles.change_username(profile, "webmaster")
     end
 
     test "a suggested username never names a brand" do
