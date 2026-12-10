@@ -30,7 +30,7 @@ defmodule Tymeslot.Bookings.FollowCalendar do
   alias Tymeslot.Meetings.MeetingCalendarQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
-  alias Tymeslot.Meetings.VideoRooms
+  alias Tymeslot.Meetings.VideoRoomJoinUrls
   alias Tymeslot.Notifications.{Events, Orchestrator}
   alias Tymeslot.Repo
   alias Tymeslot.Workers.VideoSyncWorker
@@ -137,7 +137,7 @@ defmodule Tymeslot.Bookings.FollowCalendar do
         calendar_sync_status: nil,
         calendar_sync_status_dismissed_at: nil
       },
-      VideoRooms.refreshed_join_url_attrs(current, start_time)
+      VideoRoomJoinUrls.refreshed_join_url_attrs(current, start_time)
     )
   end
 

@@ -20,7 +20,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Meetings.Seats
-  alias Tymeslot.Meetings.VideoRooms
+  alias Tymeslot.Meetings.VideoRoomJoinUrls
   alias Tymeslot.MeetingTypes.Reminders
   alias Tymeslot.Polls.PollQueries
   alias Tymeslot.Profiles
@@ -441,7 +441,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       # read: it is not a column on the meeting, because a booking has any
       # number of guests. It names nobody, so one link serves them all and
       # the payload carries it once however many guests it is sent to.
-      guest_video_url: VideoRooms.guest_join_url(meeting)
+      guest_video_url: VideoRoomJoinUrls.guest_join_url(meeting)
     }
   end
 

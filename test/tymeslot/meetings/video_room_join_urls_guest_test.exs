@@ -1,4 +1,4 @@
-defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
+defmodule Tymeslot.Meetings.VideoRoomJoinUrlsGuestTest do
   @moduledoc """
   The link a booking's guests are given.
 
@@ -14,7 +14,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
   and on a server that does not enforce tokens the room stayed reachable by
   URL alone, which is the very thing the tokens exist to prevent.
 
-  `VideoRooms.guest_join_url/1` builds that link at send time. It names
+  `VideoRoomJoinUrls.guest_join_url/1` builds that link at send time. It names
   nobody, so no guest enters as the booker, and it never confers moderator
   rights. Every other provider's link is unchanged: they hand back the room
   URL they always did.
@@ -36,7 +36,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Meetings.Guests
-  alias Tymeslot.Meetings.VideoRooms
+  alias Tymeslot.Meetings.VideoRoomJoinUrls
   alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.TestMocks
 
@@ -73,7 +73,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
     test "hands the guests a token that names nobody and is not a moderator", %{
       meeting: meeting
     } do
-      url = VideoRooms.guest_join_url(meeting)
+      url = VideoRoomJoinUrls.guest_join_url(meeting)
 
       assert String.starts_with?(url, @room_url <> "?jwt=")
 
@@ -84,7 +84,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
     end
 
     test "scopes the token to this booking's room and to its start time", %{meeting: meeting} do
-      claims = meeting |> VideoRooms.guest_join_url() |> verified_claims()
+      claims = meeting |> VideoRoomJoinUrls.guest_join_url() |> verified_claims()
 
       assert claims["room"] == @room_id
       assert claims["exp"] == DateTime.to_unix(meeting.start_time) + @grace_seconds
@@ -97,13 +97,13 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
       assert {:ok, %{is_active: false}} =
                Video.toggle_integration(user.id, meeting.video_integration_id)
 
-      assert VideoRooms.guest_join_url(meeting) == @room_url
+      assert VideoRoomJoinUrls.guest_join_url(meeting) == @room_url
     end
 
     test "hands out the room URL once the integration is gone", %{meeting: meeting, user: user} do
       assert {:ok, :deleted} = Video.delete_integration(user.id, meeting.video_integration_id)
 
-      assert VideoRooms.guest_join_url(meeting) == @room_url
+      assert VideoRoomJoinUrls.guest_join_url(meeting) == @room_url
     end
   end
 
@@ -112,7 +112,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
       integration = create_jitsi(user, [])
       meeting = insert_meeting(user, integration, "jitsi")
 
-      assert VideoRooms.guest_join_url(meeting) == @room_url
+      assert VideoRoomJoinUrls.guest_join_url(meeting) == @room_url
     end
 
     test "hands out the bare room URL on a provider whose links carry no token", %{user: user} do
@@ -125,7 +125,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
 
       meeting = insert_meeting(user, integration, "mirotalk")
 
-      assert VideoRooms.guest_join_url(meeting) == @room_url
+      assert VideoRoomJoinUrls.guest_join_url(meeting) == @room_url
     end
 
     test "hands out the room URL for a booking whose room was never attached", %{user: user} do
@@ -137,7 +137,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
           video_room_enabled: false
         })
 
-      assert VideoRooms.guest_join_url(meeting) == @room_url
+      assert VideoRoomJoinUrls.guest_join_url(meeting) == @room_url
     end
 
     test "answers nothing for a booking with no video at all", %{user: user} do
@@ -148,7 +148,7 @@ defmodule Tymeslot.Meetings.VideoRoomsGuestJoinUrlTest do
           organizer_email: user.email
         )
 
-      assert VideoRooms.guest_join_url(meeting) == nil
+      assert VideoRoomJoinUrls.guest_join_url(meeting) == nil
     end
   end
 

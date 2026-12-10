@@ -53,7 +53,7 @@ defmodule Tymeslot.Bookings.Reschedule do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Scheduling
-  alias Tymeslot.Meetings.VideoRooms
+  alias Tymeslot.Meetings.VideoRoomJoinUrls
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Notifications.{Events, GuestNotifications, Orchestrator}
   alias Tymeslot.Repo
@@ -240,7 +240,7 @@ defmodule Tymeslot.Bookings.Reschedule do
         calendar_sync_status_dismissed_at: nil
       }
       |> Map.merge(RescheduleGate.attributes(meeting_type, start_dt, meeting))
-      |> Map.merge(VideoRooms.refreshed_join_url_attrs(meeting, start_dt))
+      |> Map.merge(VideoRoomJoinUrls.refreshed_join_url_attrs(meeting, start_dt))
       |> Map.merge(location_attrs)
 
     case Repo.transaction(fn ->
