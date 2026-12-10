@@ -28,12 +28,15 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   alias Tymeslot.Profiles
   alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.{ErrorMessages, FormInput, View}
   alias TymeslotWeb.Helpers.FormErrors
+  alias TymeslotWeb.Hooks.ModalHook
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
   @impl Phoenix.LiveComponent
   def mount(socket) do
     {:ok,
-     assign(socket,
+     socket
+     |> ModalHook.mount_modal(custom_sender_acknowledgement: false, delete_custom_sender: false)
+     |> assign(
        current_user: nil,
        profile: nil,
        initialized_owner_id: nil,
@@ -44,10 +47,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
        form_errors: %{},
        form_generation: 0,
        custom_smtp_open: false,
-       acknowledgement_open: false,
-       acknowledgement_understood: false,
        pending: nil,
-       confirm_delete: false,
        notice: nil,
        error_message: nil
      )}
@@ -72,12 +72,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       socket
       |> cancel_pending()
       |> apply_settings(nil)
-      |> assign(
-        initialized_owner_id: nil,
-        settings_loaded: false,
-        acknowledgement_open: false,
-        acknowledgement_understood: false
-      )
+      |> close_acknowledgement()
+      |> assign(initialized_owner_id: nil, settings_loaded: false)
     else
       socket
     end
@@ -104,16 +100,18 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   def handle_event("toggle_custom_smtp", _params, socket),
     do: with_ready(socket, &toggle_custom_smtp/1, allow_pending: true, allow_closed: true)
 
-  def handle_event("custom_sending_acknowledgement_change", params, socket) do
-    with_acknowledgement_open(
-      socket,
-      &assign(&1, :acknowledgement_understood, understood?(params))
-    )
+  # The checkbox carries no value; the server holds whether it is ticked.
+  def handle_event("custom_sending_acknowledgement_change", _params, socket) do
+    with_acknowledgement_open(socket, fn socket ->
+      ModalHook.show_modal(socket, :custom_sender_acknowledgement, %{
+        understood: not understood?(socket)
+      })
+    end)
   end
 
-  def handle_event("continue_custom_sending", params, socket) do
+  def handle_event("continue_custom_sending", _params, socket) do
     with_acknowledgement_open(socket, fn socket ->
-      if understood?(params), do: acknowledge(socket), else: socket
+      if understood?(socket), do: acknowledge(socket), else: socket
     end)
   end
 
@@ -130,14 +128,22 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     end)
   end
 
+  # The modal holds the version it was opened for, so confirming deletes that
+  # identity or nothing.
   def handle_event("request_delete_smtp", _params, socket) do
     with_ready(socket, fn socket ->
-      if socket.assigns.settings, do: assign(socket, :confirm_delete, true), else: socket
+      case socket.assigns.settings do
+        %Settings{} = settings ->
+          ModalHook.show_modal(socket, :delete_custom_sender, Settings.version(settings))
+
+        nil ->
+          socket
+      end
     end)
   end
 
   def handle_event("cancel_delete_smtp", _params, socket),
-    do: with_ready(socket, &assign(&1, :confirm_delete, false))
+    do: with_ready(socket, &ModalHook.hide_modal(&1, :delete_custom_sender))
 
   def handle_event("delete_smtp", _params, socket), do: with_ready(socket, &delete_settings/1)
 
@@ -189,7 +195,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp toggle_custom_smtp(%{assigns: %{custom_smtp_open: false}} = socket) do
     if EmailSending.acknowledged?(socket.assigns.current_user),
       do: open_setup(socket),
-      else: assign(socket, acknowledgement_open: true, acknowledgement_understood: false)
+      else: open_acknowledgement(socket)
   end
 
   defp toggle_custom_smtp(socket) do
@@ -225,8 +231,14 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     |> assign(:custom_smtp_open, true)
   end
 
-  defp understood?(%{"acknowledgement" => %{"understood" => "true"}}), do: true
-  defp understood?(_params), do: false
+  defp open_acknowledgement(socket),
+    do: ModalHook.show_modal(socket, :custom_sender_acknowledgement, %{understood: false})
+
+  defp close_acknowledgement(socket),
+    do: ModalHook.hide_modal(socket, :custom_sender_acknowledgement)
+
+  defp understood?(socket),
+    do: match?(%{understood: true}, socket.assigns.custom_sender_acknowledgement_modal_data)
 
   # Setup is already open when a test was refused for a missing
   # acknowledgement; then continuing only closes the modal.
@@ -241,9 +253,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     end
   end
 
-  defp close_acknowledgement(socket),
-    do: assign(socket, acknowledgement_open: false, acknowledgement_understood: false)
-
   # A test refused for a missing acknowledgement reopens the modal over open
   # setup; declining it there switches custom sending off as the switch would.
   defp cancel_acknowledgement(socket) do
@@ -254,7 +263,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   # Modal events count only while the modal is open, so a forged event can
   # neither record an acknowledgement nor switch setup on or off.
   defp with_acknowledgement_open(socket, action, opts \\ []) do
-    if socket.assigns.acknowledgement_open,
+    if socket.assigns.show_custom_sender_acknowledgement_modal,
       do: with_ready(socket, action, [allow_closed: true] ++ opts),
       else: {:noreply, socket}
   end
@@ -311,12 +320,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
         version = version(socket.assigns.settings)
 
         socket
+        |> ModalHook.hide_modal(:delete_custom_sender)
         |> assign(
           form_values: FormInput.values(changeset),
           form_errors: %{},
           form_generation: socket.assigns.form_generation + 1,
           pending: %{key: key, owner_id: user.id},
-          confirm_delete: false,
           notice: nil,
           error_message: nil
         )
@@ -404,7 +413,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp test_result(socket, {:ok, {:error, :not_acknowledged}}) do
     socket
     |> failed(:not_acknowledged)
-    |> assign(acknowledgement_open: true, acknowledgement_understood: false)
+    |> open_acknowledgement()
   end
 
   defp test_result(socket, {:ok, {:error, reason}}), do: failed(socket, reason)
@@ -431,10 +440,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     end
   end
 
-  defp delete_settings(
-         %{assigns: %{settings: %Settings{} = settings, confirm_delete: true}} = socket
-       ) do
-    case EmailSending.delete_settings(socket.assigns.current_user, Settings.version(settings)) do
+  defp delete_settings(%{assigns: %{delete_custom_sender_modal_data: {_id, _revision}}} = socket) do
+    version = socket.assigns.delete_custom_sender_modal_data
+
+    case EmailSending.delete_settings(socket.assigns.current_user, version) do
       :ok ->
         # The delete button that held focus is gone; move it to the switch.
         socket
@@ -476,7 +485,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   end
 
   defp apply_settings(socket, settings) do
-    assign(socket,
+    socket
+    |> ModalHook.hide_modal(:delete_custom_sender)
+    |> assign(
       settings: settings,
       custom_smtp_open:
         match?(%Settings{enabled: true}, settings) or
@@ -485,7 +496,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       from_address_edited: settings != nil,
       form_errors: %{},
       form_generation: socket.assigns.form_generation + 1,
-      confirm_delete: false,
       notice: nil,
       error_message: nil
     )

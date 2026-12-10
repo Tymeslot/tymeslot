@@ -251,13 +251,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
       </.card>
 
       <AcknowledgementModal.acknowledgement_modal
-        :if={@visible and @acknowledgement_open}
-        understood={@acknowledgement_understood}
+        :if={@visible and @show_custom_sender_acknowledgement_modal}
+        understood={match?(%{understood: true}, @custom_sender_acknowledgement_modal_data)}
         myself={@myself}
       />
 
       <DeleteIdentityModal.delete_identity_modal
-        :if={@visible and @confirm_delete}
+        :if={@visible and @show_delete_custom_sender_modal}
         myself={@myself}
       />
     </div>

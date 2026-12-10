@@ -17,7 +17,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAcknowledgementTest 
 
   @modal "#custom-sending-acknowledgement-modal"
   @continue "#{@modal} [data-testid='custom-sending-acknowledgement-continue']"
-  @form "#custom-sending-acknowledgement-form"
+  @checkbox "#custom-sending-acknowledgement-understood"
 
   setup :setup_dashboard_user
 
@@ -32,9 +32,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAcknowledgementTest 
     view
   end
 
-  defp tick(view, understood) do
-    view |> form(@form, acknowledgement: %{understood: understood}) |> render_change()
-  end
+  defp tick(view), do: view |> element(@checkbox) |> render_click()
+
+  defp continue(view), do: view |> element(@continue) |> render_click()
 
   test "switching on for the first time opens the acknowledgement", %{conn: conn} do
     view = switch_on(conn)
@@ -49,18 +49,20 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAcknowledgementTest 
     view = switch_on(conn)
     assert has_element?(view, "#{@continue}[disabled]")
 
-    tick(view, "true")
+    tick(view)
+    assert has_element?(view, "#{@checkbox}[checked]")
     refute has_element?(view, "#{@continue}[disabled]")
     assert has_element?(view, @continue)
 
-    tick(view, "false")
+    tick(view)
+    refute has_element?(view, "#{@checkbox}[checked]")
     assert has_element?(view, "#{@continue}[disabled]")
   end
 
   test "continuing reveals setup and records the acknowledgement", %{conn: conn, user: user} do
     view = switch_on(conn)
-    tick(view, "true")
-    view |> form(@form, acknowledgement: %{understood: "true"}) |> render_submit()
+    tick(view)
+    continue(view)
 
     refute has_element?(view, @modal)
     assert has_element?(view, "#user-smtp-form")
@@ -72,7 +74,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAcknowledgementTest 
 
   test "a forged continue without the box ticked records nothing", %{conn: conn, user: user} do
     view = switch_on(conn)
-    view |> form(@form, acknowledgement: %{understood: "false"}) |> render_submit()
+
+    view
+    |> with_target("#email-sending-settings")
+    |> render_click("continue_custom_sending", %{"acknowledgement" => %{"understood" => "true"}})
 
     assert has_element?(view, @modal)
     refute has_element?(view, "#user-smtp-form")
@@ -81,7 +86,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAcknowledgementTest 
 
   test "cancel leaves custom sending off", %{conn: conn, user: user} do
     view = switch_on(conn)
-    tick(view, "true")
+    tick(view)
     view |> element("#{@modal} button", "Cancel") |> render_click()
 
     refute has_element?(view, @modal)
@@ -100,8 +105,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAcknowledgementTest 
 
   test "an acknowledged user goes straight to setup", %{conn: conn} do
     view = switch_on(conn)
-    tick(view, "true")
-    view |> form(@form, acknowledgement: %{understood: "true"}) |> render_submit()
+    tick(view)
+    continue(view)
 
     view = switch_on(conn)
 
@@ -113,8 +118,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAcknowledgementTest 
   # submits a test with setup open, leaving the modal reopened over setup.
   defp refused_test(conn, user) do
     view = switch_on(conn)
-    tick(view, "true")
-    view |> form(@form, acknowledgement: %{understood: "true"}) |> render_submit()
+    tick(view)
+    continue(view)
 
     {:ok, acknowledged} = Auth.get_user(user.id)
     acknowledged |> Changeset.change(custom_sender_acknowledged_at: nil) |> Repo.update!()

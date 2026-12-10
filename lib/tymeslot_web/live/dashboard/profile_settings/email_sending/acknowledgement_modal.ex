@@ -9,10 +9,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.AcknowledgementModa
   setup appears only afterwards.
 
   Stateless function component rendered by `EmailSendingComponent`, which
-  owns the open state and records the acknowledgement. The checkbox posts
-  `custom_sending_acknowledgement_change`, Continue submits
-  `continue_custom_sending` and Cancel (or dismissing the modal) pushes
-  `cancel_custom_sending_acknowledgement`, all to `@myself`.
+  owns the open state, whether the box is ticked, and records the
+  acknowledgement. The checkbox pushes `custom_sending_acknowledgement_change`,
+  Continue pushes `continue_custom_sending` and Cancel (or dismissing the
+  modal) pushes `cancel_custom_sending_acknowledgement`, all to `@myself`.
   """
 
   use TymeslotWeb, :html
@@ -33,9 +33,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.AcknowledgementModa
       icon="hero-envelope"
       confirm_variant={:primary}
       confirm_label={dgettext("dashboard_email_sending", "Continue to setup")}
-      confirm_form="custom-sending-acknowledgement-form"
       confirm_disabled={!@understood}
       on_cancel={JS.push("cancel_custom_sending_acknowledgement", target: @myself)}
+      on_confirm={JS.push("continue_custom_sending", target: @myself)}
       data-testid="custom-sending-acknowledgement-continue"
     >
       <p class="text-tymeslot-700">
@@ -79,33 +79,18 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.AcknowledgementModa
           </p>
         </.info_box>
 
-        <.form
-          for={%{}}
-          as={:acknowledgement}
-          id="custom-sending-acknowledgement-form"
-          phx-change="custom_sending_acknowledgement_change"
-          phx-submit="continue_custom_sending"
-          phx-target={@myself}
-          novalidate
-        >
-          <label
-            for="custom-sending-acknowledgement-understood"
-            class="flex items-start gap-3 cursor-pointer text-tymeslot-800"
-          >
-            <.input
-              type="checkbox"
-              id="custom-sending-acknowledgement-understood"
-              name="acknowledgement[understood]"
-              value={@understood}
-            />
-            <span>
-              {dgettext(
-                "dashboard_email_sending",
-                "I understand that my email provider will deliver these emails."
-              )}
-            </span>
-          </label>
-        </.form>
+        <.setting_row
+          id="custom-sending-acknowledgement-understood"
+          label={
+            dgettext(
+              "dashboard_email_sending",
+              "I understand that my email provider will deliver these emails."
+            )
+          }
+          checked={@understood}
+          on_change="custom_sending_acknowledgement_change"
+          target={@myself}
+        />
       </:extra>
     </.confirm_modal>
     """
