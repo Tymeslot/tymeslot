@@ -11,7 +11,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.TokenRefreshTest do
   import Mox
 
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
-  alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LogCapture
 
@@ -116,7 +115,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.TokenRefreshTest do
       integration: integration
     } do
       expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, body, _headers, _opts ->
-        assert URI.decode_query(body)["scope"] == MicrosoftConfig.scope()
+        assert URI.decode_query(body)["scope"] ==
+                 "https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/User.Read offline_access openid profile email"
 
         {:ok, %Req.Response{status: 200, body: ~s({"access_token":"at"})}}
       end)

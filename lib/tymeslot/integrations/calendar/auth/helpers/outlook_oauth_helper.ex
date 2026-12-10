@@ -68,8 +68,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
   and creates or updates their calendar integration.
 
   A flow that asked for shared calendars and came back without them still
-  stores the new tokens, and returns `{:error, :shared_calendars_not_granted}`
-  so the host is told why the upgrade did not take.
+  stores the new tokens, and returns `{:error, :shared_calendars_not_offered}`
+  for a personal Microsoft account, which is never granted them, else
+  `{:error, :shared_calendars_not_granted}`, so the host is told why the
+  upgrade did not take.
   """
   @impl Tymeslot.Integrations.Calendar.Auth.OAuthHelperBehaviour
   @spec handle_callback(String.t(), String.t(), State.validated()) ::
@@ -99,12 +101,20 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
     end
   end
 
+  # Microsoft never grants a personal account the shared-calendars scope, so
+  # its refusal is reported apart from a work account's, whose administrator
+  # can approve it.
   defp ensure_shared_calendars_granted(integration, requested_scope) do
-    if Provider.shared_calendars_granted?(requested_scope) and
-         not Provider.shared_calendars_granted?(integration.oauth_scope) do
-      {:error, :shared_calendars_not_granted}
-    else
-      {:ok, integration}
+    cond do
+      not Provider.shared_calendars_granted?(requested_scope) or
+          Provider.shared_calendars_granted?(integration.oauth_scope) ->
+        {:ok, integration}
+
+      Provider.personal_account?(integration) ->
+        {:error, :shared_calendars_not_offered}
+
+      true ->
+        {:error, :shared_calendars_not_granted}
     end
   end
 
@@ -168,12 +178,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
   # Private functions
 
   # The provider account the tokens belong to, from the id token's object id,
-  # so a reconnect finds the integration already connected to that account.
+  # so a reconnect finds the integration already connected to that account,
+  # and its tenant, which says whether it is a personal Microsoft account.
   defp with_account(tokens, user_id) do
-    {provider_account_id, provider_account_email} =
+    {provider_account_id, provider_account_email, provider_tenant_id} =
       case IdToken.decode(tokens[:id_token]) do
         {:ok, claims} ->
-          {claims.oid, claims.email}
+          {claims.oid, claims.email, claims.tid}
 
         {:error, reason} ->
           if tokens[:id_token] do
@@ -184,12 +195,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelper do
             )
           end
 
-          {nil, nil}
+          {nil, nil, nil}
       end
 
     Map.merge(tokens, %{
       provider_account_id: provider_account_id,
-      provider_account_email: provider_account_email
+      provider_account_email: provider_account_email,
+      provider_tenant_id: provider_tenant_id
     })
   end
 end

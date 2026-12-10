@@ -84,7 +84,8 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
     :missing_teams_fields,
     :missing_zoom_account_id,
     :provider_rate_limited,
-    :shared_calendars_not_granted
+    :shared_calendars_not_granted,
+    :shared_calendars_not_offered
   ]
 
   @doc """
@@ -225,6 +226,13 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
     dgettext(
       "dashboard_integrations",
       "Microsoft did not grant access to shared calendars. Your organisation's administrator may need to approve it."
+    )
+  end
+
+  defp failure_message(:shared_calendars_not_offered, _config) do
+    dgettext(
+      "dashboard_integrations",
+      "Microsoft does not grant personal accounts the permission for shared calendars. Your calendar stays connected as before."
     )
   end
 

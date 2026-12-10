@@ -7,7 +7,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper
-  alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Workers.RefreshOutlookCalendarWorker
   import Tymeslot.ConfigTestHelpers
@@ -15,6 +14,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
   import Mox
 
   setup :verify_on_exit!
+
+  # Pinned as literals rather than read from `MicrosoftConfig`, so a change to
+  # what a connection asks Microsoft for fails here first.
+  @own_scope "https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/User.Read offline_access openid profile email"
+  @shared_scope "#{@own_scope} https://graph.microsoft.com/Calendars.ReadWrite.Shared"
 
   setup do
     with_scoped_config(:tymeslot, :outlook_oauth,
@@ -35,7 +39,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
     test "a new connection asks for the account's own calendars only" do
       query = 1 |> OAuthHelper.authorization_url("http://uri") |> query()
 
-      assert query["scope"] == MicrosoftConfig.scope()
+      assert query["scope"] == @own_scope
+      refute query["scope"] =~ "Calendars.ReadWrite.Shared"
       assert {:ok, %{scope: nil}} = State.verify(query["state"], :microsoft, 1)
     end
 
@@ -43,15 +48,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
       query =
         1
         |> OAuthHelper.authorization_url("http://uri",
-          scope: MicrosoftConfig.calendar_scope(),
+          scope: @shared_scope,
           pkce: %{nonce: "nonce", code_challenge: "challenge"}
         )
         |> query()
 
-      assert query["scope"] == MicrosoftConfig.calendar_scope()
+      assert query["scope"] == @shared_scope
 
       assert {:ok, %{scope: scope}} = State.verify(query["state"], :microsoft, 1)
-      assert scope == MicrosoftConfig.calendar_scope()
+      assert scope == @shared_scope
     end
 
     test "accepts options for login_hint" do
@@ -171,7 +176,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
         flow: %{
           user_id: user.id,
           integration_id: integration.id,
-          scope: MicrosoftConfig.calendar_scope()
+          scope: @shared_scope
         }
       }
     end
@@ -180,7 +185,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
       granted = "Calendars.ReadWrite Calendars.ReadWrite.Shared"
 
       expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, body, _headers, _opts ->
-        assert URI.decode_query(body)["scope"] == MicrosoftConfig.calendar_scope()
+        assert URI.decode_query(body)["scope"] == @shared_scope
         token_response(%{"scope" => granted, "id_token" => id_token("outlook-oid")})
       end)
 
@@ -268,14 +273,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
     # stored as having no permissions at all.
     test "exchange_code_for_tokens falls back to the requested scope when the response omits it" do
       expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, body, _headers, _opts ->
-        assert URI.decode_query(body)["scope"] == MicrosoftConfig.scope()
+        assert URI.decode_query(body)["scope"] == @own_scope
         token_response(%{})
       end)
 
       assert {:ok, tokens} = OAuthHelper.exchange_code_for_tokens("code", "uri")
       assert tokens.access_token == "at"
       assert is_nil(tokens.refresh_token)
-      assert tokens.scope == MicrosoftConfig.scope()
+      assert tokens.scope == @own_scope
+      refute tokens.scope =~ "Calendars.ReadWrite.Shared"
     end
 
     test "the fallback is the scope the flow asked for, so shared calendars are not assumed" do
@@ -285,10 +291,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
 
       assert {:ok, %{scope: scope}} =
                OAuthHelper.exchange_code_for_tokens("code", "uri",
-                 scope: MicrosoftConfig.calendar_scope()
+                 scope: @shared_scope
                )
 
-      assert scope == MicrosoftConfig.calendar_scope()
+      assert scope == @shared_scope
     end
   end
 

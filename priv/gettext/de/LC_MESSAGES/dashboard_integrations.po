@@ -501,3 +501,8 @@ msgstr "Microsoft hat keinen Zugriff auf freigegebene Kalender gewährt. Möglic
 #, elixir-autogen, elixir-format
 msgid "The server refused the API key. Edit this integration and enter a new API key."
 msgstr "Der Server hat den API-Schlüssel abgelehnt. Bearbeiten Sie diese Integration und geben Sie einen neuen API-Schlüssel ein."
+
+#: lib/tymeslot_web/controllers/integrations/oauth_callback_handler.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft does not grant personal accounts the permission for shared calendars. Your calendar stays connected as before."
+msgstr "Microsoft erteilt persönlichen Konten keine Berechtigung für freigegebene Kalender. Ihr Kalender bleibt wie bisher verbunden."

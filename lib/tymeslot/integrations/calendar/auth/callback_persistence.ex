@@ -36,7 +36,8 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistence do
 
   @typedoc """
   The callback's result: the tokens, and the provider account they belong to
-  (nil when the provider's id token could not be read).
+  (nil when the provider's id token could not be read). Outlook also gives
+  the account's Microsoft tenant.
   """
   @type tokens :: %{
           required(:access_token) => String.t(),
@@ -45,6 +46,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistence do
           required(:scope) => String.t() | nil,
           required(:provider_account_id) => String.t() | nil,
           required(:provider_account_email) => String.t() | nil,
+          optional(:provider_tenant_id) => String.t() | nil,
           optional(atom()) => term()
         }
 
@@ -71,6 +73,17 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistence do
       provider_account_id: tokens.provider_account_id,
       provider_account_email: tokens.provider_account_email
     }
+
+    # Only a callback that read the tenant records it: one whose id token
+    # could not be read keeps the tenant already known.
+    token_attrs =
+      case tokens do
+        %{provider_tenant_id: tenant} when is_binary(tenant) ->
+          Map.put(token_attrs, :provider_tenant_id, tenant)
+
+        _no_tenant ->
+          token_attrs
+      end
 
     match(provider, user_id, integration_id, tokens.provider_account_id, token_attrs)
   end

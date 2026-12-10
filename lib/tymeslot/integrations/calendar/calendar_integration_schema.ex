@@ -60,6 +60,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           reauth_flagged_at: DateTime.t() | nil,
           provider_account_id: String.t() | nil,
           provider_account_email: String.t() | nil,
+          provider_tenant_id: String.t() | nil,
           sync_error: String.t() | nil,
           google_channel_id: String.t() | nil,
           google_channel_resource_id: String.t() | nil,
@@ -124,6 +125,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     field(:reauth_flagged_at, :utc_datetime)
     field(:provider_account_id, :string)
     field(:provider_account_email, :string)
+    # The Microsoft tenant of an Outlook account (the id token's `tid`); nil
+    # for every other provider, and for an Outlook integration not connected
+    # since it was recorded.
+    field(:provider_tenant_id, :string)
     # Other people's mailboxes an Exchange login can open, lower-cased and
     # without repeats; see `DelegatedMailboxes`. Empty for every other provider.
     field(:delegated_mailboxes, {:array, :string}, default: [])
@@ -246,6 +251,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       :all_events_busy,
       :provider_account_id,
       :provider_account_email,
+      :provider_tenant_id,
       :delegated_mailboxes,
       :user_id,
       :sync_error

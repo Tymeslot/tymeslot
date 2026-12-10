@@ -164,6 +164,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectTest do
       query = reconnect(conn, integration)
 
       assert query["scope"] == MicrosoftConfig.scope()
+      refute query["scope"] =~ "Calendars.ReadWrite.Shared"
       assert query["login_hint"] == "owner@example.com"
 
       assert {:ok, %{integration_id: integration_id}} =
@@ -191,6 +192,24 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectTest do
         name: "Work Outlook",
         base_url: "https://graph.microsoft.com/v1.0",
         oauth_scope: "Calendars.ReadWrite Calendars.ReadWrite.Shared offline_access",
+        is_active: true
+      )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      assert has_element?(view, "button[aria-label='Reconnect integration']")
+      refute has_element?(view, "button[phx-click='upgrade_scope']")
+    end
+
+    # Microsoft never grants a personal account the shared-calendars scope.
+    test "a personal Microsoft account offers no upgrade", %{conn: conn, user: user} do
+      insert(:calendar_integration,
+        user: user,
+        provider: "outlook",
+        name: "Personal Outlook",
+        base_url: "https://graph.microsoft.com/v1.0",
+        oauth_scope: "https://graph.microsoft.com/Calendars.ReadWrite offline_access",
+        provider_tenant_id: "9188040d-6c67-4c5b-b112-36a304b66dad",
         is_active: true
       )
 

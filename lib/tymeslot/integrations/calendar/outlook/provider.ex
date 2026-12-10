@@ -49,15 +49,29 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   `Calendars.ReadWrite.Shared`, without which Graph lists none of the
   calendars other people share with or delegate to the account. Such an
   integration still books into its own calendars; the upgrade only widens
-  what it can reach. An unknown (nil) scope gives nothing to act on.
+  what it can reach. An unknown (nil) scope gives nothing to act on, and a
+  personal Microsoft account (`personal_account?/1`) is never granted the
+  scope, so it is not offered the upgrade.
   """
   @spec needs_scope_upgrade?(term()) :: boolean()
-  def needs_scope_upgrade?(%CalendarIntegrationSchema{provider: "outlook", oauth_scope: scope})
+  def needs_scope_upgrade?(
+        %CalendarIntegrationSchema{provider: "outlook", oauth_scope: scope} = integration
+      )
       when is_binary(scope) do
-    not shared_calendars_granted?(scope)
+    not shared_calendars_granted?(scope) and not personal_account?(integration)
   end
 
   def needs_scope_upgrade?(_integration), do: false
+
+  @doc """
+  Whether an Outlook integration is connected to a personal Microsoft
+  account (Outlook.com, Hotmail, Live) rather than a work or school one: its
+  tenant, recorded at connection, is Microsoft's consumer tenant. False
+  while the tenant is unknown.
+  """
+  @spec personal_account?(CalendarIntegrationSchema.t()) :: boolean()
+  def personal_account?(%CalendarIntegrationSchema{provider_tenant_id: tenant}),
+    do: tenant == MicrosoftConfig.consumer_tenant_id()
 
   @doc """
   The scope a reconnect of `integration` asks for: `MicrosoftConfig.calendar_scope/0`

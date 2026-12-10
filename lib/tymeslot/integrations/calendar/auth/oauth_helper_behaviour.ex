@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.Auth.OAuthHelperBehaviour do
   @type callback_error ::
           :calendar_scope_missing
           | :shared_calendars_not_granted
+          | :shared_calendars_not_offered
           | :duplicate_account
           | :not_found
           | String.t()

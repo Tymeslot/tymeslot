@@ -208,7 +208,8 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
              "refresh_token" => "rt",
              "expires_in" => 3600,
              "scope" => own_only,
-             "id_token" => id_token("outlook-oid")
+             "id_token" =>
+               id_token("outlook-oid", %{"tid" => "72f988bf-86f1-41af-91ab-2d7cd011db47"})
            })
        }}
     end)
@@ -225,8 +226,69 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
     assert Calendar.needs_scope_upgrade?(Repo.reload!(integration))
   end
 
-  defp id_token(oid) do
-    payload = Base.url_encode64(Jason.encode!(%{"oid" => oid}), padding: false)
+  # Microsoft answered a personal account's upgrade exactly so in a live
+  # check: the scope without `Calendars.ReadWrite.Shared`.
+  test "an upgrade on a personal Microsoft account says it is not offered, and is withdrawn", %{
+    conn: conn,
+    user: user
+  } do
+    own_only = "https://graph.microsoft.com/Calendars.ReadWrite offline_access"
+
+    integration =
+      insert(:calendar_integration,
+        user: user,
+        provider: "outlook",
+        base_url: "https://graph.microsoft.com/v1.0",
+        oauth_scope: own_only,
+        provider_account_id: "00000000-0000-0000-e843-000000000001",
+        calendar_list: [%{"id" => "cal1", "name" => "Calendar", "selected" => true}]
+      )
+
+    assert Calendar.needs_scope_upgrade?(integration)
+
+    {:ok, url} = Calendar.initiate_scope_upgrade(user.id, integration.id)
+    query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+
+    expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
+      {:ok,
+       %Req.Response{
+         status: 200,
+         body:
+           Jason.encode!(%{
+             "access_token" => "at",
+             "refresh_token" => "rt",
+             "expires_in" => 3600,
+             "scope" =>
+               "https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/User.Read openid profile email https://graph.microsoft.com/Calendars.Read https://graph.microsoft.com/Calendars.ReadBasic",
+             "id_token" =>
+               id_token("00000000-0000-0000-e843-000000000001", %{
+                 "tid" => "9188040d-6c67-4c5b-b112-36a304b66dad"
+               })
+           })
+       }}
+    end)
+
+    # Microsoft reports a scope the connection had not recorded, so its
+    # calendars are listed again.
+    stub(OutlookCalendarAPIMock, :list_calendars, fn _integration ->
+      {:ok, [%{"id" => "cal1", "name" => "Calendar", "isDefaultCalendar" => true}]}
+    end)
+
+    callback =
+      conn
+      |> log_in_user(user)
+      |> get(~p"/auth/outlook/calendar/callback", %{"code" => "code", "state" => query["state"]})
+
+    assert Flash.get(callback.assigns.flash, :error) ==
+             "Microsoft does not grant personal accounts the permission for shared calendars. Your calendar stays connected as before."
+
+    reloaded = Repo.reload!(integration)
+    assert reloaded.provider_tenant_id == "9188040d-6c67-4c5b-b112-36a304b66dad"
+    refute Calendar.needs_scope_upgrade?(reloaded)
+  end
+
+  defp id_token(oid, claims \\ %{}) do
+    payload = Base.url_encode64(Jason.encode!(Map.put(claims, "oid", oid)), padding: false)
 
     "#{Base.url_encode64("{}", padding: false)}.#{payload}.#{Base.url_encode64("sig", padding: false)}"
   end
