@@ -4,7 +4,7 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
   in place.
 
   A room that is the booking's own calendar event is released by
-  `Tymeslot.Meetings.CalendarEventSync.replace/3`. Outlook keeps a Teams
+  `Tymeslot.Meetings.CalendarEventReplacement.replace/3`. Outlook keeps a Teams
   meeting on its event for good, so an Outlook event is replaced with a new
   one. A Google event cannot be: its id is derived from the booking's
   calendar UID, so the replacement would be refused as the old event's

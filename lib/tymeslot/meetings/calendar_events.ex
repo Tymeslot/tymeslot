@@ -46,7 +46,7 @@ defmodule Tymeslot.Meetings.CalendarEvents do
   event's identifier is copied into the job, since the meeting will not name
   it when the job runs. The job is a replacement of an event the meeting no
   longer carries, which only deletes it
-  (`Tymeslot.Meetings.CalendarEventSync.replace/3`), whatever the meeting has
+  (`Tymeslot.Meetings.CalendarEventReplacement.replace/3`), whatever the meeting has
   become by then; its calendar is the one the meeting still names. A meeting
   with no calendar integration has no event to delete. Like
   `cancel_calendar_event/1`, a failure to schedule is reported, never raised.

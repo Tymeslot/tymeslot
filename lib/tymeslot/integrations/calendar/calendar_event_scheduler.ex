@@ -103,7 +103,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventScheduler do
   For an event that carries something an update cannot take off it: a
   Microsoft Teams meeting attached to the booking's own Outlook event, which
   Graph keeps for good once set (see
-  `Tymeslot.Meetings.CalendarEventSync.replace/3`). The event's id travels in
+  `Tymeslot.Meetings.CalendarEventReplacement.replace/3`). The event's id travels in
   the args, so a retry after the new event was written still knows which one
   to delete, and a later replacement of that new event is its own job rather
   than a duplicate of this one.

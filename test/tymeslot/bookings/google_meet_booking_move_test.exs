@@ -28,7 +28,7 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingMoveTest do
   alias Tymeslot.Bookings.{Cancel, Reschedule, RescheduleLocation}
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Meetings
-  alias Tymeslot.Meetings.{CalendarEventSync, MeetingSchema}
+  alias Tymeslot.Meetings.{CalendarEventReplacement, CalendarEventSync, MeetingSchema}
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.Repo
   alias Tymeslot.Test.GoogleMeetFake
@@ -116,7 +116,7 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingMoveTest do
     GoogleMeetFake.start(on_conference_removal: move_back)
     original = book_onto_meet_then_move_off(meeting)
 
-    assert :ok = CalendarEventSync.replace(meeting.id, original.provider_event_id, 1)
+    assert :ok = CalendarEventReplacement.replace(meeting.id, original.provider_event_id, 1)
     run_video_jobs(meeting)
 
     assert [{:put, removal_uri, removal}, {:put, request_uri, request}] =
@@ -331,7 +331,7 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingMoveTest do
     """)
 
     assert {:error, :rollback} =
-             CalendarEventSync.replace(meeting.id, original.provider_event_id, 1)
+             CalendarEventReplacement.replace(meeting.id, original.provider_event_id, 1)
   end
 
   # A booking given a standalone Meet space before its Meet was made with its

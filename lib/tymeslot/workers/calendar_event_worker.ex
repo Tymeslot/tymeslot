@@ -31,6 +31,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Jobs
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.CalendarEventReplacement
   alias Tymeslot.Meetings.CalendarEventSync
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Workers.Backoff
@@ -218,11 +219,20 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
 
   defp dispatch_action(action, meeting_id, args, attempt) do
     case {action, args} do
-      {"create", _args} -> CalendarEventSync.create(meeting_id, attempt)
-      {"update", _args} -> CalendarEventSync.update(meeting_id, attempt)
-      {"delete", _args} -> CalendarEventSync.delete(meeting_id, attempt)
-      {"replace", %{"event_id" => id}} -> CalendarEventSync.replace(meeting_id, id, attempt)
-      _unknown -> {:discard, "Unknown action: #{action}"}
+      {"create", _args} ->
+        CalendarEventSync.create(meeting_id, attempt)
+
+      {"update", _args} ->
+        CalendarEventSync.update(meeting_id, attempt)
+
+      {"delete", _args} ->
+        CalendarEventSync.delete(meeting_id, attempt)
+
+      {"replace", %{"event_id" => id}} ->
+        CalendarEventReplacement.replace(meeting_id, id, attempt)
+
+      _unknown ->
+        {:discard, "Unknown action: #{action}"}
     end
   end
 

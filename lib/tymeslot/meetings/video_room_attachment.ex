@@ -45,7 +45,7 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   # `Tymeslot.Integrations.MeetingProvisioning.booking_room_placement/1`) is
   # that event, so its room id is the event id the meeting was read with. The
   # calendar queue can replace that event meanwhile
-  # (`Tymeslot.Meetings.CalendarEventSync.replace/3`), and the room would then
+  # (`Tymeslot.Meetings.CalendarEventReplacement.replace/3`), and the room would then
   # be recorded on an event that is gone. So the event is re-checked under the
   # lock as well, and a room placed on an event the meeting has left is not
   # attached: the job waits and places it again on the event the meeting now

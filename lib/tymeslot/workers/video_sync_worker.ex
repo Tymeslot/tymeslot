@@ -150,14 +150,14 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   # event of the same Google account) is not the provider's to delete:
   # deleting it would delete the booking's event, which calendar sync still
   # owns. Taking the join link off the event is calendar sync's job
-  # (`Tymeslot.Meetings.CalendarEventSync.replace/3`): Graph keeps the online
+  # (`Tymeslot.Meetings.CalendarEventReplacement.replace/3`): Graph keeps the online
   # meeting on an Outlook event for good once set, so that event is replaced
   # with a new one, while a Google event has its conference taken off in
   # place. It runs in the calendar queue, one write per meeting at a time, so
   # it cannot race the update the same location change enqueued there. The
   # video queue does not wait for it, though: a later move back to the same
   # provider can attach a room to the event meanwhile. Both sides check the
-  # meeting again before writing (`CalendarEventSync.replace/3`,
+  # meeting again before writing (`CalendarEventReplacement.replace/3`,
   # `Tymeslot.Meetings.VideoRoomAttachment.persist/2`), so whichever writes
   # first, the other gives way.
   def release(%{id: meeting_id, video_room_id: room_id, provider_event_id: event_id})
