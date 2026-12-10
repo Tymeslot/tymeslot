@@ -45,6 +45,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
     * `:owner_address` — that person's email address, under the same rule.
       Defaults to `nil`. A provider that books or reads busy times on the
       owner's behalf uses it as the owner's mailbox.
+    * `:owner_principal` — for a calendar delegated to a CalDAV account, the
+      href of the principal that delegated it, so a rediscovery can tell
+      whose calendar it is when that principal does not answer. Defaults to
+      `nil`, and is `nil` for every other calendar.
     * `:color` — provider display colour (Google `backgroundColor`, Outlook
       `color`, CalDAV `calendar-color`), when supplied
     * `:raw` — internal passthrough for keys `cast/1` doesn't recognise
@@ -52,7 +56,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
       `metadata`/`provider`), so a
       round-trip through this type never silently drops data it doesn't
       understand. Not part of the public reading surface: callers must not
-      read or rely on this field, only the twelve named ones above.
+      read or rely on this field, only the thirteen named ones above.
 
   Every provider follows one rule for the owner fields: both `nil` means
   "the account's own calendar", so they are never filled for the account's
@@ -75,7 +79,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
 
   use Ecto.Type
 
-  @known_keys ~w(id path href name type selected read_only primary color blocks_availability free_busy_only owner_name owner_address)
+  @known_keys ~w(id path href name type selected read_only primary color blocks_availability free_busy_only owner_name owner_address owner_principal)
 
   @type t :: %__MODULE__{
           id: String.t() | nil,
@@ -90,6 +94,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
           color: String.t() | nil,
           owner_name: String.t() | nil,
           owner_address: String.t() | nil,
+          owner_principal: String.t() | nil,
           raw: map()
         }
 
@@ -105,6 +110,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
             color: nil,
             owner_name: nil,
             owner_address: nil,
+            owner_principal: nil,
             raw: %{}
 
   @impl Ecto.Type
@@ -129,6 +135,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
        color: fetch(map, :color),
        owner_name: fetch(map, :owner_name),
        owner_address: fetch(map, :owner_address),
+       owner_principal: fetch(map, :owner_principal),
        raw: extract_raw(map)
      }}
   end
@@ -154,7 +161,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEntry do
        "free_busy_only" => entry.free_busy_only,
        "color" => entry.color,
        "owner_name" => entry.owner_name,
-       "owner_address" => entry.owner_address
+       "owner_address" => entry.owner_address,
+       "owner_principal" => entry.owner_principal
      })}
   end
 

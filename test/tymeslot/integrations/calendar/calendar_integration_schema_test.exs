@@ -341,6 +341,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchemaTest do
         "color" => "#123456",
         "owner_name" => "Alex",
         "owner_address" => "alex@example.com",
+        "owner_principal" => "/principals/users/alex/",
         "description" => "Team calendar",
         "access_role" => "owner",
         "can_edit" => true,

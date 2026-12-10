@@ -178,14 +178,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
 
         case Http.propfind(discovery_url, client.username, client.password, max_attempts: 1) do
           {:ok, %Req.Response{body: body}} ->
-            # The guessed path lists the calendars without learning the
-            # account's principal, which the proxy step starts from.
-            # Only the optional proxy step needs it, so it is asked once,
-            # without retries: a server slow to answer it must not hold up a
-            # listing that has already succeeded.
             with {:ok, own} <- parse_calendar_discovery(body, client) do
-              principal = probe_current_user_principal(client, max_attempts: 1)
-              {:ok, ProxyDiscovery.with_delegated(client, principal, own)}
+              {:ok, ProxyDiscovery.with_delegated(client, principal_lookup(client), own)}
             end
 
           {:error, reason} when reason in @wrong_url_errors ->
@@ -264,6 +258,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
 
     Enum.uniq([as_supplied, UrlBuilder.build_calendar_url(client.base_url, "/")])
   end
+
+  # The guessed path lists the calendars without learning the account's
+  # principal, which the proxy step starts from. Only that optional step
+  # needs it, so the step looks it up, once and within its own deadline: a
+  # server slow to answer it must not hold up a listing that has already
+  # succeeded.
+  defp principal_lookup(client),
+    do: fn -> probe_current_user_principal(client, max_attempts: 1) end
 
   defp probe_current_user_principal(client, http_opts \\ []) do
     probe_principal_candidates(principal_probe_urls(client), client, nil, http_opts)

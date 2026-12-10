@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
 
   import Tymeslot.CalDAVTestHelpers
 
+  alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.CalDAV.{Discovery, XmlHandler}
   alias Tymeslot.Integrations.Calendar.CalendarEntry
 
@@ -118,13 +119,26 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
     end
 
     test "keeps the known calendars of a delegator past the twentieth" do
-      writers = for n <- 1..21, do: "/remote.php/dav/principals/users/writer#{n}/"
-      serve(%{rfc4791_routes() | {:proxy, @bob} => proxy_for_xml(writers, [])})
+      writers = for n <- 1..20, do: "/remote.php/dav/principals/users/writer#{n}/"
+      serve(%{rfc4791_routes() | {:proxy, @bob} => proxy_for_xml(writers ++ [@alice], [])})
 
       assert {:ok, [_bob, kept]} =
                Discovery.discover_calendars(knowing([alice_calendar()]), skip_breaker: true)
 
       assert {kept.path, kept.owner_name} == {@alice_home <> "personal/", "Alice"}
+    end
+
+    test "records the delegator on each delegated calendar" do
+      serve(rfc4791_routes())
+
+      assert {:ok, [bob, alice, carol]} =
+               Discovery.discover_calendars(@client, skip_breaker: true)
+
+      assert {bob.owner_principal, alice.owner_principal, carol.owner_principal} ==
+               {nil, @alice, @carol}
+
+      assert {:ok, dumped} = CalendarEntry.dump(alice)
+      assert {:ok, %CalendarEntry{owner_principal: @alice}} = CalendarEntry.cast(dumped)
     end
   end
 
@@ -168,17 +182,45 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
       assert Enum.map(calendars, & &1.owner_name) == [nil, "Alice"]
     end
 
+    # Alice's home never answers, so however far the step got by the
+    # deadline (the delegations unread, or Alice unanswered), she is kept, and
+    # the discovery returns only because the deadline cut her request off.
     test "when the delegator has not answered by the deadline" do
-      # Long enough for Carol's two answers on a loaded test machine; Alice's
-      # request is held until the deadline kills it, so this is the test's cost.
-      with_scoped_config(:tymeslot, :caldav_proxy_deadline_ms, 1_000)
-      serve(%{rfc4791_routes() | {:listing, @alice_home} => :no_answer})
+      with_scoped_config(:tymeslot, :caldav_proxy_deadline_ms, 100)
+
+      serve(%{
+        rfc4791_routes()
+        | {:proxy, @bob} => proxy_for_xml([@alice], []),
+          {:listing, @alice_home} => :no_answer
+      })
 
       assert {:ok, calendars} =
                Discovery.discover_calendars(knowing([alice_calendar()]), skip_breaker: true)
 
-      # Carol answered in time and is listed afresh; Alice is kept.
-      assert Enum.map(calendars, & &1.owner_name) == [nil, "Carol", "Alice"]
+      assert Enum.map(calendars, &{&1.path, &1.owner_name}) == [
+               {@bob_home <> "personal/", nil},
+               {@alice_home <> "personal/", "Alice"}
+             ]
+    end
+
+    test "when the delegations have not been read by the deadline" do
+      with_scoped_config(:tymeslot, :caldav_proxy_deadline_ms, 100)
+      serve(%{rfc4791_routes() | {:proxy, @bob} => :no_answer})
+
+      assert {:ok, calendars} =
+               Discovery.discover_calendars(knowing([alice_calendar()]), skip_breaker: true)
+
+      assert Enum.map(calendars, & &1.owner_name) == [nil, "Alice"]
+    end
+
+    test "when the account's own principal has not answered by the deadline" do
+      with_scoped_config(:tymeslot, :caldav_proxy_deadline_ms, 100)
+      serve(%{guessed_path_routes() | {:principal, "/"} => :no_answer})
+
+      assert {:ok, calendars} =
+               Discovery.discover_calendars(knowing([alice_calendar()]), skip_breaker: true)
+
+      assert Enum.map(calendars, & &1.owner_name) == [nil, "Alice"]
     end
 
     test "but lists nothing it was not already told about" do
@@ -190,6 +232,26 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
   end
 
   describe "a rediscovery leaves out the delegated calendars the server says are gone" do
+    # Carol is still named but cannot be placed: her principal names no
+    # calendar home, as a Nextcloud room's does not.
+    test "a withdrawn delegator's, while another delegator cannot be placed" do
+      routes = %{rfc4791_routes() | {:proxy, @bob} => proxy_for_xml([], [@carol])}
+      serve(Map.delete(routes, {:principal_props, @carol}))
+
+      known = [alice_calendar(), carol_calendar()]
+      assert {:ok, calendars} = Discovery.discover_calendars(knowing(known), skip_breaker: true)
+
+      assert Enum.map(calendars, & &1.owner_name) == [nil, "Carol"]
+    end
+
+    test "a withdrawn delegator's, while other delegators are past the twentieth" do
+      writers = for n <- 1..21, do: "/remote.php/dav/principals/users/writer#{n}/"
+      serve(%{rfc4791_routes() | {:proxy, @bob} => proxy_for_xml(writers, [])})
+
+      assert {:ok, [_bob]} =
+               Discovery.discover_calendars(knowing([alice_calendar()]), skip_breaker: true)
+    end
+
     test "a delegator the proxy answer no longer names" do
       serve(%{rfc4791_routes() | {:proxy, @bob} => proxy_for_xml([], [@carol])})
 
@@ -283,6 +345,22 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
     end
   end
 
+  describe "a caller that stops mid-discovery" do
+    test "stops the requests still waiting" do
+      serve(%{rfc4791_routes() | {:listing, @alice_home} => :no_answer})
+
+      {:ok, caller} =
+        Tasks.start(fn -> Discovery.discover_calendars(@client, skip_breaker: true) end)
+
+      assert_receive {:held, request}, 5_000
+      held = Process.monitor(request)
+
+      Process.exit(caller, :kill)
+
+      assert_receive {:DOWN, ^held, :process, ^request, _reason}, 5_000
+    end
+  end
+
   # The client a rediscovery builds: it carries the integration's stored
   # calendar list.
   defp knowing(known), do: Map.put(@client, :known_calendars, known)
@@ -293,7 +371,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
       path: path,
       name: "Personal",
       selected: true,
-      owner_name: "Alice"
+      owner_name: "Alice",
+      owner_principal: @alice
     }
 
   defp carol_calendar do
@@ -305,7 +384,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
       name: "Personal",
       selected: true,
       read_only: true,
-      owner_name: "Carol"
+      owner_name: "Carol",
+      owner_principal: @carol
     }
   end
 
@@ -344,8 +424,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryProxyTest do
       send(test, {:dav_request, key})
 
       case Map.get(routes, key, 404) do
-        # Held until the task asking is killed at the deadline.
+        # Held until the process asking is killed, which it reports.
         :no_answer ->
+          send(test, {:held, self()})
+
           receive do
             :never_sent -> conn
           end
