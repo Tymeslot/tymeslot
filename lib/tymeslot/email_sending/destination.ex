@@ -55,8 +55,13 @@ defmodule Tymeslot.EmailSending.Destination do
       {:ok, []} ->
         {:error, :dns_failed}
 
-      {:error, _reason} ->
+      # Nothing resolved, so there was no address to judge.
+      {:error, {:unresolved, _reason}} ->
         {:error, :dns_failed}
+
+      # The name resolved, but to an address the common policy refuses.
+      {:error, _refusal} ->
+        {:error, :invalid_destination}
     end
   end
 

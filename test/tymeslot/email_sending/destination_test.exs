@@ -94,10 +94,18 @@ defmodule Tymeslot.EmailSending.DestinationTest do
     refute_received {:resolved, _url}
   end
 
-  test "empty or failed DNS answers fail closed without leaking resolver messages" do
-    for answer <- [{:ok, []}, {:error, "private network details"}] do
+  test "empty or unresolved DNS answers fail as a lookup failure" do
+    for answer <- [{:ok, []}, {:error, {:unresolved, :nxdomain}}] do
       with_config(:tymeslot, smtp_destination_test_result: answer)
       assert {:error, :dns_failed} = Destination.resolve("smtp.example.com", 587)
     end
+  end
+
+  test "a name the resolver refuses for its private address is an invalid destination" do
+    with_config(:tymeslot,
+      smtp_destination_test_result: {:error, "private network details"}
+    )
+
+    assert {:error, :invalid_destination} = Destination.resolve("smtp.example.com", 587)
   end
 end
