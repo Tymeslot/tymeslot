@@ -59,7 +59,7 @@ defmodule Tymeslot.Security.AccountTotalsTest do
 
       assert AccountTotals.message({:total_reached, :meeting_types}) ==
                "You have 2 meeting types, the most one account can have. " <>
-                 "Archive or delete one to create another."
+                 "Delete one to create another."
     end
 
     test "duplicating a type is refused at the total as well", %{user: user} do

@@ -77,8 +77,8 @@ defmodule Tymeslot.Security.AccountTotals do
   defp message(:meeting_types, maximum) do
     dngettext(
       "errors",
-      "You have %{count} meeting type, the most one account can have. Archive or delete it to create another.",
-      "You have %{count} meeting types, the most one account can have. Archive or delete one to create another.",
+      "You have %{count} meeting type, the most one account can have. Delete it to create another.",
+      "You have %{count} meeting types, the most one account can have. Delete one to create another.",
       maximum
     )
   end
