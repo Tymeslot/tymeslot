@@ -15,3 +15,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Missing required fields: %{fields}"
 msgstr "Faltam campos obrigatórios: %{fields}"
+
+#: lib/tymeslot/security/ssrf_guard.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot only connects to the usual web ports. Leave the port out of the address, or use one of these: %{ports}."
+msgstr "O Tymeslot só se liga às portas web habituais. Retire a porta do endereço ou utilize uma destas: %{ports}."

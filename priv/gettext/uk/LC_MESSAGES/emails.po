@@ -561,3 +561,8 @@ msgstr "Відеодзвінок:"
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"
 msgstr "Заброньовано через вашу сторінку «%{page}»"
+
+#: lib/tymeslot/emails/shared/meeting/video_section.ex
+#, elixir-autogen, elixir-format
+msgid "Opens %{host}"
+msgstr "Перехід на %{host}"

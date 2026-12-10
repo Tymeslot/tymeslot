@@ -980,3 +980,67 @@ msgstr "solo se puede definir en una integración de Exchange"
 #, elixir-autogen, elixir-format
 msgid "is your own mailbox"
 msgstr "es tu propio buzón"
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "%{emails} has been sent too many invitations recently. Please try again later."
+msgid_plural "%{emails} have been sent too many invitations recently. Please try again later."
+msgstr[0] "%{emails} ya recibió demasiadas invitaciones en poco tiempo. Inténtalo de nuevo más tarde."
+msgstr[1] "%{emails} ya recibieron demasiadas invitaciones en poco tiempo. Inténtalo de nuevo más tarde."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That would pass your sending limit for invitations: you can invite %{count} more person for now."
+msgid_plural "That would pass your sending limit for invitations: you can invite %{count} more people for now."
+msgstr[0] "Con esto superarías tu límite de envío de invitaciones: por ahora puedes invitar a %{count} persona más."
+msgstr[1] "Con esto superarías tu límite de envío de invitaciones: por ahora puedes invitar a %{count} personas más."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "You have %{count} calendar integration, the most one account can have. Remove it to connect another."
+msgid_plural "You have %{count} calendar integrations, the most one account can have. Remove one to connect another."
+msgstr[0] "Tienes %{count} integración de calendario, el máximo por cuenta. Elimínala para conectar otra."
+msgstr[1] "Tienes %{count} integraciones de calendario, el máximo por cuenta. Elimina una para conectar otra."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "You have %{count} meeting type, the most one account can have. Archive or delete it to create another."
+msgid_plural "You have %{count} meeting types, the most one account can have. Archive or delete one to create another."
+msgstr[0] "Tienes %{count} tipo de reunión, el máximo por cuenta. Archívalo o elimínalo para crear otro."
+msgstr[1] "Tienes %{count} tipos de reunión, el máximo por cuenta. Archiva o elimina uno para crear otro."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "You have %{count} poll open or in draft, the most one account can have. Cancel or delete it to start another."
+msgid_plural "You have %{count} polls open or in draft, the most one account can have. Cancel or delete one to start another."
+msgstr[0] "Tienes %{count} votación abierta o en borrador, el máximo por cuenta. Cancélala o elimínala para crear otra."
+msgstr[1] "Tienes %{count} votaciones abiertas o en borrador, el máximo por cuenta. Cancela o elimina una para crear otra."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "You have %{count} unused invitation link, the most one account can have. Revoke it to create another."
+msgid_plural "You have %{count} unused invitation links, the most one account can have. Revoke one to create another."
+msgstr[0] "Tienes %{count} enlace de invitación sin usar, el máximo por cuenta. Revócalo para crear otro."
+msgstr[1] "Tienes %{count} enlaces de invitación sin usar, el máximo por cuenta. Revoca uno para crear otro."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "You have %{count} video integration, the most one account can have. Remove it to connect another."
+msgid_plural "You have %{count} video integrations, the most one account can have. Remove one to connect another."
+msgstr[0] "Tienes %{count} integración de video, el máximo por cuenta. Elimínala para conectar otra."
+msgstr[1] "Tienes %{count} integraciones de video, el máximo por cuenta. Elimina una para conectar otra."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "You have reached your sending limit for invitations. Please try again later."
+msgstr "Alcanzaste tu límite de envío de invitaciones. Inténtalo de nuevo más tarde."
+
+#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#, elixir-autogen, elixir-format
+msgid "new polls"
+msgstr "votaciones nuevas"
+
+#: lib/tymeslot/security/rate_limiter/limits.ex
+#, elixir-autogen, elixir-format
+msgid "password confirmations"
+msgstr "confirmaciones de contraseña"

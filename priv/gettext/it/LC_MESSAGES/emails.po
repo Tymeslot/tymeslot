@@ -547,3 +547,8 @@ msgstr "Videochiamata:"
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"
 msgstr "Prenotato tramite la tua pagina «%{page}»"
+
+#: lib/tymeslot/emails/shared/meeting/video_section.ex
+#, elixir-autogen, elixir-format
+msgid "Opens %{host}"
+msgstr "Si apre su %{host}"

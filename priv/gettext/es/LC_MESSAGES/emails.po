@@ -552,3 +552,8 @@ msgstr "Videollamada:"
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"
 msgstr "Reservado a través de tu página «%{page}»"
+
+#: lib/tymeslot/emails/shared/meeting/video_section.ex
+#, elixir-autogen, elixir-format
+msgid "Opens %{host}"
+msgstr "Se abre en %{host}"

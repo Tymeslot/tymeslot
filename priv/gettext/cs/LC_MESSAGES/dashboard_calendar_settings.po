@@ -114,6 +114,7 @@ msgstr "Kanál volno/obsazeno"
 msgid "Healthy"
 msgstr "V pořádku"
 
+#: lib/tymeslot_web/live/dashboard/calendar_settings/provider_consent.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Integration not found"
@@ -124,6 +125,7 @@ msgstr "Integrace nebyla nalezena."
 msgid "Invalid calendar ID"
 msgstr "Neplatné ID kalendáře"
 
+#: lib/tymeslot_web/live/dashboard/calendar_settings/provider_consent.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Invalid request"

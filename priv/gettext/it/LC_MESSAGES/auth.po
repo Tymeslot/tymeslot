@@ -488,6 +488,7 @@ msgstr "Hai già effettuato l'accesso."
 msgid "You must be logged in to access this page."
 msgstr "Devi aver effettuato l'accesso per accedere a questa pagina."
 
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #: lib/tymeslot_web/hooks/auth_live_session_hook.ex
 #, elixir-autogen, elixir-format
 msgid "Your session has expired. Please log in again."

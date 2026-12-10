@@ -340,3 +340,8 @@ msgstr "Žádost o výběr nového termínu této schůzky propadla, a proto s
 #, elixir-autogen, elixir-format
 msgid "A payment for this email is still open for this time. Finish that payment, or try again in about half an hour."
 msgstr "S tímto e-mailem už na tento čas čeká nedokončená platba. Dokončete ji, nebo to zkuste znovu zhruba za půl hodiny."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "Your guests can't be invited right now. Please remove them to book, or try again later."
+msgstr "Vaše hosty teď nelze pozvat. Chcete-li rezervovat, odeberte je prosím, nebo to zkuste znovu později."
