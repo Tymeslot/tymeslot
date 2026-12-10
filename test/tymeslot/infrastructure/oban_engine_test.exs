@@ -173,5 +173,17 @@ defmodule Tymeslot.Infrastructure.ObanEngineTest do
       assert result == {:error, :refused}
       assert {:ok, %Oban.Job{}} = Oban.insert(ContextWorker.new(%{}))
     end
+
+    test "puts an earlier refusal back once with_refused_inserts/3 returns" do
+      JobRefusal.refuse_inserts(JobRefusal.all(), :outer)
+
+      inner =
+        JobRefusal.with_refused_inserts(JobRefusal.all(), :inner, fn ->
+          Oban.insert(ContextWorker.new(%{}))
+        end)
+
+      assert inner == {:error, :inner}
+      assert Oban.insert(ContextWorker.new(%{})) == {:error, :outer}
+    end
   end
 end

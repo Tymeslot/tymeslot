@@ -43,18 +43,21 @@ defmodule Tymeslot.Test.JobRefusal do
 
   @doc """
   Runs `fun` with the inserts `refuses?` matches refused, as
-  `refuse_inserts/2` does, then lets them through again, and returns what
-  `fun` returned.
+  `refuse_inserts/2` does, then puts back whatever refusal was in place
+  before (none, or an earlier `refuse_inserts/2`), and returns what `fun`
+  returned.
   """
   @spec with_refused_inserts((Changeset.t() -> boolean()), term(), (-> result)) :: result
         when result: term()
   def with_refused_inserts(refuses?, reason, fun) when is_function(fun, 0) do
+    key = ObanEngine.refusal_key()
+    previous = Process.get(key)
     refuse_inserts(refuses?, reason)
 
     try do
       fun.()
     after
-      Process.delete(ObanEngine.refusal_key())
+      if previous, do: Process.put(key, previous), else: Process.delete(key)
     end
   end
 
