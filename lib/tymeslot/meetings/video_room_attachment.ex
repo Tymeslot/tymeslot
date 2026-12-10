@@ -133,11 +133,9 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
 
   defp releasable_duplicate?(%{video_room_id: room_id}, existing_meeting, meeting)
        when is_binary(room_id) do
-    room_id not in [
-      existing_meeting.video_room_id,
-      existing_meeting.provider_event_id,
-      meeting.provider_event_id
-    ]
+    room_id != existing_meeting.video_room_id and
+      not is_event_room(room_id, existing_meeting.provider_event_id) and
+      not is_event_room(room_id, meeting.provider_event_id)
   end
 
   defp releasable_duplicate?(_video_room_attrs, _existing_meeting, _meeting), do: false
@@ -194,9 +192,9 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
        do: false
 
   defp left_booking_event?(_locked_meeting, %MeetingSchema{provider_event_id: event_id}, %{
-         video_room_id: event_id
+         video_room_id: room_id
        })
-       when is_binary(event_id),
+       when is_event_room(room_id, event_id),
        do: true
 
   defp left_booking_event?(_locked_meeting, _meeting, _attrs), do: false

@@ -26,6 +26,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   the relevant query module — no raw `Repo.*` writes live here.
   """
 
+  import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
+
   alias Ecto.UUID
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Emails.Templates.CalendarSyncError
@@ -292,7 +294,9 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   # before the new event is recorded, since the video queue does not wait for
   # this one and can attach a room to `event_id` while the new event is being
   # written.
-  defp replacement_step(%{video_room_id: event_id}, event_id), do: :update
+  defp replacement_step(%{video_room_id: room_id}, event_id)
+       when is_event_room(room_id, event_id),
+       do: :update
 
   defp replacement_step(%{provider_event_id: event_id} = meeting, event_id) do
     if MeetingState.expects_calendar_event?(meeting), do: :replace, else: :skip
