@@ -23,7 +23,6 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   meeting spends, since every one emails its guests.
   """
 
-  alias Tymeslot.Bookings.CreateAdHoc
   alias Tymeslot.CalendarGrid.CreateParams
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Locales
@@ -34,6 +33,7 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   alias Tymeslot.Profiles
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.UniversalSanitizer
+  alias Tymeslot.Validation.Constraints
   alias Tymeslot.Venues
 
   @max_name 255
@@ -149,7 +149,7 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   defp location(_choice, _custom, _user_id), do: {:error, :location, :invalid}
 
   defp clean_place(place) do
-    max = CreateAdHoc.custom_location_max_length()
+    max = Constraints.location_details_max_length()
 
     if String.valid?(place) and String.length(place) > max do
       {:error, :location, :too_long}

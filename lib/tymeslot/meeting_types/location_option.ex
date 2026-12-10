@@ -35,6 +35,7 @@ defmodule Tymeslot.MeetingTypes.LocationOption do
   import Ecto.Changeset
 
   alias Ecto.UUID
+  alias Tymeslot.Validation.Constraints
 
   # The `meetings_location_kind_must_be_known` CHECK constraint spells this
   # list out in SQL, so a new kind needs a migration widening it; stored
@@ -44,7 +45,6 @@ defmodule Tymeslot.MeetingTypes.LocationOption do
   @kinds_by_name Map.new(@kinds, &{Atom.to_string(&1), &1})
 
   @label_max_length 120
-  @details_max_length 500
 
   @typedoc "What an option does at booking time."
   @type kind :: :video | :in_person | :phone | :custom
@@ -82,7 +82,7 @@ defmodule Tymeslot.MeetingTypes.LocationOption do
     |> dedupe(:venue_ids)
     |> validate_required([:kind, :label])
     |> validate_length(:label, max: @label_max_length)
-    |> validate_length(:details, max: @details_max_length)
+    |> validate_length(:details, max: Constraints.location_details_max_length())
     |> clear_irrelevant_kind_config(option)
     |> clear_in_person_details()
     |> then(fn cs -> if cs.valid?, do: validate_kind_specific(cs), else: cs end)

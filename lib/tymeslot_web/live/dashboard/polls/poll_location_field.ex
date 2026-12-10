@@ -15,8 +15,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollLocationField do
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Bookings.CreateAdHoc
   alias Tymeslot.Polls.PollLocation
+  alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.Components.CoreComponents.{Forms, Select}
   alias TymeslotWeb.Dashboard.Polls.PollFormErrors
 
@@ -94,7 +94,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollLocationField do
         id={"#{@id}-details"}
         name="poll[location_details]"
         value={@details}
-        maxlength={CreateAdHoc.custom_location_max_length()}
+        maxlength={Constraints.location_details_max_length()}
         placeholder={dgettext("dashboard_polls", "An address, a room or a meeting point")}
         aria-label={dgettext("dashboard_polls", "Custom location")}
         phx-debounce="300"
