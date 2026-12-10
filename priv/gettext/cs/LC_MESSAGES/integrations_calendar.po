@@ -872,3 +872,18 @@ msgstr "Tymeslot nemohl přečíst obsazené časy poštovní schránky, kterou 
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
 msgstr "Tymeslot se nemohl připojit k poštovní schránce, kterou jste přidali. Její poslední známé obsazené časy zůstanou zachovány, dokud ji příští synchronizace znovu nenačte."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "The mailbox %{address} does not exist on this server."
+msgstr "Poštovní schránka %{address} na tomto serveru neexistuje."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not reach the mailbox %{address}. Its last known busy times are kept until the next sync reads it again."
+msgstr "Tymeslot se nemohl připojit k poštovní schránce %{address}. Její poslední známé obsazené časy zůstanou zachovány, dokud ji příští synchronizace znovu nenačte."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the calendar of %{address}: ask its owner to share it with you, or remove it."
+msgstr "Tymeslot nemohl přečíst kalendář schránky %{address}: požádejte jejího vlastníka, aby ho s vámi sdílel, nebo schránku odeberte."

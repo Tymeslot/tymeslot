@@ -78,7 +78,7 @@ msgstr "Ligue um calendário para que o Tymeslot possa ler a sua disponibilidade
 msgid "Connection issues"
 msgstr "Problemas de ligação"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Connection test failed: %{reason}"
 msgstr "O teste de ligação falhou: %{reason}"
@@ -410,7 +410,7 @@ msgstr "Períodos ocupados de %{calendar}"
 msgid "Block the time of every event in this feed, also those it marks as free"
 msgstr "Bloquear a agenda em todos os eventos deste feed, incluindo os assinalados como livres"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Events this calendar marks as free no longer block time"
 msgstr "Os eventos que este calendário assinala como livres deixaram de bloquear a agenda"
@@ -420,7 +420,7 @@ msgstr "Os eventos que este calendário assinala como livres deixaram de bloquea
 msgid "Every event busy"
 msgstr "Todos os eventos como ocupados"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Every event in this calendar now blocks time"
 msgstr "Todos os eventos deste calendário passam a bloquear a agenda"
@@ -439,3 +439,13 @@ msgstr "Escolha «Bloquear» para usar esta opção: num calendário que não bl
 #, elixir-autogen, elixir-format
 msgid "Allow Tymeslot to use calendars other people share with you"
 msgstr "Permitir que o Tymeslot use os calendários que outras pessoas partilham consigo"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that name no calendar now book into this one."
+msgstr "Os tipos de reunião que não indicam nenhum calendário passam a registar as marcações neste calendário."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "This calendar cannot take bookings."
+msgstr "Este calendário não pode receber marcações."
