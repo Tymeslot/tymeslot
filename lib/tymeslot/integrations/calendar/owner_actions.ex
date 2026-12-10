@@ -2,10 +2,12 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   @moduledoc """
   The changes an organiser makes to one of their own connected calendars from
   the dashboard: switching it on or off, renaming it, recolouring it, ticking
-  its calendars and choosing which of them block availability, letting a
-  subscription count every event as busy, changing the other people's
-  mailboxes an Exchange login lists, refreshing it, retrying the changes its server kept refusing, dismissing the notice
-  about calendars its server stopped listing, and deleting it.
+  its calendars and choosing which of them block availability, choosing the
+  calendar bookings go to by default, letting a subscription count every
+  event as busy, changing the other people's mailboxes an Exchange login
+  lists, refreshing it, retrying the changes its server kept refusing,
+  dismissing the notice about calendars its server stopped listing, and
+  deleting it.
 
   Every function takes the acting user's id and the integration's id. It
   charges the user's budget first, then loads the integration scoped to that
@@ -16,15 +18,17 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
 
   Each kind of change has its own budget, so that setting one kind up cannot
   lock the owner out of another: the integration write budget, shared with
-  creating a connection, for switching a connection on or off, deleting it
-  and what a subscription counts as busy; the selection budget for which of
+  creating a connection, for switching a connection on or off, deleting it,
+  the calendar bookings go to by default and what a subscription counts as
+  busy; the selection budget for which of
   its calendars are used and block, a local setting changed one calendar at
   a time; the looser appearance budget for name and colour and for
   dismissing a notice; and the refresh budget for whatever calls the
   provider. That is a refresh, a retry of stuck changes (it asks for a sync),
   changing an Exchange login's mailboxes (it rediscovers the calendars as a
-  refresh does), and a selection change that makes another person's mailbox
-  block, which asks for a sync of that mailbox.
+  refresh does), and a selection change or a default booking calendar that
+  makes another person's mailbox block, which asks for a sync of that
+  mailbox.
   """
 
   alias Tymeslot.Infrastructure.Tasks
