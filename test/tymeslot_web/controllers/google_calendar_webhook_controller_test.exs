@@ -176,7 +176,7 @@ defmodule TymeslotWeb.GoogleCalendarWebhookControllerTest do
           google_channel_secret: "secret-oban-fail"
         )
 
-      JobRefusal.refuse_inserts(fn _changeset -> true end, :queue_not_available)
+      JobRefusal.refuse_inserts(JobRefusal.all(), :queue_not_available)
 
       log =
         capture_log(fn ->

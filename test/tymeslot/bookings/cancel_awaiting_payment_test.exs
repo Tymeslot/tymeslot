@@ -79,7 +79,7 @@ defmodule Tymeslot.Bookings.CancelAwaitingPaymentTest do
   test "a cancellation whose expiry cannot be scheduled is not made", %{user: user} do
     {meeting, _payment} = held_booking(user, :awaiting_payment)
 
-    JobRefusal.refuse_inserts(fn _changeset -> true end, :queue_not_available)
+    JobRefusal.refuse_inserts(JobRefusal.all(), :queue_not_available)
 
     assert {:error, :queue_not_available} = Meetings.cancel_meeting(meeting)
 

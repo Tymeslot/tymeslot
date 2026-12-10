@@ -156,7 +156,7 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
     @tag capture_log: true
     test "does not record the notification when the sync cannot be enqueued",
          %{integration: integration} do
-      JobRefusal.refuse_inserts(fn _changeset -> true end, :queue_not_available)
+      JobRefusal.refuse_inserts(JobRefusal.all(), :queue_not_available)
 
       assert {:error, :enqueue_failed} =
                Webhooks.handle_google_notification(
@@ -247,7 +247,7 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
     @tag capture_log: true
     test "does not record the notification when the sync cannot be enqueued",
          %{integration: integration} do
-      JobRefusal.refuse_inserts(fn _changeset -> true end, :queue_not_available)
+      JobRefusal.refuse_inserts(JobRefusal.all(), :queue_not_available)
 
       Webhooks.handle_outlook_notifications([change_notification(integration)])
 

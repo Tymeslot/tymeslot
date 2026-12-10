@@ -31,10 +31,11 @@ defmodule Tymeslot.Test.JobRefusal do
   @doc """
   Refuses, for the rest of the test, every insert of a job that `refuses?`
   returns `true` for, answering it with `{:error, reason}`. With no
-  arguments, refuses every insert. A later call replaces the refusal.
+  arguments, refuses every insert (`all/0`). A later call replaces the
+  refusal.
   """
   @spec refuse_inserts((Changeset.t() -> boolean()), term()) :: :ok
-  def refuse_inserts(refuses? \\ fn _changeset -> true end, reason \\ :refused_by_test)
+  def refuse_inserts(refuses? \\ all(), reason \\ :refused_by_test)
       when is_function(refuses?, 1) do
     Process.put(ObanEngine.refusal_key(), {refuses?, reason})
     :ok
@@ -56,6 +57,10 @@ defmodule Tymeslot.Test.JobRefusal do
       Process.delete(ObanEngine.refusal_key())
     end
   end
+
+  @doc "A `refuses?` function matching every job."
+  @spec all() :: (Changeset.t() -> boolean())
+  def all, do: fn _changeset -> true end
 
   @doc "A `refuses?` function matching the jobs of `worker`."
   @spec worker(module()) :: (Changeset.t() -> boolean())
