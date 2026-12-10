@@ -41,18 +41,18 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
 
   alias Tymeslot.Integrations.Calendar.Exchange.Client
   alias Tymeslot.Integrations.Calendar.Exchange.ItemNotes
-  alias Tymeslot.Integrations.Calendar.Exchange.Requests
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
+  alias Tymeslot.Integrations.Calendar.Exchange.WriteRequests
   alias Tymeslot.Integrations.Calendar.Reminder
 
   @typedoc "The handle an item is addressed by after it is written."
   @type item_id :: String.t()
 
   @typedoc """
-  The item a write describes. `Exchange.Requests.item_spec/0` owns the shape,
+  The item a write describes. `Exchange.WriteRequests.item_spec/0` owns the shape,
   including what an absent key means against a key carrying `nil`.
   """
-  @type spec :: Requests.item_spec()
+  @type spec :: WriteRequests.item_spec()
 
   # EWS states a refusal in a 200 response body, so these are response codes
   # rather than statuses. Both mean the id names nothing writable; see the
@@ -68,7 +68,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   @spec create_item(Client.config(), spec(), :calendar | String.t()) ::
           {:ok, item_id()} | {:error, term()}
   def create_item(config, spec, folder \\ :calendar) when is_map(spec) do
-    with {:ok, doc} <- Client.call(config, Requests.create_item(spec, folder)),
+    with {:ok, doc} <- Client.call(config, WriteRequests.create_item(spec, folder)),
          {:ok, messages} <- require_success(doc, "CreateItemResponseMessage") do
       created_id(messages)
     end
@@ -85,11 +85,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   form the item holds is read before anything is written, so a failed read
   leaves the item as it was and the error means what it says.
   """
-  @spec update_item(Client.config(), item_id(), spec() | Requests.item_changes()) ::
+  @spec update_item(Client.config(), item_id(), spec() | WriteRequests.item_changes()) ::
           :ok | {:error, term()}
   def update_item(config, item_id, spec) when is_binary(item_id) and is_map(spec) do
     with {:ok, html_notes?} <- html_notes?(config, item_id, spec),
-         :ok <- send_update(config, Requests.update_item(item_id, spec)) do
+         :ok <- send_update(config, WriteRequests.update_item(item_id, spec)) do
       if html_notes?,
         do: send_update(config, html_notes_update(item_id, spec)),
         else: :ok
@@ -102,7 +102,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   defp html_notes?(_config, _item_id, _spec), do: {:ok, false}
 
   defp html_notes_update(item_id, %{description: notes}),
-    do: Requests.update_item_html(item_id, ItemNotes.to_html(notes))
+    do: WriteRequests.update_item_html(item_id, ItemNotes.to_html(notes))
 
   defp send_update(config, request) do
     with {:ok, doc} <- Client.call(config, request),
@@ -119,7 +119,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   """
   @spec delete_item(Client.config(), item_id()) :: :ok | {:error, term()}
   def delete_item(config, item_id) when is_binary(item_id) do
-    with {:ok, doc} <- Client.call(config, Requests.delete_item(item_id)),
+    with {:ok, doc} <- Client.call(config, WriteRequests.delete_item(item_id)),
          {:ok, _messages} <- require_success(doc, "DeleteItemResponseMessage") do
       :ok
     end
@@ -145,7 +145,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   Every key the spec can carry is emitted, including the ones whose value is
   `nil`. That is what makes an update clear a field the meeting no longer has,
   rather than leave last week's location on a rescheduled booking; see
-  `Exchange.Requests.item_spec/0`. A blank text is such a `nil`: the dashboard
+  `Exchange.WriteRequests.item_spec/0`. A blank text is such a `nil`: the dashboard
   calendar writes a missing one as `""`.
   """
   @spec from_event_data(map()) :: spec()
@@ -169,7 +169,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   lacks the notes and reduces `Tentative` and `OOF` to busy, so writing a
   field it did not change would overwrite the mailbox with less than it holds.
   """
-  @spec changes_from_event_data(map()) :: spec() | Requests.item_changes()
+  @spec changes_from_event_data(map()) :: spec() | WriteRequests.item_changes()
   def changes_from_event_data(%{changed_fields: fields} = event_data) do
     event_data
     |> from_event_data()
