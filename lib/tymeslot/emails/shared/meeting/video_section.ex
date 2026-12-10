@@ -9,6 +9,7 @@ defmodule Tymeslot.Emails.Shared.Meeting.VideoSection do
 
   alias Tymeslot.Emails.Shared.{Sanitise, Stack, Styles}
   alias Tymeslot.Emails.Shared.Styles.Tokens
+  alias Tymeslot.Integrations.Video.JoinHosts
 
   use Gettext, backend: TymeslotWeb.Gettext
 
@@ -17,17 +18,18 @@ defmodule Tymeslot.Emails.Shared.Meeting.VideoSection do
   prominent join button. The colour comes from the supplied intent.
 
   Options: `:title`, `:button_text`. Renders nothing unless `meeting_url` is
-  a web address (`Sanitise.safe_web_url?/1`).
+  a web address (`Sanitise.safe_web_url?/1`). The host the button opens is
+  printed under it (`destination/1`).
   """
   @spec video_meeting_section(Tokens.intent(), String.t() | nil, keyword()) :: String.t()
   def video_meeting_section(intent, meeting_url, opts \\ []) when is_atom(intent) do
     case Sanitise.sanitize_web_url(meeting_url) do
       nil -> ""
-      safe_url -> join_section(intent, safe_url, opts)
+      safe_url -> join_section(intent, safe_url, destination(meeting_url), opts)
     end
   end
 
-  defp join_section(intent, safe_url, opts) do
+  defp join_section(intent, safe_url, destination, opts) do
     title = Keyword.get(opts, :title, dgettext("emails", "Join Video Meeting"))
     button_text = Keyword.get(opts, :button_text, dgettext("emails", "Join Meeting"))
 
@@ -79,9 +81,47 @@ defmodule Tymeslot.Emails.Shared.Meeting.VideoSection do
         >
           #{safe_button_text}
         </mj-button>
+        #{destination_line(destination, tokens)}
       </mj-column>
     </mj-section>
     """)
+  end
+
+  @doc """
+  "Opens meet.example.org": the host a join link leads to, HTML-escaped, or
+  nil when `url` has none. A button's label says "Join meeting" whatever its
+  link, so every join button and link in an email prints this beside it, and
+  a link to somewhere unexpected cannot pass for the meeting.
+
+  The host is plain text with no scheme. A mail client that turns a bare
+  domain into a link anyway links it to that same host, so the text never
+  says one place and leads to another.
+  """
+  @spec destination(String.t() | nil) :: String.t() | nil
+  def destination(url) do
+    case JoinHosts.host(url) do
+      nil -> nil
+      host -> Sanitise.sanitize_for_email(dgettext("emails", "Opens %{host}", host: host))
+    end
+  end
+
+  defp destination_line(destination, tokens) do
+    case destination do
+      nil ->
+        ""
+
+      text ->
+        """
+        <mj-text
+          font-size="13px"
+          color="#{tokens.accent_ink}"
+          padding="8px 0 0 0"
+          line-height="1.4"
+        >
+          #{text}
+        </mj-text>
+        """
+    end
   end
 
   @doc """
