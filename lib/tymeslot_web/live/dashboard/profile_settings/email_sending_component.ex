@@ -41,6 +41,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
        profile: nil,
        initialized_owner_id: nil,
        settings_loaded: false,
+       available: false,
        settings: nil,
        form_values: FormInput.values(nil),
        from_address_edited: false,
@@ -73,7 +74,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       |> cancel_pending()
       |> apply_settings(nil)
       |> close_acknowledgement()
-      |> assign(initialized_owner_id: nil, settings_loaded: false)
+      |> assign(initialized_owner_id: nil, settings_loaded: false, available: false)
     else
       socket
     end
@@ -81,24 +82,35 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
 
   # The parent's initial DTO is intentionally consumed once per owner. Flash
   # updates can carry that old snapshot after a local save; reapplying it would
-  # resurrect a stale version and overwrite unsaved form edits.
-  defp initialize(socket, %{smtp_settings_loaded: true, smtp_settings: settings}) do
-    if authorized?(socket) and
-         socket.assigns.initialized_owner_id != socket.assigns.current_user.id do
-      socket
-      |> cancel_pending()
-      |> assign(initialized_owner_id: socket.assigns.current_user.id, settings_loaded: true)
-      |> apply_settings(settings)
-    else
-      socket
+  # resurrect a stale version and overwrite unsaved form edits. Availability
+  # arrives with it and is then kept current here (see `with_ready/3`).
+  defp initialize(socket, %{smtp_settings_loaded: true, smtp_settings: settings} = assigns) do
+    case socket.assigns.current_user do
+      %UserSchema{id: owner_id} when owner_id != socket.assigns.initialized_owner_id ->
+        socket
+        |> cancel_pending()
+        |> assign(
+          initialized_owner_id: owner_id,
+          settings_loaded: true,
+          available: Map.get(assigns, :available, false) == true
+        )
+        |> apply_settings(settings)
+
+      _initialized_or_anonymous ->
+        socket
     end
   end
 
   defp initialize(socket, _assigns), do: socket
 
   @impl Phoenix.LiveComponent
-  def handle_event("toggle_custom_smtp", _params, socket),
-    do: with_ready(socket, &toggle_custom_smtp/1, allow_pending: true, allow_closed: true)
+  def handle_event("toggle_custom_smtp", _params, socket) do
+    with_ready(socket, &toggle_custom_smtp/1,
+      allow_pending: true,
+      allow_closed: true,
+      recheck: not socket.assigns.custom_smtp_open
+    )
+  end
 
   # The checkbox carries no value; the server holds whether it is ticked.
   def handle_event("custom_sending_acknowledgement_change", _params, socket) do
@@ -123,9 +135,11 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     do: with_ready(socket, &validate(&1, params, event["_target"]), quiet: true)
 
   def handle_event("test_and_save_smtp", %{"smtp" => params}, socket) do
-    with_ready(socket, fn socket ->
-      test_and_save(socket, form_attributes(socket, params, :submit))
-    end)
+    with_ready(
+      socket,
+      fn socket -> test_and_save(socket, form_attributes(socket, params, :submit)) end,
+      recheck: true
+    )
   end
 
   # The modal holds the version it was opened for, so confirming deletes that
@@ -268,9 +282,16 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       else: {:noreply, socket}
   end
 
+  # Availability is read once per owner and kept in assigns, so rendering and
+  # validating on each keystroke cost no subscription lookup. `recheck: true`
+  # reads it again first, for the steps towards sending: opening setup and
+  # testing. Acknowledging and enabling are re-checked by the domain, whose
+  # `:feature_disabled` refusal updates the assign through `failed/3`.
   defp with_ready(socket, action, opts \\ []) do
+    socket = if Keyword.get(opts, :recheck, false), do: recheck_access(socket), else: socket
+
     cond do
-      not authorized?(socket) or not socket.assigns.settings_loaded ->
+      not socket.assigns.available or not socket.assigns.settings_loaded ->
         {:noreply,
          socket
          |> cancel_pending()
@@ -287,11 +308,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     end
   end
 
-  defp authorized?(%{assigns: %{current_user: %UserSchema{id: id}}})
-       when is_integer(id) and id > 0,
-       do: EmailSending.available?(id)
-
-  defp authorized?(_socket), do: false
+  defp recheck_access(socket),
+    do: assign(socket, :available, EmailSending.available?(user_id(socket.assigns.current_user)))
 
   defp user_id(%UserSchema{id: id}), do: id
   defp user_id(_user), do: nil
@@ -360,16 +378,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       %{key: ^key, owner_id: owner_id} when owner_id == socket.assigns.current_user.id ->
         socket = assign(socket, :pending, nil)
 
-        cond do
-          not socket.assigns.custom_smtp_open ->
-            {:noreply, socket}
-
-          authorized?(socket) ->
-            {:noreply, test_result(socket, result)}
-
-          true ->
-            {:noreply, failed(socket, :feature_disabled)}
-        end
+        # Activation re-checks availability in the domain.
+        if socket.assigns.custom_smtp_open,
+          do: {:noreply, test_result(socket, result)},
+          else: {:noreply, socket}
 
       _stale_or_cancelled ->
         {:noreply, socket}
@@ -504,9 +516,16 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   # `quiet: true` keeps the error inline without a toast, for validation.
   defp failed(socket, reason, opts \\ []) do
     socket =
-      if reason in [:stale, :invalid_version, :settings_changed, :not_found],
-        do: reload_settings(socket),
-        else: socket
+      cond do
+        reason in [:stale, :invalid_version, :settings_changed, :not_found] ->
+          reload_settings(socket)
+
+        reason == :feature_disabled ->
+          socket |> close_acknowledgement() |> assign(:available, false)
+
+        true ->
+          socket
+      end
 
     message = ErrorMessages.message(reason)
 
@@ -538,8 +557,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
 
   @impl Phoenix.LiveComponent
   def render(assigns) do
-    assigns =
-      assign(assigns, :visible, authorized?(%{assigns: assigns}) and assigns.settings_loaded)
+    assigns = assign(assigns, :visible, assigns.available and assigns.settings_loaded)
 
     View.settings(assigns)
   end
