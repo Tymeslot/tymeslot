@@ -122,7 +122,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
         host_user_id: user.id,
         status: :pending,
         stripe_account_id: "acct_TEST",
-        stripe_checkout_session_id: "cs_TEST"
+        stripe_checkout_session_id: "cs_CANCELLED_RETURN"
       )
 
       # Whichever mount finds the checkout still open ends it at Stripe.
@@ -138,9 +138,9 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
       # The guest's mount expires their checkout from a task the LiveView
       # starts; the stub follows the task to the test.
       StripeStub.expect(:expire_checkout_session, 1, fn request ->
-        assert request.path == "/v1/checkout/sessions/cs_TEST/expire"
+        assert request.path == "/v1/checkout/sessions/cs_CANCELLED_RETURN/expire"
         send(test_pid, {:expired_session, request.headers["stripe-account"]})
-        StripeFixtures.object("checkout_session_expired", %{"id" => "cs_TEST"})
+        StripeFixtures.object("checkout_session_expired", %{"id" => "cs_CANCELLED_RETURN"})
       end)
 
       {:ok, view, html} = live(conn, guest_path(meeting))
@@ -250,7 +250,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
                  "id" => "evt_expired_#{System.unique_integer([:positive])}",
                  "account" => "acct_TEST",
                  "data" => %{
-                   "object" => %{"id" => "cs_TEST", "client_reference_id" => meeting.id}
+                   "object" => %{"id" => "cs_CANCELLED_RETURN", "client_reference_id" => meeting.id}
                  }
                },
                "checkout.session.expired",

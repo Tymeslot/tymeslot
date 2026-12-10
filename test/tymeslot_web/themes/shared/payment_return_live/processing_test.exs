@@ -51,11 +51,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: user.id,
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert html =~ "Confirming your payment"
     refute html =~ ~s(data-testid="payment-paid-amount")
@@ -69,11 +69,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
         meeting: meeting,
         host_user_id: user.id,
         status: :pending,
-        stripe_checkout_session_id: "cs_TEST"
+        stripe_checkout_session_id: "cs_PROCESSING_RETURN"
       )
 
     {:ok, view, _html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     # Flip the row to paid (simulating the webhook side effect) and broadcast
     {:ok, _bp} =
@@ -101,7 +101,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
         meeting: meeting,
         host_user_id: user.id,
         status: :pending,
-        stripe_checkout_session_id: "cs_TEST"
+        stripe_checkout_session_id: "cs_PROCESSING_RETURN"
       )
 
     # Fires the moment `authorize/3` issues its last read (the booking_payment
@@ -128,7 +128,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     end)
 
     {:ok, view, _html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert render(view) =~ "Booking confirmed"
   end
@@ -148,11 +148,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
         meeting: meeting,
         host_user_id: user.id,
         status: :pending,
-        stripe_checkout_session_id: "cs_TEST"
+        stripe_checkout_session_id: "cs_PROCESSING_RETURN"
       )
 
     {:ok, view, _html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     {:ok, _bp} =
       BookingPaymentQueries.update(bp, %{status: :paid, paid_at: DateTime.utc_now(:second)})
@@ -183,11 +183,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :paid,
       paid_at: DateTime.utc_now(:second),
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert html =~ "Payment received"
     assert html =~ ~s(data-testid="payment-paid-amount")
@@ -204,17 +204,17 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       paid_at: DateTime.utc_now(:second),
       amount_cents: 4550,
       currency: "eur",
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, view, _html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert has_element?(view, "h1", "Booking confirmed")
     assert has_element?(view, "[data-testid='payment-paid-amount']", "Paid: €45.50")
 
     {:ok, view, _html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST&locale=de")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN&locale=de")
 
     # The amount is set off from the symbol by a non-breaking space.
     assert has_element?(view, "[data-testid='payment-paid-amount']", "Bezahlt: 45,50\u00A0€")
@@ -241,11 +241,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       status: :refunded,
       paid_at: now,
       refunded_amount_cents: 5000,
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert html =~ "Booking not accepted"
     assert html =~ "refunded"
@@ -272,11 +272,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       status: :refunded,
       paid_at: now,
       refunded_amount_cents: 5000,
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert html =~ "Booking request expired"
     assert html =~ "refunded"
@@ -301,11 +301,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :paid,
       paid_at: now,
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert html =~ "Booking not accepted"
     refute html =~ "Booking confirmed"
@@ -322,11 +322,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :pending,
       stripe_account_id: "acct_TEST",
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, view, html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert html =~ "Confirming your payment"
 
@@ -338,7 +338,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
                  "id" => "evt_async_failed_#{System.unique_integer([:positive])}",
                  "account" => "acct_TEST",
                  "data" => %{
-                   "object" => %{"id" => "cs_TEST", "client_reference_id" => meeting.id}
+                   "object" => %{"id" => "cs_PROCESSING_RETURN", "client_reference_id" => meeting.id}
                  }
                },
                "checkout.session.async_payment_failed",
@@ -372,11 +372,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :pending,
       stripe_account_id: "acct_TEST",
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, view, _html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     # Mounted while the meeting still held the invitation; the failure frees
     # it, and the page asks again where the guest can go back to.
@@ -386,7 +386,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
                  "id" => "evt_async_failed_#{System.unique_integer([:positive])}",
                  "account" => "acct_TEST",
                  "data" => %{
-                   "object" => %{"id" => "cs_TEST", "client_reference_id" => meeting.id}
+                   "object" => %{"id" => "cs_PROCESSING_RETURN", "client_reference_id" => meeting.id}
                  }
                },
                "checkout.session.async_payment_failed",
@@ -409,11 +409,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       meeting: meeting,
       host_user_id: user.id,
       status: :failed,
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert html =~ "Payment not completed"
     refute html =~ "Confirming your payment"
@@ -441,11 +441,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       status: :refunded,
       paid_at: now,
       refunded_amount_cents: 5000,
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert html =~ "Booking cancelled"
     refute html =~ "Booking confirmed"
@@ -473,11 +473,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :paid,
       paid_at: now,
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert html =~ "Booking not accepted"
     refute html =~ "refunded"
@@ -502,11 +502,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :paid,
       paid_at: now,
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
-      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert html =~ "Payment received"
     assert html =~ "the request lapses"
@@ -535,11 +535,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: user.id,
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     assert {:error, {:redirect, _info}} =
-             live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+             live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
   end
 
   # The booking page and the checkout return URL both serve an unknown theme
@@ -556,13 +556,13 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: user.id,
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     slug = Atom.to_string(Catalog.default_key())
 
     {:ok, _view, html} =
-      live(conn, "/themes/#{slug}/payment-processing/#{meeting.id}?session_id=cs_TEST")
+      live(conn, "/themes/#{slug}/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     assert html =~ "Confirming your payment"
   end
@@ -576,12 +576,12 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: user.id,
-      stripe_checkout_session_id: "cs_TEST"
+      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
     )
 
     ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])
 
-    get(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_TEST")
+    get(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
 
     received_sources = drain_booking_payment_reads(ref, [])
 
