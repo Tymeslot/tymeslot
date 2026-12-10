@@ -4,7 +4,7 @@ Users can send their scheduling emails from their own email server (an SMTP acco
 
 ## Switching it on
 
-The feature is off by default. An instance admin turns it on with **Let users send booking emails from their own email server** on the admin panel's Email tab. The change takes effect immediately, without a restart. While it is off, the option is hidden from users entirely.
+The feature is off by default. An instance admin turns it on with **Let users send booking emails from their own email server** on the admin panel's Email tab. The change takes effect immediately, without a restart. While it is off, users cannot set it up or send through it. A user who already saved settings sees only those, with the options to switch them off or delete them; everyone else sees nothing of it. The same holds for a user the feature checker below does not grant it to.
 
 The `CUSTOM_SENDER_ENABLED` environment variable pins the setting instead: `true`, `1` or `yes` turns it on and `false`, `0` or `no` turns it off, in any case. The admin panel then shows the setting greyed out and names the variable. Any other value is logged at boot and leaves the admin panel in charge. The Docker and Railway images do not set it.
 

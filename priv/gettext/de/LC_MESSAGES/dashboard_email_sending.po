@@ -325,3 +325,33 @@ msgstr "Bestätigungen, Erinnerungen und Absagen für Ihre Gäste versendet dann
 #, elixir-autogen, elixir-format
 msgid "Your provider's sending limits apply. Group events and polls can send many emails at once."
 msgstr "Es gelten die Versandlimits Ihres Anbieters. Bei Gruppenveranstaltungen und Umfragen können viele E-Mails auf einmal verschickt werden."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Sending from your own email server is not available on this instance, so scheduling emails use the platform sender."
+msgstr "Das Senden über Ihren eigenen E-Mail-Server ist auf dieser Instanz nicht verfügbar, daher verwenden E-Mails zur Terminplanung den Plattform-Absender."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Sending from your own email server is not available on your account, so scheduling emails use the platform sender."
+msgstr "Das Senden über Ihren eigenen E-Mail-Server ist für Ihr Konto nicht verfügbar, daher verwenden E-Mails zur Terminplanung den Plattform-Absender."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Switch off"
+msgstr "Deaktivieren"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending_component.ex
+#, elixir-autogen, elixir-format
+msgid "The saved SMTP identity is switched off and stays off if sending from your own server becomes available again."
+msgstr "Die gespeicherte SMTP-Identität ist deaktiviert und bleibt es, auch wenn das Senden über Ihren eigenen Server wieder verfügbar wird."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Your saved SMTP identity is kept and comes back into use if this changes. You can switch it off, or delete it with its credentials."
+msgstr "Ihre gespeicherte SMTP-Identität bleibt erhalten und wird wieder verwendet, sobald sich das ändert. Sie können sie deaktivieren oder samt Zugangsdaten löschen."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Your saved SMTP identity is kept, switched off. You can delete it with its credentials."
+msgstr "Ihre gespeicherte SMTP-Identität bleibt erhalten, ist aber deaktiviert. Sie können sie samt Zugangsdaten löschen."

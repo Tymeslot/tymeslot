@@ -1,8 +1,9 @@
 defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAdminSettingTest do
   @moduledoc """
   The instance admin setting `:custom_sender_enabled` decides whether the
-  profile page offers email sending at all: off means invisible, and a test
-  sent to a component mounted before the switch is refused.
+  profile page offers email sending at all. Off, it shows only a saved
+  identity, to switch off or delete, and a test sent to a component mounted
+  before the switch is refused.
   """
 
   # Mutates the global admin settings and Application env.
@@ -37,7 +38,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAdminSettingTest do
     :ok
   end
 
-  test "the profile page hides email sending when the setting is off", %{conn: conn, user: user} do
+  test "with the setting off, a saved identity can only be switched off or deleted", %{
+    conn: conn,
+    user: user
+  } do
     {:ok, _settings} = AppSettings.update(%{custom_sender_enabled: true})
     identity = saved_smtp_settings(user, @attrs, enabled: true)
     {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
@@ -54,6 +58,16 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAdminSettingTest do
     assert Repo.get!(SendingIdentitySchema, identity.id).revision == identity.revision
     assert has_element?(view, "#app-flash-group-error", ErrorMessages.message(:feature_disabled))
     refute has_element?(view, "#user-smtp-form")
+
+    {:ok, view, html} = live(conn, ~p"/dashboard/settings")
+    assert has_element?(view, "#smtp-withdrawn", "not available on this instance")
+    assert has_element?(view, "#smtp-switch-off")
+    assert has_element?(view, "#smtp-delete")
+    refute html =~ "use-custom-smtp"
+  end
+
+  test "with the setting off and nothing saved, the section is hidden", %{conn: conn} do
+    {:ok, _settings} = AppSettings.update(%{custom_sender_enabled: false})
 
     {:ok, view, html} = live(conn, ~p"/dashboard/settings")
     refute has_element?(view, "#email-sending-settings")

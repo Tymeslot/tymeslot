@@ -13,6 +13,11 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   Closing setup cancels the pending operation and returns sending to the platform.
   The first switch-on asks the owner to acknowledge how custom sending works;
   setup opens only once that acknowledgement is stored.
+
+  An owner who may not send from their own server (their plan or the instance
+  does not offer it) but still has a saved identity sees only what the domain
+  allows them without access: switching that identity off and deleting it.
+  Without a saved identity they see nothing.
   """
 
   use TymeslotWeb, :live_component
@@ -104,13 +109,14 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp initialize(socket, _assigns), do: socket
 
   @impl Phoenix.LiveComponent
-  def handle_event("toggle_custom_smtp", _params, socket) do
-    with_ready(socket, &toggle_custom_smtp/1,
-      allow_pending: true,
-      allow_closed: true,
-      recheck: not socket.assigns.custom_smtp_open
-    )
-  end
+  def handle_event("toggle_custom_smtp", _params, %{assigns: %{custom_smtp_open: true}} = socket),
+    do: with_ready(socket, &switch_off/1, allow_pending: true, owner_only: true)
+
+  def handle_event("toggle_custom_smtp", _params, socket),
+    do: with_ready(socket, &switch_on/1, allow_pending: true, allow_closed: true, recheck: true)
+
+  def handle_event("disable_smtp", _params, socket),
+    do: with_ready(socket, &switch_off_enabled/1, owner_only: true)
 
   # The checkbox carries no value; the server holds whether it is ticked.
   def handle_event("custom_sending_acknowledgement_change", _params, socket) do
@@ -142,24 +148,14 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     )
   end
 
-  # The modal holds the version it was opened for, so confirming deletes that
-  # identity or nothing.
-  def handle_event("request_delete_smtp", _params, socket) do
-    with_ready(socket, fn socket ->
-      case socket.assigns.settings do
-        %Settings{} = settings ->
-          ModalHook.show_modal(socket, :delete_custom_sender, Settings.version(settings))
-
-        nil ->
-          socket
-      end
-    end)
-  end
+  def handle_event("request_delete_smtp", _params, socket),
+    do: with_ready(socket, &request_delete/1, owner_only: true)
 
   def handle_event("cancel_delete_smtp", _params, socket),
-    do: with_ready(socket, &ModalHook.hide_modal(&1, :delete_custom_sender))
+    do: with_ready(socket, &ModalHook.hide_modal(&1, :delete_custom_sender), owner_only: true)
 
-  def handle_event("delete_smtp", _params, socket), do: with_ready(socket, &delete_settings/1)
+  def handle_event("delete_smtp", _params, socket),
+    do: with_ready(socket, &delete_settings/1, owner_only: true)
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
@@ -205,14 +201,15 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   # Opening setup never activates an identity, and asks for the stored
   # acknowledgement first. Closing it cancels tests and returns active sending
   # to the platform through the existing version guard.
-  @spec toggle_custom_smtp(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  defp toggle_custom_smtp(%{assigns: %{custom_smtp_open: false}} = socket) do
+  @spec switch_on(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  defp switch_on(socket) do
     if EmailSending.acknowledged?(socket.assigns.current_user),
       do: open_setup(socket),
       else: open_acknowledgement(socket)
   end
 
-  defp toggle_custom_smtp(socket) do
+  @spec switch_off(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  defp switch_off(socket) do
     socket = cancel_pending(socket)
 
     # Even a tab that opened an empty or disabled setup may now have an active
@@ -238,6 +235,18 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
         failed(socket, reason)
     end
   end
+
+  defp switch_off_enabled(%{assigns: %{settings: %Settings{enabled: true}}} = socket),
+    do: switch_off(socket)
+
+  defp switch_off_enabled(socket), do: socket
+
+  # The modal holds the version it was opened for, so confirming deletes that
+  # identity or nothing.
+  defp request_delete(%{assigns: %{settings: %Settings{} = settings}} = socket),
+    do: ModalHook.show_modal(socket, :delete_custom_sender, Settings.version(settings))
+
+  defp request_delete(socket), do: socket
 
   defp open_setup(socket) do
     socket
@@ -271,7 +280,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   # setup; declining it there switches custom sending off as the switch would.
   defp cancel_acknowledgement(socket) do
     socket = close_acknowledgement(socket)
-    if socket.assigns.custom_smtp_open, do: toggle_custom_smtp(socket), else: socket
+    if socket.assigns.custom_smtp_open, do: switch_off(socket), else: socket
   end
 
   # Modal events count only while the modal is open, so a forged event can
@@ -287,17 +296,24 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   # reads it again first, for the steps towards sending: opening setup and
   # testing. Acknowledging and enabling are re-checked by the domain, whose
   # `:feature_disabled` refusal updates the assign through `failed/3`.
-  defp with_ready(socket, action, opts \\ []) do
+  #
+  # `owner_only: true` marks what the domain allows an owner without access,
+  # switching their identity off and deleting it, so it needs neither
+  # availability nor open setup. The domain still scopes both to the owner
+  # and to the version this page holds.
+  defp with_ready(socket, action, opts) do
     socket = if Keyword.get(opts, :recheck, false), do: recheck_access(socket), else: socket
+    owner_only = Keyword.get(opts, :owner_only, false)
 
     cond do
-      not socket.assigns.available or not socket.assigns.settings_loaded ->
+      not socket.assigns.settings_loaded or not (owner_only or socket.assigns.available) ->
         {:noreply,
          socket
          |> cancel_pending()
          |> failed(:feature_disabled, Keyword.take(opts, [:quiet]))}
 
-      not socket.assigns.custom_smtp_open and not Keyword.get(opts, :allow_closed, false) ->
+      not (owner_only or socket.assigns.custom_smtp_open or
+               Keyword.get(opts, :allow_closed, false)) ->
         {:noreply, socket}
 
       socket.assigns.pending && not Keyword.get(opts, :allow_pending, false) ->
@@ -442,10 +458,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
         socket
         |> apply_settings(settings)
         |> assign(:custom_smtp_open, false)
-        |> Flash.put_flash(
-          :info,
-          dgettext("dashboard_email_sending", "Scheduling emails now use the platform sender.")
-        )
+        |> Flash.put_flash(:info, switched_off_message(socket.assigns.available))
 
       {:error, reason} ->
         failed(socket, reason)
@@ -457,10 +470,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
 
     case EmailSending.delete_settings(socket.assigns.current_user, version) do
       :ok ->
-        # The delete button that held focus is gone; move it to the switch.
         socket
         |> apply_settings(nil)
-        |> push_event("focus", %{id: "use-custom-smtp"})
+        |> focus_after_delete()
         |> Flash.put_flash(
           :info,
           dgettext(
@@ -475,6 +487,23 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   end
 
   defp delete_settings(socket), do: socket
+
+  # The delete button that held focus is gone; move it to the switch. Without
+  # access the whole section goes with it, and the toast is what remains.
+  defp focus_after_delete(%{assigns: %{available: true}} = socket),
+    do: push_event(socket, "focus", %{id: "use-custom-smtp"})
+
+  defp focus_after_delete(socket), do: socket
+
+  defp switched_off_message(true = _available),
+    do: dgettext("dashboard_email_sending", "Scheduling emails now use the platform sender.")
+
+  defp switched_off_message(false = _available) do
+    dgettext(
+      "dashboard_email_sending",
+      "The saved SMTP identity is switched off and stays off if sending from your own server becomes available again."
+    )
+  end
 
   defp cancel_pending(%{assigns: %{pending: %{key: key}}} = socket) do
     socket |> cancel_async(key) |> assign(:pending, nil)
@@ -552,12 +581,24 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     |> Flash.put_flash(:error, message)
   end
 
+  defp mode(%{settings_loaded: false}), do: :hidden
+  defp mode(%{available: true}), do: :full
+  defp mode(%{settings: %Settings{}}), do: :withdrawn
+  defp mode(_assigns), do: :hidden
+
   defp version(nil), do: :new
   defp version(%Settings{} = settings), do: Settings.version(settings)
 
   @impl Phoenix.LiveComponent
   def render(assigns) do
-    assigns = assign(assigns, :visible, assigns.available and assigns.settings_loaded)
+    mode = mode(assigns)
+
+    # Which reason the withdrawn card gives: the instance or the account.
+    assigns =
+      assign(assigns,
+        mode: mode,
+        instance_enabled: mode == :withdrawn and EmailSending.deployment_enabled?()
+      )
 
     View.settings(assigns)
   end

@@ -152,7 +152,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsComponent do
         </.card>
 
         <.live_component
-          :if={@custom_sender_available && Map.get(@shared_data, :smtp_settings_loaded, false)}
+          :if={
+            Map.get(@shared_data, :smtp_settings_loaded, false) and
+              (@custom_sender_available or Map.get(@shared_data, :smtp_settings) != nil)
+          }
           module={EmailSendingComponent}
           id="email-sending-settings"
           current_user={@current_user}

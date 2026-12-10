@@ -6,7 +6,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
   during validation; new input ids after submission or settings reload clear
   those values without retaining credentials in server state.
   SMTP configuration is rendered only while custom sending setup is open;
-  the first switch-on shows the acknowledgement modal instead.
+  the first switch-on shows the acknowledgement modal instead. An owner who
+  has lost access to custom sending gets a card holding only their saved
+  identity, with the actions still open to them (`@mode` `:withdrawn`).
 
   Outcomes are announced by their toasts, so the inline notice, error and
   delivery status carry no live-region role and a screen reader hears each
@@ -33,8 +35,16 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
 
     ~H"""
     <div id="email-sending-settings">
+      <.withdrawn_card
+        :if={@mode == :withdrawn}
+        settings={@settings}
+        instance_enabled={@instance_enabled}
+        error_message={@error_message}
+        myself={@myself}
+      />
+
       <.card
-        :if={@visible}
+        :if={@mode == :full}
         title={dgettext("dashboard_email_sending", "Email sending")}
         title_id="email-sending-heading"
       >
@@ -251,17 +261,97 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
       </.card>
 
       <AcknowledgementModal.acknowledgement_modal
-        :if={@visible and @show_custom_sender_acknowledgement_modal}
+        :if={@mode == :full and @show_custom_sender_acknowledgement_modal}
         understood={match?(%{understood: true}, @custom_sender_acknowledgement_modal_data)}
         myself={@myself}
       />
 
       <DeleteIdentityModal.delete_identity_modal
-        :if={@visible and @show_delete_custom_sender_modal}
+        :if={@mode != :hidden and @show_delete_custom_sender_modal}
         myself={@myself}
       />
     </div>
     """
+  end
+
+  attr :settings, Settings, required: true
+  attr :instance_enabled, :boolean, required: true
+  attr :error_message, :string, default: nil
+  attr :myself, :any, required: true
+
+  defp withdrawn_card(assigns) do
+    ~H"""
+    <.card
+      title={dgettext("dashboard_email_sending", "Email sending")}
+      title_id="email-sending-heading"
+    >
+      <div
+        id="smtp-withdrawn"
+        data-state={if @settings.enabled, do: "enabled", else: "disabled"}
+        class="flex flex-col gap-6"
+      >
+        <.info_box :if={@error_message} id="smtp-error" variant={:error} spacing={:stacked}>
+          {@error_message}
+        </.info_box>
+
+        <div class="space-y-2">
+          <p class="text-sm text-tymeslot-600">{withdrawn_reason(@instance_enabled)}</p>
+          <p class="text-sm font-medium text-tymeslot-900 break-words">
+            {@settings.from_name} &lt;{@settings.from_address}&gt;
+          </p>
+          <p class="text-sm text-tymeslot-600">{withdrawn_identity(@settings)}</p>
+        </div>
+
+        <div class="flex flex-wrap gap-3">
+          <.action_button
+            :if={@settings.enabled}
+            id="smtp-switch-off"
+            variant={:secondary}
+            phx-click="disable_smtp"
+            phx-target={@myself}
+          >
+            {dgettext("dashboard_email_sending", "Switch off")}
+          </.action_button>
+          <.action_button
+            id="smtp-delete"
+            variant={:danger_soft}
+            phx-click="request_delete_smtp"
+            phx-target={@myself}
+          >
+            {dgettext("dashboard_email_sending", "Delete saved identity")}
+          </.action_button>
+        </div>
+      </div>
+    </.card>
+    """
+  end
+
+  defp withdrawn_reason(true = _instance_enabled) do
+    dgettext(
+      "dashboard_email_sending",
+      "Sending from your own email server is not available on your account, so scheduling emails use the platform sender."
+    )
+  end
+
+  defp withdrawn_reason(false = _instance_enabled) do
+    dgettext(
+      "dashboard_email_sending",
+      "Sending from your own email server is not available on this instance, so scheduling emails use the platform sender."
+    )
+  end
+
+  defp withdrawn_identity(%Settings{enabled: true}) do
+    dgettext(
+      "dashboard_email_sending",
+      "Your saved SMTP identity is kept and comes back into use if this changes. You can switch it off, or delete it with its credentials."
+    )
+  end
+
+  defp withdrawn_identity(%Settings{}) do
+    dgettext(
+      "dashboard_email_sending",
+      "Your saved SMTP identity is kept, switched off. You can delete it with its credentials."
+    )
   end
 
   defp security_options do

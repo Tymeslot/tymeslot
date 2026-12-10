@@ -60,7 +60,8 @@ defmodule Tymeslot.EmailSending do
   @doc """
   Whether `user_id` may send from their own email server: the instance allows
   it and the feature checker grants them `:custom_sender`. When it is false,
-  their saved identity is kept but unused, and nothing about it is shown.
+  their saved identity is kept but unused; they can still switch it off
+  (`disable_settings/2`) or delete it (`delete_settings/2`).
   """
   @spec available?(term()) :: boolean()
   def available?(user_id) when is_integer(user_id) and user_id > 0 do
