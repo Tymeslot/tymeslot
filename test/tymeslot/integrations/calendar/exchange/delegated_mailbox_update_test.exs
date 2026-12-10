@@ -80,7 +80,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdateTest do
 
   defp stored(integration), do: Repo.get!(CalendarIntegrationSchema, integration.id)
 
-  defp stub_discovery(delegated) do
+  defp stub_discovery(delegated, names \\ %{}) do
     test_pid = self()
 
     stub(Tymeslot.HTTPClientMock, :post, fn _url, body, _headers, _opts ->
@@ -93,7 +93,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdateTest do
            ExchangeFixtures.discovery_response(
              body,
              ExchangeFixtures.find_folder_response(),
-             delegated
+             delegated,
+             names
            )
        }}
     end)
@@ -334,6 +335,58 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdateTest do
                ])
 
       assert stored(integration).delegated_mailboxes == []
+    end
+  end
+
+  describe "the owner's name on a delegated mailbox's calendar" do
+    test "is stored as discovered, and kept when a later lookup finds no one", %{user: user} do
+      integration =
+        exchange(user,
+          delegated_mailboxes: ["alex@example.com"],
+          calendar_list: [
+            own_calendar(),
+            Map.put(alex_calendar(true), "owner_name", "Alex Example")
+          ]
+        )
+
+      # Alex's lookup finds no one this time; Jo's names her.
+      stub_discovery(
+        %{
+          "alex@example.com" => ExchangeFixtures.get_folder_response("alex-cal", "Calendar"),
+          "jo@example.com" => ExchangeFixtures.get_folder_response("jo-cal", "Calendar")
+        },
+        %{
+          "jo@example.com" =>
+            ExchangeFixtures.resolve_names_response([{"Jo Example", "jo@example.com"}])
+        }
+      )
+
+      assert {:ok, _updated} =
+               Calendar.update_exchange_delegated_mailboxes(user.id, integration.id, [
+                 "alex@example.com",
+                 "jo@example.com"
+               ])
+
+      assert Enum.map(stored(integration).calendar_list, &{&1.id, &1.owner_name}) == [
+               {"cal-1", nil},
+               {"alex-cal", "Alex Example"},
+               {"jo-cal", "Jo Example"}
+             ]
+    end
+
+    test "takes a newly resolved name over the stored one", %{user: user} do
+      integration =
+        exchange(user,
+          delegated_mailboxes: ["alex@example.com"],
+          calendar_list: [own_calendar(), Map.put(alex_calendar(true), "owner_name", "Alex Old")]
+        )
+
+      renamed = Map.put(alex_calendar(true), "owner_name", "Alex New")
+
+      assert {:ok, {_updated, _merged}} =
+               Selection.persist_discovered(stored(integration), [own_calendar(), renamed])
+
+      assert Enum.map(stored(integration).calendar_list, & &1.owner_name) == [nil, "Alex New"]
     end
   end
 

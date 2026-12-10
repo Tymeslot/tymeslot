@@ -134,6 +134,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery
+  alias Tymeslot.Integrations.Calendar.Exchange.MailboxNames
   alias Tymeslot.Integrations.Calendar.Exchange.Requests
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
   alias Tymeslot.Integrations.Calendar.Exchange.Writes
@@ -242,17 +243,21 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   end
 
   # An address that is in fact the login's own answers a folder already
-  # listed, which is kept once.
+  # listed, which is kept once. A calendar added is named after its owner
+  # where the directory knows them, and by the address otherwise.
   defp add_delegated(config, address, {:ok, entries}) do
     with {:ok, doc} <- Client.call(config, Requests.get_calendar_folder(address)),
          {:ok, entry} <- FolderDiscovery.parse_calendar_folder(doc, address) do
       if Enum.any?(entries, &(&1.id == entry.id)),
         do: {:cont, {:ok, entries}},
-        else: {:cont, {:ok, entries ++ [entry]}}
+        else: {:cont, {:ok, entries ++ [with_owner_name(config, entry, address)]}}
     else
       {:error, reason} -> {:halt, {:error, DelegatedMailboxes.unreachable(address, reason)}}
     end
   end
+
+  defp with_owner_name(config, entry, address),
+    do: %{entry | owner_name: MailboxNames.resolve(config, address)}
 
   @impl Tymeslot.Integrations.Calendar.Provider
   def discover_calendars_for_integration(integration) do

@@ -104,6 +104,21 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.RequestsTest do
     end
   end
 
+  describe "resolve_names/1" do
+    test "asks the directory about the address, escaped" do
+      assert {:ok, doc} =
+               ~s(a<b&c@example.com)
+               |> Requests.resolve_names()
+               |> Soap.envelope()
+               |> Soap.parse()
+
+      assert Soap.xpath(doc, ~x"//m:ResolveNames/m:UnresolvedEntry/text()"s) ==
+               "a<b&c@example.com"
+
+      assert Soap.xpath(doc, ~x"//m:ResolveNames/@SearchScope"s) == "ActiveDirectory"
+    end
+  end
+
   describe "find_item/3" do
     test "builds a CalendarView over the given range for the given folder" do
       xml = Requests.find_item("AAABBB==", @from, @to)

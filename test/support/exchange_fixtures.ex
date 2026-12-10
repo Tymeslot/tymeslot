@@ -142,19 +142,87 @@ defmodule Tymeslot.ExchangeFixtures do
   end
 
   @doc """
+  A `ResolveNames` response listing one directory mailbox per
+  `{name, address}` candidate.
+
+  A server states the outcome by the number of candidates: none is the
+  failure `ErrorNameResolutionNoResults`, one is `NoError`, and several is
+  the warning `ErrorNameResolutionMultipleResults`, whose message still
+  carries every candidate.
+  """
+  @spec resolve_names_response([{String.t(), String.t()}]) :: String.t()
+  def resolve_names_response([]),
+    do: failed_response("ResolveNames", "ErrorNameResolutionNoResults")
+
+  def resolve_names_response(candidates) do
+    {class, code} =
+      case candidates do
+        [_one] -> {"Success", "NoError"}
+        _several -> {"Warning", "ErrorNameResolutionMultipleResults"}
+      end
+
+    soap_envelope("""
+    <m:ResolveNamesResponse>
+        <m:ResponseMessages>
+          <m:ResolveNamesResponseMessage ResponseClass="#{class}">
+            <m:ResponseCode>#{code}</m:ResponseCode>
+            <m:ResolutionSet TotalItemsInView="#{length(candidates)}" IncludesLastItemInRange="true">
+              #{Enum.map_join(candidates, "\n", &resolution/1)}
+            </m:ResolutionSet>
+          </m:ResolveNamesResponseMessage>
+        </m:ResponseMessages>
+      </m:ResolveNamesResponse>
+    """)
+  end
+
+  defp resolution({name, address}) do
+    """
+    <t:Resolution>
+      <t:Mailbox>
+        <t:Name>#{name}</t:Name>
+        <t:EmailAddress>#{address}</t:EmailAddress>
+        <t:RoutingType>SMTP</t:RoutingType>
+        <t:MailboxType>Mailbox</t:MailboxType>
+      </t:Mailbox>
+    </t:Resolution>
+    """
+  end
+
+  @doc """
   The answer to a discovery request, chosen by the operation it names.
 
   A `GetFolder` is answered with the response `delegated` holds under the
-  mailbox address it asks about, and anything else (the login's own
-  `FindFolder`) with `own`. Routing on the request rather than counting calls
-  keeps a stub correct however many mailboxes a test lists. Shared by the
-  Req.Test and the `HTTPClientMock` stubs, which both see the request body.
+  mailbox address it asks about, a `ResolveNames` with the response `names`
+  holds under the address it asks about (a directory that knows nobody there
+  when it holds none), and anything else (the login's own `FindFolder`) with
+  `own`. Routing on the request rather than counting calls keeps a stub
+  correct however many mailboxes a test lists. Shared by the Req.Test and the
+  `HTTPClientMock` stubs, which both see the request body.
   """
-  @spec discovery_response(String.t(), String.t(), %{String.t() => String.t()}) :: String.t()
-  def discovery_response(request_body, own, delegated) do
-    case Regex.run(~r|<m:GetFolder>.*<t:EmailAddress>([^<]+)</t:EmailAddress>|s, request_body) do
-      [_match, address] -> Map.fetch!(delegated, address)
-      nil -> own
+  @spec discovery_response(
+          String.t(),
+          String.t(),
+          %{String.t() => String.t()},
+          %{String.t() => String.t()}
+        ) :: String.t()
+  def discovery_response(request_body, own, delegated, names \\ %{}) do
+    cond do
+      address = requested(~r|<m:ResolveNames\b.*<m:UnresolvedEntry>([^<]+)<|s, request_body) ->
+        Map.get_lazy(names, address, fn -> resolve_names_response([]) end)
+
+      address =
+          requested(~r|<m:GetFolder>.*<t:EmailAddress>([^<]+)</t:EmailAddress>|s, request_body) ->
+        Map.fetch!(delegated, address)
+
+      true ->
+        own
+    end
+  end
+
+  defp requested(pattern, request_body) do
+    case Regex.run(pattern, request_body) do
+      [_match, address] -> address
+      nil -> nil
     end
   end
 

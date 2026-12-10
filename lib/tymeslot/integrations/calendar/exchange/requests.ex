@@ -92,6 +92,24 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
   end
 
   @doc """
+  Asks the directory who is behind `address`, for the name a delegated
+  mailbox's calendar is labelled with; `Exchange.MailboxNames` reads the
+  answer.
+
+  `ActiveDirectory` keeps the login's own contacts out of the search: a
+  contact the login saved under a nickname is not the mailbox's name, and
+  would otherwise come back as a candidate beside the directory entry.
+  """
+  @spec resolve_names(String.t()) :: String.t()
+  def resolve_names(address) when is_binary(address) do
+    """
+    <m:ResolveNames ReturnFullContactData="false" SearchScope="ActiveDirectory">
+      <m:UnresolvedEntry>#{XmlEscape.escape(address)}</m:UnresolvedEntry>
+    </m:ResolveNames>
+    """
+  end
+
+  @doc """
   Enumerates item ids in a calendar folder over a time range.
 
   `folder` is either `:calendar` (the mailbox's default calendar) or an EWS
