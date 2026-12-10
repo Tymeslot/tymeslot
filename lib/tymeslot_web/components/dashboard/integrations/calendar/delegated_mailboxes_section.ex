@@ -13,9 +13,11 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
   lists the calendars the new list found.
 
   An error is shown where the change was asked for: a refused addition on the
-  field it was typed in, a refused removal under the list. A saved change
-  moves keyboard focus to that field, since a removal takes the focused
-  button out of the dialog with its row.
+  field it was typed in, a refused removal under the list. The controls are
+  disabled while a change is saved, which drops keyboard focus from the one
+  used, so focus is put back once the answer is in: on the field after a
+  saved change, since a removal takes the focused button out of the dialog
+  with its row, and on the control used after a refused one.
   """
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
@@ -34,7 +36,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
 
   @impl Phoenix.LiveComponent
   def mount(socket),
-    do: {:ok, assign(socket, draft: "", error: nil, error_for: nil, saving: false)}
+    do: {:ok, assign(socket, draft: "", error: nil, error_for: nil, saving: false, used: nil)}
 
   @impl Phoenix.LiveComponent
   def update(assigns, socket) do
@@ -45,25 +47,34 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
   @impl Phoenix.LiveComponent
   def handle_event("add_mailbox", %{"address" => address}, socket) do
     case String.trim(address) do
-      "" -> {:noreply, socket}
-      address -> save(assign(socket, :draft, address), :add, mailboxes(socket) ++ [address])
+      "" ->
+        {:noreply, socket}
+
+      address ->
+        socket
+        |> assign(:draft, address)
+        |> save(:add, mailboxes(socket) ++ [address], address_id(socket.assigns.id))
     end
   end
 
-  def handle_event("remove_mailbox", %{"address" => address}, socket),
-    do: save(socket, :remove, List.delete(mailboxes(socket), address))
+  def handle_event("remove_mailbox", %{"address" => address}, socket) do
+    mailboxes = mailboxes(socket)
+    used = remove_id(socket.assigns.id, Enum.find_index(mailboxes, &(&1 == address)))
+    save(socket, :remove, List.delete(mailboxes, address), used)
+  end
 
   # One change at a time: a second, sent while the first is still being
   # discovered, would be built on the list the first is about to replace.
-  defp save(%{assigns: %{saving: true}} = socket, _origin, _addresses), do: {:noreply, socket}
+  defp save(%{assigns: %{saving: true}} = socket, _origin, _addresses, _used),
+    do: {:noreply, socket}
 
-  defp save(socket, origin, addresses) do
+  defp save(socket, origin, addresses, used) do
     user_id = socket.assigns.current_user.id
     integration_id = socket.assigns.integration.id
 
     {:noreply,
      socket
-     |> assign(saving: true, error: nil, error_for: origin)
+     |> assign(saving: true, error: nil, error_for: origin, used: used)
      |> start_async(
        :save,
        Tasks.with_context(fn ->
@@ -89,16 +100,26 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
   end
 
   def handle_async(:save, {:ok, {:error, reason}}, socket),
-    do: {:noreply, assign(socket, saving: false, error: error_message(reason))}
+    do: {:noreply, refused(socket, reason)}
 
   def handle_async(:save, {:exit, reason}, socket) do
     Logger.error("Updating Exchange mailboxes crashed", reason: LogFormat.reason(reason))
-    {:noreply, assign(socket, saving: false, error: error_message(:crashed))}
+    {:noreply, refused(socket, :crashed)}
+  end
+
+  # The list is unchanged, so the control used is still there to return to.
+  defp refused(socket, reason) do
+    socket
+    |> assign(saving: false, error: error_message(reason))
+    |> push_event("focus", %{id: socket.assigns.used || address_id(socket.assigns.id)})
   end
 
   defp mailboxes(socket), do: socket.assigns.mailboxes
 
   defp address_id(id), do: "#{id}-address"
+
+  defp remove_id(_id, nil), do: nil
+  defp remove_id(id, index), do: "#{id}-remove-#{index}"
 
   # The discovery's own refusal is already a sentence naming the mailbox.
   defp error_message(message) when is_binary(message), do: message
@@ -147,12 +168,13 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailbo
 
       <ul :if={@mailboxes != []} aria-labelledby={"#{@id}-title"} class="mb-3 flex flex-col gap-2">
         <li
-          :for={address <- @mailboxes}
+          :for={{address, index} <- Enum.with_index(@mailboxes)}
           data-address={address}
           class="flex items-center justify-between gap-2 rounded-token-xl border border-tymeslot-100 bg-white px-3.5 py-2"
         >
           <span class="truncate text-token-sm font-bold text-tymeslot-800">{address}</span>
           <.icon_button
+            id={remove_id(@id, index)}
             icon="hero-x-mark"
             label={dgettext("dashboard_calendar_providers", "Remove %{address}", address: address)}
             variant={:danger}

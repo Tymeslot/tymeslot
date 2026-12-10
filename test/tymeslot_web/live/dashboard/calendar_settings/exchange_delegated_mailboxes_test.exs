@@ -279,7 +279,11 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ExchangeDelegatedMailboxesTest 
              )
 
       assert stored(integration).delegated_mailboxes == ["alex@example.com"]
-      refute_push_event(view, "focus", %{id: "calendar-selection-mailboxes-address"})
+
+      # Disabled while it was saved, the remove button lost focus; its row is
+      # still there, so focus goes back to it.
+      assert_push_event(view, "focus", %{id: "calendar-selection-mailboxes-remove-0"})
+      assert has_element?(view, "#calendar-selection-mailboxes-remove-0")
     end
 
     test "a removal a meeting type still books into is refused under the list, naming it",
@@ -328,8 +332,9 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ExchangeDelegatedMailboxesTest 
 
       refute has_element?(view, "#calendar-selection-mailboxes-remove-error")
 
-      # Kept in the field, to correct or remove.
+      # Kept in the field, to correct or remove, and focus goes back to it.
       assert has_element?(view, "#calendar-selection-mailboxes-address[value='jo@example.com']")
+      assert_push_event(view, "focus", %{id: "calendar-selection-mailboxes-address"})
 
       row = stored(integration)
       assert row.delegated_mailboxes == []
