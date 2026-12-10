@@ -2,8 +2,9 @@ defmodule Tymeslot.Integrations.Calendar.SyncErrorMessagesTest do
   # The rule every writer of a calendar integration's `sync_error` follows:
   # it stores a msgid exactly, so the integration card can translate it, and
   # never text built from the failure (a status, an exception's message, a
-  # URL). Each writer's wording function is run over the reasons that reach
-  # it, including the ones it does not recognise.
+  # URL); a value the sentence names (a mailbox's address) is stored beside
+  # the msgid as a binding. Each writer's wording function is run over the
+  # reasons that reach it, including the ones it does not recognise.
   #
   # The CalDAV sync worker stores `CalDAV.Errors.describe_error/1`; the
   # Exchange sync worker words its own refusals (a SOAP fault, an unreadable
@@ -52,6 +53,9 @@ defmodule Tymeslot.Integrations.Calendar.SyncErrorMessagesTest do
     {:delegated_mailbox_unreachable, "alex@example.com", :permission},
     {:delegated_mailbox_unreachable, "alex@example.com", :not_found},
     {:delegated_mailbox_unreachable, "alex@example.com", "ErrorProxyRequestProcessingFailed"},
+    {:delegated_mailbox_unreachable, nil, :permission},
+    {:delegated_mailbox_unreachable, nil, :not_found},
+    {:delegated_mailbox_unreachable, nil, :timeout},
     :timeout,
     {:unexpected_status, 503}
   ]

@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.DelegatedMailboxes do
   """
 
   alias Tymeslot.Integrations.Calendar.CredentialFields
+  alias Tymeslot.Integrations.Shared.StoredReason
   alias Tymeslot.Workers.SyncExchangeCalendarWorker
 
   @max_mailboxes 20
@@ -112,16 +113,20 @@ defmodule Tymeslot.Integrations.Calendar.DelegatedMailboxes do
   shown on its own (`Tymeslot.Workers.SyncHealth`).
   """
   @spec mailbox_notice?(String.t() | nil) :: boolean()
-  def mailbox_notice?(sync_error) when is_binary(sync_error) do
-    # One reason for each of the notices the sync words.
-    Enum.any?(
-      [:permission, :not_found, :timeout],
-      &(SyncExchangeCalendarWorker.sync_error_message({:delegated_mailbox_unreachable, nil, &1}) ==
-          sync_error)
-    )
-  end
+  def mailbox_notice?(sync_error) when is_binary(sync_error),
+    do: StoredReason.msgid(sync_error) in notice_msgids()
 
   def mailbox_notice?(_sync_error), do: false
+
+  # One reason for each of the notices the sync words, for a mailbox it names
+  # and for one it cannot.
+  defp notice_msgids do
+    for address <- [nil, "mailbox"], why <- [:permission, :not_found, :timeout] do
+      {:delegated_mailbox_unreachable, address, why}
+      |> SyncExchangeCalendarWorker.sync_error_message()
+      |> StoredReason.msgid()
+    end
+  end
 
   @doc """
   Checks a list for the rules that need no other field: its length, and that

@@ -5,6 +5,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabelsT
   @moduletag :components
   @moduletag :unit
 
+  alias Tymeslot.Workers.SyncExchangeCalendarWorker
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
 
   describe "calendar_notice/2" do
@@ -48,6 +49,33 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabelsT
       integration = %{is_active: true, needs_reauth: false, sync_error: notice}
 
       assert ConnectionLabels.calendar_notice(integration, @healthy) == notice
+    end
+
+    test "names the mailbox a notice was stored for" do
+      sync_error =
+        SyncExchangeCalendarWorker.sync_error_message(
+          {:delegated_mailbox_unreachable, "sam@example.com", :not_found}
+        )
+
+      integration = %{is_active: true, needs_reauth: false, sync_error: sync_error}
+
+      assert ConnectionLabels.calendar_notice(integration, @healthy) ==
+               "The mailbox sam@example.com does not exist on this server."
+    end
+
+    # Every other writer stores a bare msgid, which is still translated as it
+    # is shown.
+    test "translates a plain stored msgid into the viewer's locale" do
+      integration = %{
+        is_active: true,
+        needs_reauth: false,
+        sync_error: "The calendar server refused the request."
+      }
+
+      Gettext.with_locale(TymeslotWeb.Gettext, "de", fn ->
+        assert ConnectionLabels.calendar_notice(integration, @unhealthy) ==
+                 "Der Kalenderserver hat die Anfrage abgelehnt."
+      end)
     end
 
     test "gives the reconnection reason first, paused or not" do

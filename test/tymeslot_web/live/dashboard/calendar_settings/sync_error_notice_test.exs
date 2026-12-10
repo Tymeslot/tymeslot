@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.ExchangeCase
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.HealthCheck.Monitor
@@ -110,6 +111,57 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
     assert notices(conn) == []
   end
 
+  # A host with several mailboxes added must be told which one to fix.
+  test "an Exchange calendar names the mailbox that refused its read, until a sync reads it", %{
+    conn: conn,
+    user: user
+  } do
+    ExchangeCase.reset_breaker(@exchange_url)
+
+    integration =
+      insert(:calendar_integration,
+        user: user,
+        provider: "exchange",
+        name: "Work Exchange",
+        is_active: true,
+        base_url: @exchange_url,
+        username_encrypted: Encryption.encrypt("user@example.com"),
+        password_encrypted: Encryption.encrypt("secret"),
+        provider_account_email: "user@example.com",
+        delegated_mailboxes: ["alex@example.com", "sam@example.com"],
+        calendar_list: [
+          delegated_calendar("alex-cal", "alex@example.com"),
+          delegated_calendar("sam-cal", "sam@example.com")
+        ]
+      )
+
+    stub_full_sync(
+      intervals: %{
+        "user@example.com" => [default_interval()],
+        "alex@example.com" => [],
+        "sam@example.com" => {:refused, "ErrorNoFreeBusyAccess"}
+      }
+    )
+
+    assert :ok = run(integration)
+
+    assert notices(conn) == [
+             "Tymeslot could not read the calendar of sam@example.com: ask its owner to share it with you, or remove it."
+           ]
+
+    stub_full_sync(
+      intervals: %{
+        "user@example.com" => [default_interval()],
+        "alex@example.com" => [],
+        "sam@example.com" => []
+      }
+    )
+
+    assert :ok = run(integration)
+
+    assert notices(conn) == []
+  end
+
   test "a reconnected calendar drops the reason it was flagged for", %{conn: conn, user: user} do
     integration =
       insert(:calendar_integration,
@@ -156,6 +208,16 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
     {:ok, _view, html} = live(conn, ~p"/dashboard/integrations?tab=video")
 
     refute html =~ "Timed out talking to the server."
+  end
+
+  defp delegated_calendar(id, owner_address) do
+    %CalendarEntry{
+      id: id,
+      name: "Calendar",
+      owner_address: owner_address,
+      selected: true,
+      blocks_availability: true
+    }
   end
 
   defp health_state(type, integration),
