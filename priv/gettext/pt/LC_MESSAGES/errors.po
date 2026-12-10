@@ -844,6 +844,26 @@ msgstr "já é o endereço de uma das suas páginas de agendamento"
 msgid "is already the address of one of your meeting types"
 msgstr "já é o endereço de um dos seus tipos de reunião"
 
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be a public SMTP hostname"
+msgstr "deve ser um nome de host SMTP público"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be valid UTF-8"
+msgstr "deve ser texto UTF-8 válido"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must match the selected SMTP port"
+msgstr "deve corresponder à porta SMTP selecionada"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must not contain control characters"
+msgstr "não deve conter caracteres de controle"
+
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Invitation links work only for one-to-one meeting types."
@@ -858,6 +878,11 @@ msgstr "deve estar no futuro"
 #, elixir-autogen, elixir-format
 msgid "invitation links"
 msgstr "links de convite"
+
+#: lib/tymeslot/email_sending/sending_identity_schema.ex
+#, elixir-autogen, elixir-format
+msgid "must be entered again for the new server"
+msgstr "deve ser informado novamente para o novo servidor"
 
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format

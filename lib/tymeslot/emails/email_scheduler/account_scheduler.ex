@@ -2,6 +2,8 @@ defmodule Tymeslot.Emails.EmailScheduler.AccountScheduler do
   @moduledoc "Schedules account management emails via Oban."
 
   alias Tymeslot.Emails.EmailScheduler.{Helpers, LinkArg}
+  alias Tymeslot.Emails.Templates.CustomSenderChanged
+  alias Tymeslot.EmailSending.DeliveryStatus
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
 
@@ -104,5 +106,64 @@ defmodule Tymeslot.Emails.EmailScheduler.AccountScheduler do
     )
     |> Helpers.insert(user_id: user_id)
     |> Helpers.ok()
+  end
+
+  @doc """
+  Schedules the notice that the owner's custom sender is failing, with its
+  fixed status `category` (one of `DeliveryStatus.codes/0`).
+
+  Carries no uniqueness of its own: `Tymeslot.EmailSending.DeliveryStatus`
+  inserts it in the transaction that claims the notice the identity owes and
+  the owner's 24-hour notice window, which is the guarantee that one failing
+  episode sends at most one email.
+  """
+  @spec schedule_custom_sender_failing(pos_integer(), String.t()) :: :ok | {:error, term()}
+  def schedule_custom_sender_failing(user_id, category) do
+    if category in DeliveryStatus.codes() do
+      %{"action" => "send_custom_sender_failing", "user_id" => user_id, "category" => category}
+      |> EmailWorker.new(priority: 0)
+      |> Helpers.insert(user_id: user_id, category: category)
+      |> Helpers.ok()
+    else
+      {:error, :unknown_category}
+    end
+  end
+
+  @doc """
+  Schedules the notice that the owner changed their custom sender, `change`
+  being one of `CustomSenderChanged.owner_changes/0`; an operator purge has
+  `schedule_custom_sender_purged/1`. Every change is its own email, so there
+  is no uniqueness window.
+  """
+  @spec schedule_custom_sender_changed(pos_integer(), String.t()) :: :ok | {:error, term()}
+  def schedule_custom_sender_changed(user_id, change) do
+    if change in CustomSenderChanged.owner_changes() do
+      %{"action" => "send_custom_sender_changed", "user_id" => user_id, "change" => change}
+      |> EmailWorker.new()
+      |> Helpers.insert(user_id: user_id, change: change)
+      |> Helpers.ok()
+    else
+      {:error, :unknown_change}
+    end
+  end
+
+  @doc """
+  Schedules the `"purged"` custom sender notice for each of `user_ids`, in one
+  insert, for an operator purge working through every identity. It logs
+  nothing per owner: the purge logs its own counts.
+  """
+  @spec schedule_custom_sender_purged([pos_integer()]) :: :ok
+  def schedule_custom_sender_purged(user_ids) when is_list(user_ids) do
+    user_ids
+    |> Enum.map(fn user_id ->
+      EmailWorker.new(%{
+        "action" => "send_custom_sender_changed",
+        "user_id" => user_id,
+        "change" => "purged"
+      })
+    end)
+    |> Oban.insert_all()
+
+    :ok
   end
 end

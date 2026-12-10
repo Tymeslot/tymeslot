@@ -13,6 +13,8 @@ defmodule Tymeslot.Security.CredentialReencryptionRotationTest do
   @moduletag :integration
   @moduletag sync: [:app_env, :migrations]
 
+  alias Tymeslot.EmailSending.SendingIdentitySchema
+  alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Security.CredentialReencryption
@@ -47,6 +49,59 @@ defmodule Tymeslot.Security.CredentialReencryptionRotationTest do
 
     assert_columns(integration, "a", on: 2)
     refute Map.has_key?(CredentialReencryption.key_report().totals, 1)
+  end
+
+  test "the sweep re-encrypts sending identity credentials under their row context" do
+    user = insert(:user)
+
+    identity =
+      EmailSendingTestHelpers.saved_smtp_settings(user, %{
+        "host" => "smtp.example.com",
+        "username" => "smtp-login",
+        "password" => "smtp-secret",
+        "from_address" => "bookings@example.com",
+        "from_name" => "Bookings"
+      })
+
+    put_keys(data_encryption_key: @key_1, data_encryption_keys: "2:#{@key_2},1:#{@key_1}")
+
+    assert {:ok, %{tables: %{"user_sending_identities" => smtp}}} = CredentialReencryption.run()
+    assert %{migrated_values: 2, unrecoverable: 0} = smtp
+
+    swept = Repo.get!(SendingIdentitySchema, identity.id)
+    username_context = "user_sending_identities:username:#{user.id}:587:smtp.example.com"
+    password_context = "user_sending_identities:password:#{user.id}:587:smtp.example.com"
+
+    assert Encryption.key_version(swept.username_encrypted, username_context) == {:ok, 2}
+    assert Encryption.key_version(swept.password_encrypted, password_context) == {:ok, 2}
+
+    assert Encryption.decrypt_with_status(swept.password_encrypted, password_context) ==
+             {:ok, "smtp-secret"}
+
+    assert CredentialReencryption.key_report().tables["user_sending_identities"] ==
+             %{username_encrypted: %{2 => 1}, password_encrypted: %{2 => 1}}
+  end
+
+  test "the key report counts bound credentials under a dropped key by that key's id" do
+    user = insert(:user)
+
+    EmailSendingTestHelpers.saved_smtp_settings(user, %{
+      "host" => "smtp.example.com",
+      "username" => "smtp-login",
+      "password" => "smtp-secret",
+      "from_address" => "bookings@example.com",
+      "from_name" => "Bookings"
+    })
+
+    # Key 1 wrote both values; the operator drops it before any sweep.
+    put_keys(data_encryption_keys: "2:#{@key_2}")
+
+    report = CredentialReencryption.key_report()
+
+    assert report.tables["user_sending_identities"] ==
+             %{username_encrypted: %{1 => 1}, password_encrypted: %{1 => 1}}
+
+    assert report.missing_keys[1]["user_sending_identities.password_encrypted"] == 1
   end
 
   test "an OAuth flow started before a rotation completes after the old key is removed" do

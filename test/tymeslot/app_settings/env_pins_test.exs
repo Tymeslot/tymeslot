@@ -60,6 +60,19 @@ defmodule Tymeslot.AppSettings.EnvPinsTest do
     end
   end
 
+  describe "CUSTOM_SENDER_ENABLED" do
+    test "accepts the same words in any case, as its parse downcases" do
+      for value <- ~w(TRUE Yes 1 False NO 0) do
+        assert pins(%{"CUSTOM_SENDER_ENABLED" => value}) ==
+                 %{custom_sender_enabled: "CUSTOM_SENDER_ENABLED"}
+      end
+    end
+
+    test "rejects anything else" do
+      assert [%{var: "CUSTOM_SENDER_ENABLED"}] = unrecognised(%{"CUSTOM_SENDER_ENABLED" => "on"})
+    end
+  end
+
   describe "reCAPTCHA minimum scores" do
     test "a number from 0.0 to 1.0 pins the setting" do
       for value <- ["0", "0.5", "1", "1.0"] do

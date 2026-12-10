@@ -16,7 +16,8 @@ defmodule Tymeslot.Emails.EmailScheduler do
     sign-up attempt with a registered address)
   - `OnboardingScheduler`: the emails a new host asks for while setting up
     (their booking link)
-  - `AccountScheduler` — email change verification and confirmations
+  - `AccountScheduler` — email change verification and confirmations, and
+    the notices about the account's custom email sender
   - `CalendarScheduler` — calendar invitations and event update notifications
   - `PollScheduler`: poll deadline reminders, host nudges and vote updates, and
     participants' voting links and receipts
@@ -157,6 +158,10 @@ defmodule Tymeslot.Emails.EmailScheduler do
 
   defdelegate schedule_email_change_confirmations(user_id, old_email, new_email),
     to: AccountScheduler
+
+  defdelegate schedule_custom_sender_failing(user_id, category), to: AccountScheduler
+  defdelegate schedule_custom_sender_changed(user_id, change), to: AccountScheduler
+  defdelegate schedule_custom_sender_purged(user_ids), to: AccountScheduler
 
   # Calendar emails
 

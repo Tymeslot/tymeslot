@@ -26,8 +26,10 @@ defmodule TymeslotWeb.Dashboard.AgendaRefresh do
   def shown?(_assigns), do: false
 
   @doc """
-  Loads the data the current section shows: the day's agenda on the
-  overview and on the calendar, nothing elsewhere.
+  Loads the data the current section shows, through
+  `DashboardContext.get_dashboard_data_for_action/3`: the day's agenda on
+  the overview and on the calendar, the owner's redacted sending identity on
+  the settings page, nothing elsewhere.
   """
   @spec load(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def load(socket) do

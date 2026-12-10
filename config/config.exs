@@ -41,6 +41,9 @@ config :tymeslot,
   # Self-hosters opt in by setting :meeting_payments_enabled to true.
   # A downstream overlay may override this in its own config.
   meeting_payments_enabled: false,
+  # Whether users may send booking emails from their own email server.
+  # An admin setting (Tymeslot.AppSettings), pinned by CUSTOM_SENDER_ENABLED.
+  custom_sender_enabled: false,
   # Application fee charged on top of meeting payments, in basis points
   # (1 bp = 0.01%). 0 = no fee. SaaS may override per environment.
   payment_application_fee_bp: 0,
@@ -523,6 +526,9 @@ config :phoenix, :json_library, Jason
 # the "Parameters:" line is not emitted at all, but dev runs at :debug and a
 # deployment raising the level must not start logging whatever an organiser
 # typed into a connect form.
+#
+# SMTP usernames are credentials too. Filter the entire SMTP form map rather
+# than the generic "username" key used by public profile forms.
 config :phoenix, :filter_parameters, [
   "password",
   "secret",
@@ -530,6 +536,7 @@ config :phoenix, :filter_parameters, [
   "api_key",
   "webhook_url",
   "custom_meeting_url",
+  "smtp",
   "invite",
   "value",
   "code",

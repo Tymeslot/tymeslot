@@ -31,6 +31,8 @@ import { installCopyToast } from "../copy_toast"
 import { installTooltips } from "../tooltip"
 import { liveSocketPath } from "../live_socket_path"
 import { takeAttendeePrefill } from "../attendee_prefill"
+import { preserveSmtpCredentialValue } from "../smtp_credential_input"
+import { runEachBeforeElUpdated } from "../dom_patch_callbacks"
 import { isPhone } from "../calendar/viewport.js"
 
 // Reveal image fallbacks on load error (replaces inline onerror handlers).
@@ -126,6 +128,11 @@ const attendeePrefill = document.documentElement.classList.contains("scheduling-
   ? takeAttendeePrefill()
   : {}
 
+// The single place to add a DOM-patch callback. LiveSocket takes only one
+// `onBeforeElUpdated`, so every callback joins this list and each runs in turn
+// on every patched element; never pass a callback to `dom` directly.
+const beforeElUpdatedCallbacks = [preserveSmtpCredentialValue]
+
 let liveSocket = new LiveSocket(socketPath, Socket, {
   params: {
     _csrf_token: csrfToken,
@@ -135,7 +142,8 @@ let liveSocket = new LiveSocket(socketPath, Socket, {
     // (TymeslotWeb.Dashboard.Calendar.Viewport).
     viewport: isPhone() ? "phone" : "wide"
   },
-  hooks: CoreHooks
+  hooks: CoreHooks,
+  dom: { onBeforeElUpdated: runEachBeforeElUpdated(beforeElUpdatedCallbacks) }
 })
 
 // Progress bar

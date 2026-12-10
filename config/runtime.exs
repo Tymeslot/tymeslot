@@ -527,6 +527,21 @@ case String.downcase(System.get_env("MEETING_PAYMENTS_ENABLED", "false")) do
     :ok
 end
 
+# Whether users may send booking emails from their own email server. Unset
+# leaves it to the admin settings page; a recognised value pins the setting
+# there (Tymeslot.AppSettings.EnvPins), and any other value is reported at
+# boot and changes nothing.
+case String.downcase(System.get_env("CUSTOM_SENDER_ENABLED", "")) do
+  truthy when truthy in ["true", "1", "yes"] ->
+    config :tymeslot, :custom_sender_enabled, true
+
+  falsy when falsy in ["false", "0", "no"] ->
+    config :tymeslot, :custom_sender_enabled, false
+
+  _ ->
+    :ok
+end
+
 case System.get_env("MEETING_PAYMENTS_APPLICATION_FEE_BP") do
   nil ->
     :ok

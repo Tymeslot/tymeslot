@@ -10,6 +10,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.CalendarGrid
   alias Tymeslot.CalendarGrid.UndeliveredUpdates
+  alias Tymeslot.Emails.BookingDelivery
   alias Tymeslot.Infrastructure.Config
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -323,6 +324,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
     )
   end
 
+  @doc "Delivers a trusted calendar invitation snapshot only while its organizer remains active."
   @spec handle_calendar_invitation(%{String.t() => term()}) ::
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_calendar_invitation(%{"user_id" => user_id} = args) do
@@ -339,6 +341,9 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
     else
       {:error, :not_found} ->
         Logger.warning("User not found for calendar invitation", user_id: user_id)
+        {:discard, @user_gone}
+
+      {:error, :owner_not_found} ->
         {:discard, @user_gone}
 
       {:error, "Invalid datetime: " <> _rest = reason} ->
@@ -363,6 +368,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   # One job carries the whole recipient list, so each recipient is claimed
   # separately (`DeliveryClaims`): a job the Oban lifeline rescues part-way
   # through re-mails nobody it already reached.
+  @doc "Delivers calendar updates with one sender snapshot and durable per-recipient claims."
   @spec handle_event_update_notification(%{String.t() => term()}, DeliveryClaims.job_id()) ::
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_event_update_notification(
@@ -374,7 +380,8 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
          changes = CalendarEventDetails.changes(current_event, args),
          false <- nothing_to_announce?(changes, args),
          {:ok, details} <-
-           CalendarEventDetails.update_details(user, current_event, changes, args) do
+           CalendarEventDetails.update_details(user, current_event, changes, args),
+         {:ok, details, _sender} <- prepare_sender(details) do
       deliver_event_update(
         args["attendee_emails"],
         details,
@@ -382,27 +389,40 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
         job_id
       )
     else
-      {:error, :not_found} ->
-        Logger.warning("Event or user not found for update notification",
-          event_uid: event_uid
-        )
-
-        {:discard, @event_gone}
-
-      {:error, :no_timing} ->
-        Logger.warning("Cached event has no start or end, cannot describe the update",
-          event_uid: event_uid
-        )
-
-        {:discard, @no_timing}
-
-      true ->
-        Logger.info("No effective changes detected, skipping notification",
-          event_uid: event_uid
-        )
-
-        :ok
+      not_sent -> event_update_not_sent(not_sent, event_uid)
     end
+  end
+
+  # Why an update notification went to nobody: `true` when nothing changed
+  # that a guest would see, otherwise the error of the step that stopped it.
+  defp event_update_not_sent({:error, :not_found}, event_uid) do
+    Logger.warning("Event or user not found for update notification", event_uid: event_uid)
+    {:discard, @event_gone}
+  end
+
+  defp event_update_not_sent({:error, {:sender, :owner_not_found}}, _event_uid),
+    do: {:discard, @user_gone}
+
+  defp event_update_not_sent({:error, :no_timing}, event_uid) do
+    Logger.warning("Cached event has no start or end, cannot describe the update",
+      event_uid: event_uid
+    )
+
+    {:discard, @no_timing}
+  end
+
+  defp event_update_not_sent(true, event_uid) do
+    Logger.info("No effective changes detected, skipping notification", event_uid: event_uid)
+    :ok
+  end
+
+  defp event_update_not_sent({:error, {:sender, reason}}, _event_uid),
+    do: DeliveryOutcome.from_error(reason, "Failed to prepare event update sender")
+
+  # Marks a sender resolution failure apart from the steps before it, which
+  # describe the update, so each is reported as what it is.
+  defp prepare_sender(details) do
+    with {:error, reason} <- BookingDelivery.prepare(details), do: {:error, {:sender, reason}}
   end
 
   # A job that carries the event as the update left it describes that: it

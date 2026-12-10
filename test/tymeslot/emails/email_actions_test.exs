@@ -28,6 +28,7 @@ defmodule Tymeslot.Emails.EmailActionsTest do
     send_poll_new_times send_poll_cancelled
     send_seat_session_moved send_seat_email_verification send_seat_slot_revived
     send_registration_closed send_booking_link_email
+    send_custom_sender_failing send_custom_sender_changed
     send_series_confirmation send_series_cancellation send_series_request
     send_series_request_outcome send_series_request_nudge
     send_released_guest_cancellations send_external_booking_change send_calendar_sync_error
@@ -133,6 +134,7 @@ defmodule Tymeslot.Emails.EmailActionsTest do
 
   defp exported?({module, fun}), do: loaded_export?(module, fun, 1)
   defp exported?({module, fun, :with_job_id}), do: loaded_export?(module, fun, 2)
+  defp exported?({module, fun, :with_job}), do: loaded_export?(module, fun, 2)
 
   defp loaded_export?(module, fun, arity) do
     Code.ensure_loaded?(module) and function_exported?(module, fun, arity)

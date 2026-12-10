@@ -13,9 +13,11 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
 
   Loads a fresh booking-payment row inside `perform/1` so the email reflects
   the row's committed state, not whatever was in flight when the job was
-  enqueued. Standard Oban retry semantics apply: up to five attempts on
-  the `:emails` queue with the platform's CircuitBreaker handling
-  upstream-mailer failures.
+  enqueued. The retained host user ID selects the same tested sending identity
+  as booking notifications, even after the meeting itself is deleted. Deleted
+  hosts are discarded without deriving ownership from retained email addresses.
+  Standard bounded retry and circuit-breaker handling apply on the `:emails`
+  queue.
 
   The email names the refunds made at Stripe
   (`MeetingPayments.stripe_refunded_cents/1`), never what a lost dispute
@@ -41,10 +43,13 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
 
   require Logger
 
+  alias Tymeslot.Auth
   alias Tymeslot.Bookings.BookingTitle
+  alias Tymeslot.Emails.BookingDelivery
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Templates.BookingPaymentRefunded
   alias Tymeslot.Emails.Templates.BookingPaymentRefunded.RefundContext
+  alias Tymeslot.EmailSending.Sender
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments
@@ -52,6 +57,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Repo
   alias Tymeslot.Workers.DeliveryClaims
+  alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @behaviour ExpectedJobOutcome
@@ -62,7 +68,9 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
-    do: reason in [@payment_gone] or TransactionalEmailDelivery.recipient_rejected?(reason)
+    do:
+      reason == @payment_gone or
+        TransactionalEmailDelivery.recipient_rejected?(reason)
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"booking_payment_id" => booking_payment_id}} = job) do
@@ -96,26 +104,53 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   end
 
   defp send_email(payment, job) do
-    case build_context(payment) do
-      {:ok, context} ->
-        DeliveryClaims.once(job, "refund_email", fn -> deliver(context, payment, job) end)
-
+    with {:ok, _details, sender} <- prepare_sender(payment),
+         {:ok, context} <- build_context(payment) do
+      context = %{context | email_sender: sender}
+      DeliveryClaims.once(job, "refund_email", fn -> deliver(context, payment, job) end)
+    else
       {:error, :missing_attendee_email} ->
         Logger.warning("Refund email skipped — booking_payment has no attendee_email",
           booking_payment_id: payment.id
         )
 
         {:discard, "missing attendee_email"}
+
+      {:error, reason} ->
+        TransactionalEmailDelivery.handle_failure(reason, "Refund sender resolution failed",
+          booking_payment_id: payment.id,
+          executions: SnoozePolicy.executions(job)
+        )
     end
   end
 
   defp deliver(context, payment, job) do
     context
     |> BookingPaymentRefunded.render()
-    |> TransactionalEmailDelivery.deliver(job, "Refund email delivery failed",
-      booking_payment_id: payment.id
+    |> TransactionalEmailDelivery.deliver(
+      job,
+      "Refund email delivery failed",
+      [booking_payment_id: payment.id],
+      sender: context.email_sender
     )
   end
+
+  # A payment deliberately retains its host ID after meeting/account deletion.
+  # A host who has left keeps no sending identity (their settings go with the
+  # account), and an orphaned retention row must never recover credentials or
+  # infer an owner from a recycled email address, so the attendee is told about
+  # their refund from the platform sender.
+  defp prepare_sender(%BookingPaymentSchema{host_user_id: id, host_deleted_at: nil})
+       when is_integer(id) and id > 0 do
+    case Auth.get_user(id) do
+      {:ok, _host} -> BookingDelivery.prepare(%{organizer_user_id: id})
+      {:error, :not_found} -> platform_sender()
+    end
+  end
+
+  defp prepare_sender(_payment), do: platform_sender()
+
+  defp platform_sender, do: {:ok, %{}, Sender.platform()}
 
   defp build_context(%BookingPaymentSchema{attendee_email: email}) when email in [nil, ""],
     do: {:error, :missing_attendee_email}

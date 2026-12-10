@@ -416,11 +416,22 @@ defmodule TymeslotWeb.Components.CoreComponents.Containers do
     """
   end
 
+  @info_box_spacings %{
+    standalone: "p-6 mb-8",
+    stacked: "p-4"
+  }
+
   @doc """
   Renders an info/alert box.
+
+  * `spacing`: `:standalone` (the default) carries its own bottom margin;
+    `:stacked` has none and a tighter padding, for a box inside a parent that
+    spaces its children with a gap or `space-y-*`.
   """
   attr :variant, :atom, default: :info, values: [:info, :success, :warning, :error]
+  attr :spacing, :atom, default: :standalone, values: Map.keys(@info_box_spacings)
   attr :class, :string, default: ""
+  attr :rest, :global
   slot :inner_block, required: true
 
   @spec info_box(map()) :: Phoenix.LiveView.Rendered.t()
@@ -434,10 +445,14 @@ defmodule TymeslotWeb.Components.CoreComponents.Containers do
         _other -> "bg-tymeslot-50 border-tymeslot-200 text-tymeslot-800"
       end
 
-    assigns = assign(assigns, :classes, classes)
+    assigns =
+      assign(assigns,
+        classes: classes,
+        spacing_class: Map.fetch!(@info_box_spacings, assigns.spacing)
+      )
 
     ~H"""
-    <div class={["rounded-token-2xl p-6 mb-8 border-2", @classes, @class]}>
+    <div class={["rounded-token-2xl border-2", @spacing_class, @classes, @class]} {@rest}>
       <div class="font-medium">
         {render_slot(@inner_block)}
       </div>

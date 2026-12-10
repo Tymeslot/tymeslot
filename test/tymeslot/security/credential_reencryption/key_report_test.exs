@@ -5,6 +5,7 @@ defmodule Tymeslot.Security.CredentialReencryption.KeyReportTest do
 
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Security.CredentialReencryption
+  alias Tymeslot.Security.EncryptedStorage
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LegacyCiphertext
   alias Tymeslot.Workers.EmailWorker
@@ -28,7 +29,8 @@ defmodule Tymeslot.Security.CredentialReencryption.KeyReportTest do
 
     assert report.tables["telegram_integrations"][:bot_token_encrypted] == %{}
 
-    for {table, columns} <- CredentialReencryption.covered_tables(), column <- columns do
+    for {table, columns} <- CredentialReencryption.covered_storage(),
+        column <- Enum.map(columns, &EncryptedStorage.column_name/1) do
       assert Map.has_key?(report.tables[table], column), "#{table}.#{column} is not reported"
     end
   end

@@ -73,7 +73,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
             )
         )
 
-      MjmlEmail.base_email()
+      MjmlEmail.base_email(sender: Map.get(details, :email_sender))
       |> to({details.attendee_name, attendee_email})
       |> MjmlEmail.put_reply_to(details.organizer_name, details.organizer_email)
       |> subject(
@@ -124,7 +124,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
 
       # No calendar file: the organiser's calendar holds each session as an
       # event Tymeslot writes itself (see `AppointmentConfirmation`).
-      MjmlEmail.base_email()
+      MjmlEmail.base_email(sender: Map.get(details, :email_sender))
       |> to({details.organizer_name, organizer_email})
       |> MjmlEmail.put_reply_to(details.attendee_name, details.attendee_email)
       |> subject(organizer_headline(details))
