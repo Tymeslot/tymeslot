@@ -49,7 +49,7 @@ A successful test means the relay accepted the message. It does not prove inbox 
 
 ## Credentials
 
-The SMTP username and password are encrypted at rest with the same keyring as other stored credentials (AES-256-GCM, see `DATA_ENCRYPTION_KEY` and `DATA_ENCRYPTION_KEYS` in `.env.example`), and are bound to their owner, so a copied value does not decrypt under another account. Credentials never appear in job arguments, page markup or logs, and are deleted with the account or when the user deletes their identity.
+The SMTP username and password are encrypted at rest with the same keyring as other stored credentials (AES-256-GCM, see `DATA_ENCRYPTION_KEY` and `DATA_ENCRYPTION_KEYS` in `.env.example`), and are bound to their owner and to the server's host and port, so a copied value does not decrypt under another account, and a server address changed directly in the database cannot reuse them. Credentials never appear in job arguments, page markup or logs, and are deleted with the account or when the user deletes their identity.
 
 To rotate the encryption key, follow [Rotating the data key](../README-Docker.md#rotating-the-data-key). Keep the old key until the re-encryption sweep confirms that nothing still depends on it: a credential encrypted under a lost key cannot be recovered, and its owner has to enter it again.
 
