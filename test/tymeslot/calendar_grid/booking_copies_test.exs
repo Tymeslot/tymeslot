@@ -6,11 +6,9 @@ defmodule Tymeslot.CalendarGrid.BookingCopiesTest do
   must cost one meetings query however many events it holds.
   """
 
-  # The query handler is global, so a concurrent test would add its own reads.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
-  @moduletag sync: :telemetry
 
   import Tymeslot.Factory
 
@@ -18,6 +16,7 @@ defmodule Tymeslot.CalendarGrid.BookingCopiesTest do
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.EventPayload
+  alias Tymeslot.Test.TelemetryCapture
 
   setup do
     user = insert(:user)
@@ -132,30 +131,18 @@ defmodule Tymeslot.CalendarGrid.BookingCopiesTest do
   end
 
   defp counting_meetings_reads(fun) do
-    parent = self()
-    ref = make_ref()
-    handler_id = "booking-copies-#{inspect(ref)}"
-
-    :telemetry.attach(
-      handler_id,
-      [:tymeslot, :repo, :query],
-      fn _event, _measurements, %{source: source}, _config ->
-        if source == "meetings", do: send(parent, {:meetings_read, ref})
-      end,
-      nil
-    )
-
-    try do
-      result = fun.()
-      {result, reads(ref)}
-    after
-      :telemetry.detach(handler_id)
-    end
+    ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])
+    result = fun.()
+    {result, reads(ref)}
   end
 
   defp reads(ref, count \\ 0) do
     receive do
-      {:meetings_read, ^ref} -> reads(ref, count + 1)
+      {[:tymeslot, :repo, :query], ^ref, _measurements, %{source: "meetings"}} ->
+        reads(ref, count + 1)
+
+      {[:tymeslot, :repo, :query], ^ref, _measurements, _metadata} ->
+        reads(ref, count)
     after
       0 -> count
     end

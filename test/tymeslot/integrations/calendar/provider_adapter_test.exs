@@ -1,9 +1,6 @@
 defmodule Tymeslot.Integrations.Calendar.ProviderAdapterTest do
-  # async: false: a test refutes a log event, and a `:logger` handler sees
-  # every concurrently running test's events.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag :integrations
-  @moduletag sync: :logger
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
@@ -99,7 +96,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderAdapterTest do
       client: %{calendar_path: "/cal/partial-success"}
     }
 
-    LogCapture.attach()
+    LogCapture.attach(scope: :test)
 
     assert {:error, %Outcome{failed: [%{source: "cal-broken", reason: :timeout}]}} =
              ProviderAdapter.get_events(client, DateTime.utc_now(), DateTime.utc_now())

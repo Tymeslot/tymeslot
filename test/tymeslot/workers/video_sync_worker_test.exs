@@ -6,12 +6,9 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
   path, the idempotent already-gone path, and the no-room discard.
   """
 
-  # Not async: a test here asserts that a log line is absent, and the capture
-  # sees every process's events.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :workers
-  @moduletag sync: :logger
 
   import Mox
   import Tymeslot.MeetingTestHelpers
@@ -287,7 +284,7 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
         })
 
       events =
-        LogCapture.with_capture(fn ->
+        LogCapture.with_capture([scope: :test], fn ->
           assert {:discard, _reason} =
                    perform_job(VideoSyncWorker, %{
                      "meeting_id" => meeting.id,

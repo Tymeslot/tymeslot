@@ -1,19 +1,14 @@
 defmodule Tymeslot.Infrastructure.ObanCronTest do
-  # `capture_log/1` sees the whole log stream for the duration of its block, so
-  # the "stays quiet" assertions here would trip over a concurrently running
-  # test's output. Absence assertions on logs mean this module runs alone.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :infrastructure
   @moduletag :unit
-  @moduletag sync: :logger
-
-  import ExUnit.CaptureLog
 
   alias Config.Reader
   alias Oban.Cron.Expression
   alias Tymeslot.Infrastructure.ObanCron
   alias Tymeslot.Test.CronUniqueness
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.AdminAlertDigestWorker
   alias Tymeslot.Workers.ErrorTrackerMaintenanceWorker
   alias Tymeslot.Workers.ObanMaintenanceWorker
@@ -30,6 +25,15 @@ defmodule Tymeslot.Infrastructure.ObanCronTest do
 
   defp config_file(file),
     do: [__DIR__, "..", "..", "..", "config", file] |> Path.join() |> Path.expand()
+
+  # Only this test's own log events: an absence assertion must not see what a
+  # concurrently running test logs.
+  defp logged(fun) do
+    LogCapture.with_capture([scope: :test], fn ->
+      fun.()
+      Enum.map_join(LogCapture.drain(), "\n", &LogCapture.message_text(&1.msg))
+    end)
+  end
 
   defp cron_config(crontab), do: [repo: Tymeslot.Repo, cron: [crontab: crontab]]
 
@@ -208,7 +212,7 @@ defmodule Tymeslot.Infrastructure.ObanCronTest do
   describe "warn_on_missing_workers/1" do
     test "stays quiet when every critical worker is scheduled" do
       log =
-        capture_log(fn ->
+        logged(fn ->
           assert :ok = ObanCron.warn_on_missing_workers(cron_config(all_workers()))
         end)
 
@@ -219,7 +223,7 @@ defmodule Tymeslot.Infrastructure.ObanCronTest do
     test "names each unscheduled worker" do
       crontab = List.delete(all_workers(), {"*/30 * * * *", ObanMaintenanceWorker})
 
-      log = capture_log(fn -> ObanCron.warn_on_missing_workers(cron_config(crontab)) end)
+      log = logged(fn -> ObanCron.warn_on_missing_workers(cron_config(crontab)) end)
 
       assert log =~ "Critical Oban worker not scheduled"
       assert log =~ "ObanMaintenanceWorker"
@@ -227,7 +231,7 @@ defmodule Tymeslot.Infrastructure.ObanCronTest do
     end
 
     test "warns once about the service itself when there is no crontab" do
-      log = capture_log(fn -> ObanCron.warn_on_missing_workers(repo: Tymeslot.Repo) end)
+      log = logged(fn -> ObanCron.warn_on_missing_workers(repo: Tymeslot.Repo) end)
 
       assert log =~ "OBAN CRON SERVICE NOT CONFIGURED"
       assert log =~ "critical maintenance workers will not run"

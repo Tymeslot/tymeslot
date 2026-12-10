@@ -11,23 +11,22 @@ defmodule Tymeslot.Availability.OfferSeatMoveTest do
   calendar, as Tymeslot wrote it there, is treated the same way.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: :telemetry
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
 
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.{Create, RescheduleSeat}
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Repo
   alias Tymeslot.Scheduling.ThemeFlow
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
 
   @timezone "Etc/UTC"
@@ -37,7 +36,6 @@ defmodule Tymeslot.Availability.OfferSeatMoveTest do
   setup do
     TestMocks.setup_all_mocks()
     stub_calendar_events([])
-    AvailabilityCache.clear_all()
 
     %{user: user, profile: profile} = create_always_bookable_profile(timezone: @timezone)
     venue = insert(:venue, user: user, name: "Main Hall")
@@ -169,10 +167,10 @@ defmodule Tymeslot.Availability.OfferSeatMoveTest do
     test "leaves the meeting out without looking the seat up again", ctx do
       token = ctx.mover.management_token
       {:ok, loaded} = ThemeFlow.seat_move_context(token, ctx.user.id)
-      count_lookups_of(token)
+      lookups = watch_lookups()
 
       assert "2:30 PM" in offered_times(ctx, token, loaded)
-      refute_received {:seat_lookup, _token}
+      assert drain_lookups(lookups) == []
     end
 
     test "keeps the meeting busy once another seat has been taken on it since", ctx do
@@ -192,21 +190,22 @@ defmodule Tymeslot.Availability.OfferSeatMoveTest do
   end
 
   # The lookup by token, which filters on the token's hash (every read of a
-  # participant selects the column).
-  defp count_lookups_of(token) do
-    parent = self()
-    handler_id = "offer-seat-lookup-#{token}"
+  # participant selects the column). Returns the capture ref for
+  # `drain_lookups/1`.
+  defp watch_lookups, do: TelemetryCapture.attach([[:tymeslot, :repo, :query]])
 
-    :telemetry.attach(
-      handler_id,
-      [:tymeslot, :repo, :query],
-      fn _event, _measurements, %{source: source, query: query}, _config ->
-        if source == "meeting_participants" and query =~ ~r/WHERE .*"management_token_hash" = /,
-          do: send(parent, {:seat_lookup, token})
-      end,
-      nil
-    )
+  defp drain_lookups(ref, acc \\ []) do
+    receive do
+      {[:tymeslot, :repo, :query], ^ref, _measurements,
+       %{source: "meeting_participants", query: query}} ->
+        if query =~ ~r/WHERE .*"management_token_hash" = /,
+          do: drain_lookups(ref, [query | acc]),
+          else: drain_lookups(ref, acc)
 
-    on_exit(fn -> :telemetry.detach(handler_id) end)
+      {[:tymeslot, :repo, :query], ^ref, _measurements, _metadata} ->
+        drain_lookups(ref, acc)
+    after
+      0 -> acc
+    end
   end
 end

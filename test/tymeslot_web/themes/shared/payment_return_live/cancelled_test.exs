@@ -7,11 +7,10 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
   matches the URL slug.
   """
 
-  use TymeslotWeb.ConnCase, async: false
+  use TymeslotWeb.ConnCase, async: true
 
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :telemetry
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
@@ -26,6 +25,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
   alias Tymeslot.SignedToken
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.TelemetryCapture
 
   setup do
     user = insert(:user)
@@ -122,7 +122,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
         host_user_id: user.id,
         status: :pending,
         stripe_account_id: "acct_TEST",
-        stripe_checkout_session_id: "cs_TEST"
+        stripe_checkout_session_id: "cs_CANCELLED_RETURN"
       )
 
       # Whichever mount finds the checkout still open ends it at Stripe.
@@ -138,9 +138,9 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
       # The guest's mount expires their checkout from a task the LiveView
       # starts; the stub follows the task to the test.
       StripeStub.expect(:expire_checkout_session, 1, fn request ->
-        assert request.path == "/v1/checkout/sessions/cs_TEST/expire"
+        assert request.path == "/v1/checkout/sessions/cs_CANCELLED_RETURN/expire"
         send(test_pid, {:expired_session, request.headers["stripe-account"]})
-        StripeFixtures.object("checkout_session_expired", %{"id" => "cs_TEST"})
+        StripeFixtures.object("checkout_session_expired", %{"id" => "cs_CANCELLED_RETURN"})
       end)
 
       {:ok, view, html} = live(conn, guest_path(meeting))
@@ -250,7 +250,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
                  "id" => "evt_expired_#{System.unique_integer([:positive])}",
                  "account" => "acct_TEST",
                  "data" => %{
-                   "object" => %{"id" => "cs_TEST", "client_reference_id" => meeting.id}
+                   "object" => %{"id" => "cs_CANCELLED_RETURN", "client_reference_id" => meeting.id}
                  }
                },
                "checkout.session.expired",
@@ -274,24 +274,12 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
   test "dead render does not load the payment", %{conn: conn, user: user} do
     meeting = insert(:meeting, organizer_user_id: user.id, status: :awaiting_payment)
 
-    ref = make_ref()
-    parent = self()
-    handler_id = "quill-payment-cancelled-dead-render-#{inspect(ref)}"
-    data_sources = ~w(booking_payments)
-
-    :telemetry.attach(
-      handler_id,
-      [:tymeslot, :repo, :query],
-      fn _event, _measurements, %{source: source}, _config ->
-        if source in data_sources, do: send(parent, {:db_query, ref, source})
-      end,
-      nil
-    )
-
-    on_exit(fn -> :telemetry.detach(handler_id) end)
+    ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])
 
     get(conn, ~p"/themes/quill/payment-cancelled/#{meeting.id}")
 
-    refute_received {:db_query, ^ref, _source}, "Data-loading query fired during dead render"
+    refute_received {[:tymeslot, :repo, :query], ^ref, _measurements,
+                     %{source: "booking_payments"}},
+                    "Data-loading query fired during dead render"
   end
 end

@@ -5,16 +5,16 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerBatchingTest do
   integrations there are, and paces the batches a second apart.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :calendar
-  @moduletag sync: :telemetry
 
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers
 
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.FallbackSyncSweepWorker
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
 
@@ -55,19 +55,14 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerBatchingTest do
   test "inserts every job outside a transaction, a full page's included" do
     for _n <- 1..51, do: insert(:calendar_integration, provider: "google", is_active: true)
 
+    # Whether the inserting process is inside a transaction is a fact of that
+    # process when the event fires, so the handler reads it there and
+    # forwards the answer, for this test's own processes only.
     test_pid = self()
-    handler = "sweep-insert-#{inspect(make_ref())}"
 
-    :telemetry.attach(
-      handler,
-      [:oban, :engine, :insert_job, :start],
-      fn _event, _measurements, _metadata, _config ->
-        send(test_pid, {:inserted, Repo.in_transaction?()})
-      end,
-      nil
-    )
-
-    on_exit(fn -> :telemetry.detach(handler) end)
+    TelemetryCapture.attach_handler([[:oban, :engine, :insert_job, :start]], fn _e, _m, _md ->
+      send(test_pid, {:inserted, Repo.in_transaction?()})
+    end)
 
     assert :ok = perform_job(FallbackSyncSweepWorker, %{})
 

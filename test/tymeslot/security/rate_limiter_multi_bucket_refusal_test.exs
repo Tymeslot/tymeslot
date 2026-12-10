@@ -8,23 +8,15 @@ defmodule Tymeslot.Security.RateLimiterMultiBucketRefusalTest do
   language rather than in English.
   """
 
-  # Synchronous like the other rate-limiter suites: `clear_all/0` wipes the
-  # shared ETS table every bucket count lives in, and the log assertion below
-  # attaches a global `:logger` handler.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :security
   @moduletag :i18n
-  @moduletag sync: :logger
 
   alias Tymeslot.Security.RateLimit
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.RateLimiter.Helpers
   alias Tymeslot.Test.LogCapture
-
-  setup do
-    :ok
-  end
 
   describe "the five refusals this path produces" do
     test "signup names its 10-minute tier" do
@@ -133,7 +125,7 @@ defmodule Tymeslot.Security.RateLimiterMultiBucketRefusalTest do
     end
 
     test "the log line stays English while the sentence is translated" do
-      LogCapture.attach()
+      LogCapture.attach(scope: :test)
 
       # A tiered limit that logs its own refusals (the auth ones leave that to
       # the auth flows' security event).

@@ -6,12 +6,9 @@ defmodule Tymeslot.Workers.VideoSyncWorkerReleaseTest do
   the meeting no longer points at the room by the time it runs.
   """
 
-  # Not async: a test here asserts that a log line is absent, and the capture
-  # sees every process's events.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :workers
-  @moduletag sync: :logger
 
   import Mox
   import Tymeslot.MeetingTestHelpers
@@ -151,7 +148,7 @@ defmodule Tymeslot.Workers.VideoSyncWorkerReleaseTest do
       meeting = insert_meeting_for_user(user)
 
       events =
-        LogCapture.with_capture(fn ->
+        LogCapture.with_capture([scope: :test], fn ->
           assert {:discard, _reason} =
                    perform_job(VideoSyncWorker, release_args(meeting, nil, "old-room"),
                      meta: %{"snoozed" => 13}

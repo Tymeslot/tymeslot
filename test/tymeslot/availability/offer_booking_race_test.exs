@@ -10,12 +10,11 @@ defmodule Tymeslot.Availability.OfferBookingRaceTest do
   it must not be stored for the next visitor.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :availability
   @moduletag :bookings
   @moduletag :integration
-  @moduletag sync: :telemetry
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
@@ -23,19 +22,15 @@ defmodule Tymeslot.Availability.OfferBookingRaceTest do
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   @timezone "Etc/UTC"
-  @handler_id "offer-booking-race-test"
 
   setup do
     TestMocks.setup_all_mocks()
-    AvailabilityCache.clear_all()
-    on_exit(&AvailabilityCache.clear_all/0)
-    on_exit(fn -> :telemetry.detach(@handler_id) end)
 
     # One free hour a day, so a single booking fills the day.
     %{user: user, profile: profile} =
@@ -78,7 +73,8 @@ defmodule Tymeslot.Availability.OfferBookingRaceTest do
 
   # Holds the first process other than the test's own, once it has read the
   # host's meetings, until the test lets it go. The query event is emitted
-  # in the process that ran the query, after it returned.
+  # in the process that ran the query, after it returned. Only processes
+  # working for this test are held.
   #
   # Only the first such read is held, whichever process makes it: the flag is
   # an atomic shared by every process, not one process's dictionary, so a
@@ -87,21 +83,18 @@ defmodule Tymeslot.Availability.OfferBookingRaceTest do
   defp hold_after_reading_bookings(test_pid) do
     held = :atomics.new(1, [])
 
-    :telemetry.attach(
-      @handler_id,
-      [:tymeslot, :repo, :query],
-      fn _event, _measurements, metadata, _config ->
-        if self() != test_pid and metadata[:source] == "meetings" and
-             :atomics.compare_exchange(held, 1, 0, 1) == :ok do
-          send(test_pid, {:read_bookings, self()})
+    TelemetryCapture.attach_handler([[:tymeslot, :repo, :query]], fn _event,
+                                                                     _measurements,
+                                                                     metadata ->
+      if self() != test_pid and metadata[:source] == "meetings" and
+           :atomics.compare_exchange(held, 1, 0, 1) == :ok do
+        send(test_pid, {:read_bookings, self()})
 
-          receive do
-            :continue -> :ok
-          end
+        receive do
+          :continue -> :ok
         end
-      end,
-      nil
-    )
+      end
+    end)
   end
 
   defp submit_params(%{user: user, meeting_type: meeting_type, date: date}) do

@@ -1,19 +1,16 @@
 defmodule Tymeslot.Integrations.HealthCheck.SchedulerCircuitBreakerTest do
-  # Not async: a test here asserts that a log line is absent, and the capture
-  # sees every process's events.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
-  import ExUnit.CaptureLog
   import Tymeslot.Factory
 
   alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.HealthCheck.Scheduler
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.IntegrationHealthWorker
 
   @moduletag :integrations
   @moduletag :capture_log
-  @moduletag sync: :logger
 
   describe "schedule_all/1 with a self-hosted calendar whose server is down" do
     test "skips the integrations on that server and checks the rest" do
@@ -70,7 +67,11 @@ defmodule Tymeslot.Integrations.HealthCheck.SchedulerCircuitBreakerTest do
 
       assert {:error, :breaker_not_found} = CalendarCircuitBreaker.status(:nextcloud, host)
 
-      log = capture_log([level: :error], fn -> Scheduler.schedule_all(force: true) end)
+      LogCapture.attach(level: :error, scope: :test)
+
+      assert :ok = Scheduler.schedule_all(force: true)
+
+      log = Enum.map_join(LogCapture.drain(), "\n", &LogCapture.message_text(&1.msg))
 
       assert_enqueued(
         worker: IntegrationHealthWorker,
