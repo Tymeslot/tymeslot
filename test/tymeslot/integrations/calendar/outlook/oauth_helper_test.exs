@@ -290,9 +290,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OAuthHelperTest do
       end)
 
       assert {:ok, %{scope: scope}} =
-               OAuthHelper.exchange_code_for_tokens("code", "uri",
-                 scope: @shared_scope
-               )
+               OAuthHelper.exchange_code_for_tokens("code", "uri", scope: @shared_scope)
 
       assert scope == @shared_scope
     end
