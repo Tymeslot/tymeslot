@@ -11,6 +11,11 @@ name: Dependency advisories
 # A run of its own says exactly that: a red run here means a locked package has
 # a published advisory or was retired, and the fix is a dependency bump. It
 # never blocks a push or a pull request.
+#
+# `npm audit` is the same check for assets/package-lock.json, the Vitest and
+# Playwright toolchain, against the live npm registry. None of those packages
+# reaches the asset bundle, but they run on every contributor's machine and in
+# CI, so an advisory against them is still worth a bump.
 on:
   schedule:
     # Nightly at 04:37 UTC, off the hour (GitHub's scheduler is most contended
@@ -49,3 +54,18 @@ jobs:
             ${{ runner.os }}-elixir-${{ env.ELIXIR_VERSION }}-otp-${{ env.OTP_VERSION }}-mix-${{ hashFiles('mix.lock') }}-
       - run: mix deps.get
       - run: mix hex.audit
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    if: github.server_url == 'https://github.com'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      # Reads only the lockfile, so nothing is installed and no package code
+      # runs.
+      - run: npm audit
+        working-directory: assets
