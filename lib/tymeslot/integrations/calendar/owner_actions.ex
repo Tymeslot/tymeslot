@@ -251,9 +251,11 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   # returns the same synthetic entry every time), so refreshing one re-fetches
   # the feed instead, through the same worker the scheduled sync sweep uses; a
   # refresh already queued for it counts as success. Every other provider
-  # that discovers calendars re-runs discovery and merges the result into the
-  # selection; one with a fixed calendar list (the debug provider) has nothing
-  # to rediscover, so it is synced instead.
+  # that discovers calendars re-runs discovery, merges the result into the
+  # selection, and then asks for a sync, since an owner who refreshes expects
+  # the events too, not only the list of calendars; the one charge to the
+  # refresh budget covers both. One with a fixed calendar list (the debug
+  # provider) has nothing to rediscover, so it is only synced.
   #
   # This asks about the feed family specifically, not about read-only
   # providers: `ics_url` is the only read-only provider left, but the two
@@ -267,7 +269,8 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
              do: {:ok, :feed_sync_enqueued}
 
       Discovery.discovers_calendars?(integration) ->
-        with {:ok, _updated} <- Workflows.update_integration_with_discovery(integration),
+        with {:ok, updated} <- Workflows.update_integration_with_discovery(integration),
+             {:ok, _job} <- SyncSchedule.request_sync(updated),
              do: {:ok, :calendars_rediscovered}
 
       true ->

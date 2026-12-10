@@ -10,14 +10,19 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActionsTest do
   @moduletag :calendar
   @moduletag :integrations
 
+  import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Test.CalDAVDiscoveryStub
+  alias Tymeslot.Workers.SyncCalDavCalendarWorker
   alias Tymeslot.Workers.SyncDebugCalendarWorker
   alias Tymeslot.Workers.SyncExchangeCalendarWorker
+  alias Tymeslot.Workers.SyncGoogleCalendarWorker
   alias Tymeslot.Workers.SyncIcsCalendarWorker
 
   defp insert_subscription(user, attrs \\ []) do
@@ -258,6 +263,51 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActionsTest do
       assert_enqueued(
         worker: SyncIcsCalendarWorker,
         args: %{"calendar_integration_id" => feed.id}
+      )
+    end
+
+    # Refreshing lists the calendars again and brings their events up to
+    # date: an owner who refreshes expects both.
+    test "syncs the events of a provider it rediscovers the calendars of" do
+      with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+      with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
+
+      CalDAVDiscoveryStub.stub("alice:secret", "/principals/alice/", "/calendars/alice/", [
+        {"/calendars/alice/default/", "Default"}
+      ])
+
+      stub(GoogleCalendarAPIMock, :list_calendars, fn _integration ->
+        {:ok, [%{"id" => "primary", "summary" => "Primary", "primary" => true}]}
+      end)
+
+      user = insert(:user)
+      base_url = "http://localhost:65433"
+
+      caldav =
+        insert(:calendar_integration,
+          user: user,
+          name: "CalDAV",
+          provider: "caldav",
+          base_url: base_url,
+          username_encrypted: Encryption.encrypt("alice"),
+          password_encrypted: Encryption.encrypt("secret"),
+          calendar_paths: ["/calendars/alice/default/"]
+        )
+
+      google = insert(:calendar_integration, user: user, name: "Google", provider: "google")
+
+      assert {:ok, results} = Calendar.refresh_all_integrations(user.id)
+      assert Enum.sort(results) == [{"CalDAV", :ok}, {"Google", :ok}]
+
+      assert_enqueued(
+        worker: SyncCalDavCalendarWorker,
+        args: %{"calendar_integration_id" => caldav.id}
+      )
+
+      assert_enqueued(
+        worker: SyncGoogleCalendarWorker,
+        args: %{"calendar_integration_id" => google.id}
       )
     end
 
