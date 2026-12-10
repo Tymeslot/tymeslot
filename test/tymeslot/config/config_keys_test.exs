@@ -1,11 +1,18 @@
 defmodule Tymeslot.Config.ConfigKeysTest do
   @moduledoc """
-  Every `:tymeslot` key set in `config/*.exs` is read somewhere in `lib/`.
+  Every `:tymeslot` key set by `config/config.exs`, or by a file it imports,
+  is read somewhere in `lib/`.
 
   A key nothing reads is configuration that looks load-bearing and does
   nothing: changing it, or the environment variable behind it, has no
   effect. The check evaluates the config files (dev, test and prod) and
   looks each top-level key up in the source by name, as `:key` or `key:`.
+
+  It is a tripwire, not proof that a key is read. `config/runtime.exs` is
+  not evaluated, so the keys set only there go unchecked; nested keys
+  (`config :tymeslot, :email, support_email: ...`) are not checked at all;
+  and a key named like a common atom (`:email`) matches whether or not
+  anything reads it as configuration.
 
   Keys named after a module (`Tymeslot.Mailer`, `TymeslotWeb.Endpoint`)
   configure that module and are skipped.
