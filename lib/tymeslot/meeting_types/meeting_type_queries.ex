@@ -134,21 +134,6 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   end
 
   @doc """
-  Creates a new meeting type.
-
-  `opts` are forwarded to `MeetingTypeSchema.changeset/3` so callers can
-  thread payment-validation context (`:price_settable`,
-  `:host_charges_enabled`, `:currency_minimum_cents`) into the changeset.
-  """
-  @spec create_meeting_type(map(), keyword()) ::
-          {:ok, MeetingTypeSchema.t()} | {:error, Ecto.Changeset.t()}
-  def create_meeting_type(attrs, opts \\ []) do
-    %MeetingTypeSchema{}
-    |> MeetingTypeSchema.changeset(attrs, opts)
-    |> insert_meeting_type()
-  end
-
-  @doc """
   Inserts a meeting type from a changeset the caller has built and checked.
   """
   @spec insert_meeting_type(Ecto.Changeset.t()) ::
@@ -158,8 +143,9 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   @doc """
   Updates a meeting type.
 
-  `opts` are forwarded to `MeetingTypeSchema.changeset/3` (see
-  `create_meeting_type/2`).
+  `opts` are forwarded to `MeetingTypeSchema.changeset/3`, which takes the
+  payment-validation context (`:price_settable`, `:host_charges_enabled`,
+  `:currency_minimum_cents`).
   """
   @spec update_meeting_type(MeetingTypeSchema.t(), map(), keyword()) ::
           {:ok, MeetingTypeSchema.t()} | {:error, Ecto.Changeset.t()}

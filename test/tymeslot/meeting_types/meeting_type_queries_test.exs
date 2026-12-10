@@ -104,7 +104,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
     end
   end
 
-  describe "create_meeting_type/1" do
+  describe "insert_meeting_type/1" do
     test "creates meeting type with valid attributes" do
       user = insert(:user)
 
@@ -119,7 +119,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
         user_id: user.id
       }
 
-      assert {:ok, meeting_type} = MeetingTypeQueries.create_meeting_type(attrs)
+      assert {:ok, meeting_type} = insert_built(attrs)
       assert meeting_type.name == "New Meeting Type"
       assert meeting_type.description == "A new meeting type for testing"
       assert meeting_type.duration_minutes == 45
@@ -139,7 +139,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
         user_id: user.id
       }
 
-      assert {:ok, meeting_type} = MeetingTypeQueries.create_meeting_type(attrs)
+      assert {:ok, meeting_type} = insert_built(attrs)
       assert meeting_type.name == "Minimal Meeting"
       assert meeting_type.duration_minutes == 30
       assert meeting_type.user_id == user.id
@@ -150,7 +150,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
     end
 
     test "returns error with invalid attributes" do
-      assert {:error, changeset} = MeetingTypeQueries.create_meeting_type(%{})
+      assert {:error, changeset} = insert_built(%{})
       refute changeset.valid?
       assert "can't be blank" in errors_on(changeset).name
       assert "can't be blank" in errors_on(changeset).duration_minutes
@@ -167,7 +167,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
         user_id: user.id
       }
 
-      assert {:ok, _meeting_type1} = MeetingTypeQueries.create_meeting_type(attrs1)
+      assert {:ok, _meeting_type1} = insert_built(attrs1)
 
       # Attempt to create second meeting type with same name
       attrs2 = %{
@@ -176,7 +176,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
         user_id: user.id
       }
 
-      assert {:error, changeset} = MeetingTypeQueries.create_meeting_type(attrs2)
+      assert {:error, changeset} = insert_built(attrs2)
       assert "You already have a meeting type with this name" in errors_on(changeset).name
     end
 
@@ -192,7 +192,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
         user_id: user1.id
       }
 
-      assert {:ok, _meeting_type1} = MeetingTypeQueries.create_meeting_type(attrs1)
+      assert {:ok, _meeting_type1} = insert_built(attrs1)
 
       # Create meeting type with same name for user2 (should succeed)
       attrs2 = %{
@@ -201,7 +201,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
         user_id: user2.id
       }
 
-      assert {:ok, _meeting_type2} = MeetingTypeQueries.create_meeting_type(attrs2)
+      assert {:ok, _meeting_type2} = insert_built(attrs2)
     end
   end
 
@@ -404,5 +404,11 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
       assert %MeetingTypeSchema{payment_required: true, price_cents: 7500} =
                Repo.reload(paid_mt)
     end
+  end
+
+  defp insert_built(attrs) do
+    %MeetingTypeSchema{}
+    |> MeetingTypeSchema.changeset(attrs)
+    |> MeetingTypeQueries.insert_meeting_type()
   end
 end
