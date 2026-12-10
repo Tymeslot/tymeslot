@@ -681,6 +681,13 @@ config :tymeslot, :poll_email_limits,
 # Read at run time.
 config :tymeslot, :new_account_days, 7
 
+# Whether a `:new` account (Tymeslot.Security.AccountStanding) may only point
+# a video link or server at a well-known meeting service
+# (Tymeslot.Integrations.Video.JoinHostRestriction). Off by default: a
+# self-hosted install's first account is always new, and its own Jitsi or
+# MiroTalk server is the usual video service. Read at run time.
+config :tymeslot, :restrict_new_account_video_hosts, false
+
 # The invitations an account makes the platform send to addresses it types
 # (calendar events, quick-add meetings, guests added to a booking, guests a
 # visitor brings to a booking on its pages), counted per address (see

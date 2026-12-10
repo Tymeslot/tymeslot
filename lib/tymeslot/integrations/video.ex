@@ -22,6 +22,7 @@ defmodule Tymeslot.Integrations.Video do
   alias Tymeslot.Integrations.Video.AttrsCasting
   alias Tymeslot.Integrations.Video.Connection
   alias Tymeslot.Integrations.Video.Disconnect
+  alias Tymeslot.Integrations.Video.JoinHostRestriction
   alias Tymeslot.Integrations.Video.MeetingLinkTemplate
   alias Tymeslot.Integrations.Video.OAuth
   alias Tymeslot.Integrations.Video.OAuthCallback
@@ -232,6 +233,7 @@ defmodule Tymeslot.Integrations.Video do
   defp create_pipeline(provider, attrs) do
     with :ok <- check_no_duplicate(provider, attrs),
          :ok <- validate_new_config(provider, attrs),
+         :ok <- JoinHostRestriction.check(attrs.user_id, provider, attrs),
          :ok <- probe_on_create(provider, attrs) do
       create(attrs)
     end

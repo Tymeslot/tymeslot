@@ -49,6 +49,7 @@ defmodule Tymeslot.Integrations.Video.Update do
   alias Tymeslot.Integrations.Video.AccountKey
   alias Tymeslot.Integrations.Video.AttrsCasting
   alias Tymeslot.Integrations.Video.Connection
+  alias Tymeslot.Integrations.Video.JoinHostRestriction
   alias Tymeslot.Integrations.Video.Providers.JitsiProvider
   alias Tymeslot.Integrations.Video.Providers.MiroTalkProvider
   alias Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider
@@ -105,6 +106,8 @@ defmodule Tymeslot.Integrations.Video.Update do
 
         with :ok <- require_recent_auth(integration, attrs, opts),
              :ok <- check_url_account_free(integration, attrs),
+             :ok <-
+               JoinHostRestriction.check(user_id, integration.provider, attrs, integration),
              :ok <- validate_update(integration, attrs) do
           integration |> save_update(attrs) |> AccountKey.refuse_taken_key()
         end
