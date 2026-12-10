@@ -43,6 +43,9 @@ defmodule Tymeslot.Emails.EmailService.CalendarEmails do
 
   `discrepancy` is either `:deleted` (the event was removed from the external calendar)
   or `:modified` (the event was rescheduled in the external calendar).
+
+  A calendar alert like `send_calendar_sync_error/2`, so it goes from the
+  platform mailer and still arrives while the host's own server is failing.
   """
   @spec send_external_booking_change(map(), String.t(), ExternalBookingChange.discrepancy()) ::
           {:ok, any()} | {:error, any()}
