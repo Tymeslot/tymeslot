@@ -19,6 +19,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingOptionsTest do
   import Tymeslot.TestHelpers.Eventually
   import TymeslotWeb.CalendarSurfaceHelpers
 
+  alias Tymeslot.Emails.AppointmentBuilder
+  alias Tymeslot.Emails.Templates.AppointmentConfirmation
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.MeetingSchema
@@ -123,6 +125,25 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingOptionsTest do
                |> GuestQueries.list_for_meeting()
                |> Enum.map(& &1.email)
                |> Enum.sort()
+    end
+
+    test "turned off, the host's confirmation says the meeting is scheduled, not a poll",
+         %{lv: lv} do
+      render_change(new_form(lv), %{"main_participant" => "false"})
+      submit_meeting(lv, %{"title" => "Planning"})
+      booked()
+
+      meeting = eventually(fn -> Repo.one(MeetingSchema) end, timeout: @task_timeout)
+
+      details =
+        meeting |> AppointmentBuilder.from_meeting() |> AppointmentBuilder.organizer_copy(meeting)
+
+      email = AppointmentConfirmation.render(:organizer, meeting.organizer_email, details)
+
+      assert email.subject =~ "Meeting scheduled: Planning"
+      assert email.html_body =~ "Your meeting is set, and everyone on it is invited."
+      refute email.subject =~ ~r/poll/i
+      refute email.html_body =~ ~r/poll/i
     end
 
     test "turned off, a meeting without a title is not booked, and the panel says why", %{lv: lv} do

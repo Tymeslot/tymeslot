@@ -407,16 +407,26 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
     """
   end
 
-  # A meeting the host confirmed from their poll was not booked by anyone,
-  # so the organiser's copy says the poll is confirmed rather than naming
-  # one of its guests as the one who booked
-  # (`AppointmentBuilder.organizer_copy/2`).
-  defp organizer_stage(%{host_managed: true} = appointment_details) do
+  # A meeting the host manages was not booked by anyone, so the organiser's
+  # copy names the meeting rather than one of its guests as the one who
+  # booked (`AppointmentBuilder.organizer_copy/2`). It says the poll is
+  # confirmed only when a poll was: one the host made in their calendar
+  # without a main participant was simply set up.
+  defp organizer_stage(%{host_managed: true, from_poll: true} = appointment_details) do
     [
       eyebrow: dgettext("emails_booking", "Poll confirmed"),
       stage_title: appointment_details.attendee_name,
       stage_subtitle:
         dgettext("emails_booking", "Your poll is confirmed, and everyone on it is invited.")
+    ]
+  end
+
+  defp organizer_stage(%{host_managed: true} = appointment_details) do
+    [
+      eyebrow: dgettext("emails_booking", "Meeting scheduled"),
+      stage_title: appointment_details.attendee_name,
+      stage_subtitle:
+        dgettext("emails_booking", "Your meeting is set, and everyone on it is invited.")
     ]
   end
 
@@ -431,8 +441,15 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
     ]
   end
 
-  defp organizer_subject(%{host_managed: true} = appointment_details, date) do
+  defp organizer_subject(%{host_managed: true, from_poll: true} = appointment_details, date) do
     dgettext("emails_booking", "Poll confirmed: %{title} - %{date}",
+      title: appointment_details.attendee_name,
+      date: date
+    )
+  end
+
+  defp organizer_subject(%{host_managed: true} = appointment_details, date) do
+    dgettext("emails_booking", "Meeting scheduled: %{title} - %{date}",
       title: appointment_details.attendee_name,
       date: date
     )

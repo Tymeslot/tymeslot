@@ -127,6 +127,18 @@ defmodule Tymeslot.Polls.PollQueries do
     |> Repo.exists?()
   end
 
+  @doc """
+  Whether `meeting_id` was confirmed from a poll. A meeting its host manages
+  (`Tymeslot.Meetings.HostManaged`) comes either from a poll or from the
+  host's own calendar; only the poll keeps a link to it.
+  """
+  @spec confirmed_meeting?(Ecto.UUID.t()) :: boolean()
+  def confirmed_meeting?(meeting_id) do
+    PollSchema
+    |> where([p], p.confirmed_meeting_id == ^meeting_id)
+    |> Repo.exists?()
+  end
+
   @spec insert(Ecto.Changeset.t()) :: {:ok, PollSchema.t()} | {:error, Ecto.Changeset.t()}
   def insert(changeset), do: Repo.insert(changeset)
 

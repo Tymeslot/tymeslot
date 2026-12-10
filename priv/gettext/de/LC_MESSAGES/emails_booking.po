@@ -705,3 +705,18 @@ msgstr "Zu Google Calendar hinzufügen"
 #, elixir-autogen, elixir-format
 msgid "Add to calendar"
 msgstr "Zum Kalender hinzufügen"
+
+#: lib/tymeslot/emails/templates/appointment_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting scheduled"
+msgstr "Termin angelegt"
+
+#: lib/tymeslot/emails/templates/appointment_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting scheduled: %{title} - %{date}"
+msgstr "Termin angelegt: %{title} – %{date}"
+
+#: lib/tymeslot/emails/templates/appointment_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Your meeting is set, and everyone on it is invited."
+msgstr "Ihr Termin steht, und alle Teilnehmenden sind eingeladen."
