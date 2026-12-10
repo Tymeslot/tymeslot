@@ -18,8 +18,9 @@ defmodule Tymeslot.Meetings.CalendarSyncFailure do
 
   require Logger
 
-  # The calendar the meeting was booked into left its integration's list,
-  # because its owner deselected it or a delegation was withdrawn.
+  # The calendar the meeting was booked into left its integration's list:
+  # it was deleted, or its share or delegation was withdrawn. Deselecting a
+  # calendar keeps it listed, so that alone never reaches this reason.
   @owner_only [:booking_calendar_unavailable]
 
   @doc """
