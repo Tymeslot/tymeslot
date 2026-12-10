@@ -26,8 +26,8 @@ defmodule Tymeslot.Availability.OfferRescheduleTest do
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Infrastructure.{AvailabilityCache, CacheStore}
   alias Tymeslot.Scheduling.ThemeFlow
-  alias Tymeslot.TestMocks
   alias Tymeslot.Test.TelemetryCapture
+  alias Tymeslot.TestMocks
 
   @timezone "Etc/UTC"
 
