@@ -107,7 +107,7 @@ defmodule Tymeslot.CalendarGrid.Changes do
   `Tymeslot.CalendarGrid.ScheduledDelete.schedule/4`.
   """
   @spec schedule_delete(pos_integer(), map(), EventDeletion.scope(), keyword()) ::
-          {:ok, pos_integer()} | {:error, term()}
+          {:ok, pos_integer()} | {:error, term()} | {:error, :sending_limit, String.t()}
   defdelegate schedule_delete(user_id, event, scope, opts), to: ScheduledDelete, as: :schedule
 
   @doc """
