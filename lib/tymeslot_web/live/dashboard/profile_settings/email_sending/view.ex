@@ -201,7 +201,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                 <p class="text-sm text-tymeslot-600">
                   {dgettext(
                     "dashboard_email_sending",
-                    "Use a public SMTP server with authenticated TLS. Your provider must authorize the From address and manage SPF, DKIM, and DMARC for its domain."
+                    "Use a public SMTP server with authenticated TLS. Your provider must authorise the From address and manage SPF, DKIM, and DMARC for its domain."
                   )}
                 </p>
                 <p class="text-sm text-tymeslot-600">

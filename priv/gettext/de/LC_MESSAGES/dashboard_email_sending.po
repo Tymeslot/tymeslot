@@ -183,7 +183,7 @@ msgstr "Zu viele SMTP-Tests oder Verbindungen. Warten Sie einige Minuten und ver
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
-msgid "Use a public SMTP server with authenticated TLS. Your provider must authorize the From address and manage SPF, DKIM, and DMARC for its domain."
+msgid "Use a public SMTP server with authenticated TLS. Your provider must authorise the From address and manage SPF, DKIM, and DMARC for its domain."
 msgstr "Verwenden Sie einen öffentlichen SMTP-Server mit Authentifizierung und TLS. Ihr Anbieter muss die Absenderadresse autorisieren und SPF, DKIM und DMARC für deren Domain verwalten."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
