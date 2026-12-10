@@ -149,6 +149,25 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ExchangeReconnectTest do
     assert booking_client.booking_folder_id == "alex-cal"
   end
 
+  test "names whose calendar each entry is, and hides Exchange's folder ids",
+       %{conn: conn, user: user} do
+    integration = exchange(user)
+
+    stub_exchange()
+    view = reconnect(conn, integration)
+
+    assert view |> element("label[for='reconnect-calendar-alex-cal']") |> render() =~
+             "Calendar (alex@example.com)"
+
+    assert view |> element("label[for='reconnect-calendar-blair-cal']") |> render() =~
+             "Calendar (blair@example.com)"
+
+    own = "label[for='reconnect-calendar-cal-1'] div"
+    assert has_element?(view, own, "Calendar")
+    refute has_element?(view, own, "@example.com")
+    refute has_element?(view, own, "cal-1")
+  end
+
   test "reconnects a server with a self-signed certificate the integration accepts",
        %{conn: conn, user: user} do
     integration = exchange(user, verify_ssl: false)

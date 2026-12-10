@@ -194,6 +194,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
           <% :calendar_selection -> %>
             <.calendar_selection
               payload={@discovery_payload}
+              provider={@integration.provider}
               selected_paths={@selected_paths}
               booking_paths={@booking_paths}
               form_errors={@form_errors}
@@ -303,6 +304,11 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
   end
 
   attr :payload, :map, required: true
+
+  attr :provider, :string,
+    required: true,
+    doc: "the integration's provider; an Exchange path is a server id, so it is not shown"
+
   attr :selected_paths, :list, required: true
 
   attr :booking_paths, :list,
@@ -350,7 +356,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
           <% else %>
             <%= for calendar <- @payload.calendars do %>
               <% path = calendar.path %>
-              <% name = calendar.name || path %>
+              <% name = DisplayHelpers.extract_calendar_display_name(calendar) %>
               <% booking? = booking_path?(path, @booking_paths) %>
               <div class="flex items-center space-x-3 p-3 rounded-token-lg hover:bg-white/20 transition-colors">
                 <%!-- A disabled box is not submitted; the hidden input sends its path. --%>
@@ -368,7 +374,9 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
                   class="flex-1 cursor-pointer"
                 >
                   <div class="font-semibold text-tymeslot-800">{name}</div>
-                  <div class="text-sm text-tymeslot-600">{path}</div>
+                  <div :if={!ProviderConfig.ews?(@provider)} class="text-sm text-tymeslot-600">
+                    {path}
+                  </div>
                   <div :if={booking?} class="text-token-xs text-tymeslot-500">
                     {dgettext(
                       "dashboard_calendar_providers",
