@@ -16,9 +16,23 @@ defmodule Tymeslot.Notifications.Email.BookingApprovalEmails do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.GuestNotifications
   alias Tymeslot.Workers.DeliveryClaims
+
+  @behaviour Handler
+
+  # The request was answered, withdrawn or sent back into the gate between
+  # enqueue and execution, so the email no longer describes the meeting. A
+  # host notice for a lapsed reschedule of a booking that was never confirmed
+  # is a fault: nothing schedules one.
+  @request_answered "Booking request already answered"
+  @status_moved_on "Meeting status no longer matches the email"
+  @never_confirmed "Meeting was never a confirmed booking"
+
+  @impl Handler
+  def expected_discard?(reason), do: reason in [@request_answered, @status_moved_on]
 
   @doc """
   Sends the invitee's acknowledgement and the host's request.
@@ -149,7 +163,7 @@ defmodule Tymeslot.Notifications.Email.BookingApprovalEmails do
         status: meeting.status
       )
 
-      {:discard, "Meeting #{meeting.status}"}
+      {:discard, @status_moved_on}
     end
   end
 
@@ -187,13 +201,21 @@ defmodule Tymeslot.Notifications.Email.BookingApprovalEmails do
     end
   end
 
+  defp send_reschedule_request_expired(%{status: :expired} = meeting) do
+    Logger.warning("Skipping reschedule request expired - never a confirmed booking",
+      meeting_id: meeting.id
+    )
+
+    {:discard, @never_confirmed}
+  end
+
   defp send_reschedule_request_expired(meeting) do
     Logger.info("Skipping reschedule request expired - not a lapsed reschedule",
       meeting_id: meeting.id,
       status: meeting.status
     )
 
-    {:discard, "Meeting #{meeting.status}"}
+    {:discard, @status_moved_on}
   end
 
   @doc """
@@ -218,7 +240,7 @@ defmodule Tymeslot.Notifications.Email.BookingApprovalEmails do
           status: meeting.status
         )
 
-        {:discard, "Meeting #{meeting.status}"}
+        {:discard, @status_moved_on}
     end)
   end
 
@@ -284,7 +306,7 @@ defmodule Tymeslot.Notifications.Email.BookingApprovalEmails do
           status: meeting.status
         )
 
-        {:discard, "Meeting #{meeting.status}"}
+        {:discard, @request_answered}
       end
     end)
   end

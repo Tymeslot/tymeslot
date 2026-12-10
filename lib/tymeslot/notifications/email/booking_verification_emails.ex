@@ -26,9 +26,12 @@ defmodule Tymeslot.Notifications.Email.BookingVerificationEmails do
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.Email.SeatJobs
   alias Tymeslot.Workers.DeliveryClaims
+
+  @behaviour Handler
 
   @booking_not_held "Booking no longer awaiting verification"
   @seat_not_held "Seat no longer awaiting verification"
@@ -37,7 +40,7 @@ defmodule Tymeslot.Notifications.Email.BookingVerificationEmails do
   Whether `reason`, from a discard this module returned, is an expected
   outcome: the attendee verified, or the hold lapsed, before the job ran.
   """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason), do: reason in [@booking_not_held, @seat_not_held]
 
   @doc """

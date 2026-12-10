@@ -4,6 +4,7 @@ defmodule Tymeslot.Emails.EmailActionsTest do
   @moduletag :emails
 
   alias Tymeslot.Emails.EmailActions
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Workers.EmailWorker
 
   # The names are stored in queued jobs. Renaming one strands every job queued
@@ -84,6 +85,23 @@ defmodule Tymeslot.Emails.EmailActionsTest do
     assert missing == []
   end
 
+  # `EmailHandlers.expected_discard?/1` asks exactly these modules, so one
+  # missing from the list, or not answering, would have its expected discards
+  # recorded as faults.
+  test "handler_modules/0 lists every handler module once, each a Handler" do
+    named =
+      for name <- EmailActions.names(), uniq: true do
+        {:ok, handler} = EmailActions.handler(name)
+        elem(handler, 0)
+      end
+
+    modules = EmailActions.handler_modules()
+
+    assert Enum.sort(modules) == Enum.sort(named)
+    assert modules == Enum.uniq(modules)
+    assert Enum.reject(modules, &handler?/1) == []
+  end
+
   test "every action requires at least one arg besides its name" do
     assert Enum.reject(
              EmailActions.names(),
@@ -138,5 +156,11 @@ defmodule Tymeslot.Emails.EmailActionsTest do
 
   defp loaded_export?(module, fun, arity) do
     Code.ensure_loaded?(module) and function_exported?(module, fun, arity)
+  end
+
+  # Declaring the behaviour makes the compiler check the callback is there.
+  defp handler?(module) do
+    Code.ensure_loaded?(module) and
+      Handler in List.flatten(Keyword.get_values(module.__info__(:attributes), :behaviour))
   end
 end

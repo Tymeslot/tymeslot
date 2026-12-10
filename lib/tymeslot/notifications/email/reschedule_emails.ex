@@ -29,10 +29,13 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
   alias Tymeslot.Meetings.HostManaged
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.Email.ParticipantLegs
   alias Tymeslot.Notifications.GuestNotifications
   alias Tymeslot.Workers.DeliveryClaims
+
+  @behaviour Handler
 
   # A notice overtaken by events since the move it announces. The cancelled
   # reason is the one `MeetingEmails` gives, the void-slot one the one
@@ -44,12 +47,7 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
   @status_changed "Meeting status changed"
   @meeting_started "Meeting already started"
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault
-  (see `Tymeslot.Infrastructure.ExpectedJobOutcome`).
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason),
     do:
       reason in [

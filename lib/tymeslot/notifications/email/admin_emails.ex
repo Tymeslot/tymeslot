@@ -9,6 +9,13 @@ defmodule Tymeslot.Notifications.Email.AdminEmails do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.Handler
+
+  @behaviour Handler
+
+  # An alert is never stale, so this module discards nothing of its own.
+  @impl Handler
+  def expected_discard?(_reason), do: false
 
   @spec handle_admin_alert(%{String.t() => term()}) ::
           :ok | {:error, term()}

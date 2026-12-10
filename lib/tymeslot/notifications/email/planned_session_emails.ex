@@ -22,20 +22,18 @@ defmodule Tymeslot.Notifications.Email.PlannedSessionEmails do
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.PlannedSessions
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.Email.SeatJobs
   alias Tymeslot.Repo
   alias Tymeslot.Workers.DeliveryClaims
 
+  @behaviour Handler
+
   @not_a_session "Meeting is not a planned session"
   @session_void "Session cancelled or its time no longer holds"
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault
-  (see `Tymeslot.Infrastructure.ExpectedJobOutcome`).
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason), do: reason in [@not_a_session, @session_void]
 
   @spec handle_registration_closed(%{String.t() => term()}, DeliveryClaims.job_id()) ::

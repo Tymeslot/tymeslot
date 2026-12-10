@@ -105,11 +105,12 @@ defmodule Tymeslot.Workers.BookingRequestEmailsTest do
       refute urls.approve_url == urls.decline_url
     end
 
-    test "sends nothing once the request has been answered" do
+    test "sends nothing once the request has been answered, an expected end of the job" do
       meeting = held_meeting(%{status: :confirmed})
 
       # No `expect` is set: a call to either send function fails the test.
-      assert {:discard, _reason} = request_job(meeting)
+      assert {:discard, reason} = request_job(meeting)
+      assert EmailHandlers.expected_discard?(reason)
     end
 
     test "discards when the meeting has since been deleted" do
@@ -456,17 +457,20 @@ defmodule Tymeslot.Workers.BookingRequestEmailsTest do
       assert :ok = expired_job(meeting)
     end
 
-    test "sends nothing for a request that never was a confirmed booking" do
+    test "sends nothing for a request that never was a confirmed booking, and records it" do
       meeting = held_meeting(%{status: :expired, first_announced_at: nil})
 
-      assert {:discard, _reason} = expired_job(meeting)
+      # Nothing schedules this notice for a booking never confirmed.
+      assert {:discard, reason} = expired_job(meeting)
+      refute EmailHandlers.expected_discard?(reason)
     end
 
     test "sends nothing once the booking is no longer the lapsed request" do
       meeting =
         held_meeting(%{status: :confirmed, first_announced_at: DateTime.utc_now(:second)})
 
-      assert {:discard, _reason} = expired_job(meeting)
+      assert {:discard, reason} = expired_job(meeting)
+      assert EmailHandlers.expected_discard?(reason)
     end
   end
 
@@ -521,7 +525,8 @@ defmodule Tymeslot.Workers.BookingRequestEmailsTest do
       # produce a decline email for a meeting that is going ahead.
       meeting = held_meeting(%{status: :confirmed})
 
-      assert {:discard, _reason} = outcome_job(meeting, "declined")
+      assert {:discard, reason} = outcome_job(meeting, "declined")
+      assert EmailHandlers.expected_discard?(reason)
     end
 
     test "refuses to call an expiry a decline" do

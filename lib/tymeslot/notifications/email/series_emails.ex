@@ -29,7 +29,10 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   alias Tymeslot.Meetings.ApprovalToken
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Workers.DeliveryClaims
+
+  @behaviour Handler
 
   @series_gone "Series not found"
   @series_cancelled "Series cancelled"
@@ -38,11 +41,7 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   @nothing_held "No session of the series is awaiting approval"
   @outcome_changed "No session of the series is released that way"
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault.
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason),
     do:
       reason in [

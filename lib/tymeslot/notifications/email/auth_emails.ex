@@ -11,7 +11,10 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Utils.UrlBuilder
+
+  @behaviour Handler
 
   # A newer request replaced the token, or the user is gone. An unreadable link
   # is recorded.
@@ -21,12 +24,7 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
   @email_change_superseded "Email change token superseded or revoked"
   @user_gone "User not found"
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault
-  (see `Tymeslot.Infrastructure.ExpectedJobOutcome`).
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason),
     do:
       reason in [

@@ -289,6 +289,20 @@ defmodule Tymeslot.Emails.EmailActions do
     with {:ok, {fields, _handler}} <- Map.fetch(@actions, action), do: {:ok, fields}
   end
 
+  @doc """
+  Every module the table names as a handler, each once. Each implements
+  `Tymeslot.Notifications.Email.Handler`.
+  """
+  @spec handler_modules() :: [module()]
+  # Built when called rather than into an attribute at compile time, which
+  # would make this module a compile-time dependent of every handler.
+  def handler_modules do
+    @actions
+    |> Enum.map(fn {_action, {_fields, handler}} -> elem(handler, 0) end)
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
   @doc "The handler that runs `action`."
   @spec handler(String.t()) :: {:ok, handler()} | :error
   def handler(action) do

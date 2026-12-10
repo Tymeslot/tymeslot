@@ -21,10 +21,13 @@ defmodule Tymeslot.Notifications.Email.CancellationEmails do
   alias Tymeslot.Meetings.HostManaged
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.GroupMeetingEmails
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.Email.ParticipantLegs
   alias Tymeslot.Notifications.GuestNotifications
   alias Tymeslot.Workers.DeliveryClaims
+
+  @behaviour Handler
 
   # The meeting was restored or moved on since the email was scheduled.
   @meeting_not_cancelled "Meeting not cancelled"
@@ -32,12 +35,7 @@ defmodule Tymeslot.Notifications.Email.CancellationEmails do
   # The seats past the refund window of a job that names none.
   @no_seats %{"count" => 0, "totals" => []}
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault
-  (see `Tymeslot.Infrastructure.ExpectedJobOutcome`).
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason), do: reason == @meeting_not_cancelled
 
   @spec handle_cancellation_emails(%{String.t() => term()}, DeliveryClaims.job_id()) ::

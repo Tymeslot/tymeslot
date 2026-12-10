@@ -23,18 +23,16 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.Reminders
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.GuestNotifications
+
+  @behaviour Handler
 
   # The meeting was cancelled, moved or started after the guests were added.
   @meeting_closed "Meeting no longer open to guests"
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault
-  (see `Tymeslot.Infrastructure.ExpectedJobOutcome`).
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason), do: reason == @meeting_closed
 
   @doc """

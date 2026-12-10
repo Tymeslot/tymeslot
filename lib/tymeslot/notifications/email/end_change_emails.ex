@@ -54,9 +54,12 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.GuestNotifications
   alias Tymeslot.Workers.DeliveryClaims
+
+  @behaviour Handler
 
   @not_confirmed "Meeting not confirmed"
   @slot_void "Meeting time no longer holds"
@@ -69,12 +72,7 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
   # (`DeliveryClaims.remember/3`).
   @host_from "end_change:host_from"
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault
-  (see `Tymeslot.Infrastructure.ExpectedJobOutcome`).
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason),
     do:
       reason in [

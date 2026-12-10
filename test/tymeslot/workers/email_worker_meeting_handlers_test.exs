@@ -328,13 +328,27 @@ defmodule Tymeslot.Workers.EmailWorkerMeetingHandlersTest do
                })
     end
 
-    test "skips if a reschedule has been requested" do
+    test "skips if a reschedule has been requested, an expected end of the job" do
       meeting = insert(:meeting, status: :reschedule_requested)
 
-      assert {:discard, "Meeting reschedule_requested"} =
+      assert {:discard, reason} =
                EmailHandlers.execute_email_action("send_reminder_emails", %{
                  "meeting_id" => meeting.id
                })
+
+      assert EmailHandlers.expected_discard?(reason)
+    end
+
+    test "skips a reminder in flight while the host asks to reschedule, an expected end of the job" do
+      meeting =
+        insert(:meeting, status: :confirmed, reschedule_requested_at: DateTime.utc_now(:second))
+
+      assert {:discard, reason} =
+               EmailHandlers.execute_email_action("send_reminder_emails", %{
+                 "meeting_id" => meeting.id
+               })
+
+      assert EmailHandlers.expected_discard?(reason)
     end
 
     test "skips reminder if already sent for the interval" do

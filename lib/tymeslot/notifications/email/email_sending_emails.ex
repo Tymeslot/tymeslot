@@ -16,15 +16,13 @@ defmodule Tymeslot.Notifications.Email.EmailSendingEmails do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.Handler
+
+  @behaviour Handler
 
   @user_gone "User not found"
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault
-  (see `Tymeslot.Infrastructure.ExpectedJobOutcome`).
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason), do: reason == @user_gone
 
   @spec handle_custom_sender_failing(%{String.t() => term()}) ::

@@ -44,9 +44,16 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.GuestEmails
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.SeatJobs
   alias Tymeslot.Notifications.GuestNotifications
   alias Tymeslot.Workers.DeliveryClaims
+
+  @behaviour Handler
+
+  # Every discard here is `SeatJobs`' or `MeetingEmails`', and theirs to answer.
+  @impl Handler
+  def expected_discard?(_reason), do: false
 
   @doc """
   A booked seat: the participant's confirmation, the organiser's "a spot was

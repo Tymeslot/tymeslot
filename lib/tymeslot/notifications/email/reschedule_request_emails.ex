@@ -17,9 +17,12 @@ defmodule Tymeslot.Notifications.Email.RescheduleRequestEmails do
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Email.GroupMeetingEmails
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.Relevance
   alias Tymeslot.Workers.DeliveryClaims
+
+  @behaviour Handler
 
   @meeting_cancelled "Meeting cancelled"
   @meeting_closed "Meeting expired or completed"
@@ -27,12 +30,7 @@ defmodule Tymeslot.Notifications.Email.RescheduleRequestEmails do
   @past_deadline "Reschedule request past its deadline"
   @not_lapsed "Reschedule request did not lapse"
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault
-  (see `Tymeslot.Infrastructure.ExpectedJobOutcome`).
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason),
     do:
       reason in [

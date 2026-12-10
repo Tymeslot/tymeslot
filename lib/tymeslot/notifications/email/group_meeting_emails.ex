@@ -42,12 +42,15 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.RescheduleRequestEmails
   alias Tymeslot.Notifications.Email.SeatJobs
   alias Tymeslot.Notifications.GuestNotifications
   alias Tymeslot.Notifications.Relevance
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Workers.DeliveryClaims
+
+  @behaviour Handler
 
   # Bounds how many per-seat `Oban.insert/1` calls `dispatch_seat_jobs/2` runs
   # concurrently. Sequential inserts for a meeting near `max_participants` (in
@@ -64,12 +67,7 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
 
   @meeting_started "Meeting already started"
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault
-  (see `Tymeslot.Infrastructure.ExpectedJobOutcome`).
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason), do: reason == @meeting_started
 
   @doc """

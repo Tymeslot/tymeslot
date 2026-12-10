@@ -12,7 +12,6 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   alias Tymeslot.CalendarGrid.UndeliveredUpdates
   alias Tymeslot.Emails.BookingDelivery
   alias Tymeslot.Infrastructure.Config
-
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.Shared.IntegrationTypes
@@ -20,7 +19,10 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
   alias Tymeslot.Notifications.Email.CalendarEventDetails
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Workers.DeliveryClaims
+
+  @behaviour Handler
 
   # The user, integration or event is gone, or the condition the email was
   # about has cleared. Unknown error codes and unreadable dates are recorded.
@@ -32,12 +34,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   @event_gone "Event or user not found"
   @no_timing "Cached event has no timing"
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault
-  (see `Tymeslot.Infrastructure.ExpectedJobOutcome`).
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason),
     do:
       reason in [
