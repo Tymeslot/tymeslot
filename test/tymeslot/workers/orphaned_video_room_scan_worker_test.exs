@@ -33,6 +33,36 @@ defmodule Tymeslot.Workers.OrphanedVideoRoomScanWorkerTest do
     )
   end
 
+  test "unreachable cancelled rooms past the lookback do not starve a newer one" do
+    %{user: user} = create_user_with_profile()
+
+    # A unique index forbids two meetings for one organiser at the same time,
+    # so each stale row sits in its own hourly slot.
+    stale_ids =
+      for n <- 1..200 do
+        meeting =
+          insert_cancelled(user, -24 * 40 - n,
+            cancelled_ago: 40 * 86_400,
+            video_provider: "zoom",
+            video_room_id: "stale-#{n}"
+          )
+
+        meeting.id
+      end
+
+    reachable =
+      insert_cancelled(user, -2,
+        cancelled_ago: 7200,
+        video_provider: "zoom",
+        video_room_id: "reachable"
+      )
+
+    assert :ok = perform_job(OrphanedVideoRoomScanWorker, %{})
+
+    assert deletes() == [reachable.id]
+    assert Enum.all?(stale_ids, &(&1 not in deletes()))
+  end
+
   test "skips a meeting cancelled moments ago so it cannot race the cancellation job" do
     %{user: user} = create_user_with_profile()
 
