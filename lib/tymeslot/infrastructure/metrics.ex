@@ -183,7 +183,8 @@ defmodule Tymeslot.Infrastructure.Metrics do
            optional(:old_state) => atom(),
            optional(:new_state) => atom(),
            optional(:failure_count) => non_neg_integer(),
-           optional(:last_error) => String.t() | nil
+           optional(:last_error) => String.t() | nil,
+           optional(:incident_started_at) => DateTime.t() | nil
          }
 
   @typep parser_measurements :: %{
@@ -345,14 +346,16 @@ defmodule Tymeslot.Infrastructure.Metrics do
   # Runs in the breaker's own process, which every caller of the provider
   # asks for permission with a short timeout, so the alert (an Oban insert
   # when alert emails are on) is sent from a task rather than here. Deduplicated
-  # per breaker and clock hour (`AlertTypes.dedup_key/2`), so a breaker
-  # flapping open and half-open alerts once an hour at most.
+  # per breaker and incident (`AlertTypes.dedup_key/2`), so a breaker
+  # flapping open and half-open through a long outage alerts once every 12
+  # hours at most.
   defp alert_breaker_open(metadata) do
     context = %{
       breaker: breaker_label(metadata[:breaker]),
       old_state: metadata[:old_state],
       failure_count: metadata[:failure_count],
       last_error: metadata[:last_error],
+      incident_started_at: iso8601(metadata[:incident_started_at]),
       opened_at: DateTime.to_iso8601(DateTime.utc_now())
     }
 
@@ -367,6 +370,9 @@ defmodule Tymeslot.Infrastructure.Metrics do
     # is still logged above.
     :exit, _reason -> :ok
   end
+
+  defp iso8601(%DateTime{} = at), do: DateTime.to_iso8601(at)
+  defp iso8601(nil), do: nil
 
   # Statically supervised breakers are named by an atom; per-host breakers
   # by their registry key, which names the provider and host.

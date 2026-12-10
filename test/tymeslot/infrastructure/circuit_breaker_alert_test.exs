@@ -86,6 +86,33 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerAlertTest do
              AlertTypes.dedup_key(:circuit_breaker_open, second)
   end
 
+  test "a failed probe keeps the incident's start, and closing or a reset ends the incident" do
+    name = start_breaker(:alert_incident_breaker)
+
+    fail(name)
+    fail(name)
+    assert_receive {:send_alert, :circuit_breaker_open, opened}
+    assert {:ok, _at, 0} = DateTime.from_iso8601(opened.incident_started_at)
+
+    fail(name)
+    assert_receive {:send_alert, :circuit_breaker_open, reopened}
+    assert reopened.incident_started_at == opened.incident_started_at
+
+    assert {:ok, :fine} = CircuitBreaker.call(name, fn -> {:ok, :fine} end)
+    fail(name)
+    fail(name)
+    assert_receive {:send_alert, :circuit_breaker_open, after_close}
+    assert after_close.old_state == :closed
+    refute after_close.incident_started_at == opened.incident_started_at
+
+    CircuitBreaker.reset(name)
+    fail(name)
+    fail(name)
+    assert_receive {:send_alert, :circuit_breaker_open, after_reset}
+    assert after_reset.old_state == :closed
+    refute after_reset.incident_started_at == after_close.incident_started_at
+  end
+
   test "a breaker closing or going half-open raises no alert" do
     name = start_breaker(:alert_close_breaker)
 

@@ -98,6 +98,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
       :half_open_attempts,
       :half_open_successes,
       :half_open_started_at,
+      :incident_started_at,
       :idle_timeout,
       :owner_ref
     ]
@@ -242,6 +243,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
       half_open_attempts: 0,
       half_open_successes: 0,
       half_open_started_at: nil,
+      incident_started_at: nil,
       idle_timeout: idle_timeout,
       owner_ref: owner && Process.monitor(owner)
     }
@@ -296,7 +298,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
         last_error: nil,
         half_open_attempts: 0,
         half_open_successes: 0,
-        half_open_started_at: nil
+        half_open_started_at: nil,
+        incident_started_at: nil
     }
 
     persist_state(new_state)
@@ -390,6 +393,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
         threshold: new_state.config.failure_threshold
       )
 
+      new_state = %{new_state | incident_started_at: DateTime.utc_now()}
       Metrics.track_circuit_breaker_state(state.name, :closed, :open, opening_detail(new_state))
 
       %{new_state | status: :open, last_failure_time: now}
@@ -413,7 +417,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
           window_start: System.monotonic_time(:millisecond),
           half_open_attempts: 0,
           half_open_successes: 0,
-          half_open_started_at: nil
+          half_open_started_at: nil,
+          incident_started_at: nil
       }
     else
       %{state | half_open_successes: successes}
@@ -451,8 +456,16 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   defp remember_error(state, nil), do: state
   defp remember_error(state, last_error), do: %{state | last_error: last_error}
 
-  defp opening_detail(state),
-    do: %{failure_count: state.failure_count, last_error: state.last_error}
+  # The incident began when the circuit first opened; a failed probe reopens
+  # it within the same incident, so the alert can be keyed on the incident
+  # rather than on each reopening.
+  defp opening_detail(state) do
+    %{
+      failure_count: state.failure_count,
+      last_error: state.last_error,
+      incident_started_at: state.incident_started_at
+    }
+  end
 
   defp execute_function(fun, classify_fun) do
     result = normalize_result(fun.())
@@ -519,7 +532,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
       last_error: state.last_error,
       half_open_attempts: state.half_open_attempts,
       half_open_successes: state.half_open_successes,
-      half_open_started_at: state.half_open_started_at
+      half_open_started_at: state.half_open_started_at,
+      incident_started_at: state.incident_started_at
     }
 
     safe_ets_insert(@state_table, {name, snapshot})
