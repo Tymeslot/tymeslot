@@ -62,8 +62,8 @@ msgstr "%{minutes} min"
 #, elixir-autogen, elixir-format
 msgid "+%{count} custom question"
 msgid_plural "+%{count} custom questions"
-msgstr[0] "+%{count} domanda personalizzata"
-msgstr[1] "+%{count} domande personalizzate"
+msgstr[0] "+%{count} domanda di raccolta dati"
+msgstr[1] "+%{count} domande di raccolta dati"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_types_list_component.ex
 #, elixir-autogen, elixir-format

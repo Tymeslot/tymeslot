@@ -55,12 +55,12 @@ msgstr "Determina come chi prenota inserisce la sua risposta."
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/custom_questions_section.ex
 #, elixir-autogen, elixir-format
 msgid "Custom booking questions are not available on your current plan."
-msgstr "Le domande di prenotazione personalizzate non sono disponibili nel piano attuale."
+msgstr "Le domande di raccolta dati personalizzate non sono disponibili nel piano attuale."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/custom_questions_section.ex
 #, elixir-autogen, elixir-format
 msgid "Custom questions"
-msgstr "Domande personalizzate"
+msgstr "Domande di raccolta dati"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/custom_questions_section.ex
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/question_editor_component.ex
@@ -147,7 +147,7 @@ msgstr "Scelta multipla"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/custom_questions_section.ex
 #, elixir-autogen, elixir-format
 msgid "No custom questions yet"
-msgstr "Ancora nessuna domanda personalizzata"
+msgstr "Ancora nessuna domanda di raccolta dati"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/custom_questions_section.ex
 #, elixir-autogen, elixir-format
