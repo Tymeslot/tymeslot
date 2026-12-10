@@ -107,6 +107,41 @@ defmodule Tymeslot.Infrastructure.ProviderBreakersTest do
     end
   end
 
+  describe "refusing?/3" do
+    for kind <- [:calendar, :video] do
+      @kind kind
+      @host_provider if kind == :calendar, do: :caldav, else: :mirotalk
+
+      test "#{kind}: a missing breaker refuses nothing" do
+        refute ProviderBreakers.refusing?(@kind, @host_provider, unique_host())
+        refute ProviderBreakers.refusing?(@kind, :nope)
+      end
+
+      test "#{kind}: an open breaker refuses until its recovery time has passed" do
+        host = unique_host()
+
+        assert %{status: :open} = trip(@kind, @host_provider, host)
+        assert ProviderBreakers.refusing?(@kind, @host_provider, host)
+
+        :sys.replace_state(
+          ProviderBreakers.name(@kind, @host_provider, host),
+          &%{&1 | last_failure_time: System.monotonic_time(:millisecond) - :timer.hours(1)}
+        )
+
+        assert %{status: :open} = ProviderBreakers.status(@kind, @host_provider, host)
+        refute ProviderBreakers.refusing?(@kind, @host_provider, host)
+      end
+    end
+
+    test "the video wrapper delegates" do
+      host = unique_host()
+      trip(:video, :mirotalk, host)
+
+      assert VideoCircuitBreaker.refusing?(:mirotalk, host)
+      refute VideoCircuitBreaker.refusing?(:mirotalk, unique_host())
+    end
+  end
+
   describe "host breaker names" do
     test "hosts differing only in punctuation get distinct breakers" do
       suffix = System.unique_integer([:positive])
