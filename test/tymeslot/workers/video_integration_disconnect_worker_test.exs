@@ -11,6 +11,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerTest do
   @moduletag :workers
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.MeetingTestHelpers
 
   alias Tymeslot.HTTPClientMock
@@ -271,6 +272,85 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerTest do
              )
 
     assert {:error, :not_found} = VideoIntegrationQueries.get(integration.id)
+  end
+
+  describe "a Zoom rate limit during the drain" do
+    setup do
+      %{user: user} = create_user_with_profile()
+      integration = insert(:zoom_video_integration, user: user, oauth_scope: @zoom_scope)
+
+      for day <- 1..3 do
+        insert_meeting_for_user(user, %{
+          video_integration_id: integration.id,
+          video_provider: "zoom",
+          video_room_id: "100#{day}",
+          start_offset: day * 86_400
+        })
+      end
+
+      {:ok, _soft} = VideoIntegrationQueries.soft_delete(integration)
+
+      stub(ZoomOAuthHelperMock, :validate_token, fn _config -> {:ok, :valid} end)
+
+      %{integration: integration}
+    end
+
+    test "snoozes and keeps the row, without calling Zoom for the rest of the page",
+         %{integration: integration} do
+      # One room deletes and the next is refused. Every call is counted
+      # rather than left to `expect`, as an unexpected call raising inside the
+      # provider would be caught there as one more failed room.
+      calls =
+        count_zoom_deletes(fn
+          1 ->
+            {:ok, %Req.Response{status: 204, body: ""}}
+
+          _later ->
+            {:ok,
+             %Req.Response{status: 429, body: ~s({"code":429,"message":"Too many requests"})}}
+        end)
+
+      assert {:snooze, _seconds} =
+               perform_job(VideoIntegrationDisconnectWorker, %{"integration_id" => integration.id})
+
+      assert {:ok, _still_there} = VideoIntegrationQueries.get(integration.id)
+      assert :counters.get(calls, 1) == 2
+    end
+
+    test "purges the row on the last execution, without moving on to the next page",
+         %{integration: integration} do
+      # A full page that deleted one room has made progress, which on its own
+      # would send the drain on to the next page.
+      with_scoped_config(:tymeslot, :video_disconnect_drain_page_limit, 2)
+
+      calls =
+        count_zoom_deletes(fn
+          1 -> {:ok, %Req.Response{status: 204, body: ""}}
+          _later -> {:ok, %Req.Response{status: 429, body: ""}}
+        end)
+
+      assert :ok =
+               perform_job(
+                 VideoIntegrationDisconnectWorker,
+                 %{"integration_id" => integration.id},
+                 attempt: 5
+               )
+
+      assert {:error, :not_found} = VideoIntegrationQueries.get(integration.id)
+      assert :counters.get(calls, 1) == 2
+    end
+  end
+
+  # Answers the nth Zoom delete with `respond.(n)` and returns the counter.
+  defp count_zoom_deletes(respond) do
+    calls = :counters.new(1, [])
+
+    stub(HTTPClientMock, :request, fn :delete, _url, _body, _headers, _opts ->
+      :counters.add(calls, 1, 1)
+      respond.(:counters.get(calls, 1))
+    end)
+
+    calls
   end
 
   test "discards when the integration is already gone" do

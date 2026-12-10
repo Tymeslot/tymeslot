@@ -161,17 +161,22 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
     limit = drain_page_limit()
 
     {meetings, event_rooms} = rooms_to_drain(integration, limit)
+    listed = length(meetings) + length(event_rooms)
+    results = delete_rooms(integration, meetings, event_rooms)
 
-    results =
-      Enum.map(meetings, &delete_meeting_room(integration, &1)) ++
-        Enum.map(event_rooms, &delete_event_room(integration, &1))
+    # Rooms left untried after a rate limit stay behind just as refused ones do.
+    failures =
+      Enum.count(results, &(&1 in [:error, :circuit_open, :rate_limited])) +
+        (listed - length(results))
 
-    failures = Enum.count(results, &(&1 in [:error, :circuit_open]))
-    total = drained + length(results)
-    full_page? = length(meetings) == limit or length(event_rooms) == limit
-    # Failed rooms stay listed, so a full page that deleted nothing would
-    # list the same rooms again.
-    progress? = failures < length(results)
+    outcome = %{
+      total: drained + listed,
+      failures: failures,
+      full_page?: length(meetings) == limit or length(event_rooms) == limit,
+      # Failed rooms stay listed, so a full page that deleted nothing would
+      # list the same rooms again.
+      progress?: failures < listed
+    }
 
     cond do
       :circuit_open in results and executions < @max_attempts ->
@@ -183,6 +188,26 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
         # forever the way an unconditional snooze would.
         ErrorPolicy.to_result(:circuit_open, executions, integration.provider)
 
+      :rate_limited in results and executions < @max_attempts ->
+        # A provider whose breaker ignores rate limits (Zoom) answers every
+        # further call at once with another 429, so the retry ladder would run
+        # out while the account is still throttled. The snooze counts towards
+        # `@max_attempts`, for the same reason as the circuit-open one.
+        ErrorPolicy.to_result(:rate_limited, executions)
+
+      :rate_limited in results ->
+        # Still throttled on the last run: the next page would be refused too.
+        give_up(integration, outcome.total, failures, more_may_remain: outcome.full_page?)
+
+      true ->
+        next_page_or_finish(integration, executions, page, outcome)
+    end
+  end
+
+  defp next_page_or_finish(integration, executions, page, outcome) do
+    %{total: total, failures: failures, full_page?: full_page?, progress?: progress?} = outcome
+
+    cond do
       full_page? and progress? and page < @max_pages_per_run ->
         # More rooms on this integration than one page covers. Clearing a room
         # removed every drained meeting from the result set, so the next query
@@ -205,6 +230,21 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
       true ->
         finish(integration, executions, total, failures, full_page?)
     end
+  end
+
+  # Deletes the page's rooms in order, stopping after the first rate limit so
+  # the provider is not called for the rest of the page while it is
+  # throttling. Returns one result per room tried.
+  defp delete_rooms(integration, meetings, event_rooms) do
+    Stream.concat(
+      Stream.map(meetings, &delete_meeting_room(integration, &1)),
+      Stream.map(event_rooms, &delete_event_room(integration, &1))
+    )
+    |> Enum.reduce_while([], fn
+      :rate_limited, acc -> {:halt, [:rate_limited | acc]}
+      result, acc -> {:cont, [result | acc]}
+    end)
+    |> Enum.reverse()
   end
 
   defp rooms_to_drain(integration, limit) do
@@ -348,16 +388,19 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
       :ok ->
         opts[:on_deleted].()
 
-      {:error, :circuit_open} ->
-        :circuit_open
-
       {:error, reason} ->
-        Logger.warning(
-          "Failed to delete provider room during disconnect",
-          opts[:log] ++ [reason: LogFormat.reason(reason)]
-        )
-
-        :error
+        reason |> ErrorPolicy.categorize() |> failure(reason, opts)
     end
+  end
+
+  defp failure({:error, :circuit_open}, _reason, _opts), do: :circuit_open
+
+  defp failure({:error, category}, reason, opts) do
+    Logger.warning(
+      "Failed to delete provider room during disconnect",
+      opts[:log] ++ [reason: LogFormat.reason(reason)]
+    )
+
+    if category == :rate_limited, do: :rate_limited, else: :error
   end
 end
