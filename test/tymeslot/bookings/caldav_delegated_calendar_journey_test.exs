@@ -23,6 +23,7 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
   @moduletag :integration
 
   import Mox
+  import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.CalDAVTestHelpers
   import Tymeslot.ConfigTestHelpers
@@ -45,6 +46,7 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
   alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
+  setup :capture_scoped_admin_alerts
 
   @timezone "Etc/UTC"
   @bob "/remote.php/dav/calendars/bob/personal/"
@@ -281,6 +283,99 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
       assert emailed() == [["Personal"]]
       assert "10:00 AM" in slots(ctx)
     end
+
+    # The event stays in Alice's calendar, which Bob can no longer reach, so
+    # the move is reported to him rather than written to his own calendar
+    # under the same name, or counted as done.
+    test "a booking moved after its calendar left the list is reported to the host", ctx do
+      {meeting, event_url} = book_then_withdraw(ctx)
+
+      assert {:ok, _moved} =
+               Reschedule.execute(
+                 meeting.uid,
+                 %{
+                   date: Date.to_iso8601(ctx.date),
+                   time: "3:00 PM",
+                   duration: "30min",
+                   user_timezone: @timezone
+                 },
+                 ctx.user.id
+               )
+
+      assert %{discard: 1, failure: 0, success: 0} = drain_calendar_jobs()
+      assert_left_alone(ctx, meeting, event_url)
+    end
+
+    test "a booking whose calendar left the list before its event was written is reported",
+         ctx do
+      refresh(ctx)
+
+      {:ok, _updated} =
+        Calendar.set_calendar_state(ctx.user.id, ctx.integration.id, @alice, :block)
+
+      meeting = book(ctx, "14:00")
+      withdraw_alice(ctx)
+
+      assert %{discard: 1, failure: 0, success: 0} = drain_calendar_jobs()
+      assert writes(ctx.server) == []
+      assert_host_told(meeting)
+    end
+
+    test "a booking cancelled after its calendar left the list is reported to the host", ctx do
+      {meeting, event_url} = book_then_withdraw(ctx)
+
+      assert {:ok, _cancelled} = Cancel.execute(Repo.get!(MeetingSchema, meeting.id))
+
+      assert %{discard: 1, failure: 0, success: 0} = drain_calendar_jobs()
+      assert_left_alone(ctx, meeting, event_url)
+    end
+  end
+
+  # Books into Alice's delegated calendar, then has Alice withdraw the
+  # delegation and a refresh drop her calendar from the list.
+  defp book_then_withdraw(ctx) do
+    refresh(ctx)
+
+    {:ok, _updated} =
+      Calendar.set_calendar_state(ctx.user.id, ctx.integration.id, @alice, :block)
+
+    meeting = book(ctx, "14:00")
+    assert %{success: 1, failure: 0} = drain_calendar_jobs()
+    {"PUT", event_url} = last_write(ctx.server)
+    assert String.starts_with?(event_url, @alice)
+
+    withdraw_alice(ctx)
+    assert Repo.get!(MeetingSchema, meeting.id).calendar_path == @alice
+
+    {meeting, event_url}
+  end
+
+  defp withdraw_alice(ctx) do
+    route(ctx.server, {:proxy, @bob_principal}, proxy_for_xml([], [@carol_principal]))
+    refute Enum.any?(refresh(ctx), &(&1.path == @alice))
+  end
+
+  # The create was the only write; the event is still where it was booked;
+  # the host is told about it.
+  defp assert_left_alone(ctx, meeting, event_url) do
+    assert writes(ctx.server) == [{"PUT", event_url}]
+    assert ctx.server |> Agent.get(& &1.resources) |> get_in([@alice, event_url])
+    assert_host_told(meeting)
+  end
+
+  # Emailed, since only the host can act on it; no operator alert, since no
+  # operator can.
+  defp assert_host_told(meeting) do
+    refute_received {:send_alert, :calendar_sync_error, _payload}
+
+    assert_enqueued(
+      worker: EmailWorker,
+      args: %{
+        "action" => "send_calendar_sync_error",
+        "meeting_id" => meeting.id,
+        "error_reason" => "booking_calendar_unavailable"
+      }
+    )
   end
 
   # The refresh opening the meeting type form starts.

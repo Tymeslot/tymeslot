@@ -136,7 +136,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManagerMeetingCalendarTes
       refute_received {:dav, _method, "/cal/bookings/" <> _rest}
     end
 
-    test "a meeting whose recorded collection has left the list is still updated and deleted" do
+    test "a meeting whose recorded collection has left the list is not written to the default" do
       user = insert(:user)
 
       integration =
@@ -161,6 +161,8 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManagerMeetingCalendarTes
       with_scoped_config(:tymeslot, :http_client_module, HTTPClient)
       test_pid = self()
 
+      # A server that would take any write, so a request reaching the
+      # default collection would succeed and only the recorder catches it.
       ReqTest.stub(:tymeslot_http, fn conn ->
         send(test_pid, {:dav, conn.method, conn.request_path})
 
@@ -169,13 +171,13 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManagerMeetingCalendarTes
         |> Conn.send_resp(if(conn.method == "HEAD", do: 200, else: 204), "")
       end)
 
-      # Through the integration's default booking client, as before the
-      # meeting recorded its calendar, rather than discarded for want of one.
-      assert :ok = EventOperations.update_event("booking-uid", @event_data, meeting)
-      assert_received {:dav, "PUT", "/cal/bookings/booking-uid.ics"}
+      assert {:error, :booking_calendar_unavailable} =
+               EventOperations.update_event("booking-uid", @event_data, meeting)
 
-      assert :ok = EventOperations.delete_event("booking-uid", meeting, [])
-      assert_received {:dav, "DELETE", "/cal/bookings/booking-uid.ics"}
+      assert {:error, :booking_calendar_unavailable} =
+               EventOperations.delete_event("booking-uid", meeting, [])
+
+      refute_received {:dav, _method, _path}
     end
   end
 

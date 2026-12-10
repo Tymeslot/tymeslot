@@ -68,16 +68,18 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   @behaviour ExpectedJobOutcome
 
   # The meeting is gone, a conflicting write was handed to the offline queue,
-  # or only the owner can fix the integration by reconnecting. A calendar
-  # refusing authentication is recorded.
+  # or only the owner can fix the integration by reconnecting, or by bringing
+  # back the calendar the booking was made in (`CalendarEventSync` emails
+  # them). A calendar refusing authentication is recorded.
   @meeting_gone "Meeting not found"
   @queued_for_replay "Conflicting server-side change; queued for offline replay"
   @no_calendar "No calendar to write the event to"
+  @booking_calendar_unavailable "The calendar the meeting was booked into is no longer listed"
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
     do:
-      reason in [@meeting_gone, @queued_for_replay, @no_calendar] or
+      reason in [@meeting_gone, @queued_for_replay, @no_calendar, @booking_calendar_unavailable] or
         reason == ReauthHandling.discard_reason()
 
   @impl Oban.Worker
@@ -375,6 +377,14 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     else
       {:error, :not_found}
     end
+  end
+
+  defp handle_error_result(:booking_calendar_unavailable, job) do
+    Logger.warning("Booking calendar no longer listed, discarding job",
+      action: job.args["action"]
+    )
+
+    {:discard, @booking_calendar_unavailable}
   end
 
   defp handle_error_result(:meeting_not_found, _job) do
