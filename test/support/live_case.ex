@@ -21,6 +21,7 @@ defmodule TymeslotWeb.LiveCase do
       import Phoenix.ConnTest
       import Phoenix.LiveViewTest
       import TymeslotWeb.ConnCase
+      import Tymeslot.RecentAuthHelpers
       import Tymeslot.TestHelpers.Eventually
 
       # Routes generation with the ~p sigil

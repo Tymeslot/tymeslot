@@ -11,6 +11,11 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
 
   A calendar that makes the page bookable starts the reveal of the host's
   week on the stage (`WeekReveal`).
+
+  Connecting needs a recent sign-in (`Tymeslot.Auth.RecentAuth`); the
+  browser's session token goes with every connection, and a host whose
+  sign-in is no longer recent is asked to confirm who they are
+  (`ConfirmIdentityComponent`) before a form opens or a provider is visited.
   """
 
   use TymeslotWeb, :verified_routes
@@ -25,6 +30,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   alias Tymeslot.Integrations.Calendar.DisplayHelpers
   alias Tymeslot.Integrations.Calendar.InputValidation, as: CalendarInputValidation
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.OnboardingLive.NavigationHandlers
   alias TymeslotWeb.OnboardingLive.ThemeHandlers
   alias TymeslotWeb.OnboardingLive.WeekReveal
@@ -42,18 +48,22 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
 
     opts =
       maybe_put_login_hint(
-        [return_to: oauth_return_path(socket)],
+        [return_to: oauth_return_path(socket), session_token: socket.assigns.session_token],
         Auth.google_signup_login_hint(user)
       )
 
-    case Calendar.initiate_oauth(:google, user.id, opts) do
-      {:ok, url} ->
-        {:noreply, LiveView.redirect(socket, external: url)}
-
-      {:error, msg} ->
-        {:noreply, LiveView.put_flash(socket, :error, msg)}
-    end
+    :google |> Calendar.initiate_oauth(user.id, opts) |> follow_oauth(socket)
   end
+
+  defp follow_oauth({:ok, url}, socket), do: {:noreply, LiveView.redirect(socket, external: url)}
+
+  defp follow_oauth({:error, :reauthentication_required}, socket) do
+    ConfirmIdentityComponent.request()
+    {:noreply, socket}
+  end
+
+  defp follow_oauth({:error, msg}, socket),
+    do: {:noreply, LiveView.put_flash(socket, :error, msg)}
 
   # The provider sends the host back to the calendar step on the route they
   # left from (the dev and debug routes have their own `base_path`). A host
@@ -78,13 +88,12 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   def handle_connect_outlook(socket) do
     user_id = socket.assigns.current_user.id
 
-    case Calendar.initiate_oauth(:outlook, user_id, return_to: oauth_return_path(socket)) do
-      {:ok, url} ->
-        {:noreply, LiveView.redirect(socket, external: url)}
-
-      {:error, msg} ->
-        {:noreply, LiveView.put_flash(socket, :error, msg)}
-    end
+    :outlook
+    |> Calendar.initiate_oauth(user_id,
+      return_to: oauth_return_path(socket),
+      session_token: socket.assigns.session_token
+    )
+    |> follow_oauth(socket)
   end
 
   @doc """
@@ -131,8 +140,15 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
 
   # A reconnect starts from what is known of the calendar, bar its password.
   # The control that opened the form is gone with the tiles, so the focus
-  # moves to the form's first field.
+  # moves to the form's first field. Saving it needs a recent sign-in, so the
+  # form opens only after one, before anything is typed into it.
   defp open_form(socket, state, calendar \\ nil) do
+    if ConfirmIdentityComponent.recent_or_request(socket),
+      do: show_form(socket, state, calendar),
+      else: {:noreply, socket}
+  end
+
+  defp show_form(socket, state, calendar) do
     first_field = if state == :connecting_apple, do: "apple_username", else: "caldav_url"
 
     {:noreply,
@@ -273,6 +289,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
       user_id = socket.assigns.current_user.id
       provider = form_provider(socket)
       reconnecting = socket.assigns.reconnecting_calendar
+      auth = [session_token: socket.assigns.session_token]
 
       {:noreply,
        socket
@@ -282,7 +299,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
        |> LiveView.start_async(
          :discover_caldav,
          Tasks.with_context(fn ->
-           run_caldav_discovery(provider, user_id, reconnecting, form_data)
+           run_caldav_discovery(provider, user_id, reconnecting, form_data, auth)
          end)
        )}
     end
@@ -290,7 +307,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
 
   # Runs in the async task process — must not touch the socket. Returns a
   # tagged result the LiveView folds back in via handle_discover_caldav_result/2.
-  defp run_caldav_discovery(provider, user_id, nil, form_data) do
+  defp run_caldav_discovery(provider, user_id, nil, form_data, auth) do
     url = server_url(provider, form_data)
     username = form_data["username"]
     password = form_data["password"]
@@ -305,8 +322,9 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
           "password" => credentials[:password] || password
         }
 
-        case Calendar.create_integration_with_validation(user_id, params) do
+        case Calendar.create_integration_with_validation(user_id, params, auth) do
           {:ok, _integration} -> :created
+          {:error, :reauthentication_required} -> :reauthentication_required
           {:error, {:form_errors, errors}} -> {:form_errors, errors}
           {:error, reason} -> {:creation_failed, reason}
         end
@@ -318,15 +336,16 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
 
   # A paused calendar takes the new password and is switched back on, keeping
   # the calendars it had.
-  defp run_caldav_discovery(provider, user_id, integration_id, form_data) do
+  defp run_caldav_discovery(provider, user_id, integration_id, form_data, auth) do
     params = %{
       "url" => server_url(provider, form_data),
       "username" => form_data["username"],
       "password" => form_data["password"]
     }
 
-    case Calendar.reconnect_and_resume_caldav_integration(user_id, integration_id, params) do
+    case Calendar.reconnect_and_resume_caldav_integration(user_id, integration_id, params, auth) do
       {:ok, _integration} -> :created
+      {:error, :reauthentication_required} -> :reauthentication_required
       {:error, reason} -> {:reconnect_failed, reason}
     end
   end
@@ -351,6 +370,12 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
     |> refresh_connected_calendars()
     |> maybe_reset_caldav_step()
     |> then(&{:noreply, Component.assign(&1, :caldav_discovering, false)})
+  end
+
+  # The form keeps what was entered; submitting again after confirming goes on.
+  def handle_discover_caldav_result({:ok, :reauthentication_required}, socket) do
+    ConfirmIdentityComponent.request()
+    {:noreply, Component.assign(socket, :caldav_discovering, false)}
   end
 
   def handle_discover_caldav_result({:ok, {:form_errors, errors}}, socket) do

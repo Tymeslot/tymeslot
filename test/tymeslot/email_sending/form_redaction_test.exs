@@ -132,7 +132,12 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
     attrs = Map.merge(attrs(), %{host: "127.0.0.1", password: "invalid-password-secret\n"})
 
     assert {:error, %Changeset{} = changeset} =
-             EmailSending.test_and_save_settings(context.owner, attrs, version(context.settings))
+             EmailSending.test_and_save_settings(
+               context.owner,
+               attrs,
+               version(context.settings),
+               recent_auth(context.owner)
+             )
 
     assert changeset.action == :validate
     assert errors_on(changeset).host == ["must be a public SMTP hostname"]
@@ -169,7 +174,14 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
 
     use_relay(context.certificates)
 
-    assert {:ok, settings} = EmailSending.test_and_save_settings(context.owner, attrs(), :new)
+    assert {:ok, settings} =
+             EmailSending.test_and_save_settings(
+               context.owner,
+               attrs(),
+               :new,
+               recent_auth(context.owner)
+             )
+
     refute settings.enabled
     assert_receive {:smtp_relay, {:message, message}}, 2_000
     assert message =~ new_email
@@ -186,23 +198,33 @@ defmodule Tymeslot.EmailSending.FormRedactionTest do
     context.owner |> Changeset.change(verified_at: nil) |> Repo.update!()
 
     assert {:error, :unverified_user} =
-             EmailSending.test_and_save_settings(context.owner, %{}, version(context.settings))
+             EmailSending.test_and_save_settings(
+               context.owner,
+               %{},
+               version(context.settings),
+               recent_auth(context.owner)
+             )
 
     assert {:error, :unverified_user} =
-             EmailSending.enable_settings(context.owner, version(context.settings))
+             EmailSending.enable_settings(
+               context.owner,
+               version(context.settings),
+               recent_auth(context.owner)
+             )
 
     refute_received {:smtp_relay, _event}
     assert Repo.reload!(context.settings) == context.settings
   end
 
   test "a deleted account cannot test or activate using its former verified socket", context do
+    auth = recent_auth(context.owner)
     Repo.delete!(context.owner)
 
     assert {:error, :invalid_user} =
-             EmailSending.test_and_save_settings(context.owner, attrs(), :new)
+             EmailSending.test_and_save_settings(context.owner, attrs(), :new, auth)
 
     assert {:error, :invalid_user} =
-             EmailSending.enable_settings(context.owner, version(context.settings))
+             EmailSending.enable_settings(context.owner, version(context.settings), auth)
 
     refute_received {:smtp_relay, _event}
     assert Repo.get(UserSchema, context.owner.id) == nil

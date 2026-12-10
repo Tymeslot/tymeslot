@@ -44,6 +44,10 @@ config :tymeslot,
   # Whether users may send booking emails from their own email server.
   # An admin setting (Tymeslot.AppSettings), pinned by CUSTOM_SENDER_ENABLED.
   custom_sender_enabled: false,
+  # How long after signing in, or confirming their identity, a user may change
+  # where their mail, bookings or credentials go (custom sender, calendar and
+  # video connections) without confirming again. See Tymeslot.Auth.RecentAuth.
+  recent_auth_window_minutes: 15,
   # Application fee charged on top of meeting payments, in basis points
   # (1 bp = 0.01%). 0 = no fee. SaaS may override per environment.
   payment_application_fee_bp: 0,

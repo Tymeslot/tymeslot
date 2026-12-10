@@ -285,7 +285,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SubscriptionConnectTest do
         Enum.map([1, 2], fn _attempt ->
           Task.async(fn ->
             allow(Tymeslot.HTTPClientMock, test_pid, self())
-            Calendar.create_subscription_with_validation(user.id, params)
+            Calendar.create_subscription_with_validation(user.id, params, recent_auth(user.id))
           end)
         end)
 

@@ -130,7 +130,8 @@ defmodule Tymeslot.Bookings.RescheduleVideoJoinUrlsTest do
 
   describe "bookings whose join links do not depend on the meeting time" do
     test "leaves a kMeet booking's stored links alone", %{user: user} do
-      {:ok, integration} = Video.create_integration(user.id, :kmeet, %{name: "My kMeet"})
+      {:ok, integration} =
+        Video.create_integration(user.id, :kmeet, %{name: "My kMeet"}, recent_auth(user.id))
 
       meeting =
         insert_meeting(
@@ -345,7 +346,7 @@ defmodule Tymeslot.Bookings.RescheduleVideoJoinUrlsTest do
     attrs =
       Map.merge(%{name: "Our Jitsi", base_url: @jitsi_server}, Map.new(credentials))
 
-    {:ok, integration} = Video.create_integration(user.id, :jitsi, attrs)
+    {:ok, integration} = Video.create_integration(user.id, :jitsi, attrs, recent_auth(user.id))
     integration
   end
 

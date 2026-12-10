@@ -33,11 +33,18 @@ defmodule Tymeslot.Integrations.Video.Update do
   Only a proven edit saves through `Tymeslot.Integrations.Video.Reconnect`,
   which catches the integration's rooms up on the changes they missed while it
   needed reconnecting. An unproven clear never does.
+
+  An edit that changes where the integration points needs a recent sign-in
+  (`opts[:session_token]`, see `Tymeslot.Auth.RecentAuth`): a new server
+  address or meeting link, a credential other than the stored one, or
+  removing Jitsi's token authentication. A rename or a settings change needs
+  none.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Plug.Crypto
+  alias Tymeslot.Auth
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Video.AccountKey
   alias Tymeslot.Integrations.Video.AttrsCasting
@@ -59,6 +66,9 @@ defmodule Tymeslot.Integrations.Video.Update do
   # What a Talk edit can save: the account key follows from the server and
   # login name.
   @talk_saved_fields [:provider_account_id | @server_config_fields]
+
+  # Where an integration's meetings are held, besides its credentials.
+  @address_fields [:base_url, :custom_meeting_url]
 
   # What an owner's edit may change. Everything else on the row (its owner,
   # provider, OAuth tokens, account key, active flag) is set by connecting,
@@ -83,9 +93,9 @@ defmodule Tymeslot.Integrations.Video.Update do
   true`: both stored credentials are removed, and any submitted alongside
   the flag are ignored. Other providers ignore the flag.
   """
-  @spec run(pos_integer(), pos_integer(), %{(String.t() | atom()) => term()}) ::
+  @spec run(pos_integer(), pos_integer(), %{(String.t() | atom()) => term()}, keyword()) ::
           {:ok, VideoIntegrationSchema.t()} | {:error, any()}
-  def run(user_id, id, attrs)
+  def run(user_id, id, attrs, opts \\ [])
       when is_integer(user_id) and is_integer(id) and is_map(attrs) do
     attrs = attrs |> AttrsCasting.atomize_known_attrs() |> Map.take(@user_editable)
 
@@ -93,7 +103,8 @@ defmodule Tymeslot.Integrations.Video.Update do
       {:ok, integration} ->
         attrs = effective_changes(integration, attrs)
 
-        with :ok <- check_url_account_free(integration, attrs),
+        with :ok <- require_recent_auth(integration, attrs, opts),
+             :ok <- check_url_account_free(integration, attrs),
              :ok <- validate_update(integration, attrs) do
           integration |> save_update(attrs) |> AccountKey.refuse_taken_key()
         end
@@ -161,6 +172,22 @@ defmodule Tymeslot.Integrations.Video.Update do
           do: attrs,
           else: Map.put(attrs, :provider_account_id, new_key)
     end
+  end
+
+  defp require_recent_auth(integration, attrs, opts) do
+    if destination_changed?(integration, attrs),
+      do: Auth.require_recent_authentication(integration.user_id, opts[:session_token]),
+      else: :ok
+  end
+
+  # Whether the edit points the integration somewhere else, as connecting it
+  # would. Takes `effective_changes/2`'s output, which has already dropped a
+  # Talk server, login name or app password that did not change.
+  defp destination_changed?(integration, attrs) do
+    attrs[:remove_token_authentication] == true or credentials_changed?(integration, attrs) or
+      Enum.any?(@address_fields, fn field ->
+        Map.has_key?(attrs, field) and Map.get(attrs, field) != Map.get(integration, field)
+      end)
   end
 
   defp unchanged?(:client_secret, submitted, stored) when is_binary(submitted),

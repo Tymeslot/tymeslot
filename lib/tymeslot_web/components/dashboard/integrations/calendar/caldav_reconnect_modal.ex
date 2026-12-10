@@ -17,6 +17,11 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
   - `:credentials` — user enters URL, username, and password.
   - `:calendar_selection` — user confirms which calendars to sync.
     Previously selected calendars are pre-ticked.
+
+  Both phases need a recent sign-in (`Tymeslot.Auth.RecentAuth`), so the
+  browser's session token, from the `session_token` assign, goes with each.
+  A refusal keeps what was entered and opens `ConfirmIdentityComponent`;
+  submitting again carries on.
   """
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
@@ -29,6 +34,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
   alias TymeslotWeb.Components.Dashboard.Integrations.Calendar.SharedFormComponents,
     as: SharedForm
 
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.UIComponents
   alias TymeslotWeb.Dashboard.CalendarSettingsComponent
   alias TymeslotWeb.Helpers.FormErrors
@@ -50,9 +56,14 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
     user_id = socket.assigns.current_user.id
 
     with {:ok, int_id} <- parse_int(id),
-         {:ok, integration} <- Calendar.get_integration(int_id, user_id) do
+         {:ok, integration} <- Calendar.get_integration(int_id, user_id),
+         true <-
+           ConfirmIdentityComponent.recent_or_request(socket) do
       {:noreply, open_with_integration(socket, integration)}
     else
+      false ->
+        {:noreply, socket}
+
       :error ->
         Flash.error(dgettext("dashboard_calendar_providers", "Invalid calendar ID"))
         {:noreply, socket}
@@ -72,9 +83,15 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
     user_id = socket.assigns.current_user.id
     socket = assign(socket, :is_submitting, true)
 
-    case Calendar.reconnect_caldav_integration(user_id, integration.id, params) do
+    case Calendar.reconnect_caldav_integration(user_id, integration.id, params,
+           session_token: socket.assigns[:session_token]
+         ) do
       {:ok, :needs_calendar_selection, payload} ->
         {:noreply, open_selection(socket, integration, payload)}
+
+      {:error, :reauthentication_required} ->
+        ConfirmIdentityComponent.request()
+        {:noreply, assign(socket, form_values: params, is_submitting: false)}
 
       {:error, :invalid_credentials} ->
         {:noreply,
@@ -128,10 +145,16 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
     selected_paths = params |> Map.get("selected_paths", []) |> List.wrap()
     socket = assign(socket, :is_submitting, true)
 
-    case Calendar.finalise_caldav_reconnect(user_id, integration.id, %{
-           payload: payload,
-           selected_paths: selected_paths
-         }) do
+    case Calendar.finalise_caldav_reconnect(
+           user_id,
+           integration.id,
+           %{payload: payload, selected_paths: selected_paths},
+           session_token: socket.assigns[:session_token]
+         ) do
+      {:error, :reauthentication_required} ->
+        ConfirmIdentityComponent.request()
+        {:noreply, assign(socket, :is_submitting, false)}
+
       {:ok, _updated} ->
         send(self(), {:integration_updated, :calendar})
         send_update(CalendarSettingsComponent, id: @parent_component_id)

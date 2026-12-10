@@ -197,11 +197,14 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
     test "returns a host on the dev route to the dev route" do
       stub_google_helper()
 
+      user = insert(:user)
+
       socket = %Phoenix.LiveView.Socket{
         assigns: %{
           __changed__: %{},
           flash: %{},
-          current_user: insert(:user),
+          current_user: user,
+          session_token: recent_session_token(user),
           base_path: "/dev/onboarding"
         }
       }

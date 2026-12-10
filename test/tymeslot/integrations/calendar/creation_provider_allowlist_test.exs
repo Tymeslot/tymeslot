@@ -30,7 +30,11 @@ defmodule Tymeslot.Integrations.Calendar.CreationProviderAllowlistTest do
       user = insert(:user)
 
       assert {:error, {:form_errors, %{generic: [message]}}} =
-               Calendar.create_integration_with_validation(user.id, form(unquote(provider)))
+               Calendar.create_integration_with_validation(
+                 user.id,
+                 form(unquote(provider)),
+                 recent_auth(user.id)
+               )
 
       assert message =~ "Unsupported provider"
       assert Calendar.list_integrations(user.id) == []
@@ -41,7 +45,7 @@ defmodule Tymeslot.Integrations.Calendar.CreationProviderAllowlistTest do
     user = insert(:user)
 
     {:error, {:form_errors, _errors}} =
-      Calendar.create_integration_with_validation(user.id, form("google"))
+      Calendar.create_integration_with_validation(user.id, form("google"), recent_auth(user.id))
 
     writes_left =
       fn -> RateLimiter.check(:integration_write, user.id) end

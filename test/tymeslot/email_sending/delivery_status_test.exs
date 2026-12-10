@@ -298,7 +298,8 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
              EmailSending.test_and_save_settings(
                context.owner,
                %{},
-               Settings.version(Settings.from_schema(context.settings))
+               Settings.version(Settings.from_schema(context.settings)),
+               recent_auth(context.owner)
              )
 
     assert updated.last_error == nil
@@ -318,7 +319,8 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
         EmailSending.test_and_save_settings(
           context.owner,
           %{},
-          {context.settings.id, context.settings.revision}
+          {context.settings.id, context.settings.revision},
+          recent_auth(context.owner)
         )
       end)
 

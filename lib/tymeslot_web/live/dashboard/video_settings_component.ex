@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
   alias Tymeslot.Integrations.Video.InputValidation, as: VideoInputValidation
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Security.RateLimiter
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.VideoSettings.ComponentView
   alias TymeslotWeb.Dashboard.VideoSettings.FormInput
   alias TymeslotWeb.Helpers.FormErrors
@@ -26,6 +27,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
     {:ok,
      socket
      |> assign(:integrations, [])
+     |> assign(:session_token, nil)
      |> assign(:config_provider, nil)
      |> assign(:selected_provider, nil)
      |> assign(:form_errors, %{})
@@ -65,8 +67,12 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
   defp maybe_load_integrations(socket, _assigns), do: load_integrations(socket)
 
   @impl Phoenix.LiveComponent
+  # Every way to connect from the picker needs a recent sign-in, so it opens
+  # only after one: a user confirms before typing credentials, not after.
   def handle_event("show_picker", _params, socket) do
-    {:noreply, assign(socket, :show_picker, true)}
+    if ConfirmIdentityComponent.recent_or_request(socket),
+      do: {:noreply, assign(socket, :show_picker, true)},
+      else: {:noreply, socket}
   end
 
   def handle_event("hide_picker", _params, socket) do
@@ -314,6 +320,12 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
      |> announce_added(integration)}
   end
 
+  # The form keeps what was entered; saving again after confirming connects it.
+  defp handle_create_result({:error, :reauthentication_required}, _provider, socket) do
+    ConfirmIdentityComponent.request()
+    {:noreply, assign(socket, :saving, false)}
+  end
+
   defp handle_create_result({:error, %Ecto.Changeset{} = changeset}, _provider, socket) do
     base_error(socket, FormErrors.first(changeset, field_labels()))
   end
@@ -453,7 +465,12 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
 
     RateLimit.with_rate_limit(RateLimiter.check(:integration_write, user_id), socket, fn ->
       handle_create_result(
-        Video.create_integration(user_id, provider, FormInput.to_atom_keys(validated_params)),
+        Video.create_integration(
+          user_id,
+          provider,
+          FormInput.to_atom_keys(validated_params),
+          session_token: socket.assigns.session_token
+        ),
         provider,
         assign(socket, :saving, true)
       )
@@ -527,9 +544,15 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
   defp initiate_oauth(socket, provider) do
     user_id = socket.assigns.current_user.id
 
-    case Video.oauth_authorization_url(user_id, provider) do
+    case Video.oauth_authorization_url(user_id, provider,
+           session_token: socket.assigns.session_token
+         ) do
       {:ok, url} ->
         notify_parent({:external_redirect, url})
+        {:noreply, socket}
+
+      {:error, :reauthentication_required} ->
+        ConfirmIdentityComponent.request()
         {:noreply, socket}
 
       {:error, error_message} ->

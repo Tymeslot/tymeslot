@@ -39,14 +39,19 @@ defmodule Tymeslot.Integrations.Video.OwnerEditBoundaryTest do
     other = insert(:user)
 
     assert {:ok, _updated} =
-             Video.update_integration(user.id, integration.id, %{
-               "name" => "Renamed",
-               "user_id" => other.id,
-               "provider" => "mirotalk",
-               "access_token" => "injected",
-               "provider_account_id" => "someone-else",
-               "is_active" => false
-             })
+             Video.update_integration(
+               user.id,
+               integration.id,
+               %{
+                 "name" => "Renamed",
+                 "user_id" => other.id,
+                 "provider" => "mirotalk",
+                 "access_token" => "injected",
+                 "provider_account_id" => "someone-else",
+                 "is_active" => false
+               },
+               recent_auth(user.id)
+             )
 
     stored = VideoIntegrationSchema.decrypt_credentials(Repo.reload!(integration))
 
@@ -71,7 +76,12 @@ defmodule Tymeslot.Integrations.Video.OwnerEditBoundaryTest do
       assert {:error, :not_found} = Video.get_integration(user.id, integration.id)
 
       assert {:error, :not_found} =
-               Video.update_integration(user.id, integration.id, %{"name" => "Back"})
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{"name" => "Back"},
+                 recent_auth(user.id)
+               )
 
       assert {:error, :not_found} = Video.toggle_integration(user.id, integration.id)
       assert {:error, :not_found} = Video.test_connection(user.id, integration.id)

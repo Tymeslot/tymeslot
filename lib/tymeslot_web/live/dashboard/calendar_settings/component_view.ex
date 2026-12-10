@@ -78,6 +78,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentView do
             id="calendar-config-view-component"
             selected_provider={@selected_provider}
             current_user={@current_user}
+            session_token={@session_token}
             security_metadata={@security_metadata}
           />
         </:config>
@@ -106,6 +107,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentView do
         module={CaldavReconnectModal}
         id="caldav-reconnect-modal"
         current_user={@current_user}
+        session_token={@session_token}
       />
     </div>
     """

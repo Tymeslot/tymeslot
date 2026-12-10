@@ -77,7 +77,9 @@ defmodule Tymeslot.Integrations.VideoTest do
         {:ok, %Req.Response{status: 200}}
       end)
 
-      assert {:ok, integration} = Video.create_integration(user.id, :mirotalk, attrs)
+      assert {:ok, integration} =
+               Video.create_integration(user.id, :mirotalk, attrs, recent_auth(user.id))
+
       assert integration.provider == "mirotalk"
       assert integration.name == "My MiroTalk"
     end
@@ -97,7 +99,7 @@ defmodule Tymeslot.Integrations.VideoTest do
       end)
 
       assert {:error, {:invalid_api_key, "Invalid API key - Authentication failed"}} =
-               Video.create_integration(user.id, :mirotalk, attrs)
+               Video.create_integration(user.id, :mirotalk, attrs, recent_auth(user.id))
     end
 
     test "safely handles non-existing atom keys in attrs" do
@@ -110,7 +112,9 @@ defmodule Tymeslot.Integrations.VideoTest do
       }
 
       # Should not crash and successfully create integration (ignoring the bad key)
-      assert {:ok, integration} = Video.create_integration(user.id, :custom, attrs)
+      assert {:ok, integration} =
+               Video.create_integration(user.id, :custom, attrs, recent_auth(user.id))
+
       assert integration.name == "Safe Integration"
     end
   end
@@ -287,7 +291,12 @@ defmodule Tymeslot.Integrations.VideoTest do
       integration = insert(:video_integration, user: user, name: "Old Name")
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{name: "New Name"})
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{name: "New Name"},
+                 recent_auth(user.id)
+               )
 
       assert updated.name == "New Name"
     end
@@ -315,9 +324,14 @@ defmodule Tymeslot.Integrations.VideoTest do
       end)
 
       assert {:ok, _updated} =
-               Video.update_integration(user.id, integration.id, %{
-                 api_key: "new-key"
-               })
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{
+                   api_key: "new-key"
+                 },
+                 recent_auth(user.id)
+               )
 
       # Health row is reset to a healthy baseline.
       {:ok, row} = IntegrationHealthStateQueries.get(:video, integration.id)
@@ -336,7 +350,12 @@ defmodule Tymeslot.Integrations.VideoTest do
       integration = insert(:video_integration, user: user, name: "Before")
 
       assert {:ok, _updated} =
-               Video.update_integration(user.id, integration.id, %{name: "After"})
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{name: "After"},
+                 recent_auth(user.id)
+               )
 
       refute_enqueued(
         worker: IntegrationHealthWorker,
@@ -360,7 +379,12 @@ defmodule Tymeslot.Integrations.VideoTest do
       )
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{api_key: "replaced-key"})
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{api_key: "replaced-key"},
+                 recent_auth(user.id)
+               )
 
       refute updated.needs_reauth
       refute_enqueued(worker: VideoSyncWorker)
@@ -372,7 +396,12 @@ defmodule Tymeslot.Integrations.VideoTest do
       integration = insert(:video_integration, user: other)
 
       assert {:error, :not_found} =
-               Video.update_integration(user.id, integration.id, %{name: "Stolen"})
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{name: "Stolen"},
+                 recent_auth(user.id)
+               )
     end
   end
 
@@ -384,7 +413,9 @@ defmodule Tymeslot.Integrations.VideoTest do
         "https://accounts.google.com/o/oauth2/v2/auth?client_id=123"
       end)
 
-      assert {:ok, url} = Video.oauth_authorization_url(user.id, :google_meet)
+      assert {:ok, url} =
+               Video.oauth_authorization_url(user.id, :google_meet, recent_auth(user.id))
+
       assert String.contains?(url, "accounts.google.com")
     end
 
@@ -395,7 +426,7 @@ defmodule Tymeslot.Integrations.VideoTest do
         "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=456"
       end)
 
-      assert {:ok, url} = Video.oauth_authorization_url(user.id, :teams)
+      assert {:ok, url} = Video.oauth_authorization_url(user.id, :teams, recent_auth(user.id))
       assert String.contains?(url, "login.microsoftonline.com")
     end
 
@@ -406,7 +437,7 @@ defmodule Tymeslot.Integrations.VideoTest do
         "https://zoom.us/oauth/authorize?client_id=test-client-id&response_type=code"
       end)
 
-      assert {:ok, url} = Video.oauth_authorization_url(user.id, :zoom)
+      assert {:ok, url} = Video.oauth_authorization_url(user.id, :zoom, recent_auth(user.id))
       assert String.contains?(url, "zoom.us")
     end
 
@@ -417,7 +448,9 @@ defmodule Tymeslot.Integrations.VideoTest do
         raise RuntimeError, "Zoom Client ID not configured"
       end)
 
-      assert {:error, message} = Video.oauth_authorization_url(user.id, :zoom)
+      assert {:error, message} =
+               Video.oauth_authorization_url(user.id, :zoom, recent_auth(user.id))
+
       assert String.contains?(message, "Zoom")
     end
 

@@ -166,7 +166,8 @@ defmodule Tymeslot.Emails.CustomSenderDeliveryTest do
              EmailSending.test_and_save_settings(
                context.owner,
                %{},
-               {context.sender.settings_id, context.sender.revision}
+               {context.sender.settings_id, context.sender.revision},
+               recent_auth(context.owner)
              )
 
     refute_received {:smtp_relay, _event}

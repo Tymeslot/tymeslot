@@ -95,14 +95,24 @@ defmodule TymeslotWeb.Dashboard.RefusedCalendarReconnectJourneyTest do
     params = %{"url" => @dav_url, "username" => "bob", "password" => "new-password"}
 
     assert {:ok, :needs_calendar_selection, payload} =
-             Calendar.reconnect_caldav_integration(user.id, integration.id, params)
+             Calendar.reconnect_caldav_integration(
+               user.id,
+               integration.id,
+               params,
+               recent_auth(user.id)
+             )
 
     assert [%{path: path}] = payload.calendars
 
     assert {:ok, %{needs_reauth: false}} =
-             Calendar.finalise_caldav_reconnect(user.id, integration.id, %{
-               payload: payload,
-               selected_paths: [path]
-             })
+             Calendar.finalise_caldav_reconnect(
+               user.id,
+               integration.id,
+               %{
+                 payload: payload,
+                 selected_paths: [path]
+               },
+               recent_auth(user.id)
+             )
   end
 end

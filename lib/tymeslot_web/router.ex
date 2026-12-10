@@ -249,8 +249,15 @@ defmodule TymeslotWeb.Router do
     get "/auth/restore", AccountRestoreController, :show
     post "/auth/restore", AccountRestoreController, :restore
 
-    # OAuth routes (must remain as controllers for external redirects)
-    get "/auth/:provider", OAuthController, :request
+    # OAuth routes (must remain as controllers for external redirects). Starting
+    # a sign-in keeps a page named by `?redirect_to=`, so a signed-in user who
+    # confirms who they are by signing in again comes back to it.
+    scope "/" do
+      pipe_through TymeslotWeb.Plugs.ReturnTo
+
+      get "/auth/:provider", OAuthController, :request
+    end
+
     get "/auth/:provider/callback", OAuthController, :callback
     post "/auth/complete", OAuthController, :complete
     get "/auth/oauth/confirm/:token", OAuthController, :confirm_signup

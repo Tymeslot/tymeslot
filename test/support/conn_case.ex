@@ -33,6 +33,7 @@ defmodule TymeslotWeb.ConnCase do
       import Plug.Conn
       import Phoenix.ConnTest
       import TymeslotWeb.ConnCase
+      import Tymeslot.RecentAuthHelpers
     end
   end
 

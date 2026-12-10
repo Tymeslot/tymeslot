@@ -37,7 +37,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       expect_capabilities(@server, "organiser", @app_password, talk_capabilities())
 
       assert {:ok, integration} =
-               Video.create_integration(user.id, :nextcloud_talk, %{
+               create_talk(user, %{
                  name: "Team Talk",
                  base_url: @server <> "/",
                  client_id: " organiser ",
@@ -57,7 +57,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       insert(:talk_video_integration, user: user)
 
       assert {:error, :duplicate_integration} =
-               Video.create_integration(user.id, :nextcloud_talk, %{
+               create_talk(user, %{
                  name: "Again",
                  base_url: @server <> "/",
                  client_id: "organiser",
@@ -71,7 +71,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       insert(:talk_video_integration, user: user)
 
       assert {:error, :duplicate_integration} =
-               Video.create_integration(user.id, :nextcloud_talk, %{
+               create_talk(user, %{
                  name: "Again",
                  base_url: "https://Cloud.Example.com:443",
                  client_id: "organiser",
@@ -83,7 +83,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       expect_capabilities(@server, "organiser", @app_password, talk_capabilities())
 
       assert {:ok, integration} =
-               Video.create_integration(user.id, :nextcloud_talk, %{
+               create_talk(user, %{
                  name: "Team Talk",
                  base_url: @server,
                  client_id: "organiser",
@@ -96,7 +96,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
 
     test "refuses a missing app password without contacting the server", %{user: user} do
       assert {:error, "App password is required"} =
-               Video.create_integration(user.id, :nextcloud_talk, %{
+               create_talk(user, %{
                  name: "Team Talk",
                  base_url: @server,
                  client_id: "organiser",
@@ -112,7 +112,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       end)
 
       assert {:error, {:unauthorized, message}} =
-               Video.create_integration(user.id, :nextcloud_talk, %{
+               create_talk(user, %{
                  name: "Team Talk",
                  base_url: @server,
                  client_id: "organiser",
@@ -127,7 +127,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       expect_capabilities(@server, "organiser", @app_password, talk_capabilities(["chat-v2"]))
 
       assert {:error, {:unreachable, message}} =
-               Video.create_integration(user.id, :nextcloud_talk, %{
+               create_talk(user, %{
                  name: "Team Talk",
                  base_url: @server,
                  client_id: "organiser",
@@ -154,7 +154,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
         )
 
         assert {:error, {:not_permitted, message}} =
-                 Video.create_integration(user.id, :nextcloud_talk, %{
+                 create_talk(user, %{
                    name: "Team Talk",
                    base_url: @server,
                    client_id: "organiser",
@@ -176,8 +176,8 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
         )
 
         assert {:error, {:not_permitted, message}} =
-                 Video.update_integration(
-                   user.id,
+                 update_talk(
+                   user,
                    integration.id,
                    dialog_attrs("New-App-Password")
                  )
@@ -198,7 +198,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       expect_capabilities(@server, "organiser", "New-App-Password", talk_capabilities())
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, dialog_attrs("New-App-Password"))
+               update_talk(user, integration.id, dialog_attrs("New-App-Password"))
 
       refute updated.needs_reauth
 
@@ -212,7 +212,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       expect_capabilities(@server, "organiser", "New-App-Password", talk_capabilities())
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, dialog_attrs("New-App-Password"))
+               update_talk(user, integration.id, dialog_attrs("New-App-Password"))
 
       assert %{room_creation_error: nil, room_creation_error_since: nil} = updated
 
@@ -225,7 +225,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       RoomCreationErrorQueries.record(integration.id, :password_required)
 
       assert {:ok, _renamed} =
-               Video.update_integration(user.id, integration.id, %{name: "Renamed"})
+               update_talk(user, integration.id, %{name: "Renamed"})
 
       assert {:ok, %{room_creation_error: :password_required}} =
                VideoIntegrationQueries.get_for_user(integration.id, user.id)
@@ -251,7 +251,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       expect_capabilities(@server, "organiser", "New-App-Password", talk_capabilities())
 
       assert {:ok, _updated} =
-               Video.update_integration(user.id, integration.id, dialog_attrs("New-App-Password"))
+               update_talk(user, integration.id, dialog_attrs("New-App-Password"))
 
       assert queued_room_updates() == Enum.sort([upcoming.id, running.id])
       assert queued_room_syncs("delete") == [cancelled.id]
@@ -277,7 +277,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       end)
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, dialog_attrs("New-App-Password"))
+               update_talk(user, integration.id, dialog_attrs("New-App-Password"))
 
       refute updated.needs_reauth
       refute Repo.reload!(integration).needs_reauth
@@ -293,7 +293,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       expect_capabilities(@server, "organiser", "New-App-Password", talk_capabilities())
 
       assert {:ok, _updated} =
-               Video.update_integration(user.id, integration.id, dialog_attrs("New-App-Password"))
+               update_talk(user, integration.id, dialog_attrs("New-App-Password"))
 
       assert queued_room_updates() == []
     end
@@ -308,7 +308,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       end)
 
       assert {:error, {:unauthorized, _message}} =
-               Video.update_integration(user.id, integration.id, dialog_attrs("Wrong"))
+               update_talk(user, integration.id, dialog_attrs("Wrong"))
 
       assert {:ok, %{client_secret: @app_password, needs_reauth: true}} =
                VideoIntegrationQueries.get_for_user(integration.id, user.id)
@@ -324,7 +324,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       end)
 
       assert {:error, {:unauthorized, _message}} =
-               Video.update_integration(user.id, integration.id, dialog_attrs("Wrong"))
+               update_talk(user, integration.id, dialog_attrs("Wrong"))
 
       assert {:ok, %{client_secret: @app_password, needs_reauth: false}} =
                VideoIntegrationQueries.get_for_user(integration.id, user.id)
@@ -336,8 +336,8 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       expect_capabilities(@server, "organiser", "New-App-Password", talk_capabilities())
 
       assert {:ok, _updated} =
-               Video.update_integration(
-                 user.id,
+               update_talk(
+                 user,
                  integration.id,
                  dialog_attrs(" New-App-Password ")
                )
@@ -352,7 +352,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       integration = insert(:talk_video_integration, user: user)
 
       assert {:error, "App password is required"} =
-               Video.update_integration(user.id, integration.id, %{
+               update_talk(user, integration.id, %{
                  dialog_attrs("")
                  | client_secret: 12_345
                })
@@ -372,7 +372,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       )
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{
+               update_talk(user, integration.id, %{
                  dialog_attrs(@app_password)
                  | base_url: "https://talk.example.org"
                })
@@ -392,7 +392,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
         integration = insert(:talk_video_integration, user: user, needs_reauth: true)
 
         assert {:error, {:secret_required, message}} =
-                 Video.update_integration(user.id, integration.id, %{
+                 update_talk(user, integration.id, %{
                    dialog_attrs("")
                    | base_url: unquote(new_server)
                  })
@@ -417,7 +417,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       )
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{
+               update_talk(user, integration.id, %{
                  dialog_attrs("")
                  | base_url: "https://CLOUD.example.com:443/nextcloud/"
                })
@@ -436,7 +436,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       )
 
       assert {:error, :duplicate_integration} =
-               Video.update_integration(user.id, integration.id, %{
+               update_talk(user, integration.id, %{
                  dialog_attrs(@app_password)
                  | base_url: "https://Talk.example.org/"
                })
@@ -449,7 +449,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       integration = insert(:talk_video_integration, user: user)
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{
+               update_talk(user, integration.id, %{
                  name: "Renamed",
                  provider_account_id: "https://elsewhere.example.com||someone"
                })
@@ -469,7 +469,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       )
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{
+               update_talk(user, integration.id, %{
                  dialog_attrs(@app_password)
                  | base_url: "https://talk.example.org/"
                })
@@ -484,7 +484,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       expect_capabilities(@server, "olivia", "New-App-Password", talk_capabilities())
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{
+               update_talk(user, integration.id, %{
                  dialog_attrs("New-App-Password")
                  | client_id: "olivia"
                })
@@ -502,7 +502,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       insert_meeting_with_room(integration, 2)
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{
+               update_talk(user, integration.id, %{
                  dialog_attrs("")
                  | name: "Renamed Talk"
                })
@@ -524,7 +524,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       integration = insert(:talk_video_integration, user: user, needs_reauth: true)
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{
+               update_talk(user, integration.id, %{
                  name: "Team Talk",
                  base_url: @server <> "/",
                  client_id: " organiser ",
@@ -539,7 +539,7 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       integration = insert(:talk_video_integration, user: user)
 
       assert {:error, "Base URL is required"} =
-               Video.update_integration(user.id, integration.id, %{
+               update_talk(user, integration.id, %{
                  dialog_attrs("")
                  | base_url: " "
                })
@@ -552,9 +552,16 @@ defmodule Tymeslot.Integrations.Video.NextcloudTalkSetupTest do
       integration = insert(:talk_video_integration, user: user)
 
       assert {:ok, %{name: "Renamed"}} =
-               Video.update_integration(user.id, integration.id, %{name: "Renamed"})
+               update_talk(user, integration.id, %{name: "Renamed"})
     end
   end
+
+  # Each call carries a fresh session: saving needs a recent sign-in.
+  defp create_talk(user, attrs),
+    do: Video.create_integration(user.id, :nextcloud_talk, attrs, recent_auth(user))
+
+  defp update_talk(user, integration_id, attrs),
+    do: Video.update_integration(user.id, integration_id, attrs, recent_auth(user))
 
   # What the edit dialog submits: the server and login it opened with, and
   # whatever was typed into the app password field.

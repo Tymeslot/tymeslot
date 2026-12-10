@@ -400,7 +400,8 @@ defmodule Tymeslot.Integrations.Calendar do
   # ---------------------------
 
   @doc """
-  Validates and creates an integration through the creation pipeline.
+  Validates and creates an integration through the creation pipeline, given a
+  recent sign-in (`Creation.admit_write/2`).
   """
   @spec create_integration_with_validation(user_id(), %{String.t() => term()}, keyword()) ::
           {:ok, integration()}
@@ -411,7 +412,7 @@ defmodule Tymeslot.Integrations.Calendar do
     as: :create_with_validation
 
   @doc """
-  Validates and creates a read-only calendar subscription from a feed URL.
+  Validates and creates a read-only feed subscription, given a recent sign-in.
   """
   @spec create_subscription_with_validation(user_id(), %{String.t() => term()}, keyword()) ::
           {:ok, integration()}
@@ -419,11 +420,12 @@ defmodule Tymeslot.Integrations.Calendar do
              {:form_errors, %{String.t() => term()}}
              | {:changeset, Ecto.Changeset.t()}
              | {:rate_limited, String.t()}
-             | :unattributable}
+             | :unattributable
+             | :reauthentication_required}
   defdelegate create_subscription_with_validation(user_id, params, opts \\ []), to: Creation
 
   @doc """
-  Validates and creates a read-only Exchange (EWS) integration.
+  Validates and creates a read-only Exchange (EWS) integration (recent sign-in).
   """
   @spec create_exchange_with_validation(user_id(), %{String.t() => term()}, keyword()) ::
           {:ok, integration()}
@@ -432,7 +434,8 @@ defmodule Tymeslot.Integrations.Calendar do
              | {:changeset, Ecto.Changeset.t()}
              | {:rate_limited, String.t()}
              | :unattributable
-             | :duplicate_integration}
+             | :duplicate_integration
+             | :reauthentication_required}
   defdelegate create_exchange_with_validation(user_id, params, opts),
     to: ExchangeCreation,
     as: :create_with_validation
@@ -476,11 +479,11 @@ defmodule Tymeslot.Integrations.Calendar do
   defdelegate refresh_calendar_list_async(integration_id, user_id, component_id), to: Workflows
 
   @doc """
-  Starts a Google or Outlook calendar OAuth flow and returns the
-  authorisation URL. See `Tymeslot.Integrations.Calendar.OAuth.initiate/3`.
+  Starts a Google or Outlook calendar OAuth flow, given a recent sign-in, and
+  returns the authorisation URL. See `OAuth.initiate/3`.
   """
   @spec initiate_oauth(OAuth.provider(), user_id(), keyword()) ::
-          {:ok, String.t()} | {:error, String.t()}
+          {:ok, String.t()} | {:error, :reauthentication_required | String.t()}
   defdelegate initiate_oauth(provider, user_id, opts \\ []), to: OAuth, as: :initiate
 
   @doc """
@@ -493,20 +496,22 @@ defmodule Tymeslot.Integrations.Calendar do
   @doc """
   Starts the reconnection of one of the user's Google or Outlook
   integrations, and returns the authorisation URL. See
-  `Tymeslot.Integrations.Calendar.OAuth.initiate_reconnect/2`.
+  `Tymeslot.Integrations.Calendar.OAuth.initiate_reconnect/3`.
   """
-  @spec initiate_reconnect(user_id(), integration_id()) ::
-          {:ok, String.t()} | {:error, :not_found | :invalid_provider | String.t()}
-  defdelegate initiate_reconnect(user_id, integration_id), to: OAuth
+  @spec initiate_reconnect(user_id(), integration_id(), keyword()) ::
+          {:ok, String.t()}
+          | {:error, :not_found | :invalid_provider | :reauthentication_required | String.t()}
+  defdelegate initiate_reconnect(user_id, integration_id, opts \\ []), to: OAuth
 
   @doc """
   Starts the consent that grants one of the user's Google or Outlook
   integrations the scope it lacks, and returns the authorisation URL. See
-  `Tymeslot.Integrations.Calendar.OAuth.initiate_scope_upgrade/2`.
+  `Tymeslot.Integrations.Calendar.OAuth.initiate_scope_upgrade/3`.
   """
-  @spec initiate_scope_upgrade(user_id(), integration_id()) ::
-          {:ok, String.t()} | {:error, :not_found | :invalid_provider | String.t()}
-  defdelegate initiate_scope_upgrade(user_id, integration_id), to: OAuth
+  @spec initiate_scope_upgrade(user_id(), integration_id(), keyword()) ::
+          {:ok, String.t()}
+          | {:error, :not_found | :invalid_provider | :reauthentication_required | String.t()}
+  defdelegate initiate_scope_upgrade(user_id, integration_id, opts \\ []), to: OAuth
 
   @doc """
   Whether a Google or Outlook integration should be offered a scope upgrade.
@@ -563,27 +568,28 @@ defmodule Tymeslot.Integrations.Calendar do
   @doc """
   Reconnect an existing CalDAV-family integration. Returns
   `{:ok, :needs_calendar_selection, payload}` (the caller must prompt for
-  calendar selection and then call `finalise_caldav_reconnect/3`) or an error.
-  See `Reconnection.reconnect_for_user/3`.
+  calendar selection and then call `finalise_caldav_reconnect/4`) or an error.
+  Needs a recent sign-in, as `Reconnection.reconnect_for_user/4` says.
   """
-  @spec reconnect_caldav_integration(user_id(), integration_id(), map()) ::
+  @spec reconnect_caldav_integration(user_id(), integration_id(), map(), keyword()) ::
           Reconnection.reconnect_ok()
-          | {:error, :not_found}
+          | {:error, :not_found | :reauthentication_required}
           | Reconnection.reconnect_error()
-  defdelegate reconnect_caldav_integration(user_id, integration_id, params),
+  defdelegate reconnect_caldav_integration(user_id, integration_id, params, opts \\ []),
     to: Reconnection,
     as: :reconnect_for_user
 
   @doc """
   Reconnect an existing CalDAV-family integration in one step, keeping its
-  calendar selection, and switch it back on if it was paused. See
-  `Reconnection.reconnect_and_resume_for_user/4`.
+  calendar selection, and switch it back on if it was paused. Needs a recent
+  sign-in (`:session_token`). See `Reconnection.reconnect_and_resume_for_user/4`.
   """
-  @spec reconnect_and_resume_caldav_integration(user_id(), integration_id(), map()) ::
+  @spec reconnect_and_resume_caldav_integration(user_id(), integration_id(), map(), keyword()) ::
           {:ok, integration()}
           | {:error, :not_found | :duplicate_account | :no_calendars_selected}
+          | {:error, :reauthentication_required}
           | Reconnection.reconnect_error()
-  defdelegate reconnect_and_resume_caldav_integration(user_id, integration_id, params),
+  defdelegate reconnect_and_resume_caldav_integration(user_id, id, params, opts \\ []),
     to: Reconnection,
     as: :reconnect_and_resume_for_user
 
@@ -596,18 +602,19 @@ defmodule Tymeslot.Integrations.Calendar do
 
   @doc """
   Finalise the account-change branch by persisting the user's selected
-  calendars alongside the new credentials. See
-  `reconnect_caldav_integration/3` and `Reconnection.finalise_for_user/3`.
+  calendars alongside the new credentials, given a recent sign-in. See
+  `reconnect_caldav_integration/4` and `Reconnection.finalise_for_user/4`.
   """
-  @spec finalise_caldav_reconnect(user_id(), integration_id(), %{
-          required(:payload) => map(),
-          required(:selected_paths) => [String.t()]
-        }) ::
+  @spec finalise_caldav_reconnect(
+          user_id(),
+          integration_id(),
+          %{required(:payload) => map(), required(:selected_paths) => [String.t()]},
+          keyword()
+        ) ::
           {:ok, integration()}
-          | {:error, :not_found}
-          | {:error, :no_calendars_selected}
+          | {:error, :not_found | :reauthentication_required | :no_calendars_selected}
           | {:error, {:changeset, Ecto.Changeset.t()}}
-  defdelegate finalise_caldav_reconnect(user_id, integration_id, selection),
+  defdelegate finalise_caldav_reconnect(user_id, integration_id, selection, opts \\ []),
     to: Reconnection,
     as: :finalise_for_user
 
