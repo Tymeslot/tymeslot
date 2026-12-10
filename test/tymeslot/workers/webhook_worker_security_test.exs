@@ -154,6 +154,9 @@ defmodule Tymeslot.Workers.WebhookWorkerSecurityTest do
       assert delivery, "Expected delivery log to exist"
       assert delivery.error_message =~ "blocked_by_ssrf"
       refute delivery.delivered_at
+
+      # Discarded at once, so the delivery has ended and counts as a failure.
+      assert Repo.get!(WebhookSchema, webhook.id).failure_count == 1
     end
 
     test "allows private-range URLs in non-production environments" do

@@ -131,10 +131,11 @@ defmodule Tymeslot.Webhooks do
   end
 
   @doc """
-  Records a failed webhook delivery.
+  Records a webhook delivery that ended in failure: discarded, or failed on
+  its last attempt.
 
   Atomically increments the failure count and, if the threshold (10 consecutive
-  failures) is reached, auto-disables the webhook.
+  failed deliveries) is reached, auto-disables the webhook.
   """
   @spec record_delivery_failure(WebhookSchema.t(), String.t()) ::
           {:ok, WebhookSchema.t()} | {:error, Ecto.Changeset.t() | :not_found}
@@ -147,6 +148,18 @@ defmodule Tymeslot.Webhooks do
       end
     end
   end
+
+  @doc """
+  Records a failed attempt of a delivery that will be retried.
+
+  The reason shows as the webhook's last status, so the host sees trouble
+  early, but the attempt does not count towards the failure limit: only a
+  delivery that ends in failure does (`record_delivery_failure/2`).
+  """
+  @spec record_failed_attempt(WebhookSchema.t(), String.t()) ::
+          {:ok, WebhookSchema.t()} | {:error, :not_found}
+  def record_failed_attempt(webhook, reason),
+    do: WebhookQueries.record_failed_attempt(webhook, reason)
 
   @doc "Replaces the token of one of `user_id`'s webhooks with a new one."
   @spec regenerate_token(integer(), integer()) ::

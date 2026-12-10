@@ -533,6 +533,23 @@ defmodule Tymeslot.WebhooksTest do
     end
   end
 
+  describe "record_failed_attempt/2" do
+    test "records the reason as the last status without counting it" do
+      webhook = insert(:webhook, failure_count: 9)
+
+      assert {:ok, updated} = Webhooks.record_failed_attempt(webhook, "HTTP 503")
+      assert updated.last_status == "failed: HTTP 503"
+      assert updated.failure_count == 9
+      assert updated.is_active
+    end
+
+    test "returns {:error, :not_found} for non-existent webhook" do
+      fake_webhook = %Tymeslot.Webhooks.WebhookSchema{id: -1}
+
+      assert {:error, :not_found} = Webhooks.record_failed_attempt(fake_webhook, "HTTP 503")
+    end
+  end
+
   # ============================================================================
   # Trigger Webhook
   # ============================================================================

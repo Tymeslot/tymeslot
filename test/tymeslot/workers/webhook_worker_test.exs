@@ -229,10 +229,10 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
                  "meeting_id" => meeting.id
                })
 
-      # Verify failure was recorded
+      # Shown as the last status; counted only once the delivery ends
       updated_webhook = Repo.get(WebhookSchema, webhook.id)
       assert updated_webhook.last_status =~ "failed"
-      assert updated_webhook.failure_count == 1
+      assert updated_webhook.failure_count == 0
 
       # Verify delivery log - 500 is still a delivery
       delivery = Repo.one(WebhookDeliverySchema)
@@ -332,7 +332,7 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
   end
 
   describe "perform/1 - circuit breaker" do
-    test "increments the failure count on each delivery error" do
+    test "records a retried failure as the last status without counting it" do
       meeting = insert(:meeting)
       webhook = insert(:webhook, failure_count: 0)
 
@@ -348,7 +348,53 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
                })
 
       updated_webhook = Repo.get(WebhookSchema, webhook.id)
+      assert updated_webhook.failure_count == 0
+      assert updated_webhook.last_status == "failed: HTTP 500"
+    end
+
+    test "counts a delivery that fails on its last attempt" do
+      meeting = insert(:meeting)
+      webhook = insert(:webhook, failure_count: 0)
+
+      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok, %{status: 500, body: "Internal Server Error"}}
+      end)
+
+      assert {:error, {:http_error, 500}} =
+               perform_job(
+                 WebhookWorker,
+                 %{
+                   "webhook_id" => webhook.id,
+                   "event_type" => "meeting.created",
+                   "meeting_id" => meeting.id
+                 },
+                 attempt: 8
+               )
+
+      updated_webhook = Repo.get(WebhookSchema, webhook.id)
       assert updated_webhook.failure_count == 1
+      assert updated_webhook.last_status == "failed: HTTP 500"
+    end
+
+    test "counts a transport error only on the last attempt" do
+      meeting = insert(:meeting)
+      webhook = insert(:webhook, failure_count: 0)
+
+      args = %{
+        "webhook_id" => webhook.id,
+        "event_type" => "meeting.created",
+        "meeting_id" => meeting.id
+      }
+
+      expect(Tymeslot.HTTPClientMock, :post, 2, fn _url, _body, _headers, _opts ->
+        {:error, %Req.TransportError{reason: :econnrefused}}
+      end)
+
+      assert {:error, _reason} = perform_job(WebhookWorker, args, attempt: 1)
+      assert Repo.get(WebhookSchema, webhook.id).failure_count == 0
+
+      assert {:error, _reason} = perform_job(WebhookWorker, args, attempt: 8)
+      assert Repo.get(WebhookSchema, webhook.id).failure_count == 1
     end
 
     test "resets failure count to zero on a successful delivery" do
@@ -369,9 +415,10 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
       assert updated_webhook.last_status == "success"
     end
 
-    test "automatically disables the webhook after 10 consecutive failures" do
+    test "automatically disables the webhook after 10 consecutive failed deliveries" do
       meeting = insert(:meeting)
-      # Webhook already has 9 failures; this delivery is the 10th
+      # Webhook already has 9 failed deliveries; this one fails on its last
+      # attempt and is the 10th
       webhook = insert(:webhook, failure_count: 9)
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
@@ -379,11 +426,15 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
       end)
 
       assert {:error, {:http_error, 500}} =
-               perform_job(WebhookWorker, %{
-                 "webhook_id" => webhook.id,
-                 "event_type" => "meeting.created",
-                 "meeting_id" => meeting.id
-               })
+               perform_job(
+                 WebhookWorker,
+                 %{
+                   "webhook_id" => webhook.id,
+                   "event_type" => "meeting.created",
+                   "meeting_id" => meeting.id
+                 },
+                 attempt: 8
+               )
 
       updated_webhook = Repo.get(WebhookSchema, webhook.id)
       assert updated_webhook.failure_count == 10
