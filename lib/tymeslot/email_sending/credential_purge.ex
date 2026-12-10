@@ -7,9 +7,11 @@ defmodule Tymeslot.EmailSending.CredentialPurge do
 
   In batches of 500, each identity still holding a credential
   (or enabled) is disabled, loses both credentials and its test evidence, and
-  moves to a new revision, so an in-flight send holding the old sender fails
-  `Tymeslot.EmailSending.delivery_credentials/1` instead of using credentials
-  it already loaded.
+  moves to a new revision, so every send that has not yet loaded credentials
+  fails closed in `Tymeslot.EmailSending.delivery_credentials/1`. A send that
+  loaded them before the purge still holds them in memory and can
+  authenticate with them until its send deadline; rotate the credentials on
+  the mail server itself to cut that off.
   Rows are kept: the owner's host and From values stay for setting up again.
   Each batch commits with its owners' `"purged"` notices, so no owner is
   purged without being told. Already-purged identities are skipped, so a
