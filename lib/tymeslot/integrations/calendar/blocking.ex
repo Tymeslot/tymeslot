@@ -143,6 +143,26 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
       Selection.blocking?(changed(entry, requested))
   end
 
+  @doc """
+  Whether changing `calendar_id` of `integration` as `change` describes would
+  make a calendar of another person's mailbox start to block, so that the
+  write asks for a sync of that mailbox, a call to its server. Read from
+  `integration` as given rather than under the lock, for a caller that
+  meters the request before making the change.
+  """
+  @spec reads_mailbox?(
+          integration(),
+          String.t() | integer(),
+          {:state, state()} | {:blocks, boolean()}
+        ) ::
+          boolean()
+  def reads_mailbox?(integration, calendar_id, change) do
+    case find(integration.calendar_list, to_string(calendar_id)) do
+      %CalendarEntry{} = entry -> starts_reading?(integration, entry, change)
+      _unlisted -> false
+    end
+  end
+
   defp read_mailbox({:ok, {updated, false}}), do: {:ok, updated}
 
   defp read_mailbox({:ok, {updated, true}}) do
