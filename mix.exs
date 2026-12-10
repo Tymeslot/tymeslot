@@ -217,6 +217,9 @@ defmodule Tymeslot.MixProject do
       # The Vitest suite under assets/, which `mix test` does not reach. A
       # `mix precommit` step and a CI step of its own.
       "test.js": [&run_js_tests/1],
+      # npm's advisories against assets/package-lock.json. A `mix precommit`
+      # step, and a nightly CI check of its own.
+      "npm.audit": [&run_npm_audit/1],
       "assets.setup": [
         "tailwind.install --if-missing",
         "tymeslot.tailwind.verify",
@@ -314,6 +317,10 @@ defmodule Tymeslot.MixProject do
 
     npm!(["test"], assets)
   end
+
+  # Reads only the lockfile, so it needs no node_modules. Like `hex.audit`, it
+  # asks the live registry, so its answer can change without any commit here.
+  defp run_npm_audit(_args), do: npm!(["audit"], Path.expand("assets", __DIR__))
 
   defp npm!(args, dir) do
     unless System.find_executable("npm") do

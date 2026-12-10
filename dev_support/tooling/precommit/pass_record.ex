@@ -24,8 +24,8 @@ defmodule Tymeslot.Precommit.PassRecord do
   suite passed, which covers every selection.
 
   The full gate records what passes but never skips on the record: asking for
-  it means asking for everything to run. `hex.audit` is never recorded, since
-  its answer comes from the live Hex registry, not the tree. A run whose tree
+  it means asking for everything to run. `hex.audit` and `npm.audit` are never
+  recorded, since their answers come from the live registries, not the tree. A run whose tree
   moved while it ran records nothing, since its passes may describe neither
   tree.
 
@@ -39,7 +39,7 @@ defmodule Tymeslot.Precommit.PassRecord do
   @type t :: %{path: Path.t(), key: String.t() | nil, dirs: [Path.t()], passed: MapSet.t()}
 
   @limit 500
-  @never_recorded ~w[hex.audit]
+  @never_recorded ~w[hex.audit npm.audit]
 
   @doc """
   Opens the record for the repository in the current directory. A tree that

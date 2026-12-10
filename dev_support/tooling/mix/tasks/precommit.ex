@@ -125,6 +125,10 @@ defmodule Mix.Tasks.Precommit do
     # again. hex.audit asks the live Hex registry instead. Its answer changes
     # without any file here changing, so `--affected` never runs it.
     {"hex.audit", ~w[hex.audit], :dev},
+    # The same check for the npm lockfile behind the Vitest suite, against the
+    # live npm registry. `--affected` runs it only when a lockfile changed, to
+    # show that a bump cleared what it was meant to.
+    {"npm.audit", ~w[npm.audit], :dev},
     {"migrations", ~w[excellent_migrations.check_safety], :dev},
     {"workflows", ~w[actionlint], :dev},
     # The booking-theme CSS rules, colour literals included. Nothing else
