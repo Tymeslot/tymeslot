@@ -65,11 +65,21 @@ defmodule Tymeslot.EmailSending do
   (`disable_settings/2`) or delete it (`delete_settings/2`).
   """
   @spec available?(term()) :: boolean()
-  def available?(user_id) when is_integer(user_id) and user_id > 0 do
-    deployment_enabled?() and Features.check_access(user_id, :custom_sender) == :ok
-  end
-
+  def available?(user_id) when is_integer(user_id) and user_id > 0, do: access(user_id) == :ok
   def available?(_user_id), do: false
+
+  # Tells a refusal (the instance or the owner's plan does not allow it)
+  # from a checker that could not answer, which says nothing about the plan.
+  defp access(user_id) do
+    with true <- deployment_enabled?(),
+         :ok <- Features.check_access(user_id, :custom_sender) do
+      :ok
+    else
+      false -> :refused
+      {:error, :feature_access_checker_failed} = error -> error
+      {:error, _refusal} -> :refused
+    end
+  end
 
   @doc """
   Resolves a scheduling resource's authoritative owner to a credential-free sender.
@@ -84,6 +94,12 @@ defmodule Tymeslot.EmailSending do
   is on, a resource without the key, or with an owner who no longer exists,
   is refused with `{:error, :owner_not_found}`, so a caller that never
   established the owner cannot bypass the owner's own server.
+
+  An owner whose instance or plan does not allow their own server sends from
+  the platform. When the feature checker fails for an owner with an enabled
+  identity, the result is `{:error, :feature_access_checker_failed}`: that
+  says nothing about their plan, so their mail waits rather than leaving from
+  the platform.
   """
   @spec resolve_booking_sender(map()) :: {:ok, Sender.t()} | {:error, atom()}
   def resolve_booking_sender(resource) when is_map(resource) do
@@ -151,14 +167,14 @@ defmodule Tymeslot.EmailSending do
   # Withdrawn access sends from the platform and leaves the saved identity
   # untouched, so it is used again, as it was, once access returns.
   defp owner_sender(owner_id) do
-    with true <- available?(owner_id),
-         %SendingIdentitySchema{enabled: true} = settings <-
+    with %SendingIdentitySchema{enabled: true} = settings <-
            SendingIdentityQueries.get_for_user(owner_id),
+         :ok <- access(owner_id),
          :ok <- tested?(settings) do
       {:ok, Sender.from_settings(settings)}
     else
       {:error, _reason} = error -> error
-      _unavailable_missing_or_disabled -> {:ok, Sender.platform(owner_id)}
+      _missing_disabled_or_refused -> {:ok, Sender.platform(owner_id)}
     end
   end
 

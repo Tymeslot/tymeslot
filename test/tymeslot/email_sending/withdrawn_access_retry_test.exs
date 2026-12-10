@@ -6,6 +6,9 @@ defmodule Tymeslot.EmailSending.WithdrawnAccessRetryTest do
   between sender resolution and the first credential load, the window a
   queued execution can straddle when an admin switches the setting off or
   the feature checker stops granting the owner `:custom_sender`.
+
+  A checker that fails, rather than refusing, says nothing about the owner's
+  plan: their mail waits for a retry and never leaves from the platform.
   """
 
   # Global config, a named grant counter and Swoosh's shared test process.
@@ -16,6 +19,7 @@ defmodule Tymeslot.EmailSending.WithdrawnAccessRetryTest do
   @moduletag :integration
   @moduletag sync: [:app_env, :mailbox]
 
+  import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.EmailSendingTestHelpers
 
@@ -59,6 +63,16 @@ defmodule Tymeslot.EmailSending.WithdrawnAccessRetryTest do
       if granted?, do: :ok, else: {:error, :pro_required}
     end
 
+    def check_access(_user_id, _feature), do: :ok
+  end
+
+  defmodule FailingChecker do
+    @moduledoc false
+    @behaviour Tymeslot.Features.CheckerBehaviour
+
+    # A checker that cannot answer, as when a subscription lookup times out.
+    @impl Tymeslot.Features.CheckerBehaviour
+    def check_access(_user_id, :custom_sender), do: {:error, :timeout}
     def check_access(_user_id, _feature), do: :ok
   end
 
@@ -128,5 +142,39 @@ defmodule Tymeslot.EmailSending.WithdrawnAccessRetryTest do
 
     # The saved identity is kept for when access returns.
     assert Repo.get!(SendingIdentitySchema, identity.id).enabled
+  end
+
+  test "a job whose access check fails retries and sends from the owner's server",
+       %{owner: owner} do
+    meeting =
+      insert(:meeting,
+        organizer_user_id: owner.id,
+        organizer_email: owner.email,
+        status: :cancelled
+      )
+
+    job =
+      %{"action" => "send_cancellation_emails", "meeting_id" => meeting.id}
+      |> EmailWorker.new()
+      |> Oban.insert!()
+
+    with_config(:tymeslot, :feature_access_checker, FailingChecker)
+
+    capture_log(fn ->
+      assert {:error, _reason} = EmailWorker.perform(%{job | attempt: 1})
+    end)
+
+    refute_received {:email, _email}
+    refute_received {:smtp_relay, {:message, _body}}
+
+    # The checker answers again on the retry: both copies leave through the
+    # owner's own server, none from the platform.
+    with_config(:tymeslot, :feature_access_checker, WithdrawingChecker)
+    Agent.update(WithdrawingChecker, fn _left -> 10 end)
+
+    assert :ok = EmailWorker.perform(%{job | attempt: 2})
+    assert_received {:smtp_relay, {:message, _first}}
+    assert_received {:smtp_relay, {:message, _second}}
+    refute_received {:email, _email}
   end
 end

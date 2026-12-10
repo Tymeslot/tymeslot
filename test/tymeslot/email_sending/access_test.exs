@@ -13,6 +13,7 @@ defmodule Tymeslot.EmailSending.AccessTest do
   @moduletag :integration
   @moduletag sync: :app_env
 
+  import ExUnit.CaptureLog
   import Tymeslot.AppSettingsEnvHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.EmailSendingTestHelpers
@@ -35,6 +36,16 @@ defmodule Tymeslot.EmailSending.AccessTest do
 
     @impl Tymeslot.Features.CheckerBehaviour
     def check_access(_user_id, :custom_sender), do: {:error, :pro_required}
+    def check_access(_user_id, _feature), do: :ok
+  end
+
+  # A checker that cannot answer, as when a subscription lookup times out.
+  defmodule FailingChecker do
+    @moduledoc false
+    @behaviour Tymeslot.Features.CheckerBehaviour
+
+    @impl Tymeslot.Features.CheckerBehaviour
+    def check_access(_user_id, :custom_sender), do: {:error, :timeout}
     def check_access(_user_id, _feature), do: :ok
   end
 
@@ -110,6 +121,30 @@ defmodule Tymeslot.EmailSending.AccessTest do
 
     with_config(:tymeslot, :feature_access_checker, Tymeslot.Features.DefaultAccessChecker)
     assert {:ok, %Sender{kind: :custom_sender}} = resolve(owner)
+  end
+
+  test "a checker that fails keeps an enabled identity off the platform", %{owner: owner} do
+    {:ok, _settings} = AppSettings.update(%{custom_sender_enabled: true})
+    identity = saved_smtp_settings(owner, @identity, enabled: true)
+
+    with_config(:tymeslot, :feature_access_checker, FailingChecker)
+
+    capture_log(fn ->
+      refute EmailSending.available?(owner.id)
+      assert {:error, :feature_access_checker_failed} = resolve(owner)
+    end)
+
+    assert Repo.get!(SendingIdentitySchema, identity.id).enabled
+  end
+
+  test "a checker that fails leaves an owner without an identity on the platform", %{
+    owner: owner
+  } do
+    {:ok, _settings} = AppSettings.update(%{custom_sender_enabled: true})
+    with_config(:tymeslot, :feature_access_checker, FailingChecker)
+
+    assert {:ok, sender} = resolve(owner)
+    assert sender == Sender.platform(owner.id)
   end
 
   describe "a sender resolved before access was withdrawn cannot load credentials" do
