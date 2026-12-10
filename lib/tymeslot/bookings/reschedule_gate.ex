@@ -105,7 +105,6 @@ defmodule Tymeslot.Bookings.RescheduleGate do
   # by `Meetings.Approval` — reviving either into the gate would let the host
   # approve a booking nobody paid for, or one the invitee was already given
   # their money back for.
-
   defp reenters_gate?(gate_type, %{status: status}),
     do: Approval.required?(gate_type) and status in [:confirmed, :awaiting_approval]
 end

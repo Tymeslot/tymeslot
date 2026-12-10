@@ -24,9 +24,9 @@ defmodule Tymeslot.MeetingPayments.OutstandingRefundQueries do
   paid request that lapsed unapproved, is one whose automatic refund has not
   gone through (yet); a confirmed booking whose move lapsed unanswered (a
   reschedule request, or a move sent back for approval) is never refunded
-  automatically, and stays listed until the host refunds it. A paid seat its participant cancelled is listed too, with
-  that participant preloaded: the session goes ahead, so only the
-  participant says the money is owed.
+  automatically, and stays listed until the host refunds it. A paid seat
+  its participant cancelled is listed too, with that participant preloaded:
+  the session goes ahead, so only the participant says the money is owed.
 
   Derived from the meeting's status and the payment's own balance rather than
   from a stored "refund owed" flag, so it cannot drift out of step with either
