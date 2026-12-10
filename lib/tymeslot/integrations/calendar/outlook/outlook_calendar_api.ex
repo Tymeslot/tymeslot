@@ -7,9 +7,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   @behaviour Tymeslot.Integrations.Calendar.Outlook.CalendarAPIBehaviour
 
   alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.HTTP
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPIBehaviour
+  alias Tymeslot.Integrations.Calendar.Outlook.CalendarOwner
   alias Tymeslot.Integrations.Calendar.Outlook.CreatableEvent
   alias Tymeslot.Integrations.Calendar.Outlook.EventMapper
   alias Tymeslot.Integrations.Calendar.Outlook.GraphStatus
@@ -23,6 +25,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Integrations.Shared.OAuth.Refresh
   alias Tymeslot.Integrations.Shared.OAuth.TokenEndpoint
+
+  require Logger
 
   @base_url "https://graph.microsoft.com/v1.0"
   @list_page_size 1000
@@ -228,9 +232,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   end
 
   @doc """
-  Fetches one event of the signed-in user by its Graph event id, whichever
-  calendar holds it. A deleted event answers 404; a cancelled meeting can
-  still come back with `"isCancelled" => true`.
+  Fetches one event by its Graph event id. A deleted event answers 404; a
+  cancelled meeting can still come back with `"isCancelled" => true`.
+
+  `calendar_id:` names the calendar that holds it, which is the only way to
+  reach an event in a calendar another person shares with the account.
+  Without one, or with `"primary"`, the event is looked up in the account's
+  own mailbox, whichever of its calendars holds it.
 
   Its `body` comes as plain text, unless `body: :stored` asks for it in the
   format it is stored in (HTML, as Outlook writes it), for a copy of the
@@ -240,8 +248,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   @spec get_event(CalendarIntegrationSchema.t(), String.t(), keyword()) ::
           {:ok, map()} | api_error()
   def get_event(%CalendarIntegrationSchema{} = integration, event_id, opts \\ []) do
+    {calendar_id, opts} = Keyword.pop(opts, :calendar_id)
+
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      make_request(:get, event_path(event_id), token, %{}, opts)
+      make_request(:get, event_in(calendar_id, event_id), token, %{}, opts)
     end)
   end
 
@@ -311,10 +321,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
 
   @doc """
   Finds the signed-in user's events carrying the iCalendar UID `ical_uid`, in
-  every calendar of the mailbox. An event keeps its iCalendar UID when it
-  moves to another calendar, where its Graph id changes, so this finds an
-  event that `get_event/2` no longer does. Answers `{:ok, []}` only when every
-  calendar was asked and none holds it.
+  every calendar of the mailbox it can write to. An event keeps its iCalendar
+  UID when it moves to another calendar, where its Graph id changes, so this
+  finds an event that `get_event/2` no longer does. A calendar the account
+  can only read is not asked: nothing can have been moved into it.
+
+  The list includes calendars other people share with the account, and one
+  of those refusing the read does not hide an event found elsewhere: it is
+  logged, and answered only when no calendar holds the event, since the
+  event may then be in the one that refused. A refusal from one of the
+  account's own calendars is answered at once. `{:ok, []}` therefore means
+  every calendar asked answered and none holds it. Each event found carries
+  the id of the calendar it was found in as `"calendarId"`, which Graph's
+  event does not, so that it can be read there (`get_event/3`).
   """
   @impl CalendarAPIBehaviour
   @spec find_events_by_ical_uid(CalendarIntegrationSchema.t(), String.t()) ::
@@ -326,13 +345,38 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     }
 
     with {:ok, calendars} <- list_calendars(integration) do
-      Enum.reduce_while(calendars, {:ok, []}, fn %{"id" => calendar_id}, {:ok, found} ->
-        case list_events_for_path(integration, calendar_path(calendar_id, "/events"), params) do
-          {:ok, events} -> {:cont, {:ok, found ++ events}}
-          error -> {:halt, error}
-        end
-      end)
+      calendars
+      |> CalendarOwner.owners(integration.provider_account_email)
+      |> Enum.reject(fn {calendar, _owner} -> calendar["canEdit"] == false end)
+      |> Enum.reduce_while({[], nil}, &search_calendar(integration, params, &1, &2))
+      |> lookup_result()
     end
+  end
+
+  defp search_calendar(integration, params, {%{"id" => calendar_id}, owner}, {found, refused}) do
+    case list_events_for_path(integration, calendar_path(calendar_id, "/events"), params) do
+      {:ok, events} -> {:cont, {found ++ in_calendar(events, calendar_id), refused}}
+      error when is_nil(owner) -> {:halt, {:own_error, error}}
+      error -> {:cont, {found, shared_refusal(integration, error, refused)}}
+    end
+  end
+
+  defp lookup_result({:own_error, error}), do: error
+  defp lookup_result({[], nil}), do: {:ok, []}
+  defp lookup_result({[], refused}), do: refused
+  defp lookup_result({found, _refused}), do: {:ok, found}
+
+  defp in_calendar(events, calendar_id),
+    do: Enum.map(events, &Map.put(&1, "calendarId", calendar_id))
+
+  # Every refusal is logged; the first is the one answered.
+  defp shared_refusal(integration, error, first_refusal) do
+    Logger.warning("Outlook shared calendar refused an event lookup",
+      calendar_integration_id: integration.id,
+      reason: LogFormat.reason(error)
+    )
+
+    first_refusal || error
   end
 
   @doc "Deletes an event by its Graph id alone, as `delete_event/4` does without a calendar."
@@ -483,6 +527,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   # a single path segment.
   defp calendar_path(calendar_id, rest), do: "/me/calendars/#{HTTP.segment(calendar_id)}#{rest}"
   defp event_path(event_id, rest \\ ""), do: "/me/events/#{HTTP.segment(event_id)}#{rest}"
+
+  defp event_in(calendar_id, event_id) when calendar_id in [nil, "primary"],
+    do: event_path(event_id)
+
+  defp event_in(calendar_id, event_id),
+    do: calendar_path(calendar_id, "/events/#{HTTP.segment(event_id)}")
 
   defp read_preference(:text), do: ~s(outlook.timezone="UTC", outlook.body-content-type="text")
   defp read_preference(:stored), do: ~s(outlook.timezone="UTC")

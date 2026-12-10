@@ -125,6 +125,30 @@ defmodule Tymeslot.Integrations.Shared.OAuth.StateTest do
     "#{Base.url_encode64(data)}.#{Base.url_encode64(signature)}"
   end
 
+  describe "scope" do
+    @scope "https://graph.microsoft.com/Calendars.ReadWrite offline_access openid"
+
+    test "a state given a scope carries it, with the nonce and return_to" do
+      state =
+        State.generate(123, @secret, 42, nonce: "nonce", scope: @scope, return_to: "/dashboard")
+
+      assert {:ok,
+              %{
+                integration_id: 42,
+                nonce: "nonce",
+                scope: @scope,
+                return_to: "/dashboard"
+              }} = State.validate(state, @secret)
+    end
+
+    test "a state given no scope carries none" do
+      state = State.generate(123, @secret, nil, nonce: "nonce")
+
+      assert {:ok, %{integration_id: nil, nonce: "nonce", scope: nil}} =
+               State.validate(state, @secret)
+    end
+  end
+
   describe "verify/3" do
     test "accepts a state issued to the acting user under the provider's secret" do
       state = State.generate(7, "test-google-state-secret", 42)

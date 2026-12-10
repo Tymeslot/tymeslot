@@ -138,11 +138,6 @@ msgstr ""
 msgid "No calendars connected yet"
 msgstr ""
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
-#, elixir-autogen, elixir-format
-msgid "Not a Google Calendar"
-msgstr ""
-
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Paused"
@@ -198,6 +193,7 @@ msgstr ""
 msgid "These calendars are currently ignored during conflict checking."
 msgstr ""
 
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "This calendar integration is no longer available."
@@ -437,4 +433,9 @@ msgstr ""
 #: lib/tymeslot_web/live/dashboard/calendar_settings/feed_controls.ex
 #, elixir-autogen, elixir-format
 msgid "Turn on Block to use this: a calendar that doesn't block busy times has nothing for it to change"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
+#, elixir-autogen, elixir-format
+msgid "Allow Tymeslot to use calendars other people share with you"
 msgstr ""

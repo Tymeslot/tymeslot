@@ -834,3 +834,36 @@ msgstr "%{provider}: server neodpověděl včas. Pokud je server dostupný jen z
 #, elixir-autogen, elixir-format
 msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
 msgstr "Zkontrolujte, zda je adresa serveru správná. Obvykle končí na /EWS/Exchange.asmx"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} není platná adresa poštovní schránky"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "List at most %{count} mailboxes"
+msgid_plural "List at most %{count} mailboxes"
+msgstr[0] "Uveďte nejvýše %{count} poštovní schránku"
+msgstr[1] "Uveďte nejvýše %{count} poštovní schránky"
+msgstr[2] "Uveďte nejvýše %{count} poštovních schránek"
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "There is no mailbox %{address} on this server."
+msgstr "Na tomto serveru neexistuje poštovní schránka %{address}."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
+msgstr "Tymeslot nemohl otevřít kalendář schránky %{address}: požádejte jejího vlastníka, aby ho s vámi sdílel, nebo adresu ze seznamu odeberte."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A mailbox you added does not exist on this server."
+msgstr "Poštovní schránka, kterou jste přidali, na tomto serveru neexistuje."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+msgstr "Tymeslot nemohl přečíst obsazené časy poštovní schránky, kterou jste přidali: požádejte jejího vlastníka, aby s vámi sdílel svůj kalendář, nebo schránku odeberte."

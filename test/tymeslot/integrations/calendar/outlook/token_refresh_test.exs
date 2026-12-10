@@ -109,8 +109,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.TokenRefreshTest do
     end
 
     # An integration connected before its scope was recorded refreshes with
-    # the scope a new connection requests, the one Teams requests too.
-    test "requests the connection scope when the integration recorded none", %{
+    # the scope a new calendar connection requests, which a refresh cannot
+    # widen into shared calendars.
+    test "a refresh without a stored scope asks for the account's own calendars", %{
       integration: integration
     } do
       expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, body, _headers, _opts ->
@@ -122,6 +123,20 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.TokenRefreshTest do
 
       assert {:ok, {"at", "old_refresh_token", %DateTime{}}} =
                CalendarAPI.refresh_token(%{integration | oauth_scope: nil})
+    end
+
+    # A refresh cannot widen a grant, so it asks for exactly what was granted;
+    # only a fresh consent adds shared calendars.
+    test "a refresh replays the stored scope", %{integration: integration} do
+      granted = "https://graph.microsoft.com/Calendars.ReadWrite offline_access"
+
+      expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, body, _headers, _opts ->
+        assert URI.decode_query(body)["scope"] == granted
+        {:ok, %Req.Response{status: 200, body: ~s({"access_token":"at"})}}
+      end)
+
+      assert {:ok, {"at", _refresh, %DateTime{}}} =
+               CalendarAPI.refresh_token(%{integration | oauth_scope: granted})
     end
 
     # A proxy answering 200 with an HTML page used to raise `Jason.DecodeError`

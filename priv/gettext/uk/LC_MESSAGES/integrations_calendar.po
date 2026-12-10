@@ -834,3 +834,36 @@ msgstr "Не вдалося дочекатися відповіді (%{provider}
 #, elixir-autogen, elixir-format
 msgid "Check that the server address is correct. It usually ends in /EWS/Exchange.asmx"
 msgstr "Перевірте, чи правильна адреса сервера. Зазвичай вона закінчується на /EWS/Exchange.asmx"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} не є коректною адресою поштової скриньки"
+
+#: lib/tymeslot/integrations/calendar/input_validation.ex
+#, elixir-autogen, elixir-format
+msgid "List at most %{count} mailboxes"
+msgid_plural "List at most %{count} mailboxes"
+msgstr[0] "Вкажіть щонайбільше %{count} поштову скриньку"
+msgstr[1] "Вкажіть щонайбільше %{count} поштові скриньки"
+msgstr[2] "Вкажіть щонайбільше %{count} поштових скриньок"
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "There is no mailbox %{address} on this server."
+msgstr "На цьому сервері немає поштової скриньки %{address}."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
+msgstr "Tymeslot не вдалося відкрити календар %{address}: попросіть власника надати вам до нього доступ або видаліть цю адресу зі списку."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A mailbox you added does not exist on this server."
+msgstr "Додана вами поштова скринька не існує на цьому сервері."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+msgstr "Tymeslot не вдалося прочитати зайнятість доданої вами поштової скриньки: попросіть її власника надати вам доступ до свого календаря або видаліть цю скриньку зі списку."

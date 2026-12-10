@@ -74,6 +74,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
         "username" -> :username
         "password" -> :password
         "mailbox" -> :mailbox
+        "delegated_mailboxes" -> :delegated_mailboxes
         _other -> nil
       end
 
@@ -322,25 +323,26 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
     """
   end
 
-  # Exchange collects a mailbox address the CalDAV discovery validator knows
-  # nothing about. It is checked here rather than at creation so a mistyped
-  # address is reported on the form the user is looking at, not after they have
-  # already chosen calendars on the next step.
+  # Exchange collects a mailbox address, and the other people's mailboxes the
+  # login can open, that the CalDAV discovery validator knows nothing about.
+  # They are checked here rather than at creation so a mistyped address is
+  # reported on the form the user is looking at, not after they have already
+  # chosen calendars on the next step.
   defp do_discover_calendars(:exchange, sanitized_params, socket) do
-    mailbox = socket.assigns.form_values["mailbox"]
+    form_values = socket.assigns.form_values
 
-    case CalendarInputValidation.validate_single_field(:mailbox, mailbox,
-           metadata: socket.assigns.security_metadata
-         ) do
-      {:ok, _sanitized} ->
-        discover(:exchange, sanitized_params, socket,
-          verify_ssl: ExchangeCreation.verify_ssl?(socket.assigns.form_values)
-        )
-
-      {:error, error} ->
+    with {:ok, _mailbox} <- exchange_field(socket, :mailbox, form_values["mailbox"]),
+         {:ok, delegated} <-
+           exchange_field(socket, :delegated_mailboxes, form_values["delegated_mailboxes"]) do
+      discover(:exchange, sanitized_params, socket,
+        verify_ssl: ExchangeCreation.verify_ssl?(form_values),
+        delegated_mailboxes: delegated
+      )
+    else
+      {:error, field, error} ->
         {:noreply,
          socket
-         |> assign(:form_errors, Map.put(socket.assigns.form_errors, :mailbox, error))
+         |> assign(:form_errors, Map.put(socket.assigns.form_errors, field, error))
          |> assign(:is_saving, false)}
     end
   end
@@ -366,11 +368,27 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
          |> assign(:show_calendar_selection, true)
          |> assign(:is_saving, false)}
 
+      # Names the mailbox it could not open, so it is shown on that list.
+      {:error, {:delegated_mailbox, message}} ->
+        {:noreply,
+         socket
+         |> assign(:form_errors, %{delegated_mailboxes: message})
+         |> assign(:is_saving, false)}
+
       {:error, reason} ->
         {:noreply,
          socket
          |> assign(:form_errors, %{discovery: DisplayHelpers.normalize_discovery_error(reason)})
          |> assign(:is_saving, false)}
+    end
+  end
+
+  defp exchange_field(socket, field, value) do
+    case CalendarInputValidation.validate_single_field(field, value,
+           metadata: socket.assigns.security_metadata
+         ) do
+      {:ok, sanitized} -> {:ok, sanitized}
+      {:error, error} -> {:error, field, error}
     end
   end
 
@@ -416,7 +434,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
       name: dgettext("dashboard_calendar_providers", "Name"),
       base_url: dgettext("dashboard_calendar_providers", "Server URL"),
       username: dgettext("dashboard_calendar_providers", "Username"),
-      password: dgettext("dashboard_calendar_providers", "Password")
+      password: dgettext("dashboard_calendar_providers", "Password"),
+      delegated_mailboxes: dgettext("dashboard_calendar_providers", "Other people's mailboxes")
     }
   end
 end

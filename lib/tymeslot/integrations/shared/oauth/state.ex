@@ -16,7 +16,8 @@ defmodule Tymeslot.Integrations.Shared.OAuth.State do
           user_id: user_id(),
           integration_id: pos_integer() | nil,
           return_to: String.t() | nil,
-          nonce: String.t() | nil
+          nonce: String.t() | nil,
+          scope: String.t() | nil
         }
 
   @default_ttl_seconds 3600
@@ -32,6 +33,9 @@ defmodule Tymeslot.Integrations.Shared.OAuth.State do
     - `:nonce`: the key of the flow's
       `Tymeslot.Integrations.Shared.OAuth.PendingFlow`, which makes the state
       single-use. URL-safe base64, so it cannot contain the separators.
+    - `:scope`: the scope the authorisation request asks for, so the code
+      exchange can name the same one. Needs `:nonce`; embedded as URL-safe
+      base64, since a scope contains the separators.
   """
   @spec generate(user_id(), secret(), pos_integer() | nil, keyword()) :: state()
   def generate(user_id, secret, integration_id \\ nil, opts \\ [])
@@ -40,10 +44,11 @@ defmodule Tymeslot.Integrations.Shared.OAuth.State do
     return_to = Keyword.get(opts, :return_to)
 
     core =
-      case {integration_id, Keyword.get(opts, :nonce)} do
-        {nil, nil} -> "#{user_id}:#{timestamp}"
-        {id, nil} -> "#{user_id}:#{timestamp}:#{id}"
-        {id, nonce} -> "#{user_id}:#{timestamp}:#{id}:#{nonce}"
+      case {integration_id, Keyword.get(opts, :nonce), Keyword.get(opts, :scope)} do
+        {nil, nil, _scope} -> "#{user_id}:#{timestamp}"
+        {id, nil, _scope} -> "#{user_id}:#{timestamp}:#{id}"
+        {id, nonce, nil} -> "#{user_id}:#{timestamp}:#{id}:#{nonce}"
+        {id, nonce, scope} -> "#{user_id}:#{timestamp}:#{id}:#{nonce}:#{encode_scope(scope)}"
       end
 
     data =
@@ -121,16 +126,20 @@ defmodule Tymeslot.Integrations.Shared.OAuth.State do
 
     case parts do
       [user_id_str, timestamp_str] ->
-        parse_state_parts([user_id_str, timestamp_str, nil, nil], return_to, ttl_seconds)
+        parse_state_parts([user_id_str, timestamp_str, nil, nil, nil], return_to, ttl_seconds)
 
       [user_id_str, timestamp_str, integration_id_str] ->
         parse_state_parts(
-          [user_id_str, timestamp_str, integration_id_str, nil],
+          [user_id_str, timestamp_str, integration_id_str, nil, nil],
           return_to,
           ttl_seconds
         )
 
       [_user_id_str, _timestamp_str, _integration_id_str, nonce] = fields when nonce != "" ->
+        parse_state_parts(fields ++ [nil], return_to, ttl_seconds)
+
+      [_user_id_str, _timestamp_str, _integration_id_str, nonce, scope] = fields
+      when nonce != "" and scope != "" ->
         parse_state_parts(fields, return_to, ttl_seconds)
 
       _other ->
@@ -139,14 +148,15 @@ defmodule Tymeslot.Integrations.Shared.OAuth.State do
   end
 
   defp parse_state_parts(
-         [user_id_str, timestamp_str, integration_id_str, nonce],
+         [user_id_str, timestamp_str, integration_id_str, nonce, scope_str],
          return_to,
          ttl_seconds
        ) do
     with {user_id, ""} <- Integer.parse(user_id_str),
          {timestamp, ""} <- Integer.parse(timestamp_str),
          true <- within_ttl?(timestamp, ttl_seconds),
-         {:ok, integration_id} <- parse_optional_integration_id(integration_id_str) do
+         {:ok, integration_id} <- parse_optional_integration_id(integration_id_str),
+         {:ok, scope} <- decode_scope(scope_str) do
       validated_return_to = if valid_return_to?(return_to), do: return_to
 
       {:ok,
@@ -154,7 +164,8 @@ defmodule Tymeslot.Integrations.Shared.OAuth.State do
          user_id: user_id,
          integration_id: integration_id,
          return_to: validated_return_to,
-         nonce: nonce
+         nonce: nonce,
+         scope: scope
        }}
     else
       _error -> {:error, "Invalid or expired state"}
@@ -170,6 +181,11 @@ defmodule Tymeslot.Integrations.Shared.OAuth.State do
       _other -> {:error, "Invalid integration_id"}
     end
   end
+
+  defp encode_scope(scope), do: Base.url_encode64(scope, padding: false)
+
+  defp decode_scope(nil), do: {:ok, nil}
+  defp decode_scope(encoded), do: Base.url_decode64(encoded, padding: false)
 
   defp valid_return_to?(path), do: RedirectPath.safe?(path)
 

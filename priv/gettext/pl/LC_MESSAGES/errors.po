@@ -948,3 +948,26 @@ msgstr "Płatnych grupowych typów spotkań nie można rezerwować jako serii."
 #, elixir-autogen, elixir-format
 msgid "The form was sent a moment too soon after it opened. Please check your details and send it again."
 msgstr "Formularz wysłano o chwilę za szybko po jego otwarciu. Sprawdź dane i wyślij go ponownie."
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "%{address} is not a valid mailbox address"
+msgstr "%{address} nie jest poprawnym adresem skrzynki"
+
+#: lib/tymeslot_web/gettext/ecto_error_msgids.ex
+#, elixir-autogen, elixir-format
+msgid "can list at most %{count} mailboxes"
+msgid_plural "can list at most %{count} mailboxes"
+msgstr[0] "można podać najwyżej %{count} skrzynkę"
+msgstr[1] "można podać najwyżej %{count} skrzynki"
+msgstr[2] "można podać najwyżej %{count} skrzynek"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "can only be set on an Exchange integration"
+msgstr "można ustawić tylko w integracji Exchange"
+
+#: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
+#, elixir-autogen, elixir-format
+msgid "is your own mailbox"
+msgstr "zawiera twoją własną skrzynkę"

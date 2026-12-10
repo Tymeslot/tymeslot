@@ -13,9 +13,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries do
       type. This also counts an occurrence the item read does not list, as
       older grommunio versions leave out all but a series' first. A row cached
       without a count matches nothing until the next sync.
-    * exactly one blocking item of the main calendar lies within those bounds,
-      and has the same ones. A server answering a shorter event inside the
-      booking as part of the booking's interval is covered by this.
+    * exactly one blocking item of that mailbox's main calendar lies within
+      those bounds, and has the same ones. A server answering a shorter event
+      inside the booking as part of the booking's interval is covered by this.
+
+  Each mailbox is matched on its own: the login's intervals against the items
+  of its main calendar, and those of another person's mailbox against the
+  items of that person's calendar (`MainCalendarQueries.interval_calendars/1`).
+  One person's busy hour with the same bounds as an item of another mailbox
+  says nothing about which item it is.
   """
 
   import Ecto.Query, warn: false
@@ -50,19 +56,21 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries do
   defp item_ids([], _integration_id), do: %{}
 
   defp item_ids(intervals, integration_id) do
-    items = integration_id |> items(intervals) |> Enum.group_by(&DateTime.to_date(&1.start_at))
+    items = items(integration_id, intervals)
 
     for interval <- intervals, item_id = item_id(interval, items), into: %{} do
       {interval.uid, item_id}
     end
   end
 
+  # Grouped by mailbox as well as by bounds: the same hour busy in two
+  # mailboxes is one interval in each.
   defp single_intervals(rows) do
     rows
     |> Enum.filter(&(&1.role == @busy_only))
-    |> Enum.group_by(&bounds/1)
+    |> Enum.group_by(&{&1.provider_calendar_id, bounds(&1)})
     |> Enum.flat_map(fn
-      {{from, to}, [%{provider_metadata: %{"count" => 1}} = row]}
+      {{_mailbox, {from, to}}, [%{provider_metadata: %{"count" => 1}} = row]}
       when to - from <= @max_seconds ->
         [row]
 
@@ -77,7 +85,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries do
     within =
       [DateTime.to_date(interval.start_at), DateTime.to_date(interval.end_at)]
       |> Enum.uniq()
-      |> Enum.flat_map(&Map.get(items, &1, []))
+      |> Enum.flat_map(&Map.get(items, {interval.provider_calendar_id, &1}, []))
       |> Enum.filter(fn item ->
         {item_from, item_to} = bounds(item)
         item_from >= from and item_to <= to
@@ -91,6 +99,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries do
 
   defp bounds(row), do: {DateTime.to_unix(row.start_at), DateTime.to_unix(row.end_at)}
 
+  # The blocking items of every mailbox's main calendar near the intervals,
+  # keyed by the calendar that mailbox's intervals are filed under and the
+  # date they start on.
   defp items(integration_id, intervals) do
     from = intervals |> Enum.map(& &1.start_at) |> Enum.min(DateTime)
     to = intervals |> Enum.map(& &1.end_at) |> Enum.max(DateTime)
@@ -104,6 +115,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries do
       |> select([e], map(e, [:provider_calendar_id, :provider_event_id, :start_at, :end_at]))
       |> Repo.all()
 
-    MainCalendarQueries.filter(integration_id, items)
+    mailboxes = MainCalendarQueries.interval_calendars(integration_id)
+
+    items
+    |> Enum.filter(&Map.has_key?(mailboxes, &1.provider_calendar_id))
+    |> Enum.group_by(
+      &{Map.fetch!(mailboxes, &1.provider_calendar_id), DateTime.to_date(&1.start_at)}
+    )
   end
 end

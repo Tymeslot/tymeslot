@@ -26,6 +26,18 @@ defmodule Tymeslot.Integrations.Video.Teams.TeamsOAuthHelperTest do
       assert url =~ "client_id=teams-id"
       assert url =~ "scope=https%3A%2F%2Fgraph.microsoft.com%2FCalendars.ReadWrite"
     end
+
+    # Teams writes meetings into the account's own calendar; only the Outlook
+    # calendar integration asks for the calendars others share.
+    test "Teams still asks for its own scope only" do
+      url = TeamsOAuthHelper.authorization_url(1, "http://uri")
+
+      scope =
+        url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query() |> Map.fetch!("scope")
+
+      assert "https://graph.microsoft.com/Calendars.ReadWrite" in String.split(scope)
+      refute scope =~ ".Shared"
+    end
   end
 
   describe "exchange_code_for_tokens/2" do

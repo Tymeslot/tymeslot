@@ -109,6 +109,77 @@ defmodule Tymeslot.Integrations.Calendar.InputValidationTest do
     end
   end
 
+  describe "validate_exchange_form/2 - delegated mailboxes" do
+    @exchange_params %{
+      "name" => "Work Exchange",
+      "url" => "https://mail.example.com/EWS/Exchange.asmx",
+      "username" => "EXAMPLE\\alice",
+      "password" => "secret",
+      "mailbox" => "alice@example.com"
+    }
+
+    test "reads newline- and comma-separated input to the same list" do
+      by_line =
+        Map.put(@exchange_params, "delegated_mailboxes", "Alex@example.com\nsam@example.com\r\n")
+
+      by_comma =
+        Map.put(@exchange_params, "delegated_mailboxes", "alex@example.com, SAM@example.com")
+
+      assert {:ok, %{"delegated_mailboxes" => from_lines}} =
+               InputValidation.validate_exchange_form(by_line, [])
+
+      assert {:ok, %{"delegated_mailboxes" => from_commas}} =
+               InputValidation.validate_exchange_form(by_comma, [])
+
+      assert from_lines == ["alex@example.com", "sam@example.com"]
+      assert from_commas == from_lines
+    end
+
+    test "is empty when the param is absent or blank" do
+      assert {:ok, %{"delegated_mailboxes" => []}} =
+               InputValidation.validate_exchange_form(@exchange_params, [])
+
+      blank = Map.put(@exchange_params, "delegated_mailboxes", " \n ")
+
+      assert {:ok, %{"delegated_mailboxes" => []}} =
+               InputValidation.validate_exchange_form(blank, [])
+    end
+
+    test "names the first invalid address" do
+      params =
+        Map.put(@exchange_params, "delegated_mailboxes", "alex@example.com\nnope\nalso bad")
+
+      assert {:error, %{delegated_mailboxes: message}} =
+               InputValidation.validate_exchange_form(params, [])
+
+      assert message =~ "nope"
+      refute message =~ "also bad"
+    end
+
+    test "refuses more than twenty addresses" do
+      many = Enum.map_join(1..21, "\n", &"person#{&1}@example.com")
+      params = Map.put(@exchange_params, "delegated_mailboxes", many)
+
+      assert {:error, %{delegated_mailboxes: message}} =
+               InputValidation.validate_exchange_form(params, [])
+
+      assert message =~ "20"
+    end
+
+    test "validate_single_field/2 parses the same way" do
+      assert {:ok, ["alex@example.com", "sam@example.com"]} =
+               InputValidation.validate_single_field(
+                 :delegated_mailboxes,
+                 "Alex@example.com, sam@example.com"
+               )
+
+      assert {:error, message} =
+               InputValidation.validate_single_field(:delegated_mailboxes, "nope")
+
+      assert message =~ "nope"
+    end
+  end
+
   describe "validate_calendar_integration_form/1 - password validation" do
     test "rejects nil password" do
       params = Map.put(@valid_params, "password", nil)

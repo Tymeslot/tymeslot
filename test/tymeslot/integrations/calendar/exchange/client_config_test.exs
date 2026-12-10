@@ -65,6 +65,27 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientConfigTest do
       assert built.provider_account_email == "room@example.com"
     end
 
+    test "carries the other mailboxes the login can open" do
+      built = ClientConfig.new(integration(%{delegated_mailboxes: ["a@x.com", "b@x.com"]}))
+
+      assert built.delegated_mailboxes == ["a@x.com", "b@x.com"]
+    end
+
+    test "has no other mailboxes on a config built from form input" do
+      assert ClientConfig.new(config()).delegated_mailboxes == []
+    end
+
+    test "accepts the other mailboxes on a config built from form input" do
+      assert ClientConfig.new(config(delegated_mailboxes: ["a@x.com"])).delegated_mailboxes ==
+               ["a@x.com"]
+    end
+
+    test "carries the calendar list, which names the other mailboxes availability reads" do
+      integration = integration()
+
+      assert ClientConfig.new(integration).calendar_list == integration.calendar_list
+    end
+
     test "decrypts the credentials the schema stores encrypted" do
       # A freshly loaded row has nil virtual fields, so a conversion that read
       # them directly would build a client with no credentials at all.

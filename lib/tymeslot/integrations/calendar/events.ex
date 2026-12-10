@@ -49,6 +49,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
                           :rate_limited,
                           :refused,
                           :conference_refused,
+                          :booking_calendar_unavailable,
                           :rule_not_supported_by_outlook,
                           :day_missing_in_some_months
                         ] ++

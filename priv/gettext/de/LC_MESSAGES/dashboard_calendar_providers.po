@@ -264,7 +264,6 @@ msgstr "Kalender aus Ihrem mailbox.org-Konto synchronisieren"
 msgid "Testing..."
 msgstr "Wird getestet…"
 
-#: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
 #, elixir-autogen, elixir-format
 msgid "Unnamed Calendar"
@@ -663,3 +662,66 @@ msgstr "Wählen Sie unter „Anmelden und Sicherheit“ die Option „App-spezif
 #, elixir-autogen, elixir-format
 msgid "iCloud needs an app-specific password, not your Apple ID password."
 msgstr "iCloud benötigt ein App-spezifisches Passwort, nicht das Passwort Ihrer Apple-ID."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Exchange reports busy times for %{owner}'s whole mailbox from this calendar."
+msgstr "Exchange meldet über diesen Kalender die belegten Zeiten des gesamten Postfachs von %{owner}."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Add"
+msgstr "Hinzufügen"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Add a mailbox"
+msgstr "Postfach hinzufügen"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Checking..."
+msgstr "Wird geprüft…"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Mailboxes updated"
+msgstr "Postfächer aktualisiert"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
+#, elixir-autogen, elixir-format
+msgid "One address per line. Add the mailboxes whose calendars you manage, such as a manager's. Their owner must have shared their calendar with you in Outlook."
+msgstr "Eine Adresse pro Zeile. Tragen Sie die Postfächer ein, deren Kalender Sie verwalten, etwa das einer Führungskraft. Die Inhaber müssen ihren Kalender in Outlook für Sie freigegeben haben."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/config_view_component.ex
+#, elixir-autogen, elixir-format
+msgid "Other people's mailboxes"
+msgstr "Postfächer anderer Personen"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
+#, elixir-autogen, elixir-format
+msgid "Other people's mailboxes (optional)"
+msgstr "Postfächer anderer Personen (optional)"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Remove %{address}"
+msgstr "%{address} entfernen"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "The mailboxes could not be updated. Please try again."
+msgstr "Die Postfächer konnten nicht aktualisiert werden. Bitte versuchen Sie es erneut."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "The main calendar of each mailbox is listed below with its owner's address. Its owner must have shared that calendar with you in Outlook."
+msgstr "Unten sehen Sie den Hauptkalender jedes Postfachs mit der Adresse seines Inhabers. Der Inhaber muss diesen Kalender in Outlook für Sie freigegeben haben."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
+#, elixir-autogen, elixir-format
+msgid "%{names} books into this mailbox's calendar. Choose another calendar for it first."
+msgid_plural "%{names} book into this mailbox's calendar. Choose another calendar for them first."
+msgstr[0] "Der Termintyp %{names} trägt Buchungen in den Kalender dieses Postfachs ein. Wählen Sie für ihn zuerst einen anderen Kalender."
+msgstr[1] "Die Termintypen %{names} tragen Buchungen in den Kalender dieses Postfachs ein. Wählen Sie für sie zuerst einen anderen Kalender."

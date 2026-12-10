@@ -139,11 +139,6 @@ msgstr "Spravovat kalendáře"
 msgid "No calendars connected yet"
 msgstr "Zatím nejsou připojeny žádné kalendáře"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
-#, elixir-autogen, elixir-format
-msgid "Not a Google Calendar"
-msgstr "Nejedná se o Google Calendar"
-
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Paused"
@@ -199,6 +194,7 @@ msgstr "Synchronizujte svou dostupnost, aby nedocházelo k dvojím rezervacím.
 msgid "These calendars are currently ignored during conflict checking."
 msgstr "Tyto kalendáře se při kontrole konfliktů aktuálně ignorují."
 
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/delegated_mailboxes_section.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "This calendar integration is no longer available."
@@ -447,3 +443,8 @@ msgstr "jen pro čtení, každá událost blokuje čas, i ty označené jako vol
 #, elixir-autogen, elixir-format
 msgid "Turn on Block to use this: a calendar that doesn't block busy times has nothing for it to change"
 msgstr "Pro použití zvolte „Blokovat“: u kalendáře, který neblokuje obsazené časy, by tato volba nic nezměnila"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
+#, elixir-autogen, elixir-format
+msgid "Allow Tymeslot to use calendars other people share with you"
+msgstr "Povolit službě Tymeslot používat kalendáře, které s vámi sdílejí jiní lidé"

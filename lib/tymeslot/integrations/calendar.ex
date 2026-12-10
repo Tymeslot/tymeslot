@@ -438,6 +438,15 @@ defmodule Tymeslot.Integrations.Calendar do
     as: :create_with_validation
 
   @doc """
+  Replaces the other people's mailboxes an Exchange integration lists.
+  See `OwnerActions.update_exchange_delegated_mailboxes/3`.
+  """
+  @spec update_exchange_delegated_mailboxes(user_id(), integration_id(), [String.t()]) ::
+          {:ok, integration()} | {:error, Ecto.Changeset.t() | term()}
+  defdelegate update_exchange_delegated_mailboxes(user_id, integration_id, addresses),
+    to: OwnerActions
+
+  @doc """
   Prepare selection params from selected paths and discovered calendars.
   """
   @spec prepare_selection_params([String.t()], list()) ::
@@ -482,19 +491,26 @@ defmodule Tymeslot.Integrations.Calendar do
   defdelegate complete_oauth(provider, code, state, user_id), to: OAuth, as: :complete
 
   @doc """
-  Initiates a Google scope upgrade for an existing integration.
-  Validates the integration belongs to the user and is a Google provider.
-  Returns the authorization URL for the upgrade flow.
+  Starts the reconnection of one of the user's Google or Outlook
+  integrations, and returns the authorisation URL. See
+  `Tymeslot.Integrations.Calendar.OAuth.initiate_reconnect/2`.
   """
-  @spec initiate_google_scope_upgrade(user_id(), integration_id()) ::
-          {:ok, String.t()} | {:error, any()}
-  def initiate_google_scope_upgrade(user_id, integration_id)
-      when is_integer(user_id) and is_integer(integration_id) do
-    OAuth.initiate_google_scope_upgrade(user_id, integration_id)
-  end
+  @spec initiate_reconnect(user_id(), integration_id()) ::
+          {:ok, String.t()} | {:error, :not_found | :invalid_provider | String.t()}
+  defdelegate initiate_reconnect(user_id, integration_id), to: OAuth
 
   @doc """
-  Checks if a Google integration needs scope upgrade.
+  Starts the consent that grants one of the user's Google or Outlook
+  integrations the scope it lacks, and returns the authorisation URL. See
+  `Tymeslot.Integrations.Calendar.OAuth.initiate_scope_upgrade/2`.
+  """
+  @spec initiate_scope_upgrade(user_id(), integration_id()) ::
+          {:ok, String.t()} | {:error, :not_found | :invalid_provider | String.t()}
+  defdelegate initiate_scope_upgrade(user_id, integration_id), to: OAuth
+
+  @doc """
+  Whether a Google or Outlook integration should be offered a scope upgrade.
+  See `Tymeslot.Integrations.Calendar.OAuth.needs_scope_upgrade?/1`.
   """
   @spec needs_scope_upgrade?(integration()) :: boolean()
   defdelegate needs_scope_upgrade?(integration), to: OAuth

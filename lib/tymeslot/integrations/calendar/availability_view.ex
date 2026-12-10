@@ -16,9 +16,19 @@ defmodule Tymeslot.Integrations.Calendar.AvailabilityView do
   under no folder's id, and stands for its main calendar: it is read
   whole unless the owner has set that calendar not to block, whether or not
   it is shown, and not at all if they have. Its other folders never block.
+
+  An Exchange login may also list calendars of other people's mailboxes
+  (entries with an `owner_address`), whose busy time is cached under the
+  entry's id (`Exchange.IntervalNormaliser`). Once it lists any, its rows
+  are read by calendar: the login's own, as above, and each such calendar's
+  that blocks (`Selection.blocking?/1`). The live read does not narrow an
+  Exchange integration, since it answers from that same cache;
+  `Exchange.Provider.list_events/2` applies `rules/1` itself.
   """
 
   alias Tymeslot.Integrations.Calendar.CalendarEntry
+  alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
+  alias Tymeslot.Integrations.Calendar.Exchange.MainCalendarQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Selection
 
@@ -74,12 +84,34 @@ defmodule Tymeslot.Integrations.Calendar.AvailabilityView do
     end
   end
 
+  defp mailbox_reading(entries) do
+    case Enum.split_with(entries, &CalendarEntry.own?/1) do
+      {own, []} ->
+        if own_blocks?(own), do: :whole, else: :none
+
+      {own, delegated} ->
+        only(own_rows(own) ++ Selection.blocking_calendars(delegated))
+    end
+  end
+
   # A mailbox whose main calendar is not listed (connected before folders
   # were, or a server naming none the default) blocks as it always did.
-  defp mailbox_reading(entries) do
-    case Enum.find(entries, & &1.primary) do
-      %CalendarEntry{blocks_availability: false} -> :none
-      _blocking_or_unknown -> :whole
+  defp own_blocks?(own) do
+    not match?(%CalendarEntry{blocks_availability: false}, Enum.find(own, & &1.primary))
+  end
+
+  # The login's own rows, which are filed under the placeholder the busy
+  # intervals carry, the names the main calendar goes by, or a folder's id.
+  defp own_rows(own) do
+    if own_blocks?(own) do
+      names =
+        [IntervalNormaliser.mailbox_calendar_id() | MainCalendarQueries.names()]
+        |> Enum.reject(&(&1 in [nil, ""]))
+        |> Enum.map(&%CalendarEntry{id: &1})
+
+      names ++ own
+    else
+      []
     end
   end
 
@@ -99,7 +131,15 @@ defmodule Tymeslot.Integrations.Calendar.AvailabilityView do
   defp only([]), do: :none
   defp only(blocking), do: {:only, blocking}
 
+  # Narrowing would hand an Exchange read entries that stand for cached rows
+  # rather than calendars; its cache read filters by `rules/1` instead.
   defp narrow(integration, blocking) do
+    if ProviderConfig.ews?(Map.get(integration, :provider)),
+      do: integration,
+      else: narrow_list(integration, blocking)
+  end
+
+  defp narrow_list(integration, blocking) do
     Map.merge(integration, %{
       calendar_list: blocking,
       calendar_paths: Selection.derive_selected_paths(blocking)

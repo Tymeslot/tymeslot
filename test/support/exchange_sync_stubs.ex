@@ -38,9 +38,14 @@ defmodule Tymeslot.ExchangeSyncStubs do
   body and forwarding each one to the calling process as `{:ews_request, body}`.
 
   `:intervals`, `:find_item`, `:get_item` and `:sync_folder_items` override
-  what each operation is answered with. `:get_item` may also be a function of
-  the request body, for a run whose `GetItem` requests must be told apart by
-  the ids they name.
+  what each operation is answered with. `:intervals` may also be a map from
+  mailbox address to that mailbox's intervals, for a run that reads other
+  people's mailboxes beside the login's own, where `{:refused, code}` in
+  place of a mailbox's intervals answers its read with that response code,
+  and `{:status, status}` with that HTTP status.
+  `:find_item`, `:sync_folder_items` and `:get_item` may also be functions
+  of the request body, for a run whose requests must be told apart by the
+  folder or the ids they name.
   """
   @spec stub_full_sync(keyword()) :: :ok
   def stub_full_sync(opts \\ []) do
@@ -58,9 +63,15 @@ defmodule Tymeslot.ExchangeSyncStubs do
       {:ok, request_body, conn} = Conn.read_body(conn)
       send(test_pid, {:ews_request, request_body})
 
-      conn
-      |> Conn.put_resp_content_type("text/xml")
-      |> Conn.resp(200, ews_response(request_body, responses))
+      case ews_response(request_body, responses) do
+        {:status, status} ->
+          Conn.resp(conn, status, "")
+
+        body ->
+          conn
+          |> Conn.put_resp_content_type("text/xml")
+          |> Conn.resp(200, body)
+      end
     end)
   end
 
@@ -112,21 +123,34 @@ defmodule Tymeslot.ExchangeSyncStubs do
   defp ews_response(request_body, responses) do
     cond do
       request_body =~ "<m:GetUserAvailabilityRequest" ->
-        availability_response(request_body, responses.intervals)
+        case intervals_for(responses.intervals, request_body) do
+          {:refused, code} -> ExchangeFixtures.refused_availability_response(code)
+          {:status, _status} = status -> status
+          intervals -> availability_response(request_body, intervals)
+        end
 
       request_body =~ "<m:FindItem" ->
-        responses.find_item
+        answer(responses.find_item, request_body)
 
       request_body =~ "<m:SyncFolderItems" ->
-        responses.sync_folder_items
-
-      request_body =~ "<m:GetItem" and is_function(responses.get_item, 1) ->
-        responses.get_item.(request_body)
+        answer(responses.sync_folder_items, request_body)
 
       request_body =~ "<m:GetItem" ->
-        responses.get_item
+        answer(responses.get_item, request_body)
     end
   end
+
+  defp answer(response, request_body) when is_function(response, 1),
+    do: response.(request_body)
+
+  defp answer(response, _request_body), do: response
+
+  defp intervals_for(by_address, request_body) when is_map(by_address) do
+    [_match, address] = Regex.run(~r|<t:Address>([^<]+)</t:Address>|, request_body)
+    Map.fetch!(by_address, address)
+  end
+
+  defp intervals_for(intervals, _request_body), do: intervals
 
   @doc """
   The free/busy body a server would answer the slice this request asked for.

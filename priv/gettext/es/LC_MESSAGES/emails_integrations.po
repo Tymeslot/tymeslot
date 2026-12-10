@@ -545,3 +545,8 @@ msgid "Your %{integration} integration has been failing connection checks for at
 msgid_plural "Your %{integration} integration has been failing connection checks for at least %{count} days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved."
 msgstr[0] "Tu integración %{integration} no supera las comprobaciones de conexión desde hace %{count} día o más. La pusimos en pausa para que deje de consumir recursos y de generar avisos innecesarios. No se eliminó nada: tu configuración, tu selección de calendarios y tu historial se conservan."
 msgstr[1] "Tu integración %{integration} no supera las comprobaciones de conexión desde hace %{count} días o más. La pusimos en pausa para que deje de consumir recursos y de generar avisos innecesarios. No se eliminó nada: tu configuración, tu selección de calendarios y tu historial se conservan."
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar this booking uses is no longer in your calendar list, so Tymeslot did not add or change its event there. Add the calendar back, or update the event in that calendar yourself."
+msgstr "El calendario que usa esta reserva ya no está en tu lista de calendarios, así que Tymeslot no ha añadido ni cambiado su evento en él. Vuelve a añadir el calendario o actualiza el evento tú mismo en ese calendario."

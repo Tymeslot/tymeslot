@@ -403,6 +403,23 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
       assert event.provider_calendar_id == "second-folder"
     end
 
+    test "in another person's calendar blocks at once, until their mailbox is read", ctx do
+      exchange = ExchangeMailbox.share(ctx.mailbox, ctx.exchange, "alex@example.com", "alex-cal")
+      :ok = run_first_sync(%{ctx | exchange: exchange})
+
+      %{event: event} = create_on_grid(ctx, %{calendar_id: "alex-cal"})
+      assert ExchangeMailbox.items(ctx.mailbox)[event.provider_event_id].folder == "alex-cal"
+      assert busy_starts(ctx) == [at(ctx.day, 7), at(ctx.day, 9)]
+
+      ExchangeMailbox.change(ctx.mailbox, event.provider_event_id, %{
+        "Start" => iso(ctx.day, 16),
+        "End" => iso(ctx.day, 17)
+      })
+
+      :ok = exchange |> Repo.reload!() |> run()
+      assert busy_starts(ctx) == [at(ctx.day, 7), at(ctx.day, 16)]
+    end
+
     test "keeps its length when it is all-day", ctx do
       %{event: event} =
         create_on_grid(ctx, %{all_day: true}, {ctx.day, Date.add(ctx.day, 1)})

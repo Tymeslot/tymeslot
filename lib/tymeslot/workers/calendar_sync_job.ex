@@ -23,7 +23,9 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
       nothing;
     * records the verdict against the integration's health state
       (`Tymeslot.Workers.SyncHealth`), after the bound, so a cycle that gave
-      up waiting counts as the failure it is;
+      up waiting counts as the failure it is, and hands Oban `:ok` for a
+      cycle that completed with a notice for the owner (`{:completed,
+      notice}`);
     * runs the job again when a sync was requested while it ran
       (`Tymeslot.Workers.SyncRequest`).
 
@@ -63,7 +65,7 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
     * `:provider` — the provider the integration must have. Another provider's
       integration is discarded without running `cycle` or touching its health.
   """
-  @spec run(Oban.Job.t(), cycle(), keyword()) :: SyncHealth.verdict()
+  @spec run(Oban.Job.t(), cycle(), keyword()) :: SyncHealth.job_result()
   def run(
         %Oban.Job{args: %{"calendar_integration_id" => integration_id}} = job,
         cycle,
@@ -98,6 +100,7 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
           |> bound(job, opts)
           |> unless_gone(integration, &SyncHealth.record_outcome(integration, &1))
           |> tap(&announce_failure(&1, integration))
+          |> for_oban()
         end
         |> InvalidEventReport.collect()
         |> SyncRequest.rerun_if_requested(job)
@@ -115,6 +118,10 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
   end
 
   defp unless_gone(:ok, _integration, record), do: tap(:ok, record)
+
+  defp unless_gone({:completed, _notice} = verdict, _integration, record),
+    do: tap(verdict, record)
+
   defp unless_gone({:snooze, _seconds} = verdict, _integration, record), do: tap(verdict, record)
 
   defp unless_gone(verdict, integration, record) do
@@ -138,6 +145,9 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
        do: SyncBroadcast.broadcast_sync_failed(integration.user_id, integration.id)
 
   defp announce_failure(_verdict, _integration), do: :ok
+
+  defp for_oban({:completed, _notice}), do: :ok
+  defp for_oban(verdict), do: verdict
 
   defp bound(verdict, job, opts) do
     case Keyword.fetch(opts, :max_snoozes) do

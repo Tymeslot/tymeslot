@@ -1,32 +1,35 @@
 defmodule Tymeslot.Integrations.Calendar.Exchange.FolderDiscovery do
   @moduledoc """
-  Turns a `FindFolder` response into `CalendarEntry` structs.
+  Turns `FindFolder` and `GetFolder` responses into `CalendarEntry` structs.
 
-  A `Deep` traversal from `msgfolderroot` returns every folder in the mailbox,
-  so calendars are picked out by element name (`t:CalendarFolder`) rather than
-  by guessing from the display name. Every property except the folder id is
-  treated as optional, for the reason `Exchange.EventNormaliser` documents: a
-  live server drops properties it does not implement rather than faulting, so
-  a missing element carries no signal about the request.
+  A `Deep` traversal from `msgfolderroot` returns every folder in the
+  login's own mailbox, so calendars are picked out by element name
+  (`t:CalendarFolder`) rather than by guessing from the display name. A
+  mailbox delegated to the login answers a `GetFolder` on its default
+  calendar instead, which `parse_calendar_folder/2` reads into one entry
+  carrying that mailbox's address as its owner. Every property except the
+  folder id is treated as optional, for the reason `Exchange.EventNormaliser`
+  documents: a live server drops properties it does not implement rather than
+  faulting, so a missing element carries no signal about the request.
 
   ## A failed response message fails the call
 
-  `Requests.find_folder/0` names one parent folder and so gets one response
-  message back. Skipping a message that did not succeed would answer
-  `{:ok, []}` for a mailbox that could not be enumerated at all, which the
-  caller cannot tell apart from a mailbox holding no calendars and would
-  persist as an emptied calendar list. `Soap.require_success/2` surfaces the
-  response code instead, so the failure stays visible and callers can map it
-  (`ErrorAccessDenied` and `ErrorNonExistentMailbox` being the ones an
-  operator actually hits).
+  Both requests name one folder and so get one response message back.
+  Skipping a message that did not succeed would answer `{:ok, []}` for a
+  mailbox that could not be enumerated at all, which the caller cannot tell
+  apart from a mailbox holding no calendars and would persist as an emptied
+  calendar list. `Soap.require_success/2` surfaces the response code instead,
+  so the failure stays visible and callers can map it (`ErrorAccessDenied` and
+  `ErrorNonExistentMailbox` being the ones an operator actually hits).
 
-  ## Entries are not flagged read-only
+  ## Read-only only when the server says so
 
-  `read_only: true` means "the server says this calendar cannot be written".
-  `FindFolder` with the `Default` folder shape reports no rights at all, so
-  setting the flag would be asserting something the server never stated. That
-  this phase writes nothing is a property of the provider, not of the folder,
-  and is enforced where the write path is offered rather than here.
+  `read_only: true` means "the server says this calendar cannot be written",
+  and both requests ask for `folder:EffectiveRights` so that it can say so: a
+  folder whose `CreateContents` right is `false` is one the login may read
+  but not book into, the usual case for a calendar a colleague shared. A
+  server that answers no rights at all leaves the flag `false`, since setting
+  it would be asserting something the server never stated.
   """
 
   # Only the sigil: every xpath goes through `Soap.xpath/2,3`, which binds the
@@ -63,6 +66,30 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FolderDiscovery do
       {:error, _reason} = error -> error
     end
   end
+
+  @doc """
+  Reads the calendar folder a `GetFolder` response carries as the default
+  calendar of the mailbox at `address`.
+
+  The entry names `address` as its owner and is never primary: primary marks
+  the login's own default calendar.
+  """
+  @spec parse_calendar_folder(Soap.document(), String.t()) ::
+          {:ok, CalendarEntry.t()} | {:error, error_reason() | :no_calendar_folder}
+  def parse_calendar_folder(doc, address) do
+    with {:ok, messages} <- Soap.require_success(doc, "GetFolderResponseMessage") do
+      messages
+      |> Enum.flat_map(&Soap.xpath(&1, ~x"./m:Folders/t:CalendarFolder"l))
+      |> Enum.map(&to_entry/1)
+      |> Enum.find(&identified?/1)
+      |> owned_by(address)
+    end
+  end
+
+  # A success carrying no usable calendar folder is still a mailbox Tymeslot
+  # could not open, so it fails rather than contributing nothing.
+  defp owned_by(nil, _address), do: {:error, :no_calendar_folder}
+  defp owned_by(%CalendarEntry{} = entry, address), do: {:ok, %{entry | owner_address: address}}
 
   defp calendar_folders(message) do
     Soap.xpath(message, ~x"./m:RootFolder/t:Folders/t:CalendarFolder"l)
@@ -106,7 +133,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FolderDiscovery do
       name: Soap.text(folder, ~x"./t:DisplayName/text()"),
       type: "calendar",
       selected: false,
-      read_only: false,
+      read_only: Soap.text(folder, ~x"./t:EffectiveRights/t:CreateContents/text()") == "false",
       primary: false
     }
   end
