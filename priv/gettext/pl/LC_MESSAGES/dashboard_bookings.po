@@ -697,7 +697,7 @@ msgstr "Tej rezerwacji nie można już przenieść na termin z kalendarza."
 #: lib/tymeslot_web/live/dashboard/bookings_management/calendar_move.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot is still updating your calendar for this booking. Please try again in a moment."
-msgstr "Tymeslot wciąż aktualizuje Twój kalendarz dla tej rezerwacji. Spróbuj ponownie za chwilę."
+msgstr "Tymeslot wciąż aktualizuje twój kalendarz dla tej rezerwacji. Spróbuj ponownie za chwilę."
 
 #: lib/tymeslot_web/components/dashboard/meetings/calendar_move_modal.ex
 #, elixir-autogen, elixir-format
@@ -707,7 +707,7 @@ msgstr "Twój kalendarz ma teraz to spotkanie na %{time}. Tymeslot przeniesie re
 #: lib/tymeslot_web/live/dashboard/bookings_management/calendar_move.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting has moved again in your calendar. Check the new time and confirm the move."
-msgstr "Spotkanie zostało ponownie przeniesione w Twoim kalendarzu. Sprawdź nowy termin i potwierdź przeniesienie."
+msgstr "Spotkanie zostało ponownie przeniesione w twoim kalendarzu. Sprawdź nowy termin i potwierdź przeniesienie."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/calendar_move.ex
 #, elixir-autogen, elixir-format

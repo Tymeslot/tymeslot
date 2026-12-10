@@ -189,7 +189,7 @@ msgstr "Zatwierdź wszystkie sesje"
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Both buttons open the request for you to confirm. Your answer applies to every session, and nothing is decided until you choose there."
-msgstr "Oba przyciski otwierają prośbę do potwierdzenia. Twoja odpowiedź dotyczy wszystkich sesji i nic nie zostanie przesądzone, dopóki nie dokonasz tam wyboru."
+msgstr "Oba przyciski otwierają prośbę do potwierdzenia. Odpowiedź dotyczy wszystkich sesji i nic nie zostanie przesądzone, dopóki nie dokonasz tam wyboru."
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
@@ -260,25 +260,25 @@ msgstr "Dodatkowa wiadomość:"
 #, elixir-autogen, elixir-format
 msgid "Your request for %{count} session expired"
 msgid_plural "Your request for %{count} sessions expired"
-msgstr[0] "Twoja prośba o %{count} sesję wygasła"
-msgstr[1] "Twoja prośba o %{count} sesje wygasła"
-msgstr[2] "Twoja prośba o %{count} sesji wygasła"
+msgstr[0] "Prośba o %{count} sesję wygasła"
+msgstr[1] "Prośba o %{count} sesje wygasła"
+msgstr[2] "Prośba o %{count} sesji wygasła"
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Your request for %{count} session was declined"
 msgid_plural "Your request for %{count} sessions was declined"
-msgstr[0] "Twoja prośba o %{count} sesję została odrzucona"
-msgstr[1] "Twoja prośba o %{count} sesje została odrzucona"
-msgstr[2] "Twoja prośba o %{count} sesji została odrzucona"
+msgstr[0] "Prośba o %{count} sesję została odrzucona"
+msgstr[1] "Prośba o %{count} sesje została odrzucona"
+msgstr[2] "Prośba o %{count} sesji została odrzucona"
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Your request for %{count} session was sent"
 msgid_plural "Your request for %{count} sessions was sent"
-msgstr[0] "Twoja prośba o %{count} sesję została wysłana"
-msgstr[1] "Twoja prośba o %{count} sesje została wysłana"
-msgstr[2] "Twoja prośba o %{count} sesji została wysłana"
+msgstr[0] "Prośba o %{count} sesję została wysłana"
+msgstr[1] "Prośba o %{count} sesje została wysłana"
+msgstr[2] "Prośba o %{count} sesji została wysłana"
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format

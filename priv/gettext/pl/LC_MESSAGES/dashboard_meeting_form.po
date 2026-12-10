@@ -530,7 +530,7 @@ msgstr "Limit uczestników musi wynosić co najmniej %{min}"
 #: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings are not included in your current plan."
-msgstr "Rezerwacje grupowe nie są dostępne w Twoim obecnym planie."
+msgstr "Rezerwacje grupowe nie są dostępne w twoim obecnym planie."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
@@ -879,7 +879,7 @@ msgstr[2] "Bez własnej liczby każda rezerwacja może obejmować do %{count} go
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/visibility_section.ex
 #, elixir-autogen, elixir-format
 msgid "Hidden from your booking pages. Each invitation link books one appointment."
-msgstr "Ukryty na Twoich stronach rezerwacji. Każdy link z zaproszeniem pozwala zarezerwować jedno spotkanie."
+msgstr "Ukryty na twoich stronach rezerwacji. Każdy link z zaproszeniem pozwala zarezerwować jedno spotkanie."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
@@ -922,7 +922,7 @@ msgstr "Wyłącz potwierdzenie adresu e-mail, aby wymagać płatności."
 #: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Recurring bookings are not included in your current plan."
-msgstr "Rezerwacje cykliczne nie są dostępne w Twoim obecnym planie."
+msgstr "Rezerwacje cykliczne nie są dostępne w twoim obecnym planie."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format

@@ -316,7 +316,7 @@ msgstr "Grupa · do %{count}"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings are not included in your current plan, so this meeting type is taking no new bookings. Existing bookings are unaffected. Upgrade, or set the participant limit to 1, to take bookings again."
-msgstr "Rezerwacje grupowe nie są objęte Twoim obecnym planem, dlatego ten typ spotkania nie przyjmuje nowych rezerwacji. Istniejące rezerwacje pozostają bez zmian. Przejdź na wyższy plan lub ustaw limit uczestników na 1, aby znów przyjmować rezerwacje."
+msgstr "Rezerwacje grupowe nie są objęte twoim obecnym planem, dlatego ten typ spotkania nie przyjmuje nowych rezerwacji. Istniejące rezerwacje pozostają bez zmian. Przejdź na wyższy plan lub ustaw limit uczestników na 1, aby znów przyjmować rezerwacje."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
 #, elixir-autogen, elixir-format
@@ -540,7 +540,7 @@ msgstr "Nie ma jeszcze zaproszeń. Utwórz jeden link dla każdej osoby, którą
 #: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
 #, elixir-autogen, elixir-format
 msgid "On no booking page; booked only through the invitation links you send"
-msgstr "Na żadnej stronie rezerwacji; można zarezerwować tylko przez wysłane przez Ciebie linki z zaproszeniem"
+msgstr "Na żadnej stronie rezerwacji; można zarezerwować tylko przez wysłane przez ciebie linki z zaproszeniem"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format

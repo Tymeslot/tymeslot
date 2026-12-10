@@ -336,7 +336,7 @@ msgstr[2] "%{count} tekstów do przetłumaczenia"
 #: lib/tymeslot_web/live/dashboard/languages_component.ex
 #, elixir-autogen, elixir-format
 msgid "Choose which languages invitees can see your booking pages in, then translate your texts into them. This applies to every booking page."
-msgstr "Wybierz języki, w których goście mogą oglądać Twoje strony rezerwacji, a potem przetłumacz na nie swoje teksty. Dotyczy to wszystkich stron rezerwacji."
+msgstr "Wybierz języki, w których goście mogą oglądać twoje strony rezerwacji, a potem przetłumacz na nie swoje teksty. Dotyczy to wszystkich stron rezerwacji."
 
 #: lib/tymeslot_web/live/dashboard/languages/translations_tab.ex
 #, elixir-autogen, elixir-format

@@ -29,7 +29,7 @@ msgstr "Rezerwujący płacą z góry %{price} × liczba sesji."
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Bookers pick each session from your available times."
-msgstr "Rezerwujący wybierają każdą sesję spośród Twoich dostępnych terminów."
+msgstr "Rezerwujący wybierają każdą sesję spośród dostępnych terminów."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
@@ -151,17 +151,17 @@ msgstr "Gdy rezerwowanie serii jest włączone, dotyczy to tylko pierwszej sesji
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking window (%{days} days) applies to the first session only. Later sessions can be booked up to 12 months ahead."
-msgstr "Twoje maksymalne wyprzedzenie (%{days} dni) dotyczy tylko pierwszej sesji. Kolejne sesje można rezerwować z wyprzedzeniem do 12 miesięcy."
+msgstr "Maksymalne wyprzedzenie (%{days} dni) dotyczy tylko pierwszej sesji. Kolejne sesje można rezerwować z wyprzedzeniem do 12 miesięcy."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Your limit of %{limit} bookings per month is lower than the %{needed} sessions a series can book in one month, so some series won't fit."
-msgstr "Twój limit %{limit} rezerwacji miesięcznie jest niższy niż %{needed} sesji, które seria może zająć w jednym miesiącu, więc część serii się nie zmieści."
+msgstr "Limit %{limit} rezerwacji miesięcznie jest niższy niż %{needed} sesji, które seria może zająć w jednym miesiącu, więc część serii się nie zmieści."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Your limit of %{limit} bookings per week is lower than the %{needed} sessions a series can book in one week, so some series won't fit."
-msgstr "Twój limit %{limit} rezerwacji tygodniowo jest niższy niż %{needed} sesji, które seria może zająć w jednym tygodniu, więc część serii się nie zmieści."
+msgstr "Limit %{limit} rezerwacji tygodniowo jest niższy niż %{needed} sesji, które seria może zająć w jednym tygodniu, więc część serii się nie zmieści."
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
 #, elixir-autogen, elixir-format

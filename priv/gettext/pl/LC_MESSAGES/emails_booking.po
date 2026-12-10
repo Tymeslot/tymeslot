@@ -652,7 +652,7 @@ msgstr "Twoi goście zostali powiadomieni o nowym terminie."
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Your poll is confirmed, and everyone on it is invited."
-msgstr "Twoja ankieta jest potwierdzona, a wszyscy jej uczestnicy są zaproszeni."
+msgstr "Ankieta jest potwierdzona, a wszyscy jej uczestnicy są zaproszeni."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format

@@ -114,7 +114,7 @@ msgstr "Wydarzenie trwa wielokrotność %{step} minut."
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event.ex
 #, elixir-autogen, elixir-format
 msgid "Connect a calendar first: people book the event on your booking page, which needs one."
-msgstr "Najpierw podłącz kalendarz: wydarzenie rezerwuje się na Twojej stronie rezerwacji, która go wymaga."
+msgstr "Najpierw podłącz kalendarz: wydarzenie rezerwuje się na twojej stronie rezerwacji, która go wymaga."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event.ex
 #, elixir-autogen, elixir-format

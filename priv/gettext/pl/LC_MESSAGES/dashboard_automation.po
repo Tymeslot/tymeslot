@@ -747,7 +747,7 @@ msgstr "Wyzwalany raz, gdy nikt nie odpowie na prośbę o serię przed upływem 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when someone requests a series of sessions that needs your approval, instead of Booking Requested for each session"
-msgstr "Wyzwalany raz, gdy ktoś prosi o serię sesji wymagającą Twojej akceptacji, zamiast „Prośba o rezerwację” dla każdej sesji"
+msgstr "Wyzwalany raz, gdy ktoś prosi o serię sesji wymagającą twojej akceptacji, zamiast „Prośba o rezerwację” dla każdej sesji"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format

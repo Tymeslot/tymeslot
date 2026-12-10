@@ -227,7 +227,7 @@ msgstr "Niech goście widzą, z kim się spotkają"
 #: lib/tymeslot_web/live/dashboard/onboarding_checklist.ex
 #, elixir-autogen, elixir-format
 msgid "Let visitors book without leaving your site"
-msgstr "Odwiedzający rezerwują bez opuszczania Twojej strony"
+msgstr "Odwiedzający rezerwują bez opuszczania twojej strony"
 
 #: lib/tymeslot_web/live/dashboard/onboarding_checklist.ex
 #, elixir-autogen, elixir-format

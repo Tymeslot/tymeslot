@@ -153,7 +153,7 @@ msgstr "Witaj! Rejestracja przez konto %{provider} przebiegła pomyślnie."
 #: lib/tymeslot_web/controllers/auth/oauth_controller/invitation_response.ex
 #, elixir-autogen, elixir-format
 msgid "Your account is ready. Please sign in with %{provider} to continue."
-msgstr "Twoje konto jest gotowe. Aby kontynuować, zaloguj się przez konto %{provider}."
+msgstr "Konto jest gotowe. Aby kontynuować, zaloguj się przez konto %{provider}."
 
 #: lib/tymeslot_web/controllers/auth/oauth_controller.ex
 #, elixir-autogen, elixir-format

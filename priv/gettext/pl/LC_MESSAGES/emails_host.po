@@ -352,7 +352,7 @@ msgstr "Zmieniono godzinę zakończenia „%{title}” w twoim zewnętrznym kale
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "Your group meeting is on again"
-msgstr "Twoje spotkanie grupowe znów jest aktualne"
+msgstr "Spotkanie grupowe znów jest aktualne"
 
 #: lib/tymeslot/emails/templates/registration_closed.ex
 #, elixir-autogen, elixir-format
@@ -643,12 +643,12 @@ msgstr "Strefa czasowa:"
 #: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
 msgid "You asked %{name} to pick a new time for this meeting, and the request lapsed before they did. Its original time had already been given up, so the meeting has expired. %{name} has been told and can book again from your booking page."
-msgstr "Twoja prośba o wybranie nowego terminu tego spotkania (odbiorca: %{name}) wygasła, zanim nowy termin został wybrany. Pierwotny termin został już zwolniony, więc spotkanie wygasło. %{name} ma już tę informację i może ponownie zarezerwować spotkanie na twojej stronie rezerwacji."
+msgstr "Prośba o wybranie nowego terminu tego spotkania (odbiorca: %{name}) wygasła, zanim nowy termin został wybrany. Pierwotny termin został już zwolniony, więc spotkanie wygasło. %{name} ma już tę informację i może ponownie zarezerwować spotkanie na twojej stronie rezerwacji."
 
 #: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
 msgid "You asked for this meeting to be moved, and the request lapsed before anyone still on it picked a new time. Its original time had already been given up, so the meeting has expired. The participants have been told and can book again from your booking page."
-msgstr "Twoja prośba o przeniesienie tego spotkania wygasła, zanim ktokolwiek z pozostałych uczestników wybrał nowy termin. Pierwotny termin został już zwolniony, więc spotkanie wygasło. Uczestnicy mają już tę informację i mogą ponownie zarezerwować spotkanie na twojej stronie rezerwacji."
+msgstr "Prośba o przeniesienie tego spotkania wygasła, zanim ktokolwiek z pozostałych uczestników wybrał nowy termin. Pierwotny termin został już zwolniony, więc spotkanie wygasło. Uczestnicy mają już tę informację i mogą ponownie zarezerwować spotkanie na twojej stronie rezerwacji."
 
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format

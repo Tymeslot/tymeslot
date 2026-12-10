@@ -796,7 +796,7 @@ msgstr "Ten typ pliku nie jest akceptowany. Prześlij obraz JPG, PNG, GIF lub We
 #: lib/tymeslot/meeting_types/payment_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Prices cannot be set in your Stripe account's currency"
-msgstr "Nie można ustawiać cen w walucie Twojego konta Stripe"
+msgstr "Nie można ustawiać cen w walucie twojego konta Stripe"
 
 #: lib/tymeslot/custom_fields/custom_fields.ex
 #: lib/tymeslot/custom_fields/validator.ex

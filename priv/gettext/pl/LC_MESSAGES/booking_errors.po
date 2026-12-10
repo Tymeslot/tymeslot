@@ -174,7 +174,7 @@ msgstr "To rezerwacja grupowa, więc każdy uczestnik samodzielnie przenosi swoj
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This is your current time. Pick a different time to move your spot."
-msgstr "To jest Twój obecny termin. Wybierz inny termin, aby przenieść swoje miejsce."
+msgstr "To jest twój obecny termin. Wybierz inny termin, aby przenieść swoje miejsce."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -284,7 +284,7 @@ msgstr "Ta rezerwacja nie jest jeszcze potwierdzona. Jeśli jej nie potwierdzisz
 #: lib/tymeslot_web/live/scheduling/invitation_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This invitation link has already been used to book an appointment. To change it, use the link in the email we sent you."
-msgstr "Ten link z zaproszeniem został już użyty do zarezerwowania spotkania. Aby je zmienić, użyj linku z wiadomości e-mail, którą Ci wysłaliśmy."
+msgstr "Ten link z zaproszeniem został już użyty do zarezerwowania spotkania. Aby je zmienić, użyj linku z wiadomości e-mail, którą ci wysłaliśmy."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -299,7 +299,7 @@ msgstr "Wybierz liczbę sesji, którą oferuje ten typ spotkania."
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Some of your sessions are no longer available. Please review them."
-msgstr "Niektóre z Twoich sesji nie są już dostępne. Sprawdź je."
+msgstr "Niektóre sesje nie są już dostępne. Sprawdź je."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -309,7 +309,7 @@ msgstr "Ten typ spotkania rezerwuje się jako serię. Wybierz swoje sesje."
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Two of your sessions overlap. Please choose different times."
-msgstr "Dwie z Twoich sesji nakładają się na siebie. Wybierz inne godziny."
+msgstr "Dwie sesje nakładają się na siebie. Wybierz inne godziny."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format

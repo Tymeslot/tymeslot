@@ -257,7 +257,7 @@ msgstr "Twoja organizacja Microsoft wymaga zgody administratora, zanim będzie m
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
 msgid "Your Stripe account is restricted."
-msgstr "Twoje konto Stripe ma ograniczenia."
+msgstr "Konto Stripe ma ograniczenia."
 
 #: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
 #, elixir-autogen, elixir-format
@@ -474,7 +474,7 @@ msgstr "Typ spotkania zduplikowany i wyłączony. Włącz go, gdy będzie gotowy
 #: lib/tymeslot_web/live/dashboard/service_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting type uses a feature your current plan does not include, so it cannot be duplicated."
-msgstr "Ten typ spotkania korzysta z funkcji, której nie obejmuje Twój obecny plan, dlatego nie można go zduplikować."
+msgstr "Ten typ spotkania korzysta z funkcji, której nie obejmuje twój obecny plan, dlatego nie można go zduplikować."
 
 #: lib/tymeslot_web/controllers/integrations/oauth_callback_handler.ex
 #, elixir-autogen, elixir-format

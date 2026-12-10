@@ -334,7 +334,7 @@ msgstr "Wysyłanie z własnego serwera poczty jest niedostępne w tej instancji,
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
 msgid "Sending from your own email server is not available on your account, so scheduling emails use the platform sender."
-msgstr "Wysyłanie z własnego serwera poczty jest niedostępne na Twoim koncie, dlatego wiadomości dotyczące planowania spotkań korzystają z nadawcy platformy."
+msgstr "Wysyłanie z własnego serwera poczty jest niedostępne na twoim koncie, dlatego wiadomości dotyczące planowania spotkań korzystają z nadawcy platformy."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format

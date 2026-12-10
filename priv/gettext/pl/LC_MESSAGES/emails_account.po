@@ -784,7 +784,7 @@ msgstr "Zaproszenie do Tymeslot"
 #: lib/tymeslot/emails/templates/account_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "Your account is ready and waiting."
-msgstr "Twoje konto jest gotowe i czeka na ciebie."
+msgstr "Konto jest gotowe i czeka na ciebie."
 
 #: lib/tymeslot/emails/templates/account_invitation.ex
 #, elixir-autogen, elixir-format
@@ -794,7 +794,7 @@ msgstr "Administrator utworzył dla ciebie konto Tymeslot. Przyjmij zaproszenie,
 #: lib/tymeslot/emails/templates/account_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "Your Tymeslot account is ready. Accept the invitation to sign in."
-msgstr "Twoje konto Tymeslot jest gotowe. Przyjmij zaproszenie, aby się zalogować."
+msgstr "Konto Tymeslot jest gotowe. Przyjmij zaproszenie, aby się zalogować."
 
 #: lib/tymeslot/email_sending.ex
 #, elixir-autogen, elixir-format
@@ -804,7 +804,7 @@ msgstr "Test wysyłania SMTP"
 #: lib/tymeslot/email_sending.ex
 #, elixir-autogen, elixir-format
 msgid "Your SMTP server accepted this test message."
-msgstr "Twój serwer SMTP zaakceptował tę wiadomość testową."
+msgstr "Serwer SMTP zaakceptował tę wiadomość testową."
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
@@ -935,12 +935,12 @@ msgstr "adres serwera nie wskazuje publicznego serwera poczty"
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "As a security precaution, the operator of this Tymeslot instance removed the stored credentials for your custom sender."
-msgstr "Ze względów bezpieczeństwa administrator tej instancji Tymeslot usunął zapisane dane logowania Twojego własnego nadawcy."
+msgstr "Ze względów bezpieczeństwa administrator tej instancji Tymeslot usunął zapisane dane logowania twojego własnego nadawcy."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "The credentials for your custom sender were removed"
-msgstr "Dane logowania Twojego własnego nadawcy zostały usunięte"
+msgstr "Dane logowania twojego własnego nadawcy zostały usunięte"
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
