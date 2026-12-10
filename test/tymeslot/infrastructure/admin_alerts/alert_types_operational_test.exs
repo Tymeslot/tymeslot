@@ -69,6 +69,43 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypesOperationalTest do
     end
   end
 
+  describe "queue monitor alerts" do
+    defp stuck(queues, overrides \\ %{}) do
+      Map.merge(
+        %{affected_queues: queues, job_state: "available", threshold: 10, band: "elevated"},
+        overrides
+      )
+    end
+
+    defp queue_key(metadata, type \\ :oban_queue_stuck), do: AlertTypes.dedup_key(type, metadata)
+
+    test "one incident keeps its key while the job counts change from run to run" do
+      first = stuck([{"default", 15}, {"mailers", 30}])
+      next_hour = stuck([{"mailers", 41}, {"default", 22}])
+
+      refute message(:oban_queue_stuck, first) == message(:oban_queue_stuck, next_hour)
+      assert queue_key(first) == queue_key(next_hour)
+
+      accumulating = %{affected_queues: [{"default", 150}], threshold: 100, band: "elevated"}
+      grown = %{accumulating | affected_queues: [{"default", 420}]}
+
+      assert queue_key(accumulating, :oban_jobs_accumulating) ==
+               queue_key(grown, :oban_jobs_accumulating)
+    end
+
+    test "alerts again when the incident turns severe, spreads or concerns another job state" do
+      base = stuck([{"default", 15}])
+
+      for other <- [
+            stuck([{"default", 150}], %{band: "severe"}),
+            stuck([{"default", 15}, {"mailers", 12}]),
+            stuck([{"default", 15}], %{job_state: "retryable"})
+          ] do
+        refute queue_key(base) == queue_key(other), "same key as base: #{inspect(other)}"
+      end
+    end
+  end
+
   describe ":stripe_webhook_secret_missing" do
     test "is an error, deduplicated per secret" do
       assert %{severity: :error} = AlertTypes.get(:stripe_webhook_secret_missing)

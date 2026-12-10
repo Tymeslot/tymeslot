@@ -147,6 +147,28 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
     ])
   end
 
+  # The queue monitor runs hourly and its messages embed each queue's live
+  # job count, which changes from run to run. Key on the job state, the
+  # queues affected and the band (`ObanQueueMonitorWorker`) instead, so a
+  # steady incident alerts once per window, and one that spreads to another
+  # queue or turns severe alerts again. The names are sorted because the
+  # queue query returns them in no particular order.
+  def dedup_key(type, %{affected_queues: queues} = metadata)
+      when type in [:oban_queue_stuck, :oban_jobs_accumulating] and is_list(queues) do
+    queue_names =
+      queues
+      |> Enum.map(fn {queue, _count} -> queue end)
+      |> Enum.sort()
+      |> Enum.join(",")
+
+    health_key([
+      Atom.to_string(type),
+      Map.get(metadata, :job_state),
+      queue_names,
+      Map.get(metadata, :band)
+    ])
+  end
+
   # Every sweep that discards jobs is its own incident, but two sweeps that
   # each discard one job of the same worker read the same, so key on the
   # jobs themselves.
