@@ -72,7 +72,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
     end
   end
 
-  describe "fetch_events/2 on a port the save-time rule refuses" do
+  describe "fetch_events/2 and the integration port rule" do
     setup do
       with_scoped_config(:tymeslot, :environment, :prod)
       with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
@@ -91,6 +91,61 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
       end)
 
       assert {:ok, _events} = Feed.fetch_events("https://feeds.example.com:25/calendar.ics")
+      assert_received {:fetched_port, 25}
+    end
+
+    # A redirect names an address nobody saved, so each hop is held to the
+    # rule: a feed saved on 443 cannot bounce the sync onto a mail port.
+    test "refuses a redirect to such a port without following it" do
+      stub_sequential(
+        fn conn ->
+          conn
+          |> Conn.put_resp_header("location", "https://feeds.example.com:25/calendar.ics")
+          |> Conn.send_resp(302, "")
+        end,
+        fn _conn -> flunk("a redirect to a refused port must not be followed") end
+      )
+
+      assert {:error, {:blocked, :port}} =
+               Feed.fetch_events("https://feeds.example.com/calendar.ics")
+    end
+
+    test "follows a redirect to an allowed port" do
+      test_pid = self()
+
+      stub_sequential(
+        fn conn ->
+          conn
+          |> Conn.put_resp_header("location", "https://feeds.example.com:8443/calendar.ics")
+          |> Conn.send_resp(302, "")
+        end,
+        fn conn ->
+          send(test_pid, {:fetched_port, conn.port})
+          Conn.send_resp(conn, 200, "BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n")
+        end
+      )
+
+      assert {:ok, _events} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
+      assert_received {:fetched_port, 8443}
+    end
+
+    test "follows a redirect to such a port once private addresses are allowed" do
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      test_pid = self()
+
+      stub_sequential(
+        fn conn ->
+          conn
+          |> Conn.put_resp_header("location", "https://feeds.example.com:25/calendar.ics")
+          |> Conn.send_resp(302, "")
+        end,
+        fn conn ->
+          send(test_pid, {:fetched_port, conn.port})
+          Conn.send_resp(conn, 200, "BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n")
+        end
+      )
+
+      assert {:ok, _events} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
       assert_received {:fetched_port, 25}
     end
   end

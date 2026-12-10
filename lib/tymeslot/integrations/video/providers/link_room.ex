@@ -392,7 +392,12 @@ defmodule Tymeslot.Integrations.Video.Providers.LinkRoom do
 
   defp classify_probe(%{status: status} = response, url, hops_left, deadline)
        when status in 300..399 do
-    case RedirectLocation.next_url(Map.get(response, :headers, %{}), url) do
+    case RedirectLocation.next_integration_url(
+           Map.get(response, :headers, %{}),
+           url,
+           allow_private: SsrfGuard.allow_private_for_video?()
+         ) do
+      {:error, {:port, message}} -> {:error, message}
       # A 3xx we cannot follow is still a host that answered, so the probe
       # reports the status rather than calling the URL unreachable.
       {:error, _unfollowable} -> {:ok, status}

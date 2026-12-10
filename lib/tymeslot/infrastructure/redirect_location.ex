@@ -13,8 +13,9 @@ defmodule Tymeslot.Infrastructure.RedirectLocation do
   Three subsystems do exactly that — webhook delivery, the ICS feed fetcher and
   the custom video-provider reachability probe — and all three need the same
   answer to the same question: given the response headers and the URL that
-  produced them, what absolute URL does this hop name? That question, and only
-  that question, lives here.
+  produced them, what absolute URL does this hop name? That question lives
+  here, with the one rule the two integration callers share about the answer:
+  the port it may name (`next_integration_url/3`).
 
   ## What deliberately stays with the callers
 
@@ -38,6 +39,8 @@ defmodule Tymeslot.Infrastructure.RedirectLocation do
   redirects. Guarding on `hops_left == 0` instead follows `n - 1`, so new
   callers use the `< 0` form.
   """
+
+  alias Tymeslot.Security.SsrfGuard
 
   @typedoc "Response headers in either shape a client hands back."
   @type headers :: map() | list()
@@ -83,6 +86,29 @@ defmodule Tymeslot.Infrastructure.RedirectLocation do
     case location_value(headers) do
       nil -> {:error, :missing_location}
       location -> resolve(location, current_url)
+    end
+  end
+
+  @doc """
+  `next_url/2` for a request to an integration's own server (a calendar feed,
+  a self-hosted video server): a hop to a port the integration address rule
+  refuses (`Tymeslot.Security.SsrfGuard.validate_port/2`) is refused as well,
+  so an address saved on an allowed port cannot bounce the request onto a
+  mail or database port. The saved address itself is not checked here; only
+  where it is entered is.
+
+  `opts[:allow_private]` is the private-address opt-out the request runs
+  under, which lifts the port rule too. `{:error, {:port, message}}` carries
+  the refusal worded for the user.
+  """
+  @spec next_integration_url(headers(), String.t(), keyword()) ::
+          {:ok, String.t()} | {:error, error() | {:port, String.t()}}
+  def next_integration_url(headers, current_url, opts \\ []) do
+    with {:ok, target} <- next_url(headers, current_url) do
+      case SsrfGuard.validate_port(target, Keyword.take(opts, [:allow_private])) do
+        :ok -> {:ok, target}
+        {:error, message} -> {:error, {:port, message}}
+      end
     end
   end
 

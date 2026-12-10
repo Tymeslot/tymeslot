@@ -12,7 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   about, so every request is SSRF-guarded, capped in size, and limited to two
   redirect hops — each hop revalidated in turn, since `HTTPClient` disables
   Req's automatic redirect following precisely so a public host cannot bounce
-  us onto an internal address. Where each hop points is resolved by
+  us onto an internal address, and each held to the integration port rule. Where each hop points is resolved by
   `Tymeslot.Infrastructure.RedirectLocation`, shared with the other two
   subsystems that follow redirects by hand.
   """
@@ -230,7 +230,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   defp handle_response(status, _body, headers, url, opts, redirects_left)
        when status in @redirect_statuses do
-    case RedirectLocation.next_url(headers, url) do
+    case RedirectLocation.next_integration_url(headers, url, port_rule_opts(opts)) do
+      {:error, {:port, _message}} -> {:error, {:blocked, :port}}
       # A 3xx whose Location is missing or not a plain HTTP target is reported
       # as the status it was, not as a redirect we silently gave up on.
       {:error, _unfollowable} -> {:error, {:http_status, status}}
@@ -247,6 +248,14 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   defp handle_response(status, _body, _headers, _url, _opts, _redirects_left),
     do: {:error, {:http_status, status}}
+
+  # The private-address opt-out the request ran under, when the caller set one.
+  defp port_rule_opts(opts) do
+    case Keyword.fetch(opts, :ssrf_allow_private) do
+      {:ok, allow_private} -> [allow_private: allow_private]
+      :error -> []
+    end
+  end
 
   # The transfer itself is capped at `@max_feed_bytes` by the HTTP client, which
   # aborts at the chunk that crosses the budget. This second check costs nothing

@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProviderReachabilityTest d
   @moduletag :integrations
 
   import Mox
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Tymeslot.Integrations.Video.Providers.CustomProvider
 
@@ -135,6 +136,45 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProviderReachabilityTest d
                CustomProvider.perform_connection_test(%{custom_meeting_url: @public_url})
 
       assert_received {:probed, "http://203.0.113.20/final"}
+    end
+
+    test "refuses a hop to a port the integration port rule refuses" do
+      with_scoped_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, false)
+
+      expect(Tymeslot.HTTPClientMock, :head, 1, fn @public_url, _headers, _opts ->
+        {:ok, %Req.Response{status: 302, headers: %{"location" => ["https://203.0.113.20:25/"]}}}
+      end)
+
+      assert {:error, message} =
+               CustomProvider.perform_connection_test(%{custom_meeting_url: @public_url})
+
+      assert message =~ "Tymeslot only connects to the usual web ports"
+    end
+
+    test "follows a hop to such a port once private video addresses are allowed" do
+      with_scoped_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
+      test_pid = self()
+
+      Mox.stub(Tymeslot.HTTPClientMock, :head, fn url, _headers, _opts ->
+        send(test_pid, {:probed, url})
+
+        case url do
+          @public_url ->
+            {:ok,
+             %Req.Response{status: 302, headers: %{"location" => ["https://203.0.113.20:25/"]}}}
+
+          _final ->
+            {:ok, %Req.Response{status: 200, headers: %{}}}
+        end
+      end)
+
+      assert {:ok, _message} =
+               CustomProvider.perform_connection_test(%{custom_meeting_url: @public_url})
+
+      assert_received {:probed, "https://203.0.113.20:25/"}
     end
 
     test "reports a hop pointing at a non-http scheme as the redirect status" do

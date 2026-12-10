@@ -81,9 +81,12 @@ defmodule Tymeslot.Security.SsrfGuard do
 
   `validate_port/2` holds an integration's address to the ports web servers
   listen on, so an account cannot point the server at a mail or database port
-  on someone else's host. It runs when an address is entered or changed, never
-  at request time: an integration saved on another port keeps syncing, since
-  refusing it there would silently break a working calendar. It shares the
+  on someone else's host. It runs when an address is entered or changed, and
+  on every redirect an integration's request is asked to follow
+  (`Tymeslot.Infrastructure.RedirectLocation.next_integration_url/3`), but
+  never on the saved address at request time: an integration saved on another
+  port keeps syncing, since refusing it there would silently break a working
+  calendar, while a redirect names an address nobody saved. It shares the
   `:prod` gate and the private-address opt-outs with the address checks.
   """
 
@@ -189,13 +192,14 @@ defmodule Tymeslot.Security.SsrfGuard do
   end
 
   @doc """
-  Save-time check that an integration address names a port web servers
+  Checks that an integration address names a port web servers
   listen on: none, 80, 443, 5232 or 8000 to 8999, plus whatever the operator
   adds through `config :tymeslot, :extra_integration_ports`
   (`EXTRA_INTEGRATION_PORTS`).
 
   Call it where an address is entered or changed, before anything connects
-  to it, and never on the request path; see "Ports" in the moduledoc. Gated
+  to it, and on a redirect's target, never on a saved address at request
+  time; see "Ports" in the moduledoc. Gated
   and relaxed as `validate_pinned/2` is: outside `:prod`, or with private
   addresses allowed (`allow_private:`, defaulting to the calendar opt-out),
   every port passes. A refusal is logged with its port and host, the evidence
