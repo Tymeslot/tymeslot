@@ -47,7 +47,7 @@ defmodule Tymeslot.Bookings.RescheduleGate do
     gate_type = gate_meeting_type(meeting_type, meeting)
 
     cond do
-      Approval.required?(gate_type) and reenters_gate?(meeting) ->
+      reenters_gate?(gate_type, meeting) ->
         requested_at = DateTime.truncate(Clock.utc_now(), :second)
 
         %{
@@ -88,13 +88,24 @@ defmodule Tymeslot.Bookings.RescheduleGate do
   defp gate_meeting_type(_meeting_type, %{meeting_type_id: nil}), do: nil
   defp gate_meeting_type(meeting_type, _meeting), do: meeting_type
 
-  # Only these two statuses mean the invitee is expecting a decision from the
-  # host: `:confirmed` (the host already agreed, and the reschedule asks
-  # again) or `:awaiting_approval` (a held request being moved before anyone
-  # has answered). `:awaiting_payment` never reached the host in the first
-  # place, and `:expired` already lapsed and was refunded by
-  # `Meetings.Approval` — reviving either into the gate would let the host
+  # A held request that resolves no type would read as an ad-hoc booking,
+  # and so as ungated. It is not one: ad-hoc and poll meetings are always
+  # created confirmed, so a held meeting without a type is one whose type was
+  # deleted, and its host never answered it. Confirming it would let the
+  # booker approve their own request, so it re-enters the gate on the
+  # default window. This tests the resolved type, not `meeting_type_id`,
+  # which is still set on a meeting read before its type was deleted.
+  defp reenters_gate?(nil, %{status: :awaiting_approval}), do: true
+
+  # On a gated type, only these two statuses mean the invitee is expecting a
+  # decision from the host: `:confirmed` (the host already agreed, and the
+  # reschedule asks again) or `:awaiting_approval` (a held request being
+  # moved before anyone has answered). `:awaiting_payment` never reached the
+  # host in the first place, and `:expired` already lapsed and was refunded
+  # by `Meetings.Approval` — reviving either into the gate would let the host
   # approve a booking nobody paid for, or one the invitee was already given
   # their money back for.
-  defp reenters_gate?(%{status: status}), do: status in [:confirmed, :awaiting_approval]
+
+  defp reenters_gate?(gate_type, %{status: status}),
+    do: Approval.required?(gate_type) and status in [:confirmed, :awaiting_approval]
 end
