@@ -372,8 +372,8 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries do
       mixed in. Catches "token revoked, server is gone, nothing transient is
       happening" cases much earlier than the calendar trigger.
 
-  Used by `Tymeslot.Workers.IntegrationAutoPauseWorker`. Both triggers carry
-  the same outcome (pause + notify) but the worker logs which one fired.
+  Used by `Tymeslot.Integrations.HealthCheck.AutoPause`. Both triggers carry
+  the same outcome (pause + notify) but the pause logs which one fired.
   """
   @spec list_pausable(IntegrationTypes.kind(), DateTime.t(), non_neg_integer()) ::
           [IntegrationHealthStateSchema.t()]

@@ -21,8 +21,8 @@ defmodule Tymeslot.Integrations.HealthCheck.Alerting do
     * `"reauth_flags"`: calendar integrations newly flagged `needs_reauth`
       within the window. A handful a day is churn; a burst in one hour means a
       rotated client secret or a provider outage.
-    * `"auto_pause"`: integrations `Tymeslot.Workers.IntegrationAutoPauseWorker`
-      gave up on in one run. Reported by that worker via
+    * `"auto_pause"`: integrations `Tymeslot.Integrations.HealthCheck.AutoPause`
+      gave up on in one run. Reported by it via
       `report_auto_pauses/2`, as one alert per run.
 
   The first two are evaluated hourly by

@@ -49,7 +49,7 @@ defmodule Tymeslot.WorkerTestHelpers do
 
   @doc """
   Inserts an `unhealthy` integration health state row for the given user and
-  integration. Used by tests for `IntegrationAutoPauseWorker` and the recovery
+  integration. Used by tests for `HealthCheck.AutoPause` and the recovery
   flow to seed deterministic unhealthy state.
 
   ## Options
