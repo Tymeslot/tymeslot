@@ -108,10 +108,10 @@ defmodule Tymeslot.Notifications.Orchestrator do
     end
   end
 
-  # Halfway through the window (`ApprovalJobs.nudge_at/1`); a request whose
+  # Halfway through the window (`SchedulingRules.approval_nudge_at/1`); a request whose
   # deadline has already passed, or which has none, gets no nudge.
   defp schedule_approval_nudge(meeting) do
-    case ApprovalJobs.nudge_at(meeting) do
+    case SchedulingRules.approval_nudge_at(meeting) do
       nil ->
         :ok
 

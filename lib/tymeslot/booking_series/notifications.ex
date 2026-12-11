@@ -39,6 +39,7 @@ defmodule Tymeslot.BookingSeries.Notifications do
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantSchema, as: Participant
   alias Tymeslot.Notifications.Relevance
+  alias Tymeslot.Notifications.SchedulingRules
   alias Tymeslot.Repo
   alias Tymeslot.Workers.SeriesAnnouncementWorker
   alias Tymeslot.Workers.VideoRoomWorker
@@ -119,7 +120,7 @@ defmodule Tymeslot.BookingSeries.Notifications do
   defp schedule_series_nudge(_series, nil), do: :ok
 
   defp schedule_series_nudge(series, %Meeting{} = first_held) do
-    case ApprovalJobs.nudge_at(first_held) do
+    case SchedulingRules.approval_nudge_at(first_held) do
       nil ->
         :ok
 
