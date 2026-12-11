@@ -160,7 +160,8 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
                EmailSending.test_and_save_settings(
                  context.owner,
                  %{username: "new-login", password: "new-secret"},
-                 version(context.settings)
+                 version(context.settings),
+                 recent_auth(context.owner)
                )
 
       assert changes(context.owner) == ["updated"]
@@ -182,7 +183,8 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
                    from_address: "hello@example.com",
                    from_name: "Hello"
                  },
-                 :new
+                 :new,
+                 recent_auth(owner)
                )
 
       assert changes(owner) == ["added"]
@@ -193,9 +195,19 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
       use_relay(context.certificates)
       owner = EmailSendingTestHelpers.custom_sender_owner(verified_at: @now)
 
-      assert {:ok, saved} = EmailSending.test_and_save_settings(owner, first_sender(), :new)
+      assert {:ok, saved} =
+               EmailSending.test_and_save_settings(
+                 owner,
+                 first_sender(),
+                 :new,
+                 recent_auth(owner)
+               )
+
       refute saved.enabled
-      assert {:ok, enabled} = EmailSending.enable_settings(owner, Settings.version(saved))
+
+      assert {:ok, enabled} =
+               EmailSending.enable_settings(owner, Settings.version(saved), recent_auth(owner))
+
       assert enabled.enabled
 
       assert changes(owner) == ["added"]
@@ -206,7 +218,13 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
       use_relay(context.certificates)
       owner = EmailSendingTestHelpers.custom_sender_owner(verified_at: @now)
 
-      assert {:ok, saved} = EmailSending.test_and_save_settings(owner, first_sender(), :new)
+      assert {:ok, saved} =
+               EmailSending.test_and_save_settings(
+                 owner,
+                 first_sender(),
+                 :new,
+                 recent_auth(owner)
+               )
 
       stub_with(Tymeslot.EmailServiceMock, Tymeslot.Emails.EmailService)
 
@@ -215,7 +233,10 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
 
       assert_received {:email, %Email{subject: "Your email sending settings were changed"}}
       assert changes(owner) == []
-      assert {:ok, _enabled} = EmailSending.enable_settings(owner, Settings.version(saved))
+
+      assert {:ok, _enabled} =
+               EmailSending.enable_settings(owner, Settings.version(saved), recent_auth(owner))
+
       assert changes(owner) == ["enabled"]
     end
 
@@ -224,7 +245,11 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
                EmailSending.disable_settings(context.owner, version(context.settings))
 
       assert {:ok, _enabled} =
-               EmailSending.enable_settings(context.owner, {disabled.id, disabled.revision})
+               EmailSending.enable_settings(
+                 context.owner,
+                 {disabled.id, disabled.revision},
+                 recent_auth(context.owner)
+               )
 
       assert changes(context.owner) == ["disabled", "enabled"]
     end
@@ -238,7 +263,8 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
                EmailSending.test_and_save_settings(
                  context.owner,
                  %{host: "smtp.example.net", username: "smtp-login", password: "smtp-secret"},
-                 version(context.settings)
+                 version(context.settings),
+                 recent_auth(context.owner)
                )
 
       assert saved.host == "smtp.example.net"
@@ -252,7 +278,8 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
                EmailSending.test_and_save_settings(
                  context.owner,
                  %{from_address: "hello@example.com"},
-                 version(context.settings)
+                 version(context.settings),
+                 recent_auth(context.owner)
                )
 
       assert saved.from_address == "hello@example.com"
@@ -271,7 +298,8 @@ defmodule Tymeslot.EmailSending.OwnerEmailsTest do
                EmailSending.test_and_save_settings(
                  context.owner,
                  %{from_name: "Renamed brand"},
-                 version(context.settings)
+                 version(context.settings),
+                 recent_auth(context.owner)
                )
 
       assert saved.from_name == "Renamed brand"

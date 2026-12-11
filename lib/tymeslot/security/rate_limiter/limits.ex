@@ -104,6 +104,15 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               log: false
             ],
             # Auth
+            # Re-entering the password to confirm a sensitive change. Keyed on
+            # the account, since whoever guesses holds one of its sessions.
+            identity_confirmation: [
+              prefix: "identity_confirmation:user",
+              scope: :user,
+              tiers: [{"15m", 5, 15 * @minute}, {"1d", 20, @day}],
+              operation: "identity confirmation",
+              action: dgettext_noop("errors", "password confirmations")
+            ],
             signup_ip: [
               prefix: "signup:ip",
               scope: :source,

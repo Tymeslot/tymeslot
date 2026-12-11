@@ -113,6 +113,7 @@ msgstr "Feed de livre/ocupado"
 msgid "Healthy"
 msgstr "A funcionar"
 
+#: lib/tymeslot_web/live/dashboard/calendar_settings/provider_consent.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Integration not found"
@@ -123,6 +124,7 @@ msgstr "Integração não encontrada"
 msgid "Invalid calendar ID"
 msgstr "ID de calendário inválido"
 
+#: lib/tymeslot_web/live/dashboard/calendar_settings/provider_consent.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Invalid request"

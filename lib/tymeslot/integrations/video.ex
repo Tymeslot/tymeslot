@@ -3,8 +3,16 @@ defmodule Tymeslot.Integrations.Video do
   UI-agnostic facade for video integration business logic.
 
   Exposes a cohesive API used by web components without any LiveView/socket coupling.
+
+  Connecting a video account, starting or reconnecting an OAuth connection,
+  and an edit that changes where an integration points (its server, meeting
+  link or credentials) need a recent sign-in: the acting browser's session
+  token as the `:session_token` option (`Tymeslot.Auth.RecentAuth`), refused
+  with `{:error, :reauthentication_required}` otherwise. Renaming, toggling
+  and disconnecting need none.
   """
 
+  alias Tymeslot.Auth
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.AccessToken
@@ -12,6 +20,7 @@ defmodule Tymeslot.Integrations.Video do
   alias Tymeslot.Integrations.Video.AttrsCasting
   alias Tymeslot.Integrations.Video.Connection
   alias Tymeslot.Integrations.Video.Disconnect
+  alias Tymeslot.Integrations.Video.JoinHostRestriction
   alias Tymeslot.Integrations.Video.MeetingLinkTemplate
   alias Tymeslot.Integrations.Video.OAuth
   alias Tymeslot.Integrations.Video.OAuthCallback
@@ -22,6 +31,7 @@ defmodule Tymeslot.Integrations.Video do
   alias Tymeslot.Integrations.Video.Urls
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.EncryptedString
 
   @behaviour Tymeslot.Security.EncryptedStorage
@@ -181,13 +191,29 @@ defmodule Tymeslot.Integrations.Video do
   # ---------------
   # Create
   # ---------------
+  @doc """
+  Connects a video account for `user_id`. Needs a recent sign-in
+  (`opts[:session_token]`, see the moduledoc). A user already holding their
+  total of video integrations is refused with
+  `{:error, {:total_reached, :video_integrations}}`
+  (`Tymeslot.Security.AccountTotals`), as is an OAuth connection of a new
+  account (`complete_oauth/4`).
+  """
   @spec create_integration(
           pos_integer(),
           provider(),
-          %{(String.t() | atom()) => term()}
+          %{(String.t() | atom()) => term()},
+          keyword()
         ) ::
           {:ok, any()} | {:error, any()}
-  def create_integration(user_id, provider, attrs) when is_integer(user_id) and is_map(attrs) do
+  def create_integration(user_id, provider, attrs, opts \\ [])
+      when is_integer(user_id) and is_map(attrs) do
+    with :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]) do
+      create_for_provider(user_id, provider, attrs)
+    end
+  end
+
+  defp create_for_provider(user_id, provider, attrs) do
     case ProviderConfig.parse(provider) do
       {:ok, provider} ->
         attrs
@@ -208,8 +234,10 @@ defmodule Tymeslot.Integrations.Video do
   # are connected through their callback (`complete_oauth/4`) rather than
   # here, so they skip the checks that need a user-supplied config.
   defp create_pipeline(provider, attrs) do
-    with :ok <- check_no_duplicate(provider, attrs),
+    with :ok <- AccountTotals.check(:video_integrations, attrs.user_id),
+         :ok <- check_no_duplicate(provider, attrs),
          :ok <- validate_new_config(provider, attrs),
+         :ok <- JoinHostRestriction.check(attrs.user_id, provider, attrs),
          :ok <- probe_on_create(provider, attrs) do
       create(attrs)
     end
@@ -304,11 +332,17 @@ defmodule Tymeslot.Integrations.Video do
   @doc """
   Updates a video integration owned by `user_id`. See
   `Tymeslot.Integrations.Video.Update` for how credentials are kept, replaced
-  and removed.
+  and removed, and for which edits need a recent sign-in
+  (`opts[:session_token]`).
   """
-  @spec update_integration(pos_integer(), pos_integer(), %{(String.t() | atom()) => term()}) ::
+  @spec update_integration(
+          pos_integer(),
+          pos_integer(),
+          %{(String.t() | atom()) => term()},
+          keyword()
+        ) ::
           {:ok, any()} | {:error, any()}
-  defdelegate update_integration(user_id, id, attrs), to: Update, as: :run
+  defdelegate update_integration(user_id, id, attrs, opts \\ []), to: Update, as: :run
 
   # ---------------
   # Delete
@@ -506,37 +540,49 @@ defmodule Tymeslot.Integrations.Video do
   # ---------------
   # OAuth URL generation
   # ---------------
-  @spec oauth_authorization_url(pos_integer(), provider()) ::
-          {:ok, String.t()} | {:error, String.t()}
-  def oauth_authorization_url(user_id, provider) when is_integer(user_id) do
-    case ProviderConfig.parse(provider) do
-      {:ok, parsed} -> OAuth.authorization_url(parsed, user_id)
-      _other -> {:error, "Provider does not support OAuth"}
+  @doc """
+  The authorisation URL that starts connecting a Google Meet, Teams or Zoom
+  account. Needs a recent sign-in (`opts[:session_token]`).
+  """
+  @spec oauth_authorization_url(pos_integer(), provider(), keyword()) ::
+          {:ok, String.t()} | {:error, :reauthentication_required | String.t()}
+  def oauth_authorization_url(user_id, provider, opts \\ []) when is_integer(user_id) do
+    with :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]) do
+      case ProviderConfig.parse(provider) do
+        {:ok, parsed} -> OAuth.authorization_url(parsed, user_id)
+        _other -> {:error, "Provider does not support OAuth"}
+      end
     end
   end
 
   @doc """
   Generates an OAuth reconnect URL for an existing integration.
-  Passes login_hint and integration_id for targeted re-authorization.
+  Passes login_hint and integration_id for targeted re-authorization. Needs
+  a recent sign-in (`opts[:session_token]`), as a new connection does: the
+  callback refuses an account other than the one connected only when the row
+  recorded which account that was, so a reconnect could otherwise attach any
+  account the user signs in to.
   """
-  @spec oauth_reconnect_url(pos_integer(), VideoIntegrationSchema.t()) ::
-          {:ok, String.t()} | {:error, String.t()}
-  def oauth_reconnect_url(user_id, integration) do
-    opts = [
-      integration_id: integration.id,
-      login_hint: integration.provider_account_email
-    ]
+  @spec oauth_reconnect_url(pos_integer(), VideoIntegrationSchema.t(), keyword()) ::
+          {:ok, String.t()} | {:error, :reauthentication_required | String.t()}
+  def oauth_reconnect_url(user_id, integration, opts \\ []) do
+    with :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]) do
+      reconnect_opts = [
+        integration_id: integration.id,
+        login_hint: integration.provider_account_email
+      ]
 
-    case ProviderConfig.parse_known(integration.provider) do
-      {:ok, parsed} ->
-        if OAuth.supported?(parsed) do
-          OAuth.reconnect_url(parsed, user_id, opts)
-        else
+      case ProviderConfig.parse_known(integration.provider) do
+        {:ok, parsed} ->
+          if OAuth.supported?(parsed) do
+            OAuth.reconnect_url(parsed, user_id, reconnect_opts)
+          else
+            {:error, "Provider does not support OAuth reconnection"}
+          end
+
+        _other ->
           {:error, "Provider does not support OAuth reconnection"}
-        end
-
-      _other ->
-        {:error, "Provider does not support OAuth reconnection"}
+      end
     end
   end
 end

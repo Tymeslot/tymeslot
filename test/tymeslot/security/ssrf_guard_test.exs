@@ -67,6 +67,7 @@ defmodule Tymeslot.Security.SsrfGuardTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Security.SsrfGuard
+  alias Tymeslot.Test.LogCapture
 
   describe "validate_pinned/2" do
     test "returns the addresses it approved so the connect can be pinned to one" do
@@ -215,6 +216,108 @@ defmodule Tymeslot.Security.SsrfGuardTest do
     test "explicit allow_private: true opt overrides the default and permits private hosts" do
       with_scoped_config(:tymeslot, :dns_resolver_module, SsrfGuardPrivateResolver)
       assert :ok = SsrfGuard.validate("http://10.0.0.1/dav.php", allow_private: true)
+    end
+  end
+
+  describe "validate_port/2 (production)" do
+    setup do
+      with_scoped_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      :ok
+    end
+
+    test "refuses a public host on a mail or database port, naming the ports allowed" do
+      for url <- ["https://victim.example:25/", "https://cache.example.com:6379"] do
+        assert {:error, message} = SsrfGuard.validate_port(url)
+        assert message =~ "80, 443, 5232, 8000-8999"
+      end
+    end
+
+    test "accepts the web ports and the self-hosted range" do
+      for url <- [
+            "https://caldav.example.com:443/dav/",
+            "https://radicale.example.com:5232/",
+            "https://nextcloud.example.com:8080/remote.php/dav",
+            "http://baikal.example.com:80/dav.php",
+            "https://baikal.example.com:8999/"
+          ] do
+        assert {url, :ok} == {url, SsrfGuard.validate_port(url)}
+      end
+    end
+
+    test "accepts an address that names no port" do
+      assert :ok = SsrfGuard.validate_port("https://caldav.example.com/dav/")
+      assert :ok = SsrfGuard.validate_port("http://caldav.example.com/dav/")
+    end
+
+    test "accepts the ports the operator adds, and names them when refusing" do
+      with_scoped_config(:tymeslot, :extra_integration_ports, [3000..3000, 9000..9100])
+
+      assert :ok = SsrfGuard.validate_port("https://mirotalk.example.com:3000")
+      assert :ok = SsrfGuard.validate_port("https://talk.example.com:9050")
+      assert {:error, message} = SsrfGuard.validate_port("https://talk.example.com:9101")
+      assert message =~ "8000-8999, 3000, 9000-9100"
+    end
+
+    test "logs the refused port and host, never the rest of the address" do
+      LogCapture.attach(scope: :test)
+
+      assert {:error, _message} =
+               SsrfGuard.validate_port("https://user:secret@victim.example:25/token-abc")
+
+      event = LogCapture.await_log("refused for its port")
+
+      assert LogCapture.user_metadata(event)[:port] == 25
+      assert LogCapture.user_metadata(event)[:host] == "victim.example"
+      refute LogCapture.dump(event) =~ "secret"
+      refute LogCapture.dump(event) =~ "token-abc"
+    end
+
+    test "passes the saved address's own host and port, whatever the path" do
+      saved = "https://dav.example.com:25/"
+
+      assert :ok = SsrfGuard.validate_port("https://DAV.example.com:25/dav/me/", saved: saved)
+
+      assert {:error, _message} =
+               SsrfGuard.validate_port("https://other.example.com:25/", saved: saved)
+
+      assert {:error, _message} =
+               SsrfGuard.validate_port("https://dav.example.com:6379/", saved: saved)
+    end
+
+    test "is skipped under the calendar private-address opt-out" do
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
+
+      assert :ok = SsrfGuard.validate_port("https://victim.example:25/")
+    end
+
+    test "is skipped when the caller passes its subsystem's opt-out" do
+      assert :ok = SsrfGuard.validate_port("https://victim.example:25/", allow_private: true)
+
+      assert {:error, _message} =
+               SsrfGuard.validate_port("https://victim.example:25/", allow_private: false)
+    end
+  end
+
+  describe "validate_port/2 (non-production)" do
+    test "accepts any port, so dev and test can reach local containers" do
+      with_scoped_config(:tymeslot, :environment, :test)
+
+      assert :ok = SsrfGuard.validate_port("http://localhost:25/")
+    end
+  end
+
+  describe "parse_ports!/1" do
+    test "reads ports and ranges, ignoring spaces and empty entries" do
+      assert SsrfGuard.parse_ports!(" 3000, 9000-9100,,") == [3000..3000, 9000..9100]
+    end
+
+    test "raises on an entry that is not a port or an ascending range" do
+      for spec <- ["http", "70000", "9100-9000", "0", "3000-"] do
+        assert_raise ArgumentError, ~r/EXTRA_INTEGRATION_PORTS/, fn ->
+          SsrfGuard.parse_ports!(spec)
+        end
+      end
     end
   end
 end

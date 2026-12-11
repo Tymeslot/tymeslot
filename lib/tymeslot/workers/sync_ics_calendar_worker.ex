@@ -92,7 +92,8 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
 
         {:discard, "Subscription has no feed URL"}
 
-      # The HTTP client has already logged the refusal.
+      # Already logged where it was refused: an address by the HTTP client, a
+      # redirect to a refused port by `SsrfGuard.validate_port/2`.
       {:error, {:blocked, _reason} = blocked} ->
         CalendarIntegrationQueries.mark_sync_error(integration, Feed.sync_error_message(blocked))
         {:discard, @blocked_url}

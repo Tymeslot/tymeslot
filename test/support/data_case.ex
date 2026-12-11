@@ -34,6 +34,8 @@ defmodule Tymeslot.DataCase do
       import Ecto.Query
       import Tymeslot.DataCase
       import Tymeslot.Factory
+      import Tymeslot.RecentAuthHelpers
+      import Tymeslot.SendingBudgetHelpers
     end
   end
 

@@ -4,10 +4,15 @@ defmodule Tymeslot.EmailSending do
   is required before saving and enabling a configuration. Booking notifications
   snapshot the public sender once and load credentials separately at delivery.
 
-  Saving asks for no re-authentication, so every committed change except a
-  display-name edit emails the owner (`EmailScheduler.schedule_custom_sender_changed/3`),
-  scheduled in the transaction that writes it. A tested save that is then
-  switched on sends one notice, not two.
+  A change that could send the owner's mail or credentials elsewhere (a
+  server, login or From address, or switching on) needs a recent sign-in
+  (`Tymeslot.Auth.RecentAuth`; the browser's `:session_token`), else
+  `{:error, :reauthentication_required}` before any network work. A
+  display-name edit, switching off and deleting need none: an owner can undo
+  at once a change they did not make. Every change but a display-name edit
+  also emails the owner (`EmailScheduler.schedule_custom_sender_changed/3`),
+  scheduled in the transaction that writes it; a tested save then switched on
+  sends one notice, not two.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -253,6 +258,9 @@ defmodule Tymeslot.EmailSending do
   Refused with `{:error, :not_acknowledged}`, before any network work, until
   the owner has acknowledged how custom sending works (`acknowledge/1`).
 
+  Any change but a display-name edit needs a recent sign-in (see the
+  moduledoc), checked before the candidate is tested.
+
   `expected_version` is `:new` for a first configuration and `{id, revision}`
   for an existing one, so deleted settings cannot be replaced by a stale form. Stored credentials
   are reused when their edit fields are blank. Client-supplied lifecycle and
@@ -261,8 +269,11 @@ defmodule Tymeslot.EmailSending do
   Test and booking sends share a node-local owner connection reservation;
   contention returns `{:error, :rate_limited}` before opening another socket.
   """
-  @spec test_and_save_settings(UserSchema.t(), map(), :new | Settings.version()) :: result()
-  def test_and_save_settings(user, attrs, expected_version) when is_map(attrs) do
+  @spec test_and_save_settings(UserSchema.t(), map(), :new | Settings.version(), keyword()) ::
+          result()
+  def test_and_save_settings(user, attrs, expected_version, opts \\ [])
+
+  def test_and_save_settings(user, attrs, expected_version, opts) when is_map(attrs) do
     with {:ok, user_id} <- verified_owner_id(user),
          :ok <- require_available(user_id),
          {:ok, user} <- current_verified_owner(user_id),
@@ -270,6 +281,7 @@ defmodule Tymeslot.EmailSending do
          :ok <- valid_version(expected_version),
          {:ok, settings} <- load_revision(user_id, expected_version),
          changeset = SendingIdentitySchema.changeset(settings, attrs),
+         :ok <- admit_save(settings, changeset, user_id, opts),
          {:ok, candidate} <- Changeset.apply_action(changeset, :validate),
          {:ok, _receipt} <- test_candidate(user, candidate),
          {:ok, saved} <- save_tested(user_id, settings, changeset) do
@@ -280,19 +292,22 @@ defmodule Tymeslot.EmailSending do
     end
   end
 
-  def test_and_save_settings(_user, _attrs, _revision), do: {:error, :invalid_settings}
+  def test_and_save_settings(_user, _attrs, _revision, _opts), do: {:error, :invalid_settings}
 
   @doc """
   Enables only the owner's current tested revision. Testing needs the owner's
   acknowledgement (`acknowledge/1`), so enabling asks for none of its own.
+  Switching a disabled identity on needs a recent sign-in (see the
+  moduledoc).
   """
-  @spec enable_settings(UserSchema.t(), Settings.version()) :: result()
-  def enable_settings(user, expected_version) do
+  @spec enable_settings(UserSchema.t(), Settings.version(), keyword()) :: result()
+  def enable_settings(user, expected_version, opts \\ []) do
     with {:ok, user_id} <- verified_owner_id(user),
          :ok <- require_available(user_id),
          {:ok, _current_user} <- current_verified_owner(user_id),
          :ok <- valid_version(expected_version),
          {:ok, settings} <- load_existing_revision(user_id, expected_version),
+         :ok <- require_recent_auth(lifecycle_change(settings, true), user_id, opts),
          :ok <- tested?(settings),
          {:ok, _credentials} <- transport_credentials(settings),
          {:ok, saved} <- set_enabled(settings, true) do
@@ -548,6 +563,16 @@ defmodule Tymeslot.EmailSending do
       settings |> Changeset.change(enabled: enabled) |> update_lifecycle()
     end)
   end
+
+  # A change the owner is emailed about could send their mail or credentials
+  # elsewhere; nil (a display-name edit, or none) cannot.
+  defp admit_save(settings, changeset, user_id, opts),
+    do: require_recent_auth(saved_change(settings, changeset), user_id, opts)
+
+  defp require_recent_auth(nil, _user_id, _opts), do: :ok
+
+  defp require_recent_auth(_change, user_id, opts),
+    do: Auth.require_recent_authentication(user_id, opts[:session_token])
 
   # Re-enabling an enabled identity, or disabling a disabled one, changes nothing.
   defp lifecycle_change(%SendingIdentitySchema{enabled: enabled}, enabled), do: nil

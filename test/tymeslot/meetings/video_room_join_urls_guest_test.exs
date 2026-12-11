@@ -207,7 +207,7 @@ defmodule Tymeslot.Meetings.VideoRoomJoinUrlsGuestTest do
   defp create_jitsi(user, credentials) do
     attrs = Map.merge(%{name: "Our Jitsi", base_url: @jitsi_server}, Map.new(credentials))
 
-    {:ok, integration} = Video.create_integration(user.id, :jitsi, attrs)
+    {:ok, integration} = Video.create_integration(user.id, :jitsi, attrs, recent_auth(user.id))
     integration
   end
 

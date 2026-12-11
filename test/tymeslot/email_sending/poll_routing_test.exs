@@ -283,7 +283,11 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
     refute_email_sent()
 
     assert {:ok, _enabled} =
-             EmailSending.enable_settings(context.owner, {disabled.id, disabled.revision})
+             EmailSending.enable_settings(
+               context.owner,
+               {disabled.id, disabled.revision},
+               recent_auth(context.owner)
+             )
 
     use_relay(context.certificates)
     assert :ok = run(job("send_poll_participant_link", %{"participant_id" => remaining.id}))

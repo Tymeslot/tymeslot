@@ -18,7 +18,9 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
   alias Tymeslot.Integrations.Calendar.Exchange.Creation, as: ExchangeCreation
   alias Tymeslot.Integrations.Calendar.InputValidation, as: CalendarInputValidation
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Utils.SanitizeMerge
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.CalendarSettings.Components
   alias TymeslotWeb.Dashboard.CalendarSettingsComponent
   alias TymeslotWeb.Helpers.FormErrors
@@ -148,7 +150,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
   # refused in-process and wrote nothing.
   def handle_event("add_subscription", %{"integration" => params}, socket) do
     user_id = socket.assigns.current_user.id
-    metadata = socket.assigns.security_metadata
+    opts = [metadata: socket.assigns.security_metadata, session_token: session_token(socket)]
 
     socket =
       socket
@@ -156,7 +158,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
       |> start_async(
         :create_subscription,
         Tasks.with_context(fn ->
-          Calendar.create_subscription_with_validation(user_id, params, metadata: metadata)
+          Calendar.create_subscription_with_validation(user_id, params, opts)
         end)
       )
 
@@ -197,7 +199,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
     Calendar.create_exchange_with_validation(
       user_id,
       Map.put(params, "calendar_list", calendar_list),
-      metadata: socket.assigns.security_metadata
+      metadata: socket.assigns.security_metadata,
+      session_token: session_token(socket)
     )
   end
 
@@ -221,7 +224,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
     Calendar.create_integration_with_validation(
       user_id,
       processed_params,
-      metadata: socket.assigns.security_metadata
+      metadata: socket.assigns.security_metadata,
+      session_token: session_token(socket)
     )
   end
 
@@ -292,6 +296,11 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
      )}
   end
 
+  defp handle_create_integration_result({:error, {:total_reached, _kind} = refusal}, socket) do
+    {:noreply,
+     assign(socket, form_errors: %{generic: [AccountTotals.message(refusal)]}, is_saving: false)}
+  end
+
   defp handle_create_integration_result({:error, {:form_errors, errors}}, socket) do
     {:noreply, assign(socket, form_errors: errors, is_saving: false)}
   end
@@ -313,6 +322,15 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
 
   defp handle_create_integration_result({:error, :unattributable}, socket),
     do: refusal_result(:unattributable, socket)
+
+  # The form keeps what was entered; confirming identity and submitting again
+  # connects it.
+  defp handle_create_integration_result({:error, :reauthentication_required}, socket) do
+    ConfirmIdentityComponent.request()
+    {:noreply, assign(socket, is_saving: false)}
+  end
+
+  defp session_token(socket), do: socket.assigns[:session_token]
 
   defp refusal_result(refusal, socket) do
     {:noreply,

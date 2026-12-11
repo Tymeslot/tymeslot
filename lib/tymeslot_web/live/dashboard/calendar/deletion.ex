@@ -373,6 +373,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
           key: {:delete, token}
         )
 
+      {:error, :sending_limit, _message} = refusal ->
+        flash(socket, CalendarEditMessages.refusal(refusal))
+
       {:error, _reason} ->
         not_scheduled(socket)
     end

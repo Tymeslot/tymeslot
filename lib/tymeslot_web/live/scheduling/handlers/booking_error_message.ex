@@ -128,6 +128,16 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage do
     )
   end
 
+  # The host's sending budget or a guest's own limit refused the guests'
+  # invitations (`Tymeslot.Security.SendingBudget`). Which one is not said:
+  # the visitor can do the same about either.
+  def message(:guests_over_sending_limit) do
+    dgettext(
+      "booking_errors",
+      "Your guests can't be invited right now. Please remove them to book, or try again later."
+    )
+  end
+
   # The booking page shows which sessions are taken; this is the fallback for
   # a surface that can only flash a message.
   def message({:occurrences_unavailable, _occurrences}) do

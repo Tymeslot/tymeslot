@@ -107,7 +107,7 @@ defmodule Tymeslot.CalendarGrid.Changes do
   `Tymeslot.CalendarGrid.ScheduledDelete.schedule/4`.
   """
   @spec schedule_delete(pos_integer(), map(), EventDeletion.scope(), keyword()) ::
-          {:ok, pos_integer()} | {:error, term()}
+          {:ok, pos_integer()} | {:error, term()} | {:error, :sending_limit, String.t()}
   defdelegate schedule_delete(user_id, event, scope, opts), to: ScheduledDelete, as: :schedule
 
   @doc """
@@ -255,7 +255,9 @@ defmodule Tymeslot.CalendarGrid.Changes do
   `Tymeslot.CalendarGrid.GuestUpdate.tell/5`.
   """
   @spec tell_guests(pos_integer(), [map()], map(), map(), atom() | nil) ::
-          {:ok, :sent | :noop} | {:error, GuestUpdate.refusal() | term()}
+          {:ok, :sent | :noop}
+          | {:error, GuestUpdate.refusal() | term()}
+          | {:error, :sending_limit, String.t()}
   defdelegate tell_guests(user_id, integrations, opened_with, event, scope),
     to: GuestUpdate,
     as: :tell

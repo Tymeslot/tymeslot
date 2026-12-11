@@ -22,6 +22,7 @@ defmodule Tymeslot.Invitations do
   alias Tymeslot.Meetings.{MeetingQueries, MeetingSchema, MeetingState}
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.EncryptedString
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.Token
@@ -41,10 +42,15 @@ defmodule Tymeslot.Invitations do
   Creates an invitation for one of the host's invitation-only types. The
   returned struct carries the plaintext token, which is not recoverable from
   the database except through the encrypted column.
+
+  A host already holding their total of unused links, across all their types,
+  is refused with `{:error, {:total_reached, :invitations}}`
+  (`Tymeslot.Security.AccountTotals`).
   """
   @spec create(pos_integer(), MeetingTypeSchema.t(), map()) ::
           {:ok, InvitationSchema.t()}
           | {:error, :rate_limited, String.t()}
+          | {:error, AccountTotals.refusal()}
           | {:error, :not_invitation_only}
           | {:error, :not_found}
           | {:error, Ecto.Changeset.t()}
@@ -57,8 +63,8 @@ defmodule Tymeslot.Invitations do
     end
   end
 
-  # Validates before rate-limiting, so a rejected form spends none of the
-  # host's allowance.
+  # Validates before rate-limiting, so a rejected form, or one refused at the
+  # host's total, spends none of the host's allowance.
   defp insert_invitation(user_id, meeting_type, attrs) do
     changeset =
       InvitationSchema.creation_changeset(
@@ -67,6 +73,7 @@ defmodule Tymeslot.Invitations do
       )
 
     with :ok <- validated(changeset),
+         :ok <- AccountTotals.check(:invitations, user_id),
          :ok <- RateLimiter.check(:invitation_create, user_id) do
       InvitationQueries.insert(changeset)
     end
@@ -135,7 +142,8 @@ defmodule Tymeslot.Invitations do
 
   A revoked invitation whose expiry has passed is refused with
   `{:error, :expired}`, since reopening it would only leave it expired; nothing
-  is written.
+  is written. A reopened link is unused again, so a host already holding their
+  total of unused links is refused as `create/3` refuses them.
 
   Judged on the meetings the host can see, as `list/3` is, so every Reopen the
   list offers works. A link the host revoked while a booking through it
@@ -145,12 +153,15 @@ defmodule Tymeslot.Invitations do
   again. Had the host left it revoked, verification would refuse it instead.
   """
   @spec reopen(pos_integer(), pos_integer()) ::
-          {:ok, InvitationSchema.t()} | {:error, :not_found | :not_reopenable | :expired}
+          {:ok, InvitationSchema.t()}
+          | {:error, :not_found | :not_reopenable | :expired}
+          | {:error, AccountTotals.refusal()}
   def reopen(user_id, id) do
     now = Clock.utc_now()
 
     with_invitation(user_id, id, fn invitation ->
-      with :ok <- check_reopenable(invitation, host_consuming_meeting(invitation), now) do
+      with :ok <- check_reopenable(invitation, host_consuming_meeting(invitation), now),
+           :ok <- AccountTotals.check(:invitations, user_id) do
         invitation |> InvitationSchema.reopen_changeset(now) |> InvitationQueries.update()
       end
     end)

@@ -24,6 +24,8 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
   # name => {key passed to `check/2`, the bucket keys it must charge}
   @expected %{
     custom_sender_test: {42, ["custom_sender_test:user:42"]},
+    identity_confirmation:
+      {42, ["identity_confirmation:user:42:15m", "identity_confirmation:user:42:1d"]},
     signup_ip:
       {@ip, ["signup:ip:203.0.113.9:10m", "signup:ip:203.0.113.9:1h", "signup:ip:203.0.113.9:1d"]},
     signup_email:
@@ -115,6 +117,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
          "calendar_event_move:42:1d"
        ]},
     meeting_type_write: {42, ["meeting_type_write:42"]},
+    poll_create: {42, ["poll_create:42:10m", "poll_create:42:1d"]},
     meeting_type_autosave: {42, ["meeting_type_autosave:42"]},
     meeting_filter: {42, ["meeting_filter:42"]},
     avatar_upload: {42, ["avatar_upload:42"]},
@@ -125,6 +128,15 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     dashboard_reschedule: {42, ["dashboard_reschedule:42"]},
     dashboard_meeting_approval: {42, ["dashboard_meeting_approval:42"]},
     dashboard_add_guests: {42, ["dashboard_add_guests:42"]},
+    sending_budget_new: {42, ["sending_budget:user:42:1h", "sending_budget:user:42:1d"]},
+    sending_budget_established: {42, ["sending_budget:user:42:1h", "sending_budget:user:42:1d"]},
+    sending_budget_trusted: {42, ["sending_budget:user:42:1h", "sending_budget:user:42:1d"]},
+    first_contact_recipient:
+      {@email,
+       [
+         "first_contact_recipient:ada@example.com:1h",
+         "first_contact_recipient:ada@example.com:1d"
+       ]},
     dashboard_quick_add_meeting: {42, ["dashboard_quick_add_meeting:42"]},
     connect_status_check: {42, ["connect_status_check:42"]},
     payment_initiation: {42, ["payment_initiation:user:42"]},

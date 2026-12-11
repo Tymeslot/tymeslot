@@ -36,24 +36,20 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Creation do
   @doc """
   Validates and creates an Exchange (EWS) integration.
 
-  Returns the same result shapes as
+  Needs a recent sign-in (`Creation.admit_write/2`) and returns the same
+  result shapes as
   `Tymeslot.Integrations.Calendar.Creation.create_with_validation/3`.
   """
   @spec create_with_validation(user_id(), %{String.t() => term()}, keyword()) ::
           {:ok, CalendarIntegrationSchema.t()}
-          | {:error,
-             {:form_errors, %{String.t() => term()}}
-             | {:changeset, Ecto.Changeset.t()}
-             | {:rate_limited, String.t()}
-             | :unattributable
-             | :duplicate_integration}
+          | {:error, Creation.refusal() | :duplicate_integration}
   def create_with_validation(user_id, params, opts \\ [])
       when is_integer(user_id) and is_map(params) do
     metadata = Keyword.get(opts, :metadata, %{})
 
     with {:ok, sanitized} <-
            CalendarInputValidation.validate_exchange_form(params, metadata: metadata),
-         :ok <- Creation.check_write_budget(user_id),
+         :ok <- Creation.admit_write(user_id, opts),
          :ok <- check_no_duplicate(user_id, sanitized),
          attrs <- attrs(user_id, sanitized, params),
          # Ahead of the probe, which reaches an endpoint the organiser typed and

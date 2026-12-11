@@ -46,6 +46,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted do
 
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Activation
+  alias Tymeslot.Bookings.GuestBudget
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.HeldMeetings
@@ -212,6 +213,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted do
   # them to work.  A failure here does not roll back the payment
   # transition: the read is handed to `Workers.BackfillCharge`.
   defp after_payment(paid, meeting, pending, object) do
+    GuestBudget.spend(meeting)
     PaymentCompletion.backfill_charge_id(paid, object)
     PaymentCompletion.emit_payment_succeeded(paid, meeting)
     HeldMeetings.broadcast(meeting.id, :paid)

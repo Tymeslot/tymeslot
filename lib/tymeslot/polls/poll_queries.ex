@@ -116,6 +116,14 @@ defmodule Tymeslot.Polls.PollQueries do
     |> Repo.aggregate(:count)
   end
 
+  @doc "Counts the user's polls that are not yet over: drafts and open ones."
+  @spec count_unfinished_for_user(pos_integer()) :: non_neg_integer()
+  def count_unfinished_for_user(user_id) do
+    PollSchema
+    |> where([p], p.user_id == ^user_id and p.status in [:draft, :open])
+    |> Repo.aggregate(:count)
+  end
+
   @doc """
   Whether `poll_id` takes votes only from people its host invited, read from
   the database rather than from a struct that may predate the host's switch.

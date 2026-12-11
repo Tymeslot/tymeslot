@@ -114,10 +114,15 @@ defmodule Tymeslot.Integrations.Video.UrlKeyedIntegrationsTest do
         {:ok, integration} = connect(ctx, unquote(old_url))
 
         assert {:ok, edited} =
-                 Video.update_integration(user.id, integration.id, %{
-                   name: "Renamed",
-                   provider_account_id: "https://elsewhere.example.com"
-                 })
+                 Video.update_integration(
+                   user.id,
+                   integration.id,
+                   %{
+                     name: "Renamed",
+                     provider_account_id: "https://elsewhere.example.com"
+                   },
+                   recent_auth(user.id)
+                 )
 
         assert edited.provider_account_id ==
                  AccountKey.key_for(unquote(provider), unquote(old_url))
@@ -156,12 +161,23 @@ defmodule Tymeslot.Integrations.Video.UrlKeyedIntegrationsTest do
   # The provider and its address field come from the describe's tags.
   defp connect(%{user: user, provider: provider, field: field}, url) do
     attrs = %{:name => "Video #{System.unique_integer([:positive])}", field => url}
-    Video.create_integration(user.id, provider, Map.merge(attrs, secret(provider)))
+
+    Video.create_integration(
+      user.id,
+      provider,
+      Map.merge(attrs, secret(provider)),
+      recent_auth(user.id)
+    )
   end
 
   defp edit(%{user: user, field: field}, integration, url),
     do:
-      Video.update_integration(user.id, integration.id, %{:name => integration.name, field => url})
+      Video.update_integration(
+        user.id,
+        integration.id,
+        %{:name => integration.name, field => url},
+        recent_auth(user.id)
+      )
 
   defp secret(:mirotalk), do: %{api_key: "mirotalk-api-key"}
   defp secret(_provider), do: %{}

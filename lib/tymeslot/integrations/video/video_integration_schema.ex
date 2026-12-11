@@ -393,10 +393,12 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationSchema do
   # into private-address video hosts must also be able to store one, or the
   # switch permits a URL that can never be entered.
   defp apply_url_validations(changeset, fields) do
-    block_private_ips = not SsrfGuard.allow_private_for_video?()
+    allow_private = SsrfGuard.allow_private_for_video?()
 
     Enum.reduce(fields, changeset, fn field, acc ->
-      URLValidator.validate_url(acc, field, block_private_ips: block_private_ips)
+      acc
+      |> URLValidator.validate_url(field, block_private_ips: not allow_private)
+      |> URLValidator.validate_port(field, allow_private: allow_private)
     end)
   end
 

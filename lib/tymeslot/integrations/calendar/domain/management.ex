@@ -22,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Security.AccountTotals
   require Logger
 
   @write_unauthorized_message dgettext_noop(
@@ -123,7 +124,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   """
   @spec create_calendar_integration(integration_attrs()) ::
           {:ok, CalendarIntegrationSchema.t()}
-          | {:error, Ecto.Changeset.t() | %{discovery: String.t()}}
+          | {:error, Ecto.Changeset.t() | %{discovery: String.t()} | AccountTotals.refusal()}
   def create_calendar_integration(attrs) do
     with {:ok, discovered_attrs} <- Discovery.maybe_discover_calendars(attrs),
          {:ok, integration} <- insert_integration(discovered_attrs),
@@ -144,18 +145,23 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   `Tymeslot.Integrations.Calendar.PrimaryElection`). For every path that
   creates an integration, including an OAuth callback, which has already
   resolved its calendars.
+
+  A user already holding their total of calendar integrations is refused with
+  `{:error, {:total_reached, :calendar_integrations}}`
+  (`Tymeslot.Security.AccountTotals`), counted under the same lock so that
+  concurrent connections cannot pass it together.
   """
   @spec insert_integration(%{required(:user_id) => user_id(), optional(atom()) => term()}) ::
-          {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
+          {:ok, CalendarIntegrationSchema.t()}
+          | {:error, Ecto.Changeset.t() | AccountTotals.refusal()}
   def insert_integration(%{user_id: user_id} = attrs) do
     PrimaryElection.under_lock(user_id, fn ->
-      case CalendarIntegrationQueries.create(attrs) do
-        {:ok, integration} ->
-          PrimaryElection.adopt_if_vacant(integration)
-          integration
-
-        {:error, changeset} ->
-          Repo.rollback(changeset)
+      with :ok <- AccountTotals.check(:calendar_integrations, user_id),
+           {:ok, integration} <- CalendarIntegrationQueries.create(attrs) do
+        PrimaryElection.adopt_if_vacant(integration)
+        integration
+      else
+        {:error, reason} -> Repo.rollback(reason)
       end
     end)
   end

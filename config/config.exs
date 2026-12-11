@@ -37,6 +37,11 @@ config :tymeslot,
   # Usernames nobody may choose beyond the built-in ones, for routes an overlay
   # adds: a username is the first segment of its host's booking links.
   extra_reserved_usernames: [],
+  # Whether a new username that passes for a well-known brand (`paypal`,
+  # `dhl-support`) is refused; see `Tymeslot.Profiles.ReservedPaths.reserved?/1`.
+  # On, since anyone can sign up on a public instance; an instance whose users
+  # are all known may turn it off.
+  reserve_brand_usernames: true,
   # Whether meeting payments (booker pays at booking time) is enabled.
   # Self-hosters opt in by setting :meeting_payments_enabled to true.
   # A downstream overlay may override this in its own config.
@@ -44,6 +49,10 @@ config :tymeslot,
   # Whether users may send booking emails from their own email server.
   # An admin setting (Tymeslot.AppSettings), pinned by CUSTOM_SENDER_ENABLED.
   custom_sender_enabled: false,
+  # How long after signing in, or confirming their identity, a user may change
+  # where their mail, bookings or credentials go (custom sender, calendar and
+  # video connections) without confirming again. See Tymeslot.Auth.RecentAuth.
+  recent_auth_window_minutes: 15,
   # Application fee charged on top of meeting payments, in basis points
   # (1 bp = 0.01%). 0 = no fee. SaaS may override per environment.
   payment_application_fee_bp: 0,
@@ -659,6 +668,19 @@ config :tymeslot, :invitation_limits,
   per_host_hour: 60,
   per_host_day: 300
 
+# The most of each kind one account may hold at once (see
+# Tymeslot.Security.AccountTotals). A deployment raises any of them in its own
+# config, e.g. `config :tymeslot, :account_totals, meeting_types: 500`, and
+# `nil` turns one off. Read at runtime.
+config :tymeslot, :account_totals,
+  meeting_types: 100,
+  # Drafts and polls still open for votes
+  open_polls: 200,
+  calendar_integrations: 20,
+  video_integrations: 20,
+  # Invitation links not yet revoked, expired or booked
+  invitations: 100
+
 # Poll email rate limits, counted per address emailed (see
 # Tymeslot.Polls.EmailLimits). A deployment overrides any key in its own
 # config, e.g. `config :tymeslot, :poll_email_limits, per_recipient_day: 20`.
@@ -672,6 +694,33 @@ config :tymeslot, :poll_email_limits,
   per_recipient_day: 10,
   # Voting-link requests on one poll, from anyone
   link_requests_per_poll_hour: 30
+
+# How many days an account stays `:new` to Tymeslot.Security.AccountStanding.
+# Read at run time.
+config :tymeslot, :new_account_days, 7
+
+# Whether a `:new` account (Tymeslot.Security.AccountStanding) may only point
+# a video link or server at a well-known meeting service
+# (Tymeslot.Integrations.Video.JoinHostRestriction). Off by default: a
+# self-hosted install's first account is always new, and its own Jitsi or
+# MiroTalk server is the usual video service. Read at run time.
+config :tymeslot, :restrict_new_account_video_hosts, false
+
+# The invitations an account makes the platform send to addresses it types
+# (calendar events, quick-add meetings, guests added to a booking, guests a
+# visitor brings to a booking on its pages), counted per address (see
+# Tymeslot.Security.SendingBudget). Each account standing
+# (Tymeslot.Security.AccountStanding) has its own hourly and daily budget;
+# one address receives at most so many such invitations, whoever sends them.
+# A deployment overrides any key in its own config, e.g.
+# `config :tymeslot, :sending_budget, established: [per_day: 2_000]`.
+# Read at compile time: set it in build config, never in config/runtime.exs.
+config :tymeslot, :sending_budget,
+  new: [per_hour: 30, per_day: 100],
+  established: [per_hour: 200, per_day: 1_000],
+  trusted: [per_hour: 500, per_day: 3_000],
+  per_recipient_hour: 5,
+  per_recipient_day: 20
 
 # Payment amount bounds in cents to prevent extreme charges
 config :tymeslot, :payment_amount_limits,

@@ -282,6 +282,19 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
   defp except_integration(query, id), do: where(query, [v], v.id != ^id)
 
   @doc """
+  Counts the user's video integrations, active or not. Soft-deleted rows are
+  left out: they await purge by the disconnect worker and are already gone
+  from the user's point of view.
+  """
+  @spec count_for_user(pos_integer()) :: non_neg_integer()
+  def count_for_user(user_id) do
+    VideoIntegrationSchema
+    |> exclude_deleted()
+    |> where([v], v.user_id == ^user_id)
+    |> Repo.aggregate(:count)
+  end
+
+  @doc """
   Creates a new video integration.
   """
   @spec create(map()) :: {:ok, VideoIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}

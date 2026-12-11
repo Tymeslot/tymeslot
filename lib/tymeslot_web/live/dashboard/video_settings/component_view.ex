@@ -182,6 +182,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.ComponentView do
         id="edit-video-modal"
         integrations={@integrations}
         current_user={@current_user}
+        session_token={@session_token}
       />
 
       <%!-- Delete Confirmation Modal --%>

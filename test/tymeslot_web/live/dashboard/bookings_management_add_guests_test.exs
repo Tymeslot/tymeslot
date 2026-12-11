@@ -26,6 +26,8 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementAddGuestsTest do
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Security.AccountStanding
+  alias Tymeslot.Security.RateLimiter
 
   setup :verify_on_exit!
 
@@ -209,6 +211,32 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementAddGuestsTest do
       view |> element("button", "Send invitation") |> render_click()
 
       assert render(view) =~ HTML.html_escape(message)
+      assert GuestQueries.list_for_meeting(meeting.id) == []
+
+      refute_enqueued(
+        worker: Tymeslot.Workers.EmailWorker,
+        args: %{"action" => "send_guest_invitations", "meeting_id" => meeting.id}
+      )
+    end
+
+    test "sending invitations is refused once the host's sending budget is spent", %{
+      conn: conn,
+      user: user
+    } do
+      meeting = upcoming_meeting(user)
+      {:ok, view, _html} = live(conn, ~p"/dashboard/meetings")
+
+      view |> element("#add-guests-#{meeting.id}") |> render_click()
+      stage(view, "one@example.com")
+      stage(view, "two@example.com")
+
+      # A new account may invite 30 addresses an hour; 29 are spent elsewhere.
+      assert AccountStanding.tier(user) == :new
+      :ok = RateLimiter.consume(:sending_budget_new, user.id, 29)
+
+      view |> element("button", "Send invitation") |> render_click()
+
+      assert render(view) =~ "you can invite 1 more person for now"
       assert GuestQueries.list_for_meeting(meeting.id) == []
 
       refute_enqueued(

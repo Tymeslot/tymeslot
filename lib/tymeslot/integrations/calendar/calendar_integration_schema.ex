@@ -282,6 +282,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     |> URLValidator.validate_url(:base_url,
       block_private_ips: not SsrfGuard.allow_private_for_calendar?()
     )
+    |> URLValidator.validate_port(:base_url,
+      allow_private: SsrfGuard.allow_private_for_calendar?()
+    )
     |> encrypt_credentials()
     |> foreign_key_constraint(:user_id)
     |> check_constraint(:provider, name: :calendar_integrations_provider_check)

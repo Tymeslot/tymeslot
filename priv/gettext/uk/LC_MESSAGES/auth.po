@@ -489,6 +489,7 @@ msgstr "Ви вже увійшли в систему."
 msgid "You must be logged in to access this page."
 msgstr "Щоб переглянути цю сторінку, потрібно увійти в систему."
 
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #: lib/tymeslot_web/hooks/auth_live_session_hook.ex
 #, elixir-autogen, elixir-format
 msgid "Your session has expired. Please log in again."

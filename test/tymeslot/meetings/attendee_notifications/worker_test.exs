@@ -14,6 +14,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.WorkerTest do
   alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Repo
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.EmailWorker
 
   setup do
@@ -55,17 +56,43 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.WorkerTest do
         |> Changeset.change(summary: "new title")
         |> Repo.update()
 
-      args = %{
-        "event_id" => event.id,
-        "kind" => "provider_calendar_event",
-        "action" => "update"
-      }
-
-      assert :ok = perform_job(Worker, args)
+      assert :ok = perform_job(Worker, update_args(event))
 
       reloaded = Repo.get!(ProviderCalendarEventSchema, event.id)
       assert reloaded.ical_sequence == 1
       assert reloaded.last_notified_state["title"] == "new title"
+    end
+
+    # Nothing is charged where the job sends, so a guest never charged for
+    # the event is left out; with nobody left, the change waits for the next
+    # notice the organiser asks for, which charges them and announces it.
+    test "keeps the baseline, sending nothing, when none of the guests was charged for it", %{
+      event: event,
+      baseline_state: baseline_state
+    } do
+      {:ok, event} = event |> Changeset.change(summary: "new title") |> Repo.update()
+      args = %{"event_id" => event.id, "kind" => "provider_calendar_event", "action" => "update"}
+
+      LogCapture.with_capture([scope: :test], fn -> assert :ok = perform_job(Worker, args) end)
+
+      assert all_enqueued(worker: EmailWorker) == []
+
+      reloaded = Repo.get!(ProviderCalendarEventSchema, event.id)
+      assert reloaded.ical_sequence == 0
+      assert reloaded.last_notified_state == baseline_state
+
+      dropped = LogCapture.await_log("never charged for the event")
+      assert %{dropped: 1, kept: 0} = LogCapture.user_metadata(dropped)
+
+      assert :ok = perform_job(Worker, update_args(event))
+
+      assert [job] =
+               all_enqueued(
+                 worker: EmailWorker,
+                 args: %{"action" => "send_event_update_notification"}
+               )
+
+      assert job.args["attendee_emails"] == ["a@x.com"]
     end
 
     # The dispatch (an EmailWorker insert) and the new baseline commit in one
@@ -78,7 +105,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.WorkerTest do
         |> Repo.update()
 
       {:ok, job} =
-        %{"event_id" => event.id, "kind" => "provider_calendar_event", "action" => "update"}
+        event
+        |> update_args()
         |> Worker.new()
         |> Oban.insert()
 
@@ -470,7 +498,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.WorkerTest do
     )
   end
 
+  # The update as "Tell guests" asks for it, having charged the guests on
+  # the event to its owner's sending budget.
   defp update_args(event) do
+    if stored = Repo.reload(event), do: invited_guests!(stored)
     %{"event_id" => event.id, "kind" => "provider_calendar_event", "action" => "update"}
   end
 

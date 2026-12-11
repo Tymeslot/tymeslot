@@ -31,6 +31,16 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Recipients do
     MapSet.union(declined_emails(event), owner_emails(owner_user_id))
   end
 
+  @doc """
+  `attendees` less the organiser's own addresses and anyone who declined
+  (`excluded/2`).
+  """
+  @spec reject_excluded([map()], map(), pos_integer() | nil) :: [map()]
+  def reject_excluded(attendees, event, owner_user_id) do
+    excluded = excluded(event, owner_user_id)
+    Enum.reject(attendees, &(email(&1) in excluded))
+  end
+
   @doc "An attendee's address, trimmed and lower-cased; nil when it has none."
   @spec email(map()) :: String.t() | nil
   def email(attendee) do

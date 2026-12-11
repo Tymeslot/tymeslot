@@ -275,7 +275,9 @@ defmodule Tymeslot.Integrations.Video.Providers.LinkRoom do
 
   A URL whose scheme is not http or https is refused before any request is
   made. Returns the final 2xx status, or the status of a 3xx whose target
-  cannot be followed, since that is still a host that answered. Every failure,
+  cannot be followed or names a port the integration port rule refuses
+  (`Tymeslot.Security.SsrfGuard.validate_port/2`), since that is still a host
+  that answered; such a target is never requested. Every failure,
   the scheme refusal included, carries a user-facing message.
   """
   @spec probe(String.t()) :: {:ok, non_neg_integer()} | {:error, String.t()}
@@ -392,9 +394,16 @@ defmodule Tymeslot.Integrations.Video.Providers.LinkRoom do
 
   defp classify_probe(%{status: status} = response, url, hops_left, deadline)
        when status in 300..399 do
-    case RedirectLocation.next_url(Map.get(response, :headers, %{}), url) do
-      # A 3xx we cannot follow is still a host that answered, so the probe
-      # reports the status rather than calling the URL unreachable.
+    case RedirectLocation.next_integration_url(
+           Map.get(response, :headers, %{}),
+           url,
+           allow_private: SsrfGuard.allow_private_for_video?()
+         ) do
+      # A 3xx we cannot or may not follow (a target on a port the integration
+      # port rule refuses) is still a host that answered, so the probe reports
+      # the status rather than calling the URL unreachable. The background
+      # health check runs this probe on saved links, and a server that
+      # redirects to such a port must not be reported to its owner as broken.
       {:error, _unfollowable} -> {:ok, status}
       {:ok, target} -> check_reachable(target, hops_left - 1, deadline)
     end

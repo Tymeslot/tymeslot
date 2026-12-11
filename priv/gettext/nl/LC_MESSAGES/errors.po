@@ -980,3 +980,81 @@ msgstr "kan alleen worden ingesteld bij een Exchange-koppeling"
 #, elixir-autogen, elixir-format
 msgid "is your own mailbox"
 msgstr "is je eigen postvak"
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "%{emails} has been sent too many invitations recently. Please try again later."
+msgid_plural "%{emails} have been sent too many invitations recently. Please try again later."
+msgstr[0] "%{emails} heeft de laatste tijd te veel uitnodigingen ontvangen. Probeer het later opnieuw."
+msgstr[1] "%{emails} hebben de laatste tijd te veel uitnodigingen ontvangen. Probeer het later opnieuw."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That would pass your sending limit for invitations: you can invite %{count} more person for now."
+msgid_plural "That would pass your sending limit for invitations: you can invite %{count} more people for now."
+msgstr[0] "Daarmee kom je boven je verzendlimiet voor uitnodigingen: je kunt voorlopig nog %{count} persoon uitnodigen."
+msgstr[1] "Daarmee kom je boven je verzendlimiet voor uitnodigingen: je kunt voorlopig nog %{count} personen uitnodigen."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "You have reached your sending limit for invitations. Please try again later."
+msgstr "Je hebt je verzendlimiet voor uitnodigingen bereikt. Probeer het later opnieuw."
+
+#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#, elixir-autogen, elixir-format
+msgid "new polls"
+msgstr "nieuwe peilingen"
+
+#: lib/tymeslot/security/rate_limiter/limits.ex
+#, elixir-autogen, elixir-format
+msgid "password confirmations"
+msgstr "wachtwoordbevestigingen"
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} calendar integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} calendar integrations, and you have reached that. Remove some to connect another."
+msgstr[0] "Een account kan maximaal %{count} agendakoppeling hebben, en dat aantal heb je bereikt. Verwijder er een of meer om een nieuwe toe te voegen."
+msgstr[1] "Een account kan maximaal %{count} agendakoppelingen hebben, en dat aantal heb je bereikt. Verwijder er een of meer om een nieuwe toe te voegen."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} meeting type, and you have reached that. Delete some to create another."
+msgid_plural "An account can have at most %{count} meeting types, and you have reached that. Delete some to create another."
+msgstr[0] "Een account kan maximaal %{count} soort afspraak hebben, en dat aantal heb je bereikt. Verwijder er een of meer om een nieuwe aan te maken."
+msgstr[1] "Een account kan maximaal %{count} soorten afspraken hebben, en dat aantal heb je bereikt. Verwijder er een of meer om een nieuwe aan te maken."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} poll open or in draft, and you have reached that. Cancel or delete some to start another."
+msgid_plural "An account can have at most %{count} polls open or in draft, and you have reached that. Cancel or delete some to start another."
+msgstr[0] "Een account kan maximaal %{count} peiling hebben die open staat of nog in concept is, en dat aantal heb je bereikt. Annuleer of verwijder er een of meer om een nieuwe te starten."
+msgstr[1] "Een account kan maximaal %{count} peilingen hebben die open staan of nog in concept zijn, en dat aantal heb je bereikt. Annuleer of verwijder er een of meer om een nieuwe te starten."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} unused invitation link, and you have reached that. Revoke some to create another."
+msgid_plural "An account can have at most %{count} unused invitation links, and you have reached that. Revoke some to create another."
+msgstr[0] "Een account kan maximaal %{count} ongebruikte uitnodigingslink hebben, en dat aantal heb je bereikt. Trek er een of meer in om een nieuwe aan te maken."
+msgstr[1] "Een account kan maximaal %{count} ongebruikte uitnodigingslinks hebben, en dat aantal heb je bereikt. Trek er een of meer in om een nieuwe aan te maken."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} video integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} video integrations, and you have reached that. Remove some to connect another."
+msgstr[0] "Een account kan maximaal %{count} videokoppeling hebben, en dat aantal heb je bereikt. Verwijder er een of meer om een nieuwe toe te voegen."
+msgstr[1] "Een account kan maximaal %{count} videokoppelingen hebben, en dat aantal heb je bereikt. Verwijder er een of meer om een nieuwe toe te voegen."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than a new account can invite at once: up to %{count} person. Invite fewer people, or try again once your account is older."
+msgid_plural "That is more people than a new account can invite at once: up to %{count} people. Invite fewer people, or try again once your account is older."
+msgstr[0] "Dat zijn meer mensen dan een nieuw account in één keer kan uitnodigen: maximaal %{count} persoon. Nodig minder mensen uit of probeer het opnieuw als je account wat langer bestaat."
+msgstr[1] "Dat zijn meer mensen dan een nieuw account in één keer kan uitnodigen: maximaal %{count} personen. Nodig minder mensen uit of probeer het opnieuw als je account wat langer bestaat."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than your account can invite at once: up to %{count} person. Invite fewer people."
+msgid_plural "That is more people than your account can invite at once: up to %{count} people. Invite fewer people."
+msgstr[0] "Dat zijn meer mensen dan je account in één keer kan uitnodigen: maximaal %{count} persoon. Nodig minder mensen uit."
+msgstr[1] "Dat zijn meer mensen dan je account in één keer kan uitnodigen: maximaal %{count} personen. Nodig minder mensen uit."

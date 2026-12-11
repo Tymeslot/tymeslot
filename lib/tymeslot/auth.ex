@@ -18,6 +18,7 @@ defmodule Tymeslot.Auth do
     ErrorFormatter,
     PasswordReset,
     PasswordUpdate,
+    RecentAuth,
     Registration,
     SocialAuthentication,
     UserQueries,
@@ -445,6 +446,18 @@ defmodule Tymeslot.Auth do
     do: user.provider_email || user.email
 
   def google_signup_login_hint(_user), do: nil
+
+  @doc """
+  `:ok` when `session_token` names a session of `user_id` that signed in or
+  confirmed its identity recently, else `{:error, :reauthentication_required}`.
+  The guard for changes that could send a user's mail, bookings or
+  credentials elsewhere; see `Tymeslot.Auth.RecentAuth`.
+  """
+  @spec require_recent_authentication(pos_integer() | nil, String.t() | nil) ::
+          :ok | {:error, :reauthentication_required}
+  defdelegate require_recent_authentication(user_id, session_token),
+    to: RecentAuth,
+    as: :require_recent
 
   @doc """
   Gets a user by email.

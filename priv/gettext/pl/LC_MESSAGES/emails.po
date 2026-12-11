@@ -557,3 +557,8 @@ msgstr "Spotkanie wideo:"
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"
 msgstr "Zarezerwowano przez twoją stronę „%{page}”"
+
+#: lib/tymeslot/emails/shared/meeting/video_section.ex
+#, elixir-autogen, elixir-format
+msgid "Opens %{host}"
+msgstr "Otwiera stronę %{host}"

@@ -15,6 +15,8 @@ defmodule Tymeslot.Infrastructure.RedirectLocationTest do
   @moduletag :security
   @moduletag :unit
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
+
   alias Tymeslot.Infrastructure.RedirectLocation
 
   doctest RedirectLocation
@@ -115,6 +117,55 @@ defmodule Tymeslot.Infrastructure.RedirectLocationTest do
       # the second to protect the first.
       assert {:ok, "http://other.example.com/hook"} =
                RedirectLocation.next_url(%{"location" => "http://other.example.com/hook"}, @base)
+    end
+  end
+
+  describe "next_integration_url/3" do
+    setup do
+      with_scoped_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      :ok
+    end
+
+    test "refuses a hop to a port integrations may not use, with the user's message" do
+      assert {:error, {:port, message}} =
+               RedirectLocation.next_integration_url(
+                 %{"location" => "https://other.example.com:25/x"},
+                 @base
+               )
+
+      assert message =~ "Tymeslot only connects to the usual web ports"
+    end
+
+    test "follows a hop to an allowed port" do
+      assert {:ok, "https://other.example.com:8080/x"} =
+               RedirectLocation.next_integration_url(
+                 %{"location" => "https://other.example.com:8080/x"},
+                 @base
+               )
+    end
+
+    test "lets any port through under the private-address opt-out" do
+      assert {:ok, "https://other.example.com:25/x"} =
+               RedirectLocation.next_integration_url(
+                 %{"location" => "https://other.example.com:25/x"},
+                 @base,
+                 allow_private: true
+               )
+    end
+
+    test "lets any port through outside production" do
+      with_scoped_config(:tymeslot, :environment, :dev)
+
+      assert {:ok, "https://other.example.com:25/x"} =
+               RedirectLocation.next_integration_url(
+                 %{"location" => "https://other.example.com:25/x"},
+                 @base
+               )
+    end
+
+    test "keeps next_url/2's refusals" do
+      assert {:error, :missing_location} = RedirectLocation.next_integration_url(%{}, @base)
     end
   end
 end

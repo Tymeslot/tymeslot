@@ -22,6 +22,8 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Meetings.AttendeeNotifications
+  alias Tymeslot.Meetings.AttendeeNotifications.Charges
+  alias Tymeslot.Security.SendingBudget
 
   @type refusal :: :booking | :unauthorized | :read_only | :not_organiser
 
@@ -32,13 +34,18 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
 
   `{:ok, :sent}` once the update is on its way, `{:ok, :noop}` when there
   is nothing guests would see or nobody to tell, `{:error, refusal}` when
-  the user may not send it, and `{:error, reason}` when it could not be
-  enqueued.
+  the user may not send it, `{:error, :sending_limit, message}` when the
+  guests the user never invited through Tymeslot do not fit their sending
+  budget (`AttendeeNotifications.Charges.charge/3`), and
+  `{:error, reason}` when it could not be enqueued.
   """
   @spec tell(pos_integer(), [map()], map(), map(), atom() | nil) ::
-          {:ok, :sent | :noop} | {:error, refusal() | term()}
+          {:ok, :sent | :noop}
+          | {:error, refusal() | term()}
+          | SendingBudget.refusal()
   def tell(user_id, integrations, opened_with, event, scope) do
     with :ok <- EditGuard.guest_update(user_id, integrations, event),
+         :ok <- Charges.charge(event, guests(event), user_id),
          do: send_update(user_id, opened_with, event, scope)
   end
 
@@ -46,7 +53,7 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
     do: AttendeeNotifications.series_updated_confirm(opened_with, event, user_id, scope)
 
   defp send_update(_user_id, opened_with, event, _scope) do
-    guests = event |> Map.get(:attendees) |> List.wrap() |> Enum.map(&Attendee.normalise/1)
+    guests = guests(event)
 
     case AttendeeNotifications.event_updated(opened_with, event, guests) do
       {:needs_confirmation, summary} ->
@@ -56,6 +63,9 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
         {:ok, :noop}
     end
   end
+
+  defp guests(event),
+    do: event |> Map.get(:attendees) |> List.wrap() |> Enum.map(&Attendee.normalise/1)
 
   @doc """
   When the update held for `event`'s guests goes out, or nil when none is

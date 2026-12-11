@@ -561,3 +561,8 @@ msgstr "Videohovor:"
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"
 msgstr "Rezervováno přes vaši stránku „%{page}“"
+
+#: lib/tymeslot/emails/shared/meeting/video_section.ex
+#, elixir-autogen, elixir-format
+msgid "Opens %{host}"
+msgstr "Otevře se %{host}"

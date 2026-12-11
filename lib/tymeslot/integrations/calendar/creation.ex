@@ -4,6 +4,7 @@ defmodule Tymeslot.Integrations.Calendar.Creation do
   enforcing primary-integration invariants.
   """
 
+  alias Tymeslot.Auth
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
@@ -16,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.Creation do
   alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Calendar.Shared.ErrorHandler
   alias Tymeslot.Integrations.Calendar.Shared.PathUtils
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Utils.SanitizeMerge
   alias Tymeslot.Workers.SyncIcsCalendarWorker
@@ -26,18 +28,32 @@ defmodule Tymeslot.Integrations.Calendar.Creation do
 
   @type user_id :: pos_integer()
 
+  @typedoc "Why a creation entry point refused, in the shape the web layer renders."
+  @type refusal ::
+          {:form_errors, %{String.t() => term()}}
+          | {:changeset, Ecto.Changeset.t()}
+          | {:rate_limited, String.t()}
+          | AccountTotals.refusal()
+          | :unattributable
+          | :reauthentication_required
+
   @caldav_provider_strings ProviderConfig.caldav_based_provider_strings()
 
   @doc """
   Validates incoming params (security-aware), creates the integration with
   `create/2`, and ensures the first integration becomes primary.
 
+  Connecting an account needs a recent sign-in (`admit_write/2`).
+  `:metadata` carries the client for the validation's security log.
+
   Returns:
     {:ok, %CalendarIntegrationSchema{}}
     {:error, {:form_errors, map()}}
     {:error, {:changeset, %Ecto.Changeset{}}}
     {:error, {:rate_limited, String.t()}}
+    {:error, {:total_reached, :calendar_integrations}}
     {:error, :unattributable}
+    {:error, :reauthentication_required}
     {:error, term()}
   """
   @spec create_with_validation(user_id(), %{String.t() => term()}, keyword()) ::
@@ -55,34 +71,22 @@ defmodule Tymeslot.Integrations.Calendar.Creation do
     with :ok <- check_creatable_provider(params["provider"]),
          {:ok, sanitized} <-
            CalendarInputValidation.validate_calendar_integration_form(params, metadata: metadata),
-         :ok <- check_write_budget(user_id),
+         :ok <- admit_write(user_id, opts),
          validated <- SanitizeMerge.merge(params, sanitized),
          :ok <- check_no_duplicate_calendar(user_id, validated),
          {:ok, integration} <- create(validated, user_id) do
       {:ok, integration}
     else
-      {:error, :duplicate_integration} ->
-        {:error, :duplicate_integration}
-
-      {:error, %Ecto.Changeset{} = cs} ->
-        {:error, {:changeset, cs}}
-
-      # `Creation.prevalidate_config/1`'s refusal, passed straight up still
-      # tagged — see its doc.
-      {:error, {:rate_limited, _message} = refusal} ->
-        {:error, refusal}
-
-      {:error, :unattributable} ->
-        {:error, :unattributable}
-
-      {:error, validation_errors} when is_map(validation_errors) ->
-        {:error, {:form_errors, validation_errors}}
+      refusal -> refusal(refusal)
     end
   end
 
   @doc """
   Creates a calendar integration from params that have already passed form
   validation, with provider-specific parsing and the pre-validation probe.
+
+  It asks for no recent sign-in: it is for system callers (seeding, dev
+  tooling). A user's own connection goes through `create_with_validation/3`.
   """
   @spec create(%{String.t() => term()}, user_id()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t() | term()}
@@ -108,22 +112,19 @@ defmodule Tymeslot.Integrations.Calendar.Creation do
   encrypted rather than in `base_url`. Its single calendar is built here,
   read-only, so it can never be resolved as a booking target.
 
-  Returns the same result shapes as `create_with_validation/3`.
+  Needs a recent sign-in as `create_with_validation/3` does. Returns the same
+  result shapes.
   """
   @spec create_subscription_with_validation(user_id(), %{String.t() => term()}, keyword()) ::
           {:ok, Tymeslot.Integrations.Calendar.CalendarIntegrationSchema.t()}
-          | {:error,
-             {:form_errors, %{String.t() => term()}}
-             | {:changeset, Ecto.Changeset.t()}
-             | {:rate_limited, String.t()}
-             | :unattributable}
+          | {:error, refusal()}
   def create_subscription_with_validation(user_id, params, opts)
       when is_integer(user_id) and is_map(params) do
     metadata = Keyword.get(opts, :metadata, %{})
 
     with {:ok, sanitized} <-
            CalendarInputValidation.validate_ics_subscription_form(params, metadata: metadata),
-         :ok <- check_write_budget(user_id),
+         :ok <- admit_write(user_id, opts),
          :ok <- check_no_duplicate_subscription(user_id, sanitized["url"]),
          attrs <- subscription_attrs(user_id, sanitized),
          # Ahead of the probe, for the reason given in `create/2`.
@@ -136,21 +137,30 @@ defmodule Tymeslot.Integrations.Calendar.Creation do
       enqueue_initial_sync(integration)
       {:ok, integration}
     else
-      {:error, :duplicate_integration} ->
-        {:error, :duplicate_integration}
-
-      {:error, %Ecto.Changeset{} = cs} ->
-        {:error, {:changeset, cs}}
-
-      {:error, {:rate_limited, _message} = refusal} ->
-        {:error, refusal}
-
-      {:error, :unattributable} ->
-        {:error, :unattributable}
-
-      {:error, validation_errors} when is_map(validation_errors) ->
-        {:error, {:form_errors, validation_errors}}
+      refusal -> refusal(refusal)
     end
+  end
+
+  @doc """
+  Lets a submission that has passed form validation through to a write: it
+  needs a recent sign-in, `opts[:session_token]` being the acting browser's
+  session token (`Tymeslot.Auth.RecentAuth`), and room under the account's
+  total of calendar integrations (`Tymeslot.Security.AccountTotals`), and is
+  then charged to the write budget (`check_write_budget/1`), so a refused one
+  costs nothing.
+
+  The total is checked again under the lock the insert takes
+  (`Management.insert_integration/1`); checking it here as well refuses a
+  submission before it probes the server it names.
+  """
+  @spec admit_write(user_id(), keyword()) ::
+          :ok
+          | {:error,
+             :reauthentication_required | AccountTotals.refusal() | {:rate_limited, String.t()}}
+  def admit_write(user_id, opts) do
+    with :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]),
+         :ok <- AccountTotals.check(:calendar_integrations, user_id),
+         do: check_write_budget(user_id)
   end
 
   @doc """
@@ -173,6 +183,17 @@ defmodule Tymeslot.Integrations.Calendar.Creation do
       {:error, :rate_limited, message} -> {:error, {:rate_limited, message}}
     end
   end
+
+  # A refusal from either creation pipeline, in the shape the web layer
+  # renders. A rate-limit refusal (the write budget's, or
+  # `prevalidate_config/1`'s) passes up still tagged; see its doc.
+  defp refusal({:error, %Ecto.Changeset{} = cs}), do: {:error, {:changeset, cs}}
+  defp refusal({:error, {:rate_limited, _message}} = refused), do: refused
+  defp refusal({:error, {:total_reached, _kind}} = refused), do: refused
+  defp refusal({:error, errors}) when is_map(errors), do: {:error, {:form_errors, errors}}
+
+  # `:duplicate_integration`, `:unattributable`, `:reauthentication_required`.
+  defp refusal({:error, reason}) when is_atom(reason), do: {:error, reason}
 
   # A fresh subscription contributes zero busy time until the fallback sweep
   # next runs, up to `@subscription_interval` later, while showing as

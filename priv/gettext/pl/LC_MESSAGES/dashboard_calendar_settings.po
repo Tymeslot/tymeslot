@@ -110,6 +110,7 @@ msgstr "Kanał zajętości"
 msgid "Healthy"
 msgstr "Działa poprawnie"
 
+#: lib/tymeslot_web/live/dashboard/calendar_settings/provider_consent.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Integration not found"
@@ -120,6 +121,7 @@ msgstr "Nie znaleziono integracji"
 msgid "Invalid calendar ID"
 msgstr "Nieprawidłowy identyfikator kalendarza"
 
+#: lib/tymeslot_web/live/dashboard/calendar_settings/provider_consent.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Invalid request"

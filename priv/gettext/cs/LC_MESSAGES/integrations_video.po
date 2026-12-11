@@ -652,3 +652,8 @@ msgstr "Chyba serveru Whereby (stav %{status}) – zkuste to prosím později"
 #, elixir-autogen, elixir-format
 msgid "Whereby refused the API key. Edit this integration and enter a new API key."
 msgstr "Služba Whereby odmítla API klíč. Upravte tuto integraci a zadejte nový API klíč."
+
+#: lib/tymeslot/integrations/video/join_host_restriction.ex
+#, elixir-autogen, elixir-format
+msgid "While your account is new, video links can only point to a well-known meeting service, such as Zoom, Google Meet, Microsoft Teams, Webex, Whereby or meet.jit.si. This keeps people from using new accounts to send links to unknown sites. You can use your own address once your account is a few days old."
+msgstr "Dokud je váš účet nový, může odkaz na videoschůzku vést jen na některou ze známých služeb pro schůzky, například Zoom, Google Meet, Microsoft Teams, Webex, Whereby nebo meet.jit.si. Brání to tomu, aby lidé používali nové účty k rozesílání odkazů na neznámé weby. Vlastní adresu budete moci použít, jakmile bude váš účet starý několik dní."

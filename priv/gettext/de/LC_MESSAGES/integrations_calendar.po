@@ -886,3 +886,8 @@ msgstr "Tymeslot konnte das Postfach %{address} nicht erreichen. Seine zuletzt b
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read the calendar of %{address}: ask its owner to share it with you, or remove it."
 msgstr "Tymeslot konnte den Kalender von %{address} nicht lesen: Bitten Sie die betreffende Person, ihn für Sie freizugeben, oder entfernen Sie das Postfach."
+
+#: lib/tymeslot/integrations/calendar/ics/feed.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar feed redirects to a port Tymeslot does not connect to. Tymeslot only follows a feed's redirects to the usual web ports."
+msgstr "Der Kalender-Feed leitet an einen Port weiter, mit dem sich Tymeslot nicht verbindet. Tymeslot folgt den Weiterleitungen eines Feeds nur zu den üblichen Web-Ports."

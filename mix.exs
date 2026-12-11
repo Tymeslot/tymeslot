@@ -114,6 +114,9 @@ defmodule Tymeslot.MixProject do
       {:swoosh, "~> 1.27"},
       # Required by Swoosh's Mailgun adapter (multipart request bodies).
       {:multipart, "~> 0.4"},
+      # Shows an internationalised join-link host as the punycode a browser
+      # opens (`Tymeslot.Integrations.Video.JoinHosts`). Swoosh requires it too.
+      {:idna, "~> 8.0"},
       {:finch, "~> 0.20"},
       {:req, "~> 0.7"},
       {:telemetry_metrics, "~> 1.0"},

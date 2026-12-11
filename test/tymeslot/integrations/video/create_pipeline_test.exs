@@ -21,37 +21,58 @@ defmodule Tymeslot.Integrations.Video.CreatePipelineTest do
 
   test "refuses a malformed custom link before saving it", %{user: user} do
     assert {:error, "Invalid URL format. Please provide a valid HTTP/HTTPS URL."} =
-             Video.create_integration(user.id, :custom, %{
-               "name" => "Room",
-               "custom_meeting_url" => "not a link"
-             })
+             Video.create_integration(
+               user.id,
+               :custom,
+               %{
+                 "name" => "Room",
+                 "custom_meeting_url" => "not a link"
+               },
+               recent_auth(user.id)
+             )
 
     assert Video.list_integrations(user.id) == []
   end
 
   test "connects a well-formed custom link", %{user: user} do
     assert {:ok, _integration} =
-             Video.create_integration(user.id, :custom, %{
-               "name" => "Room",
-               "custom_meeting_url" => "https://meet.example.com/standing-room"
-             })
+             Video.create_integration(
+               user.id,
+               :custom,
+               %{
+                 "name" => "Room",
+                 "custom_meeting_url" => "https://meet.example.com/standing-room"
+               },
+               recent_auth(user.id)
+             )
   end
 
   test "refuses a second kMeet before the database is asked", %{user: user} do
-    assert {:ok, _first} = Video.create_integration(user.id, :kmeet, %{"name" => "kMeet"})
+    assert {:ok, _first} =
+             Video.create_integration(user.id, :kmeet, %{"name" => "kMeet"}, recent_auth(user.id))
 
     assert {:error, :provider_already_connected} =
-             Video.create_integration(user.id, :kmeet, %{"name" => "kMeet again"})
+             Video.create_integration(
+               user.id,
+               :kmeet,
+               %{"name" => "kMeet again"},
+               recent_auth(user.id)
+             )
   end
 
   # The duplicate is decided first, so a repeat is answered as one even when
   # its config would also be refused.
   test "answers a repeated Jitsi server as a duplicate", %{user: user} do
     attrs = %{"name" => "Jitsi", "base_url" => "https://jitsi.example.com"}
-    assert {:ok, _first} = Video.create_integration(user.id, :jitsi, attrs)
+    assert {:ok, _first} = Video.create_integration(user.id, :jitsi, attrs, recent_auth(user.id))
 
     assert {:error, _duplicate} =
-             Video.create_integration(user.id, :jitsi, Map.put(attrs, "client_id", "half-a-pair"))
+             Video.create_integration(
+               user.id,
+               :jitsi,
+               Map.put(attrs, "client_id", "half-a-pair"),
+               recent_auth(user.id)
+             )
 
     assert length(Video.list_integrations(user.id)) == 1
   end
@@ -66,11 +87,16 @@ defmodule Tymeslot.Integrations.Video.CreatePipelineTest do
     )
 
     assert {:error, _duplicate} =
-             Video.create_integration(user.id, :mirotalk, %{
-               "name" => "MiroTalk",
-               "api_key" => "key",
-               "base_url" => "https://mirotalk.example.com"
-             })
+             Video.create_integration(
+               user.id,
+               :mirotalk,
+               %{
+                 "name" => "MiroTalk",
+                 "api_key" => "key",
+                 "base_url" => "https://mirotalk.example.com"
+               },
+               recent_auth(user.id)
+             )
   end
 
   # The API key travels with every request, and a login name or password in
@@ -83,11 +109,16 @@ defmodule Tymeslot.Integrations.Video.CreatePipelineTest do
           "https://mirotalk.example.com/#top"
         ] do
       assert {:error, message} =
-               Video.create_integration(user.id, :mirotalk, %{
-                 "name" => "MiroTalk",
-                 "api_key" => "key",
-                 "base_url" => url
-               })
+               Video.create_integration(
+                 user.id,
+                 :mirotalk,
+                 %{
+                   "name" => "MiroTalk",
+                   "api_key" => "key",
+                   "base_url" => url
+                 },
+                 recent_auth(user.id)
+               )
 
       assert message =~ "The server URL cannot contain"
     end
@@ -105,9 +136,14 @@ defmodule Tymeslot.Integrations.Video.CreatePipelineTest do
       )
 
     assert {:error, message} =
-             Video.update_integration(user.id, integration.id, %{
-               "base_url" => "https://admin:secret@mirotalk.example.com"
-             })
+             Video.update_integration(
+               user.id,
+               integration.id,
+               %{
+                 "base_url" => "https://admin:secret@mirotalk.example.com"
+               },
+               recent_auth(user.id)
+             )
 
     assert message =~ "cannot contain a login name or password"
     assert Repo.reload!(integration).base_url == "https://mirotalk.example.com"
@@ -124,9 +160,14 @@ defmodule Tymeslot.Integrations.Video.CreatePipelineTest do
       )
 
     assert {:ok, %{name: "Team room"}} =
-             Video.update_integration(user.id, integration.id, %{
-               "name" => "Team room",
-               "base_url" => "https://mirotalk.example.com/?team=1"
-             })
+             Video.update_integration(
+               user.id,
+               integration.id,
+               %{
+                 "name" => "Team room",
+                 "base_url" => "https://mirotalk.example.com/?team=1"
+               },
+               recent_auth(user.id)
+             )
   end
 end

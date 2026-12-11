@@ -1,9 +1,11 @@
 defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
   @moduledoc """
   The rate limits for the dashboard's write actions, per organiser: webhooks,
-  integrations, calendar edits, meeting types, uploads, theme and embed
-  settings, and the meeting actions. `Limits` merges these entries into its own
-  with `merge_disjoint/1`, and its moduledoc describes the shape of an entry.
+  integrations, calendar edits, meeting types, polls, uploads, theme and embed
+  settings, the meeting actions, and the organiser's sending budget with the
+  per-address limit that goes with it. `Limits` merges these entries into its
+  own with `merge_disjoint/1`, and its moduledoc describes the shape of an
+  entry.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -11,6 +13,29 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
   @minute 60_000
   @hour 60 * @minute
   @day 24 * @hour
+
+  # Invitations to addresses the organiser chooses, counted per address
+  # (`Tymeslot.Security.SendingBudget`), with one entry per account standing.
+  # The entries share their prefix and labels, so an account whose standing
+  # changes keeps what it has already spent.
+  @sending_budget Application.compile_env!(:tymeslot, :sending_budget)
+
+  sending_tiers = fn standing ->
+    budget = Keyword.fetch!(@sending_budget, standing)
+
+    [
+      {"1h", Keyword.fetch!(budget, :per_hour), @hour},
+      {"1d", Keyword.fetch!(budget, :per_day), @day}
+    ]
+  end
+
+  @sending_new_tiers sending_tiers.(:new)
+  @sending_established_tiers sending_tiers.(:established)
+  @sending_trusted_tiers sending_tiers.(:trusted)
+  @first_contact_tiers [
+    {"1h", Keyword.fetch!(@sending_budget, :per_recipient_hour), @hour},
+    {"1d", Keyword.fetch!(@sending_budget, :per_recipient_day), @day}
+  ]
 
   @limits %{
     webhook_write: [
@@ -134,6 +159,15 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
       window_ms: 30 * @minute,
       operation: "meeting type write"
     ],
+    # New polls and drafts, charged once the submission is valid
+    # (`Tymeslot.Polls.Creation`).
+    poll_create: [
+      prefix: "poll_create",
+      scope: :user,
+      tiers: [{"10m", 20, 10 * @minute}, {"1d", 100, @day}],
+      operation: "poll creation",
+      action: dgettext_noop("errors", "new polls")
+    ],
     meeting_type_autosave: [
       prefix: "meeting_type_autosave",
       scope: :user,
@@ -202,6 +236,32 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
       limit: 20,
       window_ms: 10 * @minute,
       operation: "booking request answer"
+    ],
+    sending_budget_new: [
+      prefix: "sending_budget:user",
+      scope: :user,
+      tiers: @sending_new_tiers,
+      operation: "sending budget"
+    ],
+    sending_budget_established: [
+      prefix: "sending_budget:user",
+      scope: :user,
+      tiers: @sending_established_tiers,
+      operation: "sending budget"
+    ],
+    sending_budget_trusted: [
+      prefix: "sending_budget:user",
+      scope: :user,
+      tiers: @sending_trusted_tiers,
+      operation: "sending budget"
+    ],
+    # The idea of `booking_recipient` for these invitations: one address
+    # receives only so many, whoever sends them. Keyed on the address.
+    first_contact_recipient: [
+      prefix: "first_contact_recipient",
+      scope: :email,
+      tiers: @first_contact_tiers,
+      operation: "first-contact email"
     ],
     dashboard_add_guests: [
       prefix: "dashboard_add_guests",

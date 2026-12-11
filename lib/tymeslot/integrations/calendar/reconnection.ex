@@ -28,8 +28,13 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
   mailbox the login can no longer open fail the reconnect, and the list
   cannot be edited until the login works again; the next sync reports such a
   mailbox instead.
+
+  The `_for_user` entry points act for a signed-in user and need a recent
+  sign-in (`:session_token`, see `Tymeslot.Auth.RecentAuth`): new
+  credentials can point the integration at another account.
   """
 
+  alias Tymeslot.Auth
   alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -38,6 +43,7 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
   alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Shared.PathUtils
+  alias Tymeslot.Security.SsrfGuard
   alias Tymeslot.Utils.UriUtils
 
   @type integration :: CalendarIntegrationSchema.t()
@@ -85,19 +91,34 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
     end
 
     discover = Keyword.get(opts, :discover, default_discover)
-    apply_account_change(integration, params, discover)
+
+    with :ok <- check_new_address_port(integration, Map.get(params, "url")) do
+      apply_account_change(integration, params, discover)
+    end
   end
+
+  # A new address is held to the port rule before discovery connects to it.
+  # The stored one is not, so an integration saved on another port can still
+  # be reconnected where it is; the changeset that persists the result makes
+  # the same comparison (`Tymeslot.ChangesetValidators.URL.validate_port/3`).
+  defp check_new_address_port(%CalendarIntegrationSchema{base_url: stored}, url)
+       when is_binary(url) do
+    SsrfGuard.validate_port(PathUtils.normalize_base_url(url), saved: stored)
+  end
+
+  defp check_new_address_port(_integration, _url), do: :ok
 
   @doc """
   Starts `reconnect/3` for one of `user_id`'s own integrations, looked up by
   id. An integration that is not theirs is `{:error, :not_found}`, so the id
-  can be taken from the browser.
+  can be taken from the browser. Needs a recent sign-in (`:session_token`).
   """
-  @spec reconnect_for_user(pos_integer(), pos_integer(), params()) ::
-          reconnect_ok() | {:error, :not_found} | reconnect_error()
-  def reconnect_for_user(user_id, integration_id, params)
+  @spec reconnect_for_user(pos_integer(), pos_integer(), params(), keyword()) ::
+          reconnect_ok() | {:error, :not_found | :reauthentication_required} | reconnect_error()
+  def reconnect_for_user(user_id, integration_id, params, opts \\ [])
       when is_integer(user_id) and is_integer(integration_id) and is_map(params) do
-    with {:ok, integration} <-
+    with :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]),
+         {:ok, integration} <-
            Management.get_calendar_integration(integration_id, user_id) do
       reconnect(integration, params)
     end
@@ -105,19 +126,28 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
 
   @doc """
   Finishes the account-change branch for one of `user_id`'s own integrations,
-  scoped as `reconnect_for_user/3` is. See `finalise_account_change/3`.
+  scoped as `reconnect_for_user/4` is and needing a recent sign-in as it
+  does. See `finalise_account_change/3`.
   """
-  @spec finalise_for_user(pos_integer(), pos_integer(), %{
-          required(:payload) => map(),
-          required(:selected_paths) => [String.t()]
-        }) ::
+  @spec finalise_for_user(
+          pos_integer(),
+          pos_integer(),
+          %{required(:payload) => map(), required(:selected_paths) => [String.t()]},
+          keyword()
+        ) ::
           {:ok, integration()}
-          | {:error, :not_found}
+          | {:error, :not_found | :reauthentication_required}
           | {:error, :no_calendars_selected}
           | {:error, {:changeset, Ecto.Changeset.t()}}
-  def finalise_for_user(user_id, integration_id, %{payload: payload, selected_paths: paths})
+  def finalise_for_user(
+        user_id,
+        integration_id,
+        %{payload: payload, selected_paths: paths},
+        opts \\ []
+      )
       when is_integer(user_id) and is_integer(integration_id) do
-    with {:ok, integration} <-
+    with :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]),
+         {:ok, integration} <-
            Management.get_calendar_integration(integration_id, user_id) do
       finalise_account_change(integration, payload, paths)
     end
@@ -132,16 +162,18 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
   stay as they were chosen; when none of them is found any more, every
   discovered calendar is chosen instead. A paused integration is then
   reactivated, which is refused with `{:error, :duplicate_account}` when
-  another active integration already uses the same account. Takes the
-  options `reconnect/3` takes.
+  another active integration already uses the same account. Needs a recent
+  sign-in (`:session_token`) and takes the options `reconnect/3` takes.
   """
   @spec reconnect_and_resume_for_user(pos_integer(), pos_integer(), params(), keyword()) ::
           {:ok, integration()}
-          | {:error, :not_found | :duplicate_account | :no_calendars_selected}
+          | {:error,
+             :not_found | :duplicate_account | :no_calendars_selected | :reauthentication_required}
           | reconnect_error()
   def reconnect_and_resume_for_user(user_id, integration_id, params, opts \\ [])
       when is_integer(user_id) and is_integer(integration_id) and is_map(params) do
-    with {:ok, integration} <- Management.get_calendar_integration(integration_id, user_id),
+    with :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]),
+         {:ok, integration} <- Management.get_calendar_integration(integration_id, user_id),
          {:ok, :needs_calendar_selection, payload} <- reconnect(integration, params, opts),
          {:ok, updated} <-
            finalise_account_change(integration, payload, kept_paths(integration, payload)) do

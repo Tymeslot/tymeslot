@@ -74,6 +74,8 @@ defmodule Tymeslot.Integrations.Calendar.CredentialFields do
   test-connection and feed-subscription forms must all reject internal hosts
   (loopback, link-local, RFC 1918) so an authenticated user cannot probe them
   server-side any more than they can save such a URL on an integration.
+  It also refuses a port web servers do not listen on
+  (`Tymeslot.Security.SsrfGuard.validate_port/2`).
   """
   @spec validate_calendar_url(term()) :: :ok | {:error, String.t()}
   def validate_calendar_url(url), do: do_validate_calendar_url(url)
@@ -312,21 +314,28 @@ defmodule Tymeslot.Integrations.Calendar.CredentialFields do
   #
   # The same opt-out lets plain http reach a server on an internal name (a
   # Docker service name, `.lan`, `.home.arpa`), which never leaves the network.
+  #
+  # Every caller is a form taking an address for a new connection or a
+  # discovery, so the port rule applies here and the probe never reaches a
+  # port it refuses.
   defp do_validate_calendar_url(url) do
     allow_private = SsrfGuard.allow_private_for_calendar?()
 
-    UrlValidation.validate_http_url(url,
-      enforce_https_for_public: true,
-      internal_names_local: allow_private,
-      block_private_ips: not allow_private,
-      https_error_message:
-        dgettext("integrations_calendar", "Use HTTPS for non-local calendar servers"),
-      private_ip_error_message:
-        dgettext(
-          "integrations_calendar",
-          "Private or local network addresses are not allowed"
-        )
-    )
+    with :ok <-
+           UrlValidation.validate_http_url(url,
+             enforce_https_for_public: true,
+             internal_names_local: allow_private,
+             block_private_ips: not allow_private,
+             https_error_message:
+               dgettext("integrations_calendar", "Use HTTPS for non-local calendar servers"),
+             private_ip_error_message:
+               dgettext(
+                 "integrations_calendar",
+                 "Private or local network addresses are not allowed"
+               )
+           ) do
+      SsrfGuard.validate_port(url, allow_private: allow_private)
+    end
   end
 
   defp username_required_message,

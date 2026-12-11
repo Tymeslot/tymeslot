@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
   alias Tymeslot.Integrations.Video.InputValidation, as: VideoInputValidation
   alias Tymeslot.Integrations.Video.TemplateSyntax
   alias TymeslotWeb.Components.CoreComponents.Forms
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.CustomConfig.TemplatePreviewBox
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.JitsiConfig
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.KmeetConfig
@@ -125,7 +126,9 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
       {:ok, sanitized} ->
         # The validated map is the whole set of fields the provider's form
         # accepts, so anything else the browser sent never reaches the context.
-        case Video.update_integration(user_id, integration.id, sanitized) do
+        case Video.update_integration(user_id, integration.id, sanitized,
+               session_token: socket.assigns[:session_token]
+             ) do
           {:ok, _updated} ->
             send(
               self(),
@@ -143,6 +146,12 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
              |> assign(:show, false)
              |> assign(:integration, nil)
              |> assign(:saving, false)}
+
+          # A new address or credential needs a recent sign-in; what was
+          # entered stays, and saving again after confirming goes through.
+          {:error, :reauthentication_required} ->
+            ConfirmIdentityComponent.request()
+            {:noreply, assign(socket, saving: false, form_values: params)}
 
           {:error, reason} ->
             {:noreply,

@@ -26,6 +26,7 @@ defmodule Tymeslot.MeetingTypes do
   alias Tymeslot.MeetingTypes.ReminderValidation
   alias Tymeslot.MeetingTypes.Slugs
   alias Tymeslot.Repo
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Utils.UriUtils
   alias Tymeslot.Venues
 
@@ -169,10 +170,25 @@ defmodule Tymeslot.MeetingTypes do
   own texts and checked (`Tymeslot.ContentTranslations.put_copied/2`). The
   changeset never casts `translations`, which only
   `Tymeslot.ContentTranslations` writes.
+
+  An owner already holding their total of unarchived meeting types is refused
+  with `{:error, {:total_reached, :meeting_types}}`
+  (`Tymeslot.Security.AccountTotals`).
   """
   @spec create_meeting_type(map(), keyword()) ::
-          {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t() | :not_found}
+          {:ok, Ecto.Schema.t()}
+          | {:error, Ecto.Changeset.t() | :not_found | AccountTotals.refusal()}
   def create_meeting_type(attrs, opts \\ []) do
+    with :ok <- check_total(attrs), do: do_create_meeting_type(attrs, opts)
+  end
+
+  # Attributes without an owner are left to the changeset to refuse.
+  defp check_total(%{user_id: user_id}) when is_integer(user_id),
+    do: AccountTotals.check(:meeting_types, user_id)
+
+  defp check_total(_attrs), do: :ok
+
+  defp do_create_meeting_type(attrs, opts) do
     {translations, opts} = Keyword.pop(opts, :translations)
 
     result =
@@ -207,7 +223,8 @@ defmodule Tymeslot.MeetingTypes do
   includes, or an integration they have since disconnected, refuses it.
   """
   @spec duplicate_meeting_type(MeetingTypeSchema.t()) ::
-          {:ok, MeetingTypeSchema.t()} | {:error, atom() | Ecto.Changeset.t()}
+          {:ok, MeetingTypeSchema.t()}
+          | {:error, atom() | Ecto.Changeset.t() | AccountTotals.refusal()}
   def duplicate_meeting_type(%MeetingTypeSchema{user_id: user_id} = source) do
     attrs = Duplication.copy_attrs(source)
 
@@ -525,7 +542,8 @@ defmodule Tymeslot.MeetingTypes do
   Creates a meeting type from form parameters with validation.
   """
   @spec create_meeting_type_from_form(integer(), map(), map()) ::
-          {:ok, Ecto.Schema.t()} | {:error, atom() | Ecto.Changeset.t()}
+          {:ok, Ecto.Schema.t()}
+          | {:error, atom() | Ecto.Changeset.t() | AccountTotals.refusal()}
   def create_meeting_type_from_form(user_id, form_params, ui_state) do
     payment_opts = FormMapper.payment_opts(user_id)
 
@@ -595,7 +613,8 @@ defmodule Tymeslot.MeetingTypes do
   any of the host's types already using it.
   """
   @spec create_default_meeting_type(integer()) ::
-          {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t() | :not_found}
+          {:ok, Ecto.Schema.t()}
+          | {:error, Ecto.Changeset.t() | :not_found | AccountTotals.refusal()}
   def create_default_meeting_type(user_id) when is_integer(user_id) do
     taken = user_id |> get_all_meeting_types() |> MapSet.new(& &1.name)
     user_id |> Defaults.default_attrs(taken) |> create_meeting_type()

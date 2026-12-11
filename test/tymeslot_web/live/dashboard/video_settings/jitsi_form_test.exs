@@ -245,10 +245,15 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.JitsiFormTest do
       user: user
     } do
       {:ok, _first} =
-        Video.create_integration(user.id, :jitsi, %{
-          name: "Our Jitsi",
-          base_url: "https://meet.example.com"
-        })
+        Video.create_integration(
+          user.id,
+          :jitsi,
+          %{
+            name: "Our Jitsi",
+            base_url: "https://meet.example.com"
+          },
+          recent_auth(user.id)
+        )
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
 
@@ -412,10 +417,15 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.JitsiFormTest do
       user: user
     } do
       {:ok, integration} =
-        Video.create_integration(user.id, :jitsi, %{
-          name: "Open Jitsi",
-          base_url: "https://meet.example.com"
-        })
+        Video.create_integration(
+          user.id,
+          :jitsi,
+          %{
+            name: "Open Jitsi",
+            base_url: "https://meet.example.com"
+          },
+          recent_auth(user.id)
+        )
 
       integration |> Changeset.change(needs_reauth: true) |> Repo.update!()
 
@@ -454,10 +464,15 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.JitsiFormTest do
       user: user
     } do
       {:ok, integration} =
-        Video.create_integration(user.id, :jitsi, %{
-          name: "Open Jitsi",
-          base_url: "https://meet.example.com"
-        })
+        Video.create_integration(
+          user.id,
+          :jitsi,
+          %{
+            name: "Open Jitsi",
+            base_url: "https://meet.example.com"
+          },
+          recent_auth(user.id)
+        )
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
       open_edit_dialog(view, integration)
@@ -479,10 +494,15 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.JitsiFormTest do
       user: user
     } do
       {:ok, integration} =
-        Video.create_integration(user.id, :jitsi, %{
-          name: "Open Jitsi",
-          base_url: "https://meet.example.com"
-        })
+        Video.create_integration(
+          user.id,
+          :jitsi,
+          %{
+            name: "Open Jitsi",
+            base_url: "https://meet.example.com"
+          },
+          recent_auth(user.id)
+        )
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
       open_edit_dialog(view, integration)
@@ -501,12 +521,17 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.JitsiFormTest do
 
   defp create_jitsi_with_credentials(user, secret) do
     {:ok, integration} =
-      Video.create_integration(user.id, :jitsi, %{
-        name: "Our Jitsi",
-        base_url: "https://meet.example.com",
-        client_id: "tymeslot",
-        client_secret: secret
-      })
+      Video.create_integration(
+        user.id,
+        :jitsi,
+        %{
+          name: "Our Jitsi",
+          base_url: "https://meet.example.com",
+          client_id: "tymeslot",
+          client_secret: secret
+        },
+        recent_auth(user.id)
+      )
 
     integration
   end

@@ -22,6 +22,7 @@ defmodule Tymeslot.Emails.Shared.SeriesSessions do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Emails.Shared.{Cards, Formatting, JoinUrl, Sanitise, Styles}
+  alias Tymeslot.Emails.Shared.Meeting.VideoSection
 
   @type audience :: :attendee | :organizer
 
@@ -100,8 +101,25 @@ defmodule Tymeslot.Emails.Shared.SeriesSessions do
 
   defp place_html(session, audience, opts) do
     case place(session, audience, opts) do
-      {:join, url} -> link_html(dgettext("emails_booking_series", "Join the video call"), url)
+      {:join, url} -> join_html(url)
       {:text, text} -> Sanitise.sanitize_for_email(text)
+    end
+  end
+
+  # The host goes beside the link, as under every join button
+  # (`VideoSection.destination/1`).
+  defp join_html(url) do
+    case Sanitise.sanitize_web_url(url) do
+      nil ->
+        ""
+
+      _safe_url ->
+        [
+          link_html(dgettext("emails_booking_series", "Join the video call"), url),
+          VideoSection.destination(url)
+        ]
+        |> Enum.reject(&is_nil/1)
+        |> Enum.join(" &middot; ")
     end
   end
 

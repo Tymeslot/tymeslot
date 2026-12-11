@@ -248,6 +248,10 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.GuestActions do
         Flash.error(closed_message())
         socket
 
+      {:error, {:sending_limit, message}} ->
+        Flash.error(message)
+        socket
+
       {:error, :not_found} ->
         socket
 

@@ -31,6 +31,9 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
   def refusal({:error, :rate_limited, _message}),
     do: {:warning, dgettext("dashboard_calendar_events", "Too many edits. Please wait a moment.")}
 
+  # `Tymeslot.Security.SendingBudget` words its own refusal for the owner.
+  def refusal({:error, :sending_limit, message}) when is_binary(message), do: {:warning, message}
+
   def refusal({:error, :group_booking}), do: {:warning, seat_lock_message()}
 
   def refusal({:error, :syncing}),

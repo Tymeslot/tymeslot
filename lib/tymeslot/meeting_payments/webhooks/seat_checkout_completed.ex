@@ -44,6 +44,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.CreateGroup
+  alias Tymeslot.Bookings.GuestBudget
   alias Tymeslot.Bookings.SeatEffects
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -235,6 +236,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   defp slot_lost?(_reason), do: false
 
   defp settle_outcome({:ok, {:converted, paid, booking}}, object, _meta) do
+    GuestBudget.spend(booking.meeting, booking.participant)
     PaymentCompletion.backfill_charge_id(paid, object)
     PaymentCompletion.emit_payment_succeeded(paid, booking.meeting)
     :ok = Activation.after_commit(booking.on_booked_result)
