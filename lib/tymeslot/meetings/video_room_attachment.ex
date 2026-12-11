@@ -20,8 +20,8 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CalendarEventScheduler
   alias Tymeslot.Meetings.{MeetingLocation, MeetingQueries, MeetingSchema, MeetingState}
+  alias Tymeslot.Meetings.VideoRoomRelease
   alias Tymeslot.Repo
-  alias Tymeslot.Workers.VideoSyncWorker
 
   @doc """
   Writes `video_room_attrs` onto `meeting` under the row lock, then schedules
@@ -212,7 +212,7 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
       when is_binary(room_id) do
     room = %{meeting | video_room_id: room_id, video_provider: video_room_attrs.video_provider}
 
-    case VideoSyncWorker.release(room) do
+    case VideoRoomRelease.release(room) do
       {:ok, _status} ->
         :ok
 

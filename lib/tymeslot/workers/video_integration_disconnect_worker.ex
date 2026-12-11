@@ -43,11 +43,11 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingListQueries
+  alias Tymeslot.Meetings.VideoRoomRelease
   alias Tymeslot.Repo
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.VideoRoom.ErrorPolicy
-  alias Tymeslot.Workers.VideoSyncWorker
 
   require Logger
 
@@ -329,7 +329,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
   # event of the same Google account) is not the provider's to delete:
   # deleting it would take the booking off the organiser's calendar and mail
   # attendees a cancellation. It is released the way a location change
-  # releases it (`VideoSyncWorker.release/1`), which has calendar sync take
+  # releases it (`Tymeslot.Meetings.VideoRoomRelease.release/1`), which has calendar sync take
   # the meeting off the event: an Outlook event is replaced with one carrying
   # none, and a Google event loses its conference in place. Only upcoming
   # bookings reach this, as Teams and Google Meet rooms are drained in the
@@ -365,7 +365,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
 
   defp release_attached_room(meeting) do
     with {:ok, _updated} <- Meetings.clear_video_room(meeting),
-         {:ok, _scheduled} <- VideoSyncWorker.release(meeting) do
+         {:ok, _scheduled} <- VideoRoomRelease.release(meeting) do
       :ok
     else
       {:error, reason} -> Repo.rollback(reason)

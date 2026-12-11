@@ -94,10 +94,10 @@ defmodule Tymeslot.Bookings.SeatRelease do
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.SeatHoldSchema
+  alias Tymeslot.Meetings.VideoRoomRelease
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Repo
   alias Tymeslot.Workers.VideoRoomWorker
-  alias Tymeslot.Workers.VideoSyncWorker
 
   @type settlement ::
           {:ok, :kept}
@@ -463,7 +463,7 @@ defmodule Tymeslot.Bookings.SeatRelease do
   defp release_video_room(%Meeting{organizer_user_id: nil}), do: :ok
 
   defp release_video_room(meeting) do
-    case VideoSyncWorker.release(meeting) do
+    case VideoRoomRelease.release(meeting) do
       {:ok, _scheduled} ->
         :ok
 

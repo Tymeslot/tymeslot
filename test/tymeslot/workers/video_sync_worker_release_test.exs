@@ -16,83 +16,10 @@ defmodule Tymeslot.Workers.VideoSyncWorkerReleaseTest do
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Repo
   alias Tymeslot.Test.LogCapture
-  alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.VideoSyncWorker
   alias Tymeslot.ZoomOAuthHelperMock
 
   setup :verify_on_exit!
-
-  describe "release/1" do
-    test "copies the room's identity into the job, keyed by room" do
-      %{user: user} = create_user_with_profile()
-
-      meeting =
-        insert_meeting_for_user(user, %{video_provider: "zoom", video_room_id: "first-room"})
-
-      assert {:ok, :scheduled} = VideoSyncWorker.release(meeting)
-      assert {:ok, :already_scheduled} = VideoSyncWorker.release(meeting)
-
-      # A second room released from the same meeting is its own job.
-      assert {:ok, :scheduled} =
-               VideoSyncWorker.release(%{meeting | video_room_id: "second-room"})
-
-      assert_enqueued(
-        worker: VideoSyncWorker,
-        args: %{
-          "action" => "release",
-          "meeting_id" => meeting.id,
-          "room_id" => "first-room",
-          "video_provider" => "zoom",
-          "organizer_user_id" => user.id
-        }
-      )
-    end
-  end
-
-  describe "release/1 for a Teams meeting on the booking's own calendar event" do
-    # Deleting the room would delete the booking's event, and Graph will not
-    # take the online meeting off it, so calendar sync replaces the event.
-    test "hands the booking's event to calendar sync to replace, not to the provider" do
-      %{user: user} = create_user_with_profile()
-
-      meeting =
-        insert_meeting_for_user(user, %{
-          video_provider: "teams",
-          video_room_id: "AAMk-booking-event",
-          provider_event_id: "AAMk-booking-event"
-        })
-
-      assert VideoSyncWorker.release(meeting) == {:ok, :calendar_event}
-      refute_enqueued(worker: VideoSyncWorker)
-
-      assert_enqueued(
-        worker: CalendarEventWorker,
-        args: %{
-          "action" => "replace",
-          "meeting_id" => meeting.id,
-          "event_id" => "AAMk-booking-event"
-        }
-      )
-    end
-
-    test "still releases a Teams room that is an event of its own" do
-      %{user: user} = create_user_with_profile()
-
-      meeting =
-        insert_meeting_for_user(user, %{
-          video_provider: "teams",
-          video_room_id: "AAMk-own-event",
-          provider_event_id: "AAMk-booking-event"
-        })
-
-      assert {:ok, :scheduled} = VideoSyncWorker.release(meeting)
-
-      assert_enqueued(
-        worker: VideoSyncWorker,
-        args: %{"action" => "release", "room_id" => "AAMk-own-event"}
-      )
-    end
-  end
 
   describe "perform/1 — release" do
     test "DELETEs the room from the args and leaves the meeting alone" do

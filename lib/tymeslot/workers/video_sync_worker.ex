@@ -39,7 +39,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   in the same write that changes the location, so the meeting never advertises
   a join link for a place it is no longer held. The room still exists on the
   provider and nothing on the meeting points at it any more, so a `"release"`
-  job (`release/1`) carries the room's identity in its own args instead of
+  job (`enqueue_release/1`) carries the room's identity in its own args instead of
   re-reading the meeting.
 
   That makes the job the room's only record. A cancelled meeting that could
@@ -62,7 +62,6 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.Redactor
-  alias Tymeslot.Integrations.Calendar.CalendarEventScheduler
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Integrations.Video.EventDetails
   alias Tymeslot.Integrations.Video.IntegrationResolver
@@ -134,7 +133,9 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
   @doc """
   Enqueues deletion of the provider room `meeting` holds, for a meeting that
-  is about to stop holding it (see the module doc).
+  is about to stop holding it (see the module doc). Called through
+  `Tymeslot.Meetings.VideoRoomRelease.release/1`, which first sends a room on
+  the booking's own calendar event to calendar sync instead.
 
   Pass the meeting as it was *before* the room was detached: the room id, its
   provider, and the integration that created it are copied into the job, since
@@ -142,33 +143,8 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   two rooms released from the same meeting in quick succession are both
   deleted.
   """
-  @spec release(map()) :: {:ok, atom()} | {:error, term()}
-  def release(meeting)
-
-  # A room that is the booking's own calendar event (a Teams meeting on the
-  # same Microsoft account, or a Meet conference Google made for a Google
-  # event of the same Google account) is not the provider's to delete:
-  # deleting it would delete the booking's event, which calendar sync still
-  # owns. Taking the join link off the event is calendar sync's job
-  # (`Tymeslot.Meetings.CalendarEventReplacement.replace/3`): Graph keeps the online
-  # meeting on an Outlook event for good once set, so that event is replaced
-  # with a new one, while a Google event has its conference taken off in
-  # place. It runs in the calendar queue, one write per meeting at a time, so
-  # it cannot race the update the same location change enqueued there. The
-  # video queue does not wait for it, though: a later move back to the same
-  # provider can attach a room to the event meanwhile. Both sides check the
-  # meeting again before writing (`CalendarEventReplacement.replace/3`,
-  # `Tymeslot.Meetings.VideoRoomAttachment.persist/2`), so whichever writes
-  # first, the other gives way.
-  def release(%{id: meeting_id, video_room_id: room_id, provider_event_id: event_id})
-      when is_binary(meeting_id) and is_event_room(room_id, event_id) do
-    case CalendarEventScheduler.schedule_calendar_replacement(meeting_id, event_id) do
-      {:ok, _job} -> {:ok, :calendar_event}
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
-  def release(%{id: meeting_id, video_room_id: room_id} = meeting)
+  @spec enqueue_release(map()) :: {:ok, atom()} | {:error, term()}
+  def enqueue_release(%{id: meeting_id, video_room_id: room_id} = meeting)
       when is_binary(meeting_id) and is_binary(room_id) do
     insert_job(
       %{
