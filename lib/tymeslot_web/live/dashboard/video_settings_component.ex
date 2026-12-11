@@ -37,12 +37,16 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
      |> assign(:testing_connection, nil)
      |> assign(:health_states, %{})
      |> assign(:show_picker, false)
+     |> assign(:awaiting_identity, nil)
      |> assign(:nextcloud_calendars, [])
      |> assign(:copied_nextcloud_login, nil)
      |> assign(:available_video_providers, Directory.list(:video))}
   end
 
   @impl Phoenix.LiveComponent
+  def update(%{identity_confirmed: confirmed?}, socket),
+    do: ConfirmIdentityComponent.resume(socket, confirmed?, &handle_event/3)
+
   def update(assigns, socket) do
     socket =
       socket
@@ -172,6 +176,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
 
   def handle_event("add_integration", %{"integration" => submitted}, socket) do
     user_id = socket.assigns.current_user.id
+    socket = assign(socket, :form_values, submitted)
 
     case with_copied_app_password(submitted, socket.assigns.copied_nextcloud_login, user_id) do
       {:ok, params} ->
@@ -327,10 +332,14 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
      |> announce_added(integration)}
   end
 
-  # The form keeps what was entered; saving again after confirming connects it.
+  # The form keeps what was entered, and is submitted again once confirmed.
   defp handle_create_result({:error, :reauthentication_required}, _provider, socket) do
-    ConfirmIdentityComponent.request()
-    {:noreply, assign(socket, :saving, false)}
+    {:noreply,
+     socket
+     |> assign(:saving, false)
+     |> ConfirmIdentityComponent.request(
+       {"add_integration", %{"integration" => socket.assigns.form_values}}
+     )}
   end
 
   defp handle_create_result({:error, %Ecto.Changeset{} = changeset}, _provider, socket) do
@@ -562,8 +571,11 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
         {:noreply, socket}
 
       {:error, :reauthentication_required} ->
-        ConfirmIdentityComponent.request()
-        {:noreply, socket}
+        {:noreply,
+         ConfirmIdentityComponent.request(
+           socket,
+           {"setup_provider", %{"provider" => Atom.to_string(provider)}}
+         )}
 
       {:error, error_message} ->
         Flash.error(error_message)

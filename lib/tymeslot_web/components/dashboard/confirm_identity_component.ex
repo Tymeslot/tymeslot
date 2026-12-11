@@ -8,12 +8,16 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
   and onboarding), rendered with the assigns `TymeslotWeb.Hooks.RecentAuthHook`
   provides. A component whose change came back
   `{:error, :reauthentication_required}` calls `request/0`, which opens it;
-  the dialog explains itself, so the caller shows nothing else.
+  the dialog explains itself, so the caller shows nothing else. A change
+  submitted from a dialog of its own calls `request/2` instead, so the two
+  dialogs never stack: the caller's dialog steps aside while this one is open,
+  comes back when it closes, and its submission is repeated once confirmed.
 
   How the user confirms follows `RecentAuth.confirmation_method/1`:
 
     * with a password, they re-enter it here, which restarts the window for
-      this session; they then repeat the change.
+      this session; they then repeat the change, which after `request/2`
+      is done for them.
     * without one, they sign in again with a provider linked to the account
       and come back to the page they were on (`TymeslotWeb.Plugs.ReturnTo`);
       what they had typed is not kept.
@@ -24,6 +28,7 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Phoenix.LiveView.JS
+  alias Phoenix.LiveView.Socket
   alias Tymeslot.Auth.{RecentAuth, Validation}
   alias TymeslotWeb.Hooks.ModalHook
   alias TymeslotWeb.Live.Shared.Flash
@@ -41,6 +46,47 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
   """
   @spec request() :: :ok
   def request, do: send_update(__MODULE__, id: @id, action: :open)
+
+  @doc """
+  Opens the dialog for a change submitted from a live component's own dialog,
+  and returns that component's socket with `retry`, the submission to repeat,
+  as its `:awaiting_identity` assign.
+
+  The caller hides its dialog while `:awaiting_identity` is set, keeping
+  everything typed in its assigns. When this dialog closes, the caller
+  receives `update(%{identity_confirmed: boolean}, socket)` and hands it to
+  `resume/3`.
+  """
+  @spec request(Socket.t(), {String.t(), map()}) :: Socket.t()
+  def request(%Socket{assigns: %{myself: myself}} = socket, {event, params} = retry)
+      when is_binary(event) and is_map(params) do
+    send_update(__MODULE__, id: @id, action: :open, resume: myself)
+    assign(socket, :awaiting_identity, retry)
+  end
+
+  @doc """
+  Ends the wait `request/2` started: clears `:awaiting_identity`, which brings
+  the caller's dialog back, and once the user has confirmed, repeats the
+  submission through `handle_event`, the caller's own `handle_event/3`.
+  """
+  @spec resume(
+          Socket.t(),
+          boolean(),
+          (String.t(), map(), Socket.t() -> {:noreply, Socket.t()})
+        ) :: {:ok, Socket.t()}
+  def resume(socket, confirmed?, handle_event) do
+    retry = socket.assigns[:awaiting_identity]
+    socket = assign(socket, :awaiting_identity, nil)
+
+    case {confirmed?, retry} do
+      {true, {event, params}} ->
+        {:noreply, socket} = handle_event.(event, params, socket)
+        {:ok, socket}
+
+      _other ->
+        {:ok, socket}
+    end
+  end
 
   @doc """
   Whether the socket's session (its `:current_user` and `:session_token`
@@ -64,14 +110,18 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
     {:ok,
      socket
      |> ModalHook.mount_modal(confirm_identity: false)
-     |> assign(error: nil, return_to: nil, client_ip: nil, user_agent: nil)}
+     |> assign(error: nil, resume: nil, return_to: nil, client_ip: nil, user_agent: nil)}
   end
 
+  # A request replacing one still open lets the earlier caller's dialog back.
   @impl Phoenix.LiveComponent
-  def update(%{action: :open}, socket) do
+  def update(%{action: :open} = assigns, socket) do
+    if socket.assigns.resume not in [nil, assigns[:resume]],
+      do: notify(socket.assigns.resume, false)
+
     {:ok,
      socket
-     |> assign(:error, nil)
+     |> assign(error: nil, resume: assigns[:resume])
      |> ModalHook.show_modal(
        :confirm_identity,
        RecentAuth.confirmation_method(socket.assigns.current_user)
@@ -98,14 +148,18 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
              ip: socket.assigns.client_ip,
              user_agent: socket.assigns.user_agent
            ) do
-        :ok ->
+        # A change waiting in another dialog goes ahead and reports itself.
+        :ok when is_nil(socket.assigns.resume) ->
           {:noreply,
            socket
-           |> close()
+           |> close(true)
            |> Flash.put_flash(
              :info,
              dgettext("account", "Thanks, that's confirmed. You can now make your change.")
            )}
+
+        :ok ->
+          {:noreply, close(socket, true)}
 
         {:error, reason} ->
           {:noreply, assign(socket, :error, error_message(reason))}
@@ -116,13 +170,17 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
   end
 
   def handle_event("cancel_confirm_identity", _params, socket),
-    do: {:noreply, close(socket)}
+    do: {:noreply, close(socket, false)}
 
-  defp close(socket) do
+  defp close(socket, confirmed?) do
+    if socket.assigns.resume, do: notify(socket.assigns.resume, confirmed?)
+
     socket
-    |> assign(:error, nil)
+    |> assign(error: nil, resume: nil)
     |> ModalHook.hide_modal(:confirm_identity)
   end
+
+  defp notify(caller, confirmed?), do: send_update(caller, identity_confirmed: confirmed?)
 
   defp error_message(reason) when reason in [:missing_password, :invalid_password],
     do: Validation.current_password_message(reason)

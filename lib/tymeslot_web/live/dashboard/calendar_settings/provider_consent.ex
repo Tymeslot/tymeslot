@@ -4,7 +4,9 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ProviderConsent do
   calendar settings: to connect an account, reconnect one, or grant one the
   scope it lacks. Consent can attach any account the user signs in to, so
   each needs a recent sign-in (`Tymeslot.Auth.RecentAuth`); a refusal opens
-  `ConfirmIdentityComponent` instead.
+  `ConfirmIdentityComponent` instead. Connecting starts from the provider
+  picker, so its refusal goes through `ConfirmIdentityComponent.request/2`,
+  which hides the picker and connects once confirmed.
 
   The redirect itself is the owning LiveView's, on
   `{:external_redirect, url}`.
@@ -16,10 +18,24 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ProviderConsent do
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Live.Shared.Flash
 
-  @doc "Starts connecting a new `provider` account for the socket's user."
-  @spec connect(Socket.t(), :google | :outlook) :: term()
-  def connect(socket, provider),
-    do: provider |> Calendar.initiate_oauth(user_id(socket), auth(socket)) |> follow()
+  @doc """
+  Starts connecting a new `provider` account for the socket's user, from the
+  provider picker of the calendar settings component the socket belongs to.
+  """
+  @spec connect(Socket.t(), :google | :outlook) :: Socket.t()
+  def connect(socket, provider) do
+    case Calendar.initiate_oauth(provider, user_id(socket), auth(socket)) do
+      {:error, :reauthentication_required} ->
+        ConfirmIdentityComponent.request(
+          socket,
+          {"connect_provider", %{"provider" => Atom.to_string(provider)}}
+        )
+
+      result ->
+        follow(result)
+        socket
+    end
+  end
 
   @doc "Starts reconnecting, or upgrading the scope of, the user's `integration_id`."
   @spec reauthorise(Socket.t(), pos_integer(), :reconnect | :scope_upgrade) :: term()

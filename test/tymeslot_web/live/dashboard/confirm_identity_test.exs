@@ -6,6 +6,9 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
 
   Each refusal is driven by aging the session after the form opened, so the
   context's own check is what refuses, not the dialog the page opens first.
+  A change refused inside a dialog of its own hides that dialog while the
+  confirmation is open, so the two never stack, and is made again once
+  confirmed.
   """
 
   use TymeslotWeb.LiveCase, async: true
@@ -26,6 +29,7 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Security.Encryption
 
   setup :verify_on_exit!
 
@@ -38,6 +42,12 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
     |> form("#confirm-identity-form", confirm_identity: %{password: password})
     |> render_submit()
   end
+
+  defp cancel(view),
+    do: view |> element("#confirm-identity-modal button", "Cancel") |> render_click()
+
+  # Whether the dialog of that id is on screen, rather than hidden but kept.
+  defp shown?(view, id), do: has_element?(view, "##{id}[style*='display: flex']")
 
   describe "the SMTP sender" do
     setup :setup_custom_sender_dashboard_user
@@ -146,15 +156,37 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
       submit_feed(view)
 
       assert has_element?(view, @dialog)
-      assert has_element?(view, "#calendar-subscription-form")
+      refute shown?(view, "calendar-provider-picker-modal")
       refute Repo.get_by(CalendarIntegrationSchema, user_id: user.id)
 
       confirm(view)
+      render_async(view, 5_000)
+
       refute has_element?(view, @dialog)
-      submit_feed(view)
+      refute shown?(view, "calendar-provider-picker-modal")
 
       assert %CalendarIntegrationSchema{provider: "ics_url"} =
                Repo.get_by(CalendarIntegrationSchema, user_id: user.id)
+    end
+
+    test "comes back with what was typed when the confirmation is cancelled",
+         %{conn: conn, user: user} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      view
+      |> element("button[phx-click='connect_provider'][phx-value-provider='ics_url']")
+      |> render_click()
+
+      age_sessions(user)
+      submit_feed(view)
+      refute shown?(view, "calendar-provider-picker-modal")
+
+      cancel(view)
+
+      refute has_element?(view, @dialog)
+      assert shown?(view, "calendar-provider-picker-modal")
+      assert has_element?(view, "#calendar-subscription-form input[value='#{@feed_url}']")
+      refute Repo.get_by(CalendarIntegrationSchema, user_id: user.id)
     end
 
     test "asks before the form opens when the sign-in has already lapsed",
@@ -197,13 +229,167 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
       submit_link(view)
 
       assert has_element?(view, @dialog)
+      refute shown?(view, "video-provider-picker-modal")
       refute Repo.get_by(VideoIntegrationSchema, user_id: user.id)
 
       confirm(view)
-      submit_link(view)
+
+      refute has_element?(view, @dialog)
+      refute shown?(view, "video-provider-picker-modal")
 
       assert %VideoIntegrationSchema{custom_meeting_url: "https://meet.example.com/lapsed-room"} =
                Repo.get_by(VideoIntegrationSchema, user_id: user.id)
+    end
+  end
+
+  describe "editing a video link" do
+    setup :setup_dashboard_user
+
+    defp submit_edit(view) do
+      view
+      |> form("#edit-video-integration-form", %{
+        "integration" => %{
+          "name" => "Room",
+          "custom_meeting_url" => "https://meet.example.com/new-room"
+        }
+      })
+      |> render_submit()
+    end
+
+    test "hides the edit dialog while confirming, brings it back on cancel, and saves once confirmed",
+         %{conn: conn, user: user} do
+      integration =
+        insert(:video_integration,
+          user: user,
+          provider: "custom",
+          name: "Room",
+          custom_meeting_url: "https://meet.example.com/old-room",
+          is_active: true
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
+
+      view
+      |> element(
+        "button[phx-click='show'][phx-value-id='#{integration.id}'][phx-target='#edit-video-modal']"
+      )
+      |> render_click()
+
+      age_sessions(user)
+      submit_edit(view)
+
+      assert has_element?(view, @dialog)
+      refute shown?(view, "edit-video-modal-modal")
+
+      cancel(view)
+
+      refute has_element?(view, @dialog)
+      assert shown?(view, "edit-video-modal-modal")
+
+      assert has_element?(
+               view,
+               "#edit_custom_meeting_url[value='https://meet.example.com/new-room']"
+             )
+
+      submit_edit(view)
+      confirm(view)
+
+      refute has_element?(view, @dialog)
+      refute shown?(view, "edit-video-modal-modal")
+
+      assert Repo.get!(VideoIntegrationSchema, integration.id).custom_meeting_url ==
+               "https://meet.example.com/new-room"
+    end
+  end
+
+  describe "reconnecting a CalDAV calendar" do
+    setup :setup_dashboard_user
+
+    defp submit_reconnect(view) do
+      view
+      |> form("#caldav-reconnect-credentials-form", %{
+        "reconnect" => %{
+          "url" => "https://dav.example.org/remote.php/dav",
+          "username" => "bob",
+          "password" => "new-secret"
+        }
+      })
+      |> render_submit()
+    end
+
+    test "steps aside while confirming, keeps what was typed, and tries it once confirmed",
+         %{conn: conn, user: user} do
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "caldav",
+          name: "My CalDAV",
+          base_url: "https://caldav.example.com",
+          username_encrypted: Encryption.encrypt("alice"),
+          password_encrypted: Encryption.encrypt("oldpass"),
+          is_active: true
+        )
+
+      test_pid = self()
+
+      stub(Tymeslot.HTTPClientMock, :request, fn _method, url, _body, _headers, _opts ->
+        send(test_pid, {:probed, url})
+        {:ok, %Req.Response{status: 401, body: ""}}
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      view
+      |> element("button[phx-click='show_reconnect'][phx-value-id='#{integration.id}']")
+      |> render_click()
+
+      age_sessions(user)
+      submit_reconnect(view)
+
+      assert has_element?(view, @dialog)
+      refute has_element?(view, "#caldav-reconnect-modal-modal")
+      refute_received {:probed, _url}
+
+      cancel(view)
+
+      refute has_element?(view, @dialog)
+      assert has_element?(view, "#reconnect_username[value='bob']")
+      assert has_element?(view, "#reconnect_password[value='new-secret']")
+
+      submit_reconnect(view)
+      confirm(view)
+
+      refute has_element?(view, @dialog)
+      assert_received {:probed, "https://dav.example.org" <> _path}
+      assert has_element?(view, "#caldav-reconnect-modal-modal")
+      assert has_element?(view, "#reconnect_username[value='bob']")
+    end
+  end
+
+  describe "connecting a Google calendar from the picker" do
+    setup :setup_dashboard_user
+
+    test "hides the picker while confirming, and goes to Google once confirmed",
+         %{conn: conn, user: user} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+      view |> element("button[phx-click='show_picker']") |> render_click()
+      assert shown?(view, "calendar-provider-picker-modal")
+
+      age_sessions(user)
+
+      view
+      |> element("button[phx-click='connect_provider'][phx-value-provider='google']")
+      |> render_click()
+
+      assert has_element?(view, @dialog)
+      refute shown?(view, "calendar-provider-picker-modal")
+
+      expect(Tymeslot.GoogleOAuthHelperMock, :authorization_url, fn _uid, _uri, _opts ->
+        "https://accounts.google.com/o/oauth2/v2/auth"
+      end)
+
+      confirm(view)
+      assert_redirect(view, "https://accounts.google.com/o/oauth2/v2/auth")
     end
   end
 

@@ -101,7 +101,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.ComponentView do
 
         <ProviderPickerModal.provider_picker_modal
           id="video-provider-picker"
-          show={@show_picker}
+          show={@show_picker and is_nil(@awaiting_identity)}
           title={dgettext("dashboard_video", "Connect a video provider")}
           subtitle={
             dgettext(

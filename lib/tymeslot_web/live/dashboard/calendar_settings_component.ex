@@ -39,6 +39,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
      |> assign(:health_states, %{})
      |> assign(:stuck_changes, %{})
      |> assign(:show_picker, false)
+     |> assign(:picker_hidden, false)
+     |> assign(:awaiting_identity, nil)
      |> assign(:managing_calendar_id, nil)
      |> assign(:rename_error, nil)
      |> assign(:rename_value, nil)
@@ -46,6 +48,9 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
   end
 
   @impl Phoenix.LiveComponent
+  def update(%{identity_confirmed: confirmed?}, socket),
+    do: ConfirmIdentityComponent.resume(socket, confirmed?, &handle_event/3)
+
   def update(assigns, socket) do
     socket =
       socket
@@ -128,7 +133,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
   end
 
   def handle_event("hide_picker", _params, socket) do
-    {:noreply, assign(socket, show_picker: false, selected_provider: nil)}
+    {:noreply, assign(socket, show_picker: false, picker_hidden: false, selected_provider: nil)}
   end
 
   def handle_event("back_to_grid", _params, socket) do
@@ -200,8 +205,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
 
   def handle_event("connect_provider", %{"provider" => provider}, socket)
       when provider in ["google", "outlook"] do
-    ProviderConsent.connect(socket, String.to_existing_atom(provider))
-    {:noreply, socket}
+    {:noreply, ProviderConsent.connect(socket, String.to_existing_atom(provider))}
   end
 
   def handle_event("connect_provider", %{"provider" => provider}, socket)

@@ -56,6 +56,11 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
     {:ok, socket}
   end
 
+  def update(%{identity_confirmed: confirmed?}, socket) do
+    hide_picker(false)
+    ConfirmIdentityComponent.resume(socket, confirmed?, &handle_event/3)
+  end
+
   def update(assigns, socket), do: {:ok, assign(socket, assigns)}
 
   @impl Phoenix.LiveComponent
@@ -148,13 +153,17 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
   # (`Calendar.Creation.check_write_budget/1`). Charging here charged it before
   # validation, so every mistyped field cost a token for a submission that was
   # refused in-process and wrote nothing.
-  def handle_event("add_subscription", %{"integration" => params}, socket) do
+  def handle_event("add_subscription", %{"integration" => params} = event_params, socket) do
     user_id = socket.assigns.current_user.id
     opts = [metadata: socket.assigns.security_metadata, session_token: session_token(socket)]
 
     socket =
       socket
-      |> assign(is_saving: true, form_values: params)
+      |> assign(
+        is_saving: true,
+        form_values: params,
+        submitted: {"add_subscription", event_params}
+      )
       |> start_async(
         :create_subscription,
         Tasks.with_context(fn ->
@@ -167,7 +176,13 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
 
   def handle_event("add_integration", %{"integration" => params} = full_params, socket) do
     user_id = socket.assigns.current_user.id
-    socket = assign(socket, is_saving: true, form_values: params)
+
+    socket =
+      assign(socket,
+        is_saving: true,
+        form_values: params,
+        submitted: {"add_integration", full_params}
+      )
 
     result =
       create_integration(
@@ -323,11 +338,14 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
   defp handle_create_integration_result({:error, :unattributable}, socket),
     do: refusal_result(:unattributable, socket)
 
-  # The form keeps what was entered; confirming identity and submitting again
-  # connects it.
+  # The form keeps what was entered, and is submitted again once confirmed.
   defp handle_create_integration_result({:error, :reauthentication_required}, socket) do
-    ConfirmIdentityComponent.request()
-    {:noreply, assign(socket, is_saving: false)}
+    hide_picker(true)
+
+    {:noreply,
+     socket
+     |> assign(is_saving: false)
+     |> ConfirmIdentityComponent.request(socket.assigns.submitted)}
   end
 
   defp session_token(socket), do: socket.assigns[:session_token]
@@ -449,6 +467,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
     send_update(CalendarSettingsComponent, id: @parent_component_id, selected_provider: nil)
   end
 
+  # The picker this form sits in steps aside while the confirmation is open.
+  defp hide_picker(hidden?),
+    do: send_update(CalendarSettingsComponent, id: @parent_component_id, picker_hidden: hidden?)
+
   # Success: close the whole picker modal.
   defp close_modal do
     send_update(CalendarSettingsComponent,
@@ -465,7 +487,9 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
       discovered_calendars: [],
       show_calendar_selection: false,
       discovery_credentials: %{},
-      is_saving: false
+      is_saving: false,
+      submitted: nil,
+      awaiting_identity: nil
     )
   end
 

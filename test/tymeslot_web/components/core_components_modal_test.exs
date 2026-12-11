@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Components.CoreComponentsModalTest do
 
   alias TymeslotWeb.Components.CoreComponents.Modal
 
-  test "modal renders click-away when shown" do
+  test "a shown modal is dismissed by a click away or Escape" do
     assigns = %{
       id: "modal-test",
       show: true,
@@ -30,9 +30,11 @@ defmodule TymeslotWeb.Components.CoreComponentsModalTest do
       )
 
     assert html =~ "phx-click-away"
+    assert html =~ "phx-window-keydown"
   end
 
-  test "modal omits click-away when hidden" do
+  # A dialog hidden while another is open must not close along with it.
+  test "a hidden modal answers neither a click away nor Escape" do
     assigns = %{
       id: "modal-test",
       show: false,
@@ -53,6 +55,7 @@ defmodule TymeslotWeb.Components.CoreComponentsModalTest do
       )
 
     refute html =~ "phx-click-away"
+    refute html =~ "phx-window-keydown"
   end
 
   test "modal exposes dialog semantics and a focus-trap hook for assistive tech" do

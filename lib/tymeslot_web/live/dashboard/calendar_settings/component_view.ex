@@ -57,7 +57,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentView do
 
       <ProviderPickerModal.provider_picker_modal
         id="calendar-provider-picker"
-        show={@show_picker}
+        show={@show_picker and not @picker_hidden and is_nil(@awaiting_identity)}
         title={dgettext("dashboard_calendar_settings", "Connect a calendar")}
         subtitle={
           dgettext(
