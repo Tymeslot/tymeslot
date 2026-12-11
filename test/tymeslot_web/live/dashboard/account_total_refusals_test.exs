@@ -134,6 +134,7 @@ defmodule TymeslotWeb.Dashboard.AccountTotalRefusalsTest do
     })
     |> render_submit()
 
+    render_async(view)
     view |> form("#calendar-integration-form-caldav") |> render_submit()
 
     html = render(view)
