@@ -418,7 +418,12 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
 
       render_async(view, 2000)
 
-      assert has_element?(view, "#caldav_url-error", "80, 443, 5232, 8000-8999")
+      assert has_element?(
+               view,
+               "#caldav_url-error",
+               "80, 443, 2079-2080, 5000-5001, 5232, 8000-8999"
+             )
+
       refute_received {:contacted, _url}
       assert Calendar.list_integrations(user.id) == []
     end

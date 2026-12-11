@@ -97,9 +97,11 @@ defmodule Tymeslot.Security.SsrfGuard do
   alias Tymeslot.AppEnv
   alias Tymeslot.Security.{DnsResolution, DnsResolutionBehaviour, UrlValidation}
 
-  # No port (the scheme's own), 80, 443, Radicale's 5232, and the block
-  # self-hosted servers commonly sit on behind 8008, 8080 or 8443.
-  @standard_ports [80..80, 443..443, 5232..5232, 8000..8999]
+  # No port (the scheme's own), 80, 443, the calendar servers that keep a
+  # port of their own (cPanel's 2079 and 2080, Synology's 5000 and 5001,
+  # Radicale's 5232), and the block self-hosted servers commonly sit on
+  # behind 8008, 8080 or 8443.
+  @standard_ports [80..80, 443..443, 2079..2080, 5000..5001, 5232..5232, 8000..8999]
 
   @doc """
   Validates that `url` does not resolve to a private/local network address.
@@ -192,10 +194,10 @@ defmodule Tymeslot.Security.SsrfGuard do
   end
 
   @doc """
-  Checks that an integration address names a port web servers
-  listen on: none, 80, 443, 5232 or 8000 to 8999, plus whatever the operator
-  adds through `config :tymeslot, :extra_integration_ports`
-  (`EXTRA_INTEGRATION_PORTS`).
+  Checks that an integration address names a port web or calendar servers
+  listen on: none, 80, 443, 2079 to 2080, 5000 to 5001, 5232 or 8000 to
+  8999, plus whatever the operator adds through
+  `config :tymeslot, :extra_integration_ports` (`EXTRA_INTEGRATION_PORTS`).
 
   Call it where an address is entered or changed, before anything connects
   to it, and on a redirect's target, never on a saved address at request

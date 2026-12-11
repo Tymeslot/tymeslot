@@ -229,7 +229,7 @@ defmodule Tymeslot.Security.SsrfGuardTest do
     test "refuses a public host on a mail or database port, naming the ports allowed" do
       for url <- ["https://victim.example:25/", "https://cache.example.com:6379"] do
         assert {:error, message} = SsrfGuard.validate_port(url)
-        assert message =~ "80, 443, 5232, 8000-8999"
+        assert message =~ "80, 443, 2079-2080, 5000-5001, 5232, 8000-8999"
       end
     end
 
@@ -237,6 +237,8 @@ defmodule Tymeslot.Security.SsrfGuardTest do
       for url <- [
             "https://caldav.example.com:443/dav/",
             "https://radicale.example.com:5232/",
+            "https://cpanel.example.com:2080/calendars/",
+            "https://nas.example.com:5001/caldav/",
             "https://nextcloud.example.com:8080/remote.php/dav",
             "http://baikal.example.com:80/dav.php",
             "https://baikal.example.com:8999/"

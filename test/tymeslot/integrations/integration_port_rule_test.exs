@@ -43,7 +43,7 @@ defmodule Tymeslot.Integrations.IntegrationPortRuleTest do
       assert {:error, {:form_errors, %{url: message}}} =
                Creation.create_subscription_with_validation(user.id, params, recent_auth(user))
 
-      assert message =~ "80, 443, 5232, 8000-8999"
+      assert message =~ "80, 443, 2079-2080, 5000-5001, 5232, 8000-8999"
       assert Repo.all(from(i in CalendarIntegrationSchema, where: i.user_id == ^user.id)) == []
     end
   end
