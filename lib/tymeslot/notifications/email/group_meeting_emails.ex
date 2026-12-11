@@ -36,6 +36,7 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Cancellation
   alias Tymeslot.Meetings.GuestQueries
@@ -48,7 +49,6 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
   alias Tymeslot.Notifications.GuestNotifications
   alias Tymeslot.Notifications.Relevance
   alias Tymeslot.Utils.DateTimeUtils
-  alias Tymeslot.Workers.DeliveryClaims
 
   @behaviour Handler
 

@@ -133,7 +133,7 @@ defmodule Tymeslot.Notifications.GuestNotifications do
 
   `once` wraps each guest's send, given a key naming that guest and the send
   itself. A job that must not mail a guest twice passes
-  `&Tymeslot.Workers.DeliveryClaims.once(job, &1, &2)`, so a rescued run
+  `&Tymeslot.Jobs.DeliveryClaims.once(job, &1, &2)`, so a rescued run
   skips the guests already told and still reaches the rest.
   """
   @spec notify_cancelled(map(), map(), (String.t(), (-> term()) -> term())) :: result()

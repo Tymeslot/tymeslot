@@ -94,7 +94,7 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
   that guest. A send that fails releases the claim, so the guest is unsent
   again for the next retry.
 
-  As with `Tymeslot.Workers.DeliveryClaims`, a node stopping between the claim
+  As with `Tymeslot.Jobs.DeliveryClaims`, a node stopping between the claim
   and the send loses that one invitation rather than risking two.
 
   `appointment_details` is the payload for `meeting` as given; a guest with a

@@ -16,11 +16,11 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.Shared.IntegrationTypes
   alias Tymeslot.Integrations.Video.RoomCreationError
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
   alias Tymeslot.Notifications.Email.CalendarEventDetails
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler
-  alias Tymeslot.Workers.DeliveryClaims
 
   @behaviour Handler
 

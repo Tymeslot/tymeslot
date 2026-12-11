@@ -12,6 +12,7 @@ defmodule Tymeslot.Notifications.Email.BookingApprovalEmails do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.ApprovalToken
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingState
@@ -19,7 +20,6 @@ defmodule Tymeslot.Notifications.Email.BookingApprovalEmails do
   alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.GuestNotifications
-  alias Tymeslot.Workers.DeliveryClaims
 
   @behaviour Handler
 

@@ -18,6 +18,7 @@ defmodule Tymeslot.Notifications.Email.PlannedSessionEmails do
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantQueries
@@ -26,7 +27,6 @@ defmodule Tymeslot.Notifications.Email.PlannedSessionEmails do
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.Email.SeatJobs
   alias Tymeslot.Repo
-  alias Tymeslot.Workers.DeliveryClaims
 
   @behaviour Handler
 

@@ -17,6 +17,7 @@ defmodule Tymeslot.Notifications.Email.CancellationEmails do
 
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.HostManaged
   alias Tymeslot.Notifications.Email.DeliveryOutcome
@@ -25,7 +26,6 @@ defmodule Tymeslot.Notifications.Email.CancellationEmails do
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.Email.ParticipantLegs
   alias Tymeslot.Notifications.GuestNotifications
-  alias Tymeslot.Workers.DeliveryClaims
 
   @behaviour Handler
 

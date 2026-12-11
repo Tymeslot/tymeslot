@@ -25,9 +25,9 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
   alias Tymeslot.EmailSending.{DeliveryStatus, Sender, SendingIdentitySchema, Settings}
   alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.Infrastructure.Tasks
+  alias Tymeslot.Jobs.DeliveryClaims
+  alias Tymeslot.Jobs.DeliveryClaims.DeliveryClaimSchema
   alias Tymeslot.Test.FakeSmtpRelay
-  alias Tymeslot.Workers.DeliveryClaims
-  alias Tymeslot.Workers.DeliveryClaims.DeliveryClaimSchema
   alias Tymeslot.Workers.EmailWorker
 
   @now ~U[2026-11-09 12:00:00.000000Z]

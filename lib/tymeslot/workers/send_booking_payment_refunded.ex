@@ -24,7 +24,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   took back: the attendee's bank has told them about the chargeback, and
   a payment that only a dispute repaid sends nothing.
 
-  The send is claimed through `Tymeslot.Workers.DeliveryClaims`, so a job the
+  The send is claimed through `Tymeslot.Jobs.DeliveryClaims`, so a job the
   Oban lifeline rescues after the email went out does not send it again.
   """
 
@@ -52,11 +52,11 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Workers.DeliveryClaims
   alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.TransactionalEmailDelivery
 

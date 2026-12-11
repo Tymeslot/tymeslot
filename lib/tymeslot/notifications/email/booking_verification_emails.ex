@@ -10,7 +10,7 @@ defmodule Tymeslot.Notifications.Email.BookingVerificationEmails do
   counted atomically on the booking
   (`Tymeslot.Meetings.MeetingTransitionQueries.count_verification_email/3`), so two
   resends never share a number. The delivery claim
-  (`Tymeslot.Workers.DeliveryClaims.once/3`) is keyed by the job's id, so it
+  (`Tymeslot.Jobs.DeliveryClaims.once/3`) is keyed by the job's id, so it
   only stops a retry of the same job from sending twice; it does nothing
   across jobs.
   """
@@ -20,6 +20,7 @@ defmodule Tymeslot.Notifications.Email.BookingVerificationEmails do
   alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.EmailVerificationToken
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
@@ -29,7 +30,6 @@ defmodule Tymeslot.Notifications.Email.BookingVerificationEmails do
   alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.Email.SeatJobs
-  alias Tymeslot.Workers.DeliveryClaims
 
   @behaviour Handler
 

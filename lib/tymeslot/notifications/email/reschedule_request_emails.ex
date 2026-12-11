@@ -14,13 +14,13 @@ defmodule Tymeslot.Notifications.Email.RescheduleRequestEmails do
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Email.GroupMeetingEmails
   alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.Relevance
-  alias Tymeslot.Workers.DeliveryClaims
 
   @behaviour Handler
 

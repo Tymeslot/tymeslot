@@ -1,4 +1,4 @@
-defmodule Tymeslot.Workers.DeliveryClaims do
+defmodule Tymeslot.Jobs.DeliveryClaims do
   @moduledoc """
   Makes a job's side effect happen at most once per job, however many times
   Oban runs that job.
@@ -43,7 +43,7 @@ defmodule Tymeslot.Workers.DeliveryClaims do
 
   require Logger
 
-  alias Tymeslot.Workers.DeliveryClaims.DeliveryClaimQueries
+  alias Tymeslot.Jobs.DeliveryClaims.DeliveryClaimQueries
 
   @doc """
   Deletes claims whose job Oban has pruned, returning how many. Run by

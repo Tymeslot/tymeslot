@@ -1,4 +1,4 @@
-defmodule Tymeslot.Workers.DeliveryClaims.DeliveryClaimSchema do
+defmodule Tymeslot.Jobs.DeliveryClaims.DeliveryClaimSchema do
   @moduledoc """
   One side effect an Oban job has claimed: the job's id and a key naming the
   effect within that job (a recipient, a channel message, a webhook post).

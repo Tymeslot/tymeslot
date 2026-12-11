@@ -14,7 +14,7 @@ defmodule Tymeslot.Workers.SendSeriesRefundFailed do
   A run sends that worker's email (`Tymeslot.Emails.Templates.RefundFailed`,
   worded for a series cancellation) for the job's `booking_payment_id` and
   `amount_cents`, and sends nothing once the payment is gone. The send is
-  claimed through `Tymeslot.Workers.DeliveryClaims` under the claim such a
+  claimed through `Tymeslot.Jobs.DeliveryClaims` under the claim such a
   job has always taken, so a rescued job does not send it twice.
   """
 
@@ -26,9 +26,9 @@ defmodule Tymeslot.Workers.SendSeriesRefundFailed do
   alias Tymeslot.Emails.Templates.RefundFailed.RefundContext
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
 
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
-  alias Tymeslot.Workers.DeliveryClaims
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @behaviour ExpectedJobOutcome

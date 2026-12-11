@@ -26,6 +26,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
   alias Tymeslot.Emails.Templates.PollParticipantLink
   alias Tymeslot.Emails.Templates.PollVoteDigest
   alias Tymeslot.Emails.Templates.PollVoteReceipt
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Polls.PollParticipantQueries
@@ -34,7 +35,6 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
   alias Tymeslot.Polls.PollSchema
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Utils.UrlBuilder
-  alias Tymeslot.Workers.DeliveryClaims
 
   @behaviour Handler
 

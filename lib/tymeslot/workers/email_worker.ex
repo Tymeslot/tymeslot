@@ -29,12 +29,12 @@ defmodule Tymeslot.Workers.EmailWorker do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Polls.PollSchema
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.Bounded
-  alias Tymeslot.Workers.DeliveryClaims
   alias Tymeslot.Workers.EmailWorker.AdminAlertScheduler
   alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.TransactionalEmailDelivery

@@ -33,7 +33,7 @@ defmodule Tymeslot.Emails.EmailActions do
 
   A handler is `{module, function}`, called with the args, or
   `{module, function, :with_job_id}`, also called with the Oban job id, which
-  the handler passes to `Tymeslot.Workers.DeliveryClaims` so a rescued job
+  the handler passes to `Tymeslot.Jobs.DeliveryClaims` so a rescued job
   does not repeat a send it already made, or `{module, function, :with_job}`,
   also called with the `Oban.Job` itself (or `nil` when there is none), for
   an email that reports when its job was inserted.

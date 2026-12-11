@@ -7,7 +7,7 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   and, when it is declined or expires, the booker's answer.
 
   Each job but the answer writes to the booker and the organiser, claiming
-  each send on the job (`Tymeslot.Workers.DeliveryClaims`), so a retry sends
+  each send on the job (`Tymeslot.Jobs.DeliveryClaims`), so a retry sends
   only what has not gone out.
 
   With custom sending enabled, each job resolves the organiser's sending
@@ -24,13 +24,13 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   alias Tymeslot.Emails.SeriesBuilder
   alias Tymeslot.EmailSending
   alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.ApprovalToken
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler
-  alias Tymeslot.Workers.DeliveryClaims
 
   @behaviour Handler
 

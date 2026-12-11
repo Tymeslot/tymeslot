@@ -1,13 +1,13 @@
-defmodule Tymeslot.Workers.DeliveryClaimsTest do
+defmodule Tymeslot.Jobs.DeliveryClaimsTest do
   use Tymeslot.DataCase, async: true
 
   @moduletag :workers
   @moduletag :infrastructure
 
   alias Oban.Job
-  alias Tymeslot.Workers.DeliveryClaims
-  alias Tymeslot.Workers.DeliveryClaims.DeliveryClaimQueries
-  alias Tymeslot.Workers.DeliveryClaims.DeliveryClaimSchema
+  alias Tymeslot.Jobs.DeliveryClaims
+  alias Tymeslot.Jobs.DeliveryClaims.DeliveryClaimQueries
+  alias Tymeslot.Jobs.DeliveryClaims.DeliveryClaimSchema
 
   setup do
     {:ok, job} = Oban.insert(Job.new(%{}, worker: "Example.Worker", queue: :default))

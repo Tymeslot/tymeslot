@@ -1,12 +1,12 @@
-defmodule Tymeslot.Workers.DeliveryClaims.DeliveryClaimQueries do
+defmodule Tymeslot.Jobs.DeliveryClaims.DeliveryClaimQueries do
   @moduledoc """
-  Database access for `Tymeslot.Workers.DeliveryClaims`.
+  Database access for `Tymeslot.Jobs.DeliveryClaims`.
   """
 
   import Ecto.Query
 
+  alias Tymeslot.Jobs.DeliveryClaims.DeliveryClaimSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Workers.DeliveryClaims.DeliveryClaimSchema
 
   @doc """
   Records the claim, or reports that it is already held. The unique index on

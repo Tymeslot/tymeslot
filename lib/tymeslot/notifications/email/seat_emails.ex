@@ -36,6 +36,7 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingState
@@ -47,7 +48,6 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
   alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.SeatJobs
   alias Tymeslot.Notifications.GuestNotifications
-  alias Tymeslot.Workers.DeliveryClaims
 
   @behaviour Handler
 

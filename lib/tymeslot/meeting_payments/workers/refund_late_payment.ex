@@ -44,12 +44,12 @@ defmodule Tymeslot.MeetingPayments.Workers.RefundLatePayment do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Refunds
   alias Tymeslot.Repo
   alias Tymeslot.Workers.Backoff
-  alias Tymeslot.Workers.DeliveryClaims
   alias Tymeslot.Workers.SendBookingPaymentRefunded
 
   @claim "late_payment_refund_requested"

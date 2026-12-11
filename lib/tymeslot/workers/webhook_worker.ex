@@ -16,7 +16,7 @@ defmodule Tymeslot.Workers.WebhookWorker do
 
   ## Duplicate deliveries
 
-  The post is claimed through `Tymeslot.Workers.DeliveryClaims` before it is
+  The post is claimed through `Tymeslot.Jobs.DeliveryClaims` before it is
   sent, so a job the Oban lifeline rescues after the post went out does not
   post it again. A post that failed is retried, and a retry
   after a timeout can reach a receiver that did get the first request.
@@ -40,11 +40,11 @@ defmodule Tymeslot.Workers.WebhookWorker do
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Webhooks
   alias Tymeslot.Workers.Backoff
-  alias Tymeslot.Workers.DeliveryClaims
   alias Tymeslot.Workers.MeetingNotificationJob
 
   alias Tymeslot.Webhooks.{

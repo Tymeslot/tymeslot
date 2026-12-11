@@ -45,6 +45,7 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
   alias Tymeslot.Emails.Delivery
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.HostManaged
@@ -57,7 +58,6 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
   alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.GuestNotifications
-  alias Tymeslot.Workers.DeliveryClaims
 
   @behaviour Handler
 
