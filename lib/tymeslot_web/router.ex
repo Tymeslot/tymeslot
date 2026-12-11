@@ -122,6 +122,7 @@ defmodule TymeslotWeb.Router do
         session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
         on_mount: [
           {TymeslotWeb.Hooks.AuthLiveSessionHook, :ensure_authenticated},
+          TymeslotWeb.Hooks.RecentAuthHook,
           TymeslotWeb.Hooks.AppLocaleHook,
           TymeslotWeb.Hooks.ClientInfoHook
         ] do
