@@ -10,7 +10,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
 
     * its payment is pending with a Checkout session: the session is polled
       and its completion or expiry replayed through the webhook handlers
-      (`ReconcileAwaitingPayments.reconcile/1`); a session Stripe still
+      (`CheckoutReconciliation.reconcile/1`); a session Stripe still
       reports open is skipped, and picked up again by a later run;
     * no payment at all, a pending one with no session (the checkout never
       opened), or a failed one: the payment, if pending, is failed and the
@@ -42,7 +42,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
-  alias Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments
+  alias Tymeslot.MeetingPayments.CheckoutReconciliation
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.SeatHoldSchema
 
@@ -87,7 +87,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
          %BookingPaymentSchema{status: :pending, stripe_checkout_session_id: id} = payment
        )
        when is_binary(id),
-       do: reconcile_tally(ReconcileAwaitingPayments.reconcile(payment))
+       do: reconcile_tally(CheckoutReconciliation.reconcile(payment))
 
   defp settle_payment(hold, nil), do: release(hold)
 
@@ -108,7 +108,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
            payment
        )
        when is_binary(id),
-       do: reconcile_tally(ReconcileAwaitingPayments.reconcile(payment))
+       do: reconcile_tally(CheckoutReconciliation.reconcile(payment))
 
   # Read unlocked, so the hold may have converted with its payment since it
   # was listed; only one still held beside a settled payment is wrong.
