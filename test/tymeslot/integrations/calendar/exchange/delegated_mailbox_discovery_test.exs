@@ -178,6 +178,55 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxDiscoveryTest 
       assert {:ok, [_own, %{id: "alex-cal", owner_name: nil}]} =
                Provider.discover_calendars(config(delegated_mailboxes: ["alex@example.com"]))
     end
+
+    # A failed request counts towards the host's circuit breaker, so one
+    # lookup per mailbox against a server refusing them all would open it.
+    test "stops looking names up once a lookup fails, and still discovers every calendar" do
+      test_pid = self()
+
+      delegated = %{
+        "alex@example.com" => ExchangeFixtures.get_folder_response("alex-cal", "Calendar"),
+        "jo@example.com" => ExchangeFixtures.get_folder_response("jo-cal", "Calendar"),
+        "sam@example.com" => ExchangeFixtures.get_folder_response("sam-cal", "Calendar")
+      }
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        {:ok, body, conn} = Conn.read_body(conn)
+
+        if body =~ "<m:ResolveNames" do
+          send(test_pid, :name_lookup)
+          Conn.resp(conn, 503, "Service Unavailable")
+        else
+          response =
+            ExchangeFixtures.discovery_response(
+              body,
+              ExchangeFixtures.find_folder_response(),
+              delegated
+            )
+
+          conn
+          |> Conn.put_resp_content_type("text/xml")
+          |> Conn.resp(200, response)
+        end
+      end)
+
+      assert {:ok, entries} =
+               Provider.discover_calendars(
+                 config(
+                   delegated_mailboxes: ["alex@example.com", "jo@example.com", "sam@example.com"]
+                 )
+               )
+
+      assert Enum.map(entries, &{&1.id, &1.owner_name}) == [
+               {"cal-1", nil},
+               {"alex-cal", nil},
+               {"jo-cal", nil},
+               {"sam-cal", nil}
+             ]
+
+      assert_received :name_lookup
+      refute_received :name_lookup
+    end
   end
 
   defp resolved(candidates), do: ExchangeFixtures.resolve_names_response(candidates)

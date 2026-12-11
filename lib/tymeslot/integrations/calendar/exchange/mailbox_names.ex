@@ -4,9 +4,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.MailboxNames do
   calendar is labelled by the person's name rather than by their address.
 
   Neither `GetFolder` nor `GetUserAvailability` answers a name, so this asks
-  the directory with `ResolveNames`. It runs once per delegated mailbox at
-  discovery, never on a sync: the name is stored on the calendar entry with
-  the rest of the discovered list.
+  the directory with `ResolveNames`. It runs at discovery, at most once per
+  delegated mailbox, never on a sync: the name is stored on the calendar
+  entry with the rest of the discovered list.
 
   ## Only an exact address match names anyone
 
@@ -22,15 +22,23 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.MailboxNames do
   ## A name that cannot be found is not a failure
 
   The address is a usable label on its own, so every way this can go wrong
-  (a refused or failed request, no match, an ambiguous one) answers `nil` and
-  the calendar keeps its address as its label. Discovery itself never fails
-  on a name.
+  (a refused or failed request, no match, an ambiguous one) leaves the
+  calendar labelled by its address. Discovery itself never fails on a name.
+
+  The lookups run after discovery has read every delegated folder, and the
+  first request that fails ends them. A failed request counts towards the
+  server's circuit breaker, which every organiser on that host shares: one
+  lookup per mailbox against a server that refuses them all would open it,
+  failing the discovery that asked and pausing everyone else's syncs. The
+  calendars left unnamed keep the name stored for them
+  (`Selection.against_listed_mailboxes/2`).
   """
 
   # Only the sigil: every xpath goes through `Soap.xpath/2,3`, which binds the
   # EWS namespace prefixes onto the spec.
   import SweetXml, only: [sigil_x: 2]
 
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.Exchange.Client
   alias Tymeslot.Integrations.Calendar.Exchange.Requests
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
@@ -38,25 +46,35 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.MailboxNames do
   require Logger
 
   @doc """
-  The display name of the mailbox at `address`, or `nil` when the directory
-  names no single mailbox at exactly that address.
+  `entries`, calendars of the delegated mailboxes discovery found, each
+  named after the owner of its `owner_address` where the directory names a
+  single mailbox at exactly that address. One lookup per entry, in order,
+  until a request fails; the entries from there on are returned as given.
   """
-  @spec resolve(Client.config(), String.t()) :: String.t() | nil
-  def resolve(config, address) when is_binary(address) do
+  @spec name_owners(Client.config(), [CalendarEntry.t()]) :: [CalendarEntry.t()]
+  def name_owners(config, entries) do
+    {named, _outcome} = Enum.map_reduce(entries, :resolving, &name_owner(config, &1, &2))
+    named
+  end
+
+  defp name_owner(config, %CalendarEntry{owner_address: address} = entry, :resolving)
+       when is_binary(address) do
     case Client.call(config, Requests.resolve_names(address)) do
       {:ok, doc} ->
-        parse_name(doc, address)
+        {%{entry | owner_name: parse_name(doc, address)}, :resolving}
 
       {:error, reason} ->
         # The address stays out of the log: it is another person's.
-        Logger.info("Exchange mailbox name not resolved; the address labels its calendar",
+        Logger.info("Exchange mailbox name not resolved; skipping the remaining lookups",
           provider: :exchange,
           reason: reason_label(reason)
         )
 
-        nil
+        {entry, :stopped}
     end
   end
+
+  defp name_owner(_config, entry, outcome), do: {entry, outcome}
 
   @doc """
   Reads the name a `ResolveNames` response gives the mailbox at `address`;

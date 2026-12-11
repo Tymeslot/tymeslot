@@ -237,27 +237,31 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
     config = ClientConfig.new(client)
 
     with {:ok, doc} <- Client.call(config, Requests.find_folder()),
-         {:ok, own} <- FolderDiscovery.parse_calendars(doc) do
-      Enum.reduce_while(config.delegated_mailboxes, {:ok, own}, &add_delegated(config, &1, &2))
+         {:ok, own} <- FolderDiscovery.parse_calendars(doc),
+         {:ok, entries} <-
+           Enum.reduce_while(
+             config.delegated_mailboxes,
+             {:ok, own},
+             &add_delegated(config, &1, &2)
+           ) do
+      {delegated, own} = Enum.split_with(entries, &is_binary(&1.owner_address))
+      {:ok, own ++ MailboxNames.name_owners(config, delegated)}
     end
   end
 
   # An address that is in fact the login's own answers a folder already
-  # listed, which is kept once. A calendar added is named after its owner
-  # where the directory knows them, and by the address otherwise.
+  # listed, which is kept once. The calendars added are named after their
+  # owners once every folder is read (`MailboxNames.name_owners/2`).
   defp add_delegated(config, address, {:ok, entries}) do
     with {:ok, doc} <- Client.call(config, Requests.get_calendar_folder(address)),
          {:ok, entry} <- FolderDiscovery.parse_calendar_folder(doc, address) do
       if Enum.any?(entries, &(&1.id == entry.id)),
         do: {:cont, {:ok, entries}},
-        else: {:cont, {:ok, entries ++ [with_owner_name(config, entry, address)]}}
+        else: {:cont, {:ok, entries ++ [entry]}}
     else
       {:error, reason} -> {:halt, {:error, DelegatedMailboxes.unreachable(address, reason)}}
     end
   end
-
-  defp with_owner_name(config, entry, address),
-    do: %{entry | owner_name: MailboxNames.resolve(config, address)}
 
   @impl Tymeslot.Integrations.Calendar.Provider
   def discover_calendars_for_integration(integration) do
