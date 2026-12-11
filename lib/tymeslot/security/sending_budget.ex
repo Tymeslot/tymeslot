@@ -56,6 +56,7 @@ defmodule Tymeslot.Security.SendingBudget do
 
   require Logger
 
+  alias Tymeslot.Clock
   alias Tymeslot.Security.AccountStanding
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.RateLimiter.Limits
@@ -160,6 +161,16 @@ defmodule Tymeslot.Security.SendingBudget do
   end
 
   def charged(nil, _emails, _event_uid), do: []
+
+  @doc """
+  Forgets which addresses were charged for calendar events, for records
+  older than `days`. A notice about such an event charges its guests again;
+  by then it is long past being one the account is still sending notices
+  about.
+  """
+  @spec prune_records(pos_integer()) :: {non_neg_integer(), nil}
+  def prune_records(days) when is_integer(days) and days > 0,
+    do: ChargedRecipientQueries.delete_recorded_before(DateTime.add(Clock.utc_now(), -days, :day))
 
   @doc """
   Whether the invitations to `emails` would be charged by `charge/2` now,

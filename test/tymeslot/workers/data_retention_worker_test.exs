@@ -17,6 +17,7 @@ defmodule Tymeslot.Workers.DataRetentionWorkerTest do
   alias Tymeslot.MeetingTypes.OfferedTimeSchema
   alias Tymeslot.Payments.Webhooks.StripeEventSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Security.SendingBudget
   alias Tymeslot.Slack.SlackDeliverySchema
   alias Tymeslot.Slack.SlackIntegrationSchema
   alias Tymeslot.Telegram.TelegramDeliverySchema
@@ -444,6 +445,27 @@ defmodule Tymeslot.Workers.DataRetentionWorkerTest do
 
       assert :ok = perform_job(DataRetentionWorker, %{"analytics_event_retention_days" => 30})
       refute Repo.get(EventSchema, event.id)
+    end
+  end
+
+  describe "perform/1 - sending budget records" do
+    test "forgets the addresses charged for an event over 395 days ago, keeps recent ones" do
+      user = insert(:user)
+      now = DateTime.utc_now()
+
+      freeze_clock(DateTime.add(now, -396, :day))
+      assert :ok = SendingBudget.record(user.id, ["old@example.com"], "old-event")
+      freeze_clock(DateTime.add(now, -394, :day))
+      assert :ok = SendingBudget.record(user.id, ["recent@example.com"], "recent-event")
+      freeze_clock(now)
+
+      assert :ok = perform_job(DataRetentionWorker, %{})
+
+      assert SendingBudget.charged(user.id, ["old@example.com"], "old-event") == []
+
+      assert SendingBudget.charged(user.id, ["recent@example.com"], "recent-event") == [
+               "recent@example.com"
+             ]
     end
   end
 

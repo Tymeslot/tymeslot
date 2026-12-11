@@ -48,6 +48,11 @@ defmodule Tymeslot.Security.SendingBudget.ChargedRecipientQueries do
     end
   end
 
+  @doc "Deletes every record made before `cutoff`."
+  @spec delete_recorded_before(DateTime.t()) :: {non_neg_integer(), nil}
+  def delete_recorded_before(%DateTime{} = cutoff),
+    do: Repo.delete_all(from(r in ChargedRecipientSchema, where: r.inserted_at < ^cutoff))
+
   defp insert(user_id, event_hash, hashes) do
     now = DateTime.truncate(Clock.utc_now(), :second)
 

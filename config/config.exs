@@ -755,6 +755,10 @@ config :tymeslot, :payments,
     # hold converted or lapsed, for payment questions. The participant row
     # keeps a paid booker's details; see Tymeslot.InviteeData.
     seat_hold_days: 30,
+    # Which addresses each account was charged to email about each calendar
+    # event, kept about 13 months so that a notice about an event that old
+    # charges its guests again. See Tymeslot.Security.SendingBudget.
+    sending_budget_record_days: 395,
     # Statutory retention for financial records (booking payments, payment
     # transactions, subscription invoices), in years counted from the end of
     # the financial year a record belongs to. Ten is the longest period common
