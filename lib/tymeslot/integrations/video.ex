@@ -4,14 +4,12 @@ defmodule Tymeslot.Integrations.Video do
 
   Exposes a cohesive API used by web components without any LiveView/socket coupling.
 
-  Connecting a video account, starting an OAuth connection, and an edit that
-  changes where an integration points (its server, meeting link or
-  credentials) need a recent sign-in: the acting browser's session token as
-  the `:session_token` option (`Tymeslot.Auth.RecentAuth`), refused with
-  `{:error, :reauthentication_required}` otherwise. Reconnecting an OAuth
-  integration needs none, since its callback only accepts the account that
-  was already connected; renaming, toggling and disconnecting need none
-  either.
+  Connecting a video account, starting or reconnecting an OAuth connection,
+  and an edit that changes where an integration points (its server, meeting
+  link or credentials) need a recent sign-in: the acting browser's session
+  token as the `:session_token` option (`Tymeslot.Auth.RecentAuth`), refused
+  with `{:error, :reauthentication_required}` otherwise. Renaming, toggling
+  and disconnecting need none.
   """
 
   alias Tymeslot.Auth
