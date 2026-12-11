@@ -131,7 +131,19 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     sending_budget_new: {42, ["sending_budget:user:42:1h", "sending_budget:user:42:1d"]},
     sending_budget_established: {42, ["sending_budget:user:42:1h", "sending_budget:user:42:1d"]},
     sending_budget_trusted: {42, ["sending_budget:user:42:1h", "sending_budget:user:42:1d"]},
-    first_contact_recipient:
+    first_contact_recipient_new:
+      {@email,
+       [
+         "first_contact_recipient:ada@example.com:1h",
+         "first_contact_recipient:ada@example.com:1d"
+       ]},
+    first_contact_recipient_established:
+      {@email,
+       [
+         "first_contact_recipient:ada@example.com:1h",
+         "first_contact_recipient:ada@example.com:1d"
+       ]},
+    first_contact_recipient_trusted:
       {@email,
        [
          "first_contact_recipient:ada@example.com:1h",

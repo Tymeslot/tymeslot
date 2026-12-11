@@ -712,17 +712,17 @@ config :tymeslot, :restrict_new_account_video_hosts, false
 # (calendar events, quick-add meetings, guests added to a booking, guests a
 # visitor brings to a booking on its pages), counted per address (see
 # Tymeslot.Security.SendingBudget). Each account standing
-# (Tymeslot.Security.AccountStanding) has its own hourly and daily budget;
-# one address receives at most so many such invitations, whoever sends them.
-# A deployment overrides any key in its own config, e.g.
+# (Tymeslot.Security.AccountStanding) has its own hourly and daily budget
+# (`per_hour`, `per_day`), and its own limit on how many such invitations
+# one address may have had, whoever sent them, for the account to invite it
+# (`per_recipient_hour`, `per_recipient_day`). A deployment overrides any
+# key in its own config, e.g.
 # `config :tymeslot, :sending_budget, established: [per_day: 2_000]`.
-# Read at compile time: set it in build config, never in config/runtime.exs.
+# Read at run time.
 config :tymeslot, :sending_budget,
-  new: [per_hour: 30, per_day: 100],
-  established: [per_hour: 200, per_day: 1_000],
-  trusted: [per_hour: 500, per_day: 3_000],
-  per_recipient_hour: 5,
-  per_recipient_day: 20
+  new: [per_hour: 30, per_day: 100, per_recipient_hour: 5, per_recipient_day: 20],
+  established: [per_hour: 200, per_day: 1_000, per_recipient_hour: 20, per_recipient_day: 100],
+  trusted: [per_hour: 500, per_day: 3_000, per_recipient_hour: 20, per_recipient_day: 100]
 
 # Payment amount bounds in cents to prevent extreme charges
 config :tymeslot, :payment_amount_limits,

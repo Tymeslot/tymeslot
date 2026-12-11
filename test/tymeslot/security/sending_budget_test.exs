@@ -71,7 +71,7 @@ defmodule Tymeslot.Security.SendingBudgetTest do
 
       assert message =~ "you can invite 1 more person for now"
       assert room(user) == 1
-      assert RateLimiter.remaining(:first_contact_recipient, "late1@example.com") == 5
+      assert RateLimiter.remaining(:first_contact_recipient_new, "late1@example.com") == 5
     end
 
     test "charges nothing for an empty list", %{user: user} do
@@ -119,7 +119,46 @@ defmodule Tymeslot.Security.SendingBudgetTest do
                "popular@example.com has been sent too many invitations recently. Please try again later."
 
       assert room(user) == 30
-      assert RateLimiter.remaining(:first_contact_recipient, "fresh@example.com") == 5
+      assert RateLimiter.remaining(:first_contact_recipient_new, "fresh@example.com") == 5
+    end
+
+    test "lets an established account go to 20 invitations an hour to one address" do
+      sender = insert(:user, inserted_at: DateTime.add(@now, -8, :day))
+
+      for _n <- 1..20 do
+        assert :ok = SendingBudget.charge(sender.id, ["popular@example.com"])
+      end
+
+      assert {:error, :sending_limit, _message} =
+               SendingBudget.charge(sender.id, ["popular@example.com"])
+    end
+
+    test "holds a new account to five, counting what established accounts sent", %{user: user} do
+      sender = insert(:user, inserted_at: DateTime.add(@now, -8, :day))
+
+      for _n <- 1..5 do
+        assert :ok = SendingBudget.charge(sender.id, ["popular@example.com"])
+      end
+
+      assert {:error, :sending_limit, _message} =
+               SendingBudget.charge(user.id, ["popular@example.com"])
+
+      assert :ok = SendingBudget.charge(sender.id, ["popular@example.com"])
+    end
+
+    test "follows the configured limit for the sender's standing", %{user: user} do
+      budget = Application.fetch_env!(:tymeslot, :sending_budget)
+
+      with_scoped_config(
+        :tymeslot,
+        :sending_budget,
+        Keyword.update!(budget, :new, &Keyword.merge(&1, per_recipient_hour: 1))
+      )
+
+      assert :ok = SendingBudget.charge(user.id, ["once@example.com"])
+
+      assert {:error, :sending_limit, _message} =
+               SendingBudget.charge(user.id, ["once@example.com"])
     end
 
     test "is charged once per invitation", %{user: user} do
@@ -128,7 +167,7 @@ defmodule Tymeslot.Security.SendingBudgetTest do
       assert :ok = SendingBudget.charge(user.id, ["shared@example.com"])
       assert :ok = SendingBudget.charge(other.id, ["Shared@Example.com"])
 
-      assert RateLimiter.remaining(:first_contact_recipient, "shared@example.com") == 3
+      assert RateLimiter.remaining(:first_contact_recipient_new, "shared@example.com") == 3
     end
   end
 
@@ -190,7 +229,7 @@ defmodule Tymeslot.Security.SendingBudgetTest do
 
       assert :ok = SendingBudget.charge_new_recipients(user.id, ["ada@example.com"], "event-2")
       assert room(user) == 28
-      assert RateLimiter.remaining(:first_contact_recipient, "ada@example.com") == 3
+      assert RateLimiter.remaining(:first_contact_recipient_new, "ada@example.com") == 3
     end
 
     test "charges every time for an event with no uid, recording nothing", %{user: user} do
@@ -260,7 +299,7 @@ defmodule Tymeslot.Security.SendingBudgetTest do
       assert :ok = SendingBudget.check(user.id, addresses(30))
 
       assert room(user) == 30
-      assert RateLimiter.remaining(:first_contact_recipient, "guest1@example.com") == 5
+      assert RateLimiter.remaining(:first_contact_recipient_new, "guest1@example.com") == 5
     end
 
     test "answers the refusal charge/2 would, charging nothing", %{user: user} do
@@ -272,7 +311,7 @@ defmodule Tymeslot.Security.SendingBudgetTest do
     end
 
     test "is refused for an address at its own limit", %{user: user} do
-      assert :ok = RateLimiter.consume(:first_contact_recipient, "full@example.com", 5)
+      assert :ok = RateLimiter.consume(:first_contact_recipient_new, "full@example.com", 5)
 
       assert {:error, :sending_limit, message} =
                SendingBudget.check(user.id, ["full@example.com"])
@@ -286,7 +325,7 @@ defmodule Tymeslot.Security.SendingBudgetTest do
       assert :ok = SendingBudget.spend(user.id, ["ada@example.com", "ben@example.com"])
 
       assert room(user) == 28
-      assert RateLimiter.remaining(:first_contact_recipient, "ada@example.com") == 4
+      assert RateLimiter.remaining(:first_contact_recipient_new, "ada@example.com") == 4
     end
 
     test "never refuses, charging what fits of a spent budget", %{user: user} do
@@ -295,7 +334,7 @@ defmodule Tymeslot.Security.SendingBudgetTest do
       assert :ok = SendingBudget.spend(user.id, addresses(3))
 
       assert room(user) == 0
-      assert RateLimiter.remaining(:first_contact_recipient, "guest3@example.com") == 4
+      assert RateLimiter.remaining(:first_contact_recipient_new, "guest3@example.com") == 4
     end
   end
 end

@@ -25,6 +25,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
     `"<bucket>:<label>"`. No window runs past a day: the limiter keeps its hits
     in node-local ETS, which every deploy clears, so a longer one promised a
     policy nobody enforced while holding one row per hit for its whole span.
+    `:tiers` may instead be `{module, function, args}`, called as the entry
+    is read, for tiers that runtime config sizes.
   - `:operation`: the English bucket name the log line carries.
   - `:action`: optional, the localised plural the refusal says out loud
     ("the limit of 5 signup attempts"), stored as a msgid.
@@ -623,9 +625,16 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
 
   @doc "The entry for `name`; raises on a name that is not in the table."
   @spec fetch!(name()) :: t()
-  def fetch!(name), do: Map.fetch!(@limits, name)
+  def fetch!(name), do: @limits |> Map.fetch!(name) |> resolve()
 
   @doc "Every entry, by name."
   @spec all() :: %{name() => t()}
-  def all, do: @limits
+  def all, do: Map.new(@limits, fn {name, entry} -> {name, resolve(entry)} end)
+
+  defp resolve(entry) do
+    case Keyword.fetch(entry, :tiers) do
+      {:ok, {module, function, args}} -> Keyword.put(entry, :tiers, apply(module, function, args))
+      _fixed -> entry
+    end
+  end
 end

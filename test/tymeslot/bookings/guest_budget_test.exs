@@ -80,7 +80,7 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
       assert {:ok, _meeting} = book(user, guest_type(user), ["booker@example.com" | @guests])
 
       assert room(user) == 28
-      assert RateLimiter.remaining(:first_contact_recipient, "booker@example.com") == 5
+      assert RateLimiter.remaining(:first_contact_recipient_new, "booker@example.com") == 5
     end
 
     test "with no guests is made at a spent budget", %{user: user} do
@@ -103,12 +103,12 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
       assert {:ok, %{status: :awaiting_verification} = meeting} = book(user, type, @guests)
 
       assert room(user) == 30
-      assert RateLimiter.remaining(:first_contact_recipient, "guest1@example.com") == 5
+      assert RateLimiter.remaining(:first_contact_recipient_new, "guest1@example.com") == 5
 
       assert {:ok, :verified, _verified} = EmailVerification.verify(meeting)
 
       assert room(user) == 28
-      assert RateLimiter.remaining(:first_contact_recipient, "guest1@example.com") == 4
+      assert RateLimiter.remaining(:first_contact_recipient_new, "guest1@example.com") == 4
     end
 
     test "is refused as it is made when its guests would not fit", %{user: user, type: type} do
@@ -160,7 +160,7 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
       assert :ok = CheckoutSessionCompleted.handle(completed_event("evt_seat_budget", payment))
 
       assert room(ctx.user) == 28
-      assert RateLimiter.remaining(:first_contact_recipient, "guest1@example.com") == 4
+      assert RateLimiter.remaining(:first_contact_recipient_new, "guest1@example.com") == 4
     end
   end
 
@@ -195,14 +195,14 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
       assert :ok = CheckoutSessionCompleted.handle(completed(meeting))
 
       assert room(user) == 28
-      assert RateLimiter.remaining(:first_contact_recipient, "guest2@example.com") == 4
+      assert RateLimiter.remaining(:first_contact_recipient_new, "guest2@example.com") == 4
     end
 
     test "charges nothing when abandoned", %{user: user, type: type} do
       assert {:ok, :payment_required, _held} = book(user, type, @guests)
 
       assert room(user) == 30
-      assert RateLimiter.remaining(:first_contact_recipient, "guest2@example.com") == 5
+      assert RateLimiter.remaining(:first_contact_recipient_new, "guest2@example.com") == 5
     end
   end
 

@@ -10,32 +10,38 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppEnv
+
   @minute 60_000
   @hour 60 * @minute
   @day 24 * @hour
 
   # Invitations to addresses the organiser chooses, counted per address
-  # (`Tymeslot.Security.SendingBudget`), with one entry per account standing.
-  # The entries share their prefix and labels, so an account whose standing
-  # changes keeps what it has already spent.
-  @sending_budget Application.compile_env!(:tymeslot, :sending_budget)
+  # (`Tymeslot.Security.SendingBudget`), with one entry per account standing
+  # for the account's budget and one for each address's. The entries of each
+  # kind share their prefix and labels, so an account whose standing changes
+  # keeps what it has already spent, and an address's count is the same
+  # whoever reads it. Their tiers are read from
+  # `config :tymeslot, :sending_budget` as they are used, so runtime config
+  # can change them.
 
-  sending_tiers = fn standing ->
-    budget = Keyword.fetch!(@sending_budget, standing)
+  @doc false
+  @spec sending_tiers(Tymeslot.Security.AccountStanding.tier()) :: [Limits.tier()]
+  def sending_tiers(standing), do: budget_tiers(standing, :per_hour, :per_day)
+
+  @doc false
+  @spec recipient_tiers(Tymeslot.Security.AccountStanding.tier()) :: [Limits.tier()]
+  def recipient_tiers(standing),
+    do: budget_tiers(standing, :per_recipient_hour, :per_recipient_day)
+
+  defp budget_tiers(standing, hour_key, day_key) do
+    budget = :tymeslot |> AppEnv.get_env(:sending_budget) |> Keyword.fetch!(standing)
 
     [
-      {"1h", Keyword.fetch!(budget, :per_hour), @hour},
-      {"1d", Keyword.fetch!(budget, :per_day), @day}
+      {"1h", Keyword.fetch!(budget, hour_key), @hour},
+      {"1d", Keyword.fetch!(budget, day_key), @day}
     ]
   end
-
-  @sending_new_tiers sending_tiers.(:new)
-  @sending_established_tiers sending_tiers.(:established)
-  @sending_trusted_tiers sending_tiers.(:trusted)
-  @first_contact_tiers [
-    {"1h", Keyword.fetch!(@sending_budget, :per_recipient_hour), @hour},
-    {"1d", Keyword.fetch!(@sending_budget, :per_recipient_day), @day}
-  ]
 
   @limits %{
     webhook_write: [
@@ -240,27 +246,39 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
     sending_budget_new: [
       prefix: "sending_budget:user",
       scope: :user,
-      tiers: @sending_new_tiers,
+      tiers: {__MODULE__, :sending_tiers, [:new]},
       operation: "sending budget"
     ],
     sending_budget_established: [
       prefix: "sending_budget:user",
       scope: :user,
-      tiers: @sending_established_tiers,
+      tiers: {__MODULE__, :sending_tiers, [:established]},
       operation: "sending budget"
     ],
     sending_budget_trusted: [
       prefix: "sending_budget:user",
       scope: :user,
-      tiers: @sending_trusted_tiers,
+      tiers: {__MODULE__, :sending_tiers, [:trusted]},
       operation: "sending budget"
     ],
     # The idea of `booking_recipient` for these invitations: one address
     # receives only so many, whoever sends them. Keyed on the address.
-    first_contact_recipient: [
+    first_contact_recipient_new: [
       prefix: "first_contact_recipient",
       scope: :email,
-      tiers: @first_contact_tiers,
+      tiers: {__MODULE__, :recipient_tiers, [:new]},
+      operation: "first-contact email"
+    ],
+    first_contact_recipient_established: [
+      prefix: "first_contact_recipient",
+      scope: :email,
+      tiers: {__MODULE__, :recipient_tiers, [:established]},
+      operation: "first-contact email"
+    ],
+    first_contact_recipient_trusted: [
+      prefix: "first_contact_recipient",
+      scope: :email,
+      tiers: {__MODULE__, :recipient_tiers, [:trusted]},
       operation: "first-contact email"
     ],
     dashboard_add_guests: [

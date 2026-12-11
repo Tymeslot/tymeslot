@@ -14,13 +14,16 @@ defmodule Tymeslot.Security.SendingBudget do
   nothing half-done and the person is told why.
 
   Two limits apply, both named in `Tymeslot.Security.RateLimiter.Limits`
-  and sized by `config :tymeslot, :sending_budget`:
+  and sized by `config :tymeslot, :sending_budget` for each account
+  standing (`Tymeslot.Security.AccountStanding`):
 
-  - the account's budget, an hourly and a daily number of addresses that
-    depends on its standing (`Tymeslot.Security.AccountStanding`): the
+  - the account's budget, an hourly and a daily number of addresses: the
     `:sending_budget_*` limits;
   - each address's own, so that one mailbox receives only so many such
-    invitations whoever sends them (`:first_contact_recipient`).
+    invitations whoever sends them (the `:first_contact_recipient_*`
+    limits). The address's count is shared, and the sender's standing says
+    how far it may go, so a new account cannot use an address as hard as
+    an established one can.
 
   ## Notices about a calendar event
 
@@ -59,10 +62,11 @@ defmodule Tymeslot.Security.SendingBudget do
   alias Tymeslot.Security.SendingBudget.ChargedRecipientQueries
   alias Tymeslot.Security.SendingBudget.ChargedRecipientSchema
 
-  @budgets %{
-    new: :sending_budget_new,
-    established: :sending_budget_established,
-    trusted: :sending_budget_trusted
+  # The account's budget and the per-address limit, by standing.
+  @limits %{
+    new: {:sending_budget_new, :first_contact_recipient_new},
+    established: {:sending_budget_established, :first_contact_recipient_established},
+    trusted: {:sending_budget_trusted, :first_contact_recipient_trusted}
   }
 
   @type refusal :: {:error, :sending_limit, String.t()}
@@ -170,8 +174,10 @@ defmodule Tymeslot.Security.SendingBudget do
         :ok
 
       recipients ->
-        with :ok <- recipients_have_room(recipients),
-             do: account_has_room(user_id, length(recipients))
+        {budget, per_address} = limits_for(user_id)
+
+        with :ok <- recipients_have_room(per_address, recipients),
+             do: account_has_room(budget, user_id, length(recipients))
     end
   end
 
@@ -192,7 +198,7 @@ defmodule Tymeslot.Security.SendingBudget do
   end
 
   defp spend_recipients(user_id, recipients) do
-    budget = budget_for(user_id)
+    {budget, per_address} = limits_for(user_id)
     count = length(recipients)
     fits = min(count, max(RateLimiter.remaining(budget, user_id), 0))
 
@@ -206,26 +212,26 @@ defmodule Tymeslot.Security.SendingBudget do
       )
     end
 
-    Enum.each(recipients, &RateLimiter.consume(:first_contact_recipient, &1, 1))
+    Enum.each(recipients, &RateLimiter.consume(per_address, &1, 1))
   end
 
   defp charge_recipients(user_id, recipients) do
-    with :ok <- recipients_have_room(recipients),
-         :ok <- charge_account(user_id, length(recipients)) do
-      Enum.each(recipients, &RateLimiter.consume(:first_contact_recipient, &1, 1))
+    {budget, per_address} = limits_for(user_id)
+
+    with :ok <- recipients_have_room(per_address, recipients),
+         :ok <- charge_account(budget, user_id, length(recipients)) do
+      Enum.each(recipients, &RateLimiter.consume(per_address, &1, 1))
     end
   end
 
-  defp recipients_have_room(recipients) do
-    case Enum.filter(recipients, &(RateLimiter.remaining(:first_contact_recipient, &1) == 0)) do
+  defp recipients_have_room(per_address, recipients) do
+    case Enum.filter(recipients, &(RateLimiter.remaining(per_address, &1) == 0)) do
       [] -> :ok
       full -> {:error, :sending_limit, recipients_message(full)}
     end
   end
 
-  defp charge_account(user_id, count) do
-    budget = budget_for(user_id)
-
+  defp charge_account(budget, user_id, count) do
     case RateLimiter.consume(budget, user_id, count) do
       :ok ->
         :ok
@@ -235,16 +241,14 @@ defmodule Tymeslot.Security.SendingBudget do
     end
   end
 
-  defp account_has_room(user_id, count) do
-    budget = budget_for(user_id)
-
+  defp account_has_room(budget, user_id, count) do
     case RateLimiter.remaining(budget, user_id) do
       remaining when remaining >= count -> :ok
       remaining -> {:error, :sending_limit, refusal(budget, count, remaining)}
     end
   end
 
-  defp budget_for(user_id), do: Map.fetch!(@budgets, AccountStanding.tier(user_id))
+  defp limits_for(user_id), do: Map.fetch!(@limits, AccountStanding.tier(user_id))
 
   # More than the tightest window allows can never fit, however long the
   # account waits within its standing, so that is said rather than how many
