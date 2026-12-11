@@ -50,13 +50,14 @@ defmodule Tymeslot.Bookings.Reschedule do
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.ApprovalJobs
+  alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.MeetingCalendarQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Scheduling
   alias Tymeslot.Meetings.VideoRoomJoinUrls
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.Notifications.{Events, GuestNotifications, Orchestrator}
+  alias Tymeslot.Notifications.{Events, Orchestrator}
   alias Tymeslot.Repo
   alias Tymeslot.Utils.DateTimeUtils.Duration, as: UrlDuration
   alias Tymeslot.Workers.VideoSyncWorker
@@ -252,6 +253,10 @@ defmodule Tymeslot.Bookings.Reschedule do
              # Everyone is told the new times (see `announce/3`), so an end
              # change still waiting to be announced has nothing left to say.
              :ok = MeetingCalendarQueries.clear_notified_ends(updated.id)
+             # The guests' answers and reminder history applied to the old
+             # time. They are cleared with the move, not with the notices,
+             # which a room still being created holds back.
+             _reset = GuestQueries.reset_for_new_time(updated.id)
              {updated, pending}
            else
              {:error, reason} ->
@@ -275,15 +280,14 @@ defmodule Tymeslot.Bookings.Reschedule do
   # request confirmed outright would stand with no confirmation sent.
   #
   # A booking back in the gate takes the request emails, nudge and expiry
-  # (see `announce/3` for why not the reschedule email), and its guests answer
-  # again for the new time. The request is not raised through
-  # `Activation.activate_in_transaction/2`, which would drop the time the
-  # booking was moved from, so the expiry is armed here as it arms it. A held request this reschedule confirms outright
+  # (see `announce/3` for why not the reschedule email). The request is not
+  # raised through `Activation.activate_in_transaction/2`, which would drop
+  # the time the booking was moved from, so the expiry is armed here as it
+  # arms it. A held request this reschedule confirms outright
   # (see `RescheduleGate.attributes/3`) is a new booking nobody has been told
   # about, so it takes its activation, as an approval would. Either returns
   # the integration fan-out, which `announce/3` runs once committed.
   defp announce_in_transaction(%{status: :awaiting_approval} = updated, original) do
-    GuestNotifications.reset_for_new_time(updated)
     :ok = ApprovalJobs.schedule_expiry(updated)
 
     case Events.meeting_requested_deferred(updated, previous_start_opts(updated, original)) do

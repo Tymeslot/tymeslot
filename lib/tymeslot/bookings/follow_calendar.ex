@@ -27,6 +27,7 @@ defmodule Tymeslot.Bookings.FollowCalendar do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.RescheduleLocation
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.MeetingCalendarQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
@@ -108,8 +109,10 @@ defmodule Tymeslot.Bookings.FollowCalendar do
            MeetingQueries.update_meeting(current, attrs(current, start_time, end_time)),
          :ok <- repin_reminders(updated) do
       :ok = MeetingCalendarQueries.put_seen_calendar_end(updated.id, updated.end_time)
-      # As in `Reschedule`: everyone is told the new times.
+      # As in `Reschedule`: everyone is told the new times, and the guests
+      # answer again for the new one.
       :ok = MeetingCalendarQueries.clear_notified_ends(updated.id)
+      _reset = GuestQueries.reset_for_new_time(updated.id)
       updated
     else
       {:error, reason} -> Repo.rollback(reason)

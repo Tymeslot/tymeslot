@@ -12,7 +12,6 @@ defmodule Tymeslot.Notifications.Orchestrator do
   alias Tymeslot.Notifications.Events.Seats
 
   alias Tymeslot.Notifications.{
-    GuestNotifications,
     Recipients,
     Relevance,
     ReminderSchedule,
@@ -367,8 +366,8 @@ defmodule Tymeslot.Notifications.Orchestrator do
 
   @doc """
   Schedules the reschedule notices to the host, the booker and the booking's
-  guests, after resetting the guests' answers, which applied to the previous
-  time.
+  guests. The guests' answers were reset with the move
+  (`Tymeslot.Meetings.GuestQueries.reset_for_new_time/1`).
 
   The notices go out from a retrying email job
   (`Tymeslot.Notifications.Email.RescheduleEmails`), like every other
@@ -381,7 +380,6 @@ defmodule Tymeslot.Notifications.Orchestrator do
           {:ok, atom()} | {:error, term()}
   def send_reschedule_notifications(updated_meeting, original_meeting, opts \\ []) do
     with :ok <- Recipients.validate(updated_meeting) do
-      GuestNotifications.reset_for_new_time(updated_meeting)
       schedule_reschedule_job(updated_meeting, original_meeting, opts)
     end
   end

@@ -7,18 +7,18 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   (`Tymeslot.Notifications.Email.MeetingEmails`). This module tells them
   when the booking later changes:
 
-    * **Rescheduled** (`reset_for_new_time/1`, then `notify_rescheduled/4`
-      from the reschedule email job): every guest's answer and reminder
-      history is reset, since both applied to the previous time, and every
-      guest, including those who declined, gets a reschedule email with their
-      RSVP links and an updated calendar entry.
-    * **Rescheduled into the approval gate** (`reset_for_new_time/1`): no
-      email yet, since nobody has agreed to the new time; the answers and
-      reminder history are reset. Once the host approves the new time
-      (`notify_reapproved/4`, from the same job), the guests who had been
-      invited get the reschedule email. A request that was never approved has guests who were
-      never invited; the confirmation that follows its approval invites them
-      as usual.
+    * **Rescheduled** (`notify_rescheduled/4`, from the reschedule email
+      job): every guest, including those who declined, gets a reschedule
+      email with their RSVP links and an updated calendar entry. Their
+      answers and reminder history, which applied to the previous time, were
+      reset with the move (`GuestQueries.reset_for_new_time/1`).
+    * **Rescheduled into the approval gate**: no email yet, since nobody has
+      agreed to the new time; the answers were reset with the move all the
+      same. Once the host approves the new time (`notify_reapproved/4`, from
+      the same job), the guests who had been invited get the reschedule
+      email. A request that was never approved has guests who were never
+      invited; the confirmation that follows its approval invites them as
+      usual.
     * **Cancelled, declined or expired** (`notify_cancelled/3`): every guest gets
       a cancellation email, but only for a booking that was ever confirmed. A
       request that was never approved never invited anyone.
@@ -56,7 +56,8 @@ defmodule Tymeslot.Notifications.GuestNotifications do
 
   @doc """
   Sends every guest the reschedule email, declined ones included. Their
-  answers were reset when the booking moved (`reset_for_new_time/1`).
+  answers were reset when the booking moved
+  (`GuestQueries.reset_for_new_time/1`).
 
   `content` is the reschedule payload built by
   `Tymeslot.Emails.AppointmentBuilder.for_reschedule/2`, and `build` builds
@@ -76,20 +77,6 @@ defmodule Tymeslot.Notifications.GuestNotifications do
     meeting_id
     |> GuestQueries.list_live_for_meeting()
     |> send_reschedules(meeting, content, build, once)
-  end
-
-  @doc """
-  Resets the guests' answers and reminder history, which applied to the
-  booking's previous time: when it is rescheduled, and when a reschedule sends
-  it back into the approval gate. Nobody is emailed here: the reschedule
-  notice tells the guests (`notify_rescheduled/4`), or, for a booking held
-  for approval, the notice that follows the host's approval
-  (`notify_reapproved/4`).
-  """
-  @spec reset_for_new_time(map()) :: :ok
-  def reset_for_new_time(%{id: meeting_id}) do
-    GuestQueries.reset_for_new_time(meeting_id)
-    :ok
   end
 
   @doc """

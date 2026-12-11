@@ -24,6 +24,8 @@ defmodule Tymeslot.Bookings.RescheduleLocationTest do
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Integrations.Video
+  alias Tymeslot.Meetings.GuestQueries
+  alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.Repo
@@ -431,6 +433,26 @@ defmodule Tymeslot.Bookings.RescheduleLocationTest do
       assert details.start_time == updated.start_time
       Oban.drain_queue(queue: :emails)
       refute_received {:reschedule_emails, _details}
+    end
+
+    # The room job sends the reschedule notices; the guests' answers were for
+    # the old time and are cleared with the move, not left standing until
+    # then as acceptances of a time nobody put to them.
+    test "the guests answer again as soon as the move commits, while the room is on its way",
+         %{user: user, mirotalk: mirotalk} do
+      meeting =
+        meeting_on(user, [office(), video("loc-miro", mirotalk, 1)], office_meeting_attrs())
+
+      {:ok, [guest]} = Guests.create_for_meeting(meeting.id, ["guest@example.com"])
+      {:ok, _guest} = GuestQueries.mark_confirmation_sent(guest, DateTime.utc_now(:second))
+      {:ok, _guest} = GuestQueries.update_rsvp(guest, %{status: :accepted})
+
+      reschedule(meeting, %{location_option_id: "loc-miro"})
+
+      assert [_room_job] = all_enqueued(worker: VideoRoomWorker)
+
+      assert [%{status: :pending, responded_at: nil}] =
+               GuestQueries.list_for_meeting(meeting.id)
     end
 
     # The second reschedule keeps the location, but the room the first one
