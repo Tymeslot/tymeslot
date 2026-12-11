@@ -87,6 +87,7 @@ defmodule Tymeslot.Polls.InvitationJourneyIntegrationTest do
 
     expect(EmailServiceMock, :send_appointment_confirmation_to_organizer, fn _email, details ->
       assert details.host_managed
+      assert details.from_poll
       {:ok, "sent"}
     end)
 

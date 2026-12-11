@@ -22,6 +22,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   alias Tymeslot.Meetings.Seats
   alias Tymeslot.Meetings.VideoRooms
   alias Tymeslot.MeetingTypes.Reminders
+  alias Tymeslot.Polls.PollQueries
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.UrlBuilder
@@ -139,14 +140,16 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
 
   @doc """
   The organiser's copy of `details` for `meeting`. For a meeting the host
-  manages (`Tymeslot.Meetings.HostManaged.managed?/1`, one confirmed from a poll)
-  nobody booked it: the person in its attendee fields is one of its guests.
+  manages (`Tymeslot.Meetings.HostManaged.managed?/1`, one confirmed from a
+  poll or made in the host's calendar without a main participant) nobody
+  booked it: the person in its attendee fields is one of its guests.
   So the copy is about the meeting and its guests instead, named after its
   title (`:attendee_name`, which the organiser's templates name the other
-  party by), with `:host_managed` and `:guests` (each `%{name:, email:}`, the
-  name nil where the guest gave none) set, no attendee to
-  reply to, and its links pointing at the dashboard, since the public
-  booking links are refused for such a meeting. Any other meeting's
+  party by), with `:host_managed`, `:from_poll` (whether a poll was confirmed
+  into it, which the confirmation says) and `:guests` (each
+  `%{name:, email:}`, the name nil where the guest gave none) set, no
+  attendee to reply to, and its links pointing at the dashboard, since the
+  public booking links are refused for such a meeting. Any other meeting's
   `details` come back unchanged.
   """
   @spec organizer_copy(map(), MeetingSchema.t()) :: map()
@@ -158,6 +161,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       |> Map.merge(organizer_group_links())
       |> Map.merge(%{
         host_managed: true,
+        from_poll: PollQueries.confirmed_meeting?(meeting.id),
         guests:
           meeting.id
           |> GuestQueries.list_for_meeting()
