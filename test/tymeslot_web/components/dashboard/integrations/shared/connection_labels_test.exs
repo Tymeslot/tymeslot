@@ -63,6 +63,22 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabelsT
                "The mailbox sam@example.com does not exist on this server."
     end
 
+    # English answers every lookup with the msgid itself, so only another
+    # locale shows the address reaching the translation.
+    test "names the mailbox in the viewer's locale" do
+      sync_error =
+        SyncExchangeCalendarWorker.sync_error_message(
+          {:delegated_mailbox_unreachable, "sam@example.com", :not_found}
+        )
+
+      integration = %{is_active: true, needs_reauth: false, sync_error: sync_error}
+
+      Gettext.with_locale(TymeslotWeb.Gettext, "de", fn ->
+        assert ConnectionLabels.calendar_notice(integration, @healthy) ==
+                 "Das Postfach sam@example.com gibt es auf diesem Server nicht."
+      end)
+    end
+
     # Every other writer stores a bare msgid, which is still translated as it
     # is shown.
     test "translates a plain stored msgid into the viewer's locale" do
