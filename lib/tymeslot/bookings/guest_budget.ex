@@ -1,0 +1,84 @@
+defmodule Tymeslot.Bookings.GuestBudget do
+  @moduledoc """
+  The host's sending budget (`Tymeslot.Security.SendingBudget`) on the
+  guests a visitor brings to a booking.
+
+  The booking is the visitor's, but its guests are invited in the host's
+  name, so their addresses, and only those (never the booker's own), are
+  charged to the host's budget. Over the budget, the booking is refused
+  whole rather than made without its guests: the visitor is told, and can
+  book without them, where a booking quietly missing its guests would
+  leave them uninvited.
+
+  A booking that counts as it is made is charged then (`reserve/1`). One
+  that waits for payment or for its booker to verify their address invites
+  nobody until it is confirmed, and may never be: an abandoned checkout or
+  an unverified booking must not spend the host's budget, nor use up its
+  guests' own limits, with nothing sent. So it is only checked for room as
+  it is made, and spends the budget once it is confirmed (`spend/1`,
+  `spend/2`), as its invitations go out. By then the visitor has paid, or
+  proved their address, so a budget spent meanwhile does not hold the
+  invitations back: they go, and the budget is passed by at most one
+  booking's guests (`SendingBudget.spend/2`).
+  """
+
+  alias Tymeslot.Bookings.Create.Prepare
+  alias Tymeslot.Bookings.CreateGroup
+  alias Tymeslot.Meetings.EmailVerification
+  alias Tymeslot.Meetings.Guests
+  alias Tymeslot.Security.SendingBudget
+
+  @doc """
+  Charges the guests of the booking `booking_data` describes to its host's
+  sending budget, once it has passed every other check: at once for a
+  booking that counts as it is made, or, for one confirmed later, only
+  checks there is room for them. `{:error, :guests_over_sending_limit}`
+  when there is not.
+  """
+  @spec reserve(map()) :: :ok | {:error, :guests_over_sending_limit}
+  def reserve(%{organizer_user_id: host_id} = booking_data) do
+    emails = CreateGroup.guest_emails(booking_data)
+
+    result =
+      if confirmed_later?(booking_data),
+        do: SendingBudget.check(host_id, emails),
+        else: SendingBudget.charge(host_id, emails)
+
+    case result do
+      :ok -> :ok
+      {:error, :sending_limit, _owner_message} -> {:error, :guests_over_sending_limit}
+    end
+  end
+
+  @doc """
+  Spends the host's budget on the guests of `meeting`, a booking held for
+  payment or verification that has just been confirmed.
+  """
+  @spec spend(map()) :: :ok
+  def spend(%{id: meeting_id, organizer_user_id: host_id}) do
+    meeting_id |> Guests.list_for_meeting() |> spend_on(host_id)
+  end
+
+  @doc """
+  Spends the host's budget on the guests `participant` brought to the group
+  meeting `meeting`, as their held seat has just been confirmed.
+  """
+  @spec spend(map(), map()) :: :ok
+  def spend(%{organizer_user_id: host_id}, %{id: participant_id}) do
+    participant_id |> Guests.list_for_participant() |> spend_on(host_id)
+  end
+
+  defp spend_on(guests, host_id) when is_integer(host_id) and host_id > 0,
+    do: SendingBudget.spend(host_id, Enum.map(guests, & &1.email))
+
+  # A booking with no host left (the account deleted meanwhile) has nobody's
+  # budget to spend.
+  defp spend_on(_guests, _no_host), do: :ok
+
+  # A paid booking waits for its checkout (a group's as a held seat), and
+  # one on a type requiring verification for its booker's address.
+  defp confirmed_later?(booking_data),
+    do:
+      Prepare.paid?(booking_data) or
+        EmailVerification.required?(Map.get(booking_data, :meeting_type))
+end

@@ -39,7 +39,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
-  alias Tymeslot.Security.SendingBudget
   alias TymeslotWeb.Dashboard.Calendar.CalendarSurface
   alias TymeslotWeb.Dashboard.Calendar.Creation
   alias TymeslotWeb.Dashboard.Calendar.PanelState
@@ -91,7 +90,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
          :ok <- new_guest(event, email),
          :ok <- room_for_one_more(event),
          :ok <- gates(socket, event),
-         :ok <- SendingBudget.charge(socket.assigns.current_user.id, [email]),
+         :ok <- Charges.invite(event, [email], socket.assigns.current_user.id),
          do: {:ok, email}
   end
 

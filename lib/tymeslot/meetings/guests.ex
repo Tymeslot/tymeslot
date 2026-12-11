@@ -402,6 +402,10 @@ defmodule Tymeslot.Meetings.Guests do
   @spec list_for_meeting(binary()) :: [GuestSchema.t()]
   def list_for_meeting(meeting_id), do: GuestQueries.list_for_meeting(meeting_id)
 
+  @doc "The guests one participant of a group meeting brought, oldest first."
+  @spec list_for_participant(binary()) :: [GuestSchema.t()]
+  def list_for_participant(participant_id), do: GuestQueries.list_for_participant(participant_id)
+
   @doc "Aggregates RSVP counts for a list of guests."
   @spec summarize([GuestSchema.t()]) :: summary()
   def summarize(guests) when is_list(guests) do

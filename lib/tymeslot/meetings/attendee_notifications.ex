@@ -58,10 +58,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeSummary
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
-  alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
   alias Tymeslot.Meetings.AttendeeNotifications.IcalMethod
+  alias Tymeslot.Meetings.AttendeeNotifications.Membership
   alias Tymeslot.Meetings.AttendeeNotifications.Recipients
-  alias Tymeslot.Meetings.AttendeeNotifications.ReplayWait
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
 
@@ -83,7 +82,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
     {method, sequence} =
       IcalMethod.for(:event_created, current_sequence: current_sequence(event))
 
-    case without_excluded(attendees, event, user_id_for(event)) do
+    case Recipients.reject_excluded(attendees, event, user_id_for(event)) do
       [] ->
         {:ok, :noop}
 
@@ -93,7 +92,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
         # its series' rule (CalDAV sets no `recurring_event_id`), so no other
         # invitation says the event repeats.
         extra = %{event_recurrence_rule: Map.get(event, :recurrence_rule)}
-        send_immediate(event, recipients, method, sequence, extra)
+        send_immediate(event, recipients, method, sequence, extra, :invited)
         {:ok, :sent}
     end
   end
@@ -240,7 +239,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   # event's own, or the one an email recorded for it when higher. A write to
   # the whole series brings the event's row back at revision 0, while the
   # guest keeps what it was last sent.
-  defp sent_sequence(event, ical_uid),
+  @doc false
+  @spec sent_sequence(event, String.t()) :: non_neg_integer()
+  def sent_sequence(event, ical_uid),
     do: max(current_sequence(event), SeriesEntries.sent_sequence(event, ical_uid) || 0)
 
   # A client ignores a VEVENT whose SEQUENCE is below the one it holds for
@@ -273,60 +274,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
     }
   end
 
-  @type membership_result :: {:ok, :sent | :noop | :not_organiser} | {:error, term}
+  @type membership_result :: Membership.result()
 
   @spec attendees_added(event, [attendee], pos_integer()) :: membership_result
-  def attendees_added(_event, [], _owner_user_id), do: {:ok, :noop}
-
-  def attendees_added(event, new_attendees, owner_user_id) when is_list(new_attendees),
-    do: notify_membership(event, new_attendees, owner_user_id, :attendees_added)
+  defdelegate attendees_added(event, new_attendees, owner_user_id), to: Membership
 
   @spec attendees_removed(event, [attendee], pos_integer()) :: membership_result
-  def attendees_removed(_event, [], _owner_user_id), do: {:ok, :noop}
-
-  def attendees_removed(event, removed_attendees, owner_user_id)
-      when is_list(removed_attendees),
-      do: notify_membership(event, removed_attendees, owner_user_id, :attendees_removed)
-
-  # A guest may change their own copy of someone else's event, but inviting or
-  # cancelling for its attendees is the organiser's to do, as on delete.
-  defp notify_membership(event, attendees, owner_user_id, change) do
-    if Recipients.organised_by?(event, owner_user_id) do
-      attendees
-      |> without_excluded(event, owner_user_id)
-      |> send_membership(event, owner_user_id, change)
-    else
-      {:ok, :not_organiser}
-    end
-  end
-
-  defp send_membership([], _event, _owner_user_id, _change), do: {:ok, :noop}
-
-  # Sent above the revision the guests already on the entry hold, which a
-  # write to the whole series leaves above the event's own.
-  defp send_membership(recipients, event, owner_user_id, change) do
-    {method, sequence} =
-      IcalMethod.for(change,
-        current_sequence: sent_sequence(event, SeriesIdentity.entry_uid(event))
-      )
-
-    extra = %{
-      user_id: owner_user_id,
-      removed: change == :attendees_removed,
-      event_notes: if(change == :attendees_added, do: ExchangeNotes.source(event))
-    }
-
-    case send_immediate(event, recipients, method, sequence, extra) do
-      :ok -> {:ok, :sent}
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
-  # The organiser's own addresses and anyone who declined (`Recipients.excluded/2`).
-  defp without_excluded(attendees, event, owner_user_id) do
-    excluded = Recipients.excluded(event, owner_user_id)
-    Enum.reject(attendees, &(Recipients.email(&1) in excluded))
-  end
+  defdelegate attendees_removed(event, removed_attendees, owner_user_id), to: Membership
 
   @doc """
   Tells the attendees a write added or removed: an invitation to every
@@ -346,73 +300,17 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   While the event's cached row holds a change not yet replayed to the
   calendar, the emails wait for that replay (`MembershipWorker`), and each
   side that has anyone to tell answers `{:ok, :after_sync}`.
+
+  With `sent_later: true`, for a job sending what was asked for earlier,
+  nothing is charged and only guests already charged for the event are told
+  (`Charges.for_send/4`).
   """
-  @spec membership_changed(event, event, pos_integer()) :: %{
+  @spec membership_changed(event, event, pos_integer(), keyword()) :: %{
           added: membership_result | {:ok, :after_sync},
           removed: membership_result | {:ok, :after_sync}
         }
-  def membership_changed(original_event, updated_event, owner_user_id) do
-    before = attendee_list(original_event)
-    now = attendee_list(updated_event)
-    added = missing_from(now, before)
-    removed = missing_from(before, now)
-
-    cond do
-      added == [] and removed == [] ->
-        %{added: {:ok, :noop}, removed: {:ok, :noop}}
-
-      ReplayWait.awaiting_replay?(updated_event) ->
-        membership_after_replay(before, updated_event, owner_user_id, added, removed)
-
-      true ->
-        %{
-          added: attendees_added(updated_event, added, owner_user_id),
-          removed: attendees_removed(updated_event, removed, owner_user_id)
-        }
-    end
-  end
-
-  # Held back until the change saved to sync later reaches the calendar. Only
-  # the organiser's guests are owed anything, so nothing is held for anyone
-  # else's event.
-  defp membership_after_replay(before, event, owner_user_id, added, removed) do
-    result =
-      if Recipients.organised_by?(event, owner_user_id),
-        do: hold_membership(before, event, owner_user_id),
-        else: {:ok, :not_organiser}
-
-    %{added: unless_none(added, result), removed: unless_none(removed, result)}
-  end
-
-  defp hold_membership(before, event, owner_user_id) do
-    case Dispatcher.schedule_membership(
-           event.calendar_integration_id,
-           event.uid,
-           before,
-           owner_user_id
-         ) do
-      {:ok, :scheduled} -> {:ok, :after_sync}
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
-  defp unless_none([], _result), do: {:ok, :noop}
-  defp unless_none(_attendees, result), do: result
-
-  defp attendee_list(event),
-    do: Enum.map(Map.get(event, :attendees) || [], &Attendee.normalise/1)
-
-  # The attendees of `list` whose address `other` does not carry, once each.
-  defp missing_from(list, other) do
-    present = MapSet.new(other, &Recipients.email/1)
-
-    list
-    |> Enum.reject(fn attendee ->
-      email = Recipients.email(attendee)
-      is_nil(email) or MapSet.member?(present, email)
-    end)
-    |> Enum.uniq_by(&Recipients.email/1)
-  end
+  defdelegate membership_changed(original_event, updated_event, owner_user_id, opts \\ []),
+    to: Membership
 
   @doc """
   Whether deleting `event` should ask the user `user_id` about telling its
@@ -543,23 +441,35 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
   # `extra` overrides the defaults: the organiser a caller already knows,
   # whether a cancellation takes the whole series, and a new series' rule.
-  # Answers a refused charge (sending none) or the first failure to enqueue.
-  defp send_immediate(event, attendees, method, sequence, extra) do
+  # `charge` is how the sending budget is met (`Charges.for_send/4`). Answers
+  # a refused charge (sending none) or the first failure to enqueue.
+  @doc false
+  @spec send_immediate(event, [attendee], atom(), non_neg_integer(), map(), atom()) ::
+          :ok | {:error, term()}
+  def send_immediate(event, attendees, method, sequence, extra, charge \\ :charge) do
     timing = invitation_timing(event)
     ical_uid = SeriesIdentity.entry_uid(event)
+    owner_user_id = extra[:user_id] || user_id_for(event)
 
-    with :ok <- Charges.before_send(attendees, event, extra[:user_id] || user_id_for(event)) do
-      attendees
-      |> schedule_each(event, timing, ical_uid, method, sequence, extra)
-      |> tap(fn
-        :ok when method == :request ->
-          SeriesEntries.record(event, [
-            event |> SeriesIdentity.timing() |> Map.merge(%{uid: ical_uid, sequence: sequence})
-          ])
+    case Charges.for_send(charge, attendees, event, owner_user_id) do
+      {:ok, []} ->
+        :ok
 
-        _cancel_or_failed ->
-          :ok
-      end)
+      {:ok, attendees} ->
+        attendees
+        |> schedule_each(event, timing, ical_uid, method, sequence, extra)
+        |> tap(fn
+          :ok when method == :request ->
+            SeriesEntries.record(event, [
+              event |> SeriesIdentity.timing() |> Map.merge(%{uid: ical_uid, sequence: sequence})
+            ])
+
+          _cancel_or_failed ->
+            :ok
+        end)
+
+      refused ->
+        refused
     end
   end
 

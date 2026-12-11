@@ -3,7 +3,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorkerTest do
   The job that holds a change of who attends until an edit saved to sync
   later has reached the calendar: what it does with an event that is gone,
   a change that never syncs, and an email that cannot be scheduled. The
-  journey itself is `TymeslotWeb.Dashboard.CalendarGrid.QueuedEditNotifyLiveViewTest`.
+  journey itself is `TymeslotWeb.Dashboard.Calendar.CalendarSurfaceQueuedGuestEmailTest`.
   """
 
   use Tymeslot.DataCase, async: false
@@ -16,6 +16,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorkerTest do
   alias Ecto.Changeset
   alias Tymeslot.Meetings.AttendeeNotifications.MembershipWorker
   alias Tymeslot.Repo
+  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.EmailWorker
 
   setup do
@@ -36,12 +37,54 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorkerTest do
       "owner_user_id" => user.id
     }
 
-    {:ok, event: event, args: args}
+    {:ok, user: user, event: event, args: args}
   end
 
-  test "invites the guests the synced change added", %{args: args} do
+  # The guest panel charges a guest as the organiser invites them.
+  defp invited(%{user: user, event: event}), do: invited!(user, event, ["new@example.com"])
+
+  test "invites the guests the synced change added", %{args: args} = ctx do
+    invited(ctx)
+
     assert :ok = perform_job(MembershipWorker, args)
     assert [%{"attendee_email" => "new@example.com"}] = invitations()
+  end
+
+  # Charging here could only be refused into retries and a discarded job,
+  # so nothing is: a guest never charged for the event is left out, and the
+  # job completes.
+  test "charges nothing, and leaves out a guest never charged for the event", %{
+    user: user,
+    args: args
+  } do
+    assert :ok = RateLimiter.consume(:sending_budget_new, user.id, 30)
+
+    assert :ok = perform_job(MembershipWorker, args)
+    assert invitations() == []
+    assert RateLimiter.remaining(:sending_budget_new, user.id) == 0
+  end
+
+  test "cancels for a guest the change removed, who was charged for the event", %{
+    user: user,
+    event: event,
+    args: args
+  } do
+    invited!(user, event, ["gone@example.com"])
+    assert :ok = RateLimiter.consume(:sending_budget_new, user.id, 29)
+
+    args = Map.put(args, "attendees_before", [%{"email" => "gone@example.com"}])
+    event |> Changeset.change(attendees: []) |> Repo.update!()
+
+    assert :ok = perform_job(MembershipWorker, args)
+
+    assert [
+             %{
+               "attendee_email" => "gone@example.com",
+               "method" => "cancel",
+               "event_removed" => true
+             }
+           ] =
+             [worker: EmailWorker] |> all_enqueued() |> Enum.map(& &1.args)
   end
 
   test "sends nothing for an event that is gone", %{event: event, args: args} do
@@ -64,7 +107,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorkerTest do
     assert invitations() == []
   end
 
-  test "fails for a retry, scheduling nothing, when an email cannot be scheduled", %{args: args} do
+  test "fails for a retry, scheduling nothing, when an email cannot be scheduled",
+       %{args: args} = ctx do
+    invited(ctx)
+
     Repo.query!("""
     CREATE FUNCTION test_refuse_email_job() RETURNS trigger AS $$
     BEGIN

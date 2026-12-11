@@ -132,51 +132,170 @@ defmodule Tymeslot.Security.SendingBudgetTest do
     end
   end
 
-  describe "charge_new_recipients/2" do
-    test "charges only the addresses the account was never charged for", %{user: user} do
-      assert :ok = SendingBudget.charge(user.id, ["ada@example.com"])
+  describe "charge/2 at the edge of the allowance" do
+    test "says when the invitations could not fit even in an unspent budget", %{user: user} do
+      assert {:error, :sending_limit, message} = SendingBudget.charge(user.id, addresses(31))
+
+      assert message ==
+               "That is more people than a new account can invite at once: up to 30 people. " <>
+                 "Invite fewer people, or try again once your account is older."
+
+      assert room(user) == 30
+    end
+
+    test "says what is left when the invitations would fit an unspent budget", %{user: user} do
+      assert :ok = SendingBudget.charge(user.id, addresses(5))
+
+      assert {:error, :sending_limit, message} = SendingBudget.charge(user.id, addresses(30, "x"))
+      assert message =~ "you can invite 25 more people for now"
+    end
+
+    test "names the account's own allowance past the new-account standing" do
+      user = insert(:user, inserted_at: DateTime.add(@now, -8, :day))
+
+      assert {:error, :sending_limit, message} = SendingBudget.charge(user.id, addresses(201))
+
+      assert message ==
+               "That is more people than your account can invite at once: up to 200 people. " <>
+                 "Invite fewer people."
+    end
+  end
+
+  describe "charge_new_recipients/3" do
+    test "charges only the addresses never charged for the event", %{user: user} do
+      assert :ok = SendingBudget.charge(user.id, ["ada@example.com"], "event-1")
       assert room(user) == 29
 
       assert :ok =
-               SendingBudget.charge_new_recipients(user.id, ["ADA@example.com", "ben@example.com"])
+               SendingBudget.charge_new_recipients(
+                 user.id,
+                 ["ADA@example.com", "ben@example.com"],
+                 "event-1"
+               )
 
       assert room(user) == 28
 
       assert :ok =
-               SendingBudget.charge_new_recipients(user.id, ["ada@example.com", "ben@example.com"])
+               SendingBudget.charge_new_recipients(
+                 user.id,
+                 ["ada@example.com", "ben@example.com"],
+                 "event-1"
+               )
 
       assert room(user) == 28
+    end
+
+    test "charges again for another event the account lists the address on", %{user: user} do
+      assert :ok = SendingBudget.charge(user.id, ["ada@example.com"], "event-1")
+
+      assert :ok = SendingBudget.charge_new_recipients(user.id, ["ada@example.com"], "event-2")
+      assert room(user) == 28
+      assert RateLimiter.remaining(:first_contact_recipient, "ada@example.com") == 3
+    end
+
+    test "charges every time for an event with no uid, recording nothing", %{user: user} do
+      assert :ok = SendingBudget.charge_new_recipients(user.id, ["ada@example.com"], nil)
+      assert :ok = SendingBudget.charge_new_recipients(user.id, ["ada@example.com"], nil)
+
+      assert room(user) == 28
+      assert SendingBudget.charged(user.id, ["ada@example.com"], nil) == []
     end
 
     test "is refused whole, recording nothing, when the new addresses do not fit", %{user: user} do
       assert :ok = RateLimiter.consume(:sending_budget_new, user.id, 29)
 
       assert {:error, :sending_limit, _message} =
-               SendingBudget.charge_new_recipients(user.id, ["ada@example.com", "ben@example.com"])
+               SendingBudget.charge_new_recipients(
+                 user.id,
+                 ["ada@example.com", "ben@example.com"],
+                 "event-1"
+               )
 
-      assert SendingBudget.charged(user.id, ["ada@example.com", "ben@example.com"]) == []
+      assert SendingBudget.charged(user.id, ["ada@example.com", "ben@example.com"], "event-1") ==
+               []
     end
 
     test "counts what another account was charged for as new", %{user: user} do
       other = insert(:user, inserted_at: @now)
-      assert :ok = SendingBudget.charge(other.id, ["ada@example.com"])
+      assert :ok = SendingBudget.charge(other.id, ["ada@example.com"], "event-1")
 
-      assert :ok = SendingBudget.charge_new_recipients(user.id, ["ada@example.com"])
+      assert :ok = SendingBudget.charge_new_recipients(user.id, ["ada@example.com"], "event-1")
       assert room(user) == 29
     end
   end
 
-  describe "charged/2" do
-    test "keeps the addresses the account was charged for, as given", %{user: user} do
+  describe "charge/2" do
+    test "records nothing for any event", %{user: user} do
       assert :ok = SendingBudget.charge(user.id, ["ada@example.com"])
 
-      assert SendingBudget.charged(user.id, ["Ada@Example.com", "ben@example.com"]) == [
-               "Ada@Example.com"
-             ]
+      assert SendingBudget.charged(user.id, ["ada@example.com"], "event-1") == []
+    end
+  end
+
+  describe "record/3" do
+    test "records the addresses for the event without charging them", %{user: user} do
+      assert :ok = SendingBudget.record(user.id, ["Ada@Example.com"], "event-1")
+
+      assert room(user) == 30
+      assert SendingBudget.charged(user.id, ["ada@example.com"], "event-1") == ["ada@example.com"]
+      assert SendingBudget.charged(user.id, ["ada@example.com"], "event-2") == []
+    end
+  end
+
+  describe "charged/3" do
+    test "keeps the addresses the account was charged for on the event, as given", %{user: user} do
+      assert :ok = SendingBudget.charge(user.id, ["ada@example.com"], "event-1")
+
+      assert SendingBudget.charged(user.id, ["Ada@Example.com", "ben@example.com"], "event-1") ==
+               ["Ada@Example.com"]
     end
 
     test "keeps nothing without an account" do
-      assert SendingBudget.charged(nil, ["ada@example.com"]) == []
+      assert SendingBudget.charged(nil, ["ada@example.com"], "event-1") == []
+    end
+  end
+
+  describe "check/2" do
+    test "charges nothing when there is room", %{user: user} do
+      assert :ok = SendingBudget.check(user.id, addresses(30))
+
+      assert room(user) == 30
+      assert RateLimiter.remaining(:first_contact_recipient, "guest1@example.com") == 5
+    end
+
+    test "answers the refusal charge/2 would, charging nothing", %{user: user} do
+      assert :ok = RateLimiter.consume(:sending_budget_new, user.id, 29)
+
+      assert {:error, :sending_limit, message} = SendingBudget.check(user.id, addresses(2))
+      assert message =~ "you can invite 1 more person for now"
+      assert room(user) == 1
+    end
+
+    test "is refused for an address at its own limit", %{user: user} do
+      assert :ok = RateLimiter.consume(:first_contact_recipient, "full@example.com", 5)
+
+      assert {:error, :sending_limit, message} =
+               SendingBudget.check(user.id, ["full@example.com"])
+
+      assert message =~ "full@example.com has been sent too many invitations"
+    end
+  end
+
+  describe "spend/2" do
+    test "charges the account and each address", %{user: user} do
+      assert :ok = SendingBudget.spend(user.id, ["ada@example.com", "ben@example.com"])
+
+      assert room(user) == 28
+      assert RateLimiter.remaining(:first_contact_recipient, "ada@example.com") == 4
+    end
+
+    test "never refuses, charging what fits of a spent budget", %{user: user} do
+      assert :ok = RateLimiter.consume(:sending_budget_new, user.id, 29)
+
+      assert :ok = SendingBudget.spend(user.id, addresses(3))
+
+      assert room(user) == 0
+      assert RateLimiter.remaining(:first_contact_recipient, "guest3@example.com") == 4
     end
   end
 end

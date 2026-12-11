@@ -259,7 +259,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSendingBudgetTest do
       user: user,
       standup: standup
     } do
-      invited!(user, ["ada@example.com", "ben@example.com"])
+      invited!(user, standup, ["ada@example.com", "ben@example.com"])
       spend_budget(user, 28)
       lv = open_panel(conn, standup)
 
