@@ -1,9 +1,10 @@
-defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilderGroupTest do
+defmodule Tymeslot.Meetings.CalendarEventBuilderGroupTest do
   use ExUnit.Case, async: true
 
   @moduletag :calendar
+  @moduletag :meetings
 
-  alias Tymeslot.Integrations.Calendar.CalendarEventBuilder
+  alias Tymeslot.Meetings.CalendarEventBuilder
 
   @group_meeting %{
     attendee_name: nil,

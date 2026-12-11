@@ -1,8 +1,9 @@
-defmodule Tymeslot.Integrations.Calendar.IcsGeneratorTest do
+defmodule Tymeslot.Meetings.CalendarText.IcsGeneratorTest do
   use ExUnit.Case, async: true
   @moduletag :integrations
+  @moduletag :meetings
 
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
 
   describe "generate_ics/1" do
     test "generates valid ICS content with required fields" do

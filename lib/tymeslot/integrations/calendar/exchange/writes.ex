@@ -128,7 +128,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   @doc """
   Maps the canonical event data a booking carries into an `item_spec`.
 
-  `Tymeslot.Integrations.Calendar.CalendarEventBuilder` builds one map for
+  `Tymeslot.Meetings.CalendarEventBuilder` builds one map for
   every provider; this is Exchange's reading of it.
 
   Four of its keys are deliberately dropped. `uid` cannot be honoured at all:

@@ -25,11 +25,11 @@ defmodule Tymeslot.Integrations.Calendar.BookingRoundTripTest do
   import Mox
 
   alias Tymeslot.Integrations.Calendar.CalendarEvent
-  alias Tymeslot.Integrations.Calendar.CalendarEventBuilder
   alias Tymeslot.Integrations.Calendar.ICalBuilder
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Meetings.CalendarEventBuilder
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.TestMocks
 

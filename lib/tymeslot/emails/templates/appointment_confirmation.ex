@@ -12,7 +12,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
 
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Templates.AppointmentConfirmation.PaymentBlocks
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
 
   alias Tymeslot.Emails.Shared.{
     Callouts,

@@ -26,11 +26,11 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueWiring
-  alias Tymeslot.Integrations.Calendar.CalendarEventBuilder
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Jobs
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.CalendarEventBuilder
   alias Tymeslot.Meetings.CalendarEventReplacement
   alias Tymeslot.Meetings.CalendarEventSync
   alias Tymeslot.Meetings.MeetingQueries

@@ -77,13 +77,13 @@ msgstr "SZCZEGÓŁY SPOTKANIA:"
 msgid "MESSAGE FROM ATTENDEE:"
 msgstr "WIADOMOŚĆ OD UCZESTNIKA:"
 
-#: lib/tymeslot/integrations/calendar/utils/google_calendar_link.ex
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/meetings/calendar_text/google_calendar_link.ex
+#: lib/tymeslot/meetings/calendar_text/ics_generator.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting"
 msgstr "Spotkanie"
 
-#: lib/tymeslot/integrations/calendar/utils/event_text.ex
+#: lib/tymeslot/meetings/calendar_text/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Message from %{name}:"
 msgstr "%{name} pisze:"
@@ -131,17 +131,17 @@ msgstr "Typ:"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #: lib/tymeslot/emails/shared/series_sessions.ex
-#: lib/tymeslot/integrations/calendar/utils/event_text.ex
+#: lib/tymeslot/meetings/calendar_text/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Video Call"
 msgstr "Spotkanie wideo"
 
-#: lib/tymeslot/integrations/calendar/utils/event_text.ex
+#: lib/tymeslot/meetings/calendar_text/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Video meeting:"
 msgstr "Spotkanie wideo:"
 
-#: lib/tymeslot/integrations/calendar/utils/event_text.ex
+#: lib/tymeslot/meetings/calendar_text/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "attendee"
 msgstr "uczestnik"
@@ -318,7 +318,7 @@ msgstr "DODATKOWE INFORMACJE:"
 msgid "Additional details"
 msgstr "Dodatkowe informacje"
 
-#: lib/tymeslot/integrations/calendar/utils/ics_generator.ex
+#: lib/tymeslot/meetings/calendar_text/ics_generator.ex
 #, elixir-autogen, elixir-format
 msgid "Join the video call"
 msgstr "Dołącz do spotkania wideo"
@@ -487,7 +487,7 @@ msgstr "koniec: %{date}, %{time}"
 msgid "Duration:"
 msgstr "Czas trwania:"
 
-#: lib/tymeslot/integrations/calendar/utils/event_text.ex
+#: lib/tymeslot/meetings/calendar_text/event_text.ex
 #, elixir-autogen, elixir-format
 msgid "Scheduled with %{brand}: %{url}"
 msgstr "Zaplanowano w %{brand}: %{url}"

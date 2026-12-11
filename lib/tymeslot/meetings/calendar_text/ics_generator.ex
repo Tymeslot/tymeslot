@@ -1,4 +1,4 @@
-defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
+defmodule Tymeslot.Meetings.CalendarText.IcsGenerator do
   @moduledoc """
   Module for generating ICS (iCalendar) files for meeting appointments.
   """
@@ -8,11 +8,11 @@ defmodule Tymeslot.Integrations.Calendar.IcsGenerator do
 
   alias Ecto.UUID
   alias Tymeslot.AppEnv
-  alias Tymeslot.Integrations.Calendar.EventText
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Format
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.AttendeeName
+  alias Tymeslot.Meetings.CalendarText.EventText
 
   @doc """
   Generates an ICS file content for a meeting/appointment.

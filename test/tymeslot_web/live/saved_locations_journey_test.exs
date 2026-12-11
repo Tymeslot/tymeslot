@@ -40,7 +40,7 @@ defmodule TymeslotWeb.SavedLocationsJourneyTest do
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.Templates.AppointmentConfirmation
   alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Integrations.Calendar.CalendarEventBuilder
+  alias Tymeslot.Meetings.CalendarEventBuilder
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo

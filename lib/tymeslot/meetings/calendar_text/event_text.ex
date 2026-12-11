@@ -1,9 +1,9 @@
-defmodule Tymeslot.Integrations.Calendar.EventText do
+defmodule Tymeslot.Meetings.CalendarText.EventText do
   @moduledoc """
   The text a booked meeting's calendar event carries, the same in every form
-  the booker adds it in: the `.ics` file (`Tymeslot.Integrations.Calendar.IcsGenerator`)
+  the booker adds it in: the `.ics` file (`Tymeslot.Meetings.CalendarText.IcsGenerator`)
   and the prefilled Google Calendar event
-  (`Tymeslot.Integrations.Calendar.GoogleCalendarLink`).
+  (`Tymeslot.Meetings.CalendarText.GoogleCalendarLink`).
 
   Strings are rendered in the current Gettext locale; callers set it.
   """

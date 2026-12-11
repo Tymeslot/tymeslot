@@ -12,9 +12,9 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
   import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
 
   alias Tymeslot.Infrastructure.ErrorTracking
-  alias Tymeslot.Integrations.Calendar.CalendarEventBuilder
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.CalendarEventBuilder
   alias Tymeslot.Meetings.CalendarEventCache
   alias Tymeslot.Meetings.CalendarEventConference
   alias Tymeslot.Meetings.CalendarEventMapping

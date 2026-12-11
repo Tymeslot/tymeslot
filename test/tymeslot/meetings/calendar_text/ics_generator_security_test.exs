@@ -1,8 +1,9 @@
-defmodule Tymeslot.Integrations.Calendar.IcsGeneratorSecurityTest do
+defmodule Tymeslot.Meetings.CalendarText.IcsGeneratorSecurityTest do
   use ExUnit.Case, async: true
   @moduletag :integrations
+  @moduletag :meetings
 
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
 
   describe "CN parameter sanitisation" do
     test "prevents CRLF injection from attendee name from creating new property lines" do

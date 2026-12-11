@@ -1,4 +1,4 @@
-defmodule Tymeslot.Integrations.Calendar.IcsGeneratorBrandingTest do
+defmodule Tymeslot.Meetings.CalendarText.IcsGeneratorBrandingTest do
   @moduledoc """
   The free-tier "Scheduled with Tymeslot" footer in an `.ics` description:
   present only when the instance shows branding, has a footer link, and the
@@ -7,14 +7,15 @@ defmodule Tymeslot.Integrations.Calendar.IcsGeneratorBrandingTest do
 
   use Tymeslot.DataCase, async: true
   @moduletag :integrations
+  @moduletag :meetings
   @moduletag :payments
 
   import Mox
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Emails.Templates.CalendarInvitation
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
   alias Tymeslot.Notifications.Email.CalendarEventDetails
 
   @url "https://tymeslot.example.com/?utm_source=ics"

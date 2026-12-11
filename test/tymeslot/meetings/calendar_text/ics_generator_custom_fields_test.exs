@@ -1,8 +1,9 @@
-defmodule Tymeslot.Integrations.Calendar.IcsGeneratorCustomFieldsTest do
+defmodule Tymeslot.Meetings.CalendarText.IcsGeneratorCustomFieldsTest do
   use ExUnit.Case, async: true
   @moduletag :integrations
+  @moduletag :meetings
 
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
 
   describe "custom field answers in description" do
     test "appends label:value lines for each custom field answer" do

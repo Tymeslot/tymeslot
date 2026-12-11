@@ -769,22 +769,22 @@ msgstr "Ricevi questi aggiornamenti, al massimo uno ogni 15 minuti, perché sono
 msgid "most votes"
 msgstr "più voti"
 
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
+#: lib/tymeslot/meetings/calendar_event_builder.ex
 #, elixir-autogen, elixir-format
 msgid "Additional details:"
 msgstr "Dettagli aggiuntivi:"
 
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
+#: lib/tymeslot/meetings/calendar_event_builder.ex
 #, elixir-autogen, elixir-format
 msgid "Attachments:"
 msgstr "Allegati:"
 
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
+#: lib/tymeslot/meetings/calendar_event_builder.ex
 #, elixir-autogen, elixir-format
 msgid "Attendee: %{attendee}"
 msgstr "Partecipante: %{attendee}"
 
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
+#: lib/tymeslot/meetings/calendar_event_builder.ex
 #, elixir-autogen, elixir-format
 msgid "Attendees (%{count}):"
 msgstr "Partecipanti (%{count}):"
@@ -804,17 +804,17 @@ msgstr "Ciao,"
 msgid "Meeting with %{name}"
 msgstr "Riunione con %{name}"
 
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
+#: lib/tymeslot/meetings/calendar_event_builder.ex
 #, elixir-autogen, elixir-format
 msgid "Message from %{name}:"
 msgstr "Messaggio da %{name}:"
 
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
+#: lib/tymeslot/meetings/calendar_event_builder.ex
 #, elixir-autogen, elixir-format
 msgid "Message from attendee:"
 msgstr "Messaggio dal partecipante:"
 
-#: lib/tymeslot/integrations/calendar/calendar_event_builder.ex
+#: lib/tymeslot/meetings/calendar_event_builder.ex
 #, elixir-autogen, elixir-format
 msgid "Video meeting:"
 msgstr "Riunione video:"

@@ -1,4 +1,4 @@
-defmodule Tymeslot.Integrations.Calendar.GoogleCalendarLink do
+defmodule Tymeslot.Meetings.CalendarText.GoogleCalendarLink do
   @moduledoc """
   The address of Google Calendar's new-event form, prefilled with a booked
   meeting, for a booker who keeps their calendar in Google. Following it adds
@@ -17,7 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.GoogleCalendarLink do
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
 
-  alias Tymeslot.Integrations.Calendar.EventText
+  alias Tymeslot.Meetings.CalendarText.EventText
 
   @form_url "https://calendar.google.com/calendar/render"
 

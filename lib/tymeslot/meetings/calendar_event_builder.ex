@@ -1,4 +1,4 @@
-defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilder do
+defmodule Tymeslot.Meetings.CalendarEventBuilder do
   @moduledoc """
   Builds calendar event data structures from meeting records.
 

@@ -21,13 +21,20 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
 
   require Logger
 
-  alias Tymeslot.Integrations.Calendar.CalendarEventBuilder
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.Google.ConferenceData
   alias Tymeslot.Integrations.Calendar.Management, as: CalendarManagement
   alias Tymeslot.Integrations.MeetingProvisioning
   alias Tymeslot.Meetings
-  alias Tymeslot.Meetings.{CalendarEventCache, MeetingQueries, MeetingSchema, MeetingState}
+
+  alias Tymeslot.Meetings.{
+    CalendarEventBuilder,
+    CalendarEventCache,
+    MeetingQueries,
+    MeetingSchema,
+    MeetingState
+  }
+
   alias Tymeslot.Repo
 
   @doc "Whether the meeting's calendar event is a Google event."

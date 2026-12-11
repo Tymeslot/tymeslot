@@ -1,4 +1,4 @@
-defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilderLocaleTest do
+defmodule Tymeslot.Meetings.CalendarEventBuilderLocaleTest do
   @moduledoc """
   The event written to the host's calendar is labelled in the host's language.
 
@@ -10,8 +10,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventBuilderLocaleTest do
   use Tymeslot.DataCase, async: true
 
   @moduletag :calendar
+  @moduletag :meetings
 
-  alias Tymeslot.Integrations.Calendar.CalendarEventBuilder
+  alias Tymeslot.Meetings.CalendarEventBuilder
 
   @meeting %{
     uid: "abc-123",

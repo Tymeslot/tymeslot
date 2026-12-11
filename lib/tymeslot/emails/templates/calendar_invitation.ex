@@ -40,7 +40,7 @@ defmodule Tymeslot.Emails.Templates.CalendarInvitation do
     TextBodyHelper
   }
 
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
   alias Tymeslot.Utils.LocaleFormat
 
   use Gettext, backend: TymeslotWeb.Gettext

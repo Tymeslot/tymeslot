@@ -6,7 +6,7 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
   alias Swoosh.Email
   alias Tymeslot.Emails.BookingDelivery
   alias Tymeslot.Emails.RecipientLocale
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
 
   alias Tymeslot.Emails.Templates.{
     AppointmentCancellation,

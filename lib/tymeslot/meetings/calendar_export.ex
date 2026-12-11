@@ -9,7 +9,7 @@ defmodule Tymeslot.Meetings.CalendarExport do
 
     * `:ics`, the iCalendar file, for any calendar that imports one;
     * `:google`, the address of Google Calendar's prefilled new-event form
-      (`Tymeslot.Integrations.Calendar.GoogleCalendarLink`). It is refused
+      (`Tymeslot.Meetings.CalendarText.GoogleCalendarLink`). It is refused
       for a request still waiting on the host's approval, which the file
       exports as tentative and the form has no way to mark.
   """
@@ -17,8 +17,8 @@ defmodule Tymeslot.Meetings.CalendarExport do
   @type format :: :ics | :google
 
   alias Tymeslot.Bookings.BookingTitle
-  alias Tymeslot.Integrations.Calendar.GoogleCalendarLink
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.GoogleCalendarLink
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
   alias Tymeslot.Meetings.MeetingAccess
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState

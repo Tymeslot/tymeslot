@@ -1,9 +1,10 @@
-defmodule Tymeslot.Integrations.Calendar.GoogleCalendarLinkTest do
+defmodule Tymeslot.Meetings.CalendarText.GoogleCalendarLinkTest do
   use ExUnit.Case, async: true
   @moduletag :integrations
+  @moduletag :meetings
   @moduletag :calendar
 
-  alias Tymeslot.Integrations.Calendar.GoogleCalendarLink
+  alias Tymeslot.Meetings.CalendarText.GoogleCalendarLink
 
   @details %{
     title: "Strategy Session",

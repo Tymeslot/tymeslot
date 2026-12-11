@@ -28,11 +28,11 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
   alias Ecto.UUID
   alias Tymeslot.Infrastructure.ErrorTracking
-  alias Tymeslot.Integrations.Calendar.CalendarEventBuilder
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.Management, as: CalendarManagement
   alias Tymeslot.Integrations.MeetingProvisioning
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.CalendarEventBuilder
   alias Tymeslot.Meetings.CalendarEventCache
   alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.CalendarSyncFailure

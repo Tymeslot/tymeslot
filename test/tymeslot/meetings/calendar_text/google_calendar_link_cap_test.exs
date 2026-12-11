@@ -1,4 +1,4 @@
-defmodule Tymeslot.Integrations.Calendar.GoogleCalendarLinkCapTest do
+defmodule Tymeslot.Meetings.CalendarText.GoogleCalendarLinkCapTest do
   @moduledoc """
   The byte cap on the Google Calendar event's details: long free text gives
   way so the video link, the custom answers and the free-tier footer arrive
@@ -7,13 +7,14 @@ defmodule Tymeslot.Integrations.Calendar.GoogleCalendarLinkCapTest do
 
   use ExUnit.Case, async: true
   @moduletag :integrations
+  @moduletag :meetings
   @moduletag :calendar
 
   import Mox
   import Tymeslot.ConfigTestHelpers
 
-  alias Tymeslot.Integrations.Calendar.EventText
-  alias Tymeslot.Integrations.Calendar.GoogleCalendarLink
+  alias Tymeslot.Meetings.CalendarText.EventText
+  alias Tymeslot.Meetings.CalendarText.GoogleCalendarLink
 
   @branding_url "https://tymeslot.example.com/?utm_source=ics"
   @footer "Scheduled with Tymeslot: #{@branding_url}"

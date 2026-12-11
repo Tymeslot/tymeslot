@@ -1,8 +1,9 @@
-defmodule Tymeslot.Integrations.Calendar.IcsGeneratorEscapingTest do
+defmodule Tymeslot.Meetings.CalendarText.IcsGeneratorEscapingTest do
   use ExUnit.Case, async: true
   @moduletag :integrations
+  @moduletag :meetings
 
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
 
   describe "escaping iCalendar special characters" do
     test "escapes special iCalendar characters in description" do
