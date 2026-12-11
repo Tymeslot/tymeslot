@@ -18,9 +18,15 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   through (`BookingEligibility`), as the public booking page does
   (`Tymeslot.Scheduling.LinkAccessPolicy.check_public_readiness/1`):
   without one, nobody could sign up for the event.
+
+  Once its sessions are over, an event is archived (`archive_finished/1`,
+  daily), so it stops counting towards the host's total of meeting types
+  (`Tymeslot.Security.AccountTotals`) while it stays listed under events.
+  A session planned on it again brings it back (`reopen/1`).
   """
 
   alias Tymeslot.BookingPages
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.BookingEligibility
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Meetings.PlannedSessions
@@ -107,6 +113,22 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   defp sooner?(nil, _other), do: false
   defp sooner?(_start, nil), do: true
   defp sooner?(left, right), do: DateTime.compare(left, right) != :gt
+
+  @doc """
+  Archives the events none of whose sessions, cancelled ones aside, ends
+  after `now`, returning how many. Archiving changes nothing but the flag:
+  nobody is told, and nothing on a calendar changes.
+  """
+  @spec archive_finished(DateTime.t()) :: non_neg_integer()
+  def archive_finished(now \\ Clock.utc_now()),
+    do: MeetingTypeQueries.archive_finished_one_offs(now)
+
+  @doc """
+  Brings the event `meeting_type` back from the archive, for a session just
+  planned on it; a type that is no archived event is left as it is.
+  """
+  @spec reopen(%{id: pos_integer()}) :: :ok
+  def reopen(%{id: meeting_type_id}), do: MeetingTypeQueries.unarchive_one_off(meeting_type_id)
 
   @doc "Whether `meeting_type` was created as a one-off event."
   @spec one_off?(map() | nil) :: boolean()

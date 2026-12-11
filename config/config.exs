@@ -168,6 +168,8 @@ config :tymeslot,
     {"0 */6 * * *", Tymeslot.Workers.DeadChannelAlertWorker},
     # Run daily at 03:30 UTC to prune old/inactive calendar event cache
     {"30 3 * * *", Tymeslot.Workers.CalendarCachePruneWorker},
+    # Archive the one-off events whose sessions are over
+    {"20 4 * * *", Tymeslot.Workers.OneOffEventArchiveWorker},
     # Run daily at 05:30 UTC to flag Zoom grants missing a scope Tymeslot needs
     {"30 5 * * *", Tymeslot.Workers.ZoomScopeAuditWorker},
     # Run daily at 05:00 UTC to auto-pause integrations stuck unhealthy past the configured cutoff
