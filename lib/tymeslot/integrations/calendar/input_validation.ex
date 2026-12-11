@@ -131,7 +131,8 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
   ## Parameters
   - `field` - The field name as atom (:name, :url, :username, :password, :calendar_paths)
   - `value` - The field value to validate
-  - `opts` - Options including metadata for logging
+  - `opts` - `:metadata` for logging; for `:url`, `:saved`, the address of
+    the integration being reconnected (see `CredentialFields.server_url/3`)
 
   ## Returns
   - `{:ok, sanitized_value}` | `{:error, error_message}`
@@ -152,7 +153,7 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
     metadata = Keyword.get(opts, :metadata, %{})
     normalised = if is_binary(value), do: Feed.normalise_url(value), else: value
 
-    case CredentialFields.server_url(normalised, metadata) do
+    case CredentialFields.server_url(normalised, metadata, Keyword.take(opts, [:saved])) do
       {:ok, sanitized} -> {:ok, sanitized}
       {:error, %{url: error}} -> {:error, error}
     end

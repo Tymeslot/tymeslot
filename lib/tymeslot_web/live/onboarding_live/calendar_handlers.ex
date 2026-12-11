@@ -156,7 +156,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
      socket
      |> Component.assign(
        calendar_state: state,
-       reconnecting_calendar: calendar && calendar.id,
+       reconnecting_calendar: calendar && %{id: calendar.id, base_url: calendar.base_url},
        caldav_form_data: known_fields(calendar),
        caldav_form_errors: %{}
      )
@@ -196,7 +196,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_validate_caldav(params, socket) do
     form_data = extract_caldav_params(params)
-    {_sanitised, errors} = check_caldav_fields(form_provider(socket), form_data)
+    {_sanitised, errors} = check_caldav_fields(socket, form_data)
 
     {:noreply,
      socket
@@ -222,7 +222,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
     socket = Component.assign(socket, :caldav_form_data, form_data)
 
     with {sanitised, errors} when errors == %{} <-
-           check_caldav_fields(form_provider(socket), form_data),
+           check_caldav_fields(socket, form_data),
          :ok <- check_integration_total(socket) do
       discover_and_create_caldav(socket, sanitised)
     else
@@ -265,12 +265,18 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   # A blank field is named as missing; anything else gets the same checks
   # the dashboard's connection form makes as the host types. Apple
   # Calendar's server is fixed, so its form has no address to check.
-  # Returns the form with each accepted field replaced by its sanitised value,
-  # which is what discovery is given, and the errors by field.
-  defp check_caldav_fields(provider, form_data) do
-    Enum.reduce(required_fields(provider), {form_data, %{}}, fn {key, field, missing},
-                                                                {sanitised, errors} ->
-      case check_field(Map.get(form_data, key, ""), field, missing) do
+  # A reconnect's address is checked against the one it replaces, so a
+  # calendar saved on a port the rule now refuses can be reconnected where it
+  # is. Returns the form with each accepted field replaced by its sanitised
+  # value, which is what discovery is given, and the errors by field.
+  defp check_caldav_fields(socket, form_data) do
+    opts = saved_address(socket.assigns.reconnecting_calendar)
+
+    socket
+    |> form_provider()
+    |> required_fields()
+    |> Enum.reduce({form_data, %{}}, fn {key, field, missing}, {sanitised, errors} ->
+      case check_field(Map.get(form_data, key, ""), field, missing, opts) do
         {:ok, value} -> {Map.put(sanitised, key, value), errors}
         {:error, message} -> {sanitised, Map.put(errors, field, message)}
       end
@@ -292,11 +298,14 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
     ]
   end
 
-  defp check_field(value, field, missing) do
+  defp saved_address(%{base_url: base_url}), do: [saved: base_url]
+  defp saved_address(nil), do: []
+
+  defp check_field(value, field, missing, opts) do
     if String.trim(value) == "" do
       {:error, missing}
     else
-      CalendarInputValidation.validate_single_field(field, value)
+      CalendarInputValidation.validate_single_field(field, value, opts)
     end
   end
 
@@ -366,7 +375,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
 
   # A paused calendar takes the new password and is switched back on, keeping
   # the calendars it had.
-  defp run_caldav_discovery(provider, user_id, integration_id, form_data, auth) do
+  defp run_caldav_discovery(provider, user_id, %{id: integration_id}, form_data, auth) do
     params = %{
       "url" => server_url(provider, form_data),
       "username" => form_data["username"],

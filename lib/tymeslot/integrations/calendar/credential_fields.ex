@@ -50,9 +50,15 @@ defmodule Tymeslot.Integrations.Calendar.CredentialFields do
   @spec mailbox(term(), map()) :: {:ok, String.t()} | {:error, map()}
   def mailbox(value, metadata), do: validate_mailbox(value, metadata)
 
-  @doc "Validates a CalDAV server URL. Optional: a blank URL is accepted."
-  @spec server_url(term(), map()) :: {:ok, String.t()} | {:error, map()}
-  def server_url(value, metadata), do: validate_server_url(value, metadata)
+  @doc """
+  Validates a CalDAV server URL. Optional: a blank URL is accepted.
+
+  `saved:` is the address of the integration being reconnected, if any; a
+  URL on its host and port passes the port rule
+  (`Tymeslot.Security.SsrfGuard.validate_port/2`).
+  """
+  @spec server_url(term(), map(), keyword()) :: {:ok, String.t()} | {:error, map()}
+  def server_url(value, metadata, opts \\ []), do: validate_server_url(value, metadata, opts)
 
   @doc "Validates a required username."
   @spec username(term(), map()) :: {:ok, String.t()} | {:error, map()}
@@ -78,7 +84,7 @@ defmodule Tymeslot.Integrations.Calendar.CredentialFields do
   (`Tymeslot.Security.SsrfGuard.validate_port/2`).
   """
   @spec validate_calendar_url(term()) :: :ok | {:error, String.t()}
-  def validate_calendar_url(url), do: do_validate_calendar_url(url)
+  def validate_calendar_url(url), do: do_validate_calendar_url(url, [])
 
   @doc """
   Redacts a URL down to scheme and host for logging.
@@ -87,13 +93,13 @@ defmodule Tymeslot.Integrations.Calendar.CredentialFields do
   def sanitize_url_for_logging(url), do: do_sanitize_url_for_logging(url)
 
   # Optional for some providers
-  defp validate_server_url(nil, _metadata), do: {:ok, ""}
-  defp validate_server_url("", _metadata), do: {:ok, ""}
+  defp validate_server_url(nil, _metadata, _opts), do: {:ok, ""}
+  defp validate_server_url("", _metadata, _opts), do: {:ok, ""}
 
   # The private-address opt-out also admits a single-label host (a Docker
   # service name), which the shape check would otherwise refuse before
   # `do_validate_calendar_url/1` could apply the same opt-out to the https rule.
-  defp validate_server_url(url, metadata) when is_binary(url) do
+  defp validate_server_url(url, metadata, opts) when is_binary(url) do
     case InputValidators.validate_server_url(url, metadata,
            error_message:
              dgettext(
@@ -101,14 +107,14 @@ defmodule Tymeslot.Integrations.Calendar.CredentialFields do
                "Please enter a valid server URL (e.g., https://cloud.example.com)"
              ),
            internal_names_local: SsrfGuard.allow_private_for_calendar?(),
-           validate_url_fn: &do_validate_calendar_url/1
+           validate_url_fn: &do_validate_calendar_url(&1, opts)
          ) do
       {:ok, sanitized_url} -> {:ok, sanitized_url}
       {:error, error} -> {:error, %{url: error}}
     end
   end
 
-  defp validate_server_url(_value, _metadata) do
+  defp validate_server_url(_value, _metadata, _opts) do
     {:error, %{url: dgettext("integrations_calendar", "Server URL must be text")}}
   end
 
@@ -287,7 +293,7 @@ defmodule Tymeslot.Integrations.Calendar.CredentialFields do
   defp invalid_path?(path) do
     cond do
       String.starts_with?(path, ["http://", "https://"]) ->
-        case do_validate_calendar_url(path) do
+        case do_validate_calendar_url(path, []) do
           :ok -> false
           _error -> true
         end
@@ -317,8 +323,8 @@ defmodule Tymeslot.Integrations.Calendar.CredentialFields do
   #
   # Every caller is a form taking an address for a new connection or a
   # discovery, so the port rule applies here and the probe never reaches a
-  # port it refuses.
-  defp do_validate_calendar_url(url) do
+  # port it refuses; `opts[:saved]` is the address a reconnect replaces.
+  defp do_validate_calendar_url(url, opts) do
     allow_private = SsrfGuard.allow_private_for_calendar?()
 
     with :ok <-
@@ -334,7 +340,7 @@ defmodule Tymeslot.Integrations.Calendar.CredentialFields do
                  "Private or local network addresses are not allowed"
                )
            ) do
-      SsrfGuard.validate_port(url, allow_private: allow_private)
+      SsrfGuard.validate_port(url, allow_private: allow_private, saved: opts[:saved])
     end
   end
 

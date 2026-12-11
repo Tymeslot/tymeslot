@@ -479,6 +479,36 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
       assert has_element?(view, "#caldav-form", "Reconnect")
       assert has_element?(view, ~s{#caldav-form input[name="url"][value="#{calendar.base_url}"]})
     end
+
+    # The port rule applies only in production, to an address the host enters
+    # (`Tymeslot.Security.SsrfGuard.validate_port/2`); the one a calendar was
+    # saved on before the rule is still accepted for its reconnect.
+    test "a paused CalDAV calendar saved on a refused port reconnects at its own address",
+         %{conn: conn} do
+      with_scoped_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+
+      {view, calendar} =
+        mount_with_paused(conn, %{provider: "caldav", base_url: "https://dav.example.com:25/"})
+
+      fields = %{"url" => calendar.base_url, "username" => "host", "password" => "secret"}
+
+      # A new connection to that address is refused.
+      open_caldav_form(view)
+      assert view |> form("#caldav-form", fields) |> render_change() =~ "8000-8999"
+      view |> element("button[phx-click='cancel_caldav']") |> render_click()
+
+      view
+      |> element(~s{button[phx-click="reconnect_calendar"][phx-value-id="#{calendar.id}"]})
+      |> render_click()
+
+      refute view |> form("#caldav-form", fields) |> render_change() =~ "8000-8999"
+
+      # Another host on the same port is a new address.
+      assert view
+             |> form("#caldav-form", %{fields | "url" => "https://other.example.com:25/"})
+             |> render_change() =~ "8000-8999"
+    end
   end
 
   defp conn_for_host_with_calendar(conn) do
