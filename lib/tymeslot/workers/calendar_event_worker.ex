@@ -21,13 +21,14 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     # High priority for calendar sync
     priority: 1
 
-  alias Tymeslot.AppEnv
   alias Tymeslot.Availability
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueWiring
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
+  alias Tymeslot.Integrations.Calendar.WriteDeadline
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Integrations.Shared.RetryAfterMessage
   alias Tymeslot.Jobs
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.CalendarEventBuilder
@@ -39,17 +40,6 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   alias Tymeslot.Workers.RetryHelpers
   alias Tymeslot.Workers.SnoozePolicy
   require Logger
-
-  # Configuration
-  # 90 seconds for CalDAV operations, which are slow enough to need the room
-  # when a background job retries.
-  #
-  # Read at runtime rather than through `Application.compile_env/3`, which is
-  # this project's default: a compiled-in constant cannot be lowered by the test
-  # that exercises the timeout branch, so that test sat waiting out the full 90
-  # seconds and was half the Core suite's wall clock on its own. One
-  # `Application.get_env/3` per job is not a hot path.
-  @default_calendar_timeout_ms 90_000
 
   # How long to wait behind another write to the same event, and for how many
   # executions. A CalDAV round trip is a second or two, so a handful of short
@@ -132,7 +122,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   defp notify_if_create_abandoned(_result, _action, _meeting_id, _job), do: :ok
 
   defp run_unbounded(action, meeting_id, job, attempt) do
-    timeout_ms = attempt_timeout_ms()
+    timeout_ms = WriteDeadline.ms()
 
     case Bounded.run(fn -> dispatch_action(action, meeting_id, job.args, attempt) end, timeout_ms) do
       {:ok, result} ->
@@ -236,24 +226,6 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     end
   end
 
-  @doc """
-  The most one run of the job may spend on the calendar, in milliseconds.
-
-  The run's work (reading the meeting, refreshing the provider token, the
-  provider call itself and recording the event it made) happens in a task
-  that is stopped at this deadline, so nothing the run does outlasts it: by
-  then the event's id is recorded, or this run never records one. The worker
-  sets no Oban timeout of its own, so Oban never stops the job first and
-  leaves the task running.
-
-  `Tymeslot.Integrations.MeetingProvisioning.booking_event_video_fields/1`
-  relies on that bound, so it reads it from here rather than repeating it.
-  """
-  @spec attempt_timeout_ms() :: pos_integer()
-  def attempt_timeout_ms do
-    AppEnv.get_env(:tymeslot, :calendar_timeout_ms, @default_calendar_timeout_ms)
-  end
-
   # Private functions
 
   defp handle_result(result, job) do
@@ -265,7 +237,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
       # A rate limit that said how long to wait (see `OAuthBase`).
       {:error, {:rate_limited, seconds}} when is_integer(seconds) ->
         tag_for_offline_queue(job, :rate_limited)
-        handle_error_result(:rate_limited, job, "retry_after:#{seconds}")
+        handle_error_result(:rate_limited, job, RetryAfterMessage.encode(seconds))
 
       {:error, error_type} ->
         handle_failure(error_type, job)
@@ -476,7 +448,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     # further each time rather than being retried every minute forever: from
     # Oban 2.24 a snooze no longer advances `attempt`.
     retry_after =
-      RetryHelpers.parse_retry_after_from_message(message) ||
+      RetryAfterMessage.parse(message) ||
         RetryHelpers.parse_retry_after_from_last_error(job)
 
     snooze_seconds =

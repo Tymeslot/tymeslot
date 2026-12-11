@@ -49,6 +49,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.Tokens
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Integrations.Shared.RetryAfterMessage
   alias Tymeslot.Workers.CalendarSyncJob
   alias Tymeslot.Workers.RetryHelpers
 
@@ -163,7 +164,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
 
         {:snooze,
          message
-         |> RetryHelpers.parse_retry_after_from_message()
+         |> RetryAfterMessage.parse()
          |> RetryHelpers.clamp_retry_after(max: 600, default: 120)}
 
       {:error, reason} ->
