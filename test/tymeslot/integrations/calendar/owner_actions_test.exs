@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActionsTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Security.Encryption
@@ -40,6 +41,17 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActionsTest do
         attrs
       )
     )
+  end
+
+  defp stub_exchange_discovery do
+    stub(Tymeslot.HTTPClientMock, :post, fn _url, body, _headers, _opts ->
+      {:ok,
+       %Req.Response{
+         status: 200,
+         body:
+           ExchangeFixtures.discovery_response(body, ExchangeFixtures.find_folder_response(), %{})
+       }}
+    end)
   end
 
   defp exhaust_write_budget(user_id), do: exhaust(:integration_write, user_id)
@@ -308,6 +320,29 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActionsTest do
       assert_enqueued(
         worker: SyncGoogleCalendarWorker,
         args: %{"calendar_integration_id" => google.id}
+      )
+    end
+
+    test "syncs the events of an Exchange login it rediscovers the calendars of" do
+      stub_exchange_discovery()
+      user = insert(:user)
+
+      exchange =
+        insert(:calendar_integration,
+          user: user,
+          name: "Exchange",
+          provider: "exchange",
+          base_url: "https://mail.example.com/EWS/Exchange.asmx",
+          provider_account_email: "sam@example.com"
+        )
+
+      assert {:ok, [{"Exchange", :ok}]} = Calendar.refresh_all_integrations(user.id)
+
+      assert [%{id: "cal-1"}] = Repo.reload!(exchange).calendar_list
+
+      assert_enqueued(
+        worker: SyncExchangeCalendarWorker,
+        args: %{"calendar_integration_id" => exchange.id}
       )
     end
 
