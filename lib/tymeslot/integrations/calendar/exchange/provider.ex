@@ -134,6 +134,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery
+  alias Tymeslot.Integrations.Calendar.Exchange.MailboxNames
   alias Tymeslot.Integrations.Calendar.Exchange.Requests
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
   alias Tymeslot.Integrations.Calendar.Exchange.Writes
@@ -236,13 +237,21 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
     config = ClientConfig.new(client)
 
     with {:ok, doc} <- Client.call(config, Requests.find_folder()),
-         {:ok, own} <- FolderDiscovery.parse_calendars(doc) do
-      Enum.reduce_while(config.delegated_mailboxes, {:ok, own}, &add_delegated(config, &1, &2))
+         {:ok, own} <- FolderDiscovery.parse_calendars(doc),
+         {:ok, entries} <-
+           Enum.reduce_while(
+             config.delegated_mailboxes,
+             {:ok, own},
+             &add_delegated(config, &1, &2)
+           ) do
+      {delegated, own} = Enum.split_with(entries, &is_binary(&1.owner_address))
+      {:ok, own ++ MailboxNames.name_owners(config, delegated)}
     end
   end
 
   # An address that is in fact the login's own answers a folder already
-  # listed, which is kept once.
+  # listed, which is kept once. The calendars added are named after their
+  # owners once every folder is read (`MailboxNames.name_owners/2`).
   defp add_delegated(config, address, {:ok, entries}) do
     with {:ok, doc} <- Client.call(config, Requests.get_calendar_folder(address)),
          {:ok, entry} <- FolderDiscovery.parse_calendar_folder(doc, address) do

@@ -75,7 +75,7 @@ msgstr "Podłącz kalendarz, aby Tymeslot mógł odczytywać twoją dostępnoś�
 msgid "Connection issues"
 msgstr "Problemy z połączeniem"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Connection test failed: %{reason}"
 msgstr "Test połączenia nie powiódł się: %{reason}"
@@ -415,7 +415,7 @@ msgid "Block the time of every event in this feed, also those it marks as free"
 msgstr ""
 "Blokuj czas każdego wydarzenia z tego kanału, także oznaczonych jako wolne"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Events this calendar marks as free no longer block time"
 msgstr "Wydarzenia oznaczone w tym kalendarzu jako wolne nie blokują już czasu"
@@ -425,7 +425,7 @@ msgstr "Wydarzenia oznaczone w tym kalendarzu jako wolne nie blokują już czasu
 msgid "Every event busy"
 msgstr "Każde wydarzenie zajęte"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Every event in this calendar now blocks time"
 msgstr "Każde wydarzenie z tego kalendarza blokuje teraz czas"
@@ -445,3 +445,13 @@ msgstr "Aby z tego skorzystać, wybierz „Blokuj”: w kalendarzu, który nie b
 #, elixir-autogen, elixir-format
 msgid "Allow Tymeslot to use calendars other people share with you"
 msgstr "Zezwól Tymeslot na korzystanie z kalendarzy udostępnionych ci przez inne osoby"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that name no calendar now book into this one."
+msgstr "Typy spotkań bez wybranego kalendarza zapisują teraz rezerwacje w tym kalendarzu."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "This calendar cannot take bookings."
+msgstr "W tym kalendarzu nie można zapisywać rezerwacji."

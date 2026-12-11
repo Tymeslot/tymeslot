@@ -282,6 +282,23 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   end
 
   @doc """
+  How many of the user's unarchived meeting types name each
+  `{calendar_integration_id, target_calendar_id}` pair, `{nil, nil}` counting
+  those that name no calendar.
+  """
+  @spec booking_destination_counts(integer()) ::
+          [{integer() | nil, String.t() | nil, pos_integer()}]
+  def booking_destination_counts(user_id) do
+    Repo.all(
+      from(mt in MeetingTypeSchema,
+        where: mt.user_id == ^user_id and not mt.is_archived,
+        group_by: [mt.calendar_integration_id, mt.target_calendar_id],
+        select: {mt.calendar_integration_id, mt.target_calendar_id, count(mt.id)}
+      )
+    )
+  end
+
+  @doc """
   Whether the caller runs inside a transaction, so a write leaves what must
   wait for the commit (dropping a cache) to the caller that commits.
   """

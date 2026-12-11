@@ -78,6 +78,18 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
       window_ms: 30 * @minute,
       operation: "integration appearance"
     ],
+    # Which of a connection's calendars are used and which block: a local
+    # setting, written without a call to the provider, that an organiser sets
+    # one calendar at a time while setting a connection up. Kept apart from
+    # `:integration_write`, which creating and deleting connections share,
+    # and from `:calendar_refresh`, which meters calls to the provider.
+    calendar_selection: [
+      prefix: "calendar_selection",
+      scope: :user,
+      limit: 150,
+      window_ms: 30 * @minute,
+      operation: "calendar selection"
+    ],
     # Deliberately the loosest dashboard budget. Toggling a calendar is a view
     # control an organiser may click repeatedly while scanning a busy week:
     # 300 in ten minutes is one click every two seconds for the whole window.

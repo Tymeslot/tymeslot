@@ -2,10 +2,12 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   @moduledoc """
   The changes an organiser makes to one of their own connected calendars from
   the dashboard: switching it on or off, renaming it, recolouring it, ticking
-  its calendars and choosing which of them block availability, letting a
-  subscription count every event as busy, changing the other people's
-  mailboxes an Exchange login lists, refreshing it, retrying the changes its server kept refusing, dismissing the notice
-  about calendars its server stopped listing, and deleting it.
+  its calendars and choosing which of them block availability, choosing the
+  calendar bookings go to by default, letting a subscription count every
+  event as busy, changing the other people's mailboxes an Exchange login
+  lists, refreshing it, retrying the changes its server kept refusing,
+  dismissing the notice about calendars its server stopped listing, and
+  deleting it.
 
   Every function takes the acting user's id and the integration's id. It
   charges the user's budget first, then loads the integration scoped to that
@@ -14,14 +16,22 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   refused budget is `{:error, {:rate_limited, message}}`, the message ready to
   show, as for creating a calendar.
 
-  The budgets are the existing ones: the shared integration write budget for
-  changes to what is synced and booked, the looser appearance budget for name
-  and colour and for dismissing a notice, and the refresh budget for a refresh, which a retry of stuck
-  changes is too: it asks for a sync. Changing an Exchange login's mailboxes
-  draws on the refresh budget as well, since it rediscovers the calendars as
-  a refresh does.
+  Each kind of change has its own budget, so that setting one kind up cannot
+  lock the owner out of another: the integration write budget, shared with
+  creating a connection, for switching a connection on or off, deleting it,
+  the calendar bookings go to by default and what a subscription counts as
+  busy; the selection budget for which of
+  its calendars are used and block, a local setting changed one calendar at
+  a time; the looser appearance budget for name and colour and for
+  dismissing a notice; and the refresh budget for whatever calls the
+  provider. That is a refresh, a retry of stuck changes (it asks for a sync),
+  changing an Exchange login's mailboxes (it rediscovers the calendars as a
+  refresh does), and a selection change or a default booking calendar that
+  makes another person's mailbox block, which asks for a sync of that
+  mailbox.
   """
 
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue
@@ -39,6 +49,8 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.SyncIcsCalendarWorker
 
+  require Logger
+
   @type refusal :: {:rate_limited, String.t()} | :not_found
   @type integration :: CalendarIntegrationSchema.t()
 
@@ -46,6 +58,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   @limits %{
     write: :integration_write,
     appearance: :integration_appearance,
+    selection: :calendar_selection,
     refresh: :calendar_refresh
   }
 
@@ -108,7 +121,13 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
           {:ok, integration()}
           | {:error, refusal() | :booking_calendar | :free_busy_only | term()}
   def set_calendar_state(user_id, integration_id, calendar_id, state) do
-    with_owned(user_id, integration_id, :write, &Blocking.set_state(&1, calendar_id, state))
+    change_selection(
+      user_id,
+      integration_id,
+      calendar_id,
+      {:state, state},
+      &Blocking.set_state(&1, calendar_id, state)
+    )
   end
 
   @doc """
@@ -147,7 +166,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   @spec set_calendar_shown(pos_integer(), pos_integer(), String.t() | integer(), boolean()) ::
           {:ok, integration()} | {:error, refusal() | term()}
   def set_calendar_shown(user_id, integration_id, calendar_id, shown?) do
-    with_owned(user_id, integration_id, :write, &Blocking.set_shown(&1, calendar_id, shown?))
+    with_owned(user_id, integration_id, :selection, &Blocking.set_shown(&1, calendar_id, shown?))
   end
 
   @doc """
@@ -158,7 +177,47 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   @spec set_calendar_blocking(pos_integer(), pos_integer(), String.t() | integer(), boolean()) ::
           {:ok, integration()} | {:error, refusal() | :booking_calendar | term()}
   def set_calendar_blocking(user_id, integration_id, calendar_id, blocks?) do
-    with_owned(user_id, integration_id, :write, &Blocking.set(&1, calendar_id, blocks?))
+    change_selection(
+      user_id,
+      integration_id,
+      calendar_id,
+      {:blocks, blocks?},
+      &Blocking.set(&1, calendar_id, blocks?)
+    )
+  end
+
+  # A change that makes a calendar of another person's mailbox block asks for
+  # a sync of that mailbox (`Blocking.reads_mailbox?/3`), which reaches its
+  # server, so it draws on the refresh budget as well as the selection one.
+  defp change_selection(user_id, integration_id, calendar_id, change, write) do
+    with_owned(user_id, integration_id, :selection, fn integration ->
+      with :ok <- charge_mailbox_read(integration, calendar_id, change, user_id),
+           do: write.(integration)
+    end)
+  end
+
+  defp charge_mailbox_read(integration, calendar_id, change, user_id) do
+    if Blocking.reads_mailbox?(integration, calendar_id, change),
+      do: charge(:refresh, user_id),
+      else: :ok
+  end
+
+  @doc """
+  Makes one of an integration's calendars the one its bookings go to when a
+  meeting type names none (see `Blocking.choose_default_booking_calendar/2`).
+  `{:error, :not_bookable}` for a calendar that cannot take bookings.
+
+  It draws on the integration write budget, as it changes where bookings are
+  written, and on the refresh budget as well when it makes another person's
+  mailbox block, as a selection change does.
+  """
+  @spec set_default_booking_calendar(pos_integer(), pos_integer(), String.t()) ::
+          {:ok, integration()} | {:error, refusal() | :not_bookable | term()}
+  def set_default_booking_calendar(user_id, integration_id, calendar_id) do
+    with_owned(user_id, integration_id, :write, fn integration ->
+      with :ok <- charge_mailbox_read(integration, calendar_id, {:blocks, true}, user_id),
+           do: Blocking.choose_default_booking_calendar(integration, calendar_id)
+    end)
   end
 
   @doc """
@@ -217,9 +276,11 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   # returns the same synthetic entry every time), so refreshing one re-fetches
   # the feed instead, through the same worker the scheduled sync sweep uses; a
   # refresh already queued for it counts as success. Every other provider
-  # that discovers calendars re-runs discovery and merges the result into the
-  # selection; one with a fixed calendar list (the debug provider) has nothing
-  # to rediscover, so it is synced instead.
+  # that discovers calendars re-runs discovery, merges the result into the
+  # selection, and then asks for a sync, since an owner who refreshes expects
+  # the events too, not only the list of calendars; the one charge to the
+  # refresh budget covers both. One with a fixed calendar list (the debug
+  # provider) has nothing to rediscover, so it is only synced.
   #
   # This asks about the feed family specifically, not about read-only
   # providers: `ics_url` is the only read-only provider left, but the two
@@ -233,11 +294,30 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
              do: {:ok, :feed_sync_enqueued}
 
       Discovery.discovers_calendars?(integration) ->
-        with {:ok, _updated} <- Workflows.update_integration_with_discovery(integration),
-             do: {:ok, :calendars_rediscovered}
+        with {:ok, updated} <- Workflows.update_integration_with_discovery(integration) do
+          sync_rediscovered(updated)
+          {:ok, :calendars_rediscovered}
+        end
 
       true ->
         with {:ok, _job} <- SyncSchedule.request_sync(integration), do: {:ok, :sync_requested}
+    end
+  end
+
+  # The calendar list is already stored by now, so a sync that cannot be
+  # requested does not turn the refresh into a failure: the scheduled sweep
+  # brings the events up to date.
+  defp sync_rediscovered(integration) do
+    case SyncSchedule.request_sync(integration) do
+      {:ok, _job} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning("Calendars rediscovered, but their sync could not be requested",
+          integration_id: integration.id,
+          provider: integration.provider,
+          reason: LogFormat.reason(reason)
+        )
     end
   end
 

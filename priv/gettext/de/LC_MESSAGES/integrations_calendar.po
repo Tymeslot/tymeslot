@@ -871,3 +871,18 @@ msgstr "Tymeslot konnte die belegten Zeiten eines von Ihnen hinzugefügten Postf
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
 msgstr "Tymeslot konnte ein von Ihnen hinzugefügtes Postfach nicht erreichen. Seine zuletzt bekannten belegten Zeiten bleiben bestehen, bis es bei der nächsten Synchronisierung erneut gelesen wird."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "The mailbox %{address} does not exist on this server."
+msgstr "Das Postfach %{address} gibt es auf diesem Server nicht."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not reach the mailbox %{address}. Its last known busy times are kept until the next sync reads it again."
+msgstr "Tymeslot konnte das Postfach %{address} nicht erreichen. Seine zuletzt bekannten belegten Zeiten bleiben bestehen, bis es bei der nächsten Synchronisierung erneut gelesen wird."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the calendar of %{address}: ask its owner to share it with you, or remove it."
+msgstr "Tymeslot konnte den Kalender von %{address} nicht lesen: Bitten Sie die betreffende Person, ihn für Sie freizugeben, oder entfernen Sie das Postfach."

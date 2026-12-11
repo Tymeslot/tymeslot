@@ -79,7 +79,7 @@ msgstr "Підключіть календар, щоб Tymeslot міг перев
 msgid "Connection issues"
 msgstr "Проблеми з підключенням"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Connection test failed: %{reason}"
 msgstr "Помилка перевірки підключення: %{reason}"
@@ -418,7 +418,7 @@ msgstr "Зайнятий час календаря %{calendar}"
 msgid "Block the time of every event in this feed, also those it marks as free"
 msgstr "Блокувати час кожної події з цього фіду, навіть позначених як вільні"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Events this calendar marks as free no longer block time"
 msgstr "Події, які цей календар позначає як вільні, більше не блокують час"
@@ -428,7 +428,7 @@ msgstr "Події, які цей календар позначає як віл�
 msgid "Every event busy"
 msgstr "Кожна подія зайнята"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Every event in this calendar now blocks time"
 msgstr "Кожна подія цього календаря тепер блокує час"
@@ -447,3 +447,13 @@ msgstr "Щоб скористатися цим, оберіть «Блокува�
 #, elixir-autogen, elixir-format
 msgid "Allow Tymeslot to use calendars other people share with you"
 msgstr "Дозволити Tymeslot використовувати календарі, до яких інші люди надали вам доступ"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that name no calendar now book into this one."
+msgstr "Типи зустрічей, для яких не вибрано календар, тепер додають записи в цей календар."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "This calendar cannot take bookings."
+msgstr "Цей календар не може приймати бронювання."

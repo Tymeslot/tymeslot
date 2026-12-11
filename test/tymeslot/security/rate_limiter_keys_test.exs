@@ -102,6 +102,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     integration_write: {42, ["integration_write:42"]},
     series_rule_read: {42, ["series_rule_read:42"]},
     integration_appearance: {42, ["integration_appearance:42"]},
+    calendar_selection: {42, ["calendar_selection:42"]},
     calendar_visibility: {42, ["calendar_visibility:42"]},
     calendar_event_edit: {42, ["calendar_event_edit:42"]},
     calendar_ics_import: {42, ["calendar_ics_import:42"]},

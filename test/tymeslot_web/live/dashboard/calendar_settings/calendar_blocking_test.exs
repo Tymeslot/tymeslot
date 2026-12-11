@@ -97,7 +97,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CalendarBlockingTest do
 
       assert has_element?(view, "#calendar-selection-calendar-0-state-off[disabled]")
       assert has_element?(view, "#calendar-selection-calendar-0-state-show[disabled]")
-      assert has_element?(view, "#calendar-selection-calendar-0", "Booking calendar")
+      assert has_element?(view, "#calendar-selection-calendar-0", "Default for bookings")
 
       assert has_element?(
                view,

@@ -78,7 +78,7 @@ msgstr "Connectez un calendrier pour que Tymeslot puisse lire vos disponibilité
 msgid "Connection issues"
 msgstr "Problèmes de connexion"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Connection test failed: %{reason}"
 msgstr "Échec du test de connexion : %{reason}"
@@ -411,7 +411,7 @@ msgid "Block the time of every event in this feed, also those it marks as free"
 msgstr ""
 "Bloquer la période de chaque événement de ce flux, y compris ceux marqués comme disponibles"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Events this calendar marks as free no longer block time"
 msgstr ""
@@ -422,7 +422,7 @@ msgstr ""
 msgid "Every event busy"
 msgstr "Chaque événement occupé"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Every event in this calendar now blocks time"
 msgstr "Chaque événement de ce calendrier bloque désormais la période"
@@ -442,3 +442,13 @@ msgstr "Choisissez « Bloquer » pour utiliser cette option : pour un calendrier
 #, elixir-autogen, elixir-format
 msgid "Allow Tymeslot to use calendars other people share with you"
 msgstr "Autoriser Tymeslot à utiliser les calendriers que d’autres personnes partagent avec vous"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that name no calendar now book into this one."
+msgstr "Les types de réunion sans calendrier désigné ajoutent désormais leurs réservations à celui-ci."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "This calendar cannot take bookings."
+msgstr "Ce calendrier ne peut pas recevoir de réservations."

@@ -38,8 +38,10 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels 
   and a successful sync clears it. A sync that completed but for another
   person's mailbox the connection lists, which could not be read, leaves a
   notice there that is shown however healthy the connection is
-  (`DelegatedMailboxes.mailbox_notice?/1`). Every calendar sync writer stores
-  a fixed msgid, so it is translated here like a reconnection reason.
+  (`DelegatedMailboxes.mailbox_notice?/1`), naming that mailbox. Every
+  calendar sync writer stores a fixed msgid (a mailbox notice with the
+  mailbox's address beside it), so it is translated here like a
+  reconnection reason.
   """
   @spec calendar_notice(map(), map() | nil) :: String.t() | nil
   def calendar_notice(integration, health_state) do

@@ -872,3 +872,18 @@ msgstr "Tymeslot nie może odczytać zajętych terminów dodanej przez ciebie sk
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
 msgstr "Tymeslot nie może połączyć się z dodaną przez ciebie skrzynką. Jej ostatnio znane zajęte terminy zostają zachowane, dopóki kolejna synchronizacja ponownie jej nie odczyta."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "The mailbox %{address} does not exist on this server."
+msgstr "Skrzynka %{address} nie istnieje na tym serwerze."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not reach the mailbox %{address}. Its last known busy times are kept until the next sync reads it again."
+msgstr "Tymeslot nie może połączyć się ze skrzynką %{address}. Jej ostatnio znane zajęte terminy zostają zachowane, dopóki kolejna synchronizacja ponownie jej nie odczyta."
+
+#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read the calendar of %{address}: ask its owner to share it with you, or remove it."
+msgstr "Tymeslot nie może odczytać kalendarza skrzynki %{address}: poproś jej właściciela o udostępnienie ci tego kalendarza albo usuń tę skrzynkę z listy."

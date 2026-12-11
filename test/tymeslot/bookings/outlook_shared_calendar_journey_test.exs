@@ -9,6 +9,10 @@ defmodule Tymeslot.Bookings.OutlookSharedCalendarJourneyTest do
   read and write of the journey must address that id under `/me`, never the
   owner's mailbox under `/users/`, and never the account's default calendar.
 
+  The shared calendar is reached either through a meeting type that names
+  it, or as the calendar chosen for bookings, which takes those of a meeting
+  type naming no calendar.
+
   Graph is simulated over the HTTP client, with the real Outlook calendar API
   and runtime in front of it, so each request URL shows which calendar was
   addressed.
@@ -30,6 +34,7 @@ defmodule Tymeslot.Bookings.OutlookSharedCalendarJourneyTest do
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
   alias Tymeslot.Meetings.MeetingSchema
@@ -143,6 +148,25 @@ defmodule Tymeslot.Bookings.OutlookSharedCalendarJourneyTest do
     assert {:error, :slot_taken} = submit(context, "10:00")
     assert Enum.any?(requests(context.graph), &read_of?(&1, @shared_calendar))
     assert {:ok, _meeting} = submit(context, "14:00")
+  end
+
+  test "a meeting type naming no calendar books into the calendar chosen for bookings",
+       context do
+    %{user: user, graph: graph, meeting_type: %{calendar_integration_id: integration_id}} =
+      context
+
+    untargeted = insert(:meeting_type, user: user, name: "Intro", duration_minutes: 30)
+
+    assert {:ok, _updated} =
+             Calendar.set_default_booking_calendar(user.id, integration_id, @shared_calendar)
+
+    meeting = book(%{context | meeting_type: untargeted}, "14:00")
+    assert meeting.calendar_integration_id == integration_id
+    assert meeting.calendar_path == @shared_calendar
+
+    assert %{success: 1, failure: 0} = drain_calendar_jobs()
+    assert {:post, created_url} = last_write(graph)
+    assert path(created_url) == "/v1.0/me/calendars/#{@shared_calendar}/events"
   end
 
   defp slots(%{profile: profile, meeting_type: meeting_type, date: date}) do

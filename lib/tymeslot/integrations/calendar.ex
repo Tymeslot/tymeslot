@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar do
   @behaviour Tymeslot.Security.EncryptedStorage
 
   alias Tymeslot.Integrations.Calendar.Blocking
+  alias Tymeslot.Integrations.Calendar.BookingCalendars
   alias Tymeslot.Integrations.Calendar.BookingEligibility
   alias Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue
   alias Tymeslot.Integrations.Calendar.CalendarEntry
@@ -256,10 +257,17 @@ defmodule Tymeslot.Integrations.Calendar do
   defdelegate set_calendar_blocking(user_id, integration_id, calendar_id, blocks?),
     to: OwnerActions
 
-  @doc "See `Tymeslot.Integrations.Calendar.Blocking.booking_calendar_ids_by_integration/2`."
-  @spec booking_calendar_ids_by_integration(user_id(), [integration()]) ::
-          %{integration_id() => [String.t()]}
-  defdelegate booking_calendar_ids_by_integration(user_id, integrations), to: Blocking
+  @doc "See `Tymeslot.Integrations.Calendar.OwnerActions.set_default_booking_calendar/3`."
+  @spec set_default_booking_calendar(user_id(), integration_id(), String.t()) ::
+          {:ok, integration()} | {:error, term()}
+  defdelegate set_default_booking_calendar(user_id, integration_id, calendar_id), to: OwnerActions
+
+  @doc "See `Tymeslot.Integrations.Calendar.BookingCalendars.by_integration/2`."
+  @spec booking_calendars_by_integration(user_id(), [integration()]) ::
+          %{integration_id() => BookingCalendars.t()}
+  defdelegate booking_calendars_by_integration(user_id, integrations),
+    to: BookingCalendars,
+    as: :by_integration
 
   @doc """
   Returns the selected entries from an integration's `calendar_list` that
