@@ -59,7 +59,11 @@ defmodule Tymeslot.Security.AccountTotals do
   @spec maximum(kind()) :: pos_integer() | nil
   def maximum(kind), do: :tymeslot |> AppEnv.get_env(:account_totals, []) |> Keyword.get(kind)
 
-  @doc "What the account holder is told when `check/2` refuses."
+  @doc """
+  What the account holder is told when `check/2` refuses. It names the
+  maximum and asks for "some" to go, so it stays true for an account already
+  above a total that was lowered after it filled up.
+  """
   @spec message(refusal()) :: String.t()
   def message({:total_reached, kind}), do: message(kind, maximum(kind) || 0)
 
@@ -74,11 +78,14 @@ defmodule Tymeslot.Security.AccountTotals do
   defp count(:invitations, user_id),
     do: InvitationQueries.count_unused_for_user(user_id, Clock.utc_now())
 
+  # The figure is the maximum, never the count: an account can sit above a
+  # total that was lowered after it filled up, and "Delete one" would then
+  # not be enough to get under it.
   defp message(:meeting_types, maximum) do
     dngettext(
       "errors",
-      "You have %{count} meeting type, the most one account can have. Delete it to create another.",
-      "You have %{count} meeting types, the most one account can have. Delete one to create another.",
+      "An account can have at most %{count} meeting type, and you have reached that. Delete some to create another.",
+      "An account can have at most %{count} meeting types, and you have reached that. Delete some to create another.",
       maximum
     )
   end
@@ -86,8 +93,8 @@ defmodule Tymeslot.Security.AccountTotals do
   defp message(:open_polls, maximum) do
     dngettext(
       "errors",
-      "You have %{count} poll open or in draft, the most one account can have. Cancel or delete it to start another.",
-      "You have %{count} polls open or in draft, the most one account can have. Cancel or delete one to start another.",
+      "An account can have at most %{count} poll open or in draft, and you have reached that. Cancel or delete some to start another.",
+      "An account can have at most %{count} polls open or in draft, and you have reached that. Cancel or delete some to start another.",
       maximum
     )
   end
@@ -95,8 +102,8 @@ defmodule Tymeslot.Security.AccountTotals do
   defp message(:calendar_integrations, maximum) do
     dngettext(
       "errors",
-      "You have %{count} calendar integration, the most one account can have. Remove it to connect another.",
-      "You have %{count} calendar integrations, the most one account can have. Remove one to connect another.",
+      "An account can have at most %{count} calendar integration, and you have reached that. Remove some to connect another.",
+      "An account can have at most %{count} calendar integrations, and you have reached that. Remove some to connect another.",
       maximum
     )
   end
@@ -104,8 +111,8 @@ defmodule Tymeslot.Security.AccountTotals do
   defp message(:video_integrations, maximum) do
     dngettext(
       "errors",
-      "You have %{count} video integration, the most one account can have. Remove it to connect another.",
-      "You have %{count} video integrations, the most one account can have. Remove one to connect another.",
+      "An account can have at most %{count} video integration, and you have reached that. Remove some to connect another.",
+      "An account can have at most %{count} video integrations, and you have reached that. Remove some to connect another.",
       maximum
     )
   end
@@ -113,8 +120,8 @@ defmodule Tymeslot.Security.AccountTotals do
   defp message(:invitations, maximum) do
     dngettext(
       "errors",
-      "You have %{count} unused invitation link, the most one account can have. Revoke it to create another.",
-      "You have %{count} unused invitation links, the most one account can have. Revoke one to create another.",
+      "An account can have at most %{count} unused invitation link, and you have reached that. Revoke some to create another.",
+      "An account can have at most %{count} unused invitation links, and you have reached that. Revoke some to create another.",
       maximum
     )
   end

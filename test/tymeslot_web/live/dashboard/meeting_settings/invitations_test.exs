@@ -275,7 +275,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsTest do
     assert has_element?(
              view,
              "#app-flash-group-error",
-             "You have 1 unused invitation link, the most one account can have."
+             "An account can have at most 1 unused invitation link, and you have reached that."
            )
 
     assert has_element?(view, "#{row(revoked)}[data-status='revoked']")

@@ -52,7 +52,7 @@ defmodule TymeslotWeb.Dashboard.PollAccountTotalTest do
     assert has_element?(
              view,
              "#app-flash-group-error",
-             "You have 1 poll open or in draft, the most one account can have."
+             "An account can have at most 1 poll open or in draft, and you have reached that."
            )
 
     assert [%{id: id}] = Polls.list_polls(user.id)

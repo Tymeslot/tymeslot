@@ -22,6 +22,7 @@ defmodule Tymeslot.Security.AccountTotalsTest do
   alias Tymeslot.Integrations.Calendar.Creation
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Video
+  alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Invitations
   alias Tymeslot.Invitations.InvitationSchema
@@ -58,8 +59,23 @@ defmodule Tymeslot.Security.AccountTotalsTest do
       assert count(MeetingTypeSchema, user) == 2
 
       assert AccountTotals.message({:total_reached, :meeting_types}) ==
-               "You have 2 meeting types, the most one account can have. " <>
-                 "Delete one to create another."
+               "An account can have at most 2 meeting types, and you have reached that. " <>
+                 "Delete some to create another."
+    end
+
+    test "an account above a lowered total is refused with the maximum, not its own count", %{
+      user: user
+    } do
+      insert_list(3, :meeting_type, user: user)
+      cap(:meeting_types, 1)
+
+      assert new_type(user, "Fourth") == {:error, {:total_reached, :meeting_types}}
+      assert count(MeetingTypeSchema, user) == 3
+
+      message = AccountTotals.message({:total_reached, :meeting_types})
+      assert message =~ "at most 1 meeting type,"
+      assert message =~ "Delete some"
+      refute message =~ "3"
     end
 
     test "duplicating a type is refused at the total as well", %{user: user} do
@@ -219,6 +235,23 @@ defmodule Tymeslot.Security.AccountTotalsTest do
     setup do
       cap(:video_integrations, 1)
       {:ok, user: insert(:user)}
+    end
+
+    test "an integration awaiting purge after a disconnect does not count", %{user: user} do
+      gone = insert(:video_integration, user: user)
+      {:ok, _soft} = VideoIntegrationQueries.soft_delete(gone)
+      assert count(VideoIntegrationSchema, user) == 1
+      assert VideoIntegrationQueries.count_for_user(user.id) == 0
+
+      attrs = %{"name" => "Room", "custom_meeting_url" => "https://meet.jit.si/room"}
+
+      assert {:ok, _created} =
+               Video.create_integration(user.id, :custom, attrs, recent_auth(user.id))
+
+      other = %{"name" => "Other", "custom_meeting_url" => "https://meet.jit.si/other"}
+
+      assert Video.create_integration(user.id, :custom, other, recent_auth(user.id)) ==
+               {:error, {:total_reached, :video_integrations}}
     end
 
     test "connecting another account by hand is refused and writes nothing", %{user: user} do
