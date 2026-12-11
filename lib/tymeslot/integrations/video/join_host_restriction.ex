@@ -15,8 +15,9 @@ defmodule Tymeslot.Integrations.Video.JoinHostRestriction do
   The rule applies when an address is saved, and only to an address whose
   host changes: a link that already exists keeps working, and saving it again
   unchanged, or with only its path changed, is never refused. The switch is
-  off by default because a self-hosted install's first account is always new
-  and a self-hosted Jitsi or MiroTalk is its usual video service.
+  off by default because a self-hosted Jitsi or MiroTalk is a self-hosted
+  install's usual video service, which the rule would refuse its new
+  accounts.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext

@@ -5,9 +5,11 @@ defmodule Tymeslot.Security.AccountStanding do
 
   `tier/1` answers one of:
 
-  - `:new`: the account is younger than `config :tymeslot, :new_account_days`
-    (7 by default). Anyone can open one in a minute, so it gets the tightest
-    limits.
+  - `:new`: the account is younger than `config :tymeslot, :new_account_days`.
+    Anyone can open one in a minute, so it gets the tightest limits. The
+    default is 0 days, so no account is new: a self-hosted install's accounts
+    are opened by the people who run it. A deployment that lets anyone sign
+    up sets a number of days.
   - `:established`: the account is at least that old.
   - `:trusted`: something Core cannot see vouches for the account, such as a
     payment. Core's own rule never answers it.
@@ -28,7 +30,7 @@ defmodule Tymeslot.Security.AccountStanding do
   @doc "The standing of `user`. A resolver must answer for any persisted user."
   @callback tier(UserSchema.t()) :: tier()
 
-  @default_new_account_days 7
+  @default_new_account_days 0
 
   @doc """
   The standing of `user`, a user or a user's id, from the configured

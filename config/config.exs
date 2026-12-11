@@ -695,15 +695,17 @@ config :tymeslot, :poll_email_limits,
   # Voting-link requests on one poll, from anyone
   link_requests_per_poll_hour: 30
 
-# How many days an account stays `:new` to Tymeslot.Security.AccountStanding.
+# How many days an account stays `:new` to Tymeslot.Security.AccountStanding,
+# with the tightest sending budget and per-address limit. 0, so no account is
+# new: a deployment open to public signups sets a number of days, such as 7.
 # Read at run time.
-config :tymeslot, :new_account_days, 7
+config :tymeslot, :new_account_days, 0
 
 # Whether a `:new` account (Tymeslot.Security.AccountStanding) may only point
 # a video link or server at a well-known meeting service
 # (Tymeslot.Integrations.Video.JoinHostRestriction). Off by default: a
-# self-hosted install's first account is always new, and its own Jitsi or
-# MiroTalk server is the usual video service. Read at run time.
+# self-hosted install's own Jitsi or MiroTalk server is its usual video
+# service. Read at run time.
 config :tymeslot, :restrict_new_account_video_hosts, false
 
 # The invitations an account makes the platform send to addresses it types

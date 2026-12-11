@@ -38,7 +38,13 @@ defmodule Tymeslot.Security.AccountStandingTest do
       )
 
   describe "tier/1 without a resolver" do
-    test "is :new for an account younger than seven days" do
+    test "is :established for any account when no number of days is set" do
+      without_scoped_config(:tymeslot, :new_account_days)
+
+      assert AccountStanding.tier(insert(:user, inserted_at: @now)) == :established
+    end
+
+    test "is :new for an account younger than the seven days the test config sets" do
       assert AccountStanding.tier(aged(7)) == :new
     end
 
