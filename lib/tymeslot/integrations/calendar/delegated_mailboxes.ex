@@ -14,8 +14,8 @@ defmodule Tymeslot.Integrations.Calendar.DelegatedMailboxes do
   """
 
   alias Tymeslot.Integrations.Calendar.CredentialFields
+  alias Tymeslot.Integrations.Calendar.Exchange.SyncErrors
   alias Tymeslot.Integrations.Shared.StoredReason
-  alias Tymeslot.Workers.SyncExchangeCalendarWorker
 
   @max_mailboxes 20
 
@@ -123,7 +123,7 @@ defmodule Tymeslot.Integrations.Calendar.DelegatedMailboxes do
   defp notice_msgids do
     for address <- [nil, "mailbox"], why <- [:permission, :not_found, :timeout] do
       {:delegated_mailbox_unreachable, address, why}
-      |> SyncExchangeCalendarWorker.sync_error_message()
+      |> SyncErrors.message()
       |> StoredReason.msgid()
     end
   end

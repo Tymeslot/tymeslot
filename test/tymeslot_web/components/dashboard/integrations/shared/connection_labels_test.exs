@@ -5,7 +5,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabelsT
   @moduletag :components
   @moduletag :unit
 
-  alias Tymeslot.Workers.SyncExchangeCalendarWorker
+  alias Tymeslot.Integrations.Calendar.Exchange.SyncErrors, as: ExchangeSyncErrors
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
 
   describe "calendar_notice/2" do
@@ -53,7 +53,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabelsT
 
     test "names the mailbox a notice was stored for" do
       sync_error =
-        SyncExchangeCalendarWorker.sync_error_message(
+        ExchangeSyncErrors.message(
           {:delegated_mailbox_unreachable, "sam@example.com", :not_found}
         )
 
@@ -67,7 +67,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabelsT
     # locale shows the address reaching the translation.
     test "names the mailbox in the viewer's locale" do
       sync_error =
-        SyncExchangeCalendarWorker.sync_error_message(
+        ExchangeSyncErrors.message(
           {:delegated_mailbox_unreachable, "sam@example.com", :not_found}
         )
 

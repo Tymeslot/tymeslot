@@ -233,12 +233,12 @@ msgstr "Zimbra-Kalenderintegration für Unternehmen"
 msgid "Exchange connection successful"
 msgstr "Verbindung zu Exchange erfolgreich"
 
-#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Exchange reported no busy time at all, but the cache still holds some. Keeping it in place and retrying rather than treating your diary as free."
 msgstr "Exchange hat überhaupt keine belegten Zeiten gemeldet, der Cache enthält jedoch weiterhin welche. Der Cache bleibt bestehen und es wird erneut versucht, statt Ihren Kalender als frei zu behandeln."
 
-#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Exchange returned no calendar events, but the cache still holds some. Keeping them in place and retrying rather than emptying your calendar view."
 msgstr "Exchange hat keine Kalendereinträge zurückgegeben, der Cache enthält jedoch weiterhin welche. Die Einträge bleiben bestehen und es wird erneut versucht, statt Ihre Kalenderansicht zu leeren."
@@ -491,12 +491,12 @@ msgstr "Diese URL verweist auf eine gesperrte Adresse und kann nicht erreicht we
 msgid "That calendar feed is too large to process."
 msgstr "Dieser Kalender-Feed ist zu groß für die Verarbeitung."
 
-#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format
 msgid "The Exchange server answered the free/busy request with nothing Tymeslot could read. Retrying rather than treating your diary as free."
 msgstr "Der Exchange-Server hat auf die Frei/Gebucht-Anfrage nichts geantwortet, was Tymeslot lesen konnte. Es wird erneut versucht, statt Ihren Kalender als frei zu behandeln."
 
-#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format
 msgid "The Exchange server rejected the request."
 msgstr "Der Exchange-Server hat die Anfrage abgelehnt."
@@ -857,32 +857,32 @@ msgstr "Auf diesem Server gibt es kein Postfach %{address}."
 msgid "Tymeslot could not open the calendar of %{address}: ask its owner to share it with you, or remove it."
 msgstr "Tymeslot konnte den Kalender von %{address} nicht öffnen: Bitten Sie die betreffende Person, ihn für Sie freizugeben, oder entfernen Sie die Adresse."
 
-#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format
 msgid "A mailbox you added does not exist on this server."
 msgstr "Ein von Ihnen hinzugefügtes Postfach gibt es auf diesem Server nicht."
 
-#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
 msgstr "Tymeslot konnte die belegten Zeiten eines von Ihnen hinzugefügten Postfachs nicht lesen: Bitten Sie die betreffende Person, ihren Kalender für Sie freizugeben, oder entfernen Sie das Postfach."
 
-#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
 msgstr "Tymeslot konnte ein von Ihnen hinzugefügtes Postfach nicht erreichen. Seine zuletzt bekannten belegten Zeiten bleiben bestehen, bis es bei der nächsten Synchronisierung erneut gelesen wird."
 
-#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format
 msgid "The mailbox %{address} does not exist on this server."
 msgstr "Das Postfach %{address} gibt es auf diesem Server nicht."
 
-#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not reach the mailbox %{address}. Its last known busy times are kept until the next sync reads it again."
 msgstr "Tymeslot konnte das Postfach %{address} nicht erreichen. Seine zuletzt bekannten belegten Zeiten bleiben bestehen, bis es bei der nächsten Synchronisierung erneut gelesen wird."
 
-#: lib/tymeslot/workers/sync_exchange_calendar_worker.ex
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read the calendar of %{address}: ask its owner to share it with you, or remove it."
 msgstr "Tymeslot konnte den Kalender von %{address} nicht lesen: Bitten Sie die betreffende Person, ihn für Sie freizugeben, oder entfernen Sie das Postfach."

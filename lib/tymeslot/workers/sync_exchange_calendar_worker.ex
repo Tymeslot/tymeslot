@@ -60,15 +60,12 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors, as: CalDAVErrors
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
-  alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.Exchange.SyncCycle
+  alias Tymeslot.Integrations.Calendar.Exchange.SyncErrors
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Shared.ReauthHandling
-  alias Tymeslot.Integrations.Shared.StoredReason
   alias Tymeslot.Workers.CalendarSyncJob
   alias Tymeslot.Workers.SyncRequest
-
-  @busy_only EventRole.busy_only()
 
   # Long enough to clear the Exchange breaker's `recovery_timeout` (two
   # minutes, see `CalendarCircuitBreaker`), so the snoozed job wakes to a
@@ -204,7 +201,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
       error: LogFormat.reason(why)
     )
 
-    {:completed, sync_error_message(reason)}
+    {:completed, SyncErrors.message(reason)}
   end
 
   defp handle_result({:error, reason} = result, integration) do
@@ -227,104 +224,9 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
       error: LogFormat.reason(reason)
     )
 
-    CalendarIntegrationQueries.mark_sync_error(integration, sync_error_message(reason))
+    CalendarIntegrationQueries.mark_sync_error(integration, SyncErrors.message(reason))
 
     :ok
-  end
-
-  # The msgid stored as the integration's `sync_error`, untranslated (with
-  # the bindings it names, for a mailbox notice): the integration card
-  # translates it in the owner's locale. Public for the test
-  # that pins every writer to a known msgid.
-  #
-  # The guarded refusal gets its own sentence per half, because the two say
-  # very different things to the owner: one means the diary would have been
-  # emptied, the other that the grid would have gone blank.
-  @doc false
-  @spec sync_error_message(term()) :: String.t()
-  def sync_error_message({:empty_feed_with_populated_cache, @busy_only}) do
-    dgettext_noop(
-      "integrations_calendar",
-      "Exchange reported no busy time at all, but the cache still holds some. Keeping it in place and retrying rather than treating your diary as free."
-    )
-  end
-
-  def sync_error_message({:empty_feed_with_populated_cache, _role}) do
-    dgettext_noop(
-      "integrations_calendar",
-      "Exchange returned no calendar events, but the cache still holds some. Keeping them in place and retrying rather than emptying your calendar view."
-    )
-  end
-
-  def sync_error_message({:soap_fault, _message}) do
-    dgettext_noop(
-      "integrations_calendar",
-      "The Exchange server rejected the request."
-    )
-  end
-
-  def sync_error_message(:no_response_code) do
-    dgettext_noop(
-      "integrations_calendar",
-      "The Exchange server answered the free/busy request with nothing Tymeslot could read. Retrying rather than treating your diary as free."
-    )
-  end
-
-  # The mailbox is named, its address stored beside the msgid
-  # (`StoredReason.with_bindings/2`), so a host with several can tell which
-  # to fix. When several fail in one cycle, the one named is the first
-  # `SyncCycle` reports, in the order the mailboxes are read, so each cycle
-  # names the same one until it is fixed or removed.
-  def sync_error_message({:delegated_mailbox_unreachable, address, why})
-      when is_binary(address),
-      do: StoredReason.with_bindings(named_mailbox_notice(why), address: address)
-
-  # A calendar whose owner's address is not on record cannot be named.
-  def sync_error_message({:delegated_mailbox_unreachable, _no_address, :permission}) do
-    dgettext_noop(
-      "integrations_calendar",
-      "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
-    )
-  end
-
-  def sync_error_message({:delegated_mailbox_unreachable, _no_address, :not_found}) do
-    dgettext_noop("integrations_calendar", "A mailbox you added does not exist on this server.")
-  end
-
-  def sync_error_message({:delegated_mailbox_unreachable, _no_address, _reason}) do
-    dgettext_noop(
-      "integrations_calendar",
-      "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
-    )
-  end
-
-  def sync_error_message({:response_code, _code}), do: sync_error_message(:no_response_code)
-  def sync_error_message({:free_busy_view_type, _view}), do: sync_error_message(:no_response_code)
-
-  # Everything else is a transport failure `Exchange.Client` named in CalDAV's
-  # own vocabulary, so it is worded by the module that owns that vocabulary
-  # rather than given a second Exchange-flavoured sentence here.
-  def sync_error_message(reason), do: CalDAVErrors.describe_error(reason)
-
-  defp named_mailbox_notice(:permission) do
-    dgettext_noop(
-      "integrations_calendar",
-      "Tymeslot could not read the calendar of %{address}: ask its owner to share it with you, or remove it."
-    )
-  end
-
-  defp named_mailbox_notice(:not_found) do
-    dgettext_noop(
-      "integrations_calendar",
-      "The mailbox %{address} does not exist on this server."
-    )
-  end
-
-  defp named_mailbox_notice(_reason) do
-    dgettext_noop(
-      "integrations_calendar",
-      "Tymeslot could not reach the mailbox %{address}. Its last known busy times are kept until the next sync reads it again."
-    )
   end
 
   # The discard reason is what an operator reads on the job record, so it keeps
