@@ -180,15 +180,19 @@ defmodule Tymeslot.Integrations.Video.Update do
   end
 
   # A new address is held to the port rule before the probe sends anything to
-  # it. The stored one is not, so a row saved on another port can still be
-  # renamed or given new credentials.
+  # it. The stored one is not, nor is a new path on its host and port, so a row
+  # saved on another port can still be renamed, given new credentials or
+  # pointed at another room on the same server.
   defp check_new_address_ports(integration, attrs) do
     allow_private = SsrfGuard.allow_private_for_video?()
 
     @address_fields
     |> Enum.filter(&(Map.has_key?(attrs, &1) and Map.get(attrs, &1) != Map.get(integration, &1)))
     |> Enum.find_value(:ok, fn field ->
-      case SsrfGuard.validate_port(Map.get(attrs, field), allow_private: allow_private) do
+      case SsrfGuard.validate_port(Map.get(attrs, field),
+             allow_private: allow_private,
+             saved: Map.get(integration, field)
+           ) do
         :ok -> nil
         refusal -> refusal
       end

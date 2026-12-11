@@ -159,6 +159,48 @@ defmodule Tymeslot.Integrations.IntegrationPortRuleTest do
     end
   end
 
+  describe "a custom meeting link saved on port 9443" do
+    setup %{user: user} do
+      integration =
+        insert(:video_integration,
+          user: user,
+          provider: "custom",
+          base_url: nil,
+          custom_meeting_url: "https://meet.example.com:9443/room-a"
+        )
+
+      %{integration: integration}
+    end
+
+    test "can be pointed at another room on the same server", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:ok, %{custom_meeting_url: "https://meet.example.com:9443/room-b"}} =
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{custom_meeting_url: "https://meet.example.com:9443/room-b"},
+                 recent_auth(user.id)
+               )
+    end
+
+    test "is not moved to another host on the same refused port", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:error, message} =
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{custom_meeting_url: "https://other.example.com:9443/room-a"},
+                 recent_auth(user.id)
+               )
+
+      assert message =~ "8000-8999"
+    end
+  end
+
   describe "a MiroTalk integration" do
     setup %{user: user} do
       integration =
