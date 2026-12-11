@@ -114,6 +114,32 @@ defmodule Tymeslot.Integrations.Calendar.SyncScheduleTest do
     end
   end
 
+  describe "full_fetch_due?/2" do
+    defp fully_fetched(provider, hours_ago) do
+      struct!(CalendarIntegrationSchema,
+        provider: provider,
+        last_full_sync_at: hours_ago && DateTime.add(@now, -hours_ago, :hour)
+      )
+    end
+
+    test "a CalDAV-based integration is due a full fetch a day after its last one" do
+      for provider <- ["caldav", "nextcloud", "radicale"] do
+        refute SyncSchedule.full_fetch_due?(fully_fetched(provider, 23), @now)
+        assert SyncSchedule.full_fetch_due?(fully_fetched(provider, 25), @now)
+      end
+    end
+
+    test "a CalDAV integration never fully fetched is due" do
+      assert SyncSchedule.full_fetch_due?(fully_fetched("caldav", nil), @now)
+    end
+
+    test "no other provider is ever forced into a full fetch" do
+      for provider <- ["google", "outlook", "ics_url", "exchange", "debug"] do
+        refute SyncSchedule.full_fetch_due?(fully_fetched(provider, nil), @now)
+      end
+    end
+  end
+
   describe "stale?/2" do
     # Each threshold outlasts its provider's interval, so an integration
     # syncing on schedule never reads as stale.

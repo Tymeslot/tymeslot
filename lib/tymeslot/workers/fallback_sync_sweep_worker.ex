@@ -41,12 +41,6 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorker do
   @batch_size 50
   @batch_stagger_seconds 1
 
-  # Forced full fetch: every 24 hours to recover events missed by Tier 1/2
-  # delta-based optimisations. The reconcile transaction is atomic (see
-  # SyncReconciler.process_full_fetch/6), so the cache always commits cleanly
-  # and a slow safety-net cadence does not risk persistent drift.
-  @forced_full_fetch_interval_seconds 24 * 3600
-
   # Spread forced full-fetch jobs over the next 15 minutes to avoid thundering
   # herd on CalDAV servers.
   @forced_full_fetch_jitter_seconds 900
@@ -176,7 +170,7 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorker do
 
   defp enqueue_caldav_forced_full_fetches(integrations, now) do
     integrations
-    |> Enum.filter(&forced_full_fetch_due?(&1, now))
+    |> Enum.filter(&SyncSchedule.full_fetch_due?(&1, now))
     |> Enum.map(fn integration ->
       delay_seconds = :rand.uniform(@forced_full_fetch_jitter_seconds)
 
@@ -185,12 +179,5 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorker do
       |> insert(integration, "Failed to enqueue forced full-fetch CalDAV job")
     end)
     |> then(&{Enum.count(&1, fn r -> r == :ok end), Enum.count(&1, fn r -> r == :conflict end)})
-  end
-
-  defp forced_full_fetch_due?(%{last_full_sync_at: nil}, _now), do: true
-
-  defp forced_full_fetch_due?(%{last_full_sync_at: last_full_sync_at}, now) do
-    cutoff = DateTime.add(now, -@forced_full_fetch_interval_seconds, :second)
-    DateTime.before?(last_full_sync_at, cutoff)
   end
 end
