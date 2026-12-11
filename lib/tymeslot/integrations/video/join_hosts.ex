@@ -12,6 +12,14 @@ defmodule Tymeslot.Integrations.Video.JoinHosts do
   its last `@`, and tabs and newlines, which a browser drops, are dropped
   first.
 
+  An internationalised host is given as the punycode (`xn--`) name a browser
+  looks up, after the same UTS #46 mapping: full-width letters fold to ASCII,
+  and the ideographic and full-width full stops (`。` `．` `｡`) separate labels
+  as `.` does. A name written with lookalike letters, such as a Cyrillic `о`
+  in `zооm.us`, therefore reads as `xn--zm-fmca.us` and cannot pass for the
+  name it imitates. A host that mapping refuses, which no browser opens
+  either, is shown percent-encoded for the same reason.
+
   A known service is matched on its registered domain or any subdomain of it,
   never on a substring: `zoom.us` and `acme.zoom.us` are Zoom,
   `zoom.us.example.org` is not. Only a plain ASCII host, with no userinfo and
@@ -40,9 +48,13 @@ defmodule Tymeslot.Integrations.Video.JoinHosts do
 
   @plain_authority ~r/\A(?<host>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)\.?(?::\d*)?\z/
 
+  # What an encoded name may contain to be shown as it is.
+  @ascii_host ~r/\A[a-z0-9._-]+\z/
+
   @doc """
-  The host `url` opens in a browser, lower-cased and without a trailing dot,
-  or nil when `url` is not an http(s) link with a host.
+  The host `url` opens in a browser, lower-cased, in ASCII (punycode for an
+  internationalised name) and without a trailing dot, or nil when `url` is
+  not an http(s) link with a host.
   """
   @spec host(String.t() | nil) :: String.t() | nil
   def host(url) do
@@ -53,6 +65,7 @@ defmodule Tymeslot.Integrations.Video.JoinHosts do
         |> List.last()
         |> strip_port()
         |> String.downcase()
+        |> to_ascii()
         |> String.trim_trailing(".")
         |> nil_if_empty()
 
@@ -97,6 +110,20 @@ defmodule Tymeslot.Integrations.Video.JoinHosts do
     do: ip_literal |> String.split("]", parts: 2) |> hd() |> Kernel.<>("]")
 
   defp strip_port(host_and_port), do: host_and_port |> String.split(":", parts: 2) |> hd()
+
+  defp to_ascii(host) do
+    if host =~ ~r/[^\x00-\x7F]/, do: punycode(host), else: host
+  end
+
+  # `:idna` exits on a label it refuses, and without STD3 rules lets through
+  # ASCII a browser would not accept in a host, such as a full-width `@` it
+  # maps to `@`; neither is shown as though it were a name.
+  defp punycode(host) do
+    ascii = host |> String.to_charlist() |> :idna.encode([:uts46]) |> List.to_string()
+    if ascii =~ @ascii_host, do: ascii, else: URI.encode(host)
+  catch
+    kind, _reason when kind in [:exit, :error] -> URI.encode(host)
+  end
 
   defp nil_if_empty(""), do: nil
   defp nil_if_empty(host), do: host

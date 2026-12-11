@@ -21,6 +21,26 @@ defmodule Tymeslot.Integrations.Video.JoinHostsTest do
       assert JoinHosts.host("https://evil.exa\tmple/j/1") == "evil.example"
     end
 
+    test "spells an internationalised host in punycode, so a lookalike cannot pass" do
+      # The "о"s are Cyrillic.
+      assert JoinHosts.host("https://zооm.us/j/1") == "xn--zm-fmca.us"
+      assert JoinHosts.host("https://Bücher.example.:443/room") == "xn--bcher-kva.example"
+    end
+
+    test "reads full-width letters and full stops as a browser does" do
+      assert JoinHosts.host("https://zoom。us/j/1") == "zoom.us"
+      assert JoinHosts.host("https://zoom．us/j/1") == "zoom.us"
+      assert JoinHosts.host("https://zoom｡us/j/1") == "zoom.us"
+      assert JoinHosts.host("https://ＺＯＯＭ.us/j/1") == "zoom.us"
+      assert JoinHosts.host("https://evil.example。/j/1") == "evil.example"
+    end
+
+    test "percent-encodes a non-ASCII host no browser would open" do
+      # A full-width "@" maps to "@", which a host cannot hold.
+      assert JoinHosts.host("https://zoom＠evil.example/j/1") == "zoom%EF%BC%A0evil.example"
+      assert JoinHosts.host("https://。/j/1") == "%E3%80%82"
+    end
+
     test "is nil for anything but an http(s) link with a host" do
       assert JoinHosts.host(nil) == nil
       assert JoinHosts.host("mailto:host@example.com") == nil
