@@ -9,7 +9,6 @@ defmodule Tymeslot.Notifications.Orchestrator do
   alias Tymeslot.AppEnv
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Meetings.ApprovalJobs
   alias Tymeslot.Notifications.Events.Seats
 
   alias Tymeslot.Notifications.{
@@ -156,16 +155,13 @@ defmodule Tymeslot.Notifications.Orchestrator do
   defp maybe_schedule_guest_cancellations(_meeting), do: :ok
 
   @doc """
-  Cancels every pending job for a booking request that has been answered.
-
-  Both the nudge and the expiry, together: see `Tymeslot.Meetings.ApprovalJobs`
-  for why they are cancelled as one action rather than two.
+  Cancels the pending nudge for a booking request that has been answered.
+  The request's expiry is cancelled by whoever answered it
+  (`Tymeslot.Meetings.Approval`, `Tymeslot.Meetings.ApprovalRelease`).
   """
   @spec cancel_request_notifications(%{atom() => term()}) :: :ok
-  def cancel_request_notifications(meeting) do
-    :ok = EmailScheduler.cancel_approval_emails(meeting.id)
-    ApprovalJobs.cancel(meeting)
-  end
+  def cancel_request_notifications(meeting),
+    do: EmailScheduler.cancel_approval_emails(meeting.id)
 
   # Schedules confirmation notifications for a meeting.
   defp schedule_confirmation_notifications(meeting) do

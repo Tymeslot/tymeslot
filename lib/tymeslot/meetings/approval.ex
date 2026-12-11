@@ -97,6 +97,7 @@ defmodule Tymeslot.Meetings.Approval do
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Meetings.ApprovalJobs
   alias Tymeslot.Meetings.ApprovalRelease
   alias Tymeslot.Meetings.CommittedStep
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
@@ -356,13 +357,18 @@ defmodule Tymeslot.Meetings.Approval do
   (`Orchestrator.send_reapproval_notifications/1`,
   `Notifications.Events.meeting_created_deferred/2`).
 
-  What is left runs here, in this order: stop the request notifications, flip
+  What is left runs here, in this order: cancel the request's expiry and its
+  nudge, flip
   the tentative calendar hold to a real event, fan out to webhooks, Telegram
   and Slack, and send any reapproval notice. Each step is best-effort and is
   separately retried or logged by its own module; the confirmation stands.
   """
   @spec activate_confirmed(Meeting.t(), Events.pending()) :: :ok
   def activate_confirmed(%Meeting{} = confirmed, pending) do
+    CommittedStep.run(confirmed, "cancel request expiry", fn ->
+      ApprovalJobs.cancel(confirmed)
+    end)
+
     CommittedStep.run(confirmed, "cancel request notifications", fn ->
       Orchestrator.cancel_request_notifications(confirmed)
     end)

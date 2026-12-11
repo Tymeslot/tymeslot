@@ -3,10 +3,13 @@ defmodule Tymeslot.Meetings.ApprovalJobs do
   The background job a held booking request's expiry owns, and its removal.
 
   This module owns one job: the per-meeting expiry scheduled at
-  `approval_deadline_at`. The nudge is a separate job owned by
-  `Tymeslot.Emails.EmailScheduler.MeetingScheduler`; the two are cancelled
-  together, but by `Tymeslot.Notifications.Orchestrator.cancel_request_notifications/1`,
-  not by this module — `cancel/1` here removes only the expiry.
+  `approval_deadline_at`. It is armed where a request is raised
+  (`Tymeslot.Bookings.Activation`, `Tymeslot.Bookings.Reschedule`,
+  `Tymeslot.BookingSeries.Approval.request_in_transaction/1`) and cancelled
+  where one is answered (`Tymeslot.Meetings.Approval.activate_confirmed/2`,
+  `Tymeslot.Meetings.ApprovalRelease.clear_released_request/1`). The nudge
+  is an email job, scheduled and cancelled with the request's other
+  notifications (`Tymeslot.Notifications.Orchestrator`).
 
   Cancellation is best-effort by design. Deleting a job that has already
   started executing is impossible, which is why the job does not trust the
