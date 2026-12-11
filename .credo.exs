@@ -191,6 +191,7 @@
           {CredoChecks.NoSwallowedException, [priority: :normal]},
           {CredoChecks.NoInlineCaldavList, [priority: :normal]},
           {CredoChecks.AttendeeNotificationsBoundary, []},
+          {CredoChecks.ContextDirection, [priority: :normal]},
           # The block below mechanises rules that were previously enforced by
           # review alone. All are at zero findings and gated: they are
           # regression guards for failure modes this codebase has either
