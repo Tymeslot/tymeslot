@@ -30,6 +30,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   alias Tymeslot.Integrations.Calendar.DisplayHelpers
   alias Tymeslot.Integrations.Calendar.InputValidation, as: CalendarInputValidation
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Security.AccountTotals
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.OnboardingLive.NavigationHandlers
   alias TymeslotWeb.OnboardingLive.ThemeHandlers
@@ -195,7 +196,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_validate_caldav(params, socket) do
     form_data = extract_caldav_params(params)
-    errors = validate_caldav_fields(form_provider(socket), form_data)
+    {_sanitised, errors} = check_caldav_fields(form_provider(socket), form_data)
 
     {:noreply,
      socket
@@ -205,22 +206,43 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
 
   @doc """
   Discovers calendars from CalDAV server and creates the integration.
+
+  The server is contacted only with what the field checks accepted, the
+  address included (its port too, `Tymeslot.Security.SsrfGuard.validate_port/2`),
+  and, for a new integration, only while the account is below its total of
+  calendar integrations.
   """
   @spec handle_discover_caldav(map(), Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
+  def handle_discover_caldav(_params, %{assigns: %{caldav_discovering: true}} = socket),
+    do: {:noreply, socket}
+
   def handle_discover_caldav(params, socket) do
     form_data = extract_caldav_params(params)
-    errors = validate_caldav_fields(form_provider(socket), form_data)
+    socket = Component.assign(socket, :caldav_form_data, form_data)
 
-    if map_size(errors) > 0 do
-      {:noreply,
-       socket
-       |> Component.assign(:caldav_form_data, form_data)
-       |> Component.assign(:caldav_form_errors, errors)}
+    with {sanitised, errors} when errors == %{} <-
+           check_caldav_fields(form_provider(socket), form_data),
+         :ok <- check_integration_total(socket) do
+      discover_and_create_caldav(socket, sanitised)
     else
-      discover_and_create_caldav(socket, form_data)
+      {:error, {:total_reached, _kind} = refusal} ->
+        {:noreply,
+         Component.assign(socket, :caldav_form_errors, %{
+           discovery: AccountTotals.message(refusal)
+         })}
+
+      {_sanitised, errors} ->
+        {:noreply, Component.assign(socket, :caldav_form_errors, errors)}
     end
   end
+
+  # A reconnect replaces a credential on an integration the account already
+  # holds, so only a new one counts against the total.
+  defp check_integration_total(%{assigns: %{reconnecting_calendar: nil}} = socket),
+    do: Calendar.check_integration_total(socket.assigns.current_user.id)
+
+  defp check_integration_total(_socket), do: :ok
 
   # -------------------------------------------------------------------
   # Private helpers
@@ -243,12 +265,16 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   # A blank field is named as missing; anything else gets the same checks
   # the dashboard's connection form makes as the host types. Apple
   # Calendar's server is fixed, so its form has no address to check.
-  defp validate_caldav_fields(provider, form_data) do
-    for {key, field, missing} <- required_fields(provider),
-        error <- [field_error(Map.get(form_data, key, ""), field, missing)],
-        error != nil,
-        into: %{},
-        do: {field, error}
+  # Returns the form with each accepted field replaced by its sanitised value,
+  # which is what discovery is given, and the errors by field.
+  defp check_caldav_fields(provider, form_data) do
+    Enum.reduce(required_fields(provider), {form_data, %{}}, fn {key, field, missing},
+                                                                {sanitised, errors} ->
+      case check_field(Map.get(form_data, key, ""), field, missing) do
+        {:ok, value} -> {Map.put(sanitised, key, value), errors}
+        {:error, message} -> {sanitised, Map.put(errors, field, message)}
+      end
+    end)
   end
 
   defp required_fields(:apple) do
@@ -266,14 +292,11 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
     ]
   end
 
-  defp field_error(value, field, missing) do
+  defp check_field(value, field, missing) do
     if String.trim(value) == "" do
-      missing
+      {:error, missing}
     else
-      case CalendarInputValidation.validate_single_field(field, value) do
-        {:ok, _sanitized} -> nil
-        {:error, message} -> message
-      end
+      CalendarInputValidation.validate_single_field(field, value)
     end
   end
 
@@ -282,27 +305,24 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   # freeze the LiveView process, so the "Discover calendars" button could never
   # render its loading state. Kick the work off with start_async and let
   # handle_discover_caldav_result/2 fold the outcome back into the socket.
+  # A submit while one is already in flight is ignored by the first
+  # `handle_discover_caldav/2` clause.
   defp discover_and_create_caldav(socket, form_data) do
-    if socket.assigns.caldav_discovering do
-      {:noreply, socket}
-    else
-      user_id = socket.assigns.current_user.id
-      provider = form_provider(socket)
-      reconnecting = socket.assigns.reconnecting_calendar
-      auth = [session_token: socket.assigns.session_token]
+    user_id = socket.assigns.current_user.id
+    provider = form_provider(socket)
+    reconnecting = socket.assigns.reconnecting_calendar
+    auth = [session_token: socket.assigns.session_token]
 
-      {:noreply,
-       socket
-       |> Component.assign(:caldav_discovering, true)
-       |> Component.assign(:caldav_form_data, form_data)
-       |> Component.assign(:caldav_form_errors, %{})
-       |> LiveView.start_async(
-         :discover_caldav,
-         Tasks.with_context(fn ->
-           run_caldav_discovery(provider, user_id, reconnecting, form_data, auth)
-         end)
-       )}
-    end
+    {:noreply,
+     socket
+     |> Component.assign(:caldav_discovering, true)
+     |> Component.assign(:caldav_form_errors, %{})
+     |> LiveView.start_async(
+       :discover_caldav,
+       Tasks.with_context(fn ->
+         run_caldav_discovery(provider, user_id, reconnecting, form_data, auth)
+       end)
+     )}
   end
 
   # Runs in the async task process — must not touch the socket. Returns a
@@ -323,10 +343,20 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
         }
 
         case Calendar.create_integration_with_validation(user_id, params, auth) do
-          {:ok, _integration} -> :created
-          {:error, :reauthentication_required} -> :reauthentication_required
-          {:error, {:form_errors, errors}} -> {:form_errors, errors}
-          {:error, reason} -> {:creation_failed, reason}
+          {:ok, _integration} ->
+            :created
+
+          {:error, :reauthentication_required} ->
+            :reauthentication_required
+
+          {:error, {:form_errors, errors}} ->
+            {:form_errors, errors}
+
+          {:error, {:total_reached, _kind} = refusal} ->
+            {:refused, AccountTotals.message(refusal)}
+
+          {:error, reason} ->
+            {:creation_failed, reason}
         end
 
       {:error, reason} ->
@@ -382,6 +412,13 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
     {:noreply,
      socket
      |> Component.assign(:caldav_form_errors, errors)
+     |> Component.assign(:caldav_discovering, false)}
+  end
+
+  def handle_discover_caldav_result({:ok, {:refused, message}}, socket) do
+    {:noreply,
+     socket
+     |> Component.assign(:caldav_form_errors, %{discovery: message})
      |> Component.assign(:caldav_discovering, false)}
   end
 

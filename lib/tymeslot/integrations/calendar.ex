@@ -54,6 +54,7 @@ defmodule Tymeslot.Integrations.Calendar do
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Shared.Providers.Directory
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.EncryptedString
 
   @type user_id :: pos_integer()
@@ -410,6 +411,15 @@ defmodule Tymeslot.Integrations.Calendar do
   defdelegate create_integration_with_validation(user_id, params, opts \\ []),
     to: Creation,
     as: :create_with_validation
+
+  @doc """
+  `:ok` while the account may connect another calendar, else the
+  `Tymeslot.Security.AccountTotals` refusal. For a flow that discovers a
+  server's calendars before creating the integration, so a full account is
+  refused before the server is contacted; creation checks the total again.
+  """
+  @spec check_integration_total(user_id()) :: :ok | {:error, AccountTotals.refusal()}
+  def check_integration_total(user_id), do: AccountTotals.check(:calendar_integrations, user_id)
 
   @doc """
   Validates and creates a read-only feed subscription, given a recent sign-in.

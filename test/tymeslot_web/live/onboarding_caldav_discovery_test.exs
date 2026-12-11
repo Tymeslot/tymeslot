@@ -6,6 +6,7 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
 
   import Mox
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
   import TymeslotWeb.OnboardingTestHelpers
 
@@ -382,6 +383,107 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
       # discover_and_create_caldav's start_async branch.
       assert [integration] = Calendar.list_integrations(user.id)
       assert integration.username == "alice"
+    end
+  end
+
+  describe "discover_caldav_calendars (refused before the server is contacted)" do
+    setup do
+      test_pid = self()
+
+      Mox.stub(Tymeslot.HTTPClientMock, :request, fn _method, url, _body, _headers, _opts ->
+        send(test_pid, {:contacted, url})
+        {:error, %Mint.TransportError{reason: :timeout}}
+      end)
+
+      :ok
+    end
+
+    # The port rule applies only in :prod, with private addresses not allowed.
+    test "an address on a port web servers do not use is refused on the URL field",
+         %{conn: conn} do
+      with_scoped_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+
+      {:ok, view, _html, user} = setup_onboarding(conn)
+      view = navigate_to_calendar_step(view)
+      open_caldav_form(view)
+
+      view
+      |> form("#caldav-form", %{
+        "url" => "https://cal.example.com:25/",
+        "username" => "alice",
+        "password" => "secret"
+      })
+      |> render_submit()
+
+      render_async(view, 2000)
+
+      assert has_element?(view, "#caldav_url-error", "80, 443, 5232, 8000-8999")
+      refute_received {:contacted, _url}
+      assert Calendar.list_integrations(user.id) == []
+    end
+
+    test "a full account is told so, and the server is not contacted", %{conn: conn} do
+      with_scoped_config(:tymeslot, :account_totals, calendar_integrations: 1)
+
+      {:ok, view, _html, user} = setup_onboarding(conn)
+      insert(:calendar_integration, user: user)
+      view = navigate_to_calendar_step(view)
+      open_caldav_form(view)
+
+      view
+      |> form("#caldav-form", %{
+        "url" => "https://cal.example.com",
+        "username" => "alice",
+        "password" => "secret"
+      })
+      |> render_submit()
+
+      render_async(view, 2000)
+
+      assert has_element?(
+               view,
+               "#calendar-form-error",
+               "An account can have at most 1 calendar integration"
+             )
+
+      refute_received {:contacted, _url}
+      assert length(Calendar.list_integrations(user.id)) == 1
+    end
+  end
+
+  describe "discover_caldav_calendars (total reached during discovery)" do
+    test "the account's total is named, not a generic creation failure", %{conn: conn} do
+      with_scoped_config(:tymeslot, :account_totals, calendar_integrations: 1)
+
+      {:ok, view, _html, user} = setup_onboarding(conn)
+      view = navigate_to_calendar_step(view)
+      open_caldav_form(view)
+      stub_gated_caldav_discovery_success()
+
+      view
+      |> form("#caldav-form", %{
+        "url" => "https://cal.example.com",
+        "username" => "alice",
+        "password" => "secret"
+      })
+      |> render_submit()
+
+      # Another connection fills the account while this one is discovering.
+      assert_receive {:discovery_started, discovery_pid}, 2000
+      insert(:calendar_integration, user: user)
+      send(discovery_pid, :release)
+
+      render_async(view, 2000)
+
+      assert has_element?(
+               view,
+               "#calendar-form-error",
+               "An account can have at most 1 calendar integration"
+             )
+
+      refute render(view) =~ "Could not create calendar integration"
+      assert length(Calendar.list_integrations(user.id)) == 1
     end
   end
 end
