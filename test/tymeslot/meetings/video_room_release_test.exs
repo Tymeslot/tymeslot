@@ -13,7 +13,9 @@ defmodule Tymeslot.Meetings.VideoRoomReleaseTest do
 
   import Tymeslot.MeetingTestHelpers
 
+  alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.VideoRoomRelease
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.VideoSyncWorker
 
@@ -86,6 +88,44 @@ defmodule Tymeslot.Meetings.VideoRoomReleaseTest do
         worker: VideoSyncWorker,
         args: %{"action" => "release", "room_id" => "AAMk-own-event"}
       )
+    end
+  end
+
+  describe "detach/1" do
+    setup do
+      %{user: user} = create_user_with_profile()
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          video_provider: "teams",
+          video_room_id: "AAMk-booking-event",
+          provider_event_id: "AAMk-booking-event",
+          meeting_url: "https://teams.example/join"
+        })
+
+      %{meeting: meeting}
+    end
+
+    test "clears the room off the meeting and has calendar sync replace its event",
+         %{meeting: meeting} do
+      assert VideoRoomRelease.detach(meeting) == :ok
+
+      assert {:ok, %{video_room_id: nil}} = MeetingQueries.get_meeting(meeting.id)
+
+      assert_enqueued(
+        worker: CalendarEventWorker,
+        args: %{"action" => "replace", "meeting_id" => meeting.id}
+      )
+    end
+
+    test "keeps the room on the meeting when the release cannot be scheduled",
+         %{meeting: meeting} do
+      JobRefusal.refuse_inserts(JobRefusal.worker(CalendarEventWorker), :queue_unavailable)
+
+      assert {:error, _reason} = VideoRoomRelease.detach(meeting)
+
+      assert {:ok, %{video_room_id: "AAMk-booking-event"}} =
+               MeetingQueries.get_meeting(meeting.id)
     end
   end
 end

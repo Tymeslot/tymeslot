@@ -44,7 +44,6 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingListQueries
   alias Tymeslot.Meetings.VideoRoomRelease
-  alias Tymeslot.Repo
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.VideoRoom.ErrorPolicy
@@ -328,22 +327,18 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
   # same Microsoft account, or a Meet conference Google made for a Google
   # event of the same Google account) is not the provider's to delete:
   # deleting it would take the booking off the organiser's calendar and mail
-  # attendees a cancellation. It is released the way a location change
-  # releases it (`Tymeslot.Meetings.VideoRoomRelease.release/1`), which has calendar sync take
-  # the meeting off the event: an Outlook event is replaced with one carrying
-  # none, and a Google event loses its conference in place. Only upcoming
-  # bookings reach this, as Teams and Google Meet rooms are drained in the
-  # `:upcoming` scope, so no past event is rewritten. The room is cleared in
-  # the same transaction that schedules the release: it is skipped for a
-  # meeting still holding a room on the event, and a cleared room is never
-  # listed for another pass.
+  # attendees a cancellation. It is detached the way a location change
+  # releases it (`Tymeslot.Meetings.VideoRoomRelease.detach/1`), which has
+  # calendar sync take the meeting off the event. Only upcoming bookings
+  # reach this, as Teams and Google Meet rooms are drained in the `:upcoming`
+  # scope, so no past event is rewritten.
   defp delete_meeting_room(
          _integration,
          %{video_room_id: room_id, provider_event_id: event_id} = meeting
        )
        when is_event_room(room_id, event_id) do
-    case Repo.transaction(fn -> release_attached_room(meeting) end) do
-      {:ok, :ok} ->
+    case VideoRoomRelease.detach(meeting) do
+      :ok ->
         :ok
 
       {:error, reason} ->
@@ -362,15 +357,6 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
         log: [meeting_id: meeting.id],
         on_deleted: fn -> Meetings.forget_video_room(meeting) end
       )
-
-  defp release_attached_room(meeting) do
-    with {:ok, _updated} <- Meetings.clear_video_room(meeting),
-         {:ok, _scheduled} <- VideoRoomRelease.release(meeting) do
-      :ok
-    else
-      {:error, reason} -> Repo.rollback(reason)
-    end
-  end
 
   # A grid event's room exists only as its record, so the record goes with it.
   defp delete_event_room(integration, room),

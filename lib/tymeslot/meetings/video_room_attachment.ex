@@ -229,14 +229,6 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   def release_unattached_room(_meeting, _video_room_attrs), do: :ok
 
   @doc """
-  Clears the room off `meeting`: its id and its join links. For a caller that
-  pairs the write with another in one transaction; `forget/2` is the whole
-  step for a room the provider no longer has.
-  """
-  @spec clear(MeetingSchema.t()) :: {:ok, MeetingSchema.t()} | {:error, Ecto.Changeset.t()}
-  def clear(%MeetingSchema{} = meeting), do: MeetingQueries.clear_video_room(meeting)
-
-  @doc """
   Lets go of a room the provider no longer has: clears it off `meeting`, so
   the clean-up scans stop finding it and nothing shows its dead join links,
   then has calendar sync refresh the booking's event, which still carries
@@ -251,7 +243,7 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   """
   @spec forget(MeetingSchema.t(), DateTime.t()) :: :ok
   def forget(%MeetingSchema{} = meeting, now \\ Clock.utc_now()) do
-    case clear(meeting) do
+    case MeetingQueries.clear_video_room(meeting) do
       {:ok, updated} ->
         if MeetingState.expects_calendar_event?(updated) and
              DateTime.after?(updated.end_time, now),

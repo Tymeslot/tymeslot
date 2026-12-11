@@ -22,11 +22,17 @@ defmodule Tymeslot.Meetings.VideoRoomRelease do
 
   Any other room is deleted at its provider by a `"release"` job
   (`Tymeslot.Workers.VideoSyncWorker.enqueue_release/1`).
+
+  `release/1` is for a caller that has already taken the room off the
+  meeting, or never put it on; `detach/1` does both.
   """
 
   import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
 
   alias Tymeslot.Integrations.Calendar.CalendarEventScheduler
+  alias Tymeslot.Meetings.MeetingQueries
+  alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Repo
   alias Tymeslot.Workers.VideoSyncWorker
 
   @doc """
@@ -49,4 +55,26 @@ defmodule Tymeslot.Meetings.VideoRoomRelease do
   end
 
   def release(meeting), do: VideoSyncWorker.enqueue_release(meeting)
+
+  @doc """
+  Clears the room off `meeting` and releases it, in one transaction: if the
+  release cannot be scheduled the meeting keeps its room, so a later pass
+  can try again, and a cleared room is never listed for another.
+  """
+  @spec detach(MeetingSchema.t()) :: :ok | {:error, term()}
+  def detach(%MeetingSchema{} = meeting) do
+    case Repo.transaction(fn -> clear_and_release(meeting) end) do
+      {:ok, :ok} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp clear_and_release(meeting) do
+    with {:ok, _cleared} <- MeetingQueries.clear_video_room(meeting),
+         {:ok, _released} <- release(meeting) do
+      :ok
+    else
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
 end

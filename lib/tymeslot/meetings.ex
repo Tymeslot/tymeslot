@@ -263,14 +263,6 @@ defmodule Tymeslot.Meetings do
   @spec forget_video_room(MeetingSchema.t()) :: :ok
   defdelegate forget_video_room(meeting), to: VideoRoomAttachment, as: :forget
 
-  @doc """
-  Clears a video room off `meeting`, writing nothing else, for a caller that
-  pairs the write with another in one transaction.
-  """
-  @spec clear_video_room(MeetingSchema.t()) ::
-          {:ok, MeetingSchema.t()} | {:error, Ecto.Changeset.t()}
-  defdelegate clear_video_room(meeting), to: VideoRoomAttachment, as: :clear
-
   # =====================================
   # Meeting List and Query Functions
   # =====================================
