@@ -17,12 +17,11 @@ defmodule Tymeslot.Notifications.ReminderSchedule do
   """
 
   alias Tymeslot.Clock
-  alias Tymeslot.Jobs
+  alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ReminderEntry
   alias Tymeslot.MeetingTypes.Reminders
   alias Tymeslot.Notifications.SchedulingRules
-  alias Tymeslot.Workers.EmailWorker
 
   @legacy_default "30 minutes"
 
@@ -66,10 +65,9 @@ defmodule Tymeslot.Notifications.ReminderSchedule do
   """
   @spec scheduled_by_meeting([%{id: term()}]) :: %{term() => scheduled()}
   def scheduled_by_meeting(meetings) do
-    ids = Enum.map(meetings, & &1.id)
-
-    EmailWorker
-    |> Jobs.pending_reminder_jobs(ids)
+    meetings
+    |> Enum.map(& &1.id)
+    |> EmailScheduler.pending_reminder_jobs()
     |> Enum.flat_map(&scheduled_entry/1)
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
     |> Map.new(fn {id, reminders} -> {id, MapSet.new(reminders)} end)
