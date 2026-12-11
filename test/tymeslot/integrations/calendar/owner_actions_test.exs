@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActionsTest do
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.CalDAVDiscoveryStub
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
   alias Tymeslot.Workers.SyncDebugCalendarWorker
   alias Tymeslot.Workers.SyncExchangeCalendarWorker
@@ -344,6 +345,28 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActionsTest do
         worker: SyncExchangeCalendarWorker,
         args: %{"calendar_integration_id" => exchange.id}
       )
+    end
+
+    # The calendar list is stored before the sync is asked for, and the
+    # scheduled sweep catches the events up, so the owner is not told the
+    # refresh failed.
+    test "counts a rediscovery as done when its sync cannot be requested" do
+      stub_exchange_discovery()
+      JobRefusal.refuse_inserts(JobRefusal.worker(SyncExchangeCalendarWorker))
+      user = insert(:user)
+
+      exchange =
+        insert(:calendar_integration,
+          user: user,
+          name: "Exchange",
+          provider: "exchange",
+          base_url: "https://mail.example.com/EWS/Exchange.asmx",
+          provider_account_email: "sam@example.com"
+        )
+
+      assert {:ok, [{"Exchange", :ok}]} = Calendar.refresh_all_integrations(user.id)
+      assert [%{id: "cal-1"}] = Repo.reload!(exchange).calendar_list
+      refute_enqueued(worker: SyncExchangeCalendarWorker)
     end
 
     test "is refused once the refresh budget is spent" do

@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   mailbox.
   """
 
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue
@@ -47,6 +48,8 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   alias Tymeslot.Integrations.Shared.InputValidators
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.SyncIcsCalendarWorker
+
+  require Logger
 
   @type refusal :: {:rate_limited, String.t()} | :not_found
   @type integration :: CalendarIntegrationSchema.t()
@@ -291,12 +294,30 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
              do: {:ok, :feed_sync_enqueued}
 
       Discovery.discovers_calendars?(integration) ->
-        with {:ok, updated} <- Workflows.update_integration_with_discovery(integration),
-             {:ok, _job} <- SyncSchedule.request_sync(updated),
-             do: {:ok, :calendars_rediscovered}
+        with {:ok, updated} <- Workflows.update_integration_with_discovery(integration) do
+          sync_rediscovered(updated)
+          {:ok, :calendars_rediscovered}
+        end
 
       true ->
         with {:ok, _job} <- SyncSchedule.request_sync(integration), do: {:ok, :sync_requested}
+    end
+  end
+
+  # The calendar list is already stored by now, so a sync that cannot be
+  # requested does not turn the refresh into a failure: the scheduled sweep
+  # brings the events up to date.
+  defp sync_rediscovered(integration) do
+    case SyncSchedule.request_sync(integration) do
+      {:ok, _job} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning("Calendars rediscovered, but their sync could not be requested",
+          integration_id: integration.id,
+          provider: integration.provider,
+          reason: LogFormat.reason(reason)
+        )
     end
   end
 
