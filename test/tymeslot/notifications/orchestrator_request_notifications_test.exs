@@ -1,9 +1,10 @@
 defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
   @moduledoc """
-  `Orchestrator.schedule_request_notifications/1` schedules three
-  independent jobs (request email, approval nudge, expiry). A failure in one
-  must not suppress the others — the expiry has a cron backstop, but the
-  nudge does not, so a lost request email must not also cost the nudge.
+  `Orchestrator.schedule_request_notifications/1` schedules two
+  independent jobs (request email, approval nudge). A failure in one must
+  not suppress the other, so a lost request email must not also cost the
+  nudge. The expiry, which frees the slot, is not a notification and is
+  never armed here.
   """
 
   # async: false: the request-lifecycle tests patch `Webhooks` globally with :meck.
@@ -53,7 +54,7 @@ defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
   end
 
   describe "schedule_request_notifications/1" do
-    test "schedules a request email, a nudge and an expiry when all succeed" do
+    test "schedules a request email and a nudge, but no expiry, when all succeed" do
       meeting = held_meeting()
 
       assert {:ok, :notifications_scheduled} =
@@ -69,10 +70,10 @@ defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
         args: %{"action" => "send_booking_approval_nudge", "meeting_id" => meeting.id}
       )
 
-      assert_enqueued(worker: ApprovalExpiryWorker, args: %{"meeting_id" => meeting.id})
+      refute_enqueued(worker: ApprovalExpiryWorker, args: %{"meeting_id" => meeting.id})
     end
 
-    test "still arms the nudge and the expiry when the request-email insert fails" do
+    test "still arms the nudge when the request-email insert fails" do
       fail_request_email_inserts()
       meeting = held_meeting()
 
@@ -88,7 +89,7 @@ defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
         args: %{"action" => "send_booking_approval_nudge", "meeting_id" => meeting.id}
       )
 
-      assert_enqueued(worker: ApprovalExpiryWorker, args: %{"meeting_id" => meeting.id})
+      refute_enqueued(worker: ApprovalExpiryWorker, args: %{"meeting_id" => meeting.id})
     end
   end
 

@@ -49,6 +49,7 @@ defmodule Tymeslot.Bookings.Reschedule do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Approval
+  alias Tymeslot.Meetings.ApprovalJobs
   alias Tymeslot.Meetings.MeetingCalendarQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
@@ -277,12 +278,13 @@ defmodule Tymeslot.Bookings.Reschedule do
   # (see `announce/3` for why not the reschedule email), and its guests answer
   # again for the new time. The request is not raised through
   # `Activation.activate_in_transaction/2`, which would drop the time the
-  # booking was moved from. A held request this reschedule confirms outright
+  # booking was moved from, so the expiry is armed here as it arms it. A held request this reschedule confirms outright
   # (see `RescheduleGate.attributes/3`) is a new booking nobody has been told
   # about, so it takes its activation, as an approval would. Either returns
   # the integration fan-out, which `announce/3` runs once committed.
   defp announce_in_transaction(%{status: :awaiting_approval} = updated, original) do
     GuestNotifications.reset_for_new_time(updated)
+    :ok = ApprovalJobs.schedule_expiry(updated)
 
     case Events.meeting_requested_deferred(updated, previous_start_opts(updated, original)) do
       {{:error, reason}, _pending} ->

@@ -35,6 +35,7 @@ defmodule Tymeslot.Bookings.Activation do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Integrations.Video.ProviderConfig, as: VideoProviderConfig
+  alias Tymeslot.Meetings.ApprovalJobs
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Workers.VideoRoomWorker
@@ -108,18 +109,24 @@ defmodule Tymeslot.Bookings.Activation do
   #
   # The request still has to reach people — the invitee needs telling their
   # booking is not final, and the host cannot approve what they never heard
-  # about — so it takes the request fan-out instead. A session of a series
-  # (`announce: :series`) schedules no request emails, nudge or expiry of its
-  # own: the series is requested once, for all its sessions
-  # (`Tymeslot.BookingSeries.Notifications.schedule_series_request/1`),
-  # which also tells the host's automations once, so no fan-out is
-  # returned for the session either.
+  # about — so it takes the request fan-out instead, and the job that frees
+  # the slot if the host never answers. The expiry is armed here, not with
+  # the emails, so whether anyone can be emailed has no bearing on when the
+  # slot is freed. A session of a series (`announce: :series`) schedules no
+  # request emails, nudge or expiry of its own: the series is requested
+  # once, for all its sessions
+  # (`Tymeslot.BookingSeries.Approval.request_in_transaction/1`), which also
+  # tells the host's automations once, so no fan-out is returned for the
+  # session either.
   def activate_in_transaction(%Meeting{status: :awaiting_approval} = meeting, opts) do
-    emails? = Keyword.get(opts, :announce, :meeting) == :meeting
+    case Keyword.get(opts, :announce, :meeting) do
+      :meeting ->
+        :ok = ApprovalJobs.schedule_expiry(meeting)
+        request(meeting, [])
 
-    meeting
-    |> Events.meeting_requested_deferred(emails: emails?)
-    |> settle(meeting, "Failed to schedule booking request emails")
+      :series ->
+        request(meeting, emails: false)
+    end
   end
 
   def activate_in_transaction(%Meeting{} = meeting, opts) do
@@ -195,6 +202,12 @@ defmodule Tymeslot.Bookings.Activation do
       :ok -> notify(meeting, :series)
       {:error, reason} -> {:error, reason}
     end
+  end
+
+  defp request(meeting, opts) do
+    meeting
+    |> Events.meeting_requested_deferred(opts)
+    |> settle(meeting, "Failed to schedule booking request emails")
   end
 
   defp notify(meeting, announce) do
