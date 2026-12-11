@@ -94,8 +94,11 @@ defmodule Tymeslot.Infrastructure.RedirectLocation do
   a self-hosted video server): a hop to a port the integration address rule
   refuses (`Tymeslot.Security.SsrfGuard.validate_port/2`) is refused as well,
   so an address saved on an allowed port cannot bounce the request onto a
-  mail or database port. The saved address itself is not checked here; only
-  where it is entered is.
+  mail or database port. A hop that stays on the current URL's host and port
+  is not a new server and is followed whatever the port, so an integration
+  saved on another port keeps working when its server moves it to another
+  path. The saved address itself is not checked here; only where it is
+  entered is.
 
   `opts[:allow_private]` is the private-address opt-out the request runs
   under, which lifts the port rule too. `{:error, {:port, message}}` carries
@@ -105,7 +108,9 @@ defmodule Tymeslot.Infrastructure.RedirectLocation do
           {:ok, String.t()} | {:error, error() | {:port, String.t()}}
   def next_integration_url(headers, current_url, opts \\ []) do
     with {:ok, target} <- next_url(headers, current_url) do
-      case SsrfGuard.validate_port(target, Keyword.take(opts, [:allow_private])) do
+      port_opts = [saved: current_url] ++ Keyword.take(opts, [:allow_private])
+
+      case SsrfGuard.validate_port(target, port_opts) do
         :ok -> {:ok, target}
         {:error, message} -> {:error, {:port, message}}
       end

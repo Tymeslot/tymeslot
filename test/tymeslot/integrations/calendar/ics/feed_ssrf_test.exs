@@ -94,6 +94,27 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
       assert_received {:fetched_port, 25}
     end
 
+    # A hop that stays on the saved feed's own host and port is the same
+    # server, so a feed saved on such a port keeps syncing when it moves.
+    test "follows a redirect within the feed's own host and port" do
+      test_pid = self()
+
+      stub_sequential(
+        fn conn ->
+          conn
+          |> Conn.put_resp_header("location", "/moved.ics")
+          |> Conn.send_resp(302, "")
+        end,
+        fn conn ->
+          send(test_pid, {:fetched, conn.port, conn.request_path})
+          Conn.send_resp(conn, 200, "BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n")
+        end
+      )
+
+      assert {:ok, _events} = Feed.fetch_events("https://feeds.example.com:25/calendar.ics")
+      assert_received {:fetched, 25, "/moved.ics"}
+    end
+
     # A redirect names an address nobody saved, so each hop is held to the
     # rule: a feed saved on 443 cannot bounce the sync onto a mail port.
     test "refuses a redirect to such a port without following it" do

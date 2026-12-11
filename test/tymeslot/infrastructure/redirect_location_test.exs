@@ -145,6 +145,22 @@ defmodule Tymeslot.Infrastructure.RedirectLocationTest do
                )
     end
 
+    test "follows a hop on the current URL's own host and port, whatever the port" do
+      assert {:ok, "https://feeds.example.com:25/b.ics"} =
+               RedirectLocation.next_integration_url(
+                 %{"location" => "/b.ics"},
+                 "https://feeds.example.com:25/a.ics"
+               )
+    end
+
+    test "refuses a hop from such a URL to the same host on another refused port" do
+      assert {:error, {:port, _message}} =
+               RedirectLocation.next_integration_url(
+                 %{"location" => "https://feeds.example.com:26/b.ics"},
+                 "https://feeds.example.com:25/a.ics"
+               )
+    end
+
     test "lets any port through under the private-address opt-out" do
       assert {:ok, "https://other.example.com:25/x"} =
                RedirectLocation.next_integration_url(
