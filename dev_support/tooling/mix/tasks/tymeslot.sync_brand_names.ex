@@ -2,7 +2,8 @@ defmodule Mix.Tasks.Tymeslot.SyncBrandNames do
   @moduledoc """
   Regenerates `priv/reserved_usernames/wikidata_brands.txt`, the
   well-known companies and online services that
-  `Tymeslot.Profiles.BrandNames` refuses as a whole username, from Wikidata.
+  `Tymeslot.Profiles.BrandNames` refuses as a whole username, or joined to
+  an impersonation word such as `support`, from Wikidata.
 
   Wikidata is CC0 (public domain), so the generated list can be committed
   to an AGPL repository.
@@ -12,8 +13,9 @@ defmodule Mix.Tasks.Tymeslot.SyncBrandNames do
       mix tymeslot.sync_brand_names   # rewrite the file, print what changed
 
   Requires network access to https://qlever.dev and https://publicsuffix.org.
-  Review the diff before committing it: a name that is an everyday word with
-  no value to an impersonator belongs in `@ignored` below.
+  Review the diff before committing it: a name that is an everyday word,
+  first name, surname or place with no value to an impersonator belongs in
+  `@ignored` below.
 
   ## What it fetches
 
@@ -92,25 +94,69 @@ defmodule Mix.Tasks.Tymeslot.SyncBrandNames do
   # (`Volkswagen Group AG`).
   @legal_suffix ~r/[\s,]+(?:inc|incorporated|ltd|limited|plc|p\.l\.c|ag|gmbh|kgaa|s\.?a|s\.?a\.?s|s\.?p\.?a|se|corp|corporation|co|company|llc|l\.l\.c|n\.?v|b\.?v|oyj|ab|asa|a\/s|as|k\.?k|pjsc|jsc|ojsc|pao|bhd|berhad|pty|tbk|holdings?|group|&\s*co)\.?\s*$/iu
 
-  # Everyday words and surnames the query yields that no impersonator gains
-  # from: refusing them would only take ordinary links from people. Brands
-  # that phishing pages do imitate stay, everyday word or not (`target`,
-  # `shell`, `orange`, `signal`): those are refused as a whole username only.
-  @ignored ~w(
-    alpha alpine anti archive arena atlantic axis bones boss boston brave
-    brother cambridge candy carnival carrier cell change character chess
-    citizen columbia consequence continental costa creative creatures
-    criterion deadline democrats dice diesel dish edge engine example family
-    flex fortune future gallery games gateway gene genesis genius global goal
-    group guess head heart heritage here honor hudson independent industry
-    international investor joins kick king last legendary level lightning
-    lincoln mail marshall mars massive matrix medium mega musical national
-    news next omega opera order palm penguin penny people pictures pilot
-    pioneer post princess racing rail railway rare regional rugby sail salon
-    scale scratch seat securities shaft sharp sigma singer smart spirit state
-    stockholm stripes sunrise supreme tech time today tommy travelers trigger
-    triumph unity variety vice washington wicked wilson
+  # Everyday words, in English and the languages Tymeslot is offered in,
+  # and titles and phrases built from them.
+  @ignored_words ~w(
+    academia acclaim aero agar alpha alphabet alpine ancestry anta anti
+    apache archive arena aria astrum avid axis azimuth bell billboard
+    blackberry blockbuster blogger bobcat bones boomerang boss brave brill
+    brother candy canonical carnival carrier caterpillar cell change
+    character charter checkers checkpoint chess cinematheque citizen clarion
+    colt condor consequence continental converse cooks coop cosmopolitan
+    costa cray creative creatures criterion cultura cyberpunk deadline deen
+    delta democrats diaspora dice diem diesel discovery dish dodge dole
+    economist edge eidos energia engine esprit esquire example excalibur
+    exoplanet family fandom firefly fitch flex fortis fortune future gallery
+    games gateway gene genesis genius global goal grab greatbook gree
+    greyhound grok group guess hardrock head heart here heritage honor hoshi
+    hydro icecream illumination independent indigo industry inquirer
+    international interplay investor iridium itch joins juniper kappa kick
+    king kink kiva kremlin laika last launchpad lays legendary level
+    lightning line lining live lomo lotto lucent madhouse madman mail maly
+    mango marca mars marxists massive matrix maxims medium mega melon metro
+    microchip micron minimax mirage mistral monarch musical national news
+    next noma novo obsidian omega onelife oneworld opera orbital order oryx
+    overdrive palm pandora peacenow peach peacock penguin penny people
+    periscope perplexity pictures pierrot pilot pioneer pitchfork playgirl
+    pobeda pocketbook poco polaris polygon polyphony post princess puma
+    racing raffles rail railway railways rambler rare regional rugby rumble
+    sail salon scale scaled scat scoot scratch seat securities shaft sharp
+    sigma silkroad singer slither smart snap sokol spar specialized spirit
+    sprint sputnik state stripes sunrise supreme tass tech telltale
+    theasylum thebear thecannon themirage three tidal time today travelers
+    trigger triumph trove tufts unis united unity vale valve vans variety vend
+    venetian vice viva vivid vogue volition wanderer whirlpool whitefox
+    wicked windrose wired wizards wrangler xebec zenith zumba
   )
+
+  # First names, surnames and people.
+  @ignored_names ~w(
+    abbott aida alexa andersen barrett bogdan browning carlyle chloe claude
+    elisa elsa emerson fischer gallup gibson hennessy hudson imma judd koch
+    lawson lehman leonardo levi lilly lincoln macron marshall minerva
+    natalie nielsen niki otis pearson perkins piper rafael richter roland
+    tate tiffany tommy toto trump tyson valentino virgil wanda wiley wilson
+    wycliffe
+  )
+
+  # Places and the names of their peoples.
+  @ignored_places ~w(
+    atlantic atlantis austrian bayern bohemia boston cambridge cesena
+    columbia eritrean europa germania harvard helvetic huntington kingston
+    luxor maldivian mandalay monticello newyork norwegian philly princeton
+    santapark stanford stockholm swiss tivoli tyrolean washington yale
+    yokohama zurich
+  )
+
+  # Names the query yields that people and places hold as well as a
+  # company: refused as usernames, they would take ordinary links from
+  # people while giving an impersonator little, and a company name is also
+  # refused joined to words such as `support` or `team`. A name stays,
+  # everyday word or not, when phishing pages imitate its company (`target`,
+  # `shell`). Brands that phishing pages imitate under an everyday word can
+  # instead go in the `[exact]` section of `phishing_targets.txt`, which
+  # refuses them only as the whole username.
+  @ignored @ignored_words ++ @ignored_names ++ @ignored_places
 
   @impl Mix.Task
   def run(_args) do
@@ -267,8 +313,9 @@ defmodule Mix.Tasks.Tymeslot.SyncBrandNames do
   defp write!(names, entity_count) do
     header = """
     # Well-known companies and online services. Tymeslot.Profiles.BrandNames
-    # refuses a new username that is exactly one of these names (after folding
-    # look-alikes), unless the instance turns brand protection off
+    # refuses a new username that is exactly one of these names, or one joined
+    # to an impersonation word (`siemens-support`), after folding look-alikes,
+    # unless the instance turns brand protection off
     # (config :tymeslot, :reserve_brand_usernames).
     #
     # Generated by `mix tymeslot.sync_brand_names`; do not edit by hand, add

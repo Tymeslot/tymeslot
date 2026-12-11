@@ -23,9 +23,37 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
   @lists Path.expand("../../../priv/reserved_usernames", __DIR__)
 
   describe "tier 1: brands phishing pages imitate" do
-    test "a distinctive brand is refused anywhere in the username, look-alikes folded" do
-      for username <- ~w(paypal paypa1-help my-paypal-desk pay-pal pkobp rnicrosoft m1crosoft) do
+    test "a distinctive brand is refused anywhere in a part, look-alikes folded" do
+      for username <- ~w(paypal paypa1-help my-paypal-desk mypaypal pkobp rnicrosoft m1crosoft) do
         assert BrandNames.impersonates?(username), "#{username} should be refused"
+      end
+    end
+
+    test "a distinctive brand split over whole parts is refused" do
+      for username <- ~w(pay-pal pay-pal-desk my-pay-pal t-mobile) do
+        assert BrandNames.impersonates?(username), "#{username} should be refused"
+      end
+    end
+
+    test "a brand is never read across the edge of a part" do
+      # `t-mobile`, `icloud`, `openai`, `webex`, `fresha`, `fineco` and
+      # `simplybook` each straddle two parts here.
+      for username <-
+            ~w(vet-mobile pet-mobile ai-cloud open-air-yoga web-expert fresh-approach
+               fine-cooking simply-bookkeeping) do
+        refute BrandNames.impersonates?(username), "#{username} should be free"
+      end
+    end
+
+    test "a brand that sits inside an ordinary word or phrase is refused only as a part" do
+      for username <- ~w(revolut reddit reddit-login tmobile-help icloud mindbody mind-body) do
+        assert BrandNames.impersonates?(username), "#{username} should be refused"
+      end
+
+      for username <-
+            ~w(revolution-fitness redditch-physio multicloud vetmobile openairyoga webexpert
+               mind-body-therapy mindbodytherapy) do
+        refute BrandNames.impersonates?(username), "#{username} should be free"
       end
     end
 
@@ -40,14 +68,14 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
       refute BrandNames.impersonates?("startups-hub")
     end
 
-    test "a brand that sits inside a common word is refused only as a part" do
-      assert BrandNames.impersonates?("revolut")
-      refute BrandNames.impersonates?("revolution-fitness")
-    end
+    test "a brand that is an everyday word or a place is refused only as the whole username" do
+      for username <- ~w(square ups sabadell) do
+        assert BrandNames.impersonates?(username), "#{username} should be refused"
+      end
 
-    test "a brand that is an everyday word is refused only as the whole username" do
-      assert BrandNames.impersonates?("square")
-      refute BrandNames.impersonates?("green-square")
+      for username <- ~w(green-square start-ups pop-ups follow-ups meet-ups sabadell-fisio) do
+        refute BrandNames.impersonates?(username), "#{username} should be free"
+      end
     end
 
     test "a 1 may stand for an i as well as an l, while i and l stay apart" do
@@ -58,7 +86,7 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
 
   describe "tier 2: well-known companies, matched only as the whole username" do
     test "the company's name is refused, in any spelling" do
-      for username <- ~w(target shell sh3ll t-a-r-g-e-t) do
+      for username <- ~w(target shell sh3ll t-a-r-g-e-t siemens) do
         assert BrandNames.impersonates?(username), "#{username} should be refused"
       end
     end
@@ -68,21 +96,38 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
         refute BrandNames.impersonates?(username), "#{username} should be free"
       end
     end
+
+    test "first names, places and everyday words are not taken for companies" do
+      for username <- ~w(natalie chloe elisa rafael metro delta mango united zurich newyork) do
+        refute BrandNames.impersonates?(username), "#{username} should be free"
+      end
+    end
   end
 
   describe "tier 3: a brand joined to impersonation words" do
-    test "is refused, with the words before, after or both" do
-      for username <- ~w(target-support shell-billing secure-login-target target_uk targetsupport) do
+    test "a company is refused with an impersonation word set apart, before, after or both" do
+      for username <- ~w(target-support shell-billing secure-login-target siemens_login) do
         assert BrandNames.impersonates?(username), "#{username} should be refused"
       end
     end
 
-    test "is refused with a word that makes the page pass for the brand's shop, bank or notice" do
-      for username <-
-            ~w(target-store target-shop shell-card target-pay shell-bank target-banking
-               shell-orders target-checkout target-notices shell-notification target-app
-               target-id targetstore shellcard) do
+    test "a company is free with a shop, bank or country word, or a word glued on" do
+      for username <- ~w(target-store shell-card target-uk siemens-shop targetsupport) do
+        refute BrandNames.impersonates?(username), "#{username} should be free"
+      end
+    end
+
+    test "a curated brand is refused with a shop, bank or country word glued on" do
+      for username <- ~w(ebaystore klarnacard revolutsupport secureebaylogin) do
         assert BrandNames.impersonates?(username), "#{username} should be refused"
+      end
+    end
+
+    test "a brand matched only as the whole username is never joined" do
+      for username <-
+            ~w(visa-help visa-services spectrum-support spectrumcare ideal-care
+               ledger-accounts online-booking booking-online) do
+        refute BrandNames.impersonates?(username), "#{username} should be free"
       end
     end
 
@@ -90,7 +135,8 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
       for username <-
             ~w(anna-bank flower-shop the-shop coffee-shop book-store anna-pay my-card
                mobile-app id-photo bank-holiday workshop barbershop bookstore restore
-               postcard riverbank foodbank storefront cardio payroll border) do
+               postcard riverbank foodbank storefront cardio payroll border deltacare
+               mangoshop unitedcare zenith-care metro-team fischer-de) do
         refute BrandNames.impersonates?(username), "#{username} should be free"
       end
     end
@@ -104,7 +150,8 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
   end
 
   test "ordinary names are free" do
-    for username <- ~w(john-smith anna-coaching dr-anna-kowalska yoga-with-anna massage-therapy) do
+    for username <-
+          ~w(john-smith anna-coaching dr-anna-kowalska yoga-with-anna massage-therapy) do
       refute BrandNames.impersonates?(username), "#{username} should be free"
     end
   end

@@ -14,18 +14,25 @@
 # (0 as o, 1 as l or i, 3 as e, 5 as s, rn as m), so list the real spelling.
 # The section a name sits in decides how it is matched:
 #
-#   [anywhere]  refused anywhere in a username: `paypa1-help`, `mypaypal`.
-#               Only for names of five or more characters that are no word
-#               and sit inside no common word.
+#   [anywhere]  refused anywhere inside one part of a username, or as a
+#               run of whole parts: `paypa1-help`, `mypaypal`, `pay-pal-desk`.
+#               Never matched across a part's edge, so `vet-mobile` is not
+#               `tmobile`. Only for names of five or more characters that
+#               are no word and sit inside no common word or everyday
+#               two-word phrase (`mindbody`, `openair` for `openai`).
 #   [token]     refused as the whole username or as one part between
 #               hyphens or underscores: `dhl`, `dhl-parcels`, but not
 #               `coaching` for `ing`. For short names and for names that
-#               sit inside common words (`revolut` in `revolution`).
+#               sit inside common words (`revolut` in `revolution`,
+#               `reddit` in `redditch`).
 #   [exact]     refused only as the whole username: names that are also
-#               everyday words (`square`, `steam`), so `green-square` stays free.
+#               everyday words, first names or places (`square`, `ups` in
+#               `start-ups`, `sabadell`), so `green-square` stays free.
 #
-# Any of them joined to an impersonation word (`target-support`,
-# `secure-apple`) is refused as well.
+# An [anywhere] or [token] name joined to an impersonation, shop, bank or
+# country word (`dhl-tracking`, `ebaystore`, `revolut-uk`) is refused as
+# well. An [exact] name never is: `visa-help` and `spectrum-support` stay
+# free.
 
 [anywhere]
 # Payments and money transfer
@@ -36,7 +43,6 @@ applepay
 bancontact
 bizum
 clearpay
-dinersclub
 dotpay
 giropay
 googlepay
@@ -45,7 +51,6 @@ mastercard
 mercadopago
 moneygram
 multibanco
-neteller
 nubank
 pagseguro
 payoneer
@@ -68,16 +73,11 @@ amazon
 auchan
 autoscout24
 bestbuy
-carrefour
-costco
 craigslist
 groupon
 leboncoin
 magalu
-marktplaats
 mediamarkt
-mercadolibre
-mercadolivre
 mercari
 otomoto
 rakuten
@@ -97,7 +97,6 @@ firstdirect
 metrobank
 monzo
 natwest
-santander
 virginmoney
 # Banks: Americas, Africa, Asia-Pacific and the Gulf
 ameritrade
@@ -173,11 +172,9 @@ caixageral
 kutxabank
 millenniumbcp
 novobanco
-sabadell
 unicaja
 # Banks: Italy
 bancoposte
-fineco
 intesasanpaolo
 mediolanum
 montedeipaschi
@@ -239,7 +236,6 @@ gmail
 google
 googledrive
 hotmail
-icloud
 itunes
 kyivstar
 lifecell
@@ -251,11 +247,9 @@ onedrive
 protonmail
 sharepoint
 swisscom
-talktalk
 telefonica
 telekom
 telstra
-tmobile
 verizon
 virginmedia
 vodafone
@@ -289,9 +283,7 @@ mcafee
 namecheap
 netflix
 netsuite
-openai
 pandadoc
-primevideo
 quickbooks
 rackspace
 salesforce
@@ -299,7 +291,6 @@ skype
 spotify
 squarespace
 turbotax
-webex
 wetransfer
 whatsapp
 wordpress
@@ -308,13 +299,11 @@ facebook
 instagram
 linkedin
 pinterest
-reddit
 snapchat
 tiktok
 tumblr
 twitter
 vkontakte
-wechat
 # Crypto exchanges and wallets
 binance
 bitbay
@@ -330,7 +319,6 @@ kucoin
 localbitcoins
 metamask
 myetherwallet
-opensea
 paxful
 trezor
 trustwallet
@@ -338,9 +326,7 @@ uniswap
 # Gaming
 battlenet
 bet365
-epicgames
 nintendo
-playstation
 roblox
 runescape
 steamcommunity
@@ -354,11 +340,9 @@ doordash
 easyjet
 expedia
 glovo
-justeat
 lieferando
 lufthansa
 qatarairways
-ryanair
 ubereats
 wizzair
 # Government and tax
@@ -379,17 +363,13 @@ calendarhero
 calendly
 chilipiper
 cronofy
-fresha
 googlecalendar
 koalendar
 microsoftbookings
-mindbody
 oncehub
 savvycal
 setmore
-simplybook
 tidycal
-treatwell
 vagaro
 youcanbookme
 
@@ -398,9 +378,11 @@ youcanbookme
 amex
 blik
 cashapp
+dinersclub
 jcb
 klarna
 mbway
+neteller
 payu
 revolut
 tpay
@@ -411,11 +393,16 @@ aldi
 alza
 americanas
 biedronka
+carrefour
 ceneo
+costco
 ebay
 etsy
 ikea
 lidl
+marktplaats
+mercadolibre
+mercadolivre
 olx
 rossmann
 shein
@@ -465,6 +452,7 @@ cgd
 itau
 # Banks: Italy
 bper
+fineco
 intesa
 # Banks: Poland
 alior
@@ -487,20 +475,22 @@ gls
 meest
 ontrac
 tnt
-ups
 usps
 # Email, telecoms and internet providers
 aol
 att
 daum
 gmx
+icloud
 msn
 naver
 onet
 optus
 sfr
 strato
+talktalk
 telus
+tmobile
 tonline
 webde
 zoho
@@ -510,19 +500,29 @@ authy
 aws
 ionos
 okta
+openai
 ovh
+primevideo
 viber
+webex
 xero
 # Social networks and dating
 badoo
+reddit
+wechat
 # Crypto exchanges and wallets
 luno
 okx
+opensea
 # Gaming
 1xbet
+epicgames
+playstation
 xbox
 # Travel, transport and food delivery
+justeat
 klm
+ryanair
 uber
 # Government and tax
 ameli
@@ -537,6 +537,10 @@ zus
 # Scheduling services
 10to8
 calcom
+fresha
+mindbody
+simplybook
+treatwell
 zcal
 zeeg
 
@@ -560,6 +564,7 @@ zabka
 coutts
 halifax
 nationwide
+santander
 starling
 # Banks: Americas, Africa, Asia-Pacific and the Gulf
 bendigo
@@ -575,12 +580,14 @@ argenta
 caixa
 inter
 millennium
+sabadell
 # Banks: Czechia
 airbank
 moneta
 # Couriers and postal services
 hermes
 poczta
+ups
 yodel
 # Email, telecoms and internet providers
 apple
