@@ -146,6 +146,7 @@
           {CredoChecks.MigrationConstraintSafety, [priority: :high, enforce_after: "20260329"]},
           {CredoChecks.RepoCallBoundary, [priority: :normal]},
           {CredoChecks.WebLayerBoundary, [priority: :normal]},
+          {CredoChecks.WorkerCallBoundary, [priority: :normal]},
           # reserved_paths.ex: no username may shadow a static path, and the
           # endpoint's own list is the only complete one.
           {CredoChecks.DomainLayerBoundary,
