@@ -257,3 +257,31 @@ msgstr "Написати"
 #, elixir-autogen, elixir-format
 msgid "Your booking page can't take bookings without one"
 msgstr "Без календаря ваша сторінка бронювання не може приймати бронювань"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} at %{time}"
+msgstr "%{day} о %{time}"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused because its guests would have passed your sending limit for invitations (%{moment}). The visitor was asked to book without their guests."
+msgid_plural "%{count} bookings on your pages were refused because their guests would have passed your sending limit for invitations (the latest %{moment}). The visitors were asked to book without their guests."
+msgstr[0] "%{count} бронювання на ваших сторінках відхилено, бо через гостей було б перевищено ваш ліміт надсилання запрошень (останнє: %{moment}). Натомість запропоновано забронювати без гостей."
+msgstr[1] "%{count} бронювання на ваших сторінках відхилено, бо через їхніх гостей було б перевищено ваш ліміт надсилання запрошень (останнє: %{moment}). Відвідувачів попросили забронювати без гостей."
+msgstr[2] "%{count} бронювань на ваших сторінках відхилено, бо через їхніх гостей було б перевищено ваш ліміт надсилання запрошень (останнє: %{moment}). Відвідувачів попросили забронювати без гостей."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Dismiss"
+msgstr "Закрити"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused; bookings without guests are not affected. Room comes back: %{moment}."
+msgstr "Доки у вашому ліміті знову не з'явиться запас, бронювання з гостями відхилятимуться; бронювань без гостей це не стосується. Запас відновиться: %{moment}."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Your limit has room again, so bookings with guests go through."
+msgstr "У вашому ліміті знову є запас, тож бронювання з гостями приймаються."

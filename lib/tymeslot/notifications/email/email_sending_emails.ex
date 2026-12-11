@@ -1,12 +1,15 @@
 defmodule Tymeslot.Notifications.Email.EmailSendingEmails do
   @moduledoc """
-  Email actions telling an account owner about their custom email sender:
-  that it is failing, and that it was changed. Both go to the account's own
+  Email actions telling an account owner about the email the platform sends
+  for them: that their custom sender is failing or was changed, and that
+  their sending limit refused a booking. Each goes to the account's own
   address through the platform mailer.
 
   The decision to send is made where the job is inserted (the failure
   transition in `Tymeslot.EmailSending.DeliveryStatus`, a committed change in
-  `Tymeslot.EmailSending`), so these handlers only look up the owner and send.
+  `Tymeslot.EmailSending`, the daily claim in
+  `Tymeslot.Security.SendingBudget.RefusedBookings`), so these handlers only
+  look up the owner and send.
   """
 
   require Logger
@@ -32,6 +35,16 @@ defmodule Tymeslot.Notifications.Email.EmailSendingEmails do
       user
       |> Config.email_service_module().send_custom_sender_failing(category)
       |> outcome(user, "custom sender failing notice")
+    end
+  end
+
+  @spec handle_bookings_refused_by_sending_limit(%{String.t() => term()}) ::
+          :ok | {:error, term()} | {:discard, String.t()}
+  def handle_bookings_refused_by_sending_limit(%{"user_id" => user_id}) do
+    with {:ok, user} <- fetch_user(user_id) do
+      user
+      |> Config.email_service_module().send_bookings_refused_by_sending_limit()
+      |> outcome(user, "refused bookings notice")
     end
   end
 

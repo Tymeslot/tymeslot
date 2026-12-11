@@ -163,6 +163,20 @@ defmodule Tymeslot.Security.SendingBudget do
   def charged(nil, _emails, _event_uid), do: []
 
   @doc """
+  When the account `user_id`'s budget has room for one more invitation,
+  seen at `now`: nil when it has room now.
+  """
+  @spec room_at(pos_integer(), DateTime.t()) :: DateTime.t() | nil
+  def room_at(user_id, %DateTime{} = now) when is_integer(user_id) and user_id > 0 do
+    {budget, _per_address} = limits_for(user_id)
+
+    case RateLimiter.retry_after(budget, user_id) do
+      0 -> nil
+      wait_ms -> now |> DateTime.add(wait_ms, :millisecond) |> DateTime.truncate(:second)
+    end
+  end
+
+  @doc """
   Forgets which addresses were charged for calendar events, for records
   older than `days`. A notice about such an event charges its guests again;
   by then it is long past being one the account is still sending notices

@@ -202,6 +202,8 @@ defmodule Tymeslot.Emails.EmailActions do
     "send_booking_link_email" => {["user_id"], {OnboardingEmails, :handle_booking_link}},
     "send_custom_sender_failing" =>
       {["user_id", "category"], {EmailSendingEmails, :handle_custom_sender_failing}},
+    "send_bookings_refused_by_sending_limit" =>
+      {["user_id"], {EmailSendingEmails, :handle_bookings_refused_by_sending_limit}},
     "send_custom_sender_changed" =>
       {["user_id", "change"], {EmailSendingEmails, :handle_custom_sender_changed, :with_job}},
     # Integrations

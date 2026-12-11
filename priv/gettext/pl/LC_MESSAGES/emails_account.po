@@ -961,3 +961,33 @@ msgstr "Na razie e-maile dotyczące rezerwacji są wysyłane przez nadawcę Tyme
 #, elixir-autogen, elixir-format
 msgid "single sign-on"
 msgstr "SSO"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused"
+msgstr "Odrzucono rezerwację na twojej stronie"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Open your dashboard"
+msgstr "Otwórz panel"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Sending limit"
+msgstr "Limit wysyłania"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Someone booking on your page wanted to bring guests, but inviting them would have passed your sending limit for invitations, so the booking was refused. They were asked to book again without their guests."
+msgstr "Osoba rezerwująca spotkanie na twojej stronie chciała dodać gości, ale zaproszenie tych osób przekroczyłoby limit wysyłania zaproszeń, więc rezerwację odrzucono. Poproszono ją o ponowną rezerwację bez gości."
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "The limit counts the invitations sent over the last hour and the last day, so room comes back as they age. Your dashboard shows when."
+msgstr "Do limitu wliczają się zaproszenia wysłane w ciągu ostatniej godziny i ostatniej doby, więc miejsce zwalnia się, gdy starsze zaproszenia wypadają z tych okresów. W panelu zobaczysz, kiedy to nastąpi."
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused. Bookings without guests are not affected."
+msgstr "Dopóki w limicie nie zwolni się miejsce, rezerwacje z gośćmi są odrzucane. Nie dotyczy to rezerwacji bez gości."

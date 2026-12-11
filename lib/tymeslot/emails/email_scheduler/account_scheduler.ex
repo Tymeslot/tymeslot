@@ -132,6 +132,23 @@ defmodule Tymeslot.Emails.EmailScheduler.AccountScheduler do
   end
 
   @doc """
+  Schedules the notice that a booking on the owner's pages was refused by
+  their sending limit.
+
+  Carries no uniqueness of its own:
+  `Tymeslot.Security.SendingBudget.RefusedBookings` inserts it in the
+  transaction that claims the owner's 24-hour notice window, which is the
+  guarantee that the owner hears of such refusals at most once a day.
+  """
+  @spec schedule_bookings_refused_by_sending_limit(pos_integer()) :: :ok | {:error, term()}
+  def schedule_bookings_refused_by_sending_limit(user_id) do
+    %{"action" => "send_bookings_refused_by_sending_limit", "user_id" => user_id}
+    |> EmailWorker.new()
+    |> Helpers.insert(user_id: user_id)
+    |> Helpers.ok()
+  end
+
+  @doc """
   Schedules the notice that the owner changed their custom sender, `change`
   being one of `CustomSenderChanged.owner_changes/0`; an operator purge has
   `schedule_custom_sender_purged/1`.

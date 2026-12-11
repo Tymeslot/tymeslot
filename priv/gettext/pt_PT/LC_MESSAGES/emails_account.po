@@ -961,3 +961,33 @@ msgstr "Por agora, os seus e-mails de marcação estão a ser enviados pelo reme
 #, elixir-autogen, elixir-format
 msgid "single sign-on"
 msgstr "início de sessão único"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused"
+msgstr "Uma marcação na sua página foi recusada"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Open your dashboard"
+msgstr "Abrir o painel"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Sending limit"
+msgstr "Limite de envio"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Someone booking on your page wanted to bring guests, but inviting them would have passed your sending limit for invitations, so the booking was refused. They were asked to book again without their guests."
+msgstr "Alguém que estava a marcar na sua página quis trazer convidados, mas convidá-los ultrapassaria o seu limite de envio de convites, pelo que a marcação foi recusada. Foi pedido a essa pessoa que voltasse a marcar sem os convidados."
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "The limit counts the invitations sent over the last hour and the last day, so room comes back as they age. Your dashboard shows when."
+msgstr "O limite conta os convites enviados na última hora e no último dia, por isso o espaço volta à medida que esses convites ficam para trás. O seu painel indica quando."
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused. Bookings without guests are not affected."
+msgstr "Até o seu limite voltar a ter espaço, as marcações com convidados são recusadas. As marcações sem convidados não são afetadas."

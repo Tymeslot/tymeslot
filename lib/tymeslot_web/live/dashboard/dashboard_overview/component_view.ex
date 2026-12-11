@@ -26,6 +26,64 @@ defmodule TymeslotWeb.Dashboard.DashboardOverview.ComponentView do
   alias TymeslotWeb.Dashboard.DashboardFormat
   alias TymeslotWeb.Dashboard.OnboardingChecklist
 
+  attr :notice, :map, required: true
+  attr :timezone, :string, required: true
+  attr :time_format, :string, required: true
+  attr :now, DateTime, required: true
+  attr :myself, :any, required: true
+
+  defp refused_bookings_notice(assigns) do
+    ~H"""
+    <.info_box variant={:warning} id="refused-bookings-notice">
+      <p>
+        {dngettext(
+          "dashboard_home",
+          "A booking on your page was refused because its guests would have passed your sending limit for invitations (%{moment}). The visitor was asked to book without their guests.",
+          "%{count} bookings on your pages were refused because their guests would have passed your sending limit for invitations (the latest %{moment}). The visitors were asked to book without their guests.",
+          @notice.count,
+          moment: moment(@notice.last_refused_at, @timezone, @time_format, @now)
+        )}
+      </p>
+      <p class="mt-1">
+        {room(@notice.room_at, @timezone, @time_format, @now)}
+      </p>
+      <div class="mt-2">
+        <.action_button
+          variant={:outline}
+          size={:sm}
+          phx-click="dismiss_refused_bookings"
+          phx-target={@myself}
+        >
+          {dgettext("dashboard_home", "Dismiss")}
+        </.action_button>
+      </div>
+    </.info_box>
+    """
+  end
+
+  defp room(nil, _timezone, _time_format, _now),
+    do:
+      dgettext("dashboard_home", "Your limit has room again, so bookings with guests go through.")
+
+  defp room(room_at, timezone, time_format, now),
+    do:
+      dgettext(
+        "dashboard_home",
+        "Until your limit has room again, bookings that bring guests are refused; bookings without guests are not affected. Room comes back: %{moment}.",
+        moment: moment(room_at, timezone, time_format, now)
+      )
+
+  defp moment(datetime, timezone, time_format, now) do
+    dgettext("dashboard_home", "%{day} at %{time}",
+      day:
+        DashboardFormat.relative_date(
+          DashboardFormat.local_date(datetime, timezone),
+          DashboardFormat.local_date(now, timezone)
+        ),
+      time: DashboardFormat.clock(datetime, timezone, time_format)
+    )
+  end
+
   @spec agenda(map()) :: Phoenix.LiveView.Rendered.t()
   def agenda(assigns) do
     ~H"""
@@ -57,6 +115,16 @@ defmodule TymeslotWeb.Dashboard.DashboardOverview.ComponentView do
           integration_status={@integration_status}
           current_user={@current_user}
           profile={@profile}
+        />
+
+        <%!-- Bookings the sending limit refused, until dismissed --%>
+        <.refused_bookings_notice
+          :if={@refused_bookings}
+          notice={@refused_bookings}
+          timezone={@agenda.timezone}
+          time_format={@time_format}
+          now={@now}
+          myself={@myself}
         />
 
         <%!-- Live agenda --%>

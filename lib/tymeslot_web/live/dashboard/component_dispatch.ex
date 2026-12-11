@@ -73,7 +73,12 @@ defmodule TymeslotWeb.Dashboard.ComponentDispatch do
   """
   @spec props_for_action(map()) :: map()
   def props_for_action(%{live_action: :overview} = assigns) do
-    %{shared_data: %{agenda: assigns[:agenda] || %Day{}}}
+    %{
+      shared_data: %{
+        agenda: assigns[:agenda] || %Day{},
+        refused_bookings: assigns[:refused_bookings]
+      }
+    }
   end
 
   # The settings form suggests the browser's zone to a host who has none.

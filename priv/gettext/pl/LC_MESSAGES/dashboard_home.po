@@ -253,3 +253,31 @@ msgstr "Napisz"
 #, elixir-autogen, elixir-format
 msgid "Your booking page can't take bookings without one"
 msgstr "Bez kalendarza twoja strona rezerwacji nie może przyjmować rezerwacji"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} at %{time}"
+msgstr "%{day} o %{time}"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused because its guests would have passed your sending limit for invitations (%{moment}). The visitor was asked to book without their guests."
+msgid_plural "%{count} bookings on your pages were refused because their guests would have passed your sending limit for invitations (the latest %{moment}). The visitors were asked to book without their guests."
+msgstr[0] "Odrzucono rezerwację na twojej stronie, bo przez jej gości zostałby przekroczony limit wysyłania zaproszeń (%{moment}). Osobę rezerwującą poproszono o rezerwację bez gości."
+msgstr[1] "Odrzucono %{count} rezerwacje na twoich stronach, bo przez ich gości zostałby przekroczony limit wysyłania zaproszeń (ostatnio: %{moment}). Osoby rezerwujące poproszono o rezerwację bez gości."
+msgstr[2] "Odrzucono %{count} rezerwacji na twoich stronach, bo przez ich gości zostałby przekroczony limit wysyłania zaproszeń (ostatnio: %{moment}). Osoby rezerwujące poproszono o rezerwację bez gości."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Dismiss"
+msgstr "Zamknij"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused; bookings without guests are not affected. Room comes back: %{moment}."
+msgstr "Dopóki w limicie nie zwolni się miejsce, rezerwacje z gośćmi są odrzucane; nie dotyczy to rezerwacji bez gości. Miejsce zwolni się: %{moment}."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Your limit has room again, so bookings with guests go through."
+msgstr "W limicie znów jest miejsce, więc rezerwacje z gośćmi są przyjmowane."

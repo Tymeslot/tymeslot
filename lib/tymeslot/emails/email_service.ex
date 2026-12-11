@@ -248,6 +248,9 @@ defmodule Tymeslot.Emails.EmailService do
   defdelegate send_custom_sender_failing(user, category), to: AccountEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_bookings_refused_by_sending_limit(user), to: AccountEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_custom_sender_changed(user, change, changed_at), to: AccountEmails
 
   # Calendar emails

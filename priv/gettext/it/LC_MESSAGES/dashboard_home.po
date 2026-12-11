@@ -255,3 +255,30 @@ msgstr "Scrivi"
 #, elixir-autogen, elixir-format
 msgid "Your booking page can't take bookings without one"
 msgstr "Senza un calendario la tua pagina di prenotazione non può accettare prenotazioni"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} at %{time}"
+msgstr "%{day} alle %{time}"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused because its guests would have passed your sending limit for invitations (%{moment}). The visitor was asked to book without their guests."
+msgid_plural "%{count} bookings on your pages were refused because their guests would have passed your sending limit for invitations (the latest %{moment}). The visitors were asked to book without their guests."
+msgstr[0] "Una prenotazione sulla tua pagina è stata rifiutata perché con i suoi ospiti avresti superato il tuo limite di invio per gli inviti (%{moment}). Al visitatore è stato chiesto di prenotare senza i suoi ospiti."
+msgstr[1] "%{count} prenotazioni sulle tue pagine sono state rifiutate perché con i loro ospiti avresti superato il tuo limite di invio per gli inviti (l'ultima: %{moment}). Ai visitatori è stato chiesto di prenotare senza i loro ospiti."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Dismiss"
+msgstr "Ignora"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused; bookings without guests are not affected. Room comes back: %{moment}."
+msgstr "Finché nel tuo limite non si libera spazio, le prenotazioni con ospiti vengono rifiutate; quelle senza ospiti non sono interessate. Lo spazio si libera: %{moment}."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Your limit has room again, so bookings with guests go through."
+msgstr "Nel tuo limite si è liberato spazio, quindi le prenotazioni con ospiti vanno di nuovo a buon fine."

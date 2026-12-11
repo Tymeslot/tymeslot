@@ -119,6 +119,22 @@ defmodule Tymeslot.Security.RateLimiter do
          do: RateLimit.available(buckets)
   end
 
+  @doc """
+  How long until the named limit allows `key` one more unit, in
+  milliseconds: 0 when it allows one now. Charges nothing.
+  """
+  @spec retry_after(Limits.name(), term()) ::
+          non_neg_integer() | {:error, :invalid_user_id} | {:error, :invalid_id}
+  def retry_after(name, key) do
+    with {:ok, buckets} <- buckets(Limits.fetch!(name), key) do
+      buckets
+      |> Enum.map(fn {bucket_key, _window_ms, limit} ->
+        RateLimit.retry_after(bucket_key, limit)
+      end)
+      |> Enum.max()
+    end
+  end
+
   # Every window the entry charges, as `RateLimit.take/3` takes them. The
   # keys are the ones `check/2` builds, so a limit must be charged by one
   # pair only: `check/2` (`hit/3`) or `consume/3` (`take/3`). Mixing them on

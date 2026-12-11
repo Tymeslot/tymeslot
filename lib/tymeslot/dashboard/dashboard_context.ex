@@ -12,6 +12,7 @@ defmodule Tymeslot.Dashboard.DashboardContext do
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Video
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.Security.SendingBudget.RefusedBookings
   alias Tymeslot.Venues
 
   @typep integration_status :: %{
@@ -156,8 +157,13 @@ defmodule Tymeslot.Dashboard.DashboardContext do
       %{smtp_settings: nil, smtp_settings_loaded: true}
   """
   @spec get_dashboard_data_for_action(map(), String.t() | nil, atom()) :: map()
-  def get_dashboard_data_for_action(%{email: email} = user, timezone, action)
-      when is_binary(email) and action in [:overview, :calendar] do
+  def get_dashboard_data_for_action(%{email: email, id: id} = user, timezone, :overview)
+      when is_binary(email) do
+    %{agenda: Agenda.day_agenda(user, timezone), refused_bookings: RefusedBookings.notice(id)}
+  end
+
+  def get_dashboard_data_for_action(%{email: email} = user, timezone, :calendar)
+      when is_binary(email) do
     %{agenda: Agenda.day_agenda(user, timezone)}
   end
 

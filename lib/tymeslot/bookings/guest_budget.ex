@@ -8,7 +8,8 @@ defmodule Tymeslot.Bookings.GuestBudget do
   charged to the host's budget. Over the budget, the booking is refused
   whole rather than made without its guests: the visitor is told, and can
   book without them, where a booking quietly missing its guests would
-  leave them uninvited.
+  leave them uninvited. The host is told too, on their dashboard and by
+  email (`Tymeslot.Security.SendingBudget.RefusedBookings`).
 
   A booking that counts as it is made is charged then (`reserve/1`). One
   that waits for payment or for its booker to verify their address invites
@@ -27,6 +28,7 @@ defmodule Tymeslot.Bookings.GuestBudget do
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Security.SendingBudget
+  alias Tymeslot.Security.SendingBudget.RefusedBookings
 
   @doc """
   Charges the guests of the booking `booking_data` describes to its host's
@@ -45,8 +47,12 @@ defmodule Tymeslot.Bookings.GuestBudget do
         else: SendingBudget.charge(host_id, emails)
 
     case result do
-      :ok -> :ok
-      {:error, :sending_limit, _owner_message} -> {:error, :guests_over_sending_limit}
+      :ok ->
+        :ok
+
+      {:error, :sending_limit, _owner_message} ->
+        :ok = RefusedBookings.record(host_id)
+        {:error, :guests_over_sending_limit}
     end
   end
 

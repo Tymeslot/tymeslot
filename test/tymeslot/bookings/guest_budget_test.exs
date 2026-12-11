@@ -26,9 +26,11 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Security.SendingBudget.RefusedBookings
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.EmailWorker
 
   @guests ["guest1@example.com", "guest2@example.com"]
 
@@ -89,10 +91,17 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
       assert {:ok, _meeting} = book(user, guest_type(user), [])
     end
 
-    test "with guests is refused at a spent budget", %{user: user} do
+    test "with guests is refused at a spent budget, and the host is told", %{user: user} do
       spend_all(user)
 
       assert {:error, _guests_over_sending_limit} = book(user, guest_type(user), @guests)
+
+      assert %{count: 1} = RefusedBookings.notice(user.id)
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_bookings_refused_by_sending_limit", "user_id" => user.id}
+      )
     end
   end
 

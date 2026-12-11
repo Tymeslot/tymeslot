@@ -961,3 +961,33 @@ msgstr "Pour le moment, vos e-mails de réservation sont envoyés par l’expéd
 #, elixir-autogen, elixir-format
 msgid "single sign-on"
 msgstr "l’authentification unique"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused"
+msgstr "Une réservation sur votre page a été refusée"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Open your dashboard"
+msgstr "Ouvrir votre tableau de bord"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Sending limit"
+msgstr "Limite d’envoi"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Someone booking on your page wanted to bring guests, but inviting them would have passed your sending limit for invitations, so the booking was refused. They were asked to book again without their guests."
+msgstr "Une personne qui réservait sur votre page souhaitait ajouter des invités, mais les inviter aurait dépassé votre limite d’envoi d’invitations : la réservation a donc été refusée. Il lui a été demandé de réserver à nouveau sans ses invités."
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "The limit counts the invitations sent over the last hour and the last day, so room comes back as they age. Your dashboard shows when."
+msgstr "La limite tient compte des invitations envoyées au cours de la dernière heure et de la dernière journée : de la place se libère donc à mesure qu’elles vieillissent. Votre tableau de bord indique à quel moment."
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused. Bookings without guests are not affected."
+msgstr "Tant que votre limite n’a pas retrouvé de la place, les réservations avec invités sont refusées. Celles sans invités ne sont pas concernées."
