@@ -5,7 +5,7 @@ defmodule Tymeslot.BookingSeries.Approval do
   A series booked on a type requiring approval holds every session
   `awaiting_approval`, all with the first session's deadline
   (`Tymeslot.Bookings.MeetingAttributes.share_series_approval_clock/1`), and
-  is requested once (`Tymeslot.BookingSeries.Notifications.schedule_series_request/1`).
+  is requested once (`request_in_transaction/1`).
   The host answers for the series as a whole, never for a session:
 
     * `approve/2` confirms every session still held, each through the
@@ -57,6 +57,7 @@ defmodule Tymeslot.BookingSeries.Approval do
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.Approval, as: MeetingApproval
+  alias Tymeslot.Meetings.ApprovalJobs
   alias Tymeslot.Meetings.ApprovalRefunds
   alias Tymeslot.Meetings.MeetingConflictQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
@@ -77,6 +78,32 @@ defmodule Tymeslot.BookingSeries.Approval do
           | {:decline, String.t() | nil}
           | :expire
           | {:withdraw, withdrawn_by(), keyword()}
+
+  @doc """
+  Raises the series' one request, in the transaction that holds the series
+  for approval, booking or payment, so it commits with it or not at all:
+  the request and nudge emails, the host's automations told once
+  (`Tymeslot.BookingSeries.Notifications.schedule_series_request/2`), and
+  one expiry job, on the first session still held. Every session shares
+  that deadline and expiring one expires the series (`for_session/2`), so a
+  job per session would only release it again. The expiry sweep backstops
+  a job that could not be inserted, as for a single request.
+  """
+  @spec request_in_transaction(SeriesSchema.t()) :: {:ok, :scheduled} | {:error, term()}
+  def request_in_transaction(%SeriesSchema{} = series) do
+    held =
+      series
+      |> SeriesQueries.list_meetings()
+      |> Enum.filter(&MeetingState.awaiting_approval?/1)
+
+    with {:ok, :scheduled} = scheduled <- Notifications.schedule_series_request(series, held) do
+      :ok = schedule_expiry(held)
+      scheduled
+    end
+  end
+
+  defp schedule_expiry([]), do: :ok
+  defp schedule_expiry([first_held | _rest]), do: ApprovalJobs.schedule_expiry(first_held)
 
   @doc """
   Approves the series: every session still held is confirmed and joins the

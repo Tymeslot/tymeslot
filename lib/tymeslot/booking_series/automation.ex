@@ -15,7 +15,7 @@ defmodule Tymeslot.BookingSeries.Automation do
   every session's video room exists (`Tymeslot.BookingSeries.Notifications`),
   so the payload carries each session's join link; and the series
   cancellation (`Tymeslot.BookingSeries.Cancel`); the series request
-  (`Tymeslot.BookingSeries.Notifications.schedule_series_request/1`) and
+  (`Tymeslot.BookingSeries.Notifications.schedule_series_request/2`) and
   its answer (`Tymeslot.BookingSeries.Approval`). A confirmation run
   again, a retry or a snooze does not announce a series twice: the job is
   unique per series while Oban keeps it, and its fan-out is claimed (see

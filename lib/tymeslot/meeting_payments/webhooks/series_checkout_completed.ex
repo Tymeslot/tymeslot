@@ -14,7 +14,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
       requiring approval each session moves to `awaiting_approval` instead,
       every one with the deadline restarted from the first session's
       (`PaymentCompletion.post_payment_status/1`), and the series is
-      requested once (`Notifications.schedule_series_request/1`) in place
+      requested once (`SeriesApproval.request_in_transaction/1`) in place
       of its confirmation: the host is asked only once the money is in.
     * Every session expired and the payment failed (the checkout lapsed
       before the money arrived): the sessions come back only if every one
@@ -40,6 +40,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Activation
   alias Tymeslot.BookingSeries
+  alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.BookingSeries.Notifications
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
@@ -194,7 +195,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
 
   # A series held for approval is requested now, not confirmed.
   defp announce_series(series, [%{status: :awaiting_approval} | _rest]),
-    do: Notifications.schedule_series_request(series)
+    do: SeriesApproval.request_in_transaction(series)
 
   defp announce_series(series, _confirmed), do: Notifications.schedule_series_confirmation(series)
 

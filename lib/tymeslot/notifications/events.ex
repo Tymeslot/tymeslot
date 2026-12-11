@@ -218,7 +218,7 @@ defmodule Tymeslot.Notifications.Events do
   `emails: false` schedules none of the request's emails, nudge or expiry,
   and returns no fan-out: a session of a booking series, whose request is
   sent once for the whole series, to people and automations alike
-  (`Tymeslot.BookingSeries.Notifications.schedule_series_request/1`).
+  (`Tymeslot.BookingSeries.Approval.request_in_transaction/1`).
   """
   @spec meeting_requested_deferred(term(), keyword()) ::
           {{:ok, term()} | {:error, term()}, pending()}

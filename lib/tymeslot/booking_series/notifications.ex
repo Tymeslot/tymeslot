@@ -17,9 +17,8 @@ defmodule Tymeslot.BookingSeries.Notifications do
   (`schedule_series_cancellation/3`).
 
   A series held for the host's approval is requested once, for all its
-  sessions (`schedule_series_request/1`): one request to the host, one
-  acknowledgement to the booker, and one expiry job at the deadline the
-  sessions share. Its answer is one email too: the series confirmation once
+  sessions (`schedule_series_request/2`): one request to the host and one
+  acknowledgement to the booker. Its answer is one email too: the series confirmation once
   approved, and the booker's `schedule_series_request_outcome/3` once
   declined or expired (`Tymeslot.BookingSeries.Approval`).
 
@@ -34,7 +33,6 @@ defmodule Tymeslot.BookingSeries.Notifications do
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Jobs
-  alias Tymeslot.Meetings.ApprovalJobs
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantSchema, as: Participant
@@ -67,25 +65,19 @@ defmodule Tymeslot.BookingSeries.Notifications do
 
   @doc """
   Schedules the one request a series held for approval sends its host and
-  booker, the one reminder its host gets halfway to the deadline if the
-  request is still open then, and the one job that releases the series at
-  its deadline
-  (`Tymeslot.Meetings.ApprovalJobs`, on the first session still held: every
-  session shares its deadline, and expiring one expires the series). Called
-  in the transaction that holds the series for approval, booking or payment,
-  so it commits with it or not at all.
+  booker, and the one reminder its host gets halfway to the deadline if the
+  request is still open then. `held` is the series' sessions still held, in
+  series order. Called through
+  `Tymeslot.BookingSeries.Approval.request_in_transaction/1`, which also
+  arms the series' expiry.
 
-  No session schedules a request, nudge or expiry of its own
+  No session schedules a request or nudge of its own
   (`Tymeslot.Bookings.Activation`, `announce: :series`), and the request and
   its nudge are scheduled once per series ever.
   """
-  @spec schedule_series_request(SeriesSchema.t()) :: {:ok, :scheduled} | {:error, term()}
-  def schedule_series_request(%SeriesSchema{} = series) do
-    held =
-      series
-      |> SeriesQueries.list_meetings()
-      |> Enum.filter(&MeetingState.awaiting_approval?/1)
-
+  @spec schedule_series_request(SeriesSchema.t(), [Meeting.t()]) ::
+          {:ok, :scheduled} | {:error, term()}
+  def schedule_series_request(%SeriesSchema{} = series, held) do
     first_held = List.first(held)
 
     relevant_until = if first_held, do: Relevance.approval_request(first_held)
@@ -93,7 +85,6 @@ defmodule Tymeslot.BookingSeries.Notifications do
     with :ok <- EmailScheduler.schedule_series_request_emails(series.id, relevant_until),
          :ok <- schedule_series_nudge(series, first_held),
          :ok <- announce_series_request(series, held) do
-      schedule_series_expiry(first_held)
       {:ok, :scheduled}
     end
   end
@@ -108,12 +99,6 @@ defmodule Tymeslot.BookingSeries.Notifications do
       {:error, _reason} = error -> error
     end
   end
-
-  # The expiry sweep backstops a lost job, as for a single request.
-  defp schedule_series_expiry(nil), do: :ok
-
-  defp schedule_series_expiry(%Meeting{} = first_held),
-    do: ApprovalJobs.schedule_expiry(first_held)
 
   # Halfway through the shared window, as for a single request, once per
   # series.

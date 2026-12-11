@@ -39,7 +39,7 @@ defmodule Tymeslot.BookingSeries.Create do
   approval-gated) every session is held `awaiting_approval`, all with the
   first session's deadline (`MeetingAttributes.build_series/2`),
   and the series is requested once, for all of them, in place of its
-  confirmation (`Notifications.schedule_series_request/1`). The host answers
+  confirmation (`SeriesApproval.request_in_transaction/1`). The host answers
   for the whole series (`Tymeslot.BookingSeries.Approval`). A paid one is
   held for payment first, and requested once paid.
   """
@@ -59,6 +59,7 @@ defmodule Tymeslot.BookingSeries.Create do
   }
 
   alias Tymeslot.Bookings.Create.{Persist, Prepare}
+  alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.BookingSeries.{Check, Notifications, Occurrence, Payment, Plan, SeriesQueries}
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Meetings.Approval
@@ -242,7 +243,7 @@ defmodule Tymeslot.BookingSeries.Create do
         :ok
 
       Approval.required?(booking_data.meeting_type) ->
-        settle_scheduled(Notifications.schedule_series_request(series))
+        settle_scheduled(SeriesApproval.request_in_transaction(series))
 
       true ->
         settle_scheduled(Notifications.schedule_series_confirmation(series))

@@ -26,7 +26,6 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
-  alias Tymeslot.BookingSeries.Notifications, as: SeriesNotifications
   alias Tymeslot.CalendarMock
 
   alias Tymeslot.MeetingPayments.BookingPayments
@@ -133,7 +132,7 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
     assert abs(DateTime.diff(scheduled_at, halfway)) <= 1
 
     # Scheduled again, the series still has its one reminder.
-    assert {:ok, :scheduled} = SeriesNotifications.schedule_series_request(series)
+    assert {:ok, :scheduled} = SeriesApproval.request_in_transaction(series)
 
     assert [_one] = nudge_jobs()
 
