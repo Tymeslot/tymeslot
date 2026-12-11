@@ -872,3 +872,8 @@ msgstr "Tymeslot nie może odczytać zajętych terminów dodanej przez ciebie sk
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
 msgstr "Tymeslot nie może połączyć się z dodaną przez ciebie skrzynką. Jej ostatnio znane zajęte terminy zostają zachowane, dopóki kolejna synchronizacja ponownie jej nie odczyta."
+
+#: lib/tymeslot/integrations/calendar/ics/feed.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar feed redirects to a port Tymeslot does not connect to. Tymeslot only follows a feed's redirects to the usual web ports."
+msgstr "Kanał kalendarza przekierowuje na port, z którym Tymeslot się nie łączy. Tymeslot obsługuje przekierowania kanałów tylko na standardowe porty WWW."

@@ -1016,38 +1016,6 @@ msgstr[0] "Tím by byl překročen limit pro odesílání pozvánek: zatím mů�
 msgstr[1] "Tím by byl překročen limit pro odesílání pozvánek: zatím můžete pozvat už jen %{count} osoby."
 msgstr[2] "Tím by byl překročen limit pro odesílání pozvánek: zatím můžete pozvat už jen %{count} osob."
 
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} calendar integration, the most one account can have. Remove it to connect another."
-msgid_plural "You have %{count} calendar integrations, the most one account can have. Remove one to connect another."
-msgstr[0] "Máte %{count} integraci kalendáře, což je maximum pro jeden účet. Chcete-li připojit jinou, odeberte ji."
-msgstr[1] "Máte %{count} integrace kalendářů, což je maximum pro jeden účet. Chcete-li připojit další, některou odeberte."
-msgstr[2] "Máte %{count} integrací kalendářů, což je maximum pro jeden účet. Chcete-li připojit další, některou odeberte."
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} poll open or in draft, the most one account can have. Cancel or delete it to start another."
-msgid_plural "You have %{count} polls open or in draft, the most one account can have. Cancel or delete one to start another."
-msgstr[0] "Máte %{count} anketu otevřenou nebo v konceptu, což je maximum pro jeden účet. Chcete-li založit další, zrušte ji nebo ji smažte."
-msgstr[1] "Máte %{count} ankety otevřené nebo v konceptu, což je maximum pro jeden účet. Chcete-li založit další, některou zrušte nebo smažte."
-msgstr[2] "Máte %{count} anket otevřených nebo v konceptu, což je maximum pro jeden účet. Chcete-li založit další, některou zrušte nebo smažte."
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} unused invitation link, the most one account can have. Revoke it to create another."
-msgid_plural "You have %{count} unused invitation links, the most one account can have. Revoke one to create another."
-msgstr[0] "Máte %{count} nevyužitý odkaz na pozvání, což je maximum pro jeden účet. Chcete-li vytvořit nový, zrušte jeho platnost."
-msgstr[1] "Máte %{count} nevyužité odkazy na pozvání, což je maximum pro jeden účet. Chcete-li vytvořit další, zrušte platnost některého z nich."
-msgstr[2] "Máte %{count} nevyužitých odkazů na pozvání, což je maximum pro jeden účet. Chcete-li vytvořit další, zrušte platnost některého z nich."
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} video integration, the most one account can have. Remove it to connect another."
-msgid_plural "You have %{count} video integrations, the most one account can have. Remove one to connect another."
-msgstr[0] "Máte %{count} videointegraci, což je maximum pro jeden účet. Chcete-li připojit jinou, odeberte ji."
-msgstr[1] "Máte %{count} videointegrace, což je maximum pro jeden účet. Chcete-li připojit další, některou odeberte."
-msgstr[2] "Máte %{count} videointegrací, což je maximum pro jeden účet. Chcete-li připojit další, některou odeberte."
-
 #: lib/tymeslot/security/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "You have reached your sending limit for invitations. Please try again later."
@@ -1065,8 +1033,56 @@ msgstr "ověření heslem"
 
 #: lib/tymeslot/security/account_totals.ex
 #, elixir-autogen, elixir-format
-msgid "You have %{count} meeting type, the most one account can have. Delete it to create another."
-msgid_plural "You have %{count} meeting types, the most one account can have. Delete one to create another."
-msgstr[0] "Máte %{count} typ schůzky, což je maximum pro jeden účet. Chcete-li vytvořit jiný, smažte ho."
-msgstr[1] "Máte %{count} typy schůzek, což je maximum pro jeden účet. Chcete-li vytvořit další, některý smažte."
-msgstr[2] "Máte %{count} typů schůzek, což je maximum pro jeden účet. Chcete-li vytvořit další, některý smažte."
+msgid "An account can have at most %{count} calendar integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} calendar integrations, and you have reached that. Remove some to connect another."
+msgstr[0] "Účet může mít nejvýše %{count} integraci kalendáře a tento limit je už vyčerpán. Chcete-li připojit jinou, nejdřív stávající odeberte."
+msgstr[1] "Účet může mít nejvýše %{count} integrace kalendáře a tento limit je už vyčerpán. Chcete-li připojit další, některé odeberte."
+msgstr[2] "Účet může mít nejvýše %{count} integrací kalendáře a tento limit je už vyčerpán. Chcete-li připojit další, některé odeberte."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} meeting type, and you have reached that. Delete some to create another."
+msgid_plural "An account can have at most %{count} meeting types, and you have reached that. Delete some to create another."
+msgstr[0] "Účet může mít nejvýše %{count} typ schůzky a tento limit je už vyčerpán. Chcete-li vytvořit jiný, nejdřív stávající smažte."
+msgstr[1] "Účet může mít nejvýše %{count} typy schůzek a tento limit je už vyčerpán. Chcete-li vytvořit další, některé smažte."
+msgstr[2] "Účet může mít nejvýše %{count} typů schůzek a tento limit je už vyčerpán. Chcete-li vytvořit další, některé smažte."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} poll open or in draft, and you have reached that. Cancel or delete some to start another."
+msgid_plural "An account can have at most %{count} polls open or in draft, and you have reached that. Cancel or delete some to start another."
+msgstr[0] "Účet může mít nejvýše %{count} anketu, která je otevřená nebo v konceptu, a tento limit je už vyčerpán. Chcete-li vytvořit jinou, nejdřív stávající zrušte nebo smažte."
+msgstr[1] "Účet může mít nejvýše %{count} ankety, které jsou otevřené nebo v konceptu, a tento limit je už vyčerpán. Chcete-li vytvořit další, některé zrušte nebo smažte."
+msgstr[2] "Účet může mít nejvýše %{count} anket, které jsou otevřené nebo v konceptu, a tento limit je už vyčerpán. Chcete-li vytvořit další, některé zrušte nebo smažte."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} unused invitation link, and you have reached that. Revoke some to create another."
+msgid_plural "An account can have at most %{count} unused invitation links, and you have reached that. Revoke some to create another."
+msgstr[0] "Účet může mít nejvýše %{count} nevyužitý odkaz na pozvání a tento limit je už vyčerpán. Chcete-li vytvořit jiný, nejdřív stávajícímu zrušte platnost."
+msgstr[1] "Účet může mít nejvýše %{count} nevyužité odkazy na pozvání a tento limit je už vyčerpán. Chcete-li vytvořit další, některým zrušte platnost."
+msgstr[2] "Účet může mít nejvýše %{count} nevyužitých odkazů na pozvání a tento limit je už vyčerpán. Chcete-li vytvořit další, některým zrušte platnost."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} video integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} video integrations, and you have reached that. Remove some to connect another."
+msgstr[0] "Účet může mít nejvýše %{count} videointegraci a tento limit je už vyčerpán. Chcete-li připojit jinou, nejdřív stávající odeberte."
+msgstr[1] "Účet může mít nejvýše %{count} videointegrace a tento limit je už vyčerpán. Chcete-li připojit další, některé odeberte."
+msgstr[2] "Účet může mít nejvýše %{count} videointegrací a tento limit je už vyčerpán. Chcete-li připojit další, některé odeberte."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than a new account can invite at once: up to %{count} person. Invite fewer people, or try again once your account is older."
+msgid_plural "That is more people than a new account can invite at once: up to %{count} people. Invite fewer people, or try again once your account is older."
+msgstr[0] "Tolik lidí nový účet najednou pozvat nemůže: nejvýše %{count} osobu. Pozvěte méně lidí, nebo to zkuste znovu, až bude váš účet starší."
+msgstr[1] "Tolik lidí nový účet najednou pozvat nemůže: nejvýše %{count} osoby. Pozvěte méně lidí, nebo to zkuste znovu, až bude váš účet starší."
+msgstr[2] "Tolik lidí nový účet najednou pozvat nemůže: nejvýše %{count} osob. Pozvěte méně lidí, nebo to zkuste znovu, až bude váš účet starší."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than your account can invite at once: up to %{count} person. Invite fewer people."
+msgid_plural "That is more people than your account can invite at once: up to %{count} people. Invite fewer people."
+msgstr[0] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count} osobu. Pozvěte méně lidí."
+msgstr[1] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count} osoby. Pozvěte méně lidí."
+msgstr[2] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count} osob. Pozvěte méně lidí."

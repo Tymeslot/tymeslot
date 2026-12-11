@@ -994,34 +994,6 @@ msgid_plural "That would pass your sending limit for invitations: you can invite
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} calendar integration, the most one account can have. Remove it to connect another."
-msgid_plural "You have %{count} calendar integrations, the most one account can have. Remove one to connect another."
-msgstr[0] ""
-msgstr[1] ""
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} poll open or in draft, the most one account can have. Cancel or delete it to start another."
-msgid_plural "You have %{count} polls open or in draft, the most one account can have. Cancel or delete one to start another."
-msgstr[0] ""
-msgstr[1] ""
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} unused invitation link, the most one account can have. Revoke it to create another."
-msgid_plural "You have %{count} unused invitation links, the most one account can have. Revoke one to create another."
-msgstr[0] ""
-msgstr[1] ""
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} video integration, the most one account can have. Remove it to connect another."
-msgid_plural "You have %{count} video integrations, the most one account can have. Remove one to connect another."
-msgstr[0] ""
-msgstr[1] ""
-
 #: lib/tymeslot/security/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "You have reached your sending limit for invitations. Please try again later."
@@ -1039,7 +1011,49 @@ msgstr ""
 
 #: lib/tymeslot/security/account_totals.ex
 #, elixir-autogen, elixir-format
-msgid "You have %{count} meeting type, the most one account can have. Delete it to create another."
-msgid_plural "You have %{count} meeting types, the most one account can have. Delete one to create another."
+msgid "An account can have at most %{count} calendar integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} calendar integrations, and you have reached that. Remove some to connect another."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} meeting type, and you have reached that. Delete some to create another."
+msgid_plural "An account can have at most %{count} meeting types, and you have reached that. Delete some to create another."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} poll open or in draft, and you have reached that. Cancel or delete some to start another."
+msgid_plural "An account can have at most %{count} polls open or in draft, and you have reached that. Cancel or delete some to start another."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} unused invitation link, and you have reached that. Revoke some to create another."
+msgid_plural "An account can have at most %{count} unused invitation links, and you have reached that. Revoke some to create another."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} video integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} video integrations, and you have reached that. Remove some to connect another."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than a new account can invite at once: up to %{count} person. Invite fewer people, or try again once your account is older."
+msgid_plural "That is more people than a new account can invite at once: up to %{count} people. Invite fewer people, or try again once your account is older."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than your account can invite at once: up to %{count} person. Invite fewer people."
+msgid_plural "That is more people than your account can invite at once: up to %{count} people. Invite fewer people."
 msgstr[0] ""
 msgstr[1] ""

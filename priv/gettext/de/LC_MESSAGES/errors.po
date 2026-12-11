@@ -988,34 +988,6 @@ msgid_plural "That would pass your sending limit for invitations: you can invite
 msgstr[0] "Damit würden Sie Ihr Versandlimit für Einladungen überschreiten: Sie können vorerst nur noch %{count} weitere Person einladen."
 msgstr[1] "Damit würden Sie Ihr Versandlimit für Einladungen überschreiten: Sie können vorerst nur noch %{count} weitere Personen einladen."
 
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} calendar integration, the most one account can have. Remove it to connect another."
-msgid_plural "You have %{count} calendar integrations, the most one account can have. Remove one to connect another."
-msgstr[0] "Sie haben %{count} Kalenderintegration, die Höchstzahl für ein Konto. Entfernen Sie sie, um eine andere zu verbinden."
-msgstr[1] "Sie haben %{count} Kalenderintegrationen, die Höchstzahl für ein Konto. Entfernen Sie eine davon, um eine andere zu verbinden."
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} poll open or in draft, the most one account can have. Cancel or delete it to start another."
-msgid_plural "You have %{count} polls open or in draft, the most one account can have. Cancel or delete one to start another."
-msgstr[0] "Sie haben %{count} offene oder als Entwurf gespeicherte Umfrage, die Höchstzahl für ein Konto. Sagen Sie sie ab oder löschen Sie sie, um eine neue zu starten."
-msgstr[1] "Sie haben %{count} offene oder als Entwurf gespeicherte Umfragen, die Höchstzahl für ein Konto. Sagen Sie eine davon ab oder löschen Sie sie, um eine neue zu starten."
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} unused invitation link, the most one account can have. Revoke it to create another."
-msgid_plural "You have %{count} unused invitation links, the most one account can have. Revoke one to create another."
-msgstr[0] "Sie haben %{count} unbenutzten Einladungslink, die Höchstzahl für ein Konto. Widerrufen Sie ihn, um einen neuen zu erstellen."
-msgstr[1] "Sie haben %{count} unbenutzte Einladungslinks, die Höchstzahl für ein Konto. Widerrufen Sie einen davon, um einen neuen zu erstellen."
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} video integration, the most one account can have. Remove it to connect another."
-msgid_plural "You have %{count} video integrations, the most one account can have. Remove one to connect another."
-msgstr[0] "Sie haben %{count} Video-Integration, die Höchstzahl für ein Konto. Entfernen Sie sie, um eine andere zu verbinden."
-msgstr[1] "Sie haben %{count} Video-Integrationen, die Höchstzahl für ein Konto. Entfernen Sie eine davon, um eine andere zu verbinden."
-
 #: lib/tymeslot/security/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "You have reached your sending limit for invitations. Please try again later."
@@ -1033,7 +1005,49 @@ msgstr "Passwortbestätigungen"
 
 #: lib/tymeslot/security/account_totals.ex
 #, elixir-autogen, elixir-format
-msgid "You have %{count} meeting type, the most one account can have. Delete it to create another."
-msgid_plural "You have %{count} meeting types, the most one account can have. Delete one to create another."
-msgstr[0] "Sie haben %{count} Termintyp, die Höchstzahl für ein Konto. Löschen Sie ihn, um einen neuen zu erstellen."
-msgstr[1] "Sie haben %{count} Termintypen, die Höchstzahl für ein Konto. Löschen Sie einen davon, um einen neuen zu erstellen."
+msgid "An account can have at most %{count} calendar integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} calendar integrations, and you have reached that. Remove some to connect another."
+msgstr[0] "Ein Konto kann höchstens %{count} Kalenderintegration haben, und dieses Limit haben Sie erreicht. Entfernen Sie einige, um eine weitere zu verbinden."
+msgstr[1] "Ein Konto kann höchstens %{count} Kalenderintegrationen haben, und dieses Limit haben Sie erreicht. Entfernen Sie einige, um eine weitere zu verbinden."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} meeting type, and you have reached that. Delete some to create another."
+msgid_plural "An account can have at most %{count} meeting types, and you have reached that. Delete some to create another."
+msgstr[0] "Ein Konto kann höchstens %{count} Termintyp haben, und dieses Limit haben Sie erreicht. Löschen Sie einige, um einen weiteren zu erstellen."
+msgstr[1] "Ein Konto kann höchstens %{count} Termintypen haben, und dieses Limit haben Sie erreicht. Löschen Sie einige, um einen weiteren zu erstellen."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} poll open or in draft, and you have reached that. Cancel or delete some to start another."
+msgid_plural "An account can have at most %{count} polls open or in draft, and you have reached that. Cancel or delete some to start another."
+msgstr[0] "Ein Konto kann höchstens %{count} offene oder als Entwurf gespeicherte Umfrage haben, und dieses Limit haben Sie erreicht. Sagen Sie Umfragen ab oder löschen Sie sie, um eine weitere zu starten."
+msgstr[1] "Ein Konto kann höchstens %{count} offene oder als Entwurf gespeicherte Umfragen haben, und dieses Limit haben Sie erreicht. Sagen Sie Umfragen ab oder löschen Sie sie, um eine weitere zu starten."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} unused invitation link, and you have reached that. Revoke some to create another."
+msgid_plural "An account can have at most %{count} unused invitation links, and you have reached that. Revoke some to create another."
+msgstr[0] "Ein Konto kann höchstens %{count} unbenutzten Einladungslink haben, und dieses Limit haben Sie erreicht. Widerrufen Sie einige, um einen weiteren zu erstellen."
+msgstr[1] "Ein Konto kann höchstens %{count} unbenutzte Einladungslinks haben, und dieses Limit haben Sie erreicht. Widerrufen Sie einige, um einen weiteren zu erstellen."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} video integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} video integrations, and you have reached that. Remove some to connect another."
+msgstr[0] "Ein Konto kann höchstens %{count} Videointegration haben, und dieses Limit haben Sie erreicht. Entfernen Sie einige, um eine weitere zu verbinden."
+msgstr[1] "Ein Konto kann höchstens %{count} Videointegrationen haben, und dieses Limit haben Sie erreicht. Entfernen Sie einige, um eine weitere zu verbinden."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than a new account can invite at once: up to %{count} person. Invite fewer people, or try again once your account is older."
+msgid_plural "That is more people than a new account can invite at once: up to %{count} people. Invite fewer people, or try again once your account is older."
+msgstr[0] "Das sind mehr Personen, als ein neues Konto auf einmal einladen kann: höchstens %{count} Person. Laden Sie weniger Personen ein oder versuchen Sie es erneut, sobald Ihr Konto etwas länger besteht."
+msgstr[1] "Das sind mehr Personen, als ein neues Konto auf einmal einladen kann: höchstens %{count} Personen. Laden Sie weniger Personen ein oder versuchen Sie es erneut, sobald Ihr Konto etwas länger besteht."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than your account can invite at once: up to %{count} person. Invite fewer people."
+msgid_plural "That is more people than your account can invite at once: up to %{count} people. Invite fewer people."
+msgstr[0] "Das sind mehr Personen, als Ihr Konto auf einmal einladen kann: höchstens %{count} Person. Laden Sie weniger Personen ein."
+msgstr[1] "Das sind mehr Personen, als Ihr Konto auf einmal einladen kann: höchstens %{count} Personen. Laden Sie weniger Personen ein."

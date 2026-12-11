@@ -871,3 +871,8 @@ msgstr "Tymeslot konnte die belegten Zeiten eines von Ihnen hinzugefügten Postf
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
 msgstr "Tymeslot konnte ein von Ihnen hinzugefügtes Postfach nicht erreichen. Seine zuletzt bekannten belegten Zeiten bleiben bestehen, bis es bei der nächsten Synchronisierung erneut gelesen wird."
+
+#: lib/tymeslot/integrations/calendar/ics/feed.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar feed redirects to a port Tymeslot does not connect to. Tymeslot only follows a feed's redirects to the usual web ports."
+msgstr "Der Kalender-Feed leitet an einen Port weiter, mit dem sich Tymeslot nicht verbindet. Tymeslot folgt den Weiterleitungen eines Feeds nur zu den üblichen Web-Ports."

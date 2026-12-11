@@ -871,3 +871,8 @@ msgstr "O Tymeslot não conseguiu ler os períodos ocupados de uma caixa de corr
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
 msgstr "O Tymeslot não conseguiu contactar uma caixa de correio que adicionou. Os últimos períodos ocupados conhecidos mantêm-se até que a próxima sincronização a volte a ler."
+
+#: lib/tymeslot/integrations/calendar/ics/feed.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar feed redirects to a port Tymeslot does not connect to. Tymeslot only follows a feed's redirects to the usual web ports."
+msgstr "O feed de calendário redireciona para uma porta à qual o Tymeslot não se liga. O Tymeslot só segue os redirecionamentos de um feed para as portas web habituais."

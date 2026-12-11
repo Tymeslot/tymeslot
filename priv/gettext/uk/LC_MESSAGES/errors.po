@@ -1009,38 +1009,6 @@ msgstr[0] "Це перевищить ваш ліміт надсилання за
 msgstr[1] "Це перевищить ваш ліміт надсилання запрошень: наразі ви можете запросити ще %{count} особи."
 msgstr[2] "Це перевищить ваш ліміт надсилання запрошень: наразі ви можете запросити ще %{count} осіб."
 
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} calendar integration, the most one account can have. Remove it to connect another."
-msgid_plural "You have %{count} calendar integrations, the most one account can have. Remove one to connect another."
-msgstr[0] "У вас %{count} інтеграція календаря, а це максимум для одного облікового запису. Видаліть інтеграцію, щоб підключити іншу."
-msgstr[1] "У вас %{count} інтеграції календарів, а це максимум для одного облікового запису. Видаліть одну з них, щоб підключити іншу."
-msgstr[2] "У вас %{count} інтеграцій календарів, а це максимум для одного облікового запису. Видаліть одну з них, щоб підключити іншу."
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} poll open or in draft, the most one account can have. Cancel or delete it to start another."
-msgid_plural "You have %{count} polls open or in draft, the most one account can have. Cancel or delete one to start another."
-msgstr[0] "У вас %{count} опитування (відкрите або чернетка), а це максимум для одного облікового запису. Скасуйте або видаліть опитування, щоб створити нове."
-msgstr[1] "У вас %{count} опитування (відкриті або чернетки), а це максимум для одного облікового запису. Скасуйте або видаліть одне з них, щоб створити нове."
-msgstr[2] "У вас %{count} опитувань (відкритих або чернеток), а це максимум для одного облікового запису. Скасуйте або видаліть одне з них, щоб створити нове."
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} unused invitation link, the most one account can have. Revoke it to create another."
-msgid_plural "You have %{count} unused invitation links, the most one account can have. Revoke one to create another."
-msgstr[0] "У вас %{count} невикористане посилання із запрошенням, а це максимум для одного облікового запису. Відкличте посилання, щоб створити нове."
-msgstr[1] "У вас %{count} невикористані посилання із запрошенням, а це максимум для одного облікового запису. Відкличте одне з них, щоб створити нове."
-msgstr[2] "У вас %{count} невикористаних посилань із запрошенням, а це максимум для одного облікового запису. Відкличте одне з них, щоб створити нове."
-
-#: lib/tymeslot/security/account_totals.ex
-#, elixir-autogen, elixir-format
-msgid "You have %{count} video integration, the most one account can have. Remove it to connect another."
-msgid_plural "You have %{count} video integrations, the most one account can have. Remove one to connect another."
-msgstr[0] "У вас %{count} інтеграція відеозв'язку, а це максимум для одного облікового запису. Видаліть інтеграцію, щоб підключити іншу."
-msgstr[1] "У вас %{count} інтеграції відеозв'язку, а це максимум для одного облікового запису. Видаліть одну з них, щоб підключити іншу."
-msgstr[2] "У вас %{count} інтеграцій відеозв'язку, а це максимум для одного облікового запису. Видаліть одну з них, щоб підключити іншу."
-
 #: lib/tymeslot/security/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "You have reached your sending limit for invitations. Please try again later."
@@ -1058,8 +1026,56 @@ msgstr "підтверджень пароля"
 
 #: lib/tymeslot/security/account_totals.ex
 #, elixir-autogen, elixir-format
-msgid "You have %{count} meeting type, the most one account can have. Delete it to create another."
-msgid_plural "You have %{count} meeting types, the most one account can have. Delete one to create another."
-msgstr[0] "У вас %{count} тип зустрічі, а це максимум для одного облікового запису. Видаліть тип зустрічі, щоб створити новий."
-msgstr[1] "У вас %{count} типи зустрічей, а це максимум для одного облікового запису. Видаліть один із них, щоб створити новий."
-msgstr[2] "У вас %{count} типів зустрічей, а це максимум для одного облікового запису. Видаліть один із них, щоб створити новий."
+msgid "An account can have at most %{count} calendar integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} calendar integrations, and you have reached that. Remove some to connect another."
+msgstr[0] "Обліковий запис може мати щонайбільше %{count} інтеграцію з календарем, і ви досягли цього ліміту. Видаліть деякі з них, щоб підключити нову."
+msgstr[1] "Обліковий запис може мати щонайбільше %{count} інтеграції з календарями, і ви досягли цього ліміту. Видаліть деякі з них, щоб підключити нову."
+msgstr[2] "Обліковий запис може мати щонайбільше %{count} інтеграцій з календарями, і ви досягли цього ліміту. Видаліть деякі з них, щоб підключити нову."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} meeting type, and you have reached that. Delete some to create another."
+msgid_plural "An account can have at most %{count} meeting types, and you have reached that. Delete some to create another."
+msgstr[0] "Обліковий запис може мати щонайбільше %{count} тип зустрічі, і ви досягли цього ліміту. Видаліть деякі з них, щоб створити новий."
+msgstr[1] "Обліковий запис може мати щонайбільше %{count} типи зустрічей, і ви досягли цього ліміту. Видаліть деякі з них, щоб створити новий."
+msgstr[2] "Обліковий запис може мати щонайбільше %{count} типів зустрічей, і ви досягли цього ліміту. Видаліть деякі з них, щоб створити новий."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} poll open or in draft, and you have reached that. Cancel or delete some to start another."
+msgid_plural "An account can have at most %{count} polls open or in draft, and you have reached that. Cancel or delete some to start another."
+msgstr[0] "Обліковий запис може мати щонайбільше %{count} опитування, відкрите або в чернетці, і ви досягли цього ліміту. Скасуйте або видаліть деякі з них, щоб розпочати нове."
+msgstr[1] "Обліковий запис може мати щонайбільше %{count} опитування, відкриті або в чернетках, і ви досягли цього ліміту. Скасуйте або видаліть деякі з них, щоб розпочати нове."
+msgstr[2] "Обліковий запис може мати щонайбільше %{count} опитувань, відкритих або в чернетках, і ви досягли цього ліміту. Скасуйте або видаліть деякі з них, щоб розпочати нове."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} unused invitation link, and you have reached that. Revoke some to create another."
+msgid_plural "An account can have at most %{count} unused invitation links, and you have reached that. Revoke some to create another."
+msgstr[0] "Обліковий запис може мати щонайбільше %{count} невикористане посилання із запрошенням, і ви досягли цього ліміту. Відкличте деякі з них, щоб створити нове."
+msgstr[1] "Обліковий запис може мати щонайбільше %{count} невикористані посилання із запрошеннями, і ви досягли цього ліміту. Відкличте деякі з них, щоб створити нове."
+msgstr[2] "Обліковий запис може мати щонайбільше %{count} невикористаних посилань із запрошеннями, і ви досягли цього ліміту. Відкличте деякі з них, щоб створити нове."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} video integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} video integrations, and you have reached that. Remove some to connect another."
+msgstr[0] "Обліковий запис може мати щонайбільше %{count} інтеграцію відеозв'язку, і ви досягли цього ліміту. Видаліть деякі з них, щоб підключити нову."
+msgstr[1] "Обліковий запис може мати щонайбільше %{count} інтеграції відеозв'язку, і ви досягли цього ліміту. Видаліть деякі з них, щоб підключити нову."
+msgstr[2] "Обліковий запис може мати щонайбільше %{count} інтеграцій відеозв'язку, і ви досягли цього ліміту. Видаліть деякі з них, щоб підключити нову."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than a new account can invite at once: up to %{count} person. Invite fewer people, or try again once your account is older."
+msgid_plural "That is more people than a new account can invite at once: up to %{count} people. Invite fewer people, or try again once your account is older."
+msgstr[0] "Це більше людей, ніж новий обліковий запис може запросити за один раз: щонайбільше %{count} особу. Запросіть менше людей або спробуйте ще раз, коли ваш обліковий запис існуватиме довше."
+msgstr[1] "Це більше людей, ніж новий обліковий запис може запросити за один раз: щонайбільше %{count} особи. Запросіть менше людей або спробуйте ще раз, коли ваш обліковий запис існуватиме довше."
+msgstr[2] "Це більше людей, ніж новий обліковий запис може запросити за один раз: щонайбільше %{count} осіб. Запросіть менше людей або спробуйте ще раз, коли ваш обліковий запис існуватиме довше."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than your account can invite at once: up to %{count} person. Invite fewer people."
+msgid_plural "That is more people than your account can invite at once: up to %{count} people. Invite fewer people."
+msgstr[0] "Це більше людей, ніж ваш обліковий запис може запросити за один раз: щонайбільше %{count} особу. Запросіть менше людей."
+msgstr[1] "Це більше людей, ніж ваш обліковий запис може запросити за один раз: щонайбільше %{count} особи. Запросіть менше людей."
+msgstr[2] "Це більше людей, ніж ваш обліковий запис може запросити за один раз: щонайбільше %{count} осіб. Запросіть менше людей."
