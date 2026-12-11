@@ -106,8 +106,11 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
         fn _conn -> flunk("a redirect to a refused port must not be followed") end
       )
 
-      assert {:error, {:blocked, :port}} =
+      assert {:error, {:blocked, :port} = reason} =
                Feed.fetch_events("https://feeds.example.com/calendar.ics")
+
+      assert Feed.error_message(reason) =~ "redirects to a port Tymeslot does not connect to"
+      refute Feed.error_message(reason) =~ "blocked address"
     end
 
     test "follows a redirect to an allowed port" do

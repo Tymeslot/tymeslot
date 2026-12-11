@@ -12,7 +12,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   about, so every request is SSRF-guarded, capped in size, and limited to two
   redirect hops — each hop revalidated in turn, since `HTTPClient` disables
   Req's automatic redirect following precisely so a public host cannot bounce
-  us onto an internal address, and each held to the integration port rule. Where each hop points is resolved by
+  us onto an internal address, and each held to the integration port rule.
+  Where each hop points is resolved by
   `Tymeslot.Infrastructure.RedirectLocation`, shared with the other two
   subsystems that follow redirects by hand.
   """
@@ -178,6 +179,13 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   defp msgid(:missing_url),
     do: dgettext_noop("integrations_calendar", "Enter the calendar feed URL.")
+
+  defp msgid({:blocked, :port}),
+    do:
+      dgettext_noop(
+        "integrations_calendar",
+        "The calendar feed redirects to a port Tymeslot does not connect to. Tymeslot only follows a feed's redirects to the usual web ports."
+      )
 
   defp msgid({:blocked, _reason}),
     do:
