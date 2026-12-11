@@ -205,6 +205,12 @@ defmodule Tymeslot.Security.SsrfGuard do
   every port passes. A refusal is logged with its port and host, the evidence
   for widening the list, and returns a message naming the ports allowed.
 
+  `saved:` is the address the integration already has, when `url` replaces
+  it. A `url` on the same host and port is not a new address, whatever its
+  path, so it passes: an integration saved on another port can be
+  reconnected, and its server can hand back a different path, without being
+  refused.
+
   A value that is not an absolute URL with a host passes; the URL validators
   around this check refuse it.
   """
@@ -213,9 +219,23 @@ defmodule Tymeslot.Security.SsrfGuard do
     cond do
       not production?() -> :ok
       Keyword.get(opts, :allow_private, allow_private_for_calendar?()) -> :ok
+      same_server?(url, Keyword.get(opts, :saved)) -> :ok
       true -> check_port(url)
     end
   end
+
+  defp same_server?(url, saved) when is_binary(url) and is_binary(saved) do
+    case {URI.parse(url), URI.parse(saved)} do
+      {%URI{host: host, port: port}, %URI{host: saved_host, port: port}}
+      when is_binary(host) and is_binary(saved_host) ->
+        String.downcase(host) == String.downcase(saved_host)
+
+      _different ->
+        false
+    end
+  end
+
+  defp same_server?(_url, _saved), do: false
 
   @doc """
   Parses an operator's list of extra integration ports, such as

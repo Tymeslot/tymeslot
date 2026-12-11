@@ -32,13 +32,16 @@ defmodule Tymeslot.ChangesetValidators.URL do
   Refuses a changed integration address whose port `SsrfGuard.validate_port/2`
   does not allow, with `guard_opts` passed through (`allow_private:`).
 
-  Only a change is checked, so a row saved on another port before the rule
-  can still be updated in every other respect.
+  Only a move to another host or port is checked, against the address the row
+  holds (`saved:`), so a row saved on another port before the rule can still
+  be updated in every other respect, its path included.
   """
   @spec validate_port(Ecto.Changeset.t(), atom(), keyword()) :: Ecto.Changeset.t()
   def validate_port(changeset, field, guard_opts) do
+    saved = Map.get(changeset.data, field)
+
     validate_change(changeset, field, fn ^field, value ->
-      case SsrfGuard.validate_port(value, guard_opts) do
+      case SsrfGuard.validate_port(value, Keyword.put(guard_opts, :saved, saved)) do
         :ok -> []
         {:error, message} -> [{field, message}]
       end

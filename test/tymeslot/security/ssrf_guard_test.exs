@@ -273,6 +273,18 @@ defmodule Tymeslot.Security.SsrfGuardTest do
       refute LogCapture.dump(event) =~ "token-abc"
     end
 
+    test "passes the saved address's own host and port, whatever the path" do
+      saved = "https://dav.example.com:25/"
+
+      assert :ok = SsrfGuard.validate_port("https://DAV.example.com:25/dav/me/", saved: saved)
+
+      assert {:error, _message} =
+               SsrfGuard.validate_port("https://other.example.com:25/", saved: saved)
+
+      assert {:error, _message} =
+               SsrfGuard.validate_port("https://dav.example.com:6379/", saved: saved)
+    end
+
     test "is skipped under the calendar private-address opt-out" do
       with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
 

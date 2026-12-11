@@ -138,7 +138,10 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProviderReachabilityTest d
       assert_received {:probed, "http://203.0.113.20/final"}
     end
 
-    test "refuses a hop to a port the integration port rule refuses" do
+    # The background health check runs this probe on saved links, so a
+    # refusal here would report a working server to its owner as broken.
+    # `expect/4` with one call: the refused target is never requested.
+    test "does not follow a hop to a port the integration port rule refuses, and reports the redirect" do
       with_scoped_config(:tymeslot, :environment, :prod)
       with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
       with_scoped_config(:tymeslot, :allow_private_ips_for_video, false)
@@ -147,10 +150,10 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProviderReachabilityTest d
         {:ok, %Req.Response{status: 302, headers: %{"location" => ["https://203.0.113.20:25/"]}}}
       end)
 
-      assert {:error, message} =
+      assert {:ok, message} =
                CustomProvider.perform_connection_test(%{custom_meeting_url: @public_url})
 
-      assert message =~ "Tymeslot only connects to the usual web ports"
+      assert message =~ "HTTP 302"
     end
 
     test "follows a hop to such a port once private video addresses are allowed" do

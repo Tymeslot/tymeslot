@@ -99,14 +99,11 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
 
   # A new address is held to the port rule before discovery connects to it.
   # The stored one is not, so an integration saved on another port can still
-  # be reconnected where it is.
+  # be reconnected where it is; the changeset that persists the result makes
+  # the same comparison (`Tymeslot.ChangesetValidators.URL.validate_port/3`).
   defp check_new_address_port(%CalendarIntegrationSchema{base_url: stored}, url)
        when is_binary(url) do
-    submitted = PathUtils.normalize_base_url(url)
-
-    if is_binary(stored) and PathUtils.normalize_base_url(stored) == submitted,
-      do: :ok,
-      else: SsrfGuard.validate_port(submitted)
+    SsrfGuard.validate_port(PathUtils.normalize_base_url(url), saved: stored)
   end
 
   defp check_new_address_port(_integration, _url), do: :ok

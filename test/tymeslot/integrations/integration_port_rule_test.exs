@@ -85,6 +85,46 @@ defmodule Tymeslot.Integrations.IntegrationPortRuleTest do
       assert_received {:discovered, "https://dav.example.com:25/"}
     end
 
+    # The stored address keeps its trailing slash; the one written back is
+    # normalised, and discovery may also hand back another path on the server.
+    test "is reconnected through to the saved credentials at its own address", %{
+      integration: integration
+    } do
+      discover = fn _provider, _url, _username, _password ->
+        {:ok,
+         %{
+           calendars: [
+             %{"id" => "/dav/me/home/", "path" => "/dav/me/home/", "name" => "Home"}
+           ],
+           discovery_credentials: %{
+             url: "https://DAV.example.com:25/dav/",
+             username: "me",
+             password: "new-secret"
+           }
+         }}
+      end
+
+      params = %{"url" => integration.base_url, "username" => "me", "password" => "new-secret"}
+
+      assert {:ok, :needs_calendar_selection, payload} =
+               Reconnection.reconnect(integration, params, discover: discover)
+
+      assert {:ok, updated} =
+               Reconnection.finalise_account_change(integration, payload, ["/dav/me/home/"])
+
+      assert %{port: 25} = URI.parse(Repo.get!(CalendarIntegrationSchema, updated.id).base_url)
+    end
+
+    test "is not moved to another host on the same refused port", %{integration: integration} do
+      assert {:error, changeset} =
+               Management.update_calendar_integration(integration, %{
+                 base_url: "https://other.example.com:25/"
+               })
+
+      assert {message, _opts} = changeset.errors[:base_url]
+      assert message =~ "5232"
+    end
+
     test "is not reconnected at a new address on a refused port", %{integration: integration} do
       discover = fn _provider, url, _username, _password ->
         send(self(), {:discovered, url})
