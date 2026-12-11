@@ -82,6 +82,25 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
       wait_until(fn -> render(view) =~ @confirmed end)
     end
 
+    test "asks before setup opens when the sign-in has already lapsed, and opens once confirmed",
+         %{conn: conn, user: user} do
+      age_sessions(user)
+      {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
+
+      view |> element("#use-custom-smtp") |> render_click()
+
+      assert has_element?(view, @dialog)
+      assert has_element?(view, "#use-custom-smtp[aria-checked='false']")
+      refute has_element?(view, "#user-smtp-form")
+
+      confirm(view)
+      refute has_element?(view, @dialog)
+
+      view |> element("#use-custom-smtp") |> render_click()
+      assert has_element?(view, "#use-custom-smtp[aria-checked='true']")
+      assert has_element?(view, "#user-smtp-form")
+    end
+
     test "wrong passwords are rate-limited in the dialog", %{conn: conn, user: user} do
       age_sessions(user)
       {:ok, view, _html} = live(conn, ~p"/dashboard/settings")

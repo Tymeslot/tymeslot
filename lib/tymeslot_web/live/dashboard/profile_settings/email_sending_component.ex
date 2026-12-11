@@ -16,9 +16,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
 
   Saving and switching on need a recent sign-in (see `Tymeslot.EmailSending`):
   the browser's session token goes to the domain with each, and a refusal
-  opens `ConfirmIdentityComponent`. Opening setup already asks when the last
-  sign-in is not recent, so a passwordless owner, who confirms by signing in
-  again and leaves the page, does so before typing anything.
+  opens `ConfirmIdentityComponent`. Setup opens only after a recent sign-in:
+  without one, switching on opens the dialog instead and the owner switches
+  on again once confirmed, so a passwordless owner, who confirms by signing
+  in again and leaves the page, does so before typing anything.
 
   An owner who may not send from their own server (their plan or the instance
   does not offer it) but still has a saved identity sees only what the domain
@@ -257,12 +258,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp request_delete(socket), do: socket
 
   defp open_setup(socket) do
-    _recent? =
-      ConfirmIdentityComponent.recent_or_request(socket)
-
-    socket
-    |> apply_settings(socket.assigns.settings)
-    |> assign(:custom_smtp_open, true)
+    if ConfirmIdentityComponent.recent_or_request(socket) do
+      socket
+      |> apply_settings(socket.assigns.settings)
+      |> assign(:custom_smtp_open, true)
+    else
+      socket
+    end
   end
 
   defp open_acknowledgement(socket),
