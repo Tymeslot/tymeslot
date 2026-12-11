@@ -14,7 +14,6 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
 
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.BrandNames
-  alias Tymeslot.Profiles.BrandNames.Lookalikes
   alias Tymeslot.Profiles.ReservedWordFile
   alias Tymeslot.Profiles.Settings
   alias Tymeslot.Profiles.Usernames
@@ -23,49 +22,20 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
   @lists Path.expand("../../../priv/reserved_usernames", __DIR__)
 
   describe "tier 1: brands phishing pages imitate" do
-    test "a distinctive brand is refused anywhere in a part, look-alikes folded" do
-      for username <- ~w(paypal paypa1-help my-paypal-desk mypaypal pkobp rnicrosoft m1crosoft) do
-        assert BrandNames.impersonates?(username), "#{username} should be refused"
-      end
-    end
-
-    test "a distinctive brand split over whole parts is refused" do
-      for username <- ~w(pay-pal pay-pal-desk my-pay-pal t-mobile) do
-        assert BrandNames.impersonates?(username), "#{username} should be refused"
-      end
-    end
-
-    test "a brand is never read across the edge of a part" do
-      # `t-mobile`, `icloud`, `openai`, `webex`, `fresha`, `fineco` and
-      # `simplybook` each straddle two parts here.
+    test "a brand is refused as the whole username, however it is split or spelt" do
       for username <-
-            ~w(vet-mobile pet-mobile ai-cloud open-air-yoga web-expert fresh-approach
-               fine-cooking simply-bookkeeping) do
+            ~w(paypal pay-pal paypa1 PayPal rnicrosoft m1crosoft t-mobile tmobile revolut dhl ing) do
+        assert BrandNames.impersonates?(username), "#{username} should be refused"
+      end
+    end
+
+    test "a brand inside a longer word, or beside an ordinary word, is free" do
+      for username <-
+            ~w(svenmoore simonzoe amazonia amazon-river emma-tesco mypaypal vet-mobile
+               revolution-fitness redditch-physio multicloud coaching anna-coaching startups-hub
+               ai-cloud open-air-yoga web-expert fresh-approach fine-cooking simply-bookkeeping) do
         refute BrandNames.impersonates?(username), "#{username} should be free"
       end
-    end
-
-    test "a brand that sits inside an ordinary word or phrase is refused only as a part" do
-      for username <- ~w(revolut reddit reddit-login tmobile-help icloud mindbody mind-body) do
-        assert BrandNames.impersonates?(username), "#{username} should be refused"
-      end
-
-      for username <-
-            ~w(revolution-fitness redditch-physio multicloud vetmobile openairyoga webexpert
-               mind-body-therapy mindbodytherapy) do
-        refute BrandNames.impersonates?(username), "#{username} should be free"
-      end
-    end
-
-    test "a short brand is refused as the whole username or one part of it, never inside a word" do
-      assert BrandNames.impersonates?("dhl")
-      assert BrandNames.impersonates?("dhl-parcels")
-      assert BrandNames.impersonates?("parcels_dhl")
-      assert BrandNames.impersonates?("ing")
-
-      refute BrandNames.impersonates?("coaching")
-      refute BrandNames.impersonates?("anna-coaching")
-      refute BrandNames.impersonates?("startups-hub")
     end
 
     test "a brand that is an everyday word or a place is refused only as the whole username" do
@@ -79,8 +49,8 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
     end
 
     test "a 1 may stand for an i as well as an l, while i and l stay apart" do
-      assert BrandNames.impersonates?("1cloud-login")
-      refute BrandNames.impersonates?("mail-cloud")
+      assert BrandNames.impersonates?("1cloud")
+      refute BrandNames.impersonates?("lcloud")
     end
   end
 
@@ -105,9 +75,29 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
   end
 
   describe "tier 3: a brand joined to impersonation words" do
+    test "a curated brand is refused with an impersonation, shop or country word set apart" do
+      for username <-
+            ~w(paypa1-help my-paypal my-paypal-desk pay-pal-desk dhl-parcels parcels_dhl
+               reddit-login tmobile-help 1cloud-login revolut-uk) do
+        assert BrandNames.impersonates?(username), "#{username} should be refused"
+      end
+    end
+
     test "a company is refused with an impersonation word set apart, before, after or both" do
       for username <- ~w(target-support shell-billing secure-login-target siemens_login) do
         assert BrandNames.impersonates?(username), "#{username} should be refused"
+      end
+    end
+
+    test "a curated brand is refused with a number set apart or glued on" do
+      for username <- ~w(paypal-2 paypal24 2paypal ebay-uk-24) do
+        assert BrandNames.impersonates?(username), "#{username} should be refused"
+      end
+    end
+
+    test "a company is free with a number" do
+      for username <- ~w(target-24 shell-1 target2) do
+        refute BrandNames.impersonates?(username), "#{username} should be free"
       end
     end
 
@@ -161,16 +151,9 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
       sections = ReservedWordFile.sections!(Path.join(@lists, "phishing_targets.txt"))
       names = sections |> Map.values() |> List.flatten()
 
-      assert Enum.sort(Map.keys(sections)) == ["anywhere", "exact", "token"]
+      assert Enum.sort(Map.keys(sections)) == ["affixed", "exact"]
       assert Enum.reject(names, &(&1 =~ ~r/\A[a-z0-9]+\z/)) == []
       assert names -- Enum.uniq(names) == []
-    end
-
-    test "every name matched anywhere is long enough not to hide inside ordinary words" do
-      sections = ReservedWordFile.sections!(Path.join(@lists, "phishing_targets.txt"))
-
-      assert sections["anywhere"] != []
-      assert Enum.filter(sections["anywhere"], &(byte_size(Lookalikes.skeleton(&1)) < 5)) == []
     end
 
     test "the generated company list is substantial and holds no name under four characters" do

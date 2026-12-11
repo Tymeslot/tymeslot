@@ -12,147 +12,207 @@
 # Each line is one name, in lowercase letters and digits with any spaces and
 # punctuation removed. Look-alike characters are folded before matching
 # (0 as o, 1 as l or i, 3 as e, 5 as s, rn as m), so list the real spelling.
-# The section a name sits in decides how it is matched:
+# Every name is refused as the whole username, however it is split up
+# (`paypal`, `pay-pal`, `paypa1`), and never inside a longer word or beside
+# an ordinary one, so `svenmoore` and `amazon-river` stay free. The section
+# a name sits in decides what else is refused:
 #
-#   [anywhere]  refused anywhere inside one part of a username, or as a
-#               run of whole parts: `paypa1-help`, `mypaypal`, `pay-pal-desk`.
-#               Never matched across a part's edge, so `vet-mobile` is not
-#               `tmobile`. Only for names of five or more characters that
-#               are no word and sit inside no common word or everyday
-#               two-word phrase (`mindbody`, `openair` for `openai`).
-#   [token]     refused as the whole username or as one part between
-#               hyphens or underscores: `dhl`, `dhl-parcels`, but not
-#               `coaching` for `ing`. For short names and for names that
-#               sit inside common words (`revolut` in `revolution`,
-#               `reddit` in `redditch`).
-#   [exact]     refused only as the whole username: names that are also
-#               everyday words, first names or places (`square`, `ups` in
-#               `start-ups`, `sabadell`), so `green-square` stays free.
-#
-# An [anywhere] or [token] name joined to an impersonation, shop, bank or
-# country word (`dhl-tracking`, `ebaystore`, `revolut-uk`) is refused as
-# well. An [exact] name never is: `visa-help` and `spectrum-support` stay
-# free.
+#   [affixed]   the name joined to an impersonation, shop, bank or country
+#               word, at either end: `dhl-tracking`, `secure-login-paypal`,
+#               `revolut-uk`, and glued on when both are four characters or
+#               more, `ebaystore`.
+#   [exact]     nothing else: names that are also everyday words, first
+#               names or places (`square`, `visa`, `spectrum`), so
+#               `visa-help` and `spectrum-support` stay free.
 
-[anywhere]
+[affixed]
 # Payments and money transfer
 afterpay
 alipay
 americanexpress
+amex
 applepay
 bancontact
 bizum
+blik
+cashapp
 clearpay
+dinersclub
 dotpay
 giropay
 googlepay
 izettle
+jcb
+klarna
 mastercard
+mbway
 mercadopago
 moneygram
 multibanco
+neteller
 nubank
 pagseguro
 payoneer
 paypal
 paypay
 paysafecard
+payu
 picpay
 przelewy24
+revolut
 satispay
 skrill
+tpay
 transferwise
+twint
 unionpay
 venmo
 westernunion
+zelle
 zettle
+
 # Shopping, marketplaces and retail
+aldi
 alibaba
 aliexpress
+alza
 amazon
+americanas
 auchan
 autoscout24
 bestbuy
+biedronka
+carrefour
+ceneo
+costco
 craigslist
+ebay
+etsy
 groupon
+ikea
 leboncoin
+lidl
 magalu
+marktplaats
 mediamarkt
+mercadolibre
+mercadolivre
 mercari
+olx
 otomoto
 rakuten
+rossmann
 rozetka
+shein
 shopee
 shopify
+temu
 tesco
 vinted
 wallapop
 walmart
 zalando
+zoopla
+
 # Banks: United Kingdom and Ireland
+aib
 bankofireland
 bankofscotland
 barclays
 firstdirect
+hsbc
+lloyds
 metrobank
 monzo
 natwest
+rbs
+tsb
 virginmoney
+
 # Banks: Americas, Africa, Asia-Pacific and the Gulf
+absa
 ameritrade
+anz
+asb
 bancolombia
 bankofamerica
+bmo
+bnz
 capitalone
 capitec
+cibc
+citi
 citibank
 comerica
 commbank
 creditkarma
+dbs
+desjardins
 emiratesnbd
+etrade
 fifththird
 icicibank
+interac
 jpmorgan
 keybank
 kiwibank
 mtbank
+nab
 navyfederal
 nedbank
+ocbc
+pnc
+rbc
 scotiabank
 standardbank
 standardchartered
 suncorp
 suntrust
 tdbank
+truist
+usaa
 usbank
 wellsfargo
 westpac
+
 # Banks: Netherlands and Belgium
 abnamro
 asnbank
 belfius
+bunq
+ing
 ingbank
+kbc
+knab
 nordea
 rabobank
 snsbank
 swedbank
 triodos
+
 # Banks: Germany, Austria and Switzerland
 bawag
+cembra
 comdirect
 commerzbank
 consorsbank
 creditsuisse
 deutschebank
+dkb
 erstebank
 hypovereinsbank
 ingdiba
+n26
 postbank
 postfinance
 raiffeisen
 sparkasse
 targobank
+ubs
 volksbank
+
 # Banks: France
+bnp
 bnpparibas
 boursorama
 caissedepargne
@@ -160,60 +220,90 @@ creditagricole
 creditmutuel
 hellobank
 labanquepostale
+lcl
 societegenerale
+
 # Banks: Spain, Portugal and Brazil
 activobank
 bancodobrasil
 bankinter
+bbva
+bpi
 bradesco
 c6bank
 caixabank
 caixageral
+cgd
+itau
 kutxabank
 millenniumbcp
 novobanco
 unicaja
+
 # Banks: Italy
 bancoposte
+bper
+fineco
+intesa
 intesasanpaolo
 mediolanum
 montedeipaschi
 posteitaliane
 unicredit
+
 # Banks: Poland
+alior
 aliorbank
 bankmillennium
 citihandlowy
 inteligo
+ipko
+mbank
 nestbank
 pekao
+pko
 pkobp
 velobank
+
 # Banks: Czechia
 ceskasporitelna
+csob
+fio
 komercnibanka
 raiffeisenbank
+
 # Banks: Ukraine
 monobank
 oschadbank
 privat24
 privatbank
+pumb
 ukrsibbank
+
 # Couriers and postal services
 aramex
 australiapost
+bpost
+brt
 canadapost
 ceskaposta
 chronopost
 colissimo
 correios
 correos
+ctt
 deutschepost
+dhl
+dpd
+evri
 fedex
+gls
 inpost
 laposte
 maersk
+meest
 novaposhta
+ontrac
 packeta
 parcelforce
 pocztapolska
@@ -222,45 +312,69 @@ purolator
 royalmail
 sfexpress
 swisspost
+tnt
 ukrposhta
+usps
 zasilkovna
+
 # Email, telecoms and internet providers
+aol
 appleid
+att
 bouyguestelecom
 centurylink
 comcast
+daum
 earthlink
 etisalat
 giffgaff
 gmail
+gmx
 google
 googledrive
 hotmail
+icloud
 itunes
 kyivstar
 lifecell
 microsoft
 microsoft365
 movistar
+msn
+naver
 office365
 onedrive
+onet
+optus
 protonmail
+sfr
 sharepoint
+strato
 swisscom
+talktalk
 telefonica
 telekom
 telstra
+telus
+tmobile
+tonline
 verizon
 virginmedia
 vodafone
+webde
 xfinity
 yahoo
 yandex
 youtube
+zoho
+
 # Cloud, software, files and e-signature
 1password
 adobesign
+adp
 atlassian
+authy
+aws
 bitdefender
 chatgpt
 cloudflare
@@ -276,6 +390,7 @@ gotomeeting
 hellosign
 hostinger
 hubspot
+ionos
 kaspersky
 lastpass
 mailchimp
@@ -283,7 +398,11 @@ mcafee
 namecheap
 netflix
 netsuite
+okta
+openai
+ovh
 pandadoc
+primevideo
 quickbooks
 rackspace
 salesforce
@@ -291,19 +410,27 @@ skype
 spotify
 squarespace
 turbotax
+viber
+webex
 wetransfer
 whatsapp
 wordpress
+xero
+
 # Social networks and dating
+badoo
 facebook
 instagram
 linkedin
 pinterest
+reddit
 snapchat
 tiktok
 tumblr
 twitter
 vkontakte
+wechat
+
 # Crypto exchanges and wallets
 binance
 bitbay
@@ -317,19 +444,28 @@ cryptocom
 huobi
 kucoin
 localbitcoins
+luno
 metamask
 myetherwallet
+okx
+opensea
 paxful
 trezor
 trustwallet
 uniswap
+
 # Gaming
+1xbet
 battlenet
 bet365
+epicgames
 nintendo
+playstation
 roblox
 runescape
 steamcommunity
+xbox
+
 # Travel, transport and food delivery
 airbnb
 airfrance
@@ -340,207 +476,59 @@ doordash
 easyjet
 expedia
 glovo
+justeat
+klm
 lieferando
 lufthansa
 qatarairways
+ryanair
+uber
 ubereats
 wizzair
+
 # Government and tax
 agenciatributaria
+ameli
+diia
+dvla
 epuap
 finanzamt
 gosuslugi
 govbr
 govuk
+hmrc
+inss
+irs
 mobywatel
+nhs
+pzu
 receitafederal
 urssaf
+zus
+
 # Scheduling services
+10to8
 acuityscheduling
 appointlet
 booksy
+calcom
 calendarhero
 calendly
 chilipiper
 cronofy
+fresha
 googlecalendar
 koalendar
 microsoftbookings
+mindbody
 oncehub
 savvycal
 setmore
+simplybook
 tidycal
+treatwell
 vagaro
 youcanbookme
-
-[token]
-# Payments and money transfer
-amex
-blik
-cashapp
-dinersclub
-jcb
-klarna
-mbway
-neteller
-payu
-revolut
-tpay
-twint
-zelle
-# Shopping, marketplaces and retail
-aldi
-alza
-americanas
-biedronka
-carrefour
-ceneo
-costco
-ebay
-etsy
-ikea
-lidl
-marktplaats
-mercadolibre
-mercadolivre
-olx
-rossmann
-shein
-temu
-zoopla
-# Banks: United Kingdom and Ireland
-aib
-hsbc
-lloyds
-rbs
-tsb
-# Banks: Americas, Africa, Asia-Pacific and the Gulf
-absa
-anz
-asb
-bmo
-bnz
-cibc
-citi
-dbs
-desjardins
-etrade
-interac
-nab
-ocbc
-pnc
-rbc
-truist
-usaa
-# Banks: Netherlands and Belgium
-bunq
-ing
-kbc
-knab
-# Banks: Germany, Austria and Switzerland
-cembra
-dkb
-n26
-ubs
-# Banks: France
-bnp
-lcl
-# Banks: Spain, Portugal and Brazil
-bbva
-bpi
-cgd
-itau
-# Banks: Italy
-bper
-fineco
-intesa
-# Banks: Poland
-alior
-ipko
-mbank
-pko
-# Banks: Czechia
-csob
-fio
-# Banks: Ukraine
-pumb
-# Couriers and postal services
-bpost
-brt
-ctt
-dhl
-dpd
-evri
-gls
-meest
-ontrac
-tnt
-usps
-# Email, telecoms and internet providers
-aol
-att
-daum
-gmx
-icloud
-msn
-naver
-onet
-optus
-sfr
-strato
-talktalk
-telus
-tmobile
-tonline
-webde
-zoho
-# Cloud, software, files and e-signature
-adp
-authy
-aws
-ionos
-okta
-openai
-ovh
-primevideo
-viber
-webex
-xero
-# Social networks and dating
-badoo
-reddit
-wechat
-# Crypto exchanges and wallets
-luno
-okx
-opensea
-# Gaming
-1xbet
-epicgames
-playstation
-xbox
-# Travel, transport and food delivery
-justeat
-klm
-ryanair
-uber
-# Government and tax
-ameli
-diia
-dvla
-hmrc
-inss
-irs
-nhs
-pzu
-zus
-# Scheduling services
-10to8
-calcom
-fresha
-mindbody
-simplybook
-treatwell
 zcal
 zeeg
 

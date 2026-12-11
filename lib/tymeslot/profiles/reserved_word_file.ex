@@ -6,7 +6,7 @@ defmodule Tymeslot.Profiles.ReservedWordFile do
   A list file holds one entry per line. Blank lines and lines starting with
   `#` are skipped, and only the first tab-separated field of a line is the
   entry, so a generated file can carry where each entry came from. A line
-  such as `[token]` opens a section (`sections!/1`).
+  such as `[exact]` opens a section (`sections!/1`).
   """
 
   @doc "Every entry in the file at `path`, in file order."
