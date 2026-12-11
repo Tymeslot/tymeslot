@@ -140,10 +140,10 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   """
   @spec cancel(pos_integer(), token()) :: :ok | {:error, :cancelled | :too_late}
   def cancel(user_id, token) do
-    if ScheduledDeleteQueries.cancel_waiting(token, user_id) do
+    if ScheduledDeleteQueries.cancel_waiting(CalendarEventDeleteWorker, token, user_id) do
       SyncBroadcast.broadcast_delete_cancelled(user_id, token)
     else
-      case ScheduledDeleteQueries.state(token, user_id) do
+      case ScheduledDeleteQueries.state(CalendarEventDeleteWorker, token, user_id) do
         "cancelled" -> {:error, :cancelled}
         _running_done_or_unknown -> {:error, :too_late}
       end
@@ -164,8 +164,8 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   """
   @spec pending(pos_integer()) :: [map()]
   def pending(user_id) do
-    user_id
-    |> ScheduledDeleteQueries.waiting()
+    CalendarEventDeleteWorker
+    |> ScheduledDeleteQueries.waiting(user_id)
     |> Enum.map(fn %Oban.Job{id: id, args: args, scheduled_at: scheduled_at, state: state} ->
       args
       |> event_from()
