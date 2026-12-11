@@ -156,7 +156,7 @@ defmodule Tymeslot.Profiles.BrandNames do
   # come off whole, whatever their length; what is left is then a brand, or
   # a brand with longer affixes glued on.
   defp curated_affixed?(parts) do
-    core = drop_words(parts, @affixes)
+    core = drop_words(parts, &MapSet.member?(@affixes, &1))
 
     Enum.any?(Lookalikes.skeletons(Enum.join(core)), fn skeleton ->
       (core != parts and MapSet.member?(@curated, skeleton)) or
@@ -166,17 +166,17 @@ defmodule Tymeslot.Profiles.BrandNames do
 
   # Tier 3 for tier 2 companies: impersonation words set apart only.
   defp company_affixed?(parts) do
-    core = drop_words(parts, @impersonations)
+    core = drop_words(parts, &MapSet.member?(@impersonations, &1))
 
     core != parts and
       core |> Enum.join() |> Lookalikes.skeletons() |> Enum.any?(&MapSet.member?(@companies, &1))
   end
 
-  # `parts` without the words in `words` at either end.
-  defp drop_words(parts, words) do
-    listed? = fn part ->
-      part |> Lookalikes.skeletons() |> Enum.any?(&MapSet.member?(words, &1))
-    end
+  # `parts` without the words `word?` accepts at either end. Each caller
+  # passes its own set's membership test rather than the set, since Dialyzer
+  # reads two literal sets meeting in one argument as breaking their opacity.
+  defp drop_words(parts, word?) do
+    listed? = fn part -> part |> Lookalikes.skeletons() |> Enum.any?(word?) end
 
     parts
     |> Enum.drop_while(listed?)
