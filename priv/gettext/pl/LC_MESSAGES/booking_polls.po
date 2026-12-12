@@ -109,12 +109,12 @@ msgstr "Tak"
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your email"
-msgstr "Twój adres e-mail"
+msgstr "Adres e-mail"
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your name"
-msgstr "Twoje imię i nazwisko"
+msgstr "Imię i nazwisko"
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format

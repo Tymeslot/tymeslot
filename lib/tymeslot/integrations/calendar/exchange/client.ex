@@ -111,8 +111,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   @doc """
   Sends one EWS operation and returns the parsed response document.
 
-  `body` is the operation element, as `Exchange.Requests` builds it; wrapping
-  it in the SOAP envelope is this function's job.
+  `body` is the operation element, as `Exchange.Requests` or
+  `Exchange.WriteRequests` builds it; wrapping it in the SOAP envelope is this
+  function's job.
 
   Answers `{:error, :circuit_open}` without touching the network while the
   host's breaker is open (see the moduledoc).

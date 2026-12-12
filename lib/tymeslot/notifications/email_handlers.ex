@@ -9,43 +9,7 @@ defmodule Tymeslot.Notifications.EmailHandlers do
   """
 
   alias Tymeslot.Emails.EmailActions
-  alias Tymeslot.Notifications.Email.AuthEmails
-  alias Tymeslot.Notifications.Email.BookingVerificationEmails
-  alias Tymeslot.Notifications.Email.CancellationEmails
-  alias Tymeslot.Notifications.Email.EmailSendingEmails
-  alias Tymeslot.Notifications.Email.EndChangeEmails
-  alias Tymeslot.Notifications.Email.GroupMeetingEmails
-  alias Tymeslot.Notifications.Email.GuestEmails
-  alias Tymeslot.Notifications.Email.IntegrationEmails
-  alias Tymeslot.Notifications.Email.MeetingEmails
-  alias Tymeslot.Notifications.Email.OnboardingEmails
-  alias Tymeslot.Notifications.Email.PlannedSessionEmails
-  alias Tymeslot.Notifications.Email.PollEmails
-  alias Tymeslot.Notifications.Email.RescheduleEmails
-  alias Tymeslot.Notifications.Email.RescheduleRequestEmails
   alias Tymeslot.Notifications.Email.SeatJobs
-  alias Tymeslot.Notifications.Email.SeriesEmails
-
-  # The handlers that declare some of their discards an expected end of the
-  # job. `AdminEmails` discards nothing of its own.
-  @declaring_handlers [
-    AuthEmails,
-    BookingVerificationEmails,
-    CancellationEmails,
-    EmailSendingEmails,
-    EndChangeEmails,
-    GroupMeetingEmails,
-    GuestEmails,
-    IntegrationEmails,
-    MeetingEmails,
-    OnboardingEmails,
-    PlannedSessionEmails,
-    PollEmails,
-    RescheduleEmails,
-    RescheduleRequestEmails,
-    SeatJobs,
-    SeriesEmails
-  ]
 
   @doc """
   Whether `reason`, from a discard one of the handlers returned, is an
@@ -54,7 +18,11 @@ defmodule Tymeslot.Notifications.EmailHandlers do
   """
   @spec expected_discard?(term()) :: boolean()
   def expected_discard?(reason),
-    do: Enum.any?(@declaring_handlers, & &1.expected_discard?(reason))
+    do: Enum.any?(declaring_modules(), & &1.expected_discard?(reason))
+
+  # Every action handler, plus `SeatJobs`: not a handler itself, but the
+  # source of the per-seat handlers' liveness discards.
+  defp declaring_modules, do: [SeatJobs | EmailActions.handler_modules()]
 
   @doc """
   Executes the specified email action with the given arguments.

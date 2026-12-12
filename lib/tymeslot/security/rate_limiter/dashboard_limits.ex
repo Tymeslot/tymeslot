@@ -1,16 +1,48 @@
 defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
   @moduledoc """
   The rate limits for the dashboard's write actions, per organiser: webhooks,
-  integrations, calendar edits, meeting types, uploads, theme and embed
-  settings, and the meeting actions. `Limits` merges these entries into its own
-  with `merge_disjoint/1`, and its moduledoc describes the shape of an entry.
+  integrations, calendar edits, meeting types, polls, uploads, theme and embed
+  settings, the meeting actions, and the organiser's sending budget with the
+  per-address limit that goes with it. `Limits` merges these entries into its
+  own with `merge_disjoint/1`, and its moduledoc describes the shape of an
+  entry.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppEnv
+  alias Tymeslot.Security.RateLimiter.Limits
+
   @minute 60_000
   @hour 60 * @minute
   @day 24 * @hour
+
+  # Invitations to addresses the organiser chooses, counted per address
+  # (`Tymeslot.Security.SendingBudget`), with one entry per account standing
+  # for the account's budget and one for each address's. The entries of each
+  # kind share their prefix and labels, so an account whose standing changes
+  # keeps what it has already spent, and an address's count is the same
+  # whoever reads it. Their tiers are read from
+  # `config :tymeslot, :sending_budget` as they are used, so runtime config
+  # can change them.
+
+  @doc false
+  @spec sending_tiers(Tymeslot.Security.AccountStanding.tier()) :: [Limits.tier()]
+  def sending_tiers(standing), do: budget_tiers(standing, :per_hour, :per_day)
+
+  @doc false
+  @spec recipient_tiers(Tymeslot.Security.AccountStanding.tier()) :: [Limits.tier()]
+  def recipient_tiers(standing),
+    do: budget_tiers(standing, :per_recipient_hour, :per_recipient_day)
+
+  defp budget_tiers(standing, hour_key, day_key) do
+    budget = :tymeslot |> AppEnv.get_env(:sending_budget) |> Keyword.fetch!(standing)
+
+    [
+      {"1h", Keyword.fetch!(budget, hour_key), @hour},
+      {"1d", Keyword.fetch!(budget, day_key), @day}
+    ]
+  end
 
   @limits %{
     # Contact suggestions (`Tymeslot.Contacts`): one request per pause in
@@ -88,6 +120,18 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
       window_ms: 30 * @minute,
       operation: "integration appearance"
     ],
+    # Which of a connection's calendars are used and which block: a local
+    # setting, written without a call to the provider, that an organiser sets
+    # one calendar at a time while setting a connection up. Kept apart from
+    # `:integration_write`, which creating and deleting connections share,
+    # and from `:calendar_refresh`, which meters calls to the provider.
+    calendar_selection: [
+      prefix: "calendar_selection",
+      scope: :user,
+      limit: 150,
+      window_ms: 30 * @minute,
+      operation: "calendar selection"
+    ],
     # Deliberately the loosest dashboard budget. Toggling a calendar is a view
     # control an organiser may click repeatedly while scanning a busy week:
     # 300 in ten minutes is one click every two seconds for the whole window.
@@ -131,6 +175,15 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
       limit: 60,
       window_ms: 30 * @minute,
       operation: "meeting type write"
+    ],
+    # New polls and drafts, charged once the submission is valid
+    # (`Tymeslot.Polls.Creation`).
+    poll_create: [
+      prefix: "poll_create",
+      scope: :user,
+      tiers: [{"10m", 20, 10 * @minute}, {"1d", 100, @day}],
+      operation: "poll creation",
+      action: dgettext_noop("errors", "new polls")
     ],
     meeting_type_autosave: [
       prefix: "meeting_type_autosave",
@@ -200,6 +253,44 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
       limit: 20,
       window_ms: 10 * @minute,
       operation: "booking request answer"
+    ],
+    sending_budget_new: [
+      prefix: "sending_budget:user",
+      scope: :user,
+      tiers: {__MODULE__, :sending_tiers, [:new]},
+      operation: "sending budget"
+    ],
+    sending_budget_established: [
+      prefix: "sending_budget:user",
+      scope: :user,
+      tiers: {__MODULE__, :sending_tiers, [:established]},
+      operation: "sending budget"
+    ],
+    sending_budget_trusted: [
+      prefix: "sending_budget:user",
+      scope: :user,
+      tiers: {__MODULE__, :sending_tiers, [:trusted]},
+      operation: "sending budget"
+    ],
+    # The idea of `booking_recipient` for these invitations: one address
+    # receives only so many, whoever sends them. Keyed on the address.
+    first_contact_recipient_new: [
+      prefix: "first_contact_recipient",
+      scope: :email,
+      tiers: {__MODULE__, :recipient_tiers, [:new]},
+      operation: "first-contact email"
+    ],
+    first_contact_recipient_established: [
+      prefix: "first_contact_recipient",
+      scope: :email,
+      tiers: {__MODULE__, :recipient_tiers, [:established]},
+      operation: "first-contact email"
+    ],
+    first_contact_recipient_trusted: [
+      prefix: "first_contact_recipient",
+      scope: :email,
+      tiers: {__MODULE__, :recipient_tiers, [:trusted]},
+      operation: "first-contact email"
     ],
     dashboard_add_guests: [
       prefix: "dashboard_add_guests",

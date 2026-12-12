@@ -2,8 +2,8 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   @moduledoc "Schedules meeting-related emails via Oban."
 
   alias Tymeslot.Emails.EmailActions
+  alias Tymeslot.Emails.EmailScheduler.EmailJobQueries
   alias Tymeslot.Emails.EmailScheduler.Helpers
-  alias Tymeslot.Jobs
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.MeetingTypes.Reminders
@@ -81,7 +81,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     }
 
     args = maybe_put_previous_start(args, Keyword.get(opts, :previous_start_time))
-    Jobs.delete_superseded_jobs(EmailWorker, args)
+    EmailJobQueries.delete_superseded_jobs(args)
 
     args
     |> EmailWorker.new(
@@ -277,11 +277,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   end
 
   defp delete_existing_approval_jobs(meeting_id) do
-    Jobs.delete_jobs_by_action(
-      EmailWorker,
-      "send_booking_approval_nudge",
-      meeting_id
-    )
+    EmailJobQueries.delete_jobs_by_action("send_booking_approval_nudge", meeting_id)
   end
 
   @doc """
@@ -451,8 +447,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   """
   @spec cancel_reminder_emails(term()) :: :ok
   def cancel_reminder_emails(meeting_id) do
-    {deleted, _result} =
-      Jobs.delete_reminder_jobs_for_meeting(meeting_id, EmailWorker, %{})
+    {deleted, _result} = EmailJobQueries.delete_reminder_jobs(meeting_id)
 
     Logger.info("Cancelled pending reminder email jobs",
       meeting_id: meeting_id,

@@ -575,12 +575,12 @@ msgstr "Utwórz klucz w panelu Whereby Embedded, w sekcji Configure."
 #: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
 #, elixir-autogen, elixir-format
 msgid "Every booking gets its own room, created automatically on your account."
-msgstr "Każda rezerwacja otrzymuje własny pokój, tworzony automatycznie na Twoim koncie."
+msgstr "Każda rezerwacja otrzymuje własny pokój, tworzony automatycznie na twoim koncie."
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/whereby_config.ex
 #, elixir-autogen, elixir-format
 msgid "Hosted video meetings on your Whereby Embedded account"
-msgstr "Spotkania wideo hostowane na Twoim koncie Whereby Embedded"
+msgstr "Spotkania wideo hostowane na twoim koncie Whereby Embedded"
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/edit_video_integration_modal.ex
 #, elixir-autogen, elixir-format

@@ -46,6 +46,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   alias Tymeslot.Meetings.Scheduling
   alias Tymeslot.Meetings.SessionMove
   alias Tymeslot.MeetingTypes.FixedDates
+  alias Tymeslot.MeetingTypes.OneOffEvents
 
   @type add_error ::
           :not_fixed_dates
@@ -134,7 +135,9 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   they meter bookings people make, and this is the host's own plan.
 
   Once it is stored, its calendar event, reminders and video room are
-  scheduled exactly as for a slot a first booking created.
+  scheduled exactly as for a slot a first booking created, and a one-off
+  event archived once its sessions were over comes back
+  (`Tymeslot.MeetingTypes.OneOffEvents.reopen/1`).
   """
   @spec add(map(), integer(), DateTime.t(), keyword()) ::
           {:ok, Meeting.t()} | {:error, :not_found | add_error()}
@@ -157,6 +160,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
            meeting_type
            |> session_attrs(starts_at, closes_at)
            |> Scheduling.create_group_meeting_with_conflict_check(enforce_booking_limits: false) do
+      :ok = OneOffEvents.reopen(meeting_type)
       schedule_session_effects(session)
       {:ok, session}
     end

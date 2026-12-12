@@ -5,6 +5,10 @@ defmodule Tymeslot.Polls.Creation do
   the errors it returns, or saves it as a draft to publish later
   (`create_draft/2`, `update_draft/3`, `publish_draft/3`).
 
+  A new poll or draft is refused once the host holds their total of
+  unfinished ones (`Tymeslot.Security.AccountTotals`), and new ones are rate
+  limited per host (`:poll_create`).
+
   The poll, its slots and its invitations are written in one transaction.
   The deadline nudge and the invitation emails are sent once it commits.
 
@@ -34,11 +38,14 @@ defmodule Tymeslot.Polls.Creation do
   }
 
   alias Tymeslot.Repo
+  alias Tymeslot.Security.AccountTotals
+  alias Tymeslot.Security.RateLimiter
 
   @doc "See `Tymeslot.Polls.create_poll/2`."
   @spec create_poll(integer(), map()) :: {:ok, PollSchema.t()} | {:error, term()}
   def create_poll(user_id, attrs) do
-    with {:ok, attrs, slots} <- prepare(user_id, attrs, :publish) do
+    with {:ok, attrs, slots} <- prepare(user_id, attrs, :publish),
+         :ok <- admit_new(user_id) do
       insert_poll(user_id, attrs, slots)
     end
   end
@@ -46,7 +53,8 @@ defmodule Tymeslot.Polls.Creation do
   @doc "See `Tymeslot.Polls.create_draft/2`."
   @spec create_draft(integer(), map()) :: {:ok, PollSchema.t()} | {:error, term()}
   def create_draft(user_id, attrs) do
-    with {:ok, attrs, slots} <- prepare(user_id, attrs, :draft) do
+    with {:ok, attrs, slots} <- prepare(user_id, attrs, :draft),
+         :ok <- admit_new(user_id) do
       {invitees, attrs} = Map.pop(attrs, :invitees, [])
 
       poll_attrs =
@@ -88,6 +96,18 @@ defmodule Tymeslot.Polls.Creation do
       :ok = EmailScheduler.schedule_poll_deadline_nudge(poll)
       :ok = Invitations.send_invitations(invitations.invited)
       {:ok, PollQueries.get_for_user(poll.id, user_id)}
+    end
+  end
+
+  # A new poll or draft whose submission is valid: refused at the host's
+  # total of unfinished polls, then charged to their creation budget, so a
+  # submission refused earlier costs nothing.
+  defp admit_new(user_id) do
+    with :ok <- AccountTotals.check(:open_polls, user_id) do
+      case RateLimiter.check(:poll_create, user_id) do
+        {:error, :rate_limited, message} -> {:error, {:throttled, message}}
+        result -> result
+      end
     end
   end
 

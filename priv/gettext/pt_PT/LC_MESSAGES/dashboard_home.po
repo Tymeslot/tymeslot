@@ -255,3 +255,30 @@ msgstr "Escrever"
 #, elixir-autogen, elixir-format
 msgid "Your booking page can't take bookings without one"
 msgstr "Sem um calendário, a sua página de marcação não pode receber marcações"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} at %{time}"
+msgstr "%{day} às %{time}"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused because its guests would have passed your sending limit for invitations (%{moment}). The visitor was asked to book without their guests."
+msgid_plural "%{count} bookings on your pages were refused because their guests would have passed your sending limit for invitations (the latest %{moment}). The visitors were asked to book without their guests."
+msgstr[0] "Uma marcação na sua página foi recusada porque os convidados ultrapassariam o seu limite de envio de convites (%{moment}). Foi pedido à pessoa que marcasse sem os convidados."
+msgstr[1] "%{count} marcações nas suas páginas foram recusadas porque os convidados ultrapassariam o seu limite de envio de convites (a mais recente: %{moment}). Foi pedido às pessoas que marcassem sem os convidados."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Dismiss"
+msgstr "Dispensar"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused; bookings without guests are not affected. Room comes back: %{moment}."
+msgstr "Até o seu limite voltar a ter espaço, as marcações com convidados são recusadas; as marcações sem convidados não são afetadas. Volta a haver espaço: %{moment}."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Your limit has room again, so bookings with guests go through."
+msgstr "O seu limite voltou a ter espaço, por isso as marcações com convidados já são aceites."

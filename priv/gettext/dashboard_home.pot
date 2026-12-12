@@ -255,3 +255,30 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Your booking page can't take bookings without one"
 msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} at %{time}"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused because its guests would have passed your sending limit for invitations (%{moment}). The visitor was asked to book without their guests."
+msgid_plural "%{count} bookings on your pages were refused because their guests would have passed your sending limit for invitations (the latest %{moment}). The visitors were asked to book without their guests."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Dismiss"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused; bookings without guests are not affected. Room comes back: %{moment}."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Your limit has room again, so bookings with guests go through."
+msgstr ""

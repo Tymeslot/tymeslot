@@ -64,8 +64,12 @@ defmodule TymeslotWeb.Components.Dashboard.Appointments.AppointmentDetailsTest d
       assert details(entry(join_url: "https://teams.live.com/meet/1")) =~ "Microsoft Teams"
     end
 
-    test "calls any other link a video call" do
-      assert details(entry(join_url: "https://video.example.com/room")) =~ "Video call"
+    test "names any other link by the host it opens, never by a service it imitates" do
+      assert details(entry(join_url: "https://video.example.com/room")) =~ "video.example.com"
+
+      text = details(entry(join_url: "https://zoom.us.example.org/j/1"))
+      assert text =~ "zoom.us.example.org"
+      refute text =~ "Zoom"
     end
 
     test "is absent without a link, and a link given as the location is not a place" do

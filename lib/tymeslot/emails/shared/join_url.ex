@@ -2,8 +2,8 @@ defmodule Tymeslot.Emails.Shared.JoinUrl do
   @moduledoc """
   Which video join URL each recipient of a booking email is given.
 
-  `Meetings.VideoRooms` mints two per-role join URLs when it provisions a
-  room: `organizer_video_url` (provider role "organizer") and
+  `Meetings.VideoRoomJoinUrls` mints two per-role join URLs when a room is
+  provisioned: `organizer_video_url` (provider role "organizer") and
   `attendee_video_url` (provider role "participant"). Each is built from that
   one person's name and email, so it identifies them in the room.
   `meeting_url` is the shared, identity-free room URL.
@@ -13,7 +13,7 @@ defmodule Tymeslot.Emails.Shared.JoinUrl do
     * guests are third parties with no URL of their own. Handing them the
       booker's URL would put them in the room under the booker's identity,
       so they get `guest_video_url`, the link
-      `Meetings.VideoRooms.guest_join_url/1` builds for a recipient the room
+      `Meetings.VideoRoomJoinUrls.guest_join_url/1` builds for a recipient the room
       cannot name. On most providers that is the shared room URL, the same
       link the ICS attachment already advertises; on one whose links carry a
       credential it is that room URL with a token that names nobody and

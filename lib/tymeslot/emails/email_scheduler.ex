@@ -37,6 +37,7 @@ defmodule Tymeslot.Emails.EmailScheduler do
   alias Tymeslot.Emails.EmailScheduler.AccountScheduler
   alias Tymeslot.Emails.EmailScheduler.AuthScheduler
   alias Tymeslot.Emails.EmailScheduler.CalendarScheduler
+  alias Tymeslot.Emails.EmailScheduler.EmailJobQueries
   alias Tymeslot.Emails.EmailScheduler.EndChangeScheduler
   alias Tymeslot.Emails.EmailScheduler.IntegrationScheduler
   alias Tymeslot.Emails.EmailScheduler.MeetingScheduler
@@ -113,6 +114,13 @@ defmodule Tymeslot.Emails.EmailScheduler do
 
   defdelegate cancel_reminder_emails(meeting_id), to: MeetingScheduler
 
+  @doc """
+  `{meeting_id, reminder_value, reminder_unit}` for every reminder email still
+  to send for one of `meeting_ids`. See
+  `Tymeslot.Emails.EmailScheduler.EmailJobQueries.pending_reminder_jobs/1`.
+  """
+  defdelegate pending_reminder_jobs(meeting_ids), to: EmailJobQueries
+
   defdelegate schedule_reschedule_request(meeting_id, requested_at), to: MeetingScheduler
 
   defdelegate schedule_reschedule_request_lapsed(meeting_id, relevant_until),
@@ -160,6 +168,7 @@ defmodule Tymeslot.Emails.EmailScheduler do
     to: AccountScheduler
 
   defdelegate schedule_custom_sender_failing(user_id, category), to: AccountScheduler
+  defdelegate schedule_bookings_refused_by_sending_limit(user_id), to: AccountScheduler
   defdelegate schedule_custom_sender_changed(user_id, change, opts \\ []), to: AccountScheduler
   defdelegate schedule_custom_sender_purged(user_ids), to: AccountScheduler
 

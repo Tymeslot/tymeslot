@@ -45,7 +45,7 @@ msgstr "Adresse convenue après la réservation"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
 msgid "Anything the booker needs to know to get there"
-msgstr "Tout ce que la personne doit savoir pour s'y rendre"
+msgstr "Tout ce que la personne doit savoir pour s’y rendre"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
@@ -55,7 +55,7 @@ msgstr "Demander son numéro à la personne"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/locations_section.ex
 #, elixir-autogen, elixir-format
 msgid "Bookers will be asked to choose one of these."
-msgstr "Les personnes qui réservent devront choisir l'un de ces lieux."
+msgstr "Les personnes qui réservent devront choisir l’un de ces lieux."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/new_venue_component.ex
@@ -66,7 +66,7 @@ msgstr "Annuler"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
 msgid "Decides what happens when a booker picks this."
-msgstr "Détermine ce qui se passe lorsqu'une personne choisit ce lieu."
+msgstr "Détermine ce qui se passe lorsqu’une personne choisit ce lieu."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/locations_section.ex
 #, elixir-autogen, elixir-format
@@ -91,7 +91,7 @@ msgstr "Modifier le lieu"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings use a location fixed in advance: one video provider, one saved location, or a number for bookers to call."
-msgstr "Les réservations de groupe utilisent un lieu fixé à l'avance : un fournisseur vidéo, un lieu enregistré ou un numéro que les personnes qui réservent appellent."
+msgstr "Les réservations de groupe utilisent un lieu fixé à l’avance : un fournisseur vidéo, un lieu enregistré ou un numéro que les personnes qui réservent appellent."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
@@ -121,7 +121,7 @@ msgstr "Nouveau lieu enregistré"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/venue_picker.ex
 #, elixir-autogen, elixir-format
 msgid "No address selected: bookers are told it will be arranged after booking."
-msgstr "Aucune adresse sélectionnée : les personnes qui réservent seront informées qu'elle sera convenue après la réservation."
+msgstr "Aucune adresse sélectionnée : les personnes qui réservent seront informées qu’elle sera convenue après la réservation."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/locations_section.ex
 #, elixir-autogen, elixir-format
@@ -152,12 +152,12 @@ msgstr "Appel téléphonique : la personne indique son numéro"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/venue_picker.ex
 #, elixir-autogen, elixir-format
 msgid "Pick one or more. With several, the booker chooses where to meet."
-msgstr "Choisissez-en un ou plusieurs. S'il y en a plusieurs, la personne qui réserve choisit le lieu de rendez-vous."
+msgstr "Choisissez-en un ou plusieurs. S’il y en a plusieurs, la personne qui réserve choisit le lieu de rendez-vous."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
 msgid "Pick one or more. With several, the booker chooses which one the room is created on."
-msgstr "Choisissez-en un ou plusieurs. S'il y en a plusieurs, la personne qui réserve choisit celui sur lequel la salle est créée."
+msgstr "Choisissez-en un ou plusieurs. S’il y en a plusieurs, la personne qui réserve choisit celui sur lequel la salle est créée."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/venue_picker.ex
 #, elixir-autogen, elixir-format
@@ -182,7 +182,7 @@ msgstr "Configurer l’intégration vidéo"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
 msgid "Shown to the booker and written into the calendar invitation."
-msgstr "Affiché à la personne et inscrit dans l'invitation d'agenda."
+msgstr "Affiché à la personne et inscrit dans l’invitation d’agenda."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
@@ -237,17 +237,17 @@ msgstr "Où se tient cette réunion. Les réservations de groupe utilisent un se
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
 msgid "You call them. Leave this off to publish a number for them to call instead."
-msgstr "C'est vous qui appelez. Désactivez pour publier plutôt un numéro à appeler."
+msgstr "C’est vous qui appelez. Désactivez pour publier plutôt un numéro à appeler."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/venue_picker.ex
 #, elixir-autogen, elixir-format
 msgid "You have no saved locations yet. Add one here, or leave this empty to arrange the address after booking."
-msgstr "Vous n'avez encore aucun lieu enregistré. Ajoutez-en un ici, ou laissez vide pour convenir de l'adresse après la réservation."
+msgstr "Vous n’avez encore aucun lieu enregistré. Ajoutez-en un ici, ou laissez vide pour convenir de l’adresse après la réservation."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/venue_picker.ex
 #, elixir-autogen, elixir-format
 msgid "You have no saved locations yet. Add one here: group bookings need the address up front."
-msgstr "Vous n'avez encore aucun lieu enregistré. Ajoutez-en un ici : les réservations de groupe nécessitent l'adresse à l'avance."
+msgstr "Vous n’avez encore aucun lieu enregistré. Ajoutez-en un ici : les réservations de groupe nécessitent l’adresse à l’avance."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/new_venue_component.ex
 #, elixir-autogen, elixir-format

@@ -37,6 +37,11 @@ config :tymeslot,
   # Usernames nobody may choose beyond the built-in ones, for routes an overlay
   # adds: a username is the first segment of its host's booking links.
   extra_reserved_usernames: [],
+  # Whether a new username that passes for a well-known brand (`paypal`,
+  # `dhl-support`) is refused; see `Tymeslot.Profiles.ReservedPaths.reserved?/1`.
+  # On, since anyone can sign up on a public instance; an instance whose users
+  # are all known may turn it off.
+  reserve_brand_usernames: true,
   # Whether meeting payments (booker pays at booking time) is enabled.
   # Self-hosters opt in by setting :meeting_payments_enabled to true.
   # A downstream overlay may override this in its own config.
@@ -44,6 +49,10 @@ config :tymeslot,
   # Whether users may send booking emails from their own email server.
   # An admin setting (Tymeslot.AppSettings), pinned by CUSTOM_SENDER_ENABLED.
   custom_sender_enabled: false,
+  # How long after signing in, or confirming their identity, a user may change
+  # where their mail, bookings or credentials go (custom sender, calendar and
+  # video connections) without confirming again. See Tymeslot.Auth.RecentAuth.
+  recent_auth_window_minutes: 15,
   # Application fee charged on top of meeting payments, in basis points
   # (1 bp = 0.01%). 0 = no fee. SaaS may override per environment.
   payment_application_fee_bp: 0,
@@ -161,6 +170,8 @@ config :tymeslot,
     {"0 */6 * * *", Tymeslot.Workers.DeadChannelAlertWorker},
     # Run daily at 03:30 UTC to prune old/inactive calendar event cache
     {"30 3 * * *", Tymeslot.Workers.CalendarCachePruneWorker},
+    # Archive the one-off events whose sessions are over
+    {"20 4 * * *", Tymeslot.Workers.OneOffEventArchiveWorker},
     # Run daily at 05:30 UTC to flag Zoom grants missing a scope Tymeslot needs
     {"30 5 * * *", Tymeslot.Workers.ZoomScopeAuditWorker},
     # Run daily at 05:00 UTC to auto-pause integrations stuck unhealthy past the configured cutoff
@@ -212,7 +223,7 @@ config :tymeslot,
   # Admin alerts — disabled by default. Self-hosters can enable via the
   # ADMIN_ALERTS_ENABLED env var (set true) plus a valid ADMIN_ALERT_EMAIL.
   # A downstream overlay may override admin_alerts_enabled in its own config.
-  admin_alerts_impl: Tymeslot.Infrastructure.AdminAlerts.EmailNotifier,
+  admin_alerts_impl: Tymeslot.AdminAlertDelivery.EmailNotifier,
   admin_alerts_enabled: false,
   admin_alert_email: nil,
   # Modules implementing Tymeslot.Infrastructure.AdminAlerts.AlertTypeProvider,
@@ -661,6 +672,19 @@ config :tymeslot, :invitation_limits,
   per_host_hour: 60,
   per_host_day: 300
 
+# The most of each kind one account may hold at once (see
+# Tymeslot.Security.AccountTotals). A deployment raises any of them in its own
+# config, e.g. `config :tymeslot, :account_totals, meeting_types: 500`, and
+# `nil` turns one off. Read at runtime.
+config :tymeslot, :account_totals,
+  meeting_types: 100,
+  # Drafts and polls still open for votes
+  open_polls: 200,
+  calendar_integrations: 20,
+  video_integrations: 20,
+  # Invitation links not yet revoked, expired or booked
+  invitations: 100
+
 # Poll email rate limits, counted per address emailed (see
 # Tymeslot.Polls.EmailLimits). A deployment overrides any key in its own
 # config, e.g. `config :tymeslot, :poll_email_limits, per_recipient_day: 20`.
@@ -674,6 +698,35 @@ config :tymeslot, :poll_email_limits,
   per_recipient_day: 10,
   # Voting-link requests on one poll, from anyone
   link_requests_per_poll_hour: 30
+
+# How many days an account stays `:new` to Tymeslot.Security.AccountStanding,
+# with the tightest sending budget and per-address limit. 0, so no account is
+# new: a deployment open to public signups sets a number of days, such as 7.
+# Read at run time.
+config :tymeslot, :new_account_days, 0
+
+# Whether a `:new` account (Tymeslot.Security.AccountStanding) may only point
+# a video link or server at a well-known meeting service
+# (Tymeslot.Integrations.Video.JoinHostRestriction). Off by default: a
+# self-hosted install's own Jitsi or MiroTalk server is its usual video
+# service. Read at run time.
+config :tymeslot, :restrict_new_account_video_hosts, false
+
+# The invitations an account makes the platform send to addresses it types
+# (calendar events, quick-add meetings, guests added to a booking, guests a
+# visitor brings to a booking on its pages), counted per address (see
+# Tymeslot.Security.SendingBudget). Each account standing
+# (Tymeslot.Security.AccountStanding) has its own hourly and daily budget
+# (`per_hour`, `per_day`), and its own limit on how many such invitations
+# one address may have had, whoever sent them, for the account to invite it
+# (`per_recipient_hour`, `per_recipient_day`). A deployment overrides any
+# key in its own config, e.g.
+# `config :tymeslot, :sending_budget, established: [per_day: 2_000]`.
+# Read at run time.
+config :tymeslot, :sending_budget,
+  new: [per_hour: 30, per_day: 100, per_recipient_hour: 5, per_recipient_day: 20],
+  established: [per_hour: 200, per_day: 1_000, per_recipient_hour: 20, per_recipient_day: 100],
+  trusted: [per_hour: 500, per_day: 3_000, per_recipient_hour: 20, per_recipient_day: 100]
 
 # Payment amount bounds in cents to prevent extreme charges
 config :tymeslot, :payment_amount_limits,
@@ -706,6 +759,10 @@ config :tymeslot, :payments,
     # hold converted or lapsed, for payment questions. The participant row
     # keeps a paid booker's details; see Tymeslot.InviteeData.
     seat_hold_days: 30,
+    # Which addresses each account was charged to email about each calendar
+    # event, kept about 13 months so that a notice about an event that old
+    # charges its guests again. See Tymeslot.Security.SendingBudget.
+    sending_budget_record_days: 395,
     # Statutory retention for financial records (booking payments, payment
     # transactions, subscription invoices), in years counted from the end of
     # the financial year a record belongs to. Ten is the longest period common
@@ -796,7 +853,7 @@ config :error_tracker,
 # New-error and regression alerts: the first `immediate_per_window` of a
 # rolling window are emailed at once; the rest wait for one roll-up email at
 # the end of the window, listing the newest `listed` of them
-# (`Tymeslot.Infrastructure.AdminAlerts.ErrorBurst`). Read on every alert.
+# (`Tymeslot.AdminAlertDelivery.ErrorBurst`). Read on every alert.
 config :tymeslot, :error_alert_burst,
   immediate_per_window: 3,
   window_seconds: 3_600,

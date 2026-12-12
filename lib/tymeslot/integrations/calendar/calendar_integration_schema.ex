@@ -57,6 +57,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           is_active: boolean(),
           all_events_busy: boolean(),
           use_for_contacts: boolean(),
+          redirect_port_rule_exempt: boolean(),
           needs_reauth: boolean(),
           reauth_flagged_at: DateTime.t() | nil,
           provider_account_id: String.t() | nil,
@@ -123,6 +124,11 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # owner types in whom to invite (`Tymeslot.Contacts`). CalDAV family
     # only; read over CardDAV from the same server.
     field(:use_for_contacts, :boolean, default: false)
+    # A subscription saved before its feed's redirects were held to the port
+    # rule, which `Ics.Feed` therefore follows to any port; the private
+    # address checks still apply. Set only by the migration that introduced
+    # it and never cast: a new subscription is held to the rule.
+    field(:redirect_port_rule_exempt, :boolean, default: false)
     field(:needs_reauth, :boolean, default: false)
     # When `needs_reauth` last went from false to true. Deliberately left in
     # place when the flag clears, so a flag raised and resolved within the
@@ -287,6 +293,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     )
     |> URLValidator.validate_url(:base_url,
       block_private_ips: not SsrfGuard.allow_private_for_calendar?()
+    )
+    |> URLValidator.validate_port(:base_url,
+      allow_private: SsrfGuard.allow_private_for_calendar?()
     )
     |> encrypt_credentials()
     |> foreign_key_constraint(:user_id)

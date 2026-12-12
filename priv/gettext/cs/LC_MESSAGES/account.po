@@ -41,6 +41,7 @@ msgstr "Ověření spravuje %{provider}"
 msgid "Back to Dashboard"
 msgstr "Zpět na nástěnku"
 
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #: lib/tymeslot_web/live/account_live/components.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel"
@@ -388,3 +389,43 @@ msgstr "Odesláno právě teď"
 #, elixir-autogen, elixir-format
 msgid "You are the only admin who can sign in, so this account cannot be deleted yet. Make another account an admin first, or ask the server operator to delete it from the release shell."
 msgstr "Jste jediný správce, který se může přihlásit, takže tento účet zatím nelze smazat. Nejprve udělejte správcem jiný účet, nebo požádejte provozovatele serveru, aby jej smazal z release shellu."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm"
+msgstr "Potvrdit"
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm it's you"
+msgstr "Potvrďte, že jste to vy"
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Sign in again with %{provider}"
+msgstr "Znovu se přihlásit přes %{provider}"
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Sign in again with the account you use for Tymeslot. You'll come back to this page afterwards; anything you typed and didn't save will need entering again."
+msgstr "Přihlaste se znovu účtem, který používáte pro Tymeslot. Poté se vrátíte na tuto stránku; neuložené údaje bude potřeba vyplnit znovu."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Thanks, that's confirmed. You can now make your change."
+msgstr "Děkujeme, ověření je hotové. Teď už můžete změnu provést."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "This change can send your emails, bookings or calendar data somewhere else, so it needs a recent sign-in."
+msgstr "Tato změna může vaše e-maily, rezervace nebo data z kalendáře přesměrovat jinam, proto vyžaduje nedávné přihlášení."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Your account has no password, and the service you signed up with is not available for signing in at the moment. Set a password with the \"Forgot password\" link on the sign-in page, then try again."
+msgstr "Váš účet nemá heslo a přihlášení přes službu použitou při registraci teď není k dispozici. Nastavte si heslo pomocí odkazu „Zapomenuté heslo?“ na přihlašovací stránce a pak to zkuste znovu."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Your password"
+msgstr "Vaše heslo"

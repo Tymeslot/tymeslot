@@ -104,6 +104,21 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.RequestsTest do
     end
   end
 
+  describe "resolve_names/1" do
+    test "asks the directory about the address, escaped" do
+      assert {:ok, doc} =
+               ~s(a<b&c@example.com)
+               |> Requests.resolve_names()
+               |> Soap.envelope()
+               |> Soap.parse()
+
+      assert Soap.xpath(doc, ~x"//m:ResolveNames/m:UnresolvedEntry/text()"s) ==
+               "a<b&c@example.com"
+
+      assert Soap.xpath(doc, ~x"//m:ResolveNames/@SearchScope"s) == "ActiveDirectory"
+    end
+  end
+
   describe "find_item/3" do
     test "builds a CalendarView over the given range for the given folder" do
       xml = Requests.find_item("AAABBB==", @from, @to)
@@ -255,25 +270,6 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.RequestsTest do
 
         assert Soap.xpath(doc, ~x"//m:GetItem/m:ItemShape/t:BaseShape/text()"s) == "IdOnly"
       end
-    end
-  end
-
-  describe "create_item/2" do
-    test "builds a well-formed request from pasted text carrying characters XML forbids" do
-      spec = %{
-        summary: "Planning\vcall",
-        description: "Agenda\fsee notes\x01",
-        location: "Room\x0B 4",
-        start_time: ~U[2026-09-03 09:00:00Z],
-        end_time: ~U[2026-09-03 10:00:00Z]
-      }
-
-      assert {:ok, doc} =
-               spec |> Requests.create_item(:calendar) |> Soap.envelope() |> Soap.parse()
-
-      assert Soap.xpath(doc, ~x"//t:CalendarItem/t:Subject/text()"s) == "Planningcall"
-      assert Soap.xpath(doc, ~x"//t:CalendarItem/t:Body/text()"s) == "Agendasee notes"
-      assert Soap.xpath(doc, ~x"//t:CalendarItem/t:Location/text()"s) == "Room 4"
     end
   end
 

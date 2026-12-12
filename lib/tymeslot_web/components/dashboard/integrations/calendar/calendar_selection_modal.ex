@@ -10,9 +10,16 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
   Stateless — `show` and the selected integration are owned by the parent
   `CalendarSettingsComponent`. Each control dispatches its event back to
   `@target` (`rename_integration`, `set_integration_colour`,
-  `set_calendar_state`, and for an Exchange mailbox's main calendar
-  `set_calendar_shown` and `set_calendar_blocking`); the parent
+  `set_calendar_state`, `use_for_bookings`, and for an Exchange mailbox's
+  main calendar `set_calendar_shown` and `set_calendar_blocking`); the parent
   reloads and re-renders this modal with the updated integration.
+
+  A calendar bookings go to says so, and how many meeting types book into
+  it, with a link to the meeting types, where each one's calendar is chosen.
+  The default booking calendar, which takes the bookings of meeting types
+  naming no calendar, is told apart from one a meeting type names, and on
+  the integration that takes those bookings any other calendar that can take
+  them offers to become the default ("Use for bookings").
 
   Each calendar is one of:
 
@@ -40,13 +47,16 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
   alias TymeslotWeb.Components.Dashboard.ColourSwatches
   alias TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailboxesSection
 
+  @no_bookings %{ids: [], fallback?: false, default_id: nil, meeting_types: %{}}
+
   attr :id, :string, required: true
   attr :show, :boolean, default: false
   attr :integration, :map, default: nil, doc: "the integration being managed, or nil when closed"
 
-  attr :booking_calendar_ids, :list,
-    default: [],
-    doc: "ids of the integration's calendars bookings go to, which always block"
+  attr :booking_calendars, :map,
+    default: nil,
+    doc:
+      "where the integration's bookings go (`Tymeslot.Integrations.Calendar.BookingCalendars`), or nil when closed"
 
   attr :rename_error, :string, default: nil
   attr :rename_value, :string, default: nil, doc: "the refused name, kept beside its error"
@@ -59,11 +69,17 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
     calendar_list = (assigns.integration && assigns.integration.calendar_list) || []
     exchange? = assigns.integration && ProviderConfig.ews?(assigns.integration.provider)
     whole_mailbox? = exchange? && Blocking.mailbox_without_main?(assigns.integration)
-    rows = Enum.map(calendar_list, &{&1, kind(&1, exchange?, assigns.booking_calendar_ids)})
+    booking = assigns.booking_calendars || @no_bookings
+    rows = Enum.map(calendar_list, &{&1, kind(&1, exchange?, booking.ids)})
 
     assigns =
       assign(assigns,
         rows: Enum.with_index(rows),
+        booking: booking,
+        choosable?:
+          Enum.any?(rows, fn {calendar, kind} ->
+            choosable?(assigns.integration, calendar, kind, booking)
+          end),
         exchange?: exchange?,
         whole_mailbox?: whole_mailbox?,
         total_count: length(calendar_list),
@@ -150,6 +166,23 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
             )}
           </p>
 
+          <p
+            :if={@booking.fallback?}
+            id={"#{@id}-default-booking"}
+            class="mb-4 text-token-sm text-tymeslot-500"
+          >
+            {dgettext(
+              "dashboard_calendar_providers",
+              "Meeting types that name no calendar book into your default booking calendar."
+            )}
+            <span :if={@choosable?}>
+              {dgettext(
+                "dashboard_calendar_providers",
+                "Use for bookings makes another calendar the default for their future bookings. Meetings already booked stay where they are, and the previous default keeps blocking your availability until you change it."
+              )}
+            </span>
+          </p>
+
           <div class="mb-3 flex items-center gap-2">
             <span
               id={"#{@id}-count"}
@@ -209,7 +242,10 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
                   <.calendar_badge :if={calendar.primary}>
                     {dgettext("dashboard_calendar_providers", "Primary")}
                   </.calendar_badge>
-                  <.calendar_badge :if={kind == :booking}>
+                  <.calendar_badge :if={role(calendar, kind, @booking) == :default}>
+                    {dgettext("dashboard_calendar_providers", "Default for bookings")}
+                  </.calendar_badge>
+                  <.calendar_badge :if={role(calendar, kind, @booking) == :booking}>
                     {dgettext("dashboard_calendar_providers", "Booking calendar")}
                   </.calendar_badge>
                   <.calendar_badge :if={calendar.free_busy_only}>
@@ -226,9 +262,17 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
                   kind={kind}
                   integration_id={@integration.id}
                   target={@target}
-                  booking?={booking_calendar?(calendar, @booking_calendar_ids)}
+                  booking?={booking_calendar?(calendar, @booking.ids)}
                 />
               </div>
+
+              <.booking_line
+                :if={role(calendar, kind, @booking)}
+                id={"#{@id}-calendar-#{index}-booking"}
+                role={role(calendar, kind, @booking)}
+                blocks?={kind == :booking}
+                meeting_types={Map.get(@booking.meeting_types, calendar.id, 0)}
+              />
 
               <p
                 :if={helper(kind, calendar, @whole_mailbox?)}
@@ -236,6 +280,22 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
               >
                 {helper(kind, calendar, @whole_mailbox?)}
               </p>
+
+              <div :if={choosable?(@integration, calendar, kind, @booking)}>
+                <.action_button
+                  id={"#{@id}-calendar-#{index}-use-for-bookings"}
+                  variant={:outline}
+                  size={:sm}
+                  phx-click={push("use_for_bookings", @integration.id, calendar.id, @target)}
+                  aria-label={
+                    dgettext("dashboard_calendar_providers", "Use %{calendar} for bookings",
+                      calendar: name(calendar)
+                    )
+                  }
+                >
+                  {dgettext("dashboard_calendar_providers", "Use for bookings")}
+                </.action_button>
+              </div>
             </li>
           </ul>
 
@@ -264,6 +324,41 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
         </:footer>
       </TymeslotWeb.Components.CoreComponents.Modal.modal>
     </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :role, :atom, required: true, values: [:default, :booking]
+  attr :blocks?, :boolean, required: true, doc: "whether the booking rule keeps it blocking"
+  attr :meeting_types, :integer, required: true, doc: "how many meeting types book into it"
+
+  defp booking_line(assigns) do
+    ~H"""
+    <p id={@id} class="text-token-xs text-tymeslot-500">
+      <span :if={@role == :default}>
+        {dgettext(
+          "dashboard_calendar_providers",
+          "Meeting types that name no calendar book into this one."
+        )}
+      </span>
+      <span :if={@meeting_types > 0}>
+        {dngettext(
+          "dashboard_calendar_providers",
+          "%{count} meeting type books into this calendar.",
+          "%{count} meeting types book into this calendar.",
+          @meeting_types
+        )}
+      </span>
+      <span :if={@blocks?}>
+        {dgettext("dashboard_calendar_providers", "It always blocks your availability.")}
+      </span>
+      <.link
+        navigate={~p"/dashboard/meeting-settings"}
+        class="font-semibold text-turquoise-700 hover:text-turquoise-800"
+      >
+        {dgettext("dashboard_calendar_providers", "Choose a calendar per meeting type")}
+      </.link>
+    </p>
     """
   end
 
@@ -370,6 +465,27 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
 
   defp name(calendar), do: DisplayHelpers.extract_calendar_display_name(calendar)
 
+  # What bookings make of a calendar: the default one, which takes the
+  # bookings of meeting types naming no calendar, another one bookings go
+  # to, or neither. A mailbox folder of an Exchange login other than its
+  # main calendar is only the default if it was stored as one; a meeting
+  # type naming it does not make it a booking calendar (`Calendar.Blocking`).
+  defp role(calendar, kind, booking) do
+    cond do
+      booking.default_id && UriUtils.uri_safe_match?(booking.default_id, calendar.id) -> :default
+      kind != :exchange_folder and booking_calendar?(calendar, booking.ids) -> :booking
+      true -> nil
+    end
+  end
+
+  # Only the integration that takes the bookings of meeting types naming no
+  # calendar offers to change where they go; on any other the choice would
+  # move no booking.
+  defp choosable?(integration, calendar, kind, booking) do
+    booking.fallback? and role(calendar, kind, booking) != :default and
+      Blocking.takes_bookings?(integration, calendar)
+  end
+
   # The same id matcher the context refuses by, so the options disabled here
   # are exactly the ones it would refuse.
   defp booking_calendar?(calendar, booking_calendar_ids),
@@ -408,12 +524,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
   defp delegated_blocking?(integration, calendar),
     do: not CalendarEntry.own?(calendar) and Blocking.blocks?(integration, calendar)
 
-  defp helper(:booking, _calendar, _whole_mailbox?),
-    do:
-      dgettext(
-        "dashboard_calendar_providers",
-        "Your booking calendar always blocks your availability."
-      )
+  defp helper(:booking, _calendar, _whole_mailbox?), do: nil
 
   defp helper(:free_busy_only, _calendar, _whole_mailbox?),
     do:

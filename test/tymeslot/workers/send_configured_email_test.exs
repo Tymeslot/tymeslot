@@ -24,8 +24,8 @@ defmodule Tymeslot.Workers.SendConfiguredEmailTest do
   alias Tymeslot.Emails.EmailService
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Test.FailingMailerAdapter
-  alias Tymeslot.Workers.DeliveryClaims
   alias Tymeslot.Workers.SendConfiguredEmail
 
   defmodule Template do

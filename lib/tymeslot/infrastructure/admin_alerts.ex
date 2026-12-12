@@ -3,9 +3,11 @@ defmodule Tymeslot.Infrastructure.AdminAlerts do
   Behaviour and dispatcher for sending administrative alerts.
 
   This allows the application to trigger alerts without knowing how they are
-  delivered. The default implementation (`EmailNotifier`) uses Core's standard
-  email delivery infrastructure: it logs every alert, and additionally sends an
-  email to the configured admin recipient when the feature is enabled.
+  delivered. The implementation is the module configured as
+  `:tymeslot, :admin_alerts_impl`; Core's, `Tymeslot.AdminAlertDelivery.EmailNotifier`,
+  uses the standard email delivery infrastructure: it logs every alert, and
+  additionally sends an email to the configured admin recipient when the
+  feature is enabled.
 
   ## Configuration
 
@@ -203,13 +205,10 @@ defmodule Tymeslot.Infrastructure.AdminAlerts do
   @spec recipient() :: term()
   def recipient, do: AppEnv.get_env(:tymeslot, :admin_alert_email)
 
-  defp impl do
-    AppEnv.get_env(
-      :tymeslot,
-      :admin_alerts_impl,
-      Tymeslot.Infrastructure.AdminAlerts.EmailNotifier
-    )
-  end
+  # Read from config rather than defaulted here: naming the delivery module in
+  # this one would make every circuit breaker, metric and HTTP call that alerts
+  # depend on the email pipeline it delivers through.
+  defp impl, do: AppEnv.fetch_env!(:tymeslot, :admin_alerts_impl)
 
   defp maybe_put_reason(payload, nil), do: payload
 

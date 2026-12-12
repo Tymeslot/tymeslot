@@ -26,7 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthTest do
         "https://accounts.google.com/o/oauth2/v2/auth?client_id=test"
       end)
 
-      assert {:ok, _url} = OAuth.initiate(:google, user.id)
+      assert {:ok, _url} = OAuth.initiate(:google, user.id, recent_auth(user.id))
     end
 
     test "returns error when mock helper raises configuration error" do
@@ -38,7 +38,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthTest do
         raise "Client ID not configured"
       end)
 
-      assert {:error, message} = OAuth.initiate(:google, user.id)
+      assert {:error, message} = OAuth.initiate(:google, user.id, recent_auth(user.id))
       assert String.contains?(message, "Google OAuth is not configured")
       assert String.contains?(message, "GOOGLE_CLIENT_ID")
     end
@@ -55,7 +55,11 @@ defmodule Tymeslot.Integrations.Calendar.OAuthTest do
       end)
 
       assert {:ok, ^expected_url} =
-               OAuth.initiate(:google, user.id, return_to: "/dashboard/onboarding")
+               OAuth.initiate(
+                 :google,
+                 user.id,
+                 [return_to: "/dashboard/onboarding"] ++ recent_auth(user)
+               )
     end
   end
 
@@ -74,7 +78,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthTest do
         "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=test"
       end)
 
-      assert {:ok, _url} = OAuth.initiate(:outlook, user.id)
+      assert {:ok, _url} = OAuth.initiate(:outlook, user.id, recent_auth(user.id))
     end
 
     test "returns error when mock helper raises configuration error" do
@@ -86,7 +90,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthTest do
         raise "Client ID not configured"
       end)
 
-      assert {:error, message} = OAuth.initiate(:outlook, user.id)
+      assert {:error, message} = OAuth.initiate(:outlook, user.id, recent_auth(user.id))
       assert String.contains?(message, "Outlook OAuth is not configured")
       assert String.contains?(message, "OUTLOOK_CLIENT_ID")
     end
@@ -105,7 +109,11 @@ defmodule Tymeslot.Integrations.Calendar.OAuthTest do
       end)
 
       assert {:ok, ^expected_url} =
-               OAuth.initiate(:outlook, user.id, return_to: "/dashboard/onboarding")
+               OAuth.initiate(
+                 :outlook,
+                 user.id,
+                 [return_to: "/dashboard/onboarding"] ++ recent_auth(user)
+               )
     end
   end
 
@@ -121,7 +129,8 @@ defmodule Tymeslot.Integrations.Calendar.OAuthTest do
         expected_url
       end)
 
-      assert {:ok, ^expected_url} = OAuth.initiate_scope_upgrade(user.id, integration.id)
+      assert {:ok, ^expected_url} =
+               OAuth.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
     end
 
     test "reauthorises an Outlook integration for shared calendars, hinting its account" do
@@ -147,28 +156,31 @@ defmodule Tymeslot.Integrations.Calendar.OAuthTest do
       end)
 
       assert {:ok, "https://login.microsoftonline.com/upgrade"} =
-               OAuth.initiate_scope_upgrade(user.id, integration.id)
+               OAuth.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
     end
 
     test "returns error when integration is not found" do
       user = insert(:user)
       non_existent_id = 99_999
 
-      assert {:error, :not_found} = OAuth.initiate_scope_upgrade(user.id, non_existent_id)
+      assert {:error, :not_found} =
+               OAuth.initiate_scope_upgrade(user.id, non_existent_id, recent_auth(user.id))
     end
 
     test "refuses another user's integration" do
       user = insert(:user)
       integration = insert(:calendar_integration, user: insert(:user), provider: "outlook")
 
-      assert {:error, :not_found} = OAuth.initiate_scope_upgrade(user.id, integration.id)
+      assert {:error, :not_found} =
+               OAuth.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
     end
 
     test "returns error when integration is not an OAuth provider" do
       user = insert(:user)
       integration = insert(:calendar_integration, user: user, provider: "caldav")
 
-      assert {:error, :invalid_provider} = OAuth.initiate_scope_upgrade(user.id, integration.id)
+      assert {:error, :invalid_provider} =
+               OAuth.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
     end
   end
 
@@ -185,7 +197,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthTest do
       end)
 
       assert {:ok, "https://accounts.google.com/reconnect"} =
-               OAuth.initiate_reconnect(user.id, integration.id)
+               OAuth.initiate_reconnect(user.id, integration.id, recent_auth(user.id))
     end
 
     test "reauthorises an Outlook integration without shared calendars for its own calendars only" do
@@ -202,7 +214,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthTest do
       expect_outlook_reconnect(integration, MicrosoftConfig.scope())
 
       assert {:ok, "https://login.microsoftonline.com/reconnect"} =
-               OAuth.initiate_reconnect(user.id, integration.id)
+               OAuth.initiate_reconnect(user.id, integration.id, recent_auth(user.id))
     end
 
     test "keeps shared calendars for an Outlook integration that was granted them" do
@@ -219,7 +231,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthTest do
       expect_outlook_reconnect(integration, MicrosoftConfig.calendar_scope())
 
       assert {:ok, "https://login.microsoftonline.com/reconnect"} =
-               OAuth.initiate_reconnect(user.id, integration.id)
+               OAuth.initiate_reconnect(user.id, integration.id, recent_auth(user.id))
     end
 
     test "asks an Outlook integration with no recorded scope for its own calendars only" do
@@ -230,21 +242,23 @@ defmodule Tymeslot.Integrations.Calendar.OAuthTest do
 
       expect_outlook_reconnect(integration, MicrosoftConfig.scope())
 
-      assert {:ok, _url} = OAuth.initiate_reconnect(user.id, integration.id)
+      assert {:ok, _url} = OAuth.initiate_reconnect(user.id, integration.id, recent_auth(user.id))
     end
 
     test "refuses another user's integration" do
       user = insert(:user)
       integration = insert(:calendar_integration, user: insert(:user), provider: "outlook")
 
-      assert {:error, :not_found} = OAuth.initiate_reconnect(user.id, integration.id)
+      assert {:error, :not_found} =
+               OAuth.initiate_reconnect(user.id, integration.id, recent_auth(user.id))
     end
 
     test "returns error when integration is not an OAuth provider" do
       user = insert(:user)
       integration = insert(:calendar_integration, user: user, provider: "caldav")
 
-      assert {:error, :invalid_provider} = OAuth.initiate_reconnect(user.id, integration.id)
+      assert {:error, :invalid_provider} =
+               OAuth.initiate_reconnect(user.id, integration.id, recent_auth(user.id))
     end
 
     defp expect_outlook_reconnect(integration, scope) do

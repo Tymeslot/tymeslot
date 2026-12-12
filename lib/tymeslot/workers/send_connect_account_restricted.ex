@@ -10,7 +10,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestricted do
   Loads the row inside `perform/1` so the email reflects the committed
   account state, even if a follow-up event has already updated the row.
 
-  The send is claimed through `Tymeslot.Workers.DeliveryClaims`, so a job the
+  The send is claimed through `Tymeslot.Jobs.DeliveryClaims`, so a job the
   Oban lifeline rescues after the email went out does not send it again.
   """
 
@@ -32,10 +32,10 @@ defmodule Tymeslot.Workers.SendConnectAccountRestricted do
   alias Tymeslot.Emails.Templates.ConnectAccountRestricted.RestrictionContext
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
   alias Tymeslot.Profiles
-  alias Tymeslot.Workers.DeliveryClaims
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @behaviour ExpectedJobOutcome

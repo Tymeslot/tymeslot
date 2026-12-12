@@ -75,6 +75,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.DeliveryCompositionTest do
         {:ok, "sent"}
       end)
 
+      invited_guests!(event)
+
       assert :ok =
                perform_job(AttendeeWorker, %{
                  "event_id" => event.id,

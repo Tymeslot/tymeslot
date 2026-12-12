@@ -7,7 +7,7 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   and, when it is declined or expires, the booker's answer.
 
   Each job but the answer writes to the booker and the organiser, claiming
-  each send on the job (`Tymeslot.Workers.DeliveryClaims`), so a retry sends
+  each send on the job (`Tymeslot.Jobs.DeliveryClaims`), so a retry sends
   only what has not gone out.
 
   With custom sending enabled, each job resolves the organiser's sending
@@ -24,12 +24,15 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   alias Tymeslot.Emails.SeriesBuilder
   alias Tymeslot.EmailSending
   alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.ApprovalToken
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Email.DeliveryOutcome
-  alias Tymeslot.Workers.DeliveryClaims
+  alias Tymeslot.Notifications.Email.Handler
+
+  @behaviour Handler
 
   @series_gone "Series not found"
   @series_cancelled "Series cancelled"
@@ -38,11 +41,7 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   @nothing_held "No session of the series is awaiting approval"
   @outcome_changed "No session of the series is released that way"
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault.
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason),
     do:
       reason in [

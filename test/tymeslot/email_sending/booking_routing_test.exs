@@ -93,7 +93,8 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
                  from_name: "Replacement brand",
                  from_address: "new@owner.example.com"
                },
-               {context.settings.id, context.settings.revision}
+               {context.settings.id, context.settings.revision},
+               recent_auth(context.owner)
              )
 
     assert replacement.enabled

@@ -80,7 +80,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
     test "persists the mailbox address the availability read is addressed to", %{user: user} do
       stub_probe()
 
-      assert {:ok, integration} = ExchangeCreation.create_with_validation(user.id, params())
+      assert {:ok, integration} =
+               ExchangeCreation.create_with_validation(user.id, params(), recent_auth(user.id))
 
       # Not the username: the login here is a domain login, which
       # `GetUserAvailability` cannot address.
@@ -94,14 +95,18 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
 
       params = params(%{"delegated_mailboxes" => " Alex@Example.com "})
 
-      assert {:ok, integration} = ExchangeCreation.create_with_validation(user.id, params)
+      assert {:ok, integration} =
+               ExchangeCreation.create_with_validation(user.id, params, recent_auth(user.id))
+
       assert integration.delegated_mailboxes == ["alex@example.com"]
     end
 
     test "stores no other mailboxes when the form lists none", %{user: user} do
       stub_probe()
 
-      assert {:ok, integration} = ExchangeCreation.create_with_validation(user.id, params())
+      assert {:ok, integration} =
+               ExchangeCreation.create_with_validation(user.id, params(), recent_auth(user.id))
+
       assert integration.delegated_mailboxes == []
     end
 
@@ -109,7 +114,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
       params = params(%{"delegated_mailboxes" => "alex@example.com\nnope"})
 
       assert {:error, {:form_errors, %{delegated_mailboxes: message}}} =
-               ExchangeCreation.create_with_validation(user.id, params)
+               ExchangeCreation.create_with_validation(user.id, params, recent_auth(user.id))
 
       assert message =~ "nope"
     end
@@ -117,7 +122,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
     test "leaves every discovered folder writable", %{user: user} do
       stub_probe()
 
-      assert {:ok, integration} = ExchangeCreation.create_with_validation(user.id, params())
+      assert {:ok, integration} =
+               ExchangeCreation.create_with_validation(user.id, params(), recent_auth(user.id))
 
       assert [%CalendarEntry{} = entry] = integration.calendar_list
       assert entry.id == @folder_id
@@ -132,7 +138,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
     test "becomes the user's primary calendar when it is their first", %{user: user} do
       stub_probe()
 
-      assert {:ok, integration} = ExchangeCreation.create_with_validation(user.id, params())
+      assert {:ok, integration} =
+               ExchangeCreation.create_with_validation(user.id, params(), recent_auth(user.id))
 
       assert {:ok, profile} = ProfileQueries.get_by_user_id(user.id)
 
@@ -149,7 +156,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
       assert {:ok, integration} =
                ExchangeCreation.create_with_validation(
                  user.id,
-                 params(%{"verify_ssl" => "false"})
+                 params(%{"verify_ssl" => "false"}),
+                 recent_auth(user.id)
                )
 
       refute integration.verify_ssl
@@ -162,7 +170,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
       assert {:ok, integration} =
                ExchangeCreation.create_with_validation(
                  user.id,
-                 Map.delete(params(), "verify_ssl")
+                 Map.delete(params(), "verify_ssl"),
+                 recent_auth(user.id)
                )
 
       refute integration.verify_ssl
@@ -171,7 +180,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
     test "stores verify_ssl true when the box is left ticked", %{user: user} do
       stub_probe()
 
-      assert {:ok, integration} = ExchangeCreation.create_with_validation(user.id, params())
+      assert {:ok, integration} =
+               ExchangeCreation.create_with_validation(user.id, params(), recent_auth(user.id))
 
       assert integration.verify_ssl
     end
@@ -179,17 +189,18 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
     test "refuses a second integration for the same endpoint and login", %{user: user} do
       stub_probe()
 
-      assert {:ok, _first} = ExchangeCreation.create_with_validation(user.id, params())
+      assert {:ok, _first} =
+               ExchangeCreation.create_with_validation(user.id, params(), recent_auth(user.id))
 
       assert {:error, :duplicate_integration} =
-               ExchangeCreation.create_with_validation(user.id, params())
+               ExchangeCreation.create_with_validation(user.id, params(), recent_auth(user.id))
     end
 
     test "reports a rejected credential on the form rather than writing a row", %{user: user} do
       stub_probe(401)
 
       assert {:error, {:form_errors, errors}} =
-               ExchangeCreation.create_with_validation(user.id, params())
+               ExchangeCreation.create_with_validation(user.id, params(), recent_auth(user.id))
 
       # The probe's own sentence, not a field-level complaint: a rejected
       # credential is never attributable to one input.
@@ -199,7 +210,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
 
     test "refuses a mailbox that is not an address", %{user: user} do
       assert {:error, {:form_errors, errors}} =
-               ExchangeCreation.create_with_validation(user.id, params(%{"mailbox" => "alice"}))
+               ExchangeCreation.create_with_validation(
+                 user.id,
+                 params(%{"mailbox" => "alice"}),
+                 recent_auth(user.id)
+               )
 
       assert errors[:mailbox] == "Enter a mailbox address in the form name@example.com"
       assert Repo.aggregate(Tymeslot.Integrations.Calendar.CalendarIntegrationSchema, :count) == 0
@@ -214,7 +229,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
       assert {:ok, integration} =
                ExchangeCreation.create_with_validation(
                  user.id,
-                 params(%{"mailbox" => "alice@mail.corp.internal"})
+                 params(%{"mailbox" => "alice@mail.corp.internal"}),
+                 recent_auth(user.id)
                )
 
       assert integration.provider_account_email == "alice@mail.corp.internal"
@@ -232,7 +248,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
                  params(%{
                    "mailbox" => "crypto0xabc@corp.com",
                    "username" => "CORP\\ops--admin"
-                 })
+                 }),
+                 recent_auth(user.id)
                )
 
       assert integration.provider_account_email == "crypto0xabc@corp.com"
@@ -247,7 +264,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CreationTest do
     } do
       stub_probe()
 
-      assert {:ok, integration} = ExchangeCreation.create_with_validation(user.id, params())
+      assert {:ok, integration} =
+               ExchangeCreation.create_with_validation(user.id, params(), recent_auth(user.id))
 
       assert_enqueued(
         worker: Tymeslot.Workers.SyncExchangeCalendarWorker,

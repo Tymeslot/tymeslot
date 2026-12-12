@@ -961,3 +961,33 @@ msgstr "Наразі ваші листи про бронювання надси�
 #, elixir-autogen, elixir-format
 msgid "single sign-on"
 msgstr "єдиний вхід (SSO)"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused"
+msgstr "Бронювання на вашій сторінці відхилено"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Open your dashboard"
+msgstr "Відкрити панель керування"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Sending limit"
+msgstr "Ліміт надсилання"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Someone booking on your page wanted to bring guests, but inviting them would have passed your sending limit for invitations, so the booking was refused. They were asked to book again without their guests."
+msgstr "Хтось бронював зустріч на вашій сторінці й хотів запросити гостей, але так було б перевищено ваш ліміт надсилання запрошень, тому бронювання відхилено. Цю людину попросили забронювати ще раз без гостей."
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "The limit counts the invitations sent over the last hour and the last day, so room comes back as they age. Your dashboard shows when."
+msgstr "Ліміт враховує запрошення, надіслані за останню годину та за останню добу, тож запас відновлюється в міру того, як вони виходять за ці проміжки. Коли саме, видно на панелі керування."
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused. Bookings without guests are not affected."
+msgstr "Доки у вашому ліміті знову не з'явиться запас, бронювання з гостями відхилятимуться. Бронювань без гостей це не стосується."

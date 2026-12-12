@@ -21,9 +21,9 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
   import Tymeslot.Factory
 
   alias Ecto.Changeset
-  alias Tymeslot.Integrations.Calendar.CalendarEventBuilder
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
+  alias Tymeslot.Meetings.CalendarEventBuilder
   alias Tymeslot.Meetings.CalendarEventSync
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema

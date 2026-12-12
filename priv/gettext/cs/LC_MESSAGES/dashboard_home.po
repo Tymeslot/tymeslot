@@ -257,3 +257,31 @@ msgstr "Napsat"
 #, elixir-autogen, elixir-format
 msgid "Your booking page can't take bookings without one"
 msgstr "Bez kalendáře nemůže vaše rezervační stránka přijímat rezervace"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} at %{time}"
+msgstr "%{day} v %{time}"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused because its guests would have passed your sending limit for invitations (%{moment}). The visitor was asked to book without their guests."
+msgid_plural "%{count} bookings on your pages were refused because their guests would have passed your sending limit for invitations (the latest %{moment}). The visitors were asked to book without their guests."
+msgstr[0] "Rezervace na vaší stránce byla odmítnuta, protože by její hosté překročili váš limit pro odesílání pozvánek (%{moment}). Návštěvník byl požádán, aby si termín zarezervoval bez svých hostů."
+msgstr[1] "%{count} rezervace na vašich stránkách byly odmítnuty, protože by jejich hosté překročili váš limit pro odesílání pozvánek (poslední: %{moment}). Návštěvníci byli požádáni, aby si termíny zarezervovali bez svých hostů."
+msgstr[2] "%{count} rezervací na vašich stránkách bylo odmítnuto, protože by jejich hosté překročili váš limit pro odesílání pozvánek (poslední: %{moment}). Návštěvníci byli požádáni, aby si termíny zarezervovali bez svých hostů."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Dismiss"
+msgstr "Skrýt"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused; bookings without guests are not affected. Room comes back: %{moment}."
+msgstr "Dokud se ve vašem limitu znovu neuvolní místo, rezervace s hosty se odmítají; rezervací bez hostů se to netýká. Místo se uvolní: %{moment}."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Your limit has room again, so bookings with guests go through."
+msgstr "Ve vašem limitu je opět volné místo, takže rezervace s hosty projdou."

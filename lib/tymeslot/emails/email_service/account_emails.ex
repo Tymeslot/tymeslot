@@ -1,7 +1,8 @@
 defmodule Tymeslot.Emails.EmailService.AccountEmails do
   @moduledoc """
   Account management emails: email change verification, notification, and
-  confirmation, and the notices about the account's custom email sender.
+  confirmation, the notices about the account's custom email sender, and
+  the one about bookings its sending limit refused.
   Each template builds its own email; this module delivers it.
   """
 
@@ -11,6 +12,7 @@ defmodule Tymeslot.Emails.EmailService.AccountEmails do
   alias Tymeslot.Emails.Delivery
 
   alias Tymeslot.Emails.Templates.{
+    BookingsRefusedBySendingLimit,
     CustomSenderChanged,
     CustomSenderFailing,
     EmailChangeConfirmed,
@@ -99,6 +101,20 @@ defmodule Tymeslot.Emails.EmailService.AccountEmails do
 
     user
     |> CustomSenderFailing.render(category)
+    |> Delivery.deliver()
+  end
+
+  @doc """
+  Tells the owner that a booking on their pages was refused by their
+  sending limit.
+  """
+  @spec send_bookings_refused_by_sending_limit(Tymeslot.Emails.EmailService.user_map()) ::
+          {:ok, any()} | {:error, any()}
+  def send_bookings_refused_by_sending_limit(user) do
+    Logger.info("Sending refused bookings notice", user_id: user.id)
+
+    user
+    |> BookingsRefusedBySendingLimit.render()
     |> Delivery.deliver()
   end
 

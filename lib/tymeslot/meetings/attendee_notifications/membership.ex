@@ -1,0 +1,159 @@
+defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
+  @moduledoc """
+  The notices for a change of who attends an event: an invitation (method
+  `:request`) to each guest added and a cancellation to each guest removed,
+  always from the organiser the caller names.
+
+  `Tymeslot.Meetings.AttendeeNotifications` is the entry point and documents
+  the behaviour; its `attendees_added/3`, `attendees_removed/3` and
+  `membership_changed/4` delegate here.
+
+  `attendees_added/3` and `attendees_removed/3` send at once for an edit the
+  caller already knows. `membership_changed/4` works the change out from the
+  event before and after a write, and holds the emails back
+  (`Dispatcher.schedule_membership/4`) while the write waits to be replayed
+  to the calendar.
+  """
+
+  alias Tymeslot.Integrations.Calendar.Attendee
+  alias Tymeslot.Meetings.AttendeeNotifications
+  alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
+  alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
+  alias Tymeslot.Meetings.AttendeeNotifications.IcalMethod
+  alias Tymeslot.Meetings.AttendeeNotifications.Recipients
+  alias Tymeslot.Meetings.AttendeeNotifications.ReplayWait
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
+
+  @type result :: {:ok, :sent | :noop | :not_organiser} | {:error, term}
+
+  @typep event :: AttendeeNotifications.event()
+  @typep attendee :: AttendeeNotifications.attendee()
+
+  @doc false
+  @spec attendees_added(event, [attendee], pos_integer()) :: result
+  def attendees_added(_event, [], _owner_user_id), do: {:ok, :noop}
+
+  def attendees_added(event, new_attendees, owner_user_id) when is_list(new_attendees),
+    do: notify(event, new_attendees, owner_user_id, :attendees_added, :charge)
+
+  @doc false
+  @spec attendees_removed(event, [attendee], pos_integer()) :: result
+  def attendees_removed(_event, [], _owner_user_id), do: {:ok, :noop}
+
+  def attendees_removed(event, removed_attendees, owner_user_id)
+      when is_list(removed_attendees),
+      do: notify(event, removed_attendees, owner_user_id, :attendees_removed, :charge)
+
+  @doc false
+  @spec membership_changed(event, event, pos_integer(), keyword()) :: %{
+          added: result | {:ok, :after_sync},
+          removed: result | {:ok, :after_sync}
+        }
+  def membership_changed(original_event, updated_event, owner_user_id, opts \\ []) do
+    charge = if Keyword.get(opts, :sent_later, false), do: :charged_only, else: :charge
+    before = attendee_list(original_event)
+    now = attendee_list(updated_event)
+    added = missing_from(now, before)
+    removed = missing_from(before, now)
+
+    cond do
+      added == [] and removed == [] ->
+        %{added: {:ok, :noop}, removed: {:ok, :noop}}
+
+      ReplayWait.awaiting_replay?(updated_event) ->
+        after_replay(before, updated_event, owner_user_id, added, removed)
+
+      true ->
+        %{
+          added: notify(updated_event, added, owner_user_id, :attendees_added, charge),
+          removed: notify(updated_event, removed, owner_user_id, :attendees_removed, charge)
+        }
+    end
+  end
+
+  # A guest may change their own copy of someone else's event, but inviting or
+  # cancelling for its attendees is the organiser's to do, as on delete.
+  defp notify(_event, [], _owner_user_id, _change, _charge), do: {:ok, :noop}
+
+  defp notify(event, attendees, owner_user_id, change, charge) do
+    if Recipients.organised_by?(event, owner_user_id) do
+      attendees
+      |> Recipients.reject_excluded(event, owner_user_id)
+      |> send_notice(event, owner_user_id, change, charge)
+    else
+      {:ok, :not_organiser}
+    end
+  end
+
+  defp send_notice([], _event, _owner_user_id, _change, _charge), do: {:ok, :noop}
+
+  # Sent above the revision the guests already on the entry hold, which a
+  # write to the whole series leaves above the event's own.
+  defp send_notice(recipients, event, owner_user_id, change, charge) do
+    {method, sequence} =
+      IcalMethod.for(change,
+        current_sequence:
+          AttendeeNotifications.sent_sequence(event, SeriesIdentity.entry_uid(event))
+      )
+
+    extra = %{
+      user_id: owner_user_id,
+      removed: change == :attendees_removed,
+      event_notes: if(change == :attendees_added, do: ExchangeNotes.source(event))
+    }
+
+    case AttendeeNotifications.send_immediate(
+           event,
+           recipients,
+           method,
+           sequence,
+           extra,
+           charge
+         ) do
+      :ok -> {:ok, :sent}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  # Held back until the change saved to sync later reaches the calendar. Only
+  # the organiser's guests are owed anything, so nothing is held for anyone
+  # else's event.
+  defp after_replay(before, event, owner_user_id, added, removed) do
+    result =
+      if Recipients.organised_by?(event, owner_user_id),
+        do: hold(before, event, owner_user_id),
+        else: {:ok, :not_organiser}
+
+    %{added: unless_none(added, result), removed: unless_none(removed, result)}
+  end
+
+  defp hold(before, event, owner_user_id) do
+    case Dispatcher.schedule_membership(
+           event.calendar_integration_id,
+           event.uid,
+           before,
+           owner_user_id
+         ) do
+      {:ok, :scheduled} -> {:ok, :after_sync}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp unless_none([], _result), do: {:ok, :noop}
+  defp unless_none(_attendees, result), do: result
+
+  defp attendee_list(event),
+    do: Enum.map(Map.get(event, :attendees) || [], &Attendee.normalise/1)
+
+  # The attendees of `list` whose address `other` does not carry, once each.
+  defp missing_from(list, other) do
+    present = MapSet.new(other, &Recipients.email/1)
+
+    list
+    |> Enum.reject(fn attendee ->
+      email = Recipients.email(attendee)
+      is_nil(email) or MapSet.member?(present, email)
+    end)
+    |> Enum.uniq_by(&Recipients.email/1)
+  end
+end

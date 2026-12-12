@@ -12,7 +12,9 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Integrations.Video.InputValidation, as: VideoInputValidation
   alias Tymeslot.Integrations.Video.ProviderConfig
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.RateLimiter
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.VideoSettings.ComponentView
   alias TymeslotWeb.Dashboard.VideoSettings.FormInput
   alias TymeslotWeb.Helpers.FormErrors
@@ -26,6 +28,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
     {:ok,
      socket
      |> assign(:integrations, [])
+     |> assign(:session_token, nil)
      |> assign(:config_provider, nil)
      |> assign(:selected_provider, nil)
      |> assign(:form_errors, %{})
@@ -34,12 +37,16 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
      |> assign(:testing_connection, nil)
      |> assign(:health_states, %{})
      |> assign(:show_picker, false)
+     |> assign(:awaiting_identity, nil)
      |> assign(:nextcloud_calendars, [])
      |> assign(:copied_nextcloud_login, nil)
      |> assign(:available_video_providers, Directory.list(:video))}
   end
 
   @impl Phoenix.LiveComponent
+  def update(%{identity_confirmed: confirmed?}, socket),
+    do: ConfirmIdentityComponent.resume(socket, confirmed?, &handle_event/3)
+
   def update(assigns, socket) do
     socket =
       socket
@@ -65,8 +72,12 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
   defp maybe_load_integrations(socket, _assigns), do: load_integrations(socket)
 
   @impl Phoenix.LiveComponent
+  # Every way to connect from the picker needs a recent sign-in, so it opens
+  # only after one: a user confirms before typing credentials, not after.
   def handle_event("show_picker", _params, socket) do
-    {:noreply, assign(socket, :show_picker, true)}
+    if ConfirmIdentityComponent.recent_or_request(socket),
+      do: {:noreply, assign(socket, :show_picker, true)},
+      else: {:noreply, socket}
   end
 
   def handle_event("hide_picker", _params, socket) do
@@ -165,6 +176,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
 
   def handle_event("add_integration", %{"integration" => submitted}, socket) do
     user_id = socket.assigns.current_user.id
+    socket = assign(socket, :form_values, submitted)
 
     case with_copied_app_password(submitted, socket.assigns.copied_nextcloud_login, user_id) do
       {:ok, params} ->
@@ -184,7 +196,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
 
         # Credentials that no longer decrypt are precisely what re-running
         # OAuth repairs, so this state reconnects like any other rather than
-        # being treated as an error. `oauth_reconnect_url/2` reads only the
+        # being treated as an error. `oauth_reconnect_url/3` reads only the
         # provider, the row id and the account email, none of which are
         # encrypted, so it works on an undecryptable row.
         {:error, :requires_reencryption, integration} ->
@@ -292,9 +304,15 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
   # Private functions
 
   defp reconnect(socket, user_id, integration) do
-    case Video.oauth_reconnect_url(user_id, integration) do
+    case Video.oauth_reconnect_url(user_id, integration,
+           session_token: socket.assigns.session_token
+         ) do
       {:ok, url} ->
         {:noreply, redirect(socket, external: url)}
+
+      {:error, :reauthentication_required} ->
+        ConfirmIdentityComponent.request()
+        {:noreply, socket}
 
       {:error, _reason} ->
         Flash.error(dgettext("dashboard_video", "Failed to reconnect. Please try again."))
@@ -314,9 +332,22 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
      |> announce_added(integration)}
   end
 
+  # The form keeps what was entered, and is submitted again once confirmed.
+  defp handle_create_result({:error, :reauthentication_required}, _provider, socket) do
+    {:noreply,
+     socket
+     |> assign(:saving, false)
+     |> ConfirmIdentityComponent.request(
+       {"add_integration", %{"integration" => socket.assigns.form_values}}
+     )}
+  end
+
   defp handle_create_result({:error, %Ecto.Changeset{} = changeset}, _provider, socket) do
     base_error(socket, FormErrors.first(changeset, field_labels()))
   end
+
+  defp handle_create_result({:error, {:total_reached, _kind} = refusal}, _provider, socket),
+    do: base_error(socket, AccountTotals.message(refusal))
 
   # A provider with a single fixed host (kMeet) allows one active integration.
   defp handle_create_result({:error, :provider_already_connected}, _provider, socket) do
@@ -453,7 +484,12 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
 
     RateLimit.with_rate_limit(RateLimiter.check(:integration_write, user_id), socket, fn ->
       handle_create_result(
-        Video.create_integration(user_id, provider, FormInput.to_atom_keys(validated_params)),
+        Video.create_integration(
+          user_id,
+          provider,
+          FormInput.to_atom_keys(validated_params),
+          session_token: socket.assigns.session_token
+        ),
         provider,
         assign(socket, :saving, true)
       )
@@ -527,10 +563,19 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
   defp initiate_oauth(socket, provider) do
     user_id = socket.assigns.current_user.id
 
-    case Video.oauth_authorization_url(user_id, provider) do
+    case Video.oauth_authorization_url(user_id, provider,
+           session_token: socket.assigns.session_token
+         ) do
       {:ok, url} ->
         notify_parent({:external_redirect, url})
         {:noreply, socket}
+
+      {:error, :reauthentication_required} ->
+        {:noreply,
+         ConfirmIdentityComponent.request(
+           socket,
+           {"setup_provider", %{"provider" => Atom.to_string(provider)}}
+         )}
 
       {:error, error_message} ->
         Flash.error(error_message)

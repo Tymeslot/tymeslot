@@ -244,7 +244,7 @@ msgstr "Une modification de cette série est encore en cours d’enregistrement.
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Delete failed - queued to retry on next sync. Attendees have not been notified."
-msgstr "Échec de la suppression - nouvelle tentative programmée à la prochaine synchronisation. Les participants n'ont pas été informés."
+msgstr "Échec de la suppression - nouvelle tentative programmée à la prochaine synchronisation. Les participants n’ont pas été informés."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event.ex
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
@@ -255,12 +255,12 @@ msgstr "Trop de nouvelles réunions. Veuillez patienter un instant."
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Someone else organises this meeting, so Tymeslot can't move or split a series you were only invited to."
-msgstr "Cette réunion est organisée par quelqu'un d'autre : Tymeslot ne peut pas déplacer ni scinder une série à laquelle vous êtes seulement invité."
+msgstr "Cette réunion est organisée par quelqu’un d’autre : Tymeslot ne peut pas déplacer ni scinder une série à laquelle vous êtes seulement invité."
 
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This is a group booking. Move it, cancel it or change who attends from the meeting instead."
-msgstr "Il s'agit d'une réservation de groupe. Déplacez-la, annulez-la ou modifiez les participants depuis la réunion."
+msgstr "Il s’agit d’une réservation de groupe. Déplacez-la, annulez-la ou modifiez les participants depuis la réunion."
 
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
@@ -286,12 +286,12 @@ msgstr "Cette série a changé pendant que vous la modifiiez, les événements r
 #: lib/tymeslot_web/live/dashboard/calendar/panel_guests.ex
 #, elixir-autogen, elixir-format
 msgid "Attendee added, but their invitation could not be sent."
-msgstr "Participant ajouté, mais son invitation n'a pas pu être envoyée."
+msgstr "Participant ajouté, mais son invitation n’a pas pu être envoyée."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_guests.ex
 #, elixir-autogen, elixir-format
 msgid "Attendee removed, but they could not be notified."
-msgstr "Participant supprimé, mais il n'a pas pu être notifié."
+msgstr "Participant supprimé, mais il n’a pas pu être notifié."
 
 #: lib/tymeslot_web/components/calendar/reminders_editor.ex
 #, elixir-autogen, elixir-format
@@ -352,7 +352,7 @@ msgstr "Nom de l’invité"
 #: lib/tymeslot_web/components/calendar/reminders_editor.ex
 #, elixir-autogen, elixir-format
 msgid "before the event"
-msgstr "avant l'événement"
+msgstr "avant l’événement"
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_new_form.ex
 #, elixir-autogen, elixir-format
@@ -478,7 +478,7 @@ msgstr "Événement supprimé, mais l’annulation de la réunion a échoué. Le
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Event deleted, but the attendees could not be notified."
-msgstr "Événement supprimé, mais les participants n'ont pas pu être informés."
+msgstr "Événement supprimé, mais les participants n’ont pas pu être informés."
 
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format

@@ -961,3 +961,33 @@ msgstr "Ihre Buchungs-E-Mails werden vorerst über den Absender von Tymeslot ver
 #, elixir-autogen, elixir-format
 msgid "single sign-on"
 msgstr "Single Sign-on"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused"
+msgstr "Eine Buchung auf Ihrer Seite wurde abgewiesen"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Open your dashboard"
+msgstr "Ihr Dashboard öffnen"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Sending limit"
+msgstr "Versandlimit"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Someone booking on your page wanted to bring guests, but inviting them would have passed your sending limit for invitations, so the booking was refused. They were asked to book again without their guests."
+msgstr "jemand wollte auf Ihrer Seite buchen und Gäste mitbringen. Die Gäste einzuladen hätte jedoch Ihr Versandlimit für Einladungen überschritten, daher wurde die Buchung abgewiesen. Die Person wurde gebeten, ohne ihre Gäste erneut zu buchen."
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "The limit counts the invitations sent over the last hour and the last day, so room comes back as they age. Your dashboard shows when."
+msgstr "Das Limit zählt die Einladungen, die innerhalb der letzten Stunde und des letzten Tages verschickt wurden, daher wird mit der Zeit wieder Spielraum frei. Wann, sehen Sie in Ihrem Dashboard."
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused. Bookings without guests are not affected."
+msgstr "Bis Ihr Limit wieder Spielraum bietet, werden Buchungen mit Gästen abgewiesen. Buchungen ohne Gäste sind nicht betroffen."

@@ -24,7 +24,7 @@ msgstr "%{range}, à partir de %{time}"
 #: lib/tymeslot_web/components/dashboard/availability/time_off_period_row.ex
 #, elixir-autogen, elixir-format
 msgid "%{range}, until %{time}"
-msgstr "%{range}, jusqu'à %{time}"
+msgstr "%{range}, jusqu’à %{time}"
 
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #, elixir-autogen, elixir-format
@@ -89,7 +89,7 @@ msgstr "Impossible de retirer votre absence"
 #: lib/tymeslot_web/live/dashboard/availability/time_off_card.ex
 #, elixir-autogen, elixir-format
 msgid "Could not save your time off"
-msgstr "Impossible d'enregistrer votre absence"
+msgstr "Impossible d’enregistrer votre absence"
 
 #: lib/tymeslot_web/live/dashboard/availability/time_off_card.ex
 #, elixir-autogen, elixir-format
@@ -99,18 +99,18 @@ msgstr "En cours et à venir"
 #: lib/tymeslot_web/live/dashboard/availability/time_off_card.ex
 #, elixir-autogen, elixir-format
 msgid "Days you are away. These apply to every schedule and every meeting type, and nobody booking you sees why those days are closed."
-msgstr "Les jours où vous êtes absent. Ils s'appliquent à tous les plannings et à tous les types de réunion, et personne qui réserve avec vous ne voit pourquoi ces jours sont fermés."
+msgstr "Les jours où vous êtes absent. Ils s’appliquent à tous les plannings et à tous les types de réunion, et personne qui réserve avec vous ne voit pourquoi ces jours sont fermés."
 
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #: lib/tymeslot_web/components/dashboard/availability/time_off_period_row.ex
 #, elixir-autogen, elixir-format
 msgid "Edit time off"
-msgstr "Modifier l'absence"
+msgstr "Modifier l’absence"
 
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #, elixir-autogen, elixir-format
 msgid "First day away"
-msgstr "Premier jour d'absence"
+msgstr "Premier jour d’absence"
 
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #, elixir-autogen, elixir-format
@@ -120,7 +120,7 @@ msgstr "Vacances"
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Last day away"
-msgstr "Dernier jour d'absence"
+msgstr "Dernier jour d’absence"
 
 #: lib/tymeslot_web/live/dashboard/availability/time_off_card.ex
 #, elixir-autogen, elixir-format
@@ -156,7 +156,7 @@ msgstr "Retirer"
 #: lib/tymeslot_web/components/dashboard/availability/time_off_period_row.ex
 #, elixir-autogen, elixir-format
 msgid "Remove time off"
-msgstr "Retirer l'absence"
+msgstr "Retirer l’absence"
 
 #: lib/tymeslot_web/components/dashboard/availability/delete_time_off_modal.ex
 #, elixir-autogen, elixir-format
@@ -171,7 +171,7 @@ msgstr "Enregistrer"
 #: lib/tymeslot_web/live/dashboard/availability/time_off_card.ex
 #, elixir-autogen, elixir-format
 msgid "That time off no longer exists"
-msgstr "Cette absence n'existe plus"
+msgstr "Cette absence n’existe plus"
 
 #: lib/tymeslot_web/components/dashboard/availability/delete_time_off_modal.ex
 #, elixir-autogen, elixir-format
@@ -201,7 +201,7 @@ msgstr "Absence retirée"
 #: lib/tymeslot_web/live/dashboard/availability/time_off_card.ex
 #, elixir-autogen, elixir-format
 msgid "Time off that ended in the last %{count} days. It no longer affects your availability."
-msgstr "Absences terminées au cours des %{count} derniers jours. Elles n'ont plus d'effet sur vos disponibilités."
+msgstr "Absences terminées au cours des %{count} derniers jours. Elles n’ont plus d’effet sur vos disponibilités."
 
 #: lib/tymeslot_web/live/dashboard/availability/time_off_card.ex
 #, elixir-autogen, elixir-format
@@ -211,7 +211,7 @@ msgstr "Absence mise à jour"
 #: lib/tymeslot_web/live/dashboard/availability/time_off_card.ex
 #, elixir-autogen, elixir-format
 msgid "You already have the maximum of %{count} time off periods"
-msgstr "Vous avez déjà le maximum de %{count} périodes d'absence"
+msgstr "Vous avez déjà le maximum de %{count} périodes d’absence"
 
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #, elixir-autogen, elixir-format

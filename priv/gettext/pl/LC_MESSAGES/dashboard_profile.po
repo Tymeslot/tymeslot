@@ -176,7 +176,7 @@ msgstr "24h"
 #: lib/tymeslot_web/live/dashboard/profile_settings/time_format_form_component.ex
 #, elixir-autogen, elixir-format
 msgid "Controls how times are shown on your dashboard and in the emails you receive. Your booking page follows each visitor's own language."
-msgstr "Decyduje o tym, jak godziny są pokazywane w panelu i w e-mailach, które dostajesz. Twoja strona rezerwacji podąża za językiem każdego odwiedzającego."
+msgstr "Decyduje o tym, jak godziny są pokazywane w panelu i w e-mailach, które dostajesz. Strona rezerwacji podąża za językiem każdego odwiedzającego."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/time_format_form_component.ex
 #, elixir-autogen, elixir-format

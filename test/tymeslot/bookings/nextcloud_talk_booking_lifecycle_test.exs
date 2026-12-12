@@ -356,12 +356,17 @@ defmodule Tymeslot.Bookings.NextcloudTalkBookingLifecycleTest do
     nextcloud_answers([{200, signed_in()}, {200, talk_capabilities()}])
 
     assert {:ok, %{needs_reauth: false}} =
-             Video.update_integration(user.id, integration.id, %{
-               name: "Nextcloud Talk",
-               base_url: server,
-               client_id: @login,
-               client_secret: @new_app_password
-             })
+             Video.update_integration(
+               user.id,
+               integration.id,
+               %{
+                 name: "Nextcloud Talk",
+                 base_url: server,
+                 client_id: @login,
+                 client_secret: @new_app_password
+               },
+               recent_auth(user.id)
+             )
 
     assert [{:get, _user_url, nil}, {:get, _capabilities_url, nil}] =
              requests(@new_app_password)
@@ -408,12 +413,17 @@ defmodule Tymeslot.Bookings.NextcloudTalkBookingLifecycleTest do
     nextcloud_answers([{200, signed_in()}, {200, talk_capabilities()}])
 
     assert {:ok, %{needs_reauth: false}} =
-             Video.update_integration(user.id, integration.id, %{
-               name: "Nextcloud Talk",
-               base_url: server,
-               client_id: @login,
-               client_secret: @new_app_password
-             })
+             Video.update_integration(
+               user.id,
+               integration.id,
+               %{
+                 name: "Nextcloud Talk",
+                 base_url: server,
+                 client_id: @login,
+                 client_secret: @new_app_password
+               },
+               recent_auth(user.id)
+             )
 
     assert [{:get, user_url, nil}, {:get, capabilities_url, nil}] = requests(@new_app_password)
     assert user_url == server <> "/ocs/v2.php/cloud/user"

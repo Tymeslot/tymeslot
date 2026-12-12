@@ -41,6 +41,7 @@ msgstr "Автентифікація здійснюється через %{provi
 msgid "Back to Dashboard"
 msgstr "Повернутися до панелі керування"
 
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #: lib/tymeslot_web/live/account_live/components.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel"
@@ -388,3 +389,43 @@ msgstr "Надіслано щойно"
 #, elixir-autogen, elixir-format
 msgid "You are the only admin who can sign in, so this account cannot be deleted yet. Make another account an admin first, or ask the server operator to delete it from the release shell."
 msgstr "Ви єдиний адміністратор, який може увійти, тому цей обліковий запис поки не можна видалити. Спершу зробіть адміністратором інший обліковий запис або попросіть оператора сервера видалити його з release shell."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm"
+msgstr "Підтвердити"
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm it's you"
+msgstr "Підтвердьте, що це ви"
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Sign in again with %{provider}"
+msgstr "Увійти знову через %{provider}"
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Sign in again with the account you use for Tymeslot. You'll come back to this page afterwards; anything you typed and didn't save will need entering again."
+msgstr "Увійдіть знову через обліковий запис, з яким ви входите в Tymeslot. Після цього ви повернетеся на цю сторінку; усе, що ви ввели й не зберегли, доведеться ввести ще раз."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Thanks, that's confirmed. You can now make your change."
+msgstr "Дякуємо, підтверджено. Тепер ви можете внести зміну."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "This change can send your emails, bookings or calendar data somewhere else, so it needs a recent sign-in."
+msgstr "Ця зміна може спрямувати ваші листи, бронювання або дані календаря в інше місце, тому для неї потрібен нещодавній вхід у систему."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Your account has no password, and the service you signed up with is not available for signing in at the moment. Set a password with the \"Forgot password\" link on the sign-in page, then try again."
+msgstr "Ваш обліковий запис не має пароля, а сервіс, через який ви зареєструвалися, зараз недоступний для входу. Установіть пароль за посиланням «Забули пароль?» на сторінці входу, а потім спробуйте ще раз."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Your password"
+msgstr "Ваш пароль"

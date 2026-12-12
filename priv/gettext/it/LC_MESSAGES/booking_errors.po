@@ -340,3 +340,8 @@ msgstr "La richiesta di scegliere un nuovo orario per questa riunione è decadut
 #, elixir-autogen, elixir-format
 msgid "A payment for this email is still open for this time. Finish that payment, or try again in about half an hour."
 msgstr "Per questo orario c'è ancora un pagamento in sospeso con questa email. Completalo oppure riprova tra circa mezz'ora."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "Your guests can't be invited right now. Please remove them to book, or try again later."
+msgstr "Al momento non è possibile invitare i tuoi ospiti. Rimuovili per prenotare oppure riprova più tardi."

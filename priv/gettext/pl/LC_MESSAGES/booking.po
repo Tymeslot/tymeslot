@@ -629,9 +629,9 @@ msgstr "Która lokalizacja?"
 #, elixir-autogen, elixir-format
 msgid "This time only has room for %{count} of your guests, so the rest were removed."
 msgid_plural "This time only has room for %{count} of your guests, so the rest were removed."
-msgstr[0] "W tym terminie jest miejsce tylko dla %{count} z Twoich gości, pozostali zostali usunięci."
-msgstr[1] "W tym terminie jest miejsce tylko dla %{count} z Twoich gości, pozostali zostali usunięci."
-msgstr[2] "W tym terminie jest miejsce tylko dla %{count} z Twoich gości, pozostali zostali usunięci."
+msgstr[0] "W tym terminie jest miejsce tylko dla %{count} z twoich gości, pozostali zostali usunięci."
+msgstr[1] "W tym terminie jest miejsce tylko dla %{count} z twoich gości, pozostali zostali usunięci."
+msgstr[2] "W tym terminie jest miejsce tylko dla %{count} z twoich gości, pozostali zostali usunięci."
 
 #: lib/tymeslot_web/themes/shared/guest_booking.ex
 #, elixir-autogen, elixir-format

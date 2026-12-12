@@ -77,13 +77,13 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   alias Tymeslot.Integrations.Calendar.Google.ConferenceData
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig, as: CalendarProviders
+  alias Tymeslot.Integrations.Calendar.WriteDeadline
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Integrations.Video.ProviderConfig, as: VideoProviders
   alias Tymeslot.Integrations.Video.Providers.TeamsProvider
 
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingSchema
-  alias Tymeslot.Workers.CalendarEventWorker
 
   # How long a booking's room waits for the booking's own calendar event, and
   # for the Meet conference Google makes on it, before giving up on it (see
@@ -265,7 +265,7 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   A create still in flight when the video job gives up waiting would leave
   the booking with two rooms, so the margin is the calendar job's own
   deadline for one run
-  (`Tymeslot.Workers.CalendarEventWorker.attempt_timeout_ms/0`), past which
+  (`Tymeslot.Integrations.Calendar.WriteDeadline.ms/0`), past which
   the run cannot record the event, plus the clock skew between nodes. A run
   that adds the room therefore has recorded its event, or never will, before
   the video job can answer `:own_event`. A deadline as long as the wait
@@ -489,10 +489,8 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
 
   # ── Private helpers ──────────────────────────────────────────────────────────
 
-  # Read on each call, as the worker reads its deadline, so the two cannot
-  # drift apart when the deadline is configured.
   defp create_margin_seconds do
-    ceil_div(CalendarEventWorker.attempt_timeout_ms(), 1_000) + @clock_skew_seconds
+    ceil_div(WriteDeadline.ms(), 1_000) + @clock_skew_seconds
   end
 
   defp ceil_div(dividend, divisor), do: div(dividend + divisor - 1, divisor)

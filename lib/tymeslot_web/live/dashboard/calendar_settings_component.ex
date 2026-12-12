@@ -11,12 +11,13 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar
-  alias Tymeslot.Integrations.Calendar.DisplayHelpers
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Profiles
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.CalendarSettings.{ComponentView, ContactsToggle}
-  alias TymeslotWeb.Helpers.IntegrationProviders
+  alias TymeslotWeb.Dashboard.CalendarSettings.Helpers
+  alias TymeslotWeb.Dashboard.CalendarSettings.ProviderConsent
   alias TymeslotWeb.Live.Dashboard.Shared.DashboardHelpers
   alias TymeslotWeb.Live.Shared.Flash
 
@@ -31,12 +32,15 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     {:ok,
      socket
      |> assign(:integrations, [])
-     |> assign(:booking_calendar_ids, %{})
+     |> assign(:session_token, nil)
+     |> assign(:booking_calendars, %{})
      |> assign(:selected_provider, nil)
      |> assign(:is_refreshing, false)
      |> assign(:health_states, %{})
      |> assign(:stuck_changes, %{})
      |> assign(:show_picker, false)
+     |> assign(:picker_hidden, false)
+     |> assign(:awaiting_identity, nil)
      |> assign(:managing_calendar_id, nil)
      |> assign(:rename_error, nil)
      |> assign(:rename_value, nil)
@@ -44,6 +48,9 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
   end
 
   @impl Phoenix.LiveComponent
+  def update(%{identity_confirmed: confirmed?}, socket),
+    do: ConfirmIdentityComponent.resume(socket, confirmed?, &handle_event/3)
+
   def update(assigns, socket) do
     socket =
       socket
@@ -117,12 +124,16 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
   end
 
   @impl Phoenix.LiveComponent
+  # Every way to connect from the picker needs a recent sign-in, so it opens
+  # only after one: a user confirms before typing credentials, not after.
   def handle_event("show_picker", _params, socket) do
-    {:noreply, assign(socket, :show_picker, true)}
+    if ConfirmIdentityComponent.recent_or_request(socket),
+      do: {:noreply, assign(socket, :show_picker, true)},
+      else: {:noreply, socket}
   end
 
   def handle_event("hide_picker", _params, socket) do
-    {:noreply, assign(socket, show_picker: false, selected_provider: nil)}
+    {:noreply, assign(socket, show_picker: false, picker_hidden: false, selected_provider: nil)}
   end
 
   def handle_event("back_to_grid", _params, socket) do
@@ -151,7 +162,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
          %{} = integration <- Enum.find(socket.assigns.integrations, &(&1.id == int_id)),
          {:ok, updated} <-
            Calendar.set_all_events_busy(user_id, int_id, not integration.all_events_busy) do
-      Flash.info(all_events_busy_message(updated.all_events_busy))
+      Flash.info(Helpers.all_events_busy_message(updated.all_events_busy))
       send(self(), {:integration_updated, :calendar})
       {:noreply, load_integrations(socket)}
     else
@@ -197,21 +208,17 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
 
   def handle_event("connect_provider", %{"provider" => provider}, socket)
       when provider in ["google", "outlook"] do
-    case Calendar.initiate_oauth(
-           String.to_existing_atom(provider),
-           socket.assigns.current_user.id
-         ) do
-      {:ok, url} -> send(self(), {:external_redirect, url})
-      {:error, msg} -> Flash.error(msg)
-    end
-
-    {:noreply, socket}
+    {:noreply, ProviderConsent.connect(socket, String.to_existing_atom(provider))}
   end
 
   def handle_event("connect_provider", %{"provider" => provider}, socket)
       when provider in @form_provider_strings do
-    {:noreply,
-     assign(socket, selected_provider: String.to_existing_atom(provider), show_picker: true)}
+    if ConfirmIdentityComponent.recent_or_request(socket) do
+      {:noreply,
+       assign(socket, selected_provider: String.to_existing_atom(provider), show_picker: true)}
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_event("connect_provider", _params, socket) do
@@ -316,6 +323,19 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     )
   end
 
+  def handle_event(
+        "use_for_bookings",
+        %{"integration_id" => id, "calendar_id" => cal_id},
+        socket
+      ) do
+    with_owned_integration(
+      socket,
+      id,
+      &Calendar.set_default_booking_calendar(&1, &2, cal_id),
+      &default_booking_result(socket, &1)
+    )
+  end
+
   def handle_event("rename_integration", %{"integration_id" => id, "name" => name}, socket) do
     metadata = socket.assigns.security_metadata
 
@@ -382,7 +402,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
          {:ok, integration} <- Calendar.get_integration(int_id, user_id) do
       integration
       |> Calendar.test_connection()
-      |> flash_connection_test(integration.provider)
+      |> Helpers.flash_connection_test(integration.provider)
 
       {:noreply, socket}
     else
@@ -397,10 +417,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
   end
 
   def handle_event("upgrade_scope", %{"id" => id}, socket),
-    do: reauthorise(socket, id, &Calendar.initiate_scope_upgrade/2)
+    do: reauthorise(socket, id, :scope_upgrade)
 
   def handle_event("reconnect_oauth", %{"id" => id}, socket),
-    do: reauthorise(socket, id, &Calendar.initiate_reconnect/2)
+    do: reauthorise(socket, id, :reconnect)
 
   # --- Async Handlers ---
 
@@ -471,8 +491,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
   defp assign_booking_calendars(socket) do
     assign(
       socket,
-      :booking_calendar_ids,
-      Calendar.booking_calendar_ids_by_integration(
+      :booking_calendars,
+      Calendar.booking_calendars_by_integration(
         socket.assigns.current_user.id,
         socket.assigns.integrations
       )
@@ -496,6 +516,24 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     Flash.error(dgettext("dashboard_calendar_settings", "Failed to update selection"))
     {:noreply, socket}
   end
+
+  defp default_booking_result(socket, {:ok, _updated}) do
+    Flash.info(
+      dgettext(
+        "dashboard_calendar_settings",
+        "Meeting types that name no calendar now book into this one."
+      )
+    )
+
+    {:noreply, load_integrations(socket)}
+  end
+
+  defp default_booking_result(socket, {:error, :not_bookable}) do
+    Flash.error(dgettext("dashboard_calendar_settings", "This calendar cannot take bookings."))
+    {:noreply, load_integrations(socket)}
+  end
+
+  defp default_booking_result(socket, error), do: calendar_choice_result(socket, error)
 
   defp load_stuck_changes(socket),
     do: assign(socket, :stuck_changes, Calendar.stuck_changes(socket.assigns.current_user.id))
@@ -578,29 +616,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
 
   defp shown_ids(_params), do: []
 
-  defp flash_connection_test({:ok, message}, _provider), do: Flash.info(message)
-
-  defp flash_connection_test({:error, {:rate_limited, _message} = refusal}, _provider),
-    do: Flash.error(IntegrationProviders.connection_test_refusal_message(refusal))
-
-  defp flash_connection_test({:error, :unattributable}, _provider),
-    do: Flash.error(IntegrationProviders.connection_test_refusal_message(:unattributable))
-
-  # An interactive test already words most failures; a reason that arrives
-  # unworded is given the sentence the reconnect form shows for it.
-  defp flash_connection_test({:error, reason}, provider) do
-    Flash.error(
-      dgettext("dashboard_calendar_settings", "Connection test failed: %{reason}",
-        reason: connection_failure_text(reason, provider)
-      )
-    )
-  end
-
-  defp connection_failure_text(reason, _provider) when is_binary(reason), do: reason
-
-  defp connection_failure_text(reason, provider),
-    do: DisplayHelpers.connection_error_message(reason, provider)
-
   defp parse_int(id) when is_integer(id), do: {:ok, id}
 
   defp parse_int(id) when is_binary(id) do
@@ -615,35 +630,12 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
   @impl Phoenix.LiveComponent
   def render(assigns), do: ComponentView.settings(assigns)
 
-  defp all_events_busy_message(true),
-    do: dgettext("dashboard_calendar_settings", "Every event in this calendar now blocks time")
-
-  defp all_events_busy_message(false),
-    do:
-      dgettext(
-        "dashboard_calendar_settings",
-        "Events this calendar marks as free no longer block time"
-      )
-
-  # Sends the browser to the provider to reauthorise one of the user's OAuth
-  # integrations; `initiate` starts the flow and returns its URL.
-  defp reauthorise(socket, id, initiate) do
-    with {:ok, int_id} <- parse_int(id),
-         {:ok, url} <- initiate.(socket.assigns.current_user.id, int_id) do
-      send(self(), {:external_redirect, url})
-      {:noreply, socket}
-    else
-      {:error, :not_found} ->
-        Flash.error(dgettext("dashboard_calendar_settings", "Integration not found"))
-        {:noreply, socket}
-
-      {:error, msg} when is_binary(msg) ->
-        Flash.error(msg)
-        {:noreply, socket}
-
-      _other ->
-        Flash.error(dgettext("dashboard_calendar_settings", "Invalid request"))
-        {:noreply, socket}
+  defp reauthorise(socket, id, kind) do
+    case parse_int(id) do
+      {:ok, integration_id} -> ProviderConsent.reauthorise(socket, integration_id, kind)
+      :error -> Flash.error(dgettext("dashboard_calendar_settings", "Invalid request"))
     end
+
+    {:noreply, socket}
   end
 end

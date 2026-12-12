@@ -64,10 +64,10 @@ defmodule Tymeslot.Integrations.Shared.OAuth.AccountMatch do
   Creates a record with race condition protection against unique account constraint violations.
 
   If create fails with a unique account violation, retries by looking up the existing
-  record and updating it instead.
+  record and updating it instead. Any other refusal is returned as it is.
   """
   @spec create_with_race_protection(
-          create_fn :: (-> {:ok, any()} | {:error, Ecto.Changeset.t()}),
+          create_fn :: (-> {:ok, any()} | {:error, any()}),
           lookup_fn :: (-> {:ok, any()} | {:error, :not_found}),
           update_fn :: (any() -> {:ok, any()} | {:error, any()})
         ) :: {:ok, any()} | {:error, any()}
@@ -85,6 +85,9 @@ defmodule Tymeslot.Integrations.Shared.OAuth.AccountMatch do
         else
           {:error, cs}
         end
+
+      {:error, _reason} = refused ->
+        refused
     end
   end
 

@@ -4,6 +4,8 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   """
   import Ecto.Query, warn: false
   alias Tymeslot.Invitations.InvitationSchema
+  alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
 
@@ -87,6 +89,52 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
       )
 
     Repo.all(query)
+  end
+
+  @doc "Counts the user's meeting types that are not archived."
+  @spec count_unarchived(integer()) :: non_neg_integer()
+  def count_unarchived(user_id) do
+    MeetingTypeSchema
+    |> where([mt], mt.user_id == ^user_id and not mt.is_archived)
+    |> Repo.aggregate(:count)
+  end
+
+  @doc """
+  Archives every one-off event type none of whose live planned sessions
+  ends after `now`, returning how many.
+  """
+  @spec archive_finished_one_offs(DateTime.t()) :: non_neg_integer()
+  def archive_finished_one_offs(%DateTime{} = now) do
+    ongoing =
+      MeetingSchema
+      |> MeetingState.where_slot_live()
+      |> where([m], m.planned and m.meeting_type_id == parent_as(:type).id and m.end_time > ^now)
+
+    finished =
+      from(mt in MeetingTypeSchema,
+        as: :type,
+        where: mt.one_off and not mt.is_archived and not exists(ongoing)
+      )
+
+    {count, _rows} =
+      Repo.update_all(finished,
+        set: [is_archived: true, updated_at: DateTime.truncate(now, :second)]
+      )
+
+    count
+  end
+
+  @doc "Unarchives the one-off event type `meeting_type_id`, if it is archived."
+  @spec unarchive_one_off(pos_integer()) :: :ok
+  def unarchive_one_off(meeting_type_id) do
+    archived =
+      from(mt in MeetingTypeSchema,
+        where: mt.id == ^meeting_type_id and mt.one_off and mt.is_archived
+      )
+
+    Repo.update_all(archived, set: [is_archived: false])
+
+    :ok
   end
 
   @doc """
@@ -277,6 +325,23 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
             mt.target_calendar_id in ^calendar_ids and not mt.is_archived,
         order_by: [asc: mt.name, asc: mt.id],
         select: mt.name
+      )
+    )
+  end
+
+  @doc """
+  How many of the user's unarchived meeting types name each
+  `{calendar_integration_id, target_calendar_id}` pair, `{nil, nil}` counting
+  those that name no calendar.
+  """
+  @spec booking_destination_counts(integer()) ::
+          [{integer() | nil, String.t() | nil, pos_integer()}]
+  def booking_destination_counts(user_id) do
+    Repo.all(
+      from(mt in MeetingTypeSchema,
+        where: mt.user_id == ^user_id and not mt.is_archived,
+        group_by: [mt.calendar_integration_id, mt.target_calendar_id],
+        select: {mt.calendar_integration_id, mt.target_calendar_id, count(mt.id)}
       )
     )
   end

@@ -180,8 +180,8 @@ msgstr[1] "%{count} séances annulées. Le participant a été informé."
 #, elixir-autogen, elixir-format
 msgid "%{count} session confirmed. The invitee has been told."
 msgid_plural "All %{count} sessions confirmed. The invitee has been told."
-msgstr[0] "%{count} séance confirmée. L'invité a été prévenu."
-msgstr[1] "Les %{count} séances sont confirmées. L'invité a été prévenu."
+msgstr[0] "%{count} séance confirmée. L’invité a été prévenu."
+msgstr[1] "Les %{count} séances sont confirmées. L’invité a été prévenu."
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex
 #, elixir-autogen, elixir-format
@@ -245,7 +245,7 @@ msgstr "Saisissez un montant de remboursement partiel valide."
 #: lib/tymeslot_web/components/dashboard/meetings/decline_request_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Every session is released immediately and %{name} is told none was confirmed."
-msgstr "Toutes les séances sont aussitôt libérées et %{name} est informé qu'aucune n'a été confirmée."
+msgstr "Toutes les séances sont aussitôt libérées et %{name} est informé qu’aucune n’a été confirmée."
 
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_series_modal.ex
 #, elixir-autogen, elixir-format
@@ -260,14 +260,14 @@ msgstr "Il ne reste aucune séance à annuler dans cette série."
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_series_modal.ex
 #, elixir-autogen, elixir-format
 msgid "One session's share of the series payment for each session cancelled."
-msgstr "Pour chaque séance annulée, la part d'une séance dans le paiement de la série."
+msgstr "Pour chaque séance annulée, la part d’une séance dans le paiement de la série."
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
 msgid "Part of a request for %{count} session"
 msgid_plural "Part of a request for %{count} sessions"
-msgstr[0] "Fait partie d'une demande de %{count} séance"
-msgstr[1] "Fait partie d'une demande de %{count} séances"
+msgstr[0] "Fait partie d’une demande de %{count} séance"
+msgstr[1] "Fait partie d’une demande de %{count} séances"
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
 #, elixir-autogen, elixir-format
@@ -315,7 +315,7 @@ msgstr "Cette série est introuvable."
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
 msgid "The sessions could not be cancelled. Please try again."
-msgstr "Impossible d'annuler les séances. Veuillez réessayer."
+msgstr "Impossible d’annuler les séances. Veuillez réessayer."
 
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_series_modal.ex
 #, elixir-autogen, elixir-format
@@ -386,30 +386,30 @@ msgstr[1] "%{count} séances annulées sans remboursement, car le paiement date 
 #, elixir-autogen, elixir-format
 msgid "%{count} session cancelled without a refund: the payment is under dispute. Settle the dispute in Stripe first."
 msgid_plural "%{count} sessions cancelled without a refund: the payment is under dispute. Settle the dispute in Stripe first."
-msgstr[0] "%{count} séance annulée sans remboursement, car le paiement fait l'objet d'un litige. Réglez d'abord le litige dans Stripe."
-msgstr[1] "%{count} séances annulées sans remboursement, car le paiement fait l'objet d'un litige. Réglez d'abord le litige dans Stripe."
+msgstr[0] "%{count} séance annulée sans remboursement, car le paiement fait l’objet d’un litige. Réglez d’abord le litige dans Stripe."
+msgstr[1] "%{count} séances annulées sans remboursement, car le paiement fait l’objet d’un litige. Réglez d’abord le litige dans Stripe."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} session cancelled without a refund: the series was not paid."
 msgid_plural "%{count} sessions cancelled without a refund: the series was not paid."
-msgstr[0] "%{count} séance annulée sans remboursement, car la série n'a pas été payée."
-msgstr[1] "%{count} séances annulées sans remboursement, car la série n'a pas été payée."
+msgstr[0] "%{count} séance annulée sans remboursement, car la série n’a pas été payée."
+msgstr[1] "%{count} séances annulées sans remboursement, car la série n’a pas été payée."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
 msgid "No refund can be made: the payment is older than the 60-day refund window. You can refund it from Stripe."
-msgstr "Aucun remboursement n'est possible, car le paiement date de plus de 60 jours et dépasse le délai de remboursement. Vous pouvez le rembourser depuis Stripe."
+msgstr "Aucun remboursement n’est possible, car le paiement date de plus de 60 jours et dépasse le délai de remboursement. Vous pouvez le rembourser depuis Stripe."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
 msgid "No refund can be made: the payment is under dispute. Settle the dispute in Stripe first."
-msgstr "Aucun remboursement n'est possible, car le paiement fait l'objet d'un litige. Réglez d'abord le litige dans Stripe."
+msgstr "Aucun remboursement n’est possible, car le paiement fait l’objet d’un litige. Réglez d’abord le litige dans Stripe."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
 msgid "No refund can be made: the series was not paid."
-msgstr "Aucun remboursement n'est possible, car la série n'a pas été payée."
+msgstr "Aucun remboursement n’est possible, car la série n’a pas été payée."
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
 #, elixir-autogen, elixir-format
@@ -426,9 +426,9 @@ msgstr[1] "%{count} séances annulées. Le remboursement de %{amount} est en cou
 #: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
 #, elixir-autogen, elixir-format
 msgid "%{lost} lost in a dispute"
-msgstr "%{lost} perdus lors d'un litige"
+msgstr "%{lost} perdus lors d’un litige"
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
 #, elixir-autogen, elixir-format
 msgid "%{refunded} refunded so far, plus %{lost} lost in a dispute"
-msgstr "%{refunded} remboursés à ce jour, plus %{lost} perdus lors d'un litige"
+msgstr "%{refunded} remboursés à ce jour, plus %{lost} perdus lors d’un litige"

@@ -225,7 +225,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCardTest do
       }
 
       html = render_component(&WebhookCard.webhook_card/1, assigns)
-      assert html =~ "Too many consecutive failures: HTTP 500"
+      assert html =~ "Disabled: too many consecutive delivery failures"
     end
 
     test "renders testing state with the button disabled and showing 'Testing' label" do

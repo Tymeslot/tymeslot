@@ -25,7 +25,7 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
       disagree with what was actually persisted.
 
   In both directions the rule is the same: the old room is deleted
-  (`Tymeslot.Workers.VideoSyncWorker.release/1`), and a room is created on the
+  (`Tymeslot.Meetings.VideoRoomRelease.release/1`), and a room is created on the
   new integration where there is one (`Tymeslot.Workers.VideoRoomWorker`).
   Moving between two options on the *same* integration keeps the room, whose
   times the ordinary reschedule sync already moves.
@@ -53,8 +53,9 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
   alias Tymeslot.ContentTranslations.AttendeeTexts
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
+  alias Tymeslot.Meetings.VideoRoomRelease
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.Workers.{VideoRoomWorker, VideoSyncWorker}
+  alias Tymeslot.Workers.VideoRoomWorker
 
   # Everything `Tymeslot.Meetings.VideoRooms` writes when it attaches a room,
   # bar the Teams uid rewrite: the uid is the meeting's calendar identity from
@@ -110,7 +111,7 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
   def release_abandoned_room(%Meeting{}, %Meeting{video_room_id: nil}), do: :ok
 
   def release_abandoned_room(%Meeting{}, %Meeting{video_room_id: room_id} = original) do
-    case VideoSyncWorker.release(original) do
+    case VideoRoomRelease.release(original) do
       {:ok, _status} ->
         :ok
 

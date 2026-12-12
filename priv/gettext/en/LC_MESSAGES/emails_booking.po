@@ -705,3 +705,18 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Add to calendar"
 msgstr ""
+
+#: lib/tymeslot/emails/templates/appointment_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting scheduled"
+msgstr ""
+
+#: lib/tymeslot/emails/templates/appointment_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting scheduled: %{title} - %{date}"
+msgstr ""
+
+#: lib/tymeslot/emails/templates/appointment_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Your meeting is set, and everyone on it is invited."
+msgstr ""

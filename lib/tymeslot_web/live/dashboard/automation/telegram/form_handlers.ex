@@ -7,6 +7,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.FormHandlers do
   use Gettext, backend: TymeslotWeb.Gettext
 
   import Phoenix.Component, only: [assign: 3]
+  import Tymeslot.Features.AccessErrors, only: [is_access_error: 1]
 
   alias Tymeslot.Telegram
   alias Tymeslot.Telegram.InputValidation, as: TelegramInputValidation
@@ -42,7 +43,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.FormHandlers do
            |> assign(:telegram_link_timer, timer_ref)
            |> assign(:telegram_form_is_stub, true)}
 
-        {:error, reason} when reason in [:insufficient_plan, :feature_access_checker_failed] ->
+        {:error, reason} when is_access_error(reason) ->
           {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
 
         {:error, _reason} ->

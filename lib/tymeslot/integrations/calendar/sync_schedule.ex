@@ -15,6 +15,9 @@ defmodule Tymeslot.Integrations.Calendar.SyncSchedule do
     * a **stale threshold**, after which the grid shows the integration's
       events as out of date.
 
+  CalDAV-based integrations also get a forced **full fetch** once a day
+  (`full_fetch_due?/2`).
+
   The stale threshold is deliberately longer than the interval: it is the
   interval plus the queue wait, network latency and retries a sync can
   take, so a calendar syncing on schedule never reads as stale.
@@ -32,6 +35,13 @@ defmodule Tymeslot.Integrations.Calendar.SyncSchedule do
   alias Tymeslot.Workers.SyncExchangeCalendarWorker
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
   alias Tymeslot.Workers.SyncIcsCalendarWorker
+
+  # A CalDAV sync skips collections and events it judges unchanged, so a
+  # change those checks miss would stay missed; a full fetch once a day
+  # recovers it. Its reconcile transaction is atomic
+  # (`SyncReconciler.process_full_fetch/6`), so the cache always commits
+  # cleanly and a slow cadence does not risk persistent drift.
+  @full_fetch_interval_seconds 24 * 3600
 
   # Google and Outlook are synced on every sweep (every 15 minutes): their
   # webhooks keep them current, and the sweep is the net for a missed one.
@@ -170,6 +180,22 @@ defmodule Tymeslot.Integrations.Calendar.SyncSchedule do
       {:error, :unsupported_provider} -> false
     end
   end
+
+  @doc """
+  Whether the fallback sweep should force a full fetch of `integration` at
+  `now`: a CalDAV-based integration never fully fetched, or last fully
+  fetched over a day ago. False for every other provider.
+  """
+  @spec full_fetch_due?(CalendarIntegrationSchema.t(), DateTime.t()) :: boolean()
+  def full_fetch_due?(%{provider: provider} = integration, now) do
+    provider in ProviderConfig.caldav_based_provider_strings() and
+      not fully_fetched_since?(integration, DateTime.add(now, -@full_fetch_interval_seconds))
+  end
+
+  defp fully_fetched_since?(%{last_full_sync_at: nil}, _cutoff), do: false
+
+  defp fully_fetched_since?(%{last_full_sync_at: at}, cutoff),
+    do: not DateTime.before?(at, cutoff)
 
   @doc """
   Whether `integration`'s cached events are stale at `now`: never synced, or

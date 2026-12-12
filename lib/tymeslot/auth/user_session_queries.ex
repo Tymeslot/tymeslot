@@ -9,18 +9,58 @@ defmodule Tymeslot.Auth.UserSessionQueries do
 
   @doc """
   Creates a session for a user. The plaintext `token` is hashed before storage;
-  only its hash is persisted.
+  only its hash is persisted. `authenticated_at` is when the user proved who
+  they are for it; `nil` records no such moment.
   """
-  @spec create_session(integer(), String.t(), DateTime.t()) ::
+  @spec create_session(integer(), String.t(), DateTime.t(), DateTime.t() | nil) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t()}
-  def create_session(user_id, token, expires_at) do
+  def create_session(user_id, token, expires_at, authenticated_at \\ nil) do
     %UserSessionSchema{}
     |> UserSessionSchema.changeset(%{
       user_id: user_id,
       token_hash: hash_token(token),
-      expires_at: expires_at
+      expires_at: expires_at,
+      authenticated_at: authenticated_at
     })
     |> Repo.insert()
+  end
+
+  @doc """
+  The unexpired session `token` names, if it belongs to `user_id`.
+  """
+  @spec get_live_session_for_user(String.t(), integer()) :: UserSessionSchema.t() | nil
+  def get_live_session_for_user(token, user_id) when is_binary(token) and is_integer(user_id) do
+    token_hash = Token.hash_token(token)
+
+    Repo.one(
+      from(s in UserSessionSchema,
+        where:
+          s.token_hash == ^token_hash and s.user_id == ^user_id and
+            s.expires_at > ^DateTime.utc_now()
+      )
+    )
+  end
+
+  @doc """
+  Records `at` as the moment the unexpired session `token` names, belonging to
+  `user_id`, was last authenticated. Returns how many rows it updated (0 or 1).
+  """
+  @spec mark_authenticated(String.t(), integer(), DateTime.t()) :: non_neg_integer()
+  def mark_authenticated(token, user_id, %DateTime{} = at)
+      when is_binary(token) and is_integer(user_id) do
+    token_hash = Token.hash_token(token)
+
+    {count, _rows} =
+      Repo.update_all(
+        from(s in UserSessionSchema,
+          where:
+            s.token_hash == ^token_hash and s.user_id == ^user_id and
+              s.expires_at > ^DateTime.utc_now()
+        ),
+        set: [authenticated_at: DateTime.truncate(at, :second)]
+      )
+
+    count
   end
 
   defp hash_token(token) when is_binary(token), do: Token.hash_token(token)

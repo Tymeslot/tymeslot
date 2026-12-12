@@ -32,6 +32,22 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   def event_identifier(meeting), do: meeting.calendar_uid
 
   @doc """
+  Puts the key naming this create of the meeting's event into `event_data`,
+  so that a provider which can replay a create (Outlook's `transactionId`)
+  answers a retry with the event an earlier attempt wrote but never heard
+  back about, rather than writing a second.
+
+  The key carries the event the new one supersedes (the meeting's own UID on
+  its first create), so a deliberate re-create, after the event was deleted,
+  while it moves calendars or when it is replaced, is a new create and not a
+  replay.
+  """
+  @spec with_creation_key(map(), MeetingSchema.t()) :: map()
+  def with_creation_key(event_data, meeting) do
+    Map.put(event_data, :creation_key, "#{meeting.id}:#{event_identifier(meeting)}")
+  end
+
+  @doc """
   Persists the provider mapping after a successful create. If persistence
   fails, the provider event already exists but the meeting doesn't carry its
   UID/provider_event_id — so a worker retry of `create` would create a

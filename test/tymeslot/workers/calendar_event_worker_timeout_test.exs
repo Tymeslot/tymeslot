@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTimeoutTest do
   import Tymeslot.Factory
 
   alias ExUnit.CaptureLog
+  alias Tymeslot.Integrations.Calendar.WriteDeadline
   alias Tymeslot.Workers.CalendarEventWorker
 
   setup :verify_on_exit!
@@ -36,10 +37,10 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTimeoutTest do
   end
 
   # `MeetingProvisioning.booking_event_video_fields/1` counts on a run
-  # recording nothing once `attempt_timeout_ms/0` has passed: a create still
+  # recording nothing once `WriteDeadline.ms/0` has passed: a create still
   # running after it could record an event carrying a room after the video
   # job has made one of its own.
-  describe "attempt_timeout_ms/0 bounds a run" do
+  describe "WriteDeadline.ms/0 bounds a run" do
     test "a run's calendar work is stopped at the deadline, not left running" do
       meeting = insert(:meeting)
       test_pid = self()
@@ -54,7 +55,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTimeoutTest do
       # a loaded machine too.
       with_scoped_config(:tymeslot, :calendar_timeout_ms, 1_000)
 
-      assert CalendarEventWorker.attempt_timeout_ms() == 1_000
+      assert WriteDeadline.ms() == 1_000
 
       assert {:snooze, _seconds} =
                perform_job(CalendarEventWorker, %{

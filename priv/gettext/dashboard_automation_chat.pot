@@ -728,6 +728,7 @@ msgstr ""
 msgid "repeatedly rate-limited by Telegram"
 msgstr ""
 
+#: lib/tymeslot_web/live/dashboard/automation/slack_card.ex
 #: lib/tymeslot_web/live/dashboard/automation/telegram_card.ex
 #, elixir-autogen, elixir-format
 msgid "too many consecutive delivery failures"
@@ -868,4 +869,19 @@ msgstr ""
 #: lib/tymeslot_web/live/dashboard/automation/telegram/form_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to initialise integration. Please try again."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/automation/slack_card.ex
+#, elixir-autogen, elixir-format
+msgid "access was revoked in Slack"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/automation/slack_card.ex
+#, elixir-autogen, elixir-format
+msgid "the Slack workspace or account was deactivated"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/automation/slack_card.ex
+#, elixir-autogen, elixir-format
+msgid "the channel was deleted or the bot can no longer see it"
 msgstr ""

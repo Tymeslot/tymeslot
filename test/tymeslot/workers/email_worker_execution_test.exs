@@ -13,10 +13,10 @@ defmodule Tymeslot.Workers.EmailWorkerExecutionTest do
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
+  alias Tymeslot.Jobs.DeliveryClaims
+  alias Tymeslot.Jobs.DeliveryClaims.DeliveryClaimQueries
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
-  alias Tymeslot.Workers.DeliveryClaims
-  alias Tymeslot.Workers.DeliveryClaims.DeliveryClaimQueries
   alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!

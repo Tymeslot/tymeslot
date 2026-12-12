@@ -19,7 +19,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted do
   (`Refunds.request_remaining_refund/2`) if the slot has been taken since. Also a
   no-op when the session's `payment_status` is not `"paid"` (an
   asynchronous payment method still settling), matching the gate
-  `ReconcileAwaitingPayments.dispatch/2` applies when it replays this
+  `CheckoutReconciliation.reconcile/1` applies when it replays this
   same event.
 
   The payment of a paid series is handed to `Webhooks.SeriesCheckoutCompleted`,
@@ -46,6 +46,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted do
 
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Activation
+  alias Tymeslot.Bookings.GuestBudget
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.HeldMeetings
@@ -92,7 +93,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted do
   defp do_handle(_other), do: {{:error, :permanent, :invalid_event}, :error}
 
   # Mirrors the `%{"payment_status" => "paid"} = session` gate
-  # `ReconcileAwaitingPayments.dispatch/2` applies before replaying this same
+  # `CheckoutReconciliation.reconcile/1` applies before replaying this same
   # event. Without it, an asynchronous payment method (e.g. SEPA Direct
   # Debit) fires this event with `payment_status: "unpaid"` and this handler
   # would confirm the meeting before the money has actually settled.
@@ -212,6 +213,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted do
   # them to work.  A failure here does not roll back the payment
   # transition: the read is handed to `Workers.BackfillCharge`.
   defp after_payment(paid, meeting, pending, object) do
+    GuestBudget.spend(meeting)
     PaymentCompletion.backfill_charge_id(paid, object)
     PaymentCompletion.emit_payment_succeeded(paid, meeting)
     HeldMeetings.broadcast(meeting.id, :paid)

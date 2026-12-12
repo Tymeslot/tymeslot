@@ -1,7 +1,7 @@
 defmodule Tymeslot.Repo.Migrations.CreateJobDeliveryClaims do
   # Records which side effects an Oban job has already claimed, so a job the
   # lifeline plugin rescues does not repeat an email, message or post it
-  # already made. See `Tymeslot.Workers.DeliveryClaims`.
+  # already made. See `Tymeslot.Jobs.DeliveryClaims`.
   #
   # `oban_job_id` deliberately has no foreign key to `oban_jobs`: a job that is
   # run without ever being inserted (`Oban.Testing.perform_job/2`) still carries

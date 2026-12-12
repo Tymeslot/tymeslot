@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.{FixedDates, OfferedTimes}
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Utils.ChangesetErrors
   alias TymeslotWeb.Dashboard.BookingLinkShare
@@ -595,6 +596,9 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
            "dashboard_integrations",
            "This meeting type uses a feature your current plan does not include, so it cannot be duplicated."
          )
+
+  defp duplicate_error_message({:total_reached, _kind} = refusal),
+    do: AccountTotals.message(refusal)
 
   defp duplicate_error_message(reason) do
     PaymentsAccessMessage.for_reason(reason) ||

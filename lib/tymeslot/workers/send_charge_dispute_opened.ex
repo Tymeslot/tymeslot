@@ -7,7 +7,7 @@ defmodule Tymeslot.Workers.SendChargeDisputeOpened do
   `booking_payment` row has been transitioned to `disputed`. Loads a fresh
   booking-payment row inside `perform/1` to avoid acting on stale data.
 
-  The send is claimed through `Tymeslot.Workers.DeliveryClaims`, so a job the
+  The send is claimed through `Tymeslot.Jobs.DeliveryClaims`, so a job the
   Oban lifeline rescues after the email went out does not send it again.
   """
 
@@ -27,9 +27,9 @@ defmodule Tymeslot.Workers.SendChargeDisputeOpened do
   alias Tymeslot.Emails.Templates.ChargeDisputeOpened.DisputeContext
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
-  alias Tymeslot.Workers.DeliveryClaims
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @behaviour ExpectedJobOutcome

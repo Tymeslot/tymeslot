@@ -18,6 +18,7 @@ defmodule Tymeslot.Test.AttendeeEmailDelivery do
   alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Repo
+  alias Tymeslot.SendingBudgetHelpers
   alias Tymeslot.Workers.EmailWorker
 
   # Performs every enqueued email job of `action` with its own args and
@@ -34,10 +35,13 @@ defmodule Tymeslot.Test.AttendeeEmailDelivery do
     end
   end
 
-  # Runs the debounced Worker for an edited event, performs the email job it
-  # enqueued with the job's own args, and returns the one delivered email.
+  # Runs the debounced Worker for an edited event, its guests charged as
+  # "Tell guests" charges them, performs the email job it enqueued with the
+  # job's own args, and returns the one delivered email.
   @spec run_update_to_delivery(map(), (Oban.Job.t() -> term())) :: Swoosh.Email.t()
   def run_update_to_delivery(event, inspect_job \\ fn _job -> :ok end) do
+    event |> Repo.reload!() |> SendingBudgetHelpers.invited_guests!()
+
     assert :ok =
              Testing.perform_job(
                Worker,

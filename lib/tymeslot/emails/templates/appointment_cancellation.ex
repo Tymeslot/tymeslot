@@ -16,7 +16,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
 
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Templates.AppointmentCancellation.RefundNotice
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
 
   alias Tymeslot.Emails.Shared.{
     Buttons,

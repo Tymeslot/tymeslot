@@ -255,3 +255,30 @@ msgstr "Escrever"
 #, elixir-autogen, elixir-format
 msgid "Your booking page can't take bookings without one"
 msgstr "Sem um calendário, sua página de agendamento não pode receber agendamentos"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} at %{time}"
+msgstr "%{day} às %{time}"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused because its guests would have passed your sending limit for invitations (%{moment}). The visitor was asked to book without their guests."
+msgid_plural "%{count} bookings on your pages were refused because their guests would have passed your sending limit for invitations (the latest %{moment}). The visitors were asked to book without their guests."
+msgstr[0] "Um agendamento na sua página foi recusado porque os convidados incluídos nele ultrapassariam seu limite de envio de convites (%{moment}). Pedimos ao visitante que agendasse sem os convidados."
+msgstr[1] "%{count} agendamentos nas suas páginas foram recusados porque os convidados incluídos neles ultrapassariam seu limite de envio de convites (o mais recente: %{moment}). Pedimos aos visitantes que agendassem sem os convidados."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Dismiss"
+msgstr "Dispensar"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused; bookings without guests are not affected. Room comes back: %{moment}."
+msgstr "Até que seu limite volte a ter margem, agendamentos com convidados são recusados; agendamentos sem convidados não são afetados. A margem volta: %{moment}."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Your limit has room again, so bookings with guests go through."
+msgstr "Seu limite voltou a ter margem, então agendamentos com convidados são aceitos."

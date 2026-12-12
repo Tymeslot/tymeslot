@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Components.Dashboard.Appointments.AppointmentDetails do
   use TymeslotWeb, :verified_routes
 
   alias Tymeslot.Agenda.Entry
+  alias Tymeslot.Integrations.Video.JoinHosts
   alias TymeslotWeb.Components.CoreComponents.Buttons
   alias TymeslotWeb.Components.CoreComponents.Containers
   alias TymeslotWeb.Components.CoreComponents.Feedback
@@ -20,17 +21,6 @@ defmodule TymeslotWeb.Components.Dashboard.Appointments.AppointmentDetails do
   alias TymeslotWeb.Dashboard.DashboardFormat
   alias TymeslotWeb.Dashboard.DashboardOverview.SourcePill
   alias TymeslotWeb.Dashboard.DashboardOverviewFormatters
-
-  # Known video hosts and their friendly names. Self-hosted or unrecognised
-  # links still read clearly as a video meeting via the fallback.
-  @video_platforms [
-    {"zoom.us", "Zoom"},
-    {"meet.google.com", "Google Meet"},
-    {"teams.microsoft.com", "Microsoft Teams"},
-    {"teams.live.com", "Microsoft Teams"},
-    {"whereby.com", "Whereby"},
-    {"jit.si", "Jitsi Meet"}
-  ]
 
   attr :entry, Entry, required: true
   attr :timezone, :string, required: true
@@ -143,14 +133,12 @@ defmodule TymeslotWeb.Components.Dashboard.Appointments.AppointmentDetails do
   defp duration_label(%Entry{} = entry),
     do: DashboardFormat.duration(entry.start_at, entry.end_at)
 
-  defp platform_label(url) do
-    host = URI.parse(url).host || ""
-
-    Enum.find_value(@video_platforms, dgettext("dashboard_common", "Video call"), fn {needle,
-                                                                                      name} ->
-      String.contains?(host, needle) && name
-    end)
-  end
+  # A known service by name, any other link by the host it opens: the link may
+  # come from someone else's invitation, so an unfamiliar one is shown as the
+  # address it really leads to.
+  defp platform_label(url),
+    do:
+      JoinHosts.service(url) || JoinHosts.host(url) || dgettext("dashboard_common", "Video call")
 
   # A physical place, if any: never the video link masquerading as a location.
   defp location_place(%Entry{location: nil}), do: nil

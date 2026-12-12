@@ -21,6 +21,7 @@ defmodule Tymeslot.Slack do
   alias Tymeslot.Slack.{
     AccountCleanup,
     API,
+    DisableReason,
     ErrorMessages,
     Install,
     MessageBuilder,
@@ -109,11 +110,7 @@ defmodule Tymeslot.Slack do
 
   @spec toggle_integration(SlackIntegrationSchema.t()) ::
           {:ok, SlackIntegrationSchema.t()}
-          | {:error,
-             Ecto.Changeset.t()
-             | :insufficient_plan
-             | :feature_access_checker_failed
-             | :invalid_state}
+          | {:error, Ecto.Changeset.t() | Features.access_error() | :invalid_state}
   def toggle_integration(%SlackIntegrationSchema{} = integration) do
     status = SlackIntegrationSchema.status(integration)
 
@@ -127,7 +124,7 @@ defmodule Tymeslot.Slack do
 
   @spec reenable_integration(SlackIntegrationSchema.t()) ::
           {:ok, SlackIntegrationSchema.t()}
-          | {:error, Ecto.Changeset.t() | :insufficient_plan | :feature_access_checker_failed}
+          | {:error, Ecto.Changeset.t() | Features.access_error()}
   def reenable_integration(integration) do
     with :ok <- Features.check_access(integration.user_id, :automations_allowed),
          do: SlackQueries.enable_integration(integration)
@@ -329,7 +326,7 @@ defmodule Tymeslot.Slack do
   def record_failure(%SlackIntegrationSchema{} = integration, reason) do
     with {:ok, updated} <- SlackQueries.increment_failure(integration) do
       if updated.failure_count >= max_failure_count() do
-        auto_disable(updated, "Too many consecutive failures: #{reason}")
+        auto_disable(updated, DisableReason.failure_limit(reason))
       else
         {:ok, updated}
       end

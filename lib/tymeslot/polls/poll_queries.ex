@@ -116,6 +116,14 @@ defmodule Tymeslot.Polls.PollQueries do
     |> Repo.aggregate(:count)
   end
 
+  @doc "Counts the user's polls that are not yet over: drafts and open ones."
+  @spec count_unfinished_for_user(pos_integer()) :: non_neg_integer()
+  def count_unfinished_for_user(user_id) do
+    PollSchema
+    |> where([p], p.user_id == ^user_id and p.status in [:draft, :open])
+    |> Repo.aggregate(:count)
+  end
+
   @doc """
   Whether `poll_id` takes votes only from people its host invited, read from
   the database rather than from a struct that may predate the host's switch.
@@ -124,6 +132,18 @@ defmodule Tymeslot.Polls.PollQueries do
   def invite_only?(poll_id) do
     PollSchema
     |> where([p], p.id == ^poll_id and p.invite_only)
+    |> Repo.exists?()
+  end
+
+  @doc """
+  Whether `meeting_id` was confirmed from a poll. A meeting its host manages
+  (`Tymeslot.Meetings.HostManaged`) comes either from a poll or from the
+  host's own calendar; only the poll keeps a link to it.
+  """
+  @spec confirmed_meeting?(Ecto.UUID.t()) :: boolean()
+  def confirmed_meeting?(meeting_id) do
+    PollSchema
+    |> where([p], p.confirmed_meeting_id == ^meeting_id)
     |> Repo.exists?()
   end
 

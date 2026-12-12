@@ -29,6 +29,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGroupEvent do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.InputValidation
   alias Tymeslot.MeetingTypes.OneOffEvents
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Utils.ChangesetErrors
   alias Tymeslot.Utils.UrlBuilder
   alias Tymeslot.Validation.Constraints
@@ -312,6 +313,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGroupEvent do
 
   defp error_message(:group_bookings_not_allowed),
     do: dgettext("dashboard_group_events", "Group events are not included in your plan.")
+
+  defp error_message({:total_reached, _kind} = refusal), do: AccountTotals.message(refusal)
 
   # A rule the checks above do not restate (a link or name taken in the
   # meantime): the changeset says which.

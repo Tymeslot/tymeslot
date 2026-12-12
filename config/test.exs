@@ -35,6 +35,11 @@ config :tymeslot, :poll_email_limits,
   per_recipient_day: 1_000,
   link_requests_per_poll_hour: 1_000
 
+# Accounts younger than this are `:new` (Tymeslot.Security.AccountStanding),
+# so the suite exercises the tightest sending budget a deployment can set.
+# AccountStandingTest covers the default of none.
+config :tymeslot, :new_account_days, 7
+
 # Force core router for tests
 config :tymeslot, :router, TymeslotWeb.Router
 

@@ -97,7 +97,8 @@ defmodule Tymeslot.Integrations.Calendar.LifecycleCacheInvalidationTest do
                  "username" => "alice",
                  "password" => "new"
                },
-               discover: discover
+               discover: discover,
+               session_token: recent_session_token(user)
              )
 
     refute still_cached?.()

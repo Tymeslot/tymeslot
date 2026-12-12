@@ -14,6 +14,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
 
   An event gone by then, deleted or dropped by the replay as elapsed, owes
   nobody anything here: the delete tells its own guests.
+
+  Nothing is charged to the organiser's sending budget here, where a
+  refusal could only be retried into a discarded job and the emails lost:
+  the guests were charged as the edit was asked for, and only those charged
+  for the event are told (`sent_later: true`).
   """
 
   use Oban.Worker, queue: :emails, max_attempts: 5
@@ -58,7 +63,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
     result =
       Repo.transaction(fn ->
         before
-        |> AttendeeNotifications.membership_changed(event, owner_user_id)
+        |> AttendeeNotifications.membership_changed(event, owner_user_id, sent_later: true)
         |> Map.values()
         |> Enum.find_value(fn
           {:error, reason} -> Repo.rollback(reason)

@@ -33,7 +33,7 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Workers.DeliveryClaims
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @behaviour ExpectedJobOutcome

@@ -33,7 +33,7 @@ defmodule Tymeslot.Emails.EmailActions do
 
   A handler is `{module, function}`, called with the args, or
   `{module, function, :with_job_id}`, also called with the Oban job id, which
-  the handler passes to `Tymeslot.Workers.DeliveryClaims` so a rescued job
+  the handler passes to `Tymeslot.Jobs.DeliveryClaims` so a rescued job
   does not repeat a send it already made, or `{module, function, :with_job}`,
   also called with the `Oban.Job` itself (or `nil` when there is none), for
   an email that reports when its job was inserted.
@@ -202,6 +202,8 @@ defmodule Tymeslot.Emails.EmailActions do
     "send_booking_link_email" => {["user_id"], {OnboardingEmails, :handle_booking_link}},
     "send_custom_sender_failing" =>
       {["user_id", "category"], {EmailSendingEmails, :handle_custom_sender_failing}},
+    "send_bookings_refused_by_sending_limit" =>
+      {["user_id"], {EmailSendingEmails, :handle_bookings_refused_by_sending_limit}},
     "send_custom_sender_changed" =>
       {["user_id", "change"], {EmailSendingEmails, :handle_custom_sender_changed, :with_job}},
     # Integrations
@@ -287,6 +289,20 @@ defmodule Tymeslot.Emails.EmailActions do
   @spec required_fields(String.t()) :: {:ok, [String.t()]} | :error
   def required_fields(action) do
     with {:ok, {fields, _handler}} <- Map.fetch(@actions, action), do: {:ok, fields}
+  end
+
+  @doc """
+  Every module the table names as a handler, each once. Each implements
+  `Tymeslot.Notifications.Email.Handler`.
+  """
+  @spec handler_modules() :: [module()]
+  # Built when called rather than into an attribute at compile time, which
+  # would make this module a compile-time dependent of every handler.
+  def handler_modules do
+    @actions
+    |> Enum.map(fn {_action, {_fields, handler}} -> elem(handler, 0) end)
+    |> Enum.uniq()
+    |> Enum.sort()
   end
 
   @doc "The handler that runs `action`."

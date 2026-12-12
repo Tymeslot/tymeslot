@@ -4,6 +4,7 @@ defmodule Tymeslot.Emails.EmailActionsTest do
   @moduletag :emails
 
   alias Tymeslot.Emails.EmailActions
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Workers.EmailWorker
 
   # The names are stored in queued jobs. Renaming one strands every job queued
@@ -28,7 +29,7 @@ defmodule Tymeslot.Emails.EmailActionsTest do
     send_poll_new_times send_poll_cancelled
     send_seat_session_moved send_seat_email_verification send_seat_slot_revived
     send_registration_closed send_booking_link_email
-    send_custom_sender_failing send_custom_sender_changed
+    send_custom_sender_failing send_custom_sender_changed send_bookings_refused_by_sending_limit
     send_series_confirmation send_series_cancellation send_series_request
     send_series_request_outcome send_series_request_nudge
     send_released_guest_cancellations send_external_booking_change send_calendar_sync_error
@@ -82,6 +83,23 @@ defmodule Tymeslot.Emails.EmailActionsTest do
           do: {name, handler}
 
     assert missing == []
+  end
+
+  # `EmailHandlers.expected_discard?/1` asks exactly these modules, so one
+  # missing from the list, or not answering, would have its expected discards
+  # recorded as faults.
+  test "handler_modules/0 lists every handler module once, each a Handler" do
+    named =
+      for name <- EmailActions.names(), uniq: true do
+        {:ok, handler} = EmailActions.handler(name)
+        elem(handler, 0)
+      end
+
+    modules = EmailActions.handler_modules()
+
+    assert Enum.sort(modules) == Enum.sort(named)
+    assert modules == Enum.uniq(modules)
+    assert Enum.reject(modules, &handler?/1) == []
   end
 
   test "every action requires at least one arg besides its name" do
@@ -138,5 +156,11 @@ defmodule Tymeslot.Emails.EmailActionsTest do
 
   defp loaded_export?(module, fun, arity) do
     Code.ensure_loaded?(module) and function_exported?(module, fun, arity)
+  end
+
+  # Declaring the behaviour makes the compiler check the callback is there.
+  defp handler?(module) do
+    Code.ensure_loaded?(module) and
+      Handler in List.flatten(Keyword.get_values(module.__info__(:attributes), :behaviour))
   end
 end

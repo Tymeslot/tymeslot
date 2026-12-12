@@ -83,6 +83,28 @@ defmodule Tymeslot.Emails.Shared.Meeting.VideoSectionTest do
       assert expected_text == Styles.surface()
       assert Colour.contrast_ratio(expected_text, accent_deep) >= 4.5
     end
+
+    test "names the host the button opens under it" do
+      html = VideoSection.video_meeting_section(:confirmed, "https://Meet.Example.org:8443/r?x=1")
+
+      [_before, after_button] = String.split(html, "</mj-button>")
+      assert after_button =~ "Opens meet.example.org"
+    end
+
+    test "names the host a browser opens, not the one a disguised link imitates" do
+      html = VideoSection.video_meeting_section(:confirmed, "https://evil.example\\@zoom.us/j/1")
+
+      assert html =~ "Opens evil.example"
+      refute html =~ "Opens zoom.us"
+    end
+  end
+
+  describe "destination/1" do
+    test "is the escaped host line, or nil without a host" do
+      assert VideoSection.destination("https://meet.jit.si/room") == "Opens meet.jit.si"
+      assert VideoSection.destination(nil) == nil
+      assert VideoSection.destination("mailto:host@example.com") == nil
+    end
   end
 
   describe "time_alert_badge/2" do

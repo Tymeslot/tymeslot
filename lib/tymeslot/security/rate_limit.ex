@@ -159,6 +159,33 @@ defmodule Tymeslot.Security.RateLimit do
   end
 
   @doc """
+  Hands back `count` hits that `take/3` charged to every one of `buckets`, for
+  an action that failed once it was charged and so used none of them: the
+  newest `count` live hits of each bucket go, or all of them when it holds
+  fewer.
+
+  The hits handed back need not be the very ones the take inserted, as a
+  concurrent take may have landed since; every hit counts the same until it
+  expires, so the room left is what it would have been without the take.
+  """
+  @spec release([bucket()], non_neg_integer(), integer()) :: :ok
+  def release(buckets, count, now \\ now())
+
+  def release(_buckets, 0, _now), do: :ok
+
+  def release([_first | _rest] = buckets, count, now) when is_integer(count) and count > 0 do
+    guarded(:ok, fn ->
+      Enum.each(scoped_buckets(buckets), fn {key, _window_ms, _limit} ->
+        @table
+        |> :ets.select(live(key, now, :"$_"))
+        |> Enum.sort_by(&elem(&1, 1), :desc)
+        |> Enum.take(count)
+        |> Enum.each(&:ets.delete_object(@table, &1))
+      end)
+    end)
+  end
+
+  @doc """
   How many more hits every one of `buckets` would take right now: the room in
   the tightest, never below zero. Charges nothing.
   """

@@ -16,7 +16,7 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
   import Swoosh.Email
 
   alias Tymeslot.Emails.RecipientLocale
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
 
   alias Tymeslot.Emails.Shared.{
     Buttons,

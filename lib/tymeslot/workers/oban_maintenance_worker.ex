@@ -3,7 +3,7 @@ defmodule Tymeslot.Workers.ObanMaintenanceWorker do
   Performs regular maintenance on Oban jobs:
 
   1. Cleans up stuck jobs in "executing" state
-  2. Deletes delivery claims (`Tymeslot.Workers.DeliveryClaims`) whose job
+  2. Deletes delivery claims (`Tymeslot.Jobs.DeliveryClaims`) whose job
      Oban has pruned
   3. Provides metrics and logging for job health monitoring, and raises an
      `:oban_jobs_force_discarded` admin alert for the jobs it discards
@@ -41,7 +41,7 @@ defmodule Tymeslot.Workers.ObanMaintenanceWorker do
   alias Tymeslot.Infrastructure.ErrorTracking.ObanOutcomes
   alias Tymeslot.Infrastructure.ObanRescue
   alias Tymeslot.Jobs
-  alias Tymeslot.Workers.DeliveryClaims
+  alias Tymeslot.Jobs.DeliveryClaims
 
   @stuck_job_threshold_hours ObanRescue.discard_after_hours()
 

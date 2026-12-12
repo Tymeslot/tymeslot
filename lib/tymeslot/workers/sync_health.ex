@@ -44,7 +44,9 @@ defmodule Tymeslot.Workers.SyncHealth do
   @typedoc """
   The verdict of a sync cycle. `{:completed, notice}` is a cycle that
   completed with something to tell the owner, stored as the integration's
-  `sync_error` (a msgid); `Tymeslot.Workers.CalendarSyncJob` hands Oban `:ok`
+  `sync_error` (a msgid, with the bindings it names:
+  `Tymeslot.Integrations.Shared.StoredReason`);
+  `Tymeslot.Workers.CalendarSyncJob` hands Oban `:ok`
   for it. Every other verdict is what Oban gets.
   """
   @type verdict :: job_result() | {:completed, String.t()}

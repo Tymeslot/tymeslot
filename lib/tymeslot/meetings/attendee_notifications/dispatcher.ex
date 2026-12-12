@@ -116,8 +116,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Dispatcher do
     kind = Atom.to_string(kind)
 
     cond do
-      DispatcherQueries.delete_pending(event_id, kind) > 0 -> {:ok, :cancelled}
-      DispatcherQueries.sent_for?(event_id, kind, due_at) -> {:ok, :sent}
+      DispatcherQueries.delete_pending(Worker, event_id, kind) > 0 -> {:ok, :cancelled}
+      DispatcherQueries.sent_for?(Worker, event_id, kind, due_at) -> {:ok, :sent}
       true -> {:ok, :none}
     end
   end
@@ -125,10 +125,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Dispatcher do
   @doc "When the waiting job for the event + kind is due, or nil when none is waiting."
   @spec pending_due_at(integer, event_kind) :: DateTime.t() | nil
   def pending_due_at(event_id, kind) when is_integer(event_id),
-    do: DispatcherQueries.pending_due_at(event_id, Atom.to_string(kind))
+    do: DispatcherQueries.pending_due_at(Worker, event_id, Atom.to_string(kind))
 
   @spec pending?(integer, event_kind) :: boolean
   def pending?(event_id, kind) when is_integer(event_id) do
-    DispatcherQueries.pending?(event_id, Atom.to_string(kind))
+    DispatcherQueries.pending?(Worker, event_id, Atom.to_string(kind))
   end
 end

@@ -8,8 +8,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPIErrorTaxonomyTest do
 
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI
   alias Tymeslot.Integrations.HealthCheck.ErrorAnalysis
+  alias Tymeslot.Integrations.Shared.RetryAfterMessage
   alias Tymeslot.Security.Encryption
-  alias Tymeslot.Workers.RetryHelpers
 
   setup :verify_on_exit!
 
@@ -92,7 +92,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPIErrorTaxonomyTest do
       end)
 
       assert {:error, :rate_limited, message} = CalendarAPI.list_calendars(integration)
-      assert RetryHelpers.parse_retry_after_from_message(message) == 30
+      assert RetryAfterMessage.parse(message) == 30
       assert ErrorAnalysis.classify_error({:error, :rate_limited, message}) == :transient
     end
 

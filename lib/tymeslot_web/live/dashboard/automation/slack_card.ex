@@ -3,6 +3,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCard do
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Slack.DisableReason
   alias Tymeslot.Slack.SlackIntegrationSchema
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.IntegrationCard
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
@@ -217,8 +218,28 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCard do
   defp disabled_reason_label(nil), do: dgettext("dashboard_automation_chat", "auto-disabled")
   defp disabled_reason_label(""), do: dgettext("dashboard_automation_chat", "auto-disabled")
 
-  defp disabled_reason_label("webhook_url_revoked"),
-    do: dgettext("dashboard_automation_chat", "webhook URL was revoked in Slack")
+  defp disabled_reason_label(reason) when is_binary(reason) do
+    case DisableReason.kind(reason) do
+      :failure_limit ->
+        dgettext("dashboard_automation_chat", "too many consecutive delivery failures")
 
-  defp disabled_reason_label(reason) when is_binary(reason), do: reason
+      :token_revoked ->
+        dgettext("dashboard_automation_chat", "access was revoked in Slack")
+
+      :account_inactive ->
+        dgettext("dashboard_automation_chat", "the Slack workspace or account was deactivated")
+
+      :channel_not_found ->
+        dgettext(
+          "dashboard_automation_chat",
+          "the channel was deleted or the bot can no longer see it"
+        )
+
+      :webhook_url_revoked ->
+        dgettext("dashboard_automation_chat", "webhook URL was revoked in Slack")
+
+      :unknown ->
+        reason
+    end
+  end
 end

@@ -475,6 +475,7 @@ defmodule Tymeslot.Integrations.Calendar.ReconnectionTest do
                  integration.user_id,
                  integration.id,
                  @new_credentials,
+                 session_token: recent_session_token(integration.user_id),
                  discover: discovering(["/calendars/alice/default/", "/calendars/alice/work/"])
                )
 
@@ -499,6 +500,7 @@ defmodule Tymeslot.Integrations.Calendar.ReconnectionTest do
                  integration.user_id,
                  integration.id,
                  @new_credentials,
+                 session_token: recent_session_token(integration.user_id),
                  discover: discovering(["/calendars/alice/home/"])
                )
 
@@ -522,6 +524,7 @@ defmodule Tymeslot.Integrations.Calendar.ReconnectionTest do
                  integration.user_id,
                  integration.id,
                  @new_credentials,
+                 session_token: recent_session_token(integration.user_id),
                  discover: discovering(["cal-1", "cal-2"])
                )
 
@@ -539,6 +542,7 @@ defmodule Tymeslot.Integrations.Calendar.ReconnectionTest do
                  integration.user_id,
                  integration.id,
                  @new_credentials,
+                 session_token: recent_session_token(integration.user_id),
                  discover: fn _provider, _url, _username, _password ->
                    {:error, {:auth, "Unauthorised"}}
                  end
@@ -556,6 +560,7 @@ defmodule Tymeslot.Integrations.Calendar.ReconnectionTest do
                  stranger.id,
                  integration.id,
                  @new_credentials,
+                 session_token: recent_session_token(stranger.id),
                  discover: discovering(["/calendars/alice/default/"])
                )
     end

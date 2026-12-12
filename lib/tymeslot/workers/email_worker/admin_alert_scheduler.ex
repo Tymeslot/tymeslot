@@ -7,6 +7,7 @@ defmodule Tymeslot.Workers.EmailWorker.AdminAlertScheduler do
   """
 
   alias Tymeslot.Emails.EmailScheduler.Helpers
+  alias Tymeslot.Jobs
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.EmailWorker
 
@@ -150,6 +151,27 @@ defmodule Tymeslot.Workers.EmailWorker.AdminAlertScheduler do
   """
   @spec actions() :: [String.t()]
   def actions, do: [@alert_action, @digest_action]
+
+  @doc """
+  Whether a job of `worker`, named as Oban records it (no `Elixir.` prefix),
+  running `action` is one of the admin alert deliveries in `actions/0`.
+  """
+  @spec delivers?(String.t(), term()) :: boolean()
+  def delivers?(worker, action), do: worker == inspect(EmailWorker) and action in actions()
+
+  @doc """
+  How many admin alert emails in `category` were enqueued at or after
+  `since`, in any state, and when the oldest of them was (`nil` when there
+  is none). Digests are not counted.
+  """
+  @spec emailed_since(String.t(), DateTime.t()) :: {non_neg_integer(), DateTime.t() | nil}
+  def emailed_since(category, %DateTime{} = since) do
+    Jobs.count_inserted_since(
+      EmailWorker,
+      %{"action" => @alert_action, "category" => category},
+      since
+    )
+  end
 
   @doc """
   The SHA-256 dedup hash of an alert: its category plus its dedup key. Keys

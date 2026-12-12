@@ -255,3 +255,30 @@ msgstr "Escribir"
 #, elixir-autogen, elixir-format
 msgid "Your booking page can't take bookings without one"
 msgstr "Sin un calendario, tu página de reservas no puede aceptar reservas"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} at %{time}"
+msgstr "%{day} a las %{time}"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused because its guests would have passed your sending limit for invitations (%{moment}). The visitor was asked to book without their guests."
+msgid_plural "%{count} bookings on your pages were refused because their guests would have passed your sending limit for invitations (the latest %{moment}). The visitors were asked to book without their guests."
+msgstr[0] "Se rechazó una reserva en tu página porque sus invitados habrían superado tu límite de envío de invitaciones (%{moment}). Se pidió al visitante que reservara sin sus invitados."
+msgstr[1] "Se rechazaron %{count} reservas en tus páginas porque sus invitados habrían superado tu límite de envío de invitaciones (la más reciente: %{moment}). Se pidió a los visitantes que reservaran sin sus invitados."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Dismiss"
+msgstr "Ocultar"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused; bookings without guests are not affected. Room comes back: %{moment}."
+msgstr "Hasta que vuelvas a tener margen en tu límite, se rechazarán las reservas que incluyan invitados; las reservas sin invitados no se ven afectadas. Volverás a tener margen: %{moment}."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Your limit has room again, so bookings with guests go through."
+msgstr "Ya vuelves a tener margen en tu límite, así que las reservas con invitados se aceptan."

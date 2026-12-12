@@ -49,7 +49,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
   # sent and nothing is built for them.
   defp unused_view(_meeting), do: flunk("no guest here reads the meeting in a view of their own")
 
-  describe "reset_for_new_time/1, then notify_rescheduled/4" do
+  describe "GuestQueries.reset_for_new_time/1, then notify_rescheduled/4" do
     test "resets every answer and asks every guest again, declined ones included" do
       %{meeting: meeting, accepted: accepted, declined: declined} = meeting_with_guests()
 
@@ -60,7 +60,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
         {:ok, :sent}
       end)
 
-      assert :ok = GuestNotifications.reset_for_new_time(meeting)
+      assert GuestQueries.reset_for_new_time(meeting.id) == 2
 
       assert :ok =
                GuestNotifications.notify_rescheduled(meeting, %{uid: meeting.uid}, &unused_view/1)
@@ -315,18 +315,6 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
     end
   end
 
-  describe "reset_for_new_time/1" do
-    test "resets the answers without emailing anyone" do
-      %{meeting: meeting} = meeting_with_guests()
-
-      assert :ok = GuestNotifications.reset_for_new_time(meeting)
-
-      assert Enum.all?(GuestQueries.list_for_meeting(meeting.id), &(&1.status == :pending))
-      # Still on record as invited: approval tells them about the move.
-      assert GuestQueries.list_unsent_for_meeting(meeting.id) == []
-    end
-  end
-
   describe "notify_reapproved/4 (via Approval.approve/1 and the reschedule email job)" do
     defp held(attrs) do
       user = insert(:user)
@@ -346,7 +334,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
 
     test "approving a rescheduled booking sends its invited guests the reschedule email" do
       %{meeting: meeting} = meeting_with_guests(held(%{}))
-      GuestNotifications.reset_for_new_time(meeting)
+      GuestQueries.reset_for_new_time(meeting.id)
 
       expect(EmailServiceMock, :send_reschedule_email_to_organizer, fn _email, _details ->
         {:ok, :sent}

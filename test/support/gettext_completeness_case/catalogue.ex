@@ -25,6 +25,13 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
   alias Tymeslot.Locales
 
   @placeholder ~r/%\{(\w+)\}/
+  # An ASCII apostrophe between two letters: an elision written with the wrong
+  # character. One in markup or a code literal (`href='…'`) has no letter on at
+  # least one side.
+  @ascii_elision ~r/\p{L}'\p{L}/u
+  # Locales whose glossary requires the typographic apostrophe ’ (U+2019). Italian
+  # and Ukrainian glossaries keep the ASCII one.
+  @typographic_apostrophe_locales ["fr"]
   @key_style ~r/\A[a-z][a-z0-9]*(_[a-z0-9]+)+\z/
 
   @enforce_keys [:gettext_path, :domains]
@@ -234,6 +241,16 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
             "has #{map_size(msgstr)}, expected #{nplurals}"
   end
 
+  @spec ascii_apostrophes(t()) :: [String.t()]
+  def ascii_apostrophes(catalogues) do
+    for locale <- locales(catalogues),
+        locale in @typographic_apostrophe_locales,
+        domain <- catalogues.domains,
+        message <- messages(catalogues, locale, domain),
+        Enum.any?(msgstrs(message), &(&1 =~ @ascii_elision)),
+        do: "#{label(catalogues, locale)}/#{domain}: #{msgid(message)}"
+  end
+
   @spec format_list([String.t()]) :: String.t()
   def format_list(items) do
     items
@@ -332,6 +349,11 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
 
   defp untranslated?(%Message.Plural{msgstr: msgstr}),
     do: Enum.any?(msgstr, fn {_index, str} -> text(str) == "" end)
+
+  defp msgstrs(%Message.Singular{msgstr: msgstr}), do: [text(msgstr)]
+
+  defp msgstrs(%Message.Plural{msgstr: msgstr}),
+    do: Enum.map(msgstr, fn {_i, str} -> text(str) end)
 
   # Returns `{unknown, dropped}`. An empty msgstr is a gap, which the completeness
   # check reports where it matters, so it has no placeholders to get wrong here (a

@@ -575,7 +575,6 @@ msgid "This calendar stays read-only: bookings are never written to it. Choose a
 msgstr "Este calendário continua somente leitura: os agendamentos nunca são gravados nele. Escolha outro calendário como destino dos seus agendamentos."
 
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/caldav_reconnect_modal.ex
-#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking calendar always blocks your availability."
 msgstr "Seu calendário de agendamento sempre bloqueia sua disponibilidade."
@@ -725,3 +724,50 @@ msgid "%{names} books into this mailbox's calendar. Choose another calendar for 
 msgid_plural "%{names} book into this mailbox's calendar. Choose another calendar for them first."
 msgstr[0] "%{names} registra os agendamentos no calendário desta caixa de correio. Primeiro escolha outro calendário para esse tipo de reunião."
 msgstr[1] "%{names} registram os agendamentos no calendário desta caixa de correio. Primeiro escolha outro calendário para esses tipos de reunião."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} meeting type books into this calendar."
+msgid_plural "%{count} meeting types book into this calendar."
+msgstr[0] "%{count} tipo de reunião registra os agendamentos neste calendário."
+msgstr[1] "%{count} tipos de reunião registram os agendamentos neste calendário."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Choose a calendar per meeting type"
+msgstr "Escolher um calendário para cada tipo de reunião"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Default for bookings"
+msgstr "Padrão para agendamentos"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "It always blocks your availability."
+msgstr "Ele sempre bloqueia sua disponibilidade."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that name no calendar book into this one."
+msgstr "Os tipos de reunião sem calendário definido registram os agendamentos neste calendário."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that name no calendar book into your default booking calendar."
+msgstr "Os tipos de reunião sem calendário definido registram os agendamentos no seu calendário de agendamento padrão."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Use %{calendar} for bookings"
+msgstr "Usar %{calendar} para agendamentos"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Use for bookings"
+msgstr "Usar para agendamentos"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Use for bookings makes another calendar the default for their future bookings. Meetings already booked stay where they are, and the previous default keeps blocking your availability until you change it."
+msgstr "“Usar para agendamentos” torna outro calendário o padrão para os próximos agendamentos desses tipos de reunião. As reuniões já agendadas permanecem onde estão, e o calendário padrão anterior continua bloqueando sua disponibilidade até que você o altere."

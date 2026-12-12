@@ -196,8 +196,8 @@ defmodule Tymeslot.Integrations.Video.TeamsDisconnectTest do
     # room" through Graph deletes that event: the booking vanishes from the
     # organiser's calendar and Outlook mails attendees a cancellation. Graph
     # cannot take the online meeting off an event once set, so the way to drop
-    # the link is the one `VideoSyncWorker.release/1` already takes: clear the
-    # room locally and have calendar sync replace the event.
+    # the link is the one `Meetings.VideoRoomRelease.release/1` takes: clear
+    # the room locally and have calendar sync replace the event.
     test "never deletes the booking's own Outlook event for an attached room", ctx do
       meeting = insert_attached_booking(ctx.user, ctx.teams)
 

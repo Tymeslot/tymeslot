@@ -188,7 +188,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
     {:ok, disabled} =
       EmailSending.disable_settings(context.user, {original.id, original.revision})
 
-    {:ok, current} = EmailSending.enable_settings(context.user, Settings.version(disabled))
+    {:ok, current} =
+      EmailSending.enable_settings(
+        context.user,
+        Settings.version(disabled),
+        recent_auth(context.user)
+      )
 
     view |> element("#use-custom-smtp") |> render_click()
     assert has_element?(view, "#use-custom-smtp[aria-checked='true']")
@@ -205,7 +210,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
   test "a disabled snapshot cannot hide an identity another tab has enabled", context do
     original = saved_smtp_settings(context.user, @attrs)
     {:ok, view, _html} = open_smtp_settings(context.conn)
-    {:ok, current} = EmailSending.enable_settings(context.user, {original.id, original.revision})
+
+    {:ok, current} =
+      EmailSending.enable_settings(
+        context.user,
+        {original.id, original.revision},
+        recent_auth(context.user)
+      )
 
     view |> element("#use-custom-smtp") |> render_click()
 

@@ -32,7 +32,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
     TimezoneHelper
   }
 
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
 
   use Gettext, backend: TymeslotWeb.Gettext

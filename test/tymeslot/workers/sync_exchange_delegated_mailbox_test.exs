@@ -24,6 +24,7 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
   alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.HealthCheck
+  alias Tymeslot.Integrations.Shared.StoredReason
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
 
@@ -74,8 +75,8 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
       # it agrees with the connection's card.
       refute_received {:calendar_sync_failed, _user_id, _integration_id}
 
-      assert Repo.reload!(integration).sync_error ==
-               "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+      assert notice(integration) ==
+               "Tymeslot could not read the calendar of alex@example.com: ask its owner to share it with you, or remove it."
     end
 
     test "completes on a mailbox the server does not have, saying so", %{
@@ -86,8 +87,8 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
       assert :ok = run(integration)
       assert sync_failures(integration) == 0
 
-      assert Repo.reload!(integration).sync_error ==
-               "A mailbox you added does not exist on this server."
+      assert notice(integration) ==
+               "The mailbox alex@example.com does not exist on this server."
     end
 
     # The live case: the owner withdrew the login's rights to their folder,
@@ -107,8 +108,8 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
       assert :ok = run(integration)
       assert sync_failures(integration) == 0
 
-      assert Repo.reload!(integration).sync_error ==
-               "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+      assert notice(integration) ==
+               "Tymeslot could not read the calendar of alex@example.com: ask its owner to share it with you, or remove it."
     end
 
     test "breaks a streak of failed syncs, and the next clean one clears the notice", %{
@@ -139,8 +140,8 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
       stored = Repo.reload!(integration)
       refute stored.needs_reauth
 
-      assert stored.sync_error ==
-               "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+      assert notice(stored) ==
+               "Tymeslot could not read the calendar of alex@example.com: ask its owner to share it with you, or remove it."
     end
 
     test "completes on a 403 for the mailbox's items alone, without asking to reconnect", %{
@@ -161,8 +162,8 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
       stored = Repo.reload!(integration)
       refute stored.needs_reauth
 
-      assert stored.sync_error ==
-               "Tymeslot could not read the busy times of a mailbox you added: ask its owner to share their calendar with you, or remove it."
+      assert notice(stored) ==
+               "Tymeslot could not read the calendar of alex@example.com: ask its owner to share it with you, or remove it."
     end
 
     # Not retried: a retry would read the login's own mailbox again, and the
@@ -175,8 +176,8 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
       assert :ok = run(integration)
       assert sync_failures(integration) == 0
 
-      assert Repo.reload!(integration).sync_error ==
-               "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
+      assert notice(integration) ==
+               "Tymeslot could not reach the mailbox alex@example.com. Its last known busy times are kept until the next sync reads it again."
     end
 
     test "completes on a server error for the mailbox alone", %{integration: integration} do
@@ -185,8 +186,8 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
       assert :ok = run(integration)
       assert sync_failures(integration) == 0
 
-      assert Repo.reload!(integration).sync_error ==
-               "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
+      assert notice(integration) ==
+               "Tymeslot could not reach the mailbox alex@example.com. Its last known busy times are kept until the next sync reads it again."
     end
 
     test "completes on any other code the server answers for it", %{integration: integration} do
@@ -194,8 +195,8 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
 
       assert :ok = run(integration)
 
-      assert Repo.reload!(integration).sync_error ==
-               "Tymeslot could not reach a mailbox you added. Its last known busy times are kept until the next sync reads it again."
+      assert notice(integration) ==
+               "Tymeslot could not reach the mailbox alex@example.com. Its last known busy times are kept until the next sync reads it again."
     end
 
     test "a failure of the login's own mailbox is still the connection's", %{
@@ -207,6 +208,9 @@ defmodule Tymeslot.Workers.SyncExchangeDelegatedMailboxTest do
       assert Repo.reload!(integration).needs_reauth
     end
   end
+
+  # The stored notice as the owner reads it.
+  defp notice(integration), do: StoredReason.translate(Repo.reload!(integration).sync_error)
 
   defp sync_failures(integration),
     do:

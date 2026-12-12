@@ -46,7 +46,7 @@ defmodule Tymeslot.Meetings.SessionMove do
     ParticipantQueries,
     Scheduling,
     SeatHolds,
-    VideoRooms
+    VideoRoomJoinUrls
   }
 
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
@@ -131,7 +131,7 @@ defmodule Tymeslot.Meetings.SessionMove do
           reminder_email_sent: false,
           ical_sequence: session.ical_sequence + 1
         },
-        VideoRooms.refreshed_join_url_attrs(session, starts_at)
+        VideoRoomJoinUrls.refreshed_join_url_attrs(session, starts_at)
       )
 
     Repo.transaction(fn ->

@@ -1,0 +1,134 @@
+defmodule CredoChecks.ContextDirection do
+  @moduledoc """
+  Flags a reference from one part of Core to a context it must not depend on.
+
+  Each rule pairs a source directory with the contexts its files may not name.
+  A file under the directory may not alias, call or otherwise mention a module
+  at or below any of those contexts, written in full (`Tymeslot.Payments`) or
+  through a multi-alias (`alias Tymeslot.{Payments, Locales}`).
+
+  ## Rules
+
+  - `lib/tymeslot/integrations/calendar/` may not name `Tymeslot.CustomFields`
+    or `Tymeslot.Payments`. The calendar integration talks to providers; the
+    text a booking puts in a calendar event is written in
+    `Tymeslot.Meetings.CalendarEventBuilder` and `Tymeslot.Meetings.CalendarText`,
+    which call down into it.
+
+  Tests and migrations are exempt.
+  """
+
+  use Credo.Check,
+    base_priority: :normal,
+    category: :design,
+    param_defaults: [rules: nil],
+    explanations: [
+      check: """
+      Some parts of Core sit below others: a lower one must not depend on the
+      product built on it, or the two can no longer change apart and the
+      dependency graph turns into a loop. This check lists, per directory, the
+      contexts its files may not name.
+
+      Move the code that needs the forbidden context up into a module that
+      already depends on it, and have that module call down.
+      """,
+      params: [
+        rules:
+          "Override the rules: a list of `{path_fragment, [forbidden_context_aliases]}`, " <>
+            "where each forbidden context is an alias list such as `[:Tymeslot, :Payments]`."
+      ]
+    ]
+
+  alias Credo.IssueMeta
+  alias Credo.SourceFile
+
+  @rules [
+    {"lib/tymeslot/integrations/calendar/",
+     [
+       [:Tymeslot, :CustomFields],
+       [:Tymeslot, :Payments]
+     ]}
+  ]
+
+  @doc false
+  @impl Credo.Check
+  @spec run(SourceFile.t(), keyword()) :: list()
+  def run(%SourceFile{} = source_file, params) do
+    rules = Params.get(params, :rules, __MODULE__) || @rules
+    filename = source_file.filename
+
+    case forbidden_for(filename, rules) do
+      [] ->
+        []
+
+      forbidden ->
+        issue_meta = IssueMeta.for(source_file, params)
+
+        source_file
+        |> Credo.Code.prewalk(&traverse(&1, &2, forbidden))
+        |> Enum.uniq()
+        |> Enum.reverse()
+        |> Enum.map(&issue_for(&1, issue_meta))
+    end
+  end
+
+  defp forbidden_for(filename, rules) do
+    if exempt?(filename) do
+      []
+    else
+      Enum.flat_map(rules, fn {fragment, forbidden} ->
+        if String.contains?(filename, fragment), do: forbidden, else: []
+      end)
+    end
+  end
+
+  defp exempt?(filename) do
+    String.ends_with?(filename, ".exs") or
+      String.contains?(filename, "/migrations/") or
+      String.starts_with?(filename, "test/") or
+      String.contains?(filename, "/test/")
+  end
+
+  # `alias Tymeslot.{Payments, Locales}`: the base and each member combine
+  # into the full module name.
+  defp traverse(
+         {{:., _, [{:__aliases__, meta, base}, :{}]}, _, members},
+         acc,
+         forbidden
+       )
+       when is_list(base) do
+    found =
+      for {:__aliases__, _, member} <- members,
+          context = match(base ++ member, forbidden),
+          do: {meta[:line], context}
+
+    # Replaced by an empty block so the walk does not visit the members on
+    # their own, where a short member alias would be read as a full name.
+    {{:__block__, [], []}, found ++ acc}
+  end
+
+  defp traverse({:__aliases__, meta, aliases} = ast, acc, forbidden) when is_list(aliases) do
+    case match(aliases, forbidden) do
+      nil -> {ast, acc}
+      context -> {ast, [{meta[:line], context} | acc]}
+    end
+  end
+
+  defp traverse(ast, acc, _forbidden), do: {ast, acc}
+
+  defp match(aliases, forbidden) do
+    Enum.find(forbidden, &List.starts_with?(aliases, &1))
+  end
+
+  defp issue_for({line, context}, issue_meta) do
+    name = Enum.map_join(context, ".", &Atom.to_string/1)
+
+    format_issue(issue_meta,
+      message:
+        "This directory may not depend on `#{name}`. Move the code that needs it " <>
+          "into a module above both, and call down from there.",
+      line_no: line,
+      trigger: name
+    )
+  end
+end

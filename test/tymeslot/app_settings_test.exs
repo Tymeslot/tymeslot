@@ -9,12 +9,12 @@ defmodule Tymeslot.AppSettingsTest do
   import Tymeslot.AppSettingsEnvHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.AdminAlertDelivery.EmailNotifier
   alias Tymeslot.Analytics
   alias Tymeslot.AppSettings
   alias Tymeslot.AppSettings.Env
   alias Tymeslot.Auth
   alias Tymeslot.ConfigTestHelpers
-  alias Tymeslot.Infrastructure.AdminAlerts.EmailNotifier
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Locales
   alias Tymeslot.Security.Captcha

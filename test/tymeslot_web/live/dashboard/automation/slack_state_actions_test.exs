@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
   alias Tymeslot.RateLimiterTestHelpers
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Slack
+  alias Tymeslot.Test.ProcessAccessChecker
 
   setup :verify_on_exit!
 
@@ -69,6 +70,22 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
     }
 
     insert(:slack_integration, Map.merge(defaults, attrs))
+  end
+
+  # Same channel list for the initial load and the post-validation render.
+  defp stub_channel_list do
+    stub(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
+      body =
+        Jason.encode!(%{
+          "ok" => true,
+          "channels" => [
+            %{"id" => "C999", "name" => "team-bookings", "is_private" => false}
+          ],
+          "response_metadata" => %{"next_cursor" => ""}
+        })
+
+      {:ok, %{status: 200, body: body}}
+    end)
   end
 
   defp oauth_integration(user, attrs \\ %{}) do
@@ -269,6 +286,59 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
   end
 
   # ---------------------------------------------------------------------------
+  # Automations switched off
+  # ---------------------------------------------------------------------------
+
+  # The page mounts with automations allowed; the refusal comes at the click.
+  describe "with automations switched off" do
+    setup do
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
+        feature_access_checker: ProcessAccessChecker
+      )
+    end
+
+    test "pausing says the automation is not enabled and leaves the integration active", %{
+      conn: conn,
+      user: user
+    } do
+      integration = webhook_integration(user)
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      open_slack_tab(view)
+      ProcessAccessChecker.answer({:error, :feature_disabled})
+
+      view |> element("#slack-toggle-#{integration.id}") |> render_click()
+
+      html = render(view)
+      assert html =~ "This automation is not enabled on this deployment."
+      refute html =~ "Failed to update status"
+
+      {:ok, refreshed} = Slack.get_integration(integration.id, user.id)
+      assert refreshed.is_active
+    end
+
+    test "re-enabling says the automation is not enabled and leaves the integration disabled", %{
+      conn: conn,
+      user: user
+    } do
+      integration = webhook_integration(user, %{disabled_at: DateTime.utc_now(:second)})
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      open_slack_tab(view)
+      ProcessAccessChecker.answer({:error, :feature_disabled})
+
+      view |> element("button", "Re-enable") |> render_click()
+
+      html = render(view)
+      assert html =~ "This automation is not enabled on this deployment."
+      refute html =~ "Failed to re-enable"
+
+      {:ok, refreshed} = Slack.get_integration(integration.id, user.id)
+      assert %DateTime{} = refreshed.disabled_at
+    end
+  end
+
+  # ---------------------------------------------------------------------------
   # Edit existing integration
   # ---------------------------------------------------------------------------
 
@@ -316,19 +386,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
     } do
       pending = oauth_integration(user, %{channel_id: nil, channel_name: nil})
 
-      # Same channel list for the initial load and the post-validation render.
-      stub(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
-        body =
-          Jason.encode!(%{
-            "ok" => true,
-            "channels" => [
-              %{"id" => "C999", "name" => "team-bookings", "is_private" => false}
-            ],
-            "response_metadata" => %{"next_cursor" => ""}
-          })
-
-        {:ok, %{status: 200, body: body}}
-      end)
+      stub_channel_list()
 
       {:ok, view, _html} = live(conn, "/dashboard/automation?slack_pending=#{pending.id}")
       _initial_html = render_async(view)
@@ -348,6 +406,32 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
       {:ok, refreshed} = Slack.get_integration(pending.id, user.id)
       assert refreshed.channel_id == "C999"
       assert refreshed.channel_name == "team-bookings"
+    end
+
+    @tag :capture_log
+    test "a channel pick past the write limit flashes the refusal and saves nothing", %{
+      conn: conn,
+      user: user
+    } do
+      pending = oauth_integration(user, %{channel_id: nil, channel_name: nil})
+      stub_channel_list()
+      message = RateLimiterTestHelpers.exhaust_limit!(:webhook_write, user.id)
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation?slack_pending=#{pending.id}")
+      _initial_html = render_async(view)
+
+      view
+      |> form("#slack-form", %{"slack" => %{"events" => ["meeting.created"]}})
+      |> render_change(%{"slack" => %{"channel_id" => "C999"}})
+
+      view
+      |> form("#slack-form", %{"slack" => %{"events" => ["meeting.created"]}})
+      |> render_submit(%{"slack" => %{"channel_id" => "C999"}})
+
+      assert render(view) =~ HTML.html_escape(message)
+
+      {:ok, refreshed} = Slack.get_integration(pending.id, user.id)
+      assert refreshed.channel_id == nil
     end
   end
 end

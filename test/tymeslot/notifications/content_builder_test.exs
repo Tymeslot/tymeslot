@@ -11,7 +11,7 @@ defmodule Tymeslot.Notifications.ContentBuilderTest do
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
   alias Tymeslot.Notifications.ContentBuilder
 
   describe "build_appointment_details/1" do

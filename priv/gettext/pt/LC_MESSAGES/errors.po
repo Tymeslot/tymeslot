@@ -980,3 +980,81 @@ msgstr "só pode ser definido em uma integração do Exchange"
 #, elixir-autogen, elixir-format
 msgid "is your own mailbox"
 msgstr "é a sua própria caixa de correio"
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "%{emails} has been sent too many invitations recently. Please try again later."
+msgid_plural "%{emails} have been sent too many invitations recently. Please try again later."
+msgstr[0] "%{emails} recebeu muitos convites recentemente. Tente novamente mais tarde."
+msgstr[1] "%{emails} receberam muitos convites recentemente. Tente novamente mais tarde."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That would pass your sending limit for invitations: you can invite %{count} more person for now."
+msgid_plural "That would pass your sending limit for invitations: you can invite %{count} more people for now."
+msgstr[0] "Isso ultrapassaria seu limite de envio de convites: por enquanto, você pode convidar mais %{count} pessoa."
+msgstr[1] "Isso ultrapassaria seu limite de envio de convites: por enquanto, você pode convidar mais %{count} pessoas."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "You have reached your sending limit for invitations. Please try again later."
+msgstr "Você atingiu seu limite de envio de convites. Tente novamente mais tarde."
+
+#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#, elixir-autogen, elixir-format
+msgid "new polls"
+msgstr "novas enquetes"
+
+#: lib/tymeslot/security/rate_limiter/limits.ex
+#, elixir-autogen, elixir-format
+msgid "password confirmations"
+msgstr "confirmações de senha"
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} calendar integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} calendar integrations, and you have reached that. Remove some to connect another."
+msgstr[0] "Uma conta pode ter no máximo %{count} integração de calendário, e você já atingiu esse limite. Remova algumas para conectar outra."
+msgstr[1] "Uma conta pode ter no máximo %{count} integrações de calendário, e você já atingiu esse limite. Remova algumas para conectar outra."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} meeting type, and you have reached that. Delete some to create another."
+msgid_plural "An account can have at most %{count} meeting types, and you have reached that. Delete some to create another."
+msgstr[0] "Uma conta pode ter no máximo %{count} tipo de reunião, e você já atingiu esse limite. Exclua alguns para criar outro."
+msgstr[1] "Uma conta pode ter no máximo %{count} tipos de reunião, e você já atingiu esse limite. Exclua alguns para criar outro."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} poll open or in draft, and you have reached that. Cancel or delete some to start another."
+msgid_plural "An account can have at most %{count} polls open or in draft, and you have reached that. Cancel or delete some to start another."
+msgstr[0] "Uma conta pode ter no máximo %{count} enquete aberta ou em rascunho, e você já atingiu esse limite. Cancele ou exclua algumas para criar outra."
+msgstr[1] "Uma conta pode ter no máximo %{count} enquetes abertas ou em rascunho, e você já atingiu esse limite. Cancele ou exclua algumas para criar outra."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} unused invitation link, and you have reached that. Revoke some to create another."
+msgid_plural "An account can have at most %{count} unused invitation links, and you have reached that. Revoke some to create another."
+msgstr[0] "Uma conta pode ter no máximo %{count} link de convite não usado, e você já atingiu esse limite. Revogue alguns para criar outro."
+msgstr[1] "Uma conta pode ter no máximo %{count} links de convite não usados, e você já atingiu esse limite. Revogue alguns para criar outro."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} video integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} video integrations, and you have reached that. Remove some to connect another."
+msgstr[0] "Uma conta pode ter no máximo %{count} integração de vídeo, e você já atingiu esse limite. Remova algumas para conectar outra."
+msgstr[1] "Uma conta pode ter no máximo %{count} integrações de vídeo, e você já atingiu esse limite. Remova algumas para conectar outra."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than a new account can invite at once: up to %{count} person. Invite fewer people, or try again once your account is older."
+msgid_plural "That is more people than a new account can invite at once: up to %{count} people. Invite fewer people, or try again once your account is older."
+msgstr[0] "São mais pessoas do que uma conta nova pode convidar de uma vez: no máximo %{count} pessoa. Convide menos pessoas ou tente novamente quando sua conta for mais antiga."
+msgstr[1] "São mais pessoas do que uma conta nova pode convidar de uma vez: no máximo %{count} pessoas. Convide menos pessoas ou tente novamente quando sua conta for mais antiga."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than your account can invite at once: up to %{count} person. Invite fewer people."
+msgid_plural "That is more people than your account can invite at once: up to %{count} people. Invite fewer people."
+msgstr[0] "São mais pessoas do que sua conta pode convidar de uma vez: no máximo %{count} pessoa. Convide menos pessoas."
+msgstr[1] "São mais pessoas do que sua conta pode convidar de uma vez: no máximo %{count} pessoas. Convide menos pessoas."

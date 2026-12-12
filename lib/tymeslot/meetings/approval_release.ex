@@ -16,6 +16,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Clock
   alias Tymeslot.Meetings.Approval
+  alias Tymeslot.Meetings.ApprovalJobs
   alias Tymeslot.Meetings.ApprovalRefunds
   alias Tymeslot.Meetings.CommittedStep
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
@@ -179,6 +180,8 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   """
   @spec clear_released_request(Meeting.t()) :: :ok
   def clear_released_request(%Meeting{} = meeting) do
+    CommittedStep.run(meeting, "cancel request expiry", fn -> ApprovalJobs.cancel(meeting) end)
+
     CommittedStep.run(meeting, "cancel request notifications", fn ->
       Orchestrator.cancel_request_notifications(meeting)
     end)

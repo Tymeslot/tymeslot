@@ -30,14 +30,14 @@ defmodule Tymeslot.Bookings.RescheduleNotificationsIntegrationTest do
   alias Oban.Job
   alias Tymeslot.Availability.WeeklySchedule
   alias Tymeslot.Bookings.Reschedule
+  alias Tymeslot.Jobs.DeliveryClaims
+  alias Tymeslot.Jobs.DeliveryClaims.DeliveryClaimQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Notifications.Orchestrator
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
-  alias Tymeslot.Workers.DeliveryClaims
-  alias Tymeslot.Workers.DeliveryClaims.DeliveryClaimQueries
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.TelegramWorker
   alias Tymeslot.Workers.WebhookWorker

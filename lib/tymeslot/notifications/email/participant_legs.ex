@@ -12,8 +12,8 @@ defmodule Tymeslot.Notifications.Email.ParticipantLegs do
   and neither is sent again.
   """
 
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Notifications.Email.DeliveryOutcome
-  alias Tymeslot.Workers.DeliveryClaims
 
   @type send_fun :: (-> {:ok, term()} | {:error, term()})
 

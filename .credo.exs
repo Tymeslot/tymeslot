@@ -146,6 +146,7 @@
           {CredoChecks.MigrationConstraintSafety, [priority: :high, enforce_after: "20260329"]},
           {CredoChecks.RepoCallBoundary, [priority: :normal]},
           {CredoChecks.WebLayerBoundary, [priority: :normal]},
+          {CredoChecks.WorkerCallBoundary, [priority: :normal]},
           # reserved_paths.ex: no username may shadow a static path, and the
           # endpoint's own list is the only complete one.
           {CredoChecks.DomainLayerBoundary,
@@ -191,6 +192,7 @@
           {CredoChecks.NoSwallowedException, [priority: :normal]},
           {CredoChecks.NoInlineCaldavList, [priority: :normal]},
           {CredoChecks.AttendeeNotificationsBoundary, []},
+          {CredoChecks.ContextDirection, [priority: :normal]},
           # The block below mechanises rules that were previously enforced by
           # review alone. All are at zero findings and gated: they are
           # regression guards for failure modes this codebase has either

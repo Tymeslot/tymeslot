@@ -290,7 +290,7 @@ msgstr "Dupliquer"
 #: lib/tymeslot_web/components/dashboard/availability/schedule_form_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Each meeting type can be booked against one of your schedules."
-msgstr "Chaque type de réunion utilise l'un de vos plannings."
+msgstr "Chaque type de réunion utilise l’un de vos plannings."
 
 #: lib/tymeslot_web/components/dashboard/availability/schedule_form_modal.ex
 #, elixir-autogen, elixir-format
@@ -321,7 +321,7 @@ msgstr "Nouveau planning"
 #: lib/tymeslot_web/components/dashboard/availability/delete_schedule_modal.ex
 #, elixir-autogen, elixir-format
 msgid "No meeting type uses this schedule. This action cannot be undone."
-msgstr "Aucun type de réunion n'utilise ce planning. Cette action est irréversible."
+msgstr "Aucun type de réunion n’utilise ce planning. Cette action est irréversible."
 
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
@@ -377,7 +377,7 @@ msgstr "Ces types de réunion utiliseront votre planning par défaut :"
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Your default schedule cannot be deleted. Make another schedule the default first."
-msgstr "Votre planning par défaut ne peut pas être supprimé. Définissez d'abord un autre planning par défaut."
+msgstr "Votre planning par défaut ne peut pas être supprimé. Définissez d’abord un autre planning par défaut."
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component.ex
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex
@@ -416,7 +416,7 @@ msgstr "Gérer ce planning"
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
 msgid "No meeting type uses these hours yet. Pick this schedule under a meeting type's booking rules."
-msgstr "Aucun type de réunion n'utilise encore ces horaires. Choisissez ce planning dans les règles de réservation d'un type de réunion."
+msgstr "Aucun type de réunion n’utilise encore ces horaires. Choisissez ce planning dans les règles de réservation d’un type de réunion."
 
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
@@ -426,12 +426,12 @@ msgstr "Utilisé par %{meeting_types}."
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
 msgid "Used by every meeting type that has no schedule of its own."
-msgstr "Utilisé par tous les types de réunion qui n'ont pas leur propre planning."
+msgstr "Utilisé par tous les types de réunion qui n’ont pas leur propre planning."
 
 #: lib/tymeslot_web/live/dashboard/availability/day_card_component.ex
 #, elixir-autogen, elixir-format
 msgid "More actions for %{day}"
-msgstr "Plus d'actions pour %{day}"
+msgstr "Plus d’actions pour %{day}"
 
 #: lib/tymeslot_web/live/dashboard/availability/day_card_component.ex
 #, elixir-autogen, elixir-format
@@ -446,7 +446,7 @@ msgstr "Accepter les réservations le %{day}"
 #: lib/tymeslot_web/live/dashboard/availability/schedule_switcher.ex
 #, elixir-autogen, elixir-format
 msgid "Used by %{meeting_types}, and by every meeting type that has no schedule of its own."
-msgstr "Utilisé par %{meeting_types}, et par tous les types de réunion qui n'ont pas leur propre planning."
+msgstr "Utilisé par %{meeting_types}, et par tous les types de réunion qui n’ont pas leur propre planning."
 
 #: lib/tymeslot/availability/schedules.ex
 #, elixir-autogen, elixir-format
@@ -521,7 +521,7 @@ msgstr "%{from}–%{to}"
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "A schedule can hold up to %{count} extra times."
-msgstr "Un planning peut contenir jusqu'à %{count} créneaux supplémentaires."
+msgstr "Un planning peut contenir jusqu’à %{count} créneaux supplémentaires."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
@@ -531,7 +531,7 @@ msgstr "Date"
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "Dates you can be booked besides your weekly hours, such as office hours once a month. With every weekday switched off, only these are offered. They apply to the meeting types using this schedule; past dates are removed automatically."
-msgstr "Des dates où vous pouvez être réservé en plus de vos horaires hebdomadaires, par exemple une permanence une fois par mois. Si tous les jours de la semaine sont désactivés, seules celles-ci sont proposées. Elles s'appliquent aux types de rendez-vous qui utilisent ce planning ; les dates passées sont supprimées automatiquement."
+msgstr "Des dates où vous pouvez être réservé en plus de vos horaires hebdomadaires, par exemple une permanence une fois par mois. Si tous les jours de la semaine sont désactivés, seules celles-ci sont proposées. Elles s’appliquent aux types de rendez-vous qui utilisent ce planning ; les dates passées sont supprimées automatiquement."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
@@ -541,7 +541,7 @@ msgstr "Saisissez une date, une heure de début et une heure de fin."
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "Enter a from time before the to time."
-msgstr "L'heure de début doit précéder l'heure de fin."
+msgstr "L’heure de début doit précéder l’heure de fin."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
@@ -571,12 +571,12 @@ msgstr "Supprimer ce créneau"
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Schedule duplicated. Its extra available times for specific dates were not copied."
-msgstr "Planning dupliqué. Ses créneaux supplémentaires à des dates précises n'ont pas été copiés."
+msgstr "Planning dupliqué. Ses créneaux supplémentaires à des dates précises n’ont pas été copiés."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "The date must be today or later."
-msgstr "La date doit être aujourd'hui ou plus tard."
+msgstr "La date doit être aujourd’hui ou plus tard."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format

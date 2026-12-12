@@ -9,11 +9,9 @@ defmodule Tymeslot.Notifications.Orchestrator do
   alias Tymeslot.AppEnv
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Meetings.ApprovalJobs
   alias Tymeslot.Notifications.Events.Seats
 
   alias Tymeslot.Notifications.{
-    GuestNotifications,
     Recipients,
     Relevance,
     ReminderSchedule,
@@ -63,15 +61,13 @@ defmodule Tymeslot.Notifications.Orchestrator do
   would contradict the acknowledgement they just received, and the reminders
   are scheduled in full once the host approves.
 
-  The three steps are scheduled independently rather than as a `with` chain:
-  the expiry has a cron backstop but the nudge does not, so a failure in the
-  request email must not leave the nudge (or the expiry) unarmed. Every step
-  always runs and every failure is logged, but only `request_emails` and
-  `approval_nudge` can roll into the overall error returned to the caller:
-  `ApprovalJobs.schedule_expiry/1` always returns `:ok` because the 15-minute
-  expiry sweep is a backstop for a failed insert, so a scheduling failure
-  there degrades punctuality rather than correctness and is deliberately not
-  surfaced as an error.
+  The job that frees the slot if the host never answers is not a
+  notification and is armed by the caller (`Tymeslot.Bookings.Activation`,
+  `Tymeslot.Bookings.Reschedule`).
+
+  The two steps are scheduled independently rather than as a `with` chain,
+  so a failure in the request email does not leave the nudge unarmed. Both
+  always run, and every failure is logged and returned.
   """
   @spec schedule_request_notifications(%{atom() => term()}, keyword()) ::
           {:ok, :notifications_scheduled} | {:error, term()}
@@ -86,8 +82,7 @@ defmodule Tymeslot.Notifications.Orchestrator do
           |> Keyword.take([:previous_start_time])
           |> Keyword.put(:relevant_until, Relevance.approval_request(meeting))
         ),
-      approval_nudge: schedule_approval_nudge(meeting),
-      expiry: ApprovalJobs.schedule_expiry(meeting)
+      approval_nudge: schedule_approval_nudge(meeting)
     ]
 
     errors =
@@ -108,10 +103,10 @@ defmodule Tymeslot.Notifications.Orchestrator do
     end
   end
 
-  # Halfway through the window (`ApprovalJobs.nudge_at/1`); a request whose
+  # Halfway through the window (`SchedulingRules.approval_nudge_at/1`); a request whose
   # deadline has already passed, or which has none, gets no nudge.
   defp schedule_approval_nudge(meeting) do
-    case ApprovalJobs.nudge_at(meeting) do
+    case SchedulingRules.approval_nudge_at(meeting) do
       nil ->
         :ok
 
@@ -159,16 +154,13 @@ defmodule Tymeslot.Notifications.Orchestrator do
   defp maybe_schedule_guest_cancellations(_meeting), do: :ok
 
   @doc """
-  Cancels every pending job for a booking request that has been answered.
-
-  Both the nudge and the expiry, together: see `Tymeslot.Meetings.ApprovalJobs`
-  for why they are cancelled as one action rather than two.
+  Cancels the pending nudge for a booking request that has been answered.
+  The request's expiry is cancelled by whoever answered it
+  (`Tymeslot.Meetings.Approval`, `Tymeslot.Meetings.ApprovalRelease`).
   """
   @spec cancel_request_notifications(%{atom() => term()}) :: :ok
-  def cancel_request_notifications(meeting) do
-    :ok = EmailScheduler.cancel_approval_emails(meeting.id)
-    ApprovalJobs.cancel(meeting)
-  end
+  def cancel_request_notifications(meeting),
+    do: EmailScheduler.cancel_approval_emails(meeting.id)
 
   # Schedules confirmation notifications for a meeting.
   defp schedule_confirmation_notifications(meeting) do
@@ -374,8 +366,8 @@ defmodule Tymeslot.Notifications.Orchestrator do
 
   @doc """
   Schedules the reschedule notices to the host, the booker and the booking's
-  guests, after resetting the guests' answers, which applied to the previous
-  time.
+  guests. The guests' answers were reset with the move
+  (`Tymeslot.Meetings.GuestQueries.reset_for_new_time/1`).
 
   The notices go out from a retrying email job
   (`Tymeslot.Notifications.Email.RescheduleEmails`), like every other
@@ -388,7 +380,6 @@ defmodule Tymeslot.Notifications.Orchestrator do
           {:ok, atom()} | {:error, term()}
   def send_reschedule_notifications(updated_meeting, original_meeting, opts \\ []) do
     with :ok <- Recipients.validate(updated_meeting) do
-      GuestNotifications.reset_for_new_time(updated_meeting)
       schedule_reschedule_job(updated_meeting, original_meeting, opts)
     end
   end

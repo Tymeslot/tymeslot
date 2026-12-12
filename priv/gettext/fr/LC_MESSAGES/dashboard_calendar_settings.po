@@ -78,7 +78,7 @@ msgstr "Connectez un calendrier pour que Tymeslot puisse lire vos disponibilité
 msgid "Connection issues"
 msgstr "Problèmes de connexion"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Connection test failed: %{reason}"
 msgstr "Échec du test de connexion : %{reason}"
@@ -113,6 +113,7 @@ msgstr "Flux libre/occupé"
 msgid "Healthy"
 msgstr "Opérationnel"
 
+#: lib/tymeslot_web/live/dashboard/calendar_settings/provider_consent.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Integration not found"
@@ -123,6 +124,7 @@ msgstr "Intégration introuvable"
 msgid "Invalid calendar ID"
 msgstr "ID de calendrier invalide"
 
+#: lib/tymeslot_web/live/dashboard/calendar_settings/provider_consent.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Invalid request"
@@ -307,8 +309,8 @@ msgstr "Supprimer %{name}"
 #, elixir-autogen, elixir-format
 msgid "1 change made here was not saved to this calendar."
 msgid_plural "%{count} changes made here were not saved to this calendar."
-msgstr[0] "%{count} modification effectuée ici n'a pas été enregistrée dans ce calendrier."
-msgstr[1] "%{count} modifications effectuées ici n'ont pas été enregistrées dans ce calendrier."
+msgstr[0] "%{count} modification effectuée ici n’a pas été enregistrée dans ce calendrier."
+msgstr[1] "%{count} modifications effectuées ici n’ont pas été enregistrées dans ce calendrier."
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
@@ -334,8 +336,8 @@ msgstr "Renvoi des modifications en cours. Ce calendrier sera mis à jour sous p
 #, elixir-autogen, elixir-format
 msgid "1 change made here was not saved to this calendar. Last error: %{error}"
 msgid_plural "%{count} changes made here were not saved to this calendar. Last error: %{error}"
-msgstr[0] "%{count} modification effectuée ici n'a pas été enregistrée dans ce calendrier. Dernière erreur : %{error}"
-msgstr[1] "%{count} modifications effectuées ici n'ont pas été enregistrées dans ce calendrier. Dernière erreur : %{error}"
+msgstr[0] "%{count} modification effectuée ici n’a pas été enregistrée dans ce calendrier. Dernière erreur : %{error}"
+msgstr[1] "%{count} modifications effectuées ici n’ont pas été enregistrées dans ce calendrier. Dernière erreur : %{error}"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
@@ -361,7 +363,7 @@ msgstr[1] "Dernière synchronisation il y a %{count} minutes"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Last synced just now"
-msgstr "Dernière synchronisation à l'instant"
+msgstr "Dernière synchronisation à l’instant"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
 #, elixir-autogen, elixir-format
@@ -411,7 +413,7 @@ msgid "Block the time of every event in this feed, also those it marks as free"
 msgstr ""
 "Bloquer la période de chaque événement de ce flux, y compris ceux marqués comme disponibles"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Events this calendar marks as free no longer block time"
 msgstr ""
@@ -422,7 +424,7 @@ msgstr ""
 msgid "Every event busy"
 msgstr "Chaque événement occupé"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Every event in this calendar now blocks time"
 msgstr "Chaque événement de ce calendrier bloque désormais la période"
@@ -462,3 +464,13 @@ msgstr "Suggérer les contacts des carnets d’adresses de ce compte quand vous 
 #, elixir-autogen, elixir-format
 msgid "Allow Tymeslot to use calendars other people share with you"
 msgstr "Autoriser Tymeslot à utiliser les calendriers que d’autres personnes partagent avec vous"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that name no calendar now book into this one."
+msgstr "Les types de réunion sans calendrier désigné ajoutent désormais leurs réservations à celui-ci."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "This calendar cannot take bookings."
+msgstr "Ce calendrier ne peut pas recevoir de réservations."

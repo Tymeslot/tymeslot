@@ -224,7 +224,7 @@ msgstr "Zbyt wiele zmian – zapis za chwilę…"
 #: lib/tymeslot_web/live/dashboard/theme_settings/booking_text_form.ex
 #, elixir-autogen, elixir-format
 msgid "Turn this off to go back to the built-in text, which is translated into every language Tymeslot supports. Your own wording is discarded."
-msgstr "Wyłącz tę opcję, aby wrócić do tekstów wbudowanych, tłumaczonych na wszystkie języki obsługiwane przez Tymeslot. Twoje własne teksty zostaną odrzucone."
+msgstr "Wyłącz tę opcję, aby wrócić do tekstów wbudowanych, tłumaczonych na wszystkie języki obsługiwane przez Tymeslot. Własne teksty zostaną odrzucone."
 
 #: lib/tymeslot_web/live/dashboard/theme_settings/booking_text_form.ex
 #, elixir-autogen, elixir-format
@@ -648,7 +648,7 @@ msgstr "Dostosuj %{theme_name}"
 #: lib/tymeslot_web/themes/paper/theme.ex
 #, elixir-autogen, elixir-format
 msgid "A calm, flat booking page: choose a meeting type, then pick a time and book on one screen. Light and dark modes in the colour palette you choose."
-msgstr "Spokojna strona rezerwacji w płaskim stylu: najpierw rodzaj spotkania, potem godzina i rezerwacja na jednym ekranie. Tryb jasny i ciemny w wybranej przez Ciebie palecie kolorów."
+msgstr "Spokojna strona rezerwacji w płaskim stylu: najpierw rodzaj spotkania, potem godzina i rezerwacja na jednym ekranie. Tryb jasny i ciemny w wybranej przez ciebie palecie kolorów."
 
 #: lib/tymeslot/theme_customizations/presets/colour_schemes.ex
 #, elixir-autogen, elixir-format
@@ -693,7 +693,7 @@ msgstr "Zachód słońca"
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/palette_panel.ex
 #, elixir-autogen, elixir-format
 msgid "The colours of your booking page, shown here light and dark. Colour Mode decides which one visitors see."
-msgstr "Kolory Twojej strony rezerwacji, pokazane tu w jasnej i ciemnej wersji. Tryb kolorów decyduje, którą zobaczą odwiedzający."
+msgstr "Kolory strony rezerwacji, pokazane tu w jasnej i ciemnej wersji. Tryb kolorów decyduje, którą zobaczą odwiedzający."
 
 #: lib/tymeslot/theme_customizations/assets.ex
 #, elixir-autogen, elixir-format
@@ -718,17 +718,17 @@ msgstr "Usuń film"
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/pickers/uploaded_background.ex
 #, elixir-autogen, elixir-format
 msgid "Your upload"
-msgstr "Twój przesłany plik"
+msgstr "Przesłany plik"
 
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/pickers/uploaded_background.ex
 #, elixir-autogen, elixir-format
 msgid "Your uploaded image"
-msgstr "Twój przesłany obraz"
+msgstr "Przesłany obraz"
 
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/pickers/uploaded_background.ex
 #, elixir-autogen, elixir-format
 msgid "Your uploaded video"
-msgstr "Twój przesłany film"
+msgstr "Przesłany film"
 
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/pickers/image_upload.ex
 #, elixir-autogen, elixir-format

@@ -7,7 +7,7 @@ defmodule Tymeslot.Bookings.TeamsDoubleRescheduleTest do
   Each reschedule sets off its own jobs on two queues that do not wait for one
   another: the calendar queue, which updates the booking's event or replaces
   it when a location without Teams leaves the online meeting stranded on it
-  (`Tymeslot.Meetings.CalendarEventSync.replace/3`), and the video queue,
+  (`Tymeslot.Meetings.CalendarEventReplacement.replace/3`), and the video queue,
   where `Tymeslot.Workers.VideoRoomWorker` switches the Teams meeting on for
   the booking's event. Here those jobs are run by hand in each order they can
   take, including one job running inside another's Graph request, which is

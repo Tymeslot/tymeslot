@@ -340,3 +340,8 @@ msgstr "Het verzoek om een nieuwe tijd voor deze afspraak te kiezen is vervallen
 #, elixir-autogen, elixir-format
 msgid "A payment for this email is still open for this time. Finish that payment, or try again in about half an hour."
 msgstr "Er staat voor dit e-mailadres al een betaling open voor deze tijd. Rond die betaling af, of probeer het over ongeveer een halfuur opnieuw."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "Your guests can't be invited right now. Please remove them to book, or try again later."
+msgstr "Je gasten kunnen nu niet worden uitgenodigd. Verwijder ze om te boeken, of probeer het later opnieuw."

@@ -203,6 +203,33 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGroupEventTest do
     assert session.registration_closes_at == ~U[2026-10-23 12:00:00Z]
   end
 
+  test "says the total of meeting types is reached and creates no event", %{
+    conn: conn,
+    user: user,
+    integration: integration,
+    venue: venue
+  } do
+    with_scoped_config(:tymeslot, :account_totals, meeting_types: 1)
+    insert(:meeting_type, user: user, name: "Already here")
+
+    lv = open(conn, integration)
+    as_group_event(lv)
+
+    html =
+      create(lv, %{
+        "max_participants" => "12",
+        "group_location" => "venue:#{venue.id}",
+        "closes_at" => "2026-10-23T12:00"
+      })
+
+    assert html =~
+             "An account can have at most 1 meeting type, and you have reached that."
+
+    refute html =~ "Event created."
+    assert has_element?(lv, "#calendar-panel-new-form")
+    assert [%{name: "Already here"}] = Repo.all(MeetingTypeSchema)
+  end
+
   test "creates an event whose title matches one of the host's booking pages", %{
     conn: conn,
     user: user,

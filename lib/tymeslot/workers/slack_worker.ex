@@ -17,7 +17,7 @@ defmodule Tymeslot.Workers.SlackWorker do
   attempt, which is `max_attempts`: a snooze costs the job no attempt, so it
   always gets its full budget of real ones.
 
-  The post is claimed through `Tymeslot.Workers.DeliveryClaims` before it is
+  The post is claimed through `Tymeslot.Jobs.DeliveryClaims` before it is
   sent, so a job the Oban lifeline rescues after the message reached Slack
   does not post it to the channel a second time. Only a successful post keeps
   the claim; every retry, snooze and discard path above releases it.
@@ -33,10 +33,10 @@ defmodule Tymeslot.Workers.SlackWorker do
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Notifications.Recipients
   alias Tymeslot.Slack
   alias Tymeslot.Slack.{API, MessageBuilder, SlackIntegrationSchema, SlackQueries}
-  alias Tymeslot.Workers.DeliveryClaims
   alias Tymeslot.Workers.MeetingNotificationJob
   alias Tymeslot.Workers.RetryHelpers
 

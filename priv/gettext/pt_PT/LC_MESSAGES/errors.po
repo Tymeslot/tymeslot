@@ -980,3 +980,81 @@ msgstr "só se aplica a uma integração do Exchange"
 #, elixir-autogen, elixir-format
 msgid "is your own mailbox"
 msgstr "é a sua própria caixa de correio"
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "%{emails} has been sent too many invitations recently. Please try again later."
+msgid_plural "%{emails} have been sent too many invitations recently. Please try again later."
+msgstr[0] "O endereço %{emails} recebeu demasiados convites recentemente. Tente novamente mais tarde."
+msgstr[1] "Os endereços %{emails} receberam demasiados convites recentemente. Tente novamente mais tarde."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That would pass your sending limit for invitations: you can invite %{count} more person for now."
+msgid_plural "That would pass your sending limit for invitations: you can invite %{count} more people for now."
+msgstr[0] "Isso ultrapassaria o seu limite de envio de convites: por agora, só pode convidar mais %{count} pessoa."
+msgstr[1] "Isso ultrapassaria o seu limite de envio de convites: por agora, só pode convidar mais %{count} pessoas."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "You have reached your sending limit for invitations. Please try again later."
+msgstr "Atingiu o seu limite de envio de convites. Tente novamente mais tarde."
+
+#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#, elixir-autogen, elixir-format
+msgid "new polls"
+msgstr "novas sondagens"
+
+#: lib/tymeslot/security/rate_limiter/limits.ex
+#, elixir-autogen, elixir-format
+msgid "password confirmations"
+msgstr "confirmações de palavra-passe"
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} calendar integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} calendar integrations, and you have reached that. Remove some to connect another."
+msgstr[0] "Cada conta pode ter, no máximo, %{count} integração de calendário, e a sua já atingiu esse limite. Remova-a para ligar outra."
+msgstr[1] "Cada conta pode ter, no máximo, %{count} integrações de calendário, e a sua já atingiu esse limite. Remova algumas para ligar outra."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} meeting type, and you have reached that. Delete some to create another."
+msgid_plural "An account can have at most %{count} meeting types, and you have reached that. Delete some to create another."
+msgstr[0] "Cada conta pode ter, no máximo, %{count} tipo de reunião, e a sua já atingiu esse limite. Elimine-o para criar outro."
+msgstr[1] "Cada conta pode ter, no máximo, %{count} tipos de reunião, e a sua já atingiu esse limite. Elimine alguns para criar outro."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} poll open or in draft, and you have reached that. Cancel or delete some to start another."
+msgid_plural "An account can have at most %{count} polls open or in draft, and you have reached that. Cancel or delete some to start another."
+msgstr[0] "Cada conta pode ter, no máximo, %{count} sondagem aberta ou em rascunho, e a sua já atingiu esse limite. Cancele-a ou elimine-a para iniciar outra."
+msgstr[1] "Cada conta pode ter, no máximo, %{count} sondagens abertas ou em rascunho, e a sua já atingiu esse limite. Cancele ou elimine algumas para iniciar outra."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} unused invitation link, and you have reached that. Revoke some to create another."
+msgid_plural "An account can have at most %{count} unused invitation links, and you have reached that. Revoke some to create another."
+msgstr[0] "Cada conta pode ter, no máximo, %{count} ligação de convite por utilizar, e a sua já atingiu esse limite. Revogue-a para criar outra."
+msgstr[1] "Cada conta pode ter, no máximo, %{count} ligações de convite por utilizar, e a sua já atingiu esse limite. Revogue algumas para criar outra."
+
+#: lib/tymeslot/security/account_totals.ex
+#, elixir-autogen, elixir-format
+msgid "An account can have at most %{count} video integration, and you have reached that. Remove some to connect another."
+msgid_plural "An account can have at most %{count} video integrations, and you have reached that. Remove some to connect another."
+msgstr[0] "Cada conta pode ter, no máximo, %{count} integração de vídeo, e a sua já atingiu esse limite. Remova-a para ligar outra."
+msgstr[1] "Cada conta pode ter, no máximo, %{count} integrações de vídeo, e a sua já atingiu esse limite. Remova algumas para ligar outra."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than a new account can invite at once: up to %{count} person. Invite fewer people, or try again once your account is older."
+msgid_plural "That is more people than a new account can invite at once: up to %{count} people. Invite fewer people, or try again once your account is older."
+msgstr[0] "São mais pessoas do que uma conta nova pode convidar de uma só vez: no máximo, %{count} pessoa. Convide menos pessoas ou tente novamente quando a sua conta for mais antiga."
+msgstr[1] "São mais pessoas do que uma conta nova pode convidar de uma só vez: no máximo, %{count} pessoas. Convide menos pessoas ou tente novamente quando a sua conta for mais antiga."
+
+#: lib/tymeslot/security/sending_budget.ex
+#, elixir-autogen, elixir-format
+msgid "That is more people than your account can invite at once: up to %{count} person. Invite fewer people."
+msgid_plural "That is more people than your account can invite at once: up to %{count} people. Invite fewer people."
+msgstr[0] "São mais pessoas do que a sua conta pode convidar de uma só vez: no máximo, %{count} pessoa. Convide menos pessoas."
+msgstr[1] "São mais pessoas do que a sua conta pode convidar de uma só vez: no máximo, %{count} pessoas. Convide menos pessoas."

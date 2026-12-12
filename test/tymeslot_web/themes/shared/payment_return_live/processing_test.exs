@@ -10,11 +10,9 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       gated booking (a full pipeline pass through the approval gate must
       never be told it is "confirmed", nor left spinning forever),
     * mount subscribes before it reads state, so a webhook race landing
-      mid-mount still self-corrects instead of spinning forever,
-    * authorisation: rejecting a session_id that doesn't match the
-      stored Checkout Session id (cross-meeting probing),
-    * authorisation: rejecting a request whose URL slug doesn't match
-      the host's configured booking_theme.
+      mid-mount still self-corrects instead of spinning forever.
+
+  Who may load the page at all is `PaymentReturnLive.AccessTest`.
   """
 
   use TymeslotWeb.ConnCase, async: true
@@ -26,16 +24,13 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
   import Phoenix.LiveViewTest
   import Tymeslot.Factory
 
-  alias Ecto.Changeset
   alias Phoenix.PubSub
   alias Tymeslot.Invitations
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.Webhooks.FailAndExpire
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Profiles
-  alias Tymeslot.Repo
   alias Tymeslot.Test.TelemetryCapture
-  alias Tymeslot.Themes.Catalog
 
   setup do
     user = insert(:user)
@@ -565,99 +560,5 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     assert html =~ "Payment received"
     assert html =~ "the request lapses"
     refute html =~ "refunded"
-  end
-
-  test "rejects mismatched session_id", %{conn: conn, user: user} do
-    meeting = insert(:meeting, organizer_user_id: user.id, status: :awaiting_payment)
-
-    insert(:booking_payment,
-      meeting: meeting,
-      host_user_id: user.id,
-      stripe_checkout_session_id: "cs_REAL"
-    )
-
-    assert {:error, {:redirect, %{to: "/"}}} =
-             live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_FAKE")
-  end
-
-  test "rejects mismatched theme slug (host uses Rhythm)", %{conn: conn, user: user} do
-    {:ok, profile} = Profiles.get_profile_by_user_id(user.id)
-    {:ok, _profile} = Profiles.update_booking_theme(profile, "2")
-
-    meeting = insert(:meeting, organizer_user_id: user.id, status: :awaiting_payment)
-
-    insert(:booking_payment,
-      meeting: meeting,
-      host_user_id: user.id,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
-    )
-
-    assert {:error, {:redirect, _info}} =
-             live(
-               conn,
-               ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN"
-             )
-  end
-
-  # The booking page and the checkout return URL both serve an unknown theme
-  # id as the default theme, so the attendee comes back under its slug.
-  test "accepts the default theme's slug for a host whose stored theme is unknown", %{
-    conn: conn,
-    profile: profile,
-    user: user
-  } do
-    profile |> Changeset.change(booking_theme: "42") |> Repo.update!()
-
-    meeting = insert(:meeting, organizer_user_id: user.id, status: :awaiting_payment)
-
-    insert(:booking_payment,
-      meeting: meeting,
-      host_user_id: user.id,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
-    )
-
-    slug = Atom.to_string(Catalog.default_key())
-
-    {:ok, _view, html} =
-      live(
-        conn,
-        "/themes/#{slug}/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN"
-      )
-
-    assert html =~ "Confirming your payment"
-  end
-
-  # The dead render reads the meeting and its organiser for the page's
-  # language alone (`PaymentReturn.assign_dead_render_language/3`); the
-  # payment is the connected mount's, once the visitor is authorised.
-  test "dead render does not load the payment", %{conn: conn, user: user} do
-    meeting = insert(:meeting, organizer_user_id: user.id, status: :awaiting_payment)
-
-    insert(:booking_payment,
-      meeting: meeting,
-      host_user_id: user.id,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
-    )
-
-    ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])
-
-    get(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_PROCESSING_RETURN")
-
-    received_sources = drain_booking_payment_reads(ref, [])
-
-    assert received_sources == [],
-           "Data-loading queries fired during dead render: #{inspect(received_sources)}"
-  end
-
-  defp drain_booking_payment_reads(ref, acc) do
-    receive do
-      {[:tymeslot, :repo, :query], ^ref, _measurements, %{source: "booking_payments"}} ->
-        drain_booking_payment_reads(ref, ["booking_payments" | acc])
-
-      {[:tymeslot, :repo, :query], ^ref, _measurements, _metadata} ->
-        drain_booking_payment_reads(ref, acc)
-    after
-      0 -> acc
-    end
   end
 end

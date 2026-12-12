@@ -17,6 +17,7 @@ defmodule Tymeslot.Meetings.EmailVerification.Seats do
   require Logger
 
   alias Tymeslot.Bookings.Activation
+  alias Tymeslot.Bookings.GuestBudget
   alias Tymeslot.Bookings.SeatEffects
   alias Tymeslot.Bookings.SlotActivation
   alias Tymeslot.Bookings.Telemetry
@@ -98,6 +99,7 @@ defmodule Tymeslot.Meetings.EmailVerification.Seats do
 
   defp verify_outcome({:ok, {slot, verified, pending}}, _seat) do
     EmailVerificationJobs.cancel_seat(verified)
+    GuestBudget.spend(slot, verified)
     :ok = Activation.after_commit(pending)
     Telemetry.booking_created()
     SeatEffects.broadcast_and_invalidate(slot)

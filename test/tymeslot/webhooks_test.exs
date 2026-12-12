@@ -504,36 +504,6 @@ defmodule Tymeslot.WebhooksTest do
   end
 
   # ============================================================================
-  # Record Failure (WebhookQueries)
-  # ============================================================================
-
-  describe "record_delivery_failure/2" do
-    test "increments failure_count by 1" do
-      user = insert(:user)
-      webhook = insert(:webhook, user: user, failure_count: 0)
-
-      assert {:ok, updated} = Webhooks.record_delivery_failure(webhook, "timeout")
-      assert updated.failure_count == 1
-    end
-
-    test "auto-disables webhook on the 10th failure" do
-      user = insert(:user)
-      webhook = insert(:webhook, user: user, failure_count: 9)
-
-      assert {:ok, updated} = Webhooks.record_delivery_failure(webhook, "timeout")
-      assert updated.is_active == false
-      assert %DateTime{} = updated.disabled_at
-      assert updated.disabled_reason == "Too many consecutive failures: timeout"
-    end
-
-    test "returns {:error, :not_found} for non-existent webhook" do
-      fake_webhook = %Tymeslot.Webhooks.WebhookSchema{id: -1}
-
-      assert {:error, :not_found} = Webhooks.record_delivery_failure(fake_webhook, "timeout")
-    end
-  end
-
-  # ============================================================================
   # Trigger Webhook
   # ============================================================================
 

@@ -316,6 +316,37 @@ defmodule Tymeslot.Security.RateLimitTest do
     end
   end
 
+  describe "release/3" do
+    test "hands back the hits a take charged, in every bucket", %{key: key, t0: t0} do
+      other = key <> ":day"
+      buckets = [{key, 60_000, 5}, {other, 86_400_000, 4}]
+      :ok = RateLimit.take(buckets, 1, t0)
+      :ok = RateLimit.take(buckets, 3, t0)
+
+      assert RateLimit.release(buckets, 3, t0) == :ok
+
+      assert RateLimit.available(buckets, t0) == 3
+      assert length(RateLimit.entries(key)) == 1
+      assert length(RateLimit.entries(other)) == 1
+    end
+
+    test "never takes a bucket below empty", %{key: key, t0: t0} do
+      :ok = RateLimit.take([{key, 60_000, 5}], 2, t0)
+
+      assert RateLimit.release([{key, 60_000, 5}], 4, t0) == :ok
+
+      assert RateLimit.entries(key) == []
+    end
+
+    test "handing back nothing changes nothing", %{key: key, t0: t0} do
+      :ok = RateLimit.take([{key, 60_000, 5}], 2, t0)
+
+      assert RateLimit.release([{key, 60_000, 5}], 0, t0) == :ok
+
+      assert length(RateLimit.entries(key)) == 2
+    end
+  end
+
   describe "available/2" do
     test "is the room in the tightest bucket, and charges nothing", %{key: key, t0: t0} do
       wide = key <> ":wide"

@@ -11,7 +11,7 @@ defmodule Tymeslot.Workers.SendRefundFailed do
   no longer `failed`: Stripe reported it made after all
   (`Tymeslot.MeetingPayments.Refunds.FailureNotice.reversed/2`), and the
   money is the attendee's already. One job per refund, and the send is
-  claimed through `Tymeslot.Workers.DeliveryClaims`, so a rescued job does
+  claimed through `Tymeslot.Jobs.DeliveryClaims`, so a rescued job does
   not send it twice.
   """
 
@@ -26,11 +26,11 @@ defmodule Tymeslot.Workers.SendRefundFailed do
   alias Tymeslot.Emails.Templates.RefundFailed
   alias Tymeslot.Emails.Templates.RefundFailed.RefundContext
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.RefundSchema
-  alias Tymeslot.Workers.DeliveryClaims
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @behaviour ExpectedJobOutcome

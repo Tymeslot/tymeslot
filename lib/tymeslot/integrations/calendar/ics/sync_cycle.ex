@@ -41,7 +41,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   """
   @spec run(CalendarIntegrationSchema.t()) :: :ok | {:error, term()}
   def run(%CalendarIntegrationSchema{} = integration) do
-    with {:ok, raw_events} <- Provider.fetch_feed(feed_url(integration)) do
+    with {:ok, raw_events} <- Provider.fetch_feed(feed_url(integration), integration) do
       refresh_cache(integration, raw_events)
     end
   end

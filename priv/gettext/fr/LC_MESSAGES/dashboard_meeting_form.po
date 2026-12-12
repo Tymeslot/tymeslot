@@ -386,12 +386,12 @@ msgstr "Valider chaque réservation moi-même"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/approval_section.ex
 #, elixir-autogen, elixir-format
 msgid "If you don't answer in time the request lapses, the slot is released, and the invitee is told. Silence never confirms a booking. Leave blank to use %{default} hours."
-msgstr "Si vous ne répondez pas à temps, la demande expire, le créneau est libéré et l'invité en est informé. Le silence ne confirme jamais une réservation. Laissez vide pour %{default} heures."
+msgstr "Si vous ne répondez pas à temps, la demande expire, le créneau est libéré et l’invité en est informé. Le silence ne confirme jamais une réservation. Laissez vide pour %{default} heures."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/approval_section.ex
 #, elixir-autogen, elixir-format
 msgid "Invitees get a \"request received\" email instead of a confirmation, and the slot is held so nobody else can take it. They get the confirmation and the calendar invite once you accept."
-msgstr "Les invités reçoivent un e-mail « demande reçue » au lieu d'une confirmation, et le créneau est réservé pour que personne d'autre ne le prenne. Ils reçoivent la confirmation et l'invitation au calendrier dès que vous acceptez."
+msgstr "Les invités reçoivent un e-mail « demande reçue » au lieu d’une confirmation, et le créneau est réservé pour que personne d’autre ne le prenne. Ils reçoivent la confirmation et l’invitation au calendrier dès que vous acceptez."
 
 #: lib/tymeslot_web/helpers/context_errors.ex
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form.ex
@@ -466,7 +466,7 @@ msgstr "Le calendrier dans lequel ce type de réunion réserve est désormais en
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format
 msgid "The price of %{amount} is kept and applies again once Stripe is connected."
-msgstr "Le prix de %{amount} est conservé et s'appliquera de nouveau une fois Stripe connecté."
+msgstr "Le prix de %{amount} est conservé et s’appliquera de nouveau une fois Stripe connecté."
 
 #: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
@@ -526,7 +526,7 @@ msgstr "La limite de participants doit être un nombre valide"
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Participant limit must be at least %{min}"
-msgstr "La limite de participants doit être d'au moins %{min}"
+msgstr "La limite de participants doit être d’au moins %{min}"
 
 #: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
@@ -541,7 +541,7 @@ msgstr "Les réservations de groupe ne peuvent pas demander son numéro de tél�
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need a single video provider. Edit the location so it uses just one."
-msgstr "Les réservations de groupe nécessitent un seul fournisseur vidéo. Modifiez le lieu pour n'en utiliser qu'un."
+msgstr "Les réservations de groupe nécessitent un seul fournisseur vidéo. Modifiez le lieu pour n’en utiliser qu’un."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
@@ -561,7 +561,7 @@ msgstr "Désactivez les réservations de groupe pour exiger une validation."
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "Each slot stays open until the participant limit is reached, and everyone booked into it meets together."
-msgstr "Chaque créneau reste ouvert jusqu'à ce que la limite de participants soit atteinte, et toutes les personnes inscrites se retrouvent ensemble."
+msgstr "Chaque créneau reste ouvert jusqu’à ce que la limite de participants soit atteinte, et toutes les personnes inscrites se retrouvent ensemble."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
@@ -571,32 +571,32 @@ msgstr "Les réservations de groupe ne peuvent pas demander son numéro de tél�
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings meet in one place. Keep just one saved location."
-msgstr "Les réservations de groupe ont lieu au même endroit. Ne gardez qu'un seul lieu enregistré."
+msgstr "Les réservations de groupe ont lieu au même endroit. Ne gardez qu’un seul lieu enregistré."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need a single saved location. Edit the location so it names just one."
-msgstr "Les réservations de groupe nécessitent un seul lieu enregistré. Modifiez le lieu pour n'en indiquer qu'un."
+msgstr "Les réservations de groupe nécessitent un seul lieu enregistré. Modifiez le lieu pour n’en indiquer qu’un."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need a single video provider. Keep just one."
-msgstr "Les réservations de groupe nécessitent un seul fournisseur vidéo. N'en gardez qu'un."
+msgstr "Les réservations de groupe nécessitent un seul fournisseur vidéo. N’en gardez qu’un."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need exactly one location. Change the existing location instead of adding another."
-msgstr "Les réservations de groupe nécessitent exactement un lieu. Modifiez le lieu existant au lieu d'en ajouter un autre."
+msgstr "Les réservations de groupe nécessitent exactement un lieu. Modifiez le lieu existant au lieu d’en ajouter un autre."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need the address up front. Choose one saved location."
-msgstr "Les réservations de groupe nécessitent l'adresse à l'avance. Choisissez un lieu enregistré."
+msgstr "Les réservations de groupe nécessitent l’adresse à l’avance. Choisissez un lieu enregistré."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need the address up front. Edit the location and choose a saved location."
-msgstr "Les réservations de groupe nécessitent l'adresse à l'avance. Modifiez le lieu et choisissez un lieu enregistré."
+msgstr "Les réservations de groupe nécessitent l’adresse à l’avance. Modifiez le lieu et choisissez un lieu enregistré."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/slot_interval_field.ex
 #, elixir-autogen, elixir-format

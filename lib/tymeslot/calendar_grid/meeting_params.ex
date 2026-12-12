@@ -20,7 +20,9 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   draft is refused. Reminders are lead times, `%{value:, unit:}`, held to
   the rules a meeting type's reminders follow
   (`ReminderValidation.check_policy/2`). `rate_limit/1` is the budget each
-  meeting spends, since every one emails its guests.
+  meeting spends, since every one emails its guests, and `invitees/1` the
+  addresses it charges to the organiser's sending budget
+  (`Tymeslot.Security.SendingBudget`).
   """
 
   alias Tymeslot.CalendarGrid.CreateParams
@@ -129,6 +131,11 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
 
   defp guest_names(names, emails) when is_map(names), do: Map.take(names, emails)
   defp guest_names(_names, _emails), do: %{}
+
+  @doc "Everyone the meeting `build/3` answered invites: the guest it is with and its guests."
+  @spec invitees(map()) :: [String.t()]
+  def invitees(params),
+    do: Enum.reject([params[:attendee_email] | Map.get(params, :guest_emails, [])], &is_nil/1)
 
   defp people(guests, max, reason) do
     if length(guests) > max, do: {:error, :guests, reason}, else: :ok

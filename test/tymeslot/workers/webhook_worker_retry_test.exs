@@ -253,7 +253,7 @@ defmodule Tymeslot.Workers.WebhookWorkerRetryTest do
       respond_with(425)
 
       assert {:error, {:http_error, 425}} = deliver(webhook, meeting)
-      assert Repo.get(WebhookSchema, webhook.id).failure_count == 1
+      assert Repo.get(WebhookSchema, webhook.id).failure_count == 0
     end
 
     test "counts a 503 followed by a discarded 4xx as one failure", %{

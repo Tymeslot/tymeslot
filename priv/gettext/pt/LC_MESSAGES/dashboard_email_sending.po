@@ -355,3 +355,8 @@ msgstr "Sua identidade SMTP salva é mantida e volta a ser usada se isso mudar. 
 #, elixir-autogen, elixir-format
 msgid "Your saved SMTP identity is kept, switched off. You can delete it with its credentials."
 msgstr "Sua identidade SMTP salva é mantida, desativada. Você pode excluí-la junto com as credenciais."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm it's you, then save these settings again. Nothing was changed."
+msgstr "Confirme que é você e salve estas configurações de novo. Nada foi alterado."

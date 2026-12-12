@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Creation do
 
   alias Phoenix.Component
   alias Phoenix.LiveView
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView
@@ -120,6 +121,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Creation do
 
   def apply_result({:error, %Ecto.Changeset{} = changeset}, socket) do
     Component.assign(socket, :form_errors, FormErrors.to_map(changeset))
+  end
+
+  def apply_result({:error, {:total_reached, _kind} = refusal}, socket) do
+    Flash.error(AccountTotals.message(refusal))
+    socket
   end
 
   # Gated features refuse the whole save without naming a field.

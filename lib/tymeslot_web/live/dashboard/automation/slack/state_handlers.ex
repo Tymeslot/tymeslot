@@ -30,7 +30,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.StateHandlers do
             Flash.error(dgettext("dashboard_automation_chat", "Cannot toggle in current state"))
             {:noreply, socket}
 
-          {:error, reason} when reason in [:insufficient_plan, :feature_access_checker_failed] ->
+          {:error, reason} when is_access_error(reason) ->
             {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
 
           {:error, _reason} ->
@@ -139,7 +139,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.StateHandlers do
             Flash.info(dgettext("dashboard_automation_chat", "Slack integration re-enabled"))
             {:noreply, AutomationHelpers.maybe_load_slack(socket)}
 
-          {:error, reason} when reason in [:insufficient_plan, :feature_access_checker_failed] ->
+          {:error, reason} when is_access_error(reason) ->
             {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
 
           {:error, _reason} ->

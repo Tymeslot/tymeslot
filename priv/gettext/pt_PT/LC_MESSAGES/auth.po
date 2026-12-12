@@ -488,6 +488,7 @@ msgstr "Já iniciou sessão."
 msgid "You must be logged in to access this page."
 msgstr "É necessário iniciar sessão para aceder a esta página."
 
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #: lib/tymeslot_web/hooks/auth_live_session_hook.ex
 #, elixir-autogen, elixir-format
 msgid "Your session has expired. Please log in again."

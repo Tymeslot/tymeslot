@@ -159,6 +159,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsComponent do
           module={EmailSendingComponent}
           id="email-sending-settings"
           current_user={@current_user}
+          session_token={@session_token}
           profile={@profile}
           available={@custom_sender_available}
           smtp_settings={Map.get(@shared_data, :smtp_settings)}

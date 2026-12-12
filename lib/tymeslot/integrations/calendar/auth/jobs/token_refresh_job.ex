@@ -42,8 +42,8 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Tokens
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Integrations.Shared.RetryAfterMessage
   alias Tymeslot.Workers.Backoff
-  alias Tymeslot.Workers.RetryHelpers
   alias Tymeslot.Workers.SnoozePolicy
 
   @refresh_threshold_hours 2
@@ -249,7 +249,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
   defp wait_out_rate_limit(reason, executions) do
     case SnoozePolicy.snooze_or_exhaust(executions,
            max_snoozes: @max_rate_limit_waits,
-           base_seconds: RetryHelpers.parse_retry_after_from_message(reason) || 300
+           base_seconds: RetryAfterMessage.parse(reason) || 300
          ) do
       {:snooze, _seconds} = snooze -> snooze
       :exhausted -> {:error, "#{reason}"}

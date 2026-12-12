@@ -43,7 +43,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestOutcome do
   }
 
   alias Tymeslot.Emails.Shared.BookingRequestLocation
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
 
   use Gettext, backend: TymeslotWeb.Gettext

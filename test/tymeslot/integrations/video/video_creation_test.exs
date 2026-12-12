@@ -22,17 +22,33 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
   describe "create_integration/3 for kmeet" do
     test "creates without any URL input", %{user: user} do
       assert {:ok, integration} =
-               Video.create_integration(user.id, :kmeet, %{name: "My kMeet"})
+               Video.create_integration(
+                 user.id,
+                 :kmeet,
+                 %{name: "My kMeet"},
+                 recent_auth(user.id)
+               )
 
       assert integration.provider == "kmeet"
       assert is_nil(integration.provider_account_id)
     end
 
     test "refuses a second active kMeet integration for the same user", %{user: user} do
-      assert {:ok, _first} = Video.create_integration(user.id, :kmeet, %{name: "My kMeet"})
+      assert {:ok, _first} =
+               Video.create_integration(
+                 user.id,
+                 :kmeet,
+                 %{name: "My kMeet"},
+                 recent_auth(user.id)
+               )
 
       assert {:error, :provider_already_connected} =
-               Video.create_integration(user.id, :kmeet, %{name: "Another kMeet"})
+               Video.create_integration(
+                 user.id,
+                 :kmeet,
+                 %{name: "Another kMeet"},
+                 recent_auth(user.id)
+               )
 
       assert [%{name: "My kMeet"}] = Video.list_integrations(user.id)
     end
@@ -41,10 +57,15 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
   describe "create_integration/3 for jitsi" do
     test "stores the server URL as the dedup key", %{user: user} do
       assert {:ok, integration} =
-               Video.create_integration(user.id, :jitsi, %{
-                 name: "Our Jitsi",
-                 base_url: "https://meet.example.com"
-               })
+               Video.create_integration(
+                 user.id,
+                 :jitsi,
+                 %{
+                   name: "Our Jitsi",
+                   base_url: "https://meet.example.com"
+                 },
+                 recent_auth(user.id)
+               )
 
       assert integration.provider == "jitsi"
       assert integration.provider_account_id == "https://meet.example.com"
@@ -60,30 +81,50 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
 
     test "allows two Jitsi integrations on different servers", %{user: user} do
       assert {:ok, _a} =
-               Video.create_integration(user.id, :jitsi, %{
-                 name: "A",
-                 base_url: "https://a.example.com"
-               })
+               Video.create_integration(
+                 user.id,
+                 :jitsi,
+                 %{
+                   name: "A",
+                   base_url: "https://a.example.com"
+                 },
+                 recent_auth(user.id)
+               )
 
       assert {:ok, _b} =
-               Video.create_integration(user.id, :jitsi, %{
-                 name: "B",
-                 base_url: "https://b.example.com"
-               })
+               Video.create_integration(
+                 user.id,
+                 :jitsi,
+                 %{
+                   name: "B",
+                   base_url: "https://b.example.com"
+                 },
+                 recent_auth(user.id)
+               )
     end
 
     test "refuses a duplicate server", %{user: user} do
       assert {:ok, _a} =
-               Video.create_integration(user.id, :jitsi, %{
-                 name: "A",
-                 base_url: "https://a.example.com"
-               })
+               Video.create_integration(
+                 user.id,
+                 :jitsi,
+                 %{
+                   name: "A",
+                   base_url: "https://a.example.com"
+                 },
+                 recent_auth(user.id)
+               )
 
       assert {:error, :duplicate_integration} =
-               Video.create_integration(user.id, :jitsi, %{
-                 name: "A again",
-                 base_url: "https://a.example.com"
-               })
+               Video.create_integration(
+                 user.id,
+                 :jitsi,
+                 %{
+                   name: "A again",
+                   base_url: "https://a.example.com"
+                 },
+                 recent_auth(user.id)
+               )
     end
 
     test "refuses a secret shorter than 32 bytes and saves nothing", %{user: user} do
@@ -103,10 +144,15 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
 
     test "refuses a server URL carrying a query string", %{user: user} do
       assert {:error, message} =
-               Video.create_integration(user.id, :jitsi, %{
-                 name: "Our Jitsi",
-                 base_url: "https://meet.example.com/?room=x"
-               })
+               Video.create_integration(
+                 user.id,
+                 :jitsi,
+                 %{
+                   name: "Our Jitsi",
+                   base_url: "https://meet.example.com/?room=x"
+                 },
+                 recent_auth(user.id)
+               )
 
       assert message =~ "cannot contain a query string"
       assert Video.list_integrations(user.id) == []
@@ -124,7 +170,12 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       integration: integration
     } do
       assert {:error, message} =
-               Video.update_integration(user.id, integration.id, %{client_secret: @short_secret})
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{client_secret: @short_secret},
+                 recent_auth(user.id)
+               )
 
       assert message =~ "at least 32 bytes"
       assert stored_secret(user, integration) == @secret
@@ -134,7 +185,12 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
     # is never overwritten and validation must not treat it as half a pair.
     test "a whitespace App ID keeps the stored one", %{user: user, integration: integration} do
       assert {:ok, _updated} =
-               Video.update_integration(user.id, integration.id, %{client_id: "   "})
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{client_id: "   "},
+                 recent_auth(user.id)
+               )
 
       assert {:ok, stored} = VideoIntegrationQueries.get_for_user(integration.id, user.id)
       assert stored.client_id == @app_id
@@ -146,9 +202,14 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       integration: integration
     } do
       assert {:error, message} =
-               Video.update_integration(user.id, integration.id, %{
-                 base_url: "https://meet.example.com/?room=x"
-               })
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{
+                   base_url: "https://meet.example.com/?room=x"
+                 },
+                 recent_auth(user.id)
+               )
 
       assert message =~ "cannot contain a query string"
 
@@ -160,7 +221,12 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       new_secret = String.duplicate("n", 40)
 
       assert {:ok, _updated} =
-               Video.update_integration(user.id, integration.id, %{client_secret: new_secret})
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{client_secret: new_secret},
+                 recent_auth(user.id)
+               )
 
       assert stored_secret(user, integration) == new_secret
     end
@@ -172,10 +238,15 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       integration: integration
     } do
       assert {:ok, _updated} =
-               Video.update_integration(user.id, integration.id, %{
-                 client_id: "other-app",
-                 client_secret: ""
-               })
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{
+                   client_id: "other-app",
+                   client_secret: ""
+                 },
+                 recent_auth(user.id)
+               )
 
       assert {:ok, stored} = VideoIntegrationQueries.get_for_user(integration.id, user.id)
       assert stored.client_id == "other-app"
@@ -187,7 +258,12 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       integration: integration
     } do
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{name: "Renamed"})
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{name: "Renamed"},
+                 recent_auth(user.id)
+               )
 
       assert updated.name == "Renamed"
     end
@@ -199,11 +275,16 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       flag_for_reauth(integration)
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{
-                 name: "Renamed",
-                 client_id: @app_id,
-                 client_secret: ""
-               })
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{
+                   name: "Renamed",
+                   client_id: @app_id,
+                   client_secret: ""
+                 },
+                 recent_auth(user.id)
+               )
 
       assert updated.needs_reauth
       assert Repo.get!(VideoIntegrationSchema, integration.id).needs_reauth
@@ -216,10 +297,15 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       flag_for_reauth(integration)
 
       assert {:ok, _updated} =
-               Video.update_integration(user.id, integration.id, %{
-                 client_id: @app_id,
-                 client_secret: @secret
-               })
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{
+                   client_id: @app_id,
+                   client_secret: @secret
+                 },
+                 recent_auth(user.id)
+               )
 
       assert Repo.get!(VideoIntegrationSchema, integration.id).needs_reauth
     end
@@ -232,10 +318,15 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       new_secret = String.duplicate("n", 40)
 
       assert {:ok, _updated} =
-               Video.update_integration(user.id, integration.id, %{
-                 client_id: @app_id,
-                 client_secret: new_secret
-               })
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{
+                   client_id: @app_id,
+                   client_secret: new_secret
+                 },
+                 recent_auth(user.id)
+               )
 
       refute Repo.get!(VideoIntegrationSchema, integration.id).needs_reauth
       assert stored_secret(user, integration) == new_secret
@@ -246,10 +337,15 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       integration: integration
     } do
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{
-                 name: "Open Jitsi",
-                 remove_token_authentication: true
-               })
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{
+                   name: "Open Jitsi",
+                   remove_token_authentication: true
+                 },
+                 recent_auth(user.id)
+               )
 
       assert updated.name == "Open Jitsi"
       assert is_nil(updated.client_id) and is_nil(updated.client_secret)
@@ -270,9 +366,14 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       flag_for_reauth(integration)
 
       assert {:ok, _updated} =
-               Video.update_integration(user.id, integration.id, %{
-                 remove_token_authentication: true
-               })
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{
+                   remove_token_authentication: true
+                 },
+                 recent_auth(user.id)
+               )
 
       refute Repo.get!(VideoIntegrationSchema, integration.id).needs_reauth
     end
@@ -284,11 +385,16 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       integration: integration
     } do
       assert {:ok, _updated} =
-               Video.update_integration(user.id, integration.id, %{
-                 "client_id" => "other-app",
-                 "client_secret" => String.duplicate("n", 40),
-                 "remove_token_authentication" => true
-               })
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{
+                   "client_id" => "other-app",
+                   "client_secret" => String.duplicate("n", 40),
+                   "remove_token_authentication" => true
+                 },
+                 recent_auth(user.id)
+               )
 
       assert {:ok, stored} = VideoIntegrationQueries.get_for_user(integration.id, user.id)
       assert is_nil(stored.client_id)
@@ -300,10 +406,15 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       integration: integration
     } do
       assert {:error, message} =
-               Video.update_integration(user.id, integration.id, %{
-                 base_url: "https://meet.example.com/?room=x",
-                 remove_token_authentication: true
-               })
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{
+                   base_url: "https://meet.example.com/?room=x",
+                   remove_token_authentication: true
+                 },
+                 recent_auth(user.id)
+               )
 
       assert message =~ "cannot contain a query string"
       assert stored_secret(user, integration) == @secret
@@ -314,10 +425,15 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       integration: integration
     } do
       assert {:ok, _updated} =
-               Video.update_integration(user.id, integration.id, %{
-                 name: "Renamed",
-                 remove_token_authentication: false
-               })
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{
+                   name: "Renamed",
+                   remove_token_authentication: false
+                 },
+                 recent_auth(user.id)
+               )
 
       assert stored_secret(user, integration) == @secret
     end
@@ -328,7 +444,12 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       mirotalk = insert(:video_integration, user: user, provider: "mirotalk")
 
       assert {:ok, _updated} =
-               Video.update_integration(user.id, mirotalk.id, %{remove_token_authentication: true})
+               Video.update_integration(
+                 user.id,
+                 mirotalk.id,
+                 %{remove_token_authentication: true},
+                 recent_auth(user.id)
+               )
 
       row = Repo.get!(VideoIntegrationSchema, mirotalk.id)
       assert row.client_id_encrypted == mirotalk.client_id_encrypted
@@ -342,7 +463,12 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       integration = insert(:video_integration, user: user, provider: "mirotalk", name: "Before")
 
       assert {:ok, updated} =
-               Video.update_integration(user.id, integration.id, %{"name" => "After"})
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{"name" => "After"},
+                 recent_auth(user.id)
+               )
 
       assert updated.name == "After"
     end
@@ -352,7 +478,7 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
     attrs =
       Map.merge(%{name: "Our Jitsi", base_url: "https://meet.example.com"}, Map.new(credentials))
 
-    Video.create_integration(user.id, :jitsi, attrs)
+    Video.create_integration(user.id, :jitsi, attrs, recent_auth(user.id))
   end
 
   defp flag_for_reauth(integration) do

@@ -53,6 +53,7 @@ defmodule Tymeslot.Meetings.EmailVerification do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.CalendarJobs
+  alias Tymeslot.Bookings.GuestBudget
   alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -245,6 +246,7 @@ defmodule Tymeslot.Meetings.EmailVerification do
 
   defp verify_outcome({:ok, {verified, pending}}, _meeting) do
     EmailVerificationJobs.cancel(verified)
+    GuestBudget.spend(verified)
     :ok = Activation.after_commit(pending)
     Availability.changed(verified.organizer_user_id)
     Telemetry.booking_created()

@@ -315,8 +315,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
 
   def duplicate(socket), do: socket
 
-  defp refuse_duplicate(socket, {:error, :rate_limited, _message} = refusal),
-    do: flash(socket, CalendarEditMessages.refusal(refusal))
+  defp refuse_duplicate(socket, {:error, kind, _message} = refusal)
+       when kind in [:rate_limited, :sending_limit],
+       do: flash(socket, CalendarEditMessages.refusal(refusal))
 
   defp refuse_duplicate(socket, {:error, field, reason}) when is_atom(field),
     do: warn(socket, Creation.refusal_message(field, reason))
@@ -376,7 +377,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
       |> assign(:panel, %{panel | draft: nil, status: :saving})
       |> SurfaceData.push_events(false)
     else
-      {:error, :rate_limited, _message} = refusal ->
+      {:error, kind, _message} = refusal when kind in [:rate_limited, :sending_limit] ->
         {_level, message} = CalendarEditMessages.refusal(refusal)
         assign(socket, :panel, %{panel | status: {:failed, message}})
 

@@ -248,10 +248,18 @@ defmodule TymeslotWeb.Dashboard.Automation.Helpers do
     socket
   end
 
-  def handle_feature_access_error(socket, reason)
-      when reason in [:pro_required, :feature_disabled] do
+  def handle_feature_access_error(socket, :pro_required) do
     Flash.error(
       dgettext("dashboard_automation", "This automation feature is available on the Pro plan.")
+    )
+
+    socket
+  end
+
+  # The deployment has the feature switched off, which no plan changes.
+  def handle_feature_access_error(socket, :feature_disabled) do
+    Flash.error(
+      dgettext("dashboard_automation", "This automation is not enabled on this deployment.")
     )
 
     socket

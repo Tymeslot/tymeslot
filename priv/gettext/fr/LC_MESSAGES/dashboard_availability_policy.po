@@ -184,7 +184,7 @@ msgstr "Préférences de planification"
 #: lib/tymeslot_web/live/dashboard/availability/policy_card.ex
 #, elixir-autogen, elixir-format
 msgid "These rules apply to every meeting type booked against this schedule."
-msgstr "Ces règles s'appliquent à chaque type de réunion utilisant ce planning."
+msgstr "Ces règles s’appliquent à chaque type de réunion utilisant ce planning."
 
 #: lib/tymeslot_web/live/dashboard/availability/policy_card.ex
 #, elixir-autogen, elixir-format

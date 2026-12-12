@@ -58,7 +58,7 @@ defmodule Tymeslot.EmailSendingTest do
     }
   end
 
-  defp save(user), do: EmailSending.test_and_save_settings(user, attrs(), :new)
+  defp save(user), do: EmailSending.test_and_save_settings(user, attrs(), :new, recent_auth(user))
 
   test "sends a real TLS/authenticated test to its owner and saves a disabled tested revision", %{
     user: user
@@ -92,7 +92,9 @@ defmodule Tymeslot.EmailSendingTest do
         revision: 50
       })
 
-    assert {:ok, settings} = EmailSending.test_and_save_settings(user, attrs, :new)
+    assert {:ok, settings} =
+             EmailSending.test_and_save_settings(user, attrs, :new, recent_auth(user))
+
     refute settings.enabled
     assert settings.revision == 1
     assert SendingIdentityQueries.get_for_user(other.id) == nil
@@ -110,7 +112,10 @@ defmodule Tymeslot.EmailSendingTest do
   test "gates testing and activation before network access when disabled", %{user: user} do
     with_config(:tymeslot, custom_sender_enabled: false)
     assert {:error, :feature_disabled} = save(user)
-    assert {:error, :feature_disabled} = EmailSending.enable_settings(user, {1, 1})
+
+    assert {:error, :feature_disabled} =
+             EmailSending.enable_settings(user, {1, 1}, recent_auth(user))
+
     assert SendingIdentityQueries.get_for_user(user.id) == nil
     refute_received {:smtp_relay, :ehlo}
   end
@@ -175,19 +180,33 @@ defmodule Tymeslot.EmailSendingTest do
 
   test "invalid inputs and revisions fail without connecting", %{user: user} do
     assert {:error, :invalid_user} = EmailSending.get_settings(%{id: user.id})
-    assert {:error, :invalid_version} = EmailSending.test_and_save_settings(user, attrs(), "0")
+
+    assert {:error, :invalid_version} =
+             EmailSending.test_and_save_settings(user, attrs(), "0", recent_auth(user))
 
     assert {:error, %Changeset{}} =
-             EmailSending.test_and_save_settings(user, Map.put(attrs(), :host, "127.0.0.1"), :new)
+             EmailSending.test_and_save_settings(
+               user,
+               Map.put(attrs(), :host, "127.0.0.1"),
+               :new,
+               recent_auth(user)
+             )
 
-    assert {:error, :invalid_settings} = EmailSending.test_and_save_settings(user, nil, :new)
+    assert {:error, :invalid_settings} =
+             EmailSending.test_and_save_settings(user, nil, :new, recent_auth(user))
+
     refute_received {:smtp_relay, :ehlo}
   end
 
   test "malformed UTF-8 settings return validation errors without contacting SMTP", %{user: user} do
     for field <- [:host, :from_address, :from_name, :username, :password] do
       assert {:error, %Changeset{} = changeset} =
-               EmailSending.test_and_save_settings(user, Map.put(attrs(), field, <<255>>), :new)
+               EmailSending.test_and_save_settings(
+                 user,
+                 Map.put(attrs(), field, <<255>>),
+                 :new,
+                 recent_auth(user)
+               )
 
       assert "must be valid UTF-8" in Map.fetch!(errors_on(changeset), field)
     end
@@ -200,7 +219,10 @@ defmodule Tymeslot.EmailSendingTest do
     user: user
   } do
     assert {:ok, settings} = save(user)
-    assert {:ok, enabled} = EmailSending.enable_settings(user, Settings.version(settings))
+
+    assert {:ok, enabled} =
+             EmailSending.enable_settings(user, Settings.version(settings), recent_auth(user))
+
     assert enabled.enabled
     assert enabled.revision == 2
     assert enabled.tested_revision == 2
@@ -213,13 +235,16 @@ defmodule Tymeslot.EmailSendingTest do
   test "editing a disabled or active identity retains blank passwords and replaces only a tested payload",
        %{user: user} do
     assert {:ok, settings} = save(user)
-    assert {:ok, active} = EmailSending.enable_settings(user, Settings.version(settings))
+
+    assert {:ok, active} =
+             EmailSending.enable_settings(user, Settings.version(settings), recent_auth(user))
 
     assert {:ok, changed} =
              EmailSending.test_and_save_settings(
                user,
                %{from_name: "New sender", password: "", username: ""},
-               Settings.version(active)
+               Settings.version(active),
+               recent_auth(user)
              )
 
     assert changed.enabled
@@ -241,20 +266,27 @@ defmodule Tymeslot.EmailSendingTest do
     assert {:ok, untested} = SendingIdentityQueries.insert(changeset)
 
     assert {:error, :not_tested} =
-             EmailSending.enable_settings(user, {untested.id, untested.revision})
+             EmailSending.enable_settings(
+               user,
+               {untested.id, untested.revision},
+               recent_auth(user)
+             )
 
     refute SendingIdentityQueries.get_for_user(user.id).enabled
   end
 
   test "a stale test candidate cannot replace current settings", %{user: user} do
     assert {:ok, settings} = save(user)
-    assert {:ok, enabled} = EmailSending.enable_settings(user, Settings.version(settings))
+
+    assert {:ok, enabled} =
+             EmailSending.enable_settings(user, Settings.version(settings), recent_auth(user))
 
     assert {:error, :stale} =
              EmailSending.test_and_save_settings(
                user,
                %{password: "replacement"},
-               Settings.version(settings)
+               Settings.version(settings),
+               recent_auth(user)
              )
 
     assert {:ok, ^enabled} = EmailSending.get_settings(user)
@@ -286,7 +318,9 @@ defmodule Tymeslot.EmailSendingTest do
     assert_received {:smtp_relay, {:message, _first_test}}
     assert_received {:smtp_relay, {:message, _replacement_test}}
 
-    assert {:error, :stale} = EmailSending.enable_settings(user, original_version)
+    assert {:error, :stale} =
+             EmailSending.enable_settings(user, original_version, recent_auth(user))
+
     assert {:error, :stale} = EmailSending.disable_settings(user, original_version)
     assert {:error, :stale} = EmailSending.delete_settings(user, original_version)
 
@@ -294,7 +328,8 @@ defmodule Tymeslot.EmailSendingTest do
              EmailSending.test_and_save_settings(
                user,
                %{password: "stale-secret"},
-               original_version
+               original_version,
+               recent_auth(user)
              )
 
     assert {:ok, ^replacement} = EmailSending.get_settings(user)
@@ -306,7 +341,10 @@ defmodule Tymeslot.EmailSendingTest do
     certs: certs
   } do
     assert {:ok, settings} = save(user)
-    assert {:ok, enabled} = EmailSending.enable_settings(user, Settings.version(settings))
+
+    assert {:ok, enabled} =
+             EmailSending.enable_settings(user, Settings.version(settings), recent_auth(user))
+
     relay = FakeSmtpRelay.start(starttls: certs, auth: :reject)
     with_config(:tymeslot, smtp_domain_test_port: relay.port)
 
@@ -314,7 +352,8 @@ defmodule Tymeslot.EmailSendingTest do
              EmailSending.test_and_save_settings(
                user,
                %{password: "replacement"},
-               Settings.version(enabled)
+               Settings.version(enabled),
+               recent_auth(user)
              )
 
     assert {:ok, ^enabled} = EmailSending.get_settings(user)
@@ -336,11 +375,12 @@ defmodule Tymeslot.EmailSendingTest do
              EmailSending.test_and_save_settings(
                user,
                %{from_name: "New sender"},
-               Settings.version(settings)
+               Settings.version(settings),
+               recent_auth(user)
              )
 
     assert {:error, :credentials_unavailable} =
-             EmailSending.enable_settings(user, Settings.version(settings))
+             EmailSending.enable_settings(user, Settings.version(settings), recent_auth(user))
   end
 
   test "test and save never sends stored credentials to a new host", %{user: user} do
@@ -361,7 +401,8 @@ defmodule Tymeslot.EmailSendingTest do
              EmailSending.test_and_save_settings(
                user,
                %{host: "smtp.example.net", username: "", password: ""},
-               Settings.version(settings)
+               Settings.version(settings),
+               recent_auth(user)
              )
 
     assert %{username: [@server_changed], password: [@server_changed]} = errors_on(changeset)
@@ -374,8 +415,13 @@ defmodule Tymeslot.EmailSendingTest do
     attacker_attrs = %{attrs() | password: "attacker-secret"}
 
     assert {:ok, _victim} = save(user)
-    assert {:ok, saved} = EmailSending.test_and_save_settings(other, attacker_attrs, :new)
-    assert {:ok, _enabled} = EmailSending.enable_settings(other, Settings.version(saved))
+
+    assert {:ok, saved} =
+             EmailSending.test_and_save_settings(other, attacker_attrs, :new, recent_auth(other))
+
+    assert {:ok, _enabled} =
+             EmailSending.enable_settings(other, Settings.version(saved), recent_auth(other))
+
     sender = Sender.from_settings(SendingIdentityQueries.get_for_user(other.id))
     assert {:ok, %{password: "attacker-secret"}} = EmailSending.delivery_credentials(sender)
 
@@ -386,6 +432,78 @@ defmodule Tymeslot.EmailSendingTest do
     )
 
     assert {:error, :credentials_unavailable} = EmailSending.delivery_credentials(sender)
+  end
+
+  describe "recent sign-in" do
+    test "a first save is refused without one, before any connection", %{user: user} do
+      stale = recent_session_token(user)
+      age_sessions(user)
+
+      for opts <- [[], [session_token: stale]] do
+        assert EmailSending.test_and_save_settings(user, attrs(), :new, opts) ==
+                 {:error, :reauthentication_required}
+      end
+
+      assert {:error, :not_found} = EmailSending.get_settings(user)
+      refute_received {:smtp_relay, _event}
+    end
+
+    test "another account's fresh session is no proof", %{user: user} do
+      other = custom_sender_owner(verified_at: DateTime.utc_now(:second))
+
+      assert EmailSending.test_and_save_settings(user, attrs(), :new, recent_auth(other)) ==
+               {:error, :reauthentication_required}
+
+      assert {:error, :not_found} = EmailSending.get_settings(user)
+    end
+
+    test "a new server is refused once the window has passed, leaving the saved one",
+         %{user: user} do
+      assert {:ok, settings} = save(user)
+      auth = recent_auth(user)
+      age_sessions(user)
+
+      assert EmailSending.test_and_save_settings(
+               user,
+               %{host: "smtp.example.net", password: "other-secret"},
+               Settings.version(settings),
+               auth
+             ) == {:error, :reauthentication_required}
+
+      assert {:ok, %{host: "smtp.example.com", revision: 1}} = EmailSending.get_settings(user)
+    end
+
+    test "a display-name-only edit needs none", %{user: user} do
+      assert {:ok, settings} = save(user)
+      age_sessions(user)
+
+      assert {:ok, %{from_name: "Front desk"}} =
+               EmailSending.test_and_save_settings(
+                 user,
+                 %{from_name: "Front desk", password: "", username: ""},
+                 Settings.version(settings)
+               )
+    end
+
+    test "switching on needs one; switching off and deleting do not", %{user: user} do
+      assert {:ok, settings} = save(user)
+      auth = recent_auth(user)
+      age_sessions(user)
+
+      assert EmailSending.enable_settings(user, Settings.version(settings), auth) ==
+               {:error, :reauthentication_required}
+
+      assert {:ok, %{enabled: false}} = EmailSending.get_settings(user)
+
+      assert {:ok, %{enabled: true} = enabled} =
+               EmailSending.enable_settings(user, Settings.version(settings), recent_auth(user))
+
+      age_sessions(user)
+      assert {:ok, disabled} = EmailSending.disable_settings(user, Settings.version(enabled))
+      refute disabled.enabled
+      assert :ok = EmailSending.delete_settings(user, Settings.version(disabled))
+      assert {:error, :not_found} = EmailSending.get_settings(user)
+    end
   end
 
   test "disable and delete remain available when the feature is disabled", %{user: user} do

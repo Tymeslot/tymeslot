@@ -21,7 +21,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
 
   alias Tymeslot.BookingSeries
   alias Tymeslot.Emails.RecipientLocale
-  alias Tymeslot.Integrations.Calendar.IcsGenerator
+  alias Tymeslot.Meetings.CalendarText.IcsGenerator
 
   alias Tymeslot.Emails.Shared.{
     Buttons,

@@ -36,7 +36,9 @@ defmodule Tymeslot.Integrations.Calendar.SubscriptionBlockingTest do
         extra
       )
 
-    {:ok, integration} = Creation.create_subscription_with_validation(user.id, params, [])
+    {:ok, integration} =
+      Creation.create_subscription_with_validation(user.id, params, recent_auth(user))
+
     [entry] = integration.calendar_list
     entry
   end

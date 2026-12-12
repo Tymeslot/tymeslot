@@ -374,6 +374,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
             module={CalendarSettingsComponent}
             id="calendar-settings"
             current_user={@current_user}
+            session_token={@session_token}
             integration_status={@integration_status}
             client_ip={@client_ip}
             user_agent={@user_agent}
@@ -386,6 +387,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
             module={VideoSettingsComponent}
             id="video-settings"
             current_user={@current_user}
+            session_token={@session_token}
             integration_status={@integration_status}
             client_ip={@client_ip}
             user_agent={@user_agent}

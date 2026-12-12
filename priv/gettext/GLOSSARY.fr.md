@@ -316,7 +316,8 @@ grammar forces an agreement inside a tag, change the *text*, never the tag:
 **Typography (use these characters):**
 
 - **Apostrophe `’` (U+2019), always.** Never the ASCII `'`. The whole French catalogue is
-  normalised to `’` and there is a check for it. `l’organisateur`, `n’est`, `d’origine`.
+  normalised to `’`, and the gettext completeness test fails on an ASCII `'` between two
+  letters in any French msgstr. `l’organisateur`, `n’est`, `d’origine`.
 - Quotes: **guillemets `« … »`**, with a space inside each guillemet: `« %{title} »`.
   Never `"…"`.
 - **A space before `? ! : ;`**: `Voulez-vous vraiment continuer ?`, `Réunion : %{title}`.

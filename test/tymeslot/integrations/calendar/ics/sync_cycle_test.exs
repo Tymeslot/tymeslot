@@ -7,12 +7,14 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
 
   use Tymeslot.DataCase, async: true
 
+  import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   @moduletag :calendar
   @moduletag :integrations
 
+  alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
@@ -90,6 +92,45 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
 
     assert {:ok, %{needs_reauth: false, sync_error: nil}} =
              CalendarIntegrationQueries.get(integration.id)
+  end
+
+  describe "a feed redirecting to another server on a port the rule refuses" do
+    setup do
+      with_scoped_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :dns_resolver_module, Tymeslot.DnsResolverMock)
+      stub(Tymeslot.DnsResolverMock, :resolve_public, fn _url, _opts -> {:ok, []} end)
+
+      ReqTest.stub(:tymeslot_http, fn
+        %{host: "feeds.example.com"} = conn ->
+          conn
+          |> Conn.put_resp_header("location", "https://cdn.example.net:9443/basic.ics")
+          |> Conn.send_resp(302, "")
+
+        %{host: "cdn.example.net", port: 9443} = conn ->
+          conn
+          |> Conn.put_resp_header("content-type", "text/calendar")
+          |> Conn.send_resp(200, feed(["a@example.com"]))
+      end)
+
+      :ok
+    end
+
+    test "syncs a subscription saved before the rule", %{integration: integration} do
+      {:ok, exempt} =
+        integration
+        |> Changeset.change(redirect_port_rule_exempt: true)
+        |> Repo.update()
+
+      assert :ok = SyncCycle.run(exempt)
+      assert cached_uids(exempt) == ["a@example.com"]
+    end
+
+    test "refuses a subscription saved since", %{integration: integration} do
+      refute integration.redirect_port_rule_exempt
+      assert {:error, {:blocked, :port}} = SyncCycle.run(integration)
+      assert cached_uids(integration) == []
+    end
   end
 
   test "an empty feed over a populated cache is refused", %{integration: integration} do

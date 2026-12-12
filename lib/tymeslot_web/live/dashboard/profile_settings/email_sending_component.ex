@@ -14,6 +14,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   The first switch-on asks the owner to acknowledge how custom sending works;
   setup opens only once that acknowledgement is stored.
 
+  Saving and switching on need a recent sign-in (see `Tymeslot.EmailSending`):
+  the browser's session token goes to the domain with each, and a refusal
+  opens `ConfirmIdentityComponent`. Setup opens only after a recent sign-in:
+  without one, switching on opens the dialog instead and the owner switches
+  on again once confirmed, so a passwordless owner, who confirms by signing
+  in again and leaves the page, does so before typing anything.
+
   An owner who may not send from their own server (their plan or the instance
   does not offer it) but still has a saved identity sees only what the domain
   allows them without access: switching that identity off and deleting it.
@@ -31,6 +38,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   alias Tymeslot.EmailSending.Settings
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Profiles
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.{ErrorMessages, FormInput, View}
   alias TymeslotWeb.Helpers.FormErrors
   alias TymeslotWeb.Hooks.ModalHook
@@ -43,6 +51,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
      |> ModalHook.mount_modal(custom_sender_acknowledgement: false, delete_custom_sender: false)
      |> assign(
        current_user: nil,
+       session_token: nil,
        profile: nil,
        initialized_owner_id: nil,
        settings_loaded: false,
@@ -64,7 +73,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     socket =
       socket
       |> reset_changed_owner(assigns)
-      |> assign(Map.take(assigns, [:id, :current_user, :profile]))
+      |> assign(Map.take(assigns, [:id, :current_user, :session_token, :profile]))
       |> initialize(assigns)
 
     {:ok, socket}
@@ -249,9 +258,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp request_delete(socket), do: socket
 
   defp open_setup(socket) do
-    socket
-    |> apply_settings(socket.assigns.settings)
-    |> assign(:custom_smtp_open, true)
+    if ConfirmIdentityComponent.recent_or_request(socket) do
+      socket
+      |> apply_settings(socket.assigns.settings)
+      |> assign(:custom_smtp_open, true)
+    else
+      socket
+    end
   end
 
   defp open_acknowledgement(socket),
@@ -363,7 +376,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
           notice: nil,
           error_message: nil
         )
-        |> start_async(key, Tasks.with_context(fn -> test_safely(user, attrs, version) end))
+        |> start_async(
+          key,
+          Tasks.with_context(fn -> test_safely(user, attrs, version, session_opts(socket)) end)
+        )
 
       {:ok, changeset} ->
         invalid_form(socket, changeset)
@@ -376,8 +392,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   # A task crash report must not inspect arguments containing submitted SMTP
   # credentials. The domain returns safe outcomes; unexpected failures become
   # one fixed category before Phoenix observes the task result.
-  defp test_safely(user, attrs, version) do
-    EmailSending.test_and_save_settings(user, attrs, version)
+  defp test_safely(user, attrs, version, opts) do
+    EmailSending.test_and_save_settings(user, attrs, version, opts)
   rescue
     _error ->
       Logger.warning("SMTP settings test failed unexpectedly")
@@ -411,7 +427,11 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp test_result(socket, {:ok, {:ok, %Settings{} = settings}}) do
     socket = apply_settings(socket, settings)
 
-    case EmailSending.enable_settings(socket.assigns.current_user, Settings.version(settings)) do
+    case EmailSending.enable_settings(
+           socket.assigns.current_user,
+           Settings.version(settings),
+           session_opts(socket)
+         ) do
       {:ok, enabled} ->
         socket
         |> apply_settings(enabled)
@@ -552,6 +572,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
         reason == :feature_disabled ->
           socket |> close_acknowledgement() |> assign(:available, false)
 
+        reason == :reauthentication_required ->
+          ConfirmIdentityComponent.request()
+          socket
+
         true ->
           socket
       end
@@ -585,6 +609,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp mode(%{available: true}), do: :full
   defp mode(%{settings: %Settings{}}), do: :withdrawn
   defp mode(_assigns), do: :hidden
+
+  defp session_opts(socket), do: [session_token: socket.assigns.session_token]
 
   defp version(nil), do: :new
   defp version(%Settings{} = settings), do: Settings.version(settings)

@@ -58,7 +58,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
               {:noreply, assign(socket, :telegram_form_errors, errors)}
 
             {:error, reason}
-            when reason in [:insufficient_plan, :feature_access_checker_failed] ->
+            when is_access_error(reason) ->
               {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
           end
         end)
@@ -157,7 +157,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
         Flash.error(dgettext("dashboard_automation_chat", "Failed to create integration"))
         {:noreply, assign(socket, :telegram_form_errors, errors)}
 
-      {:error, reason} when reason in [:insufficient_plan, :feature_access_checker_failed] ->
+      {:error, reason} when is_access_error(reason) ->
         {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
     end
   end
@@ -197,7 +197,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
             Flash.error(dgettext("dashboard_automation_chat", "Failed to save integration"))
             {:noreply, assign(socket, :telegram_form_errors, errors)}
 
-          {:error, reason} when reason in [:insufficient_plan, :feature_access_checker_failed] ->
+          {:error, reason} when is_access_error(reason) ->
             {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
         end
     end

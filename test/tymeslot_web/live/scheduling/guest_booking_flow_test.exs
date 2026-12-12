@@ -40,6 +40,8 @@ defmodule TymeslotWeb.Live.Scheduling.GuestBookingFlowTest do
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Security.AccountStanding
+  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -302,6 +304,38 @@ defmodule TymeslotWeb.Live.Scheduling.GuestBookingFlowTest do
           |> Enum.sort()
 
         assert guest_emails == ["invited1@example.com", "invited2@example.com"]
+      end
+
+      # The guests are invited in the host's name, so their addresses are
+      # charged to the host's sending budget; past it the booking is
+      # refused whole and the booker is told to book without them.
+      @tag :capture_log
+      test "guests past the host's sending budget refuse the booking, and nothing is booked",
+           %{conn: conn, profile: profile, user: user} do
+        assert AccountStanding.tier(user) == :new
+        :ok = RateLimiter.consume(:sending_budget_new, user.id, 29)
+        view = navigate_to_booking_form(conn, profile, nil)
+
+        form_event(view, :toggle_guests, nil)
+        form_event(view, :add_guest, "invited1@example.com")
+        form_event(view, :add_guest, "invited2@example.com")
+
+        view
+        |> form("form[phx-submit='submit']", %{
+          "booking" => %{
+            "name" => "Guest Sender",
+            "email" => "sender@example.com",
+            "message" => ""
+          }
+        })
+        |> render_submit()
+
+        _drain = :sys.get_state(view.pid)
+
+        assert render(view) =~ "Please remove them to book, or try again later."
+        refute has_element?(view, "[data-testid='confirmation-heading']")
+        assert Repo.all_by(MeetingSchema, attendee_email: "sender@example.com") == []
+        assert RateLimiter.remaining(:sending_budget_new, user.id) == 1
       end
 
       @tag :capture_log

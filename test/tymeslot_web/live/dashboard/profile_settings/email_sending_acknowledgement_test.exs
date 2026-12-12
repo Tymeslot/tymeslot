@@ -72,6 +72,20 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingAcknowledgementTest 
     assert {:ok, %{custom_sender_acknowledged_at: %DateTime{}}} = Auth.get_user(user.id)
   end
 
+  test "with a lapsed sign-in, continuing records the acknowledgement but asks before setup opens",
+       %{conn: conn, user: user} do
+    age_sessions(user)
+    view = switch_on(conn)
+    tick(view)
+    continue(view)
+
+    refute has_element?(view, @modal)
+    assert has_element?(view, "#confirm-identity-modal")
+    refute has_element?(view, "#user-smtp-form")
+    assert has_element?(view, "#use-custom-smtp[aria-checked='false']")
+    assert EmailSending.acknowledged?(user)
+  end
+
   test "a forged continue without the box ticked records nothing", %{conn: conn, user: user} do
     view = switch_on(conn)
 

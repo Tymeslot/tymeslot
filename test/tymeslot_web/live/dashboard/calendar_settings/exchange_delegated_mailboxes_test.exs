@@ -88,6 +88,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ExchangeDelegatedMailboxesTest 
         }
       })
       |> render_submit()
+
+      render_async(view)
     end
 
     test "lists each mailbox's calendar with its owner and stores the list on saving",

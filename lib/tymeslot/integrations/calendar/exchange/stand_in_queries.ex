@@ -34,6 +34,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Security.SendingBudget.ChargedRecipientQueries
 
   # What the organiser chose for an event, keyed by its cached uid.
   @overrides [BookabilityOverrideSchema, ColourOverride]
@@ -84,7 +85,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
   @doc """
   Re-keys the rows cached under the item id of one of `events` to the uid the
   item read now gives that event, with the organiser's choices and the
-  undelivered-update notices for it. The row keeps its id, which a guest
+  undelivered-update notices and the guests charged for it
+  (`Tymeslot.Security.SendingBudget`). The row keeps its id, which a guest
   update waiting to be sent names it by. A row already cached under that uid
   is dropped, and its video and guests, where it has any, are kept over the
   other's. Answers how many rows were taken over.
@@ -126,6 +128,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.StandInQueries do
 
     Enum.each(@overrides, &rekey_override(&1, integration_id, stand_in.uid, uid))
     UndeliveredUpdateQueries.rekey(integration_id, stand_in.uid, uid)
+    ChargedRecipientQueries.carry_over(integration_id, stand_in.uid, uid)
   end
 
   defp handed_on(nil, _stand_in), do: []

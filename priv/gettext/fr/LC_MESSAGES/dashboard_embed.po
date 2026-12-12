@@ -404,7 +404,7 @@ msgstr "L’aperçu est désactivé car votre lien de réservation est actuellem
 #: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Embed settings"
-msgstr "Paramètres d'intégration"
+msgstr "Paramètres d’intégration"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings/security_section.ex
 #, elixir-autogen, elixir-format

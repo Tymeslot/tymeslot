@@ -11,7 +11,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Purge do
 
   require Logger
 
-  alias Tymeslot.Auth.AccountDeletion.{ExternalCleanup, Hook}
+  alias Tymeslot.Auth.AccountDeletion.{ExternalCleanup, FilePurge, Hook}
   alias Tymeslot.Auth.{Session, UserQueries, UserSchema}
   alias Tymeslot.FinancialRetention
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -20,7 +20,6 @@ defmodule Tymeslot.Auth.AccountDeletion.Purge do
   alias Tymeslot.Meetings
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
-  alias Tymeslot.Workers.AccountFilesPurgeWorker
 
   @doc """
   Deletes a user.
@@ -44,15 +43,11 @@ defmodule Tymeslot.Auth.AccountDeletion.Purge do
   sessions is disconnected: the cascade removes the session rows, but a
   connected LiveView socket never re-reads them.
 
-  Then the profile's uploaded avatars and theme
-  backgrounds are removed from disk. The database cascade deletes only rows,
-  and an avatar is usually a photo of the person, so leaving the files would
-  keep personal data past an erasure request. Files go only after the commit:
-  a rolled-back deletion must not leave live rows pointing at missing files.
-  A file that cannot be removed does not fail the deletion, which has
-  already happened: the removal is retried in the background
-  (`Tymeslot.Workers.AccountFilesPurgeWorker`), and the operator is alerted
-  if it never succeeds.
+  Then the profile's uploaded avatars and theme backgrounds are removed from
+  disk (`Tymeslot.Auth.AccountDeletion.FilePurge`). Files go only after the
+  commit: a rolled-back deletion must not leave live rows pointing at missing
+  files. A file that cannot be removed does not fail the deletion, which has
+  already happened; `FilePurge` retries it in the background.
 
   Options:
 
@@ -213,32 +208,12 @@ defmodule Tymeslot.Auth.AccountDeletion.Purge do
 
   defp log_transaction_failure(result, _user_id), do: result
 
-  # A file that cannot be removed now is retried in the background, and the
-  # operator is told if it never goes; the deletion itself has already
-  # happened and is not undone.
   defp delete_uploaded_files({:ok, deleted} = result, %{id: profile_id}) do
-    with {:error, failures} <- AccountFilesPurgeWorker.purge(profile_id) do
-      Logger.warning("Account deleted but its uploaded files could not be removed yet; retrying",
-        user_id: deleted.id,
-        profile_id: profile_id,
-        files: Enum.map(failures, & &1.files),
-        reason: LogFormat.reason(hd(failures).reason)
-      )
-
-      retry_file_purge(profile_id, failures)
-    end
-
+    :ok = FilePurge.purge_after_deletion(profile_id, deleted.id)
     result
   end
 
   defp delete_uploaded_files(result, _profile), do: result
-
-  defp retry_file_purge(profile_id, failures) do
-    case AccountFilesPurgeWorker.enqueue(profile_id) do
-      {:ok, _job} -> :ok
-      {:error, _reason} -> AccountFilesPurgeWorker.report(profile_id, failures)
-    end
-  end
 
   @doc """
   Erases a user for good: cleans up what the account left with third parties

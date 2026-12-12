@@ -92,7 +92,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Modal do
       id={@id}
       class="modal-overlay"
       style={if @show, do: "display: flex;", else: "display: none;"}
-      phx-window-keydown={@on_cancel}
+      phx-window-keydown={if @show, do: @on_cancel}
       phx-key="escape"
       phx-hook="ModalFocusTrap"
     >

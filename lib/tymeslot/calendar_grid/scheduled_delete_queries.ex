@@ -1,25 +1,29 @@
 defmodule Tymeslot.CalendarGrid.ScheduledDeleteQueries do
-  @moduledoc "Database access for `Tymeslot.CalendarGrid.ScheduledDelete`."
+  @moduledoc """
+  Database access for `Tymeslot.CalendarGrid.ScheduledDelete`. The job
+  functions take the delete worker as `worker`.
+  """
 
   import Ecto.Query
 
+  alias Oban.Worker
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo
-
-  @worker "Tymeslot.Workers.CalendarEventDeleteWorker"
 
   @doc """
   Cancels the scheduled delete `job_id` of `user_id` in one statement, but
   only while it is still waiting: a job already running or finished is left
   alone. True when it was cancelled.
   """
-  @spec cancel_waiting(pos_integer(), pos_integer()) :: boolean()
-  def cancel_waiting(job_id, user_id) do
+  @spec cancel_waiting(module(), pos_integer(), pos_integer()) :: boolean()
+  def cancel_waiting(worker, job_id, user_id) do
+    worker_name = Worker.to_string(worker)
+
     query =
       from(job in Oban.Job,
         where:
-          job.id == ^job_id and job.worker == @worker and
+          job.id == ^job_id and job.worker == ^worker_name and
             job.state in ["scheduled", "available"] and
             fragment("(?->>'user_id')::bigint", job.args) == ^user_id
       )
@@ -34,12 +38,14 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteQueries do
   The state of the delete `job_id` of `user_id`, `nil` when there is no such
   delete.
   """
-  @spec state(pos_integer(), pos_integer()) :: String.t() | nil
-  def state(job_id, user_id) do
+  @spec state(module(), pos_integer(), pos_integer()) :: String.t() | nil
+  def state(worker, job_id, user_id) do
+    worker_name = Worker.to_string(worker)
+
     query =
       from(job in Oban.Job,
         where:
-          job.id == ^job_id and job.worker == @worker and
+          job.id == ^job_id and job.worker == ^worker_name and
             fragment("(?->>'user_id')::bigint", job.args) == ^user_id,
         select: job.state
       )
@@ -51,12 +57,14 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteQueries do
   The jobs of `user_id`'s deletes that have not finished: waiting out their
   undo window, due, running, or waiting for a retry. Oldest first.
   """
-  @spec waiting(pos_integer()) :: [Oban.Job.t()]
-  def waiting(user_id) do
+  @spec waiting(module(), pos_integer()) :: [Oban.Job.t()]
+  def waiting(worker, user_id) do
+    worker_name = Worker.to_string(worker)
+
     query =
       from(job in Oban.Job,
         where:
-          job.worker == @worker and
+          job.worker == ^worker_name and
             job.state in ["scheduled", "available", "executing", "retryable"] and
             fragment("(?->>'user_id')::bigint", job.args) == ^user_id,
         order_by: [asc: job.id]

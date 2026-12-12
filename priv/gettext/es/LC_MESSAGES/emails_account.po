@@ -961,3 +961,33 @@ msgstr "Por ahora, tus correos de reservas se envían con el remitente de Tymesl
 #, elixir-autogen, elixir-format
 msgid "single sign-on"
 msgstr "inicio de sesión único"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused"
+msgstr "Se rechazó una reserva en tu página"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Open your dashboard"
+msgstr "Abrir tu panel"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Sending limit"
+msgstr "Límite de envío"
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Someone booking on your page wanted to bring guests, but inviting them would have passed your sending limit for invitations, so the booking was refused. They were asked to book again without their guests."
+msgstr "Alguien que reservaba en tu página quería incluir invitados, pero invitarlos habría superado tu límite de envío de invitaciones, así que se rechazó la reserva. Se le pidió que volviera a reservar sin sus invitados."
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "The limit counts the invitations sent over the last hour and the last day, so room comes back as they age. Your dashboard shows when."
+msgstr "El límite cuenta las invitaciones enviadas en la última hora y en el último día, así que el margen se recupera a medida que esas invitaciones quedan fuera de ese plazo. En tu panel puedes ver cuándo."
+
+#: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused. Bookings without guests are not affected."
+msgstr "Hasta que vuelvas a tener margen en tu límite, se rechazarán las reservas que incluyan invitados. Las reservas sin invitados no se ven afectadas."

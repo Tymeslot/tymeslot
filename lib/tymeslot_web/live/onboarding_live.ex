@@ -6,6 +6,7 @@ defmodule TymeslotWeb.OnboardingLive do
   alias Tymeslot.Onboarding
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.UrlBuilder
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Hooks.ModalHook
   alias TymeslotWeb.OnboardingLive.CalendarHandlers
   alias TymeslotWeb.OnboardingLive.ChooseThemeStep
@@ -221,6 +222,16 @@ defmodule TymeslotWeb.OnboardingLive do
           />
       <% end %>
     </OnboardingLayout.onboarding_layout>
+
+    <.live_component
+      module={ConfirmIdentityComponent}
+      id={ConfirmIdentityComponent.id()}
+      current_user={@current_user}
+      session_token={@session_token}
+      return_to={@recent_auth_return_to}
+      client_ip={@client_ip}
+      user_agent={@user_agent}
+    />
 
     <StagePreviewModal.stage_preview_modal
       show={@show_stage_preview_modal}

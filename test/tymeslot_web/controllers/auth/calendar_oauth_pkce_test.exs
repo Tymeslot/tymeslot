@@ -43,7 +43,7 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
   end
 
   test "redeems the code with the flow's verifier, and only once", %{conn: conn, user: user} do
-    {:ok, url} = Calendar.initiate_oauth(:outlook, user.id)
+    {:ok, url} = Calendar.initiate_oauth(:outlook, user.id, recent_auth(user.id))
     query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
 
     assert query["code_challenge_method"] == "S256"
@@ -118,7 +118,7 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
 
     assert Calendar.needs_scope_upgrade?(integration)
 
-    {:ok, url} = Calendar.initiate_scope_upgrade(user.id, integration.id)
+    {:ok, url} = Calendar.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
     query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
 
     granted =
@@ -195,7 +195,7 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
         calendar_list: [%{"id" => "cal1", "name" => "Calendar", "selected" => true}]
       )
 
-    {:ok, url} = Calendar.initiate_scope_upgrade(user.id, integration.id)
+    {:ok, url} = Calendar.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
     query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
 
     expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
@@ -246,7 +246,7 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
 
     assert Calendar.needs_scope_upgrade?(integration)
 
-    {:ok, url} = Calendar.initiate_scope_upgrade(user.id, integration.id)
+    {:ok, url} = Calendar.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
     query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
 
     expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->

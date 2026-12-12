@@ -48,6 +48,7 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
   alias Tymeslot.Integrations.Calendar.HTTP
   alias Tymeslot.Integrations.Shared.OAuth.ErrorParser
   alias Tymeslot.Integrations.Shared.OAuth.TokenEndpoint
+  alias Tymeslot.Integrations.Shared.RetryAfterMessage
 
   import ErrorParser, only: [is_oauth_error_status: 1]
 
@@ -274,15 +275,14 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
   end
 
   @doc """
-  The message a rate-limited `response` carries: `"retry_after:<n>"` when its
-  `Retry-After` header gives a number of seconds (the form
-  `Tymeslot.Workers.RetryHelpers.parse_retry_after_from_message/1` reads),
-  `fallback` otherwise.
+  The message a rate-limited `response` carries: the
+  `Tymeslot.Integrations.Shared.RetryAfterMessage` marker when its
+  `Retry-After` header gives a number of seconds, `fallback` otherwise.
   """
   @spec rate_limited_message(map(), String.t()) :: String.t()
   def rate_limited_message(response, fallback) do
     case Retry.retry_after_seconds(response) do
-      seconds when is_integer(seconds) -> "retry_after:" <> Integer.to_string(seconds)
+      seconds when is_integer(seconds) -> RetryAfterMessage.encode(seconds)
       nil -> fallback
     end
   end

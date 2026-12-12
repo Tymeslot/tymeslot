@@ -69,19 +69,29 @@ defmodule Tymeslot.Analytics.Fingerprint do
     |> Base.encode16(case: :lower)
   end
 
-  # Today's salt, cached per node with the date it belongs to. A cache miss (a
-  # new day, or a fresh node) reads the shared row, creating it if this is the
+  # Today's salt, cached per node in a map keyed by date. A cache miss (a new
+  # day, or a fresh node) reads the shared row, creating it if this is the
   # day's first hash anywhere, so every node hashes with the same salt.
+  #
+  # The miss drops the cached salts of earlier days, whose rows are deleted once
+  # the day is over, so no past salt outlives the new day's first hash. Later
+  # days are kept: only a frozen clock moves backwards, and the test suite runs
+  # many of them at once, each on its own date. Holding one date at a time would
+  # make every switch between them re-insert the salt row inside each test's
+  # sandbox transaction, where concurrent inserts of the same day wait on each
+  # other until a test ends.
   defp daily_salt do
     today = Clock.utc_today()
+    cached = :persistent_term.get(@salt_cache_key, %{})
 
-    case :persistent_term.get(@salt_cache_key, nil) do
-      {^today, salt} ->
+    case cached do
+      %{^today => salt} ->
         salt
 
-      _stale_or_missing ->
+      _missing ->
         salt = SaltQueries.get_or_create(today)
-        :persistent_term.put(@salt_cache_key, {today, salt})
+        current = Map.reject(cached, fn {day, _salt} -> Date.before?(day, today) end)
+        :persistent_term.put(@salt_cache_key, Map.put(current, today, salt))
         salt
     end
   end

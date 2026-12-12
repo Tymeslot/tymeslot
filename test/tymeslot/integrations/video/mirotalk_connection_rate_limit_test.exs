@@ -15,6 +15,7 @@ defmodule Tymeslot.Integrations.Video.MiroTalkConnectionRateLimitTest do
   @moduletag :security
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.HealthCheck.Assessor
@@ -32,7 +33,9 @@ defmodule Tymeslot.Integrations.Video.MiroTalkConnectionRateLimitTest do
       {:ok, %Req.Response{status: 200, body: "{}"}}
     end)
 
-    :ok
+    # Spending the bucket connects as many integrations as it allows, which is
+    # the account's total of video integrations; the total is not under test.
+    with_scoped_config(:tymeslot, :account_totals, video_integrations: nil)
   end
 
   describe "interactive connection tests" do
@@ -96,7 +99,7 @@ defmodule Tymeslot.Integrations.Video.MiroTalkConnectionRateLimitTest do
       }
 
       assert {:error, {:rate_limited, message}} =
-               Video.create_integration(user.id, :mirotalk, attrs)
+               Video.create_integration(user.id, :mirotalk, attrs, recent_auth(user.id))
 
       assert message =~ "reached the limit"
     end
@@ -111,7 +114,8 @@ defmodule Tymeslot.Integrations.Video.MiroTalkConnectionRateLimitTest do
           "api_key" => "test-key"
         }
 
-        assert {:ok, _integration} = Video.create_integration(user.id, :mirotalk, attrs)
+        assert {:ok, _integration} =
+                 Video.create_integration(user.id, :mirotalk, attrs, recent_auth(user.id))
       end
 
       over_budget_attrs = %{
@@ -121,7 +125,12 @@ defmodule Tymeslot.Integrations.Video.MiroTalkConnectionRateLimitTest do
       }
 
       assert {:error, {:rate_limited, message}} =
-               Video.create_integration(user.id, :mirotalk, over_budget_attrs)
+               Video.create_integration(
+                 user.id,
+                 :mirotalk,
+                 over_budget_attrs,
+                 recent_auth(user.id)
+               )
 
       assert message =~ "reached the limit"
     end
@@ -135,7 +144,8 @@ defmodule Tymeslot.Integrations.Video.MiroTalkConnectionRateLimitTest do
       attrs = %{"name" => "Bad MiroTalk", "api_key" => "test-key"}
 
       for _i <- 1..(@limit + 5) do
-        assert {:error, _reason} = Video.create_integration(user.id, :mirotalk, attrs)
+        assert {:error, _reason} =
+                 Video.create_integration(user.id, :mirotalk, attrs, recent_auth(user.id))
       end
 
       # The full per-user budget is still available: none of the failed
@@ -163,11 +173,12 @@ defmodule Tymeslot.Integrations.Video.MiroTalkConnectionRateLimitTest do
         "api_key" => "test-key"
       }
 
-      assert {:ok, _integration} = Video.create_integration(user.id, :mirotalk, attrs)
+      assert {:ok, _integration} =
+               Video.create_integration(user.id, :mirotalk, attrs, recent_auth(user.id))
 
       for _i <- 1..(@limit + 5) do
         assert {:error, :duplicate_integration} =
-                 Video.create_integration(user.id, :mirotalk, attrs)
+                 Video.create_integration(user.id, :mirotalk, attrs, recent_auth(user.id))
       end
 
       # Only the successful create above spent a token, so the budget is short
@@ -188,7 +199,8 @@ defmodule Tymeslot.Integrations.Video.MiroTalkConnectionRateLimitTest do
       attrs = %{"base_url" => "https://mirotalk-nameless.test", "api_key" => "test-key"}
 
       for _i <- 1..(@limit + 5) do
-        assert {:error, %Ecto.Changeset{}} = Video.create_integration(user.id, :mirotalk, attrs)
+        assert {:error, %Ecto.Changeset{}} =
+                 Video.create_integration(user.id, :mirotalk, attrs, recent_auth(user.id))
       end
 
       for _i <- 1..@limit do
@@ -204,19 +216,29 @@ defmodule Tymeslot.Integrations.Video.MiroTalkConnectionRateLimitTest do
 
       for i <- 1..@limit do
         assert {:ok, _integration} =
-                 Video.create_integration(user.id, :mirotalk, %{
-                   "name" => "MiroTalk #{i}",
-                   "base_url" => "https://mirotalk-refusal-#{i}.test",
-                   "api_key" => "test-key"
-                 })
+                 Video.create_integration(
+                   user.id,
+                   :mirotalk,
+                   %{
+                     "name" => "MiroTalk #{i}",
+                     "base_url" => "https://mirotalk-refusal-#{i}.test",
+                     "api_key" => "test-key"
+                   },
+                   recent_auth(user.id)
+                 )
       end
 
       assert {:error, {:rate_limited, message}} =
-               Video.create_integration(user.id, :mirotalk, %{
-                 "name" => "MiroTalk over budget",
-                 "base_url" => "https://mirotalk-refusal-over.test",
-                 "api_key" => "test-key"
-               })
+               Video.create_integration(
+                 user.id,
+                 :mirotalk,
+                 %{
+                   "name" => "MiroTalk over budget",
+                   "base_url" => "https://mirotalk-refusal-over.test",
+                   "api_key" => "test-key"
+                 },
+                 recent_auth(user.id)
+               )
 
       # The organiser pressed "Add". Telling them they ran too many connection
       # tests names an action they never knowingly performed.

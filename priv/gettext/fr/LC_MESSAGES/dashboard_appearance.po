@@ -602,7 +602,7 @@ msgstr "Mois"
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/calendar_view_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Pick a day from a month, or see a whole week of free times at once."
-msgstr "Choisissez un jour dans un mois, ou voyez d'un coup tous les créneaux libres d'une semaine."
+msgstr "Choisissez un jour dans un mois, ou voyez d’un coup tous les créneaux libres d’une semaine."
 
 #: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/calendar_view_panel.ex
 #, elixir-autogen, elixir-format

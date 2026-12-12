@@ -9,6 +9,7 @@ defmodule Tymeslot.MeetingTypes.OneOffEventsTest do
 
   @moduletag :meeting_types
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -151,6 +152,71 @@ defmodule Tymeslot.MeetingTypes.OneOffEventsTest do
              OneOffEvents.create(params(ctx, %{location: {:venue, other_venue.id}}))
 
     assert Repo.all(MeetingTypeSchema) == []
+  end
+
+  describe "once an event is over" do
+    defp after_session(days), do: DateTime.add(starts_at(days), 2 * 3600)
+
+    defp archived?(type), do: Repo.get!(MeetingTypeSchema, type.id).is_archived
+
+    test "it is archived, while a regular type and an upcoming event are not", ctx do
+      {:ok, %{meeting_type: over}} = OneOffEvents.create(params(ctx))
+
+      {:ok, %{meeting_type: upcoming}} =
+        OneOffEvents.create(
+          params(ctx, %{name: "Later", starts_at: starts_at(40), registration_closes_at: nil})
+        )
+
+      regular = insert(:meeting_type, user: ctx.user)
+
+      assert OneOffEvents.archive_finished(after_session(10)) == 1
+
+      assert archived?(over)
+      refute archived?(upcoming)
+      refute archived?(regular)
+    end
+
+    test "it is not archived while its session is still running", ctx do
+      {:ok, %{meeting_type: type}} = OneOffEvents.create(params(ctx))
+
+      assert OneOffEvents.archive_finished(DateTime.add(starts_at(), 3600)) == 0
+      refute archived?(type)
+    end
+
+    test "archiving sends nothing and schedules nothing", ctx do
+      {:ok, %{meeting_type: type}} = OneOffEvents.create(params(ctx))
+      jobs = all_enqueued()
+
+      assert OneOffEvents.archive_finished(after_session(10)) == 1
+
+      assert archived?(type)
+      assert all_enqueued() == jobs
+      refute_received {:email, _email}
+    end
+
+    test "it no longer counts towards the host's total of meeting types", ctx do
+      with_scoped_config(:tymeslot, :account_totals, meeting_types: 1)
+      {:ok, %{meeting_type: _event}} = OneOffEvents.create(params(ctx))
+      new_type = %{name: "Strategy Session", duration_minutes: 30, user_id: ctx.user.id}
+
+      assert MeetingTypes.create_meeting_type(new_type) ==
+               {:error, {:total_reached, :meeting_types}}
+
+      OneOffEvents.archive_finished(after_session(10))
+
+      assert {:ok, _type} = MeetingTypes.create_meeting_type(new_type)
+    end
+
+    test "a session planned on it again brings it back, bookable", ctx do
+      {:ok, %{meeting_type: type}} = OneOffEvents.create(params(ctx))
+      OneOffEvents.archive_finished(after_session(10))
+      assert archived?(type)
+
+      assert {:ok, _session} = PlannedSessions.add(type, ctx.user.id, starts_at(20))
+
+      refute archived?(type)
+      assert type.id in Enum.map(MeetingTypes.get_bookable_meeting_types(ctx.user.id), & &1.id)
+    end
   end
 
   test "the booking page lists the regular types first, then the events by date", ctx do

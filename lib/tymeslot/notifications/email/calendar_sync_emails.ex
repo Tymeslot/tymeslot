@@ -11,12 +11,20 @@ defmodule Tymeslot.Notifications.Email.CalendarSyncEmails do
   """
 
   alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
+
+  @behaviour Handler
 
   # The stored form of `Tymeslot.Emails.Templates.ExternalBookingChange.discrepancy()`,
   # mapped back explicitly rather than with `String.to_existing_atom/1`, so a
   # job can only ever carry one of the two.
   @discrepancies %{"deleted" => :deleted, "modified" => :modified}
+
+  # An unknown discrepancy is a fault (nothing schedules one), and a missing
+  # meeting is `MeetingEmails`' to answer.
+  @impl Handler
+  def expected_discard?(_reason), do: false
 
   @doc """
   Tells the host that a booking was changed in their external calendar.

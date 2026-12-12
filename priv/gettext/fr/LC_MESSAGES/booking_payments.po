@@ -124,7 +124,7 @@ msgstr "Votre réservation n’a pas été confirmée. Votre invitation lui rest
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed. To try again, open the invitation link you were sent."
-msgstr "Votre réservation n'est pas confirmée. Pour réessayer, ouvrez le lien d'invitation qui vous a été envoyé."
+msgstr "Votre réservation n’est pas confirmée. Pour réessayer, ouvrez le lien d’invitation qui vous a été envoyé."
 
 #: lib/tymeslot/meeting_payments/checkout_sessions.ex
 #, elixir-autogen, elixir-format

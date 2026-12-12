@@ -10,6 +10,7 @@ defmodule Tymeslot.Auth.Session do
 
   require Logger
   alias Tymeslot.Auth.{UserQueries, UserSchema, UserSessionQueries}
+  alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Security.{SecurityLogger, Token}
   alias TymeslotWeb.Endpoint
@@ -17,8 +18,10 @@ defmodule Tymeslot.Auth.Session do
   @session_ttl_hours 24
 
   @doc """
-  Creates a session for `user_id`: stores a fresh token's row, records the
-  sign-in as the user's latest activity, audits it, and returns the token.
+  Creates a session for `user_id`: stores a fresh token's row, authenticated
+  as of now, records the sign-in as the user's latest activity, audits it, and
+  returns the token. Call it only once the user has proved who they are; a
+  session counts as a recent sign-in for `Tymeslot.Auth.RecentAuth`.
 
   ## Options
     - `:replacing` - the token of a session the same browser already
@@ -37,7 +40,10 @@ defmodule Tymeslot.Auth.Session do
     expires_at =
       DateTime.truncate(DateTime.add(DateTime.utc_now(), @session_ttl_hours, :hour), :second)
 
-    case UserSessionQueries.create_session(user_id, token, expires_at) do
+    # Every session is created by a sign-in, so it starts authenticated.
+    authenticated_at = DateTime.truncate(Clock.utc_now(), :second)
+
+    case UserSessionQueries.create_session(user_id, token, expires_at, authenticated_at) do
       {:ok, _session} ->
         # Record login as the user's most recent activity (inactivity tracking).
         UserQueries.touch_last_active_at(user_id)

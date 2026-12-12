@@ -38,6 +38,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Meetings.AttendeeNotifications
+  alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Validation.AddressList
   alias TymeslotWeb.Dashboard.Calendar.CalendarSurface
@@ -63,7 +64,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
 
   @doc """
   Invites `raw` (an address, or `Name <address>`) to the event the panel
-  shows: saves the list, then emails them.
+  shows, within the organiser's sending budget
+  (`Tymeslot.Security.SendingBudget`): saves the list, then emails them.
   """
   @spec invite(socket(), String.t()) :: socket()
   def invite(socket, raw) when is_binary(raw) do
@@ -71,11 +73,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
     typed = AddressList.parse_entry(raw)
 
     with {:ok, event} <- panel_event(socket),
-         :ok <- Transfer.not_moving(socket, event),
-         {:ok, email} <- address(socket, typed.email),
-         :ok <- new_guest(event, email),
-         :ok <- room_for_one_more(event),
-         :ok <- gates(socket, event) do
+         {:ok, email} <- invitable(socket, event, typed.email) do
       guests = of(event) ++ [invitee(email, typed.name)]
 
       socket
@@ -94,6 +92,18 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   defp invitee(email, name) do
     [%{name: name}] = Guests.with_names([email], %{email => name})
     Attendee.new(email: email, display_name: name)
+  end
+
+  # Every check inviting `typed_email` to `event` passes, the charge to the
+  # organiser's sending budget last, so a refused invitation spends nothing.
+  defp invitable(socket, event, typed_email) do
+    with :ok <- Transfer.not_moving(socket, event),
+         {:ok, email} <- address(socket, typed_email),
+         :ok <- new_guest(event, email),
+         :ok <- room_for_one_more(event),
+         :ok <- gates(socket, event),
+         :ok <- Charges.invite(event, [email], socket.assigns.current_user.id),
+         do: {:ok, email}
   end
 
   @doc "Typing in the guest field clears what it said about the last address."
@@ -123,7 +133,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
 
   def request_remove(socket, _email), do: socket
 
-  @doc "Removes the guest the open prompt names: saves the list, then emails them."
+  @doc """
+  Removes the guest the open prompt names: saves the list, then emails them.
+  A guest the organiser never invited through Tymeslot is charged to their
+  sending budget first (`AttendeeNotifications.Charges.charge/3`), and a
+  refusal leaves the guest on the event.
+  """
   @spec confirm_remove(socket()) :: socket()
   def confirm_remove(%{assigns: %{remove_guest_prompt: %{email: email, event_id: id}}} = socket) do
     socket = assign(socket, :remove_guest_prompt, nil)
@@ -131,13 +146,21 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
     with %{event_id: ^id} <- socket.assigns.panel,
          {:ok, event} <- Map.fetch(socket.assigns.events_by_id, id),
          :ok <- gates(socket, event),
-         {[_first | _rest], kept} <- Enum.split_with(of(event), &(&1.email == email)) do
+         {[_first | _rest] = removed, kept} <- Enum.split_with(of(event), &(&1.email == email)),
+         :ok <- Charges.charge(event, removed, socket.assigns.current_user.id) do
       write(socket, event, kept)
     else
-      {[], _kept} -> socket
-      {:error, _reason} = refusal -> refuse(socket, refusal)
-      {:error, :rate_limited, _message} = refusal -> refuse(socket, refusal)
-      _gone -> socket
+      {[], _kept} ->
+        socket
+
+      {:error, _reason} = refusal ->
+        refuse(socket, refusal)
+
+      {:error, kind, _message} = refusal when kind in [:rate_limited, :sending_limit] ->
+        refuse(socket, refusal)
+
+      _gone ->
+        socket
     end
   end
 
@@ -200,6 +223,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
 
       {:error, _reason} = refusal ->
         tell_refused(socket, refusal)
+
+      {:error, :sending_limit, _message} = refusal ->
+        refuse(socket, refusal)
 
       _nothing_to_tell ->
         socket
@@ -558,8 +584,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   defp refuse(socket, {:error, _reason} = refusal),
     do: flash(socket, CalendarEditMessages.refusal(refusal))
 
-  defp refuse(socket, {:error, :rate_limited, _message} = refusal),
-    do: flash(socket, CalendarEditMessages.refusal(refusal))
+  defp refuse(socket, {:error, kind, _message} = refusal)
+       when kind in [:rate_limited, :sending_limit],
+       do: flash(socket, CalendarEditMessages.refusal(refusal))
 
   defp refuse(socket, _ignored), do: socket
 

@@ -428,7 +428,7 @@ msgstr "Odrzucono %{on_date}"
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "You declined these bookings, but their automatic refund didn't go through. Refund them here or in Stripe."
-msgstr "Te rezerwacje zostały przez Ciebie odrzucone, ale ich automatyczny zwrot się nie powiódł. Zwróć środki stąd lub w Stripe."
+msgstr "Te rezerwacje zostały przez ciebie odrzucone, ale ich automatyczny zwrot się nie powiódł. Zwróć środki stąd lub w Stripe."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/currency_selector.ex
 #, elixir-autogen, elixir-format

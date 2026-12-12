@@ -23,27 +23,27 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.GroupMeetingEmails
   alias Tymeslot.Notifications.Email.GuestEmails
+  alias Tymeslot.Notifications.Email.Handler
 
-  # The meeting is gone, started, cancelled or moved since the email was
-  # scheduled.
+  @behaviour Handler
+
+  # The meeting is gone, started, cancelled, moved or asked to move since the
+  # email was scheduled.
   @meeting_started "Meeting already started"
   @meeting_cancelled "Meeting cancelled"
   @meeting_gone "Meeting not found"
   @reminder_overtaken "Reminder was for a time the meeting has moved from"
+  @reschedule_requested "Reschedule requested"
 
-  @doc """
-  Whether `reason`, from a discard this module returned, is an expected end
-  of the email job rather than a fault
-  (see `Tymeslot.Infrastructure.ExpectedJobOutcome`).
-  """
-  @spec expected_discard?(term()) :: boolean()
+  @impl Handler
   def expected_discard?(reason),
     do:
       reason in [
         @meeting_started,
         @meeting_cancelled,
         @meeting_gone,
-        @reminder_overtaken
+        @reminder_overtaken,
+        @reschedule_requested
       ]
 
   @spec handle_confirmation_emails(%{String.t() => term()}) ::
@@ -68,7 +68,7 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
             status: meeting.status
           )
 
-          {:discard, "Meeting #{meeting.status}"}
+          {:discard, slot_void_reason(meeting)}
 
         # A job snoozed past an outage (open mail breaker) can wake up after
         # the meeting has already started — the reminder copy is worded as
@@ -114,6 +114,9 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
       end
     end)
   end
+
+  defp slot_void_reason(%{status: :cancelled}), do: @meeting_cancelled
+  defp slot_void_reason(_reschedule_requested), do: @reschedule_requested
 
   @doc """
   Fetches the meeting and runs `fun` with it, or discards the job with a

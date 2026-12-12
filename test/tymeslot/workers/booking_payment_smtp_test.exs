@@ -112,7 +112,8 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
                  from_name: "New refund brand",
                  from_address: "new-refunds@brand.example.com"
                },
-               context.settings |> Settings.from_schema() |> Settings.version()
+               context.settings |> Settings.from_schema() |> Settings.version(),
+               recent_auth(context.owner)
              )
 
     message()

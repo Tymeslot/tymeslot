@@ -50,6 +50,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Worker do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeDetector
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeSummary
+  alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
   alias Tymeslot.Meetings.AttendeeNotifications.IcalMethod
   alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
@@ -132,8 +133,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Worker do
         # The baseline advances only once the notification is enqueued: a
         # failed enqueue rolls the transaction back, so the retry diffs
         # against the same baseline and announces the change after all.
-        with {:ok, sequence} <- dispatch(event, summary) do
-          persist_new_baseline(event, current, sequence)
+        case dispatch(event, summary) do
+          {:ok, sequence} -> persist_new_baseline(event, current, sequence)
+          :none_charged -> :ok
+          {:error, reason} -> {:error, reason}
         end
       else
         log_noop(event, action_atom)
@@ -199,21 +202,34 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Worker do
   # Sent above the revision the guest holds for the entry: the event's own,
   # or the one recorded for it when higher, as after a write to the whole
   # series, which brings the row back at revision 0. Answers that revision.
+  #
+  # Only the addresses the organiser was charged for reach it: anyone a sync
+  # added since the update was asked for was never charged, and nothing is
+  # charged here, where the owner can no longer be told of a refusal. When
+  # that leaves nobody of those it was for, `:none_charged`: nothing is sent
+  # and the baseline stays, so the next notice the organiser asks for, which
+  # charges them, announces this change too.
   defp dispatch(event, %ChangeSummary{retained_attendees: retained}) do
     ical_uid = SeriesIdentity.entry_uid(event)
     held = max(event.ical_sequence, SeriesEntries.sent_sequence(event, ical_uid) || 0)
     {method, sequence} = IcalMethod.for(:event_updated, current_sequence: held)
 
-    excluded = Recipients.excluded(event, user_id_for(event))
+    owner_user_id = user_id_for(event)
+    excluded = Recipients.excluded(event, owner_user_id)
 
-    recipient_emails =
+    addressed =
       retained
       |> Enum.reject(fn attendee -> Recipients.email(attendee) in excluded end)
       |> Enum.map(&Map.get(&1, :email))
       |> Enum.reject(&is_nil/1)
 
-    with :ok <- dispatch_to(recipient_emails, event, ical_uid, method, sequence) do
-      {:ok, sequence}
+    case Charges.charged(addressed, event, owner_user_id) do
+      [] when addressed != [] ->
+        :none_charged
+
+      recipient_emails ->
+        with :ok <- dispatch_to(recipient_emails, event, ical_uid, method, sequence),
+             do: {:ok, sequence}
     end
   end
 

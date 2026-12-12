@@ -196,6 +196,11 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
   own mailbox alone, keeps every listed mailbox's calendars the same way. A
   listed mailbox the server refuses fails a discovery that asks about it as a
   whole, so it never reaches here.
+
+  A discovered calendar of another mailbox that comes back without its
+  owner's name keeps the name stored for it: the directory lookup behind the
+  name can fail on its own without failing discovery (`Exchange.MailboxNames`),
+  and one failed lookup should not relabel the calendar by its address.
   """
   @spec against_listed_mailboxes(
           Tymeslot.Integrations.Calendar.CalendarIntegrationSchema.t(),
@@ -204,19 +209,47 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
   def against_listed_mailboxes(integration, discovered) do
     if ProviderConfig.ews?(integration.provider) do
       listed = MapSet.new(integration.delegated_mailboxes || [])
-      discovered = Enum.filter(discovered, &(owner(&1) in [nil | MapSet.to_list(listed)]))
+
+      stored =
+        Enum.map(
+          integration.calendar_list || [],
+          &(&1 |> CalendarEntry.normalize() |> CalendarEntry.with_defaults())
+        )
+
+      stored_names = stored_owner_names(stored)
+
+      discovered =
+        discovered
+        |> Enum.filter(&(owner(&1) in [nil | MapSet.to_list(listed)]))
+        |> Enum.map(&keep_stored_owner_name(&1, stored_names))
+
       read = MapSet.new(discovered, &owner/1)
 
       unread =
-        (integration.calendar_list || [])
-        |> Enum.map(&(&1 |> CalendarEntry.normalize() |> CalendarEntry.with_defaults()))
-        |> Enum.filter(
+        Enum.filter(
+          stored,
           &(MapSet.member?(listed, owner(&1)) and not MapSet.member?(read, owner(&1)))
         )
 
       discovered ++ unread
     else
       discovered
+    end
+  end
+
+  defp stored_owner_names(stored) do
+    for %CalendarEntry{owner_name: name} = entry <- stored,
+        owner(entry) != nil and is_binary(name) and String.trim(name) != "",
+        into: %{},
+        do: {{entry.id, owner(entry)}, name}
+  end
+
+  defp keep_stored_owner_name(calendar, stored_names) do
+    entry = CalendarEntry.normalize(calendar)
+
+    case {entry.owner_name, Map.get(stored_names, {entry.id, owner(entry)})} do
+      {nil, name} when is_binary(name) -> %{entry | owner_name: name}
+      _named_or_unknown -> calendar
     end
   end
 

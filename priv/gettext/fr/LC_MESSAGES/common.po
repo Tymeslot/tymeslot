@@ -99,12 +99,12 @@ msgstr "Enregistrement des modifications..."
 #: lib/tymeslot_web/components/background_motion_toggle.ex
 #, elixir-autogen, elixir-format
 msgid "Pause background video"
-msgstr "Mettre en pause la vidéo d'arrière-plan"
+msgstr "Mettre en pause la vidéo d’arrière-plan"
 
 #: lib/tymeslot_web/components/background_motion_toggle.ex
 #, elixir-autogen, elixir-format
 msgid "Play background video"
-msgstr "Lire la vidéo d'arrière-plan"
+msgstr "Lire la vidéo d’arrière-plan"
 
 #: lib/tymeslot/custom_fields/answer_renderer.ex
 #, elixir-autogen, elixir-format

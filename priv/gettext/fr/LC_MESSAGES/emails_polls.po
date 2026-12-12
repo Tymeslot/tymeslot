@@ -90,7 +90,7 @@ msgstr "Modifier vos réponses :"
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Didn't ask for this? Then you can ignore this email. Nothing is recorded unless the link is used."
-msgstr "Vous n'avez rien demandé ? Vous pouvez ignorer cet e-mail. Rien n'est enregistré tant que le lien n'est pas utilisé."
+msgstr "Vous n’avez rien demandé ? Vous pouvez ignorer cet e-mail. Rien n’est enregistré tant que le lien n’est pas utilisé."
 
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
@@ -123,18 +123,18 @@ msgstr "Sondage"
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
 msgid "Thanks for voting"
-msgstr "Merci d'avoir voté"
+msgstr "Merci d’avoir voté"
 
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
 msgid "This link is yours alone: anyone who has it can change your responses, so please don't share it."
-msgstr "Ce lien n'appartient qu'à vous : toute personne qui le possède peut modifier vos réponses, alors ne le partagez pas."
+msgstr "Ce lien n’appartient qu’à vous : toute personne qui le possède peut modifier vos réponses, alors ne le partagez pas."
 
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "This link is yours alone: anyone who has it can change your responses, so please don't share it. Keep this email to come back later."
-msgstr "Ce lien n'appartient qu'à vous : toute personne qui le possède peut modifier vos réponses, alors ne le partagez pas. Conservez cet e-mail pour revenir plus tard."
+msgstr "Ce lien n’appartient qu’à vous : toute personne qui le possède peut modifier vos réponses, alors ne le partagez pas. Conservez cet e-mail pour revenir plus tard."
 
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
@@ -157,7 +157,7 @@ msgstr "Oui"
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
 msgid "Your email address is confirmed and your responses to %{title} count now. You can change them with the link below until voting closes."
-msgstr "Votre adresse e-mail est confirmée et vos réponses à %{title} comptent désormais. Vous pouvez les modifier avec le lien ci-dessous jusqu'à la clôture du vote."
+msgstr "Votre adresse e-mail est confirmée et vos réponses à %{title} comptent désormais. Vous pouvez les modifier avec le lien ci-dessous jusqu’à la clôture du vote."
 
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
@@ -212,7 +212,7 @@ msgstr "Aidez à choisir un horaire"
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "Note from the host"
-msgstr "Message de l'organisateur"
+msgstr "Message de l’organisateur"
 
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #, elixir-autogen, elixir-format
@@ -267,7 +267,7 @@ msgstr "Sondage annulé : « %{title} »"
 #: lib/tymeslot/emails/templates/poll_cancelled.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} has cancelled the poll %{title}, so no meeting will be scheduled from it. Thank you for your responses."
-msgstr "%{host} a annulé le sondage %{title}, aucune réunion n'en sera donc fixée. Merci pour vos réponses."
+msgstr "%{host} a annulé le sondage %{title}, aucune réunion n’en sera donc fixée. Merci pour vos réponses."
 
 #: lib/tymeslot/emails/templates/poll_cancelled.ex
 #, elixir-autogen, elixir-format
@@ -277,7 +277,7 @@ msgstr "Pour toute question, répondez simplement à cet e-mail : votre réponse
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Didn't ask for this? Then you can ignore this email. Your saved responses stay as they are."
-msgstr "Vous n'avez rien demandé ? Vous pouvez ignorer cet e-mail. Vos réponses enregistrées restent inchangées."
+msgstr "Vous n’avez rien demandé ? Vous pouvez ignorer cet e-mail. Vos réponses enregistrées restent inchangées."
 
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
@@ -287,7 +287,7 @@ msgstr "Voici à nouveau votre lien pour voter sur %{title} pour %{host}. Les r�
 #: lib/tymeslot/emails/templates/poll_cancelled.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} has cancelled the poll %{title}, so no meeting will be scheduled from it."
-msgstr "%{host} a annulé le sondage %{title}, aucune réunion n'en sera donc fixée."
+msgstr "%{host} a annulé le sondage %{title}, aucune réunion n’en sera donc fixée."
 
 #: lib/tymeslot/emails/shared/poll_place.ex
 #, elixir-autogen, elixir-format

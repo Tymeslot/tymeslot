@@ -185,6 +185,20 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   end
 
   @doc """
+  The enabled providers `user` can sign in with, in button order: those whose
+  ID the account carries. The generic provider's ID is only its own when the
+  account was created through it.
+  """
+  @spec linked(map()) :: [provider()]
+  def linked(user) when is_map(user) do
+    Enum.filter(@button_order, &(enabled?(&1) and linked?(user, &1)))
+  end
+
+  defp linked?(%{provider: "oauth", provider_uid: uid}, :oauth), do: present?(uid)
+  defp linked?(_user, :oauth), do: false
+  defp linked?(user, provider), do: present?(Map.get(user, fetch!(provider).uid_field))
+
+  @doc """
   Finds the account carrying `uid` as its ID at `provider`.
   """
   @spec find_user(provider(), String.t() | nil, module()) :: {:ok, map()} | {:error, :not_found}

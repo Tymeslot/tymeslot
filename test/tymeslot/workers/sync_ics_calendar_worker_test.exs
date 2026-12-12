@@ -413,6 +413,40 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
       assert failed.sync_error == "That URL points at a blocked address and cannot be reached."
     end
 
+    # The redirect is refused, not followed; the owner is told it is the port.
+    test "discards, naming the port rule, when the feed redirects to a refused port",
+         %{integration: integration} do
+      with_scoped_config(:tymeslot, :environment, :prod)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :dns_resolver_module, Tymeslot.DnsResolverMock)
+
+      stub(Tymeslot.DnsResolverMock, :resolve_public, fn _url, _opts ->
+        {:ok, [{203, 0, 113, 10}]}
+      end)
+
+      test_pid = self()
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        send(test_pid, {:fetched_port, conn.port})
+
+        conn
+        |> Conn.put_resp_header("location", "https://feeds.example.com:25/basic.ics")
+        |> Conn.send_resp(302, "")
+      end)
+
+      assert {:discard, reason} =
+               perform_job(SyncIcsCalendarWorker, %{"calendar_integration_id" => integration.id})
+
+      assert SyncIcsCalendarWorker.expected_outcome?(reason)
+      assert_received {:fetched_port, 443}
+      refute_received {:fetched_port, 25}
+
+      {:ok, failed} = CalendarIntegrationQueries.get(integration.id)
+
+      assert failed.sync_error ==
+               "The calendar feed redirects to a port Tymeslot does not connect to. Tymeslot only follows a feed's redirects to the usual web ports."
+    end
+
     test "discards when the integration no longer exists" do
       assert {:discard, _reason} =
                perform_job(SyncIcsCalendarWorker, %{"calendar_integration_id" => 0})

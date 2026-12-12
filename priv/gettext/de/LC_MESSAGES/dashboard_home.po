@@ -255,3 +255,30 @@ msgstr "Schreiben"
 #, elixir-autogen, elixir-format
 msgid "Your booking page can't take bookings without one"
 msgstr "Ohne Kalender kann Ihre Buchungsseite keine Buchungen annehmen"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} at %{time}"
+msgstr "%{day} um %{time}"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused because its guests would have passed your sending limit for invitations (%{moment}). The visitor was asked to book without their guests."
+msgid_plural "%{count} bookings on your pages were refused because their guests would have passed your sending limit for invitations (the latest %{moment}). The visitors were asked to book without their guests."
+msgstr[0] "Eine Buchung auf Ihrer Seite wurde abgewiesen, weil ihre Gäste Ihr Versandlimit für Einladungen überschritten hätten (%{moment}). Der Besucher wurde gebeten, ohne seine Gäste zu buchen."
+msgstr[1] "%{count} Buchungen auf Ihren Seiten wurden abgewiesen, weil ihre Gäste Ihr Versandlimit für Einladungen überschritten hätten (zuletzt: %{moment}). Die Besucher wurden gebeten, ohne ihre Gäste zu buchen."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Dismiss"
+msgstr "Ausblenden"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused; bookings without guests are not affected. Room comes back: %{moment}."
+msgstr "Bis Ihr Limit wieder Spielraum bietet, werden Buchungen mit Gästen abgewiesen; Buchungen ohne Gäste sind nicht betroffen. Wieder Spielraum ab: %{moment}."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Your limit has room again, so bookings with guests go through."
+msgstr "Ihr Limit bietet wieder Spielraum, Buchungen mit Gästen sind also wieder möglich."

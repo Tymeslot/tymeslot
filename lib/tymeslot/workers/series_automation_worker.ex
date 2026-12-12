@@ -21,7 +21,7 @@ defmodule Tymeslot.Workers.SeriesAutomationWorker do
   it is still to run: cancelling the rest of a series happens once, in a
   transaction that finds nothing left to cancel the second time.
 
-  The fan-out itself is claimed (`Tymeslot.Workers.DeliveryClaims`), so
+  The fan-out itself is claimed (`Tymeslot.Jobs.DeliveryClaims`), so
   this job rescued after it scheduled the deliveries does not schedule them
   again. As for any claim, a node stopping between the claim and the end
   of the fan-out leaves the integrations not yet reached unannounced.
@@ -37,7 +37,7 @@ defmodule Tymeslot.Workers.SeriesAutomationWorker do
   alias Tymeslot.BookingSeries.Automation
   alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
-  alias Tymeslot.Workers.DeliveryClaims
+  alias Tymeslot.Jobs.DeliveryClaims
 
   @behaviour ExpectedJobOutcome
 

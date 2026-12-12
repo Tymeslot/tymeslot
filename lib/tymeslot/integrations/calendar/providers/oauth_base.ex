@@ -9,7 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.OAuthBase do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Shared.ProviderConfigHelper
-  alias Tymeslot.Workers.RetryHelpers
+  alias Tymeslot.Integrations.Shared.RetryAfterMessage
 
   require Logger
 
@@ -96,7 +96,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.OAuthBase do
   defp log_typed_error(:rate_limited, message) do
     Logger.warning("Calendar provider API call failed", error_type: :rate_limited)
 
-    case RetryHelpers.parse_retry_after_from_message(message) do
+    case RetryAfterMessage.parse(message) do
       seconds when is_integer(seconds) -> {:error, {:rate_limited, seconds}}
       nil -> {:error, :rate_limited}
     end

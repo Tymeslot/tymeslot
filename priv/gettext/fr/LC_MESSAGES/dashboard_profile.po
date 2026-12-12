@@ -212,7 +212,7 @@ msgstr "%{url} cessera de fonctionner immédiatement. Les liens qui y pointent d
 #: lib/tymeslot_web/live/dashboard/profile_settings/username_change_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Change URL"
-msgstr "Modifier l'URL"
+msgstr "Modifier l’URL"
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/username_change_modal.ex
 #, elixir-autogen, elixir-format
@@ -222,7 +222,7 @@ msgstr "Remplacer votre URL par %{username} ?"
 #: lib/tymeslot_web/live/dashboard/profile_settings/username_change_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Once released, %{username} can be claimed by anyone else."
-msgstr "Une fois libéré, %{username} peut être réclamé par n'importe qui d'autre."
+msgstr "Une fois libéré, %{username} peut être réclamé par n’importe qui d’autre."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/username_change_modal.ex
 #, elixir-autogen, elixir-format
@@ -237,7 +237,7 @@ msgstr "les liens contenus dans les e-mails de confirmation et de rappel déjà 
 #: lib/tymeslot_web/live/dashboard/profile_settings/username_change_modal.ex
 #, elixir-autogen, elixir-format
 msgid "your booking page and every event link on it"
-msgstr "votre page de réservation et tous les liens d'événement qu'elle contient"
+msgstr "votre page de réservation et tous les liens d’événement qu’elle contient"
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/username_form_component.ex
 #, elixir-autogen, elixir-format

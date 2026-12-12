@@ -34,6 +34,7 @@ defmodule Tymeslot.Bookings.GroupSeatJobsIntegrationTest do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Notifications.Email.SeatEmails
+  alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
@@ -332,7 +333,7 @@ defmodule Tymeslot.Bookings.GroupSeatJobsIntegrationTest do
       meeting = book_seat!(meeting_params, "First Booker", "first@example.com")
       first_id = participant_id!(meeting.id, "first@example.com")
 
-      assert {:discard, _reason} =
+      assert {:discard, reason} =
                SeatEmails.handle_seat_cancellation_emails(
                  %{
                    "meeting_id" => meeting.id,
@@ -341,6 +342,9 @@ defmodule Tymeslot.Bookings.GroupSeatJobsIntegrationTest do
                  },
                  nil
                )
+
+      # A seat job overtaken by events is not a fault.
+      assert EmailHandlers.expected_discard?(reason)
     end
   end
 

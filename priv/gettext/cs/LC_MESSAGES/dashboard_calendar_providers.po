@@ -575,7 +575,6 @@ msgid "This calendar stays read-only: bookings are never written to it. Choose a
 msgstr "Tento kalendář zůstává jen pro čtení: rezervace se do něj nikdy nezapisují. Jako cíl rezervací zvolte jiný kalendář."
 
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/caldav_reconnect_modal.ex
-#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking calendar always blocks your availability."
 msgstr "Rezervační kalendář vždy blokuje vaši dostupnost."
@@ -727,3 +726,51 @@ msgid_plural "%{names} book into this mailbox's calendar. Choose another calenda
 msgstr[0] "Typ schůzky %{names} ukládá rezervace do kalendáře této poštovní schránky. Nejprve mu vyberte jiný kalendář."
 msgstr[1] "Typy schůzek %{names} ukládají rezervace do kalendáře této poštovní schránky. Nejprve jim vyberte jiný kalendář."
 msgstr[2] "Typy schůzek %{names} ukládají rezervace do kalendáře této poštovní schránky. Nejprve jim vyberte jiný kalendář."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} meeting type books into this calendar."
+msgid_plural "%{count} meeting types book into this calendar."
+msgstr[0] "%{count} typ schůzky ukládá rezervace do tohoto kalendáře."
+msgstr[1] "%{count} typy schůzek ukládají rezervace do tohoto kalendáře."
+msgstr[2] "%{count} typů schůzek ukládá rezervace do tohoto kalendáře."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Choose a calendar per meeting type"
+msgstr "Zvolit kalendář pro každý typ schůzky"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Default for bookings"
+msgstr "Výchozí pro rezervace"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "It always blocks your availability."
+msgstr "Vždy blokuje vaši dostupnost."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that name no calendar book into this one."
+msgstr "Typy schůzek bez zvoleného kalendáře ukládají rezervace do tohoto kalendáře."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that name no calendar book into your default booking calendar."
+msgstr "Typy schůzek bez zvoleného kalendáře ukládají rezervace do vašeho výchozího rezervačního kalendáře."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Use %{calendar} for bookings"
+msgstr "Použít kalendář %{calendar} pro rezervace"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Use for bookings"
+msgstr "Použít pro rezervace"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/calendar_selection_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Use for bookings makes another calendar the default for their future bookings. Meetings already booked stay where they are, and the previous default keeps blocking your availability until you change it."
+msgstr "Tlačítkem „Použít pro rezervace“ nastavíte pro jejich budoucí rezervace jiný výchozí kalendář. Už zarezervované schůzky zůstanou tam, kde jsou, a dosavadní výchozí kalendář bude blokovat vaši dostupnost, dokud to nezměníte."

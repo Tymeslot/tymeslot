@@ -260,44 +260,7 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   end
 
   @doc """
-  Deletes any pending job for one meeting and one action.
-
-  Generalises the reminder deletion below for the approval jobs, which key on
-  the meeting alone. Worker names are normalised through `normalize_worker_name/1`
-  for the same reason: Oban stores them without the `Elixir.` prefix, so a raw
-  module name would silently match nothing and leave the job to fire.
-  """
-  @spec delete_jobs_by_action(module(), String.t(), term()) :: {non_neg_integer(), nil}
-  def delete_jobs_by_action(worker_module, action, meeting_id) do
-    args_match = %{"action" => action, "meeting_id" => meeting_id}
-    delete_pending_jobs(worker_module, args_match, queue: "emails")
-  end
-
-  @doc """
-  Deletes the pending jobs on the emails queue for the action and meeting
-  `args` names whose args are anything but `args` exactly: the jobs a job
-  with `args` replaces. One with the same args is kept, for the caller's
-  uniqueness to settle.
-  """
-  @spec delete_superseded_jobs(module(), %{String.t() => term()}) :: {non_neg_integer(), nil}
-  def delete_superseded_jobs(
-        worker_module,
-        %{"action" => action, "meeting_id" => meeting_id} = args
-      ) do
-    worker_module
-    |> pending_jobs_query(%{"action" => action, "meeting_id" => meeting_id}, queue: "emails")
-    |> where([j], fragment("? <> ?::jsonb", j.args, type(^args, :map)))
-    |> Repo.delete_all()
-  end
-
-  @doc """
   Deletes every pending job a worker holds for one meeting, on any queue.
-
-  `delete_jobs_by_action/3` above is scoped to the `emails` queue, which is
-  correct for the email jobs it was written for but silently matches nothing
-  for a worker that runs anywhere else. The approval expiry job is one of
-  those, and a missed deletion there is not cosmetic: it fires after the host
-  has already answered and tries to expire a request that is no longer open.
   """
   @spec delete_meeting_jobs(module(), term()) :: {non_neg_integer(), nil}
   def delete_meeting_jobs(worker_module, meeting_id) do
@@ -312,97 +275,6 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   @spec delete_participant_jobs(module(), term()) :: {non_neg_integer(), nil}
   def delete_participant_jobs(worker_module, participant_id),
     do: delete_pending_jobs(worker_module, %{"participant_id" => participant_id})
-
-  @doc """
-  Deletes existing reminder email jobs for a meeting to avoid duplicates
-  when rescheduling.
-  """
-  @spec delete_reminder_jobs_for_meeting(term(), module(), map()) ::
-          {non_neg_integer(), nil}
-  def delete_reminder_jobs_for_meeting(meeting_id, worker_module, reminder_params) do
-    args_match =
-      Map.merge(
-        %{"action" => "send_reminder_emails", "meeting_id" => meeting_id},
-        reminder_params
-      )
-
-    delete_pending_jobs(worker_module, args_match, queue: "emails")
-  end
-
-  @doc """
-  Returns `{meeting_id, reminder_value, reminder_unit}` for every reminder
-  email job of `worker_module` still to run for one of `meeting_ids`, in one
-  query however many meetings are asked about.
-
-  "Still to run" is every non-terminal state, `executing` and `suspended`
-  included: such a job has not finished, so its reminder is still coming.
-  """
-  @spec pending_reminder_jobs(module(), [term()]) :: [{term(), term(), term()}]
-  def pending_reminder_jobs(_worker_module, []), do: []
-
-  def pending_reminder_jobs(worker_module, meeting_ids) when is_list(meeting_ids) do
-    worker_name = normalize_worker_name(worker_module)
-    meeting_ids = Enum.map(meeting_ids, &to_string/1)
-
-    Repo.all(
-      from(j in Job,
-        where: j.worker == ^worker_name,
-        where: j.queue == "emails",
-        where: j.state in ^@incomplete_states,
-        where: fragment("?->>'action' = 'send_reminder_emails'", j.args),
-        where: fragment("?->>'meeting_id' = ANY(?)", j.args, ^meeting_ids),
-        select: {
-          fragment("?->'meeting_id'", j.args),
-          fragment("?->'reminder_value'", j.args),
-          fragment("?->'reminder_unit'", j.args)
-        }
-      )
-    )
-  end
-
-  @doc """
-  Deletes pending poll email jobs (deadline reminders and host nudges) for a poll.
-
-  Used when a poll is confirmed or cancelled, so no reminder or nudge fires for a
-  poll that is no longer collecting votes. Matches on the `poll_id` embedded in
-  the job args regardless of action or variant.
-  """
-  @spec delete_poll_jobs(term(), module()) :: {non_neg_integer(), nil}
-  def delete_poll_jobs(poll_id, worker_module) do
-    args_match = %{"poll_id" => poll_id}
-    delete_pending_jobs(worker_module, args_match, queue: "emails")
-  end
-
-  @doc """
-  Like `delete_poll_jobs/2`, but only the jobs whose args also contain
-  `args_match`, e.g. one action's.
-  """
-  @spec delete_poll_jobs_matching(term(), module(), map()) :: {non_neg_integer(), nil}
-  def delete_poll_jobs_matching(poll_id, worker_module, args_match) do
-    delete_pending_jobs(worker_module, Map.put(args_match, "poll_id", poll_id), queue: "emails")
-  end
-
-  @doc """
-  Deletes a poll's deadline reminders scheduled by v1.30.0 and earlier, which
-  carry no `deadline_at`, while they are still waiting for their time. Their
-  uniqueness ignores the deadline, so a reminder scheduled now for the same
-  time would not be recognised as theirs and both would go out.
-
-  Only `scheduled` jobs, the ones still in the future: one already due or
-  retrying has no replacement to defer to, since a reminder whose time has
-  passed is not scheduled again.
-  """
-  @spec delete_legacy_poll_reminders(term(), module()) :: {non_neg_integer(), nil}
-  def delete_legacy_poll_reminders(poll_id, worker_module) do
-    args_match = %{"action" => "send_poll_deadline_reminders", "poll_id" => poll_id}
-
-    Job
-    |> where([j], j.worker == ^normalize_worker_name(worker_module))
-    |> where([j], j.queue == "emails" and j.state == "scheduled")
-    |> where([j], fragment("? @> ?::jsonb", j.args, type(^args_match, :map)))
-    |> where([j], not fragment("jsonb_exists(?, 'deadline_at')", j.args))
-    |> Repo.delete_all()
-  end
 
   @doc """
   Deletes every job still waiting to run whose args name `user_id` or one of
@@ -433,24 +305,26 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   def delete_user_jobs(worker_module, user_id) when is_integer(user_id),
     do: delete_pending_jobs(worker_module, %{"user_id" => user_id})
 
-  defp delete_pending_jobs(worker_module, args_match, opts \\ []) do
+  defp delete_pending_jobs(worker_module, args_match) do
     worker_module
-    |> pending_jobs_query(args_match, opts)
+    |> pending_jobs_query(args_match)
     |> Repo.delete_all()
   end
 
-  defp pending_jobs_query(worker_module, args_match, opts) do
+  @doc """
+  The jobs of `worker_module`, on any queue, that are still waiting to run
+  and can be deleted (`available`, `scheduled` or `retryable`) and whose args
+  contain `args_match`.
+  """
+  @spec pending_jobs_query(module(), map()) :: Ecto.Query.t()
+  def pending_jobs_query(worker_module, args_match) do
     worker_name = normalize_worker_name(worker_module)
 
     Job
     |> where([j], j.worker == ^worker_name)
     |> where([j], j.state in @deletable_states)
     |> where([j], fragment("? @> ?::jsonb", j.args, type(^args_match, :map)))
-    |> queue_filter(Keyword.get(opts, :queue))
   end
-
-  defp queue_filter(query, nil), do: query
-  defp queue_filter(query, queue), do: where(query, [j], j.queue == ^queue)
 
   @doc """
   Lists queues with accumulated available jobs exceeding the threshold.

@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Dashboard.DashboardOverviewComponent do
   alias Tymeslot.Agenda.Entry
   # Aliased to disambiguate from the stdlib `Calendar` module.
   alias Tymeslot.Integrations.Calendar, as: CalendarContext
+  alias Tymeslot.Security.SendingBudget.RefusedBookings
   alias TymeslotWeb.Dashboard.AgendaTimeline
   alias TymeslotWeb.Dashboard.DashboardFormat
   alias TymeslotWeb.Dashboard.DashboardOverview.ComponentView
@@ -29,6 +30,7 @@ defmodule TymeslotWeb.Dashboard.DashboardOverviewComponent do
      socket
      |> assign(assigns)
      |> assign(:agenda, agenda)
+     |> assign(:refused_bookings, get_in(assigns, [:shared_data, :refused_bookings]))
      # Survive the 60s agenda tick: a re-render must not close a modal the user
      # has open, so keep any already-selected entry rather than resetting it.
      |> assign_new(:selected_entry, fn -> nil end)
@@ -38,6 +40,11 @@ defmodule TymeslotWeb.Dashboard.DashboardOverviewComponent do
   @impl Phoenix.LiveComponent
   def handle_event("open_entry", %{"id" => id}, socket) do
     {:noreply, assign(socket, :selected_entry, find_entry(socket.assigns.agenda, id))}
+  end
+
+  def handle_event("dismiss_refused_bookings", _params, socket) do
+    :ok = RefusedBookings.dismiss(socket.assigns.current_user.id)
+    {:noreply, assign(socket, :refused_bookings, nil)}
   end
 
   def handle_event("close_entry", _params, socket) do

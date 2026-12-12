@@ -57,7 +57,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentView do
 
       <ProviderPickerModal.provider_picker_modal
         id="calendar-provider-picker"
-        show={@show_picker}
+        show={@show_picker and not @picker_hidden and is_nil(@awaiting_identity)}
         title={dgettext("dashboard_calendar_settings", "Connect a calendar")}
         subtitle={
           dgettext(
@@ -78,6 +78,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentView do
             id="calendar-config-view-component"
             selected_provider={@selected_provider}
             current_user={@current_user}
+            session_token={@session_token}
             security_metadata={@security_metadata}
           />
         </:config>
@@ -87,7 +88,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentView do
         id="calendar-selection"
         show={@managing_calendar_id != nil}
         integration={Enum.find(@integrations, &(&1.id == @managing_calendar_id))}
-        booking_calendar_ids={Map.get(@booking_calendar_ids, @managing_calendar_id, [])}
+        booking_calendars={Map.get(@booking_calendars, @managing_calendar_id)}
         rename_error={@rename_error}
         rename_value={@rename_value}
         target={@myself}
@@ -106,6 +107,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentView do
         module={CaldavReconnectModal}
         id="caldav-reconnect-modal"
         current_user={@current_user}
+        session_token={@session_token}
       />
     </div>
     """

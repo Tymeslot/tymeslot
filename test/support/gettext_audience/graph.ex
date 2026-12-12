@@ -143,8 +143,6 @@ defmodule Tymeslot.GettextAudience.Graph do
   @unfollowed_behaviours %{
     Tymeslot.Features.CheckerBehaviour =>
       "a feature-access check answers :ok or an error atom, never text",
-    Tymeslot.Infrastructure.AdminAlerts =>
-      "alerts go to the instance admin, as the :host AdminAlert email",
     Tymeslot.Infrastructure.ExpectedJobOutcome =>
       "Oban workers classify their own failures for retries; a guest only enqueues them",
     Tymeslot.Infrastructure.HTTPClientBehaviour => "the HTTP transport carries no text",

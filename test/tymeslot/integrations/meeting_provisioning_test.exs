@@ -6,12 +6,12 @@ defmodule Tymeslot.Integrations.MeetingProvisioningTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.Integrations.Calendar.WriteDeadline
   alias Tymeslot.Integrations.MeetingProvisioning
   alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.ClockHelpers
-  alias Tymeslot.Workers.CalendarEventWorker
 
   setup :verify_on_exit!
 
@@ -495,7 +495,7 @@ defmodule Tymeslot.Integrations.MeetingProvisioningTest do
     # second at which the create adds the meeting must leave the Teams job
     # still waiting that deadline later.
     test "the Teams job outwaits every create that adds the meeting" do
-      assert_meeting_added_only_while_outwaited(CalendarEventWorker.attempt_timeout_ms())
+      assert_meeting_added_only_while_outwaited(WriteDeadline.ms())
     end
 
     test "the margin follows the calendar job's configured deadline" do

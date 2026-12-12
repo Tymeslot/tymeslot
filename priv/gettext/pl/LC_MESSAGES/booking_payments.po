@@ -124,7 +124,7 @@ msgstr "Rezerwacja nie została potwierdzona. Zaproszenie pozostaje zarezerwowan
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed. To try again, open the invitation link you were sent."
-msgstr "Twoja rezerwacja nie została potwierdzona. Aby spróbować ponownie, otwórz otrzymany link z zaproszeniem."
+msgstr "Rezerwacja nie została potwierdzona. Aby spróbować ponownie, otwórz otrzymany link z zaproszeniem."
 
 #: lib/tymeslot/meeting_payments/checkout_sessions.ex
 #, elixir-autogen, elixir-format

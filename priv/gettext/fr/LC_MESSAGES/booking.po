@@ -620,7 +620,7 @@ msgstr "Cette page n’a pas pu être chargée. Veuillez réessayer."
 #: lib/tymeslot_web/themes/shared/components/location_field.ex
 #, elixir-autogen, elixir-format
 msgid "The address will be arranged with you after booking."
-msgstr "L'adresse sera convenue avec vous après la réservation."
+msgstr "L’adresse sera convenue avec vous après la réservation."
 
 #: lib/tymeslot_web/themes/shared/components/location_field.ex
 #, elixir-autogen, elixir-format
@@ -631,8 +631,8 @@ msgstr "Quel lieu ?"
 #, elixir-autogen, elixir-format
 msgid "This time only has room for %{count} of your guests, so the rest were removed."
 msgid_plural "This time only has room for %{count} of your guests, so the rest were removed."
-msgstr[0] "Ce créneau n'a de place que pour %{count} de vos invités, les autres ont été retirés."
-msgstr[1] "Ce créneau n'a de place que pour %{count} de vos invités, les autres ont été retirés."
+msgstr[0] "Ce créneau n’a de place que pour %{count} de vos invités, les autres ont été retirés."
+msgstr[1] "Ce créneau n’a de place que pour %{count} de vos invités, les autres ont été retirés."
 
 #: lib/tymeslot_web/themes/shared/guest_booking.ex
 #, elixir-autogen, elixir-format
@@ -645,15 +645,15 @@ msgstr[1] "Vous pouvez ajouter jusqu’à %{count} invités."
 #, elixir-autogen, elixir-format
 msgid "Group session · up to %{count} person"
 msgid_plural "Group session · up to %{count} people"
-msgstr[0] "Session de groupe · jusqu'à %{count} personne"
-msgstr[1] "Session de groupe · jusqu'à %{count} personnes"
+msgstr[0] "Session de groupe · jusqu’à %{count} personne"
+msgstr[1] "Session de groupe · jusqu’à %{count} personnes"
 
 #: lib/tymeslot_web/themes/shared/components/group_session.ex
 #, elixir-autogen, elixir-format
 msgid "Group session: you have one of %{count} spot."
 msgid_plural "Group session: you have one of %{count} spots."
-msgstr[0] "Session de groupe : vous avez l'une des %{count} places."
-msgstr[1] "Session de groupe : vous avez l'une des %{count} places."
+msgstr[0] "Session de groupe : vous avez l’une des %{count} places."
+msgstr[1] "Session de groupe : vous avez l’une des %{count} places."
 
 #: lib/tymeslot_web/themes/shared/seat_move_link.ex
 #, elixir-autogen, elixir-format
@@ -791,7 +791,7 @@ msgstr "%{weekday} %{day}"
 #: lib/tymeslot_web/themes/shared/blocks/day_chips.ex
 #, elixir-autogen, elixir-format
 msgid "Today"
-msgstr "Aujourd'hui"
+msgstr "Aujourd’hui"
 
 #: lib/tymeslot_web/themes/shared/blocks/day_chips.ex
 #, elixir-autogen, elixir-format
@@ -801,7 +801,7 @@ msgstr "Demain"
 #: lib/tymeslot_web/themes/shared/blocks/next_slots.ex
 #, elixir-autogen, elixir-format
 msgid "More times"
-msgstr "Plus d'horaires"
+msgstr "Plus d’horaires"
 
 #: lib/tymeslot_web/themes/shared/booking_labels.ex
 #, elixir-autogen, elixir-format
@@ -840,8 +840,8 @@ msgstr "Reconnecter"
 #, elixir-autogen, elixir-format
 msgid "Your calendar %{names} needs reconnecting. Until you do, visitors may see no times here."
 msgid_plural "Your calendars %{names} need reconnecting. Until you do, visitors may see no times here."
-msgstr[0] "Votre calendrier %{names} doit être reconnecté. Tant que ce n'est pas fait, les visiteurs pourraient ne voir aucun horaire ici."
-msgstr[1] "Vos calendriers %{names} doivent être reconnectés. Tant que ce n'est pas fait, les visiteurs pourraient ne voir aucun horaire ici."
+msgstr[0] "Votre calendrier %{names} doit être reconnecté. Tant que ce n’est pas fait, les visiteurs pourraient ne voir aucun horaire ici."
+msgstr[1] "Vos calendriers %{names} doivent être reconnectés. Tant que ce n’est pas fait, les visiteurs pourraient ne voir aucun horaire ici."
 
 #: lib/tymeslot_web/themes/shared/components/legal_links.ex
 #, elixir-autogen, elixir-format

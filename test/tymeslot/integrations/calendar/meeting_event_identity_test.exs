@@ -16,11 +16,11 @@ defmodule Tymeslot.Integrations.Calendar.MeetingEventIdentityTest do
   @moduletag :integrations
 
   alias Ecto.UUID
-  alias Tymeslot.Integrations.Calendar.CalendarEventBuilder
   alias Tymeslot.Integrations.Calendar.Exchange.Writes, as: ExchangeWrites
   alias Tymeslot.Integrations.Calendar.Google.EventMapper, as: GoogleEventMapper
   alias Tymeslot.Integrations.Calendar.ICalBuilder
   alias Tymeslot.Integrations.Calendar.Outlook.EventMapper, as: OutlookEventMapper
+  alias Tymeslot.Meetings.CalendarEventBuilder
   alias Tymeslot.Meetings.MeetingQueries
 
   setup do

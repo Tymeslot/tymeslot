@@ -1,8 +1,10 @@
 defmodule Tymeslot.Emails.Templates.HostManagedOrganizerEmailsTest do
   @moduledoc """
   The host's own emails about a meeting they manage (one confirmed from a
-  poll): nobody booked it, so they name the meeting and list its guests
-  rather than presenting the guest in its attendee fields as the booker.
+  poll, or made in their calendar without a main participant): nobody
+  booked it, so they name the meeting and list its guests rather than
+  presenting the guest in its attendee fields as the booker. Only the
+  confirmation of a meeting a poll was confirmed into speaks of a poll.
   """
 
   use Tymeslot.DataCase, async: true
@@ -56,7 +58,15 @@ defmodule Tymeslot.Emails.Templates.HostManagedOrganizerEmailsTest do
     assert email.text_body =~ "bob@example.com"
   end
 
-  test "the confirmation says the poll is confirmed and lists the guests", %{meeting: meeting} do
+  test "the confirmation of a poll's meeting says the poll is confirmed and lists the guests",
+       %{user: user, meeting: meeting} do
+    insert(:poll,
+      user: user,
+      status: :confirmed,
+      confirmed_meeting_id: meeting.id,
+      confirmed_at: DateTime.utc_now(:second)
+    )
+
     details =
       meeting |> AppointmentBuilder.from_meeting() |> AppointmentBuilder.organizer_copy(meeting)
 
@@ -67,6 +77,41 @@ defmodule Tymeslot.Emails.Templates.HostManagedOrganizerEmailsTest do
     assert email.html_body =~ "/dashboard/meetings"
     refute email.subject =~ "New Appointment"
     assert_about_the_meeting(email, meeting)
+  end
+
+  test "the confirmation of a meeting no poll was confirmed into says it is scheduled",
+       %{meeting: meeting} do
+    details =
+      meeting |> AppointmentBuilder.from_meeting() |> AppointmentBuilder.organizer_copy(meeting)
+
+    email = AppointmentConfirmation.render(:organizer, meeting.organizer_email, details)
+
+    assert email.subject =~ "Meeting scheduled: Board meeting"
+    assert email.html_body =~ "Your meeting is set, and everyone on it is invited."
+    assert email.html_body =~ "/dashboard/meetings"
+
+    for body <- [email.subject, email.html_body, email.text_body] do
+      refute body =~ ~r/poll/i
+      refute body =~ "New Appointment"
+    end
+
+    assert_about_the_meeting(email, meeting)
+  end
+
+  test "another host's poll confirmed into a different meeting does not count",
+       %{meeting: meeting} do
+    other = insert(:meeting)
+
+    insert(:poll,
+      status: :confirmed,
+      confirmed_meeting_id: other.id,
+      confirmed_at: DateTime.utc_now(:second)
+    )
+
+    details =
+      meeting |> AppointmentBuilder.from_meeting() |> AppointmentBuilder.organizer_copy(meeting)
+
+    refute details.from_poll
   end
 
   test "the reminder is named after the meeting", %{meeting: meeting} do

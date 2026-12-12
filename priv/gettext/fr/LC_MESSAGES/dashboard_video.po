@@ -435,7 +435,7 @@ msgstr "L’URL complète où votre instance MiroTalk P2P est hébergée"
 #: lib/tymeslot_web/live/dashboard/video_settings/components.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting link placeholder is invalid, so all bookings currently share one room. Edit the integration to fix it."
-msgstr "L'espace réservé du lien de réunion est invalide : toutes les réservations partagent donc actuellement la même salle. Modifiez l'intégration pour corriger cela."
+msgstr "L’espace réservé du lien de réunion est invalide : toutes les réservations partagent donc actuellement la même salle. Modifiez l’intégration pour corriger cela."
 
 #: lib/tymeslot_web/components/dashboard/integrations/video/nextcloud_talk_config.ex
 #, elixir-autogen, elixir-format

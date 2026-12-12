@@ -14,7 +14,6 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
   alias Ecto.UUID
   alias Oban.Job
   alias Tymeslot.Meetings.Guests
-  alias Tymeslot.Test.ProcessAccessChecker
   alias Tymeslot.Webhooks.MeetingSnapshot
   alias Tymeslot.Webhooks.WebhookDeliverySchema
   alias Tymeslot.Webhooks.WebhookSchema
@@ -229,10 +228,10 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
                  "meeting_id" => meeting.id
                })
 
-      # Verify failure was recorded
+      # Shown as the last status; counted only once the delivery ends
       updated_webhook = Repo.get(WebhookSchema, webhook.id)
       assert updated_webhook.last_status =~ "failed"
-      assert updated_webhook.failure_count == 1
+      assert updated_webhook.failure_count == 0
 
       # Verify delivery log - 500 is still a delivery
       delivery = Repo.one(WebhookDeliverySchema)
@@ -328,115 +327,6 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
       # Should not crash, response should be stored in an inspected format
       delivery = Repo.one(WebhookDeliverySchema)
       assert delivery.response_body == ~S("\xFF\xFE\xFD\xFC")
-    end
-  end
-
-  describe "perform/1 - circuit breaker" do
-    test "increments the failure count on each delivery error" do
-      meeting = insert(:meeting)
-      webhook = insert(:webhook, failure_count: 0)
-
-      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:ok, %{status: 500, body: "Internal Server Error"}}
-      end)
-
-      assert {:error, {:http_error, 500}} =
-               perform_job(WebhookWorker, %{
-                 "webhook_id" => webhook.id,
-                 "event_type" => "meeting.created",
-                 "meeting_id" => meeting.id
-               })
-
-      updated_webhook = Repo.get(WebhookSchema, webhook.id)
-      assert updated_webhook.failure_count == 1
-    end
-
-    test "resets failure count to zero on a successful delivery" do
-      meeting = insert(:meeting)
-      webhook = insert(:webhook, failure_count: 5)
-
-      expect_http_success()
-
-      assert :ok =
-               perform_job(WebhookWorker, %{
-                 "webhook_id" => webhook.id,
-                 "event_type" => "meeting.created",
-                 "meeting_id" => meeting.id
-               })
-
-      updated_webhook = Repo.get(WebhookSchema, webhook.id)
-      assert updated_webhook.failure_count == 0
-      assert updated_webhook.last_status == "success"
-    end
-
-    test "automatically disables the webhook after 10 consecutive failures" do
-      meeting = insert(:meeting)
-      # Webhook already has 9 failures; this delivery is the 10th
-      webhook = insert(:webhook, failure_count: 9)
-
-      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:ok, %{status: 500, body: "Persistent failure"}}
-      end)
-
-      assert {:error, {:http_error, 500}} =
-               perform_job(WebhookWorker, %{
-                 "webhook_id" => webhook.id,
-                 "event_type" => "meeting.created",
-                 "meeting_id" => meeting.id
-               })
-
-      updated_webhook = Repo.get(WebhookSchema, webhook.id)
-      assert updated_webhook.failure_count == 10
-      refute updated_webhook.is_active
-      assert updated_webhook.disabled_at
-      assert updated_webhook.disabled_reason =~ "Too many consecutive failures"
-    end
-
-    test "discards the job when feature access is revoked between scheduling and execution" do
-      meeting = insert(:meeting)
-      webhook = insert(:webhook)
-
-      # Simulate the user's plan being revoked after the job was scheduled
-      with_scoped_config(
-        :tymeslot,
-        :feature_access_checker,
-        Tymeslot.Workers.WebhookWorkerTest.DenyAccessChecker
-      )
-
-      # HTTP client must not be called; the job should be discarded before reaching delivery
-      expect(Tymeslot.HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts ->
-        flunk("HTTP client should not be called when access is revoked")
-      end)
-
-      assert {:discard, "Insufficient plan"} =
-               perform_job(WebhookWorker, %{
-                 "webhook_id" => webhook.id,
-                 "event_type" => "meeting.created",
-                 "meeting_id" => meeting.id
-               })
-
-      # Like the chat channels, the webhook is left on, to resume with the plan.
-      assert %{is_active: true, disabled_at: nil, disabled_reason: nil} =
-               Repo.get!(WebhookSchema, webhook.id)
-    end
-
-    test "discards the job when automations are switched off for the instance" do
-      meeting = insert(:meeting)
-      webhook = insert(:webhook)
-
-      with_scoped_config(:tymeslot, :feature_access_checker, ProcessAccessChecker)
-      ProcessAccessChecker.answer({:error, :feature_disabled})
-
-      expect(Tymeslot.HTTPClientMock, :post, 0, fn _url, _body, _headers, _opts -> :unused end)
-
-      assert {:discard, "Automations are switched off"} =
-               perform_job(WebhookWorker, %{
-                 "webhook_id" => webhook.id,
-                 "event_type" => "meeting.created",
-                 "meeting_id" => meeting.id
-               })
-
-      assert Repo.get!(WebhookSchema, webhook.id).is_active
     end
   end
 
@@ -632,12 +522,4 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
   defp job_count(worker) do
     Repo.aggregate(where(Job, worker: ^inspect(worker)), :count)
   end
-end
-
-# Minimal access checker that always denies, used for the revocation test
-defmodule Tymeslot.Workers.WebhookWorkerTest.DenyAccessChecker do
-  @moduledoc false
-
-  @spec check_access(any(), atom()) :: {:error, :insufficient_plan}
-  def check_access(_user_id, _feature), do: {:error, :insufficient_plan}
 end

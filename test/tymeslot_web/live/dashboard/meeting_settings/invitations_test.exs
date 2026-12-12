@@ -5,6 +5,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsTest do
   @moduletag :bookings
   @moduletag :dashboard
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
@@ -259,6 +260,25 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsTest do
     view = open_editor(ctx.conn, type)
     view |> element("#{row(spent)} [phx-click='reopen']") |> render_click()
     assert has_element?(view, "#{row(spent)}[data-status='available']")
+  end
+
+  test "reopening a link past the total of unused links says so and leaves it revoked", ctx do
+    with_scoped_config(:tymeslot, :account_totals, invitations: 1)
+    type = insert(:meeting_type, user: ctx.user, invitation_only: true)
+    revoked = invite!(ctx.user, type, %{name: "Revoked"})
+    {:ok, _revoked} = Invitations.revoke(ctx.user.id, revoked.id)
+    _open = invite!(ctx.user, type, %{name: "Open"})
+
+    view = open_editor(ctx.conn, type)
+    view |> element("#{row(revoked)} [phx-click='reopen']") |> render_click()
+
+    assert has_element?(
+             view,
+             "#app-flash-group-error",
+             "An account can have at most 1 unused invitation link, and you have reached that."
+           )
+
+    assert has_element?(view, "#{row(revoked)}[data-status='revoked']")
   end
 
   test "hitting the rate limit shows the message", ctx do

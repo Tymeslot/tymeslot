@@ -368,7 +368,7 @@ msgstr "Remboursements en attente"
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "These bookings were cancelled while you still held the attendee's money. Cancelling never refunds on its own."
-msgstr "Ces réservations ont été annulées alors que vous déteniez encore l'argent du participant. Une annulation ne rembourse jamais d'elle-même."
+msgstr "Ces réservations ont été annulées alors que vous déteniez encore l’argent du participant. Une annulation ne rembourse jamais d’elle-même."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
 #, elixir-autogen, elixir-format
@@ -419,7 +419,7 @@ msgstr "Expirée, payée le %{on_date}"
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "Expired bookings were paid for but never confirmed, for example because the payment arrived after the slot was taken. Their refund is issued automatically; if one is still listed later, refund it here or in Stripe."
-msgstr "Les réservations expirées ont été payées mais jamais confirmées, par exemple parce que le paiement est arrivé après l'attribution du créneau. Leur remboursement est émis automatiquement ; si l'une d'elles figure encore dans cette liste plus tard, remboursez-la ici ou dans Stripe."
+msgstr "Les réservations expirées ont été payées mais jamais confirmées, par exemple parce que le paiement est arrivé après l’attribution du créneau. Leur remboursement est émis automatiquement ; si l’une d’elles figure encore dans cette liste plus tard, remboursez-la ici ou dans Stripe."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
@@ -429,7 +429,7 @@ msgstr "Refusée le %{on_date}"
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "You declined these bookings, but their automatic refund didn't go through. Refund them here or in Stripe."
-msgstr "Vous avez refusé ces réservations, mais leur remboursement automatique n'a pas abouti. Remboursez-les ici ou dans Stripe."
+msgstr "Vous avez refusé ces réservations, mais leur remboursement automatique n’a pas abouti. Remboursez-les ici ou dans Stripe."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/currency_selector.ex
 #, elixir-autogen, elixir-format

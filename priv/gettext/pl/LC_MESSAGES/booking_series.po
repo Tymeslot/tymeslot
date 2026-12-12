@@ -532,9 +532,9 @@ msgstr "Rezerwujesz tylko tę sesję:"
 #, elixir-autogen, elixir-format
 msgid "Your request for %{count} session has been sent"
 msgid_plural "Your request for %{count} sessions has been sent"
-msgstr[0] "Twoja prośba o %{count} sesję została wysłana"
-msgstr[1] "Twoja prośba o %{count} sesje została wysłana"
-msgstr[2] "Twoja prośba o %{count} sesji została wysłana"
+msgstr[0] "Prośba o %{count} sesję została wysłana"
+msgstr[1] "Prośba o %{count} sesje została wysłana"
+msgstr[2] "Prośba o %{count} sesji została wysłana"
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
@@ -571,7 +571,7 @@ msgstr[2] "Poproś o %{count} sesji"
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} hasn't answered your request yet."
-msgstr "Twoja prośba czeka, aż %{host} na nią odpowie."
+msgstr "Prośba czeka, aż %{host} na nią odpowie."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -718,7 +718,7 @@ msgstr "sesja %{position}, %{when}"
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each session now stands."
-msgstr "Gospodarz w międzyczasie odpowiedział na Twoją prośbę, więc nic nie zostało wycofane. Lista pokazuje aktualny stan każdej sesji."
+msgstr "Gospodarz w międzyczasie odpowiedział na twoją prośbę, więc nic nie zostało wycofane. Lista pokazuje aktualny stan każdej sesji."
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format

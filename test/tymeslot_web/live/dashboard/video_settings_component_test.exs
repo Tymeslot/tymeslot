@@ -16,6 +16,8 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponentTest do
 
   setup :verify_on_exit!
 
+  @kmeet %{name: "My kMeet"}
+
   setup %{conn: conn} do
     user = insert(:user, onboarding_completed_at: DateTime.utc_now())
     _profile = insert(:profile, user: user)
@@ -390,7 +392,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponentTest do
       conn: conn,
       user: user
     } do
-      {:ok, integration} = Video.create_integration(user.id, :kmeet, %{name: "My kMeet"})
+      {:ok, integration} = Video.create_integration(user.id, :kmeet, @kmeet, recent_auth(user))
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
 
@@ -415,7 +417,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponentTest do
       conn: conn,
       user: user
     } do
-      {:ok, _first} = Video.create_integration(user.id, :kmeet, %{name: "My kMeet"})
+      {:ok, _first} = Video.create_integration(user.id, :kmeet, @kmeet, recent_auth(user))
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
 
@@ -437,7 +439,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponentTest do
     end
 
     test "renames a kMeet integration through the edit dialog", %{conn: conn, user: user} do
-      {:ok, integration} = Video.create_integration(user.id, :kmeet, %{name: "My kMeet"})
+      {:ok, integration} = Video.create_integration(user.id, :kmeet, @kmeet, recent_auth(user))
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
 

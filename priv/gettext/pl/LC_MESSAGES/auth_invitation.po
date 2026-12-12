@@ -81,12 +81,12 @@ msgstr "Zbyt wiele prób OAuth. Spróbuj ponownie później."
 #: lib/tymeslot_web/controllers/auth/invitation_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Welcome to Tymeslot! Your password is set."
-msgstr "Witamy w aplikacji Tymeslot! Twoje hasło zostało ustawione."
+msgstr "Witamy w aplikacji Tymeslot! Hasło zostało ustawione."
 
 #: lib/tymeslot_web/controllers/auth/invitation_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Your password is set. Please log in to continue."
-msgstr "Twoje hasło zostało ustawione. Zaloguj się, aby kontynuować."
+msgstr "Hasło zostało ustawione. Zaloguj się, aby kontynuować."
 
 #: lib/tymeslot_web/controllers/auth/oauth_controller.ex
 #, elixir-autogen, elixir-format

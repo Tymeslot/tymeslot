@@ -53,6 +53,15 @@ defmodule Tymeslot.MeetingTypes.BookingCalendar do
     do: MeetingTypeQueries.names_targeting(user_id, calendar_integration_id, calendar_ids)
 
   @doc """
+  How many of the user's unarchived meeting types book into each calendar
+  they name, as `{calendar_integration_id, target_calendar_id, count}`;
+  `{nil, nil, count}` counts those that name no calendar, which book into
+  the user's default booking calendar.
+  """
+  @spec destination_counts(integer()) :: [{integer() | nil, String.t() | nil, pos_integer()}]
+  def destination_counts(user_id), do: MeetingTypeQueries.booking_destination_counts(user_id)
+
+  @doc """
   `ids/2` for every integration of the user at once, keyed by integration id.
   """
   @spec ids_by_integration(integer()) :: %{integer() => [String.t()]}

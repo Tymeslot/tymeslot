@@ -292,7 +292,9 @@ defmodule Tymeslot.Integrations.Calendar.CreationTest do
         "calendar_paths" => ""
       }
 
-      assert {:ok, integration} = Creation.create_with_validation(user.id, params)
+      assert {:ok, integration} =
+               Creation.create_with_validation(user.id, params, recent_auth(user.id))
+
       assert integration.name == "Test Calendar"
       assert integration.base_url == "https://caldav.example.com"
 
@@ -312,7 +314,7 @@ defmodule Tymeslot.Integrations.Calendar.CreationTest do
       # The field the error is keyed under is the whole point: the form renders
       # it next to the offending input, so a bare {:error, _} would not notice
       # the message drifting onto a different field.
-      assert Creation.create_with_validation(user.id, params) ==
+      assert Creation.create_with_validation(user.id, params, recent_auth(user.id)) ==
                {:error, {:form_errors, %{name: "Integration name is required"}}}
 
       assert Management.list_calendar_integrations(user.id) == []
@@ -328,7 +330,7 @@ defmodule Tymeslot.Integrations.Calendar.CreationTest do
         "calendar_paths" => ""
       }
 
-      assert Creation.create_with_validation(user.id, params) ==
+      assert Creation.create_with_validation(user.id, params, recent_auth(user.id)) ==
                {:error,
                 {:form_errors,
                  %{url: "Please enter a valid server URL (e.g., https://cloud.example.com)"}}}
@@ -350,7 +352,7 @@ defmodule Tymeslot.Integrations.Calendar.CreationTest do
       # forms render form-level, so the sanitised reason reaches the user on
       # either surface instead of being logged and replaced with "try again".
       assert {:error, {:form_errors, %{discovery: message}}} =
-               Creation.create_with_validation(user.id, params)
+               Creation.create_with_validation(user.id, params, recent_auth(user.id))
 
       assert byte_size(message) > 0
     end

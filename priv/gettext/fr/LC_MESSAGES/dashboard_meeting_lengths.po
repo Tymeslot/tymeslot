@@ -14,7 +14,7 @@ msgstr ""
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/lengths_field.ex
 #, elixir-autogen, elixir-format
 msgid "A group meeting type offers a single duration."
-msgstr "Un type de réunion de groupe ne propose qu'une seule durée."
+msgstr "Un type de réunion de groupe ne propose qu’une seule durée."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/lengths_field.ex
 #, elixir-autogen, elixir-format
@@ -24,7 +24,7 @@ msgstr "Durée supplémentaire (minutes)"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/lengths_field.ex
 #, elixir-autogen, elixir-format
 msgid "Bookers choose one of these durations before picking a time. Each booking lasts the duration chosen; the price is the same for all."
-msgstr "Les personnes qui réservent choisissent l'une de ces durées avant de choisir un horaire. Chaque réservation dure le temps choisi ; le prix est le même pour toutes."
+msgstr "Les personnes qui réservent choisissent l’une de ces durées avant de choisir un horaire. Chaque réservation dure le temps choisi ; le prix est le même pour toutes."
 
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
@@ -34,7 +34,7 @@ msgstr "Chaque durée supplémentaire doit être un nombre de minutes"
 #: lib/tymeslot/meeting_types/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Each duration can only be offered once"
-msgstr "Chaque durée ne peut être proposée qu'une seule fois"
+msgstr "Chaque durée ne peut être proposée qu’une seule fois"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/lengths_field.ex
 #, elixir-autogen, elixir-format

@@ -200,12 +200,12 @@ msgstr "Co dzieje się dalej?"
 #: lib/tymeslot/emails/templates/connect_account_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "Your Stripe account is restricted"
-msgstr "Twoje konto Stripe jest ograniczone"
+msgstr "Konto Stripe jest ograniczone"
 
 #: lib/tymeslot/emails/templates/connect_account_restricted.ex
 #, elixir-autogen, elixir-format
 msgid "Your Stripe account needs attention to keep taking payments."
-msgstr "Twoje konto Stripe wymaga uwagi, aby można było dalej przyjmować płatności."
+msgstr "Konto Stripe wymaga uwagi, aby można było dalej przyjmować płatności."
 
 #: lib/tymeslot/emails/templates/connect_account_restricted.ex
 #, elixir-autogen, elixir-format

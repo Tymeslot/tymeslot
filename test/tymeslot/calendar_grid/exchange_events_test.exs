@@ -30,6 +30,7 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
   alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Repo
+  alias Tymeslot.Security.SendingBudget
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncExchangeCalendarWorker
 
@@ -228,6 +229,8 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
 
   describe "the guests of an event created on the calendar" do
     setup ctx do
+      # Charged as the calendar surface charges the guests of a new event.
+      :ok = SendingBudget.charge(ctx.user.id, ["guest@example.com"])
       %{event: event} = create_on_grid(ctx, %{attendees: ["guest@example.com"]})
       assert [%{"ical_uid" => "item-1", "method" => "request"}] = invitations()
       %{event: event}

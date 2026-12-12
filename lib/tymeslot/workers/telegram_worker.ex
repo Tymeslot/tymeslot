@@ -9,7 +9,7 @@ defmodule Tymeslot.Workers.TelegramWorker do
   its final attempt, and a plan that no longer covers automations switches
   the integration off.
 
-  The send is claimed through `Tymeslot.Workers.DeliveryClaims` before it is
+  The send is claimed through `Tymeslot.Jobs.DeliveryClaims` before it is
   made, so a job the Oban lifeline rescues after the message reached Telegram
   does not send it to the chat a second time. Only a successful send keeps
   the claim; every retry, snooze and discard path releases it.
@@ -35,10 +35,10 @@ defmodule Tymeslot.Workers.TelegramWorker do
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Notifications.Recipients
   alias Tymeslot.Telegram
   alias Tymeslot.Telegram.{API, MessageBuilder, TelegramIntegrationSchema, TelegramQueries}
-  alias Tymeslot.Workers.DeliveryClaims
   alias Tymeslot.Workers.MeetingNotificationJob
   alias Tymeslot.Workers.RetryHelpers
   alias Tymeslot.Workers.SnoozePolicy

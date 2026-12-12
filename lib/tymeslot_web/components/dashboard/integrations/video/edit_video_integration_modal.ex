@@ -2,6 +2,10 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
   @moduledoc """
   Modal for editing an existing video integration.
   Manages its own show/hide state, following the DeleteIntegrationModal pattern.
+
+  A new address or credential needs a recent sign-in; a refusal keeps what was
+  entered and hands over to `ConfirmIdentityComponent.request/2`, which saves
+  again once confirmed.
   """
 
   use TymeslotWeb, :live_component
@@ -11,6 +15,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
   alias Tymeslot.Integrations.Video.InputValidation, as: VideoInputValidation
   alias Tymeslot.Integrations.Video.TemplateSyntax
   alias TymeslotWeb.Components.CoreComponents.Forms
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.CustomConfig.TemplatePreviewBox
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.JitsiConfig
   alias TymeslotWeb.Components.Dashboard.Integrations.Video.KmeetConfig
@@ -34,10 +39,14 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
      |> assign(:integration, nil)
      |> assign(:form_values, %{})
      |> assign(:form_errors, %{})
-     |> assign(:saving, false)}
+     |> assign(:saving, false)
+     |> assign(:awaiting_identity, nil)}
   end
 
   @impl Phoenix.LiveComponent
+  def update(%{identity_confirmed: confirmed?}, socket),
+    do: ConfirmIdentityComponent.resume(socket, confirmed?, &handle_event/3)
+
   def update(assigns, socket) do
     {:ok, assign(socket, assigns)}
   end
@@ -74,7 +83,8 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
      |> assign(:integration, nil)
      |> assign(:form_values, %{})
      |> assign(:form_errors, %{})
-     |> assign(:saving, false)}
+     |> assign(:saving, false)
+     |> assign(:awaiting_identity, nil)}
   end
 
   def handle_event("track_form_change", %{"integration" => params}, socket) do
@@ -112,7 +122,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
     end
   end
 
-  def handle_event("save", %{"integration" => params}, socket) do
+  def handle_event("save", %{"integration" => params} = event_params, socket) do
     integration = socket.assigns.integration
     user_id = socket.assigns.current_user.id
 
@@ -125,7 +135,9 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
       {:ok, sanitized} ->
         # The validated map is the whole set of fields the provider's form
         # accepts, so anything else the browser sent never reaches the context.
-        case Video.update_integration(user_id, integration.id, sanitized) do
+        case Video.update_integration(user_id, integration.id, sanitized,
+               session_token: socket.assigns[:session_token]
+             ) do
           {:ok, _updated} ->
             send(
               self(),
@@ -143,6 +155,12 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
              |> assign(:show, false)
              |> assign(:integration, nil)
              |> assign(:saving, false)}
+
+          {:error, :reauthentication_required} ->
+            {:noreply,
+             socket
+             |> assign(saving: false, form_values: params)
+             |> ConfirmIdentityComponent.request({"save", event_params})}
 
           {:error, reason} ->
             {:noreply,
@@ -165,7 +183,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
     <div id={@id}>
       <TymeslotWeb.Components.CoreComponents.Modal.modal
         id={"#{@id}-modal"}
-        show={@show}
+        show={@show and is_nil(@awaiting_identity)}
         on_cancel={JS.push("hide", target: @myself)}
         size={:medium}
       >

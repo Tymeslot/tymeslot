@@ -255,3 +255,30 @@ msgstr "Rédiger"
 #, elixir-autogen, elixir-format
 msgid "Your booking page can't take bookings without one"
 msgstr "Sans calendrier, votre page de réservation ne peut pas accepter de réservations"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} at %{time}"
+msgstr "%{day} à %{time}"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "A booking on your page was refused because its guests would have passed your sending limit for invitations (%{moment}). The visitor was asked to book without their guests."
+msgid_plural "%{count} bookings on your pages were refused because their guests would have passed your sending limit for invitations (the latest %{moment}). The visitors were asked to book without their guests."
+msgstr[0] "Une réservation sur votre page a été refusée, car ses invités auraient fait dépasser votre limite d’envoi d’invitations (%{moment}). Il a été demandé au visiteur de réserver sans ses invités."
+msgstr[1] "%{count} réservations sur vos pages ont été refusées, car leurs invités auraient fait dépasser votre limite d’envoi d’invitations (la dernière : %{moment}). Il a été demandé aux visiteurs de réserver sans leurs invités."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Dismiss"
+msgstr "Ignorer"
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Until your limit has room again, bookings that bring guests are refused; bookings without guests are not affected. Room comes back: %{moment}."
+msgstr "Tant que votre limite n’a pas retrouvé de la place, les réservations avec invités sont refusées ; celles sans invités ne sont pas concernées. De la place se libère : %{moment}."
+
+#: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
+#, elixir-autogen, elixir-format
+msgid "Your limit has room again, so bookings with guests go through."
+msgstr "Votre limite a retrouvé de la place : les réservations avec invités sont de nouveau acceptées."

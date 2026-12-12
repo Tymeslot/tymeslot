@@ -1,9 +1,16 @@
 defmodule Tymeslot.Integrations.Calendar.OAuth do
   @moduledoc """
   OAuth helper functions for calendar providers (Google, Outlook).
+
+  Every flow starts with a recent sign-in (`:session_token`, see
+  `Tymeslot.Auth.RecentAuth`), reconnecting and widening scope included: a
+  Google consent can connect whichever account the user picks, so none of
+  them is bound to the account already connected. The callback needs no
+  check of its own, since it completes only a flow started here.
   """
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Auth
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Google.OAuthHelper, as: GoogleOAuthHelper
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
@@ -48,14 +55,25 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
   operator has to configure.
 
   ## Options
+    - `:session_token` — the acting browser's session token; without a
+      recent sign-in the answer is `{:error, :reauthentication_required}`
     - `:return_to` — relative path to redirect to after the OAuth callback
     - `:login_hint`, `:integration_id` — target the account already
       connected when reconnecting
     - `:scope` — Outlook only: the scope to ask for, if not the one a new
       connection asks for
   """
-  @spec initiate(provider(), user_id(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
+  @spec initiate(provider(), user_id(), keyword()) ::
+          {:ok, String.t()} | {:error, :reauthentication_required | String.t()}
   def initiate(provider, user_id, opts \\ []) when is_integer(user_id) do
+    {session_token, opts} = Keyword.pop(opts, :session_token)
+
+    with :ok <- Auth.require_recent_authentication(user_id, session_token) do
+      start_flow(provider, user_id, opts)
+    end
+  end
+
+  defp start_flow(provider, user_id, opts) do
     %{label: label} = Map.fetch!(@providers, provider)
 
     case PendingFlow.start(user_id, provider) do
@@ -103,24 +121,32 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
   account, and asks for the scope it holds (see
   `Tymeslot.Integrations.Calendar.Outlook.Provider.reconnect_scope/1`), so
   repairing a connection never depends on consent to anything new. An
-  integration that is not `user_id`'s is `{:error, :not_found}`.
+  integration that is not `user_id`'s is `{:error, :not_found}`. Takes
+  `:session_token` as `initiate/3` does.
   """
-  @spec initiate_reconnect(user_id(), pos_integer()) ::
-          {:ok, String.t()} | {:error, :not_found | :invalid_provider | String.t()}
-  def initiate_reconnect(user_id, integration_id)
+  @spec initiate_reconnect(user_id(), pos_integer(), keyword()) ::
+          {:ok, String.t()}
+          | {:error, :not_found | :invalid_provider | :reauthentication_required | String.t()}
+  def initiate_reconnect(user_id, integration_id, opts \\ [])
       when is_integer(user_id) and is_integer(integration_id) do
     with {:ok, integration} <- Management.get_calendar_integration(integration_id, user_id) do
-      reconnect(integration, user_id)
+      reconnect(integration, user_id, Keyword.take(opts, [:session_token]))
     end
   end
 
-  defp reconnect(%CalendarIntegrationSchema{provider: "google"}, user_id),
-    do: initiate(:google, user_id)
+  defp reconnect(%CalendarIntegrationSchema{provider: "google"}, user_id, opts),
+    do: initiate(:google, user_id, opts)
 
-  defp reconnect(%CalendarIntegrationSchema{provider: "outlook"} = integration, user_id),
-    do: reauthorise_outlook(integration, user_id, OutlookProvider.reconnect_scope(integration))
+  defp reconnect(%CalendarIntegrationSchema{provider: "outlook"} = integration, user_id, opts) do
+    reauthorise_outlook(
+      integration,
+      user_id,
+      OutlookProvider.reconnect_scope(integration),
+      opts
+    )
+  end
 
-  defp reconnect(_integration, _user_id), do: {:error, :invalid_provider}
+  defp reconnect(_integration, _user_id, _opts), do: {:error, :invalid_provider}
 
   @doc """
   Starts the consent that grants one of `user_id`'s integrations the scope it
@@ -129,30 +155,36 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
   Google starts a fresh consent. Outlook reauthorises that integration,
   hinting its account and asking for the shared calendars too, so the
   callback updates it in place and records the newly granted scope. An
-  integration that is not `user_id`'s is `{:error, :not_found}`.
+  integration that is not `user_id`'s is `{:error, :not_found}`. Takes
+  `:session_token` as `initiate/3` does.
   """
-  @spec initiate_scope_upgrade(user_id(), pos_integer()) ::
-          {:ok, String.t()} | {:error, :not_found | :invalid_provider | String.t()}
-  def initiate_scope_upgrade(user_id, integration_id)
+  @spec initiate_scope_upgrade(user_id(), pos_integer(), keyword()) ::
+          {:ok, String.t()}
+          | {:error, :not_found | :invalid_provider | :reauthentication_required | String.t()}
+  def initiate_scope_upgrade(user_id, integration_id, opts \\ [])
       when is_integer(user_id) and is_integer(integration_id) do
     with {:ok, integration} <- Management.get_calendar_integration(integration_id, user_id) do
-      upgrade(integration, user_id)
+      upgrade(integration, user_id, Keyword.take(opts, [:session_token]))
     end
   end
 
-  defp upgrade(%CalendarIntegrationSchema{provider: "google"}, user_id),
-    do: initiate(:google, user_id)
+  defp upgrade(%CalendarIntegrationSchema{provider: "google"}, user_id, opts),
+    do: initiate(:google, user_id, opts)
 
-  defp upgrade(%CalendarIntegrationSchema{provider: "outlook"} = integration, user_id),
-    do: reauthorise_outlook(integration, user_id, MicrosoftConfig.calendar_scope())
+  defp upgrade(%CalendarIntegrationSchema{provider: "outlook"} = integration, user_id, opts),
+    do: reauthorise_outlook(integration, user_id, MicrosoftConfig.calendar_scope(), opts)
 
-  defp upgrade(_integration, _user_id), do: {:error, :invalid_provider}
+  defp upgrade(_integration, _user_id, _opts), do: {:error, :invalid_provider}
 
-  defp reauthorise_outlook(integration, user_id, scope) do
-    initiate(:outlook, user_id,
-      integration_id: integration.id,
-      login_hint: integration.provider_account_email,
-      scope: scope
+  defp reauthorise_outlook(integration, user_id, scope, opts) do
+    initiate(
+      :outlook,
+      user_id,
+      [
+        integration_id: integration.id,
+        login_hint: integration.provider_account_email,
+        scope: scope
+      ] ++ opts
     )
   end
 

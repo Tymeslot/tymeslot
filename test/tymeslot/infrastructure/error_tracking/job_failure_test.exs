@@ -105,7 +105,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.JobFailureTest do
 
     test "enqueues no alert email when it was delivering an admin alert" do
       setup_config(:tymeslot,
-        admin_alerts_impl: Tymeslot.Infrastructure.AdminAlerts.EmailNotifier,
+        admin_alerts_impl: Tymeslot.AdminAlertDelivery.EmailNotifier,
         admin_alerts_enabled: true,
         admin_alert_email: "ops@example.com"
       )
@@ -228,7 +228,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.JobFailureTest do
   describe "an admin alert email job that fails on its last attempt" do
     setup do
       setup_config(:tymeslot,
-        admin_alerts_impl: Tymeslot.Infrastructure.AdminAlerts.EmailNotifier,
+        admin_alerts_impl: Tymeslot.AdminAlertDelivery.EmailNotifier,
         admin_alerts_enabled: true,
         admin_alert_email: "ops@example.com"
       )

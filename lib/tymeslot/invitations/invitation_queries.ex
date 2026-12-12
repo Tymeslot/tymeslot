@@ -36,6 +36,34 @@ defmodule Tymeslot.Invitations.InvitationQueries do
   end
 
   @doc """
+  Counts the host's invitations still waiting to be used at `now`: neither
+  revoked nor expired, and with no meeting booked through them since they were
+  last reopened. A link whose booking was released is left out, though it can
+  be booked again: telling it apart needs each meeting's status history.
+  """
+  @spec count_unused_for_user(pos_integer(), DateTime.t()) :: non_neg_integer()
+  def count_unused_for_user(user_id, %DateTime{} = now) do
+    booked =
+      from(m in MeetingSchema,
+        where:
+          m.invitation_id == parent_as(:invitation).id and
+            (is_nil(parent_as(:invitation).reopened_at) or
+               m.inserted_at >= parent_as(:invitation).reopened_at),
+        select: 1
+      )
+
+    unused =
+      from(i in InvitationSchema,
+        as: :invitation,
+        where:
+          i.user_id == ^user_id and is_nil(i.revoked_at) and
+            (is_nil(i.expires_at) or i.expires_at > ^now) and not exists(booked)
+      )
+
+    Repo.aggregate(unused, :count)
+  end
+
+  @doc """
   A host's invitations for one meeting type, newest first, with their meetings
   (newest first). `limit:` keeps only the newest that many.
   """

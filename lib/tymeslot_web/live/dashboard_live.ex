@@ -36,6 +36,7 @@ defmodule TymeslotWeb.DashboardLive do
   alias Tymeslot.Features
   alias Tymeslot.Meetings
   alias Tymeslot.Onboarding
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Components.DashboardLayout
   alias TymeslotWeb.Components.Shared.PickerPreferences
   alias TymeslotWeb.Components.TourOverlay
@@ -323,6 +324,7 @@ defmodule TymeslotWeb.DashboardLive do
               saving={@saving}
               client_ip={@client_ip}
               user_agent={@user_agent}
+              session_token={@session_token}
               viewport_hint={@viewport}
               live_action={@live_action}
               calendar_left={@calendar_left}
@@ -344,6 +346,17 @@ defmodule TymeslotWeb.DashboardLive do
           <% end %>
         </div>
       </div>
+      <%!-- Last, so it opens above a section's own dialog when that dialog's
+           change is what asked for it. --%>
+      <.live_component
+        module={ConfirmIdentityComponent}
+        id={ConfirmIdentityComponent.id()}
+        current_user={@current_user}
+        session_token={@session_token}
+        return_to={@recent_auth_return_to}
+        client_ip={@client_ip}
+        user_agent={@user_agent}
+      />
     </DashboardLayout.dashboard_layout>
     """
   end

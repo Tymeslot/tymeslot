@@ -25,9 +25,9 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
   alias Tymeslot.EmailSending.{DeliveryStatus, Sender, SendingIdentitySchema, Settings}
   alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.Infrastructure.Tasks
+  alias Tymeslot.Jobs.DeliveryClaims
+  alias Tymeslot.Jobs.DeliveryClaims.DeliveryClaimSchema
   alias Tymeslot.Test.FakeSmtpRelay
-  alias Tymeslot.Workers.DeliveryClaims
-  alias Tymeslot.Workers.DeliveryClaims.DeliveryClaimSchema
   alias Tymeslot.Workers.EmailWorker
 
   @now ~U[2026-11-09 12:00:00.000000Z]
@@ -298,7 +298,8 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
              EmailSending.test_and_save_settings(
                context.owner,
                %{},
-               Settings.version(Settings.from_schema(context.settings))
+               Settings.version(Settings.from_schema(context.settings)),
+               recent_auth(context.owner)
              )
 
     assert updated.last_error == nil
@@ -318,7 +319,8 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
         EmailSending.test_and_save_settings(
           context.owner,
           %{},
-          {context.settings.id, context.settings.revision}
+          {context.settings.id, context.settings.revision},
+          recent_auth(context.owner)
         )
       end)
 

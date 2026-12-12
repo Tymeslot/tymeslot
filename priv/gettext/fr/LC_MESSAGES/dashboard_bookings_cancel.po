@@ -58,7 +58,7 @@ msgstr "Annuler sans remboursement."
 #: lib/tymeslot_web/live/dashboard/bookings_management/cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelled without a refund: the booking was not paid."
-msgstr "Annulée sans remboursement, car la réservation n'a pas été payée."
+msgstr "Annulée sans remboursement, car la réservation n’a pas été payée."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/cancellation.ex
 #, elixir-autogen, elixir-format
@@ -68,7 +68,7 @@ msgstr "Annulée sans remboursement, car le paiement date de plus de 60 jours et
 #: lib/tymeslot_web/live/dashboard/bookings_management/cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelled without a refund: the payment is under dispute. Settle the dispute in Stripe first."
-msgstr "Annulée sans remboursement, car le paiement fait l'objet d'un litige. Réglez d'abord le litige dans Stripe."
+msgstr "Annulée sans remboursement, car le paiement fait l’objet d’un litige. Réglez d’abord le litige dans Stripe."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/cancellation.ex
 #, elixir-autogen, elixir-format
@@ -79,23 +79,23 @@ msgstr "Annulée sans remboursement, car le solde remboursable du paiement a cha
 #, elixir-autogen, elixir-format
 msgid "Cancelling won't refund %{count} participant (%{amount}): their payment is older than the 60-day refund window. You can refund it from Stripe."
 msgid_plural "Cancelling won't refund %{count} participants (%{amount}): their payments are older than the 60-day refund window. You can refund them from Stripe."
-msgstr[0] "L'annulation ne remboursera pas %{count} participant (%{amount}), car son paiement date de plus de 60 jours et dépasse le délai de remboursement. Vous pouvez le rembourser depuis Stripe."
-msgstr[1] "L'annulation ne remboursera pas %{count} participants (%{amount}), car leurs paiements datent de plus de 60 jours et dépassent le délai de remboursement. Vous pouvez les rembourser depuis Stripe."
+msgstr[0] "L’annulation ne remboursera pas %{count} participant (%{amount}), car son paiement date de plus de 60 jours et dépasse le délai de remboursement. Vous pouvez le rembourser depuis Stripe."
+msgstr[1] "L’annulation ne remboursera pas %{count} participants (%{amount}), car leurs paiements datent de plus de 60 jours et dépassent le délai de remboursement. Vous pouvez les rembourser depuis Stripe."
 
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_meeting_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelling won't refund the attendee: the booking was not paid."
-msgstr "L'annulation ne remboursera pas le participant, car la réservation n'a pas été payée."
+msgstr "L’annulation ne remboursera pas le participant, car la réservation n’a pas été payée."
 
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_meeting_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelling won't refund the attendee: the payment is older than the 60-day refund window. You can refund it from Stripe."
-msgstr "L'annulation ne remboursera pas le participant, car le paiement date de plus de 60 jours et dépasse le délai de remboursement. Vous pouvez le rembourser depuis Stripe."
+msgstr "L’annulation ne remboursera pas le participant, car le paiement date de plus de 60 jours et dépasse le délai de remboursement. Vous pouvez le rembourser depuis Stripe."
 
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_meeting_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelling won't refund the attendee: the payment is under dispute. Settle the dispute in Stripe first."
-msgstr "L'annulation ne remboursera pas le participant, car le paiement fait l'objet d'un litige. Réglez d'abord le litige dans Stripe."
+msgstr "L’annulation ne remboursera pas le participant, car le paiement fait l’objet d’un litige. Réglez d’abord le litige dans Stripe."
 
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_meeting_modal.ex
 #, elixir-autogen, elixir-format
@@ -175,17 +175,17 @@ msgstr "Réunion annulée. Le remboursement est en cours ; le participant sera p
 #: lib/tymeslot_web/live/dashboard/bookings_management/cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "No refund can be made: the booking was not paid."
-msgstr "Aucun remboursement n'est possible, car la réservation n'a pas été payée."
+msgstr "Aucun remboursement n’est possible, car la réservation n’a pas été payée."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "No refund can be made: the payment is older than the 60-day refund window. You can refund it from Stripe."
-msgstr "Aucun remboursement n'est possible, car le paiement date de plus de 60 jours et dépasse le délai de remboursement. Vous pouvez le rembourser depuis Stripe."
+msgstr "Aucun remboursement n’est possible, car le paiement date de plus de 60 jours et dépasse le délai de remboursement. Vous pouvez le rembourser depuis Stripe."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "No refund can be made: the payment is under dispute. Settle the dispute in Stripe first."
-msgstr "Aucun remboursement n'est possible, car le paiement fait l'objet d'un litige. Réglez d'abord le litige dans Stripe."
+msgstr "Aucun remboursement n’est possible, car le paiement fait l’objet d’un litige. Réglez d’abord le litige dans Stripe."
 
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_meeting_modal.ex
 #, elixir-autogen, elixir-format
@@ -220,7 +220,7 @@ msgstr "Rembourser cette séance."
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_meeting_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Refunds one session's share of the series payment (%{amount})."
-msgstr "Rembourse la part d'une séance dans le paiement de la série (%{amount})."
+msgstr "Rembourse la part d’une séance dans le paiement de la série (%{amount})."
 
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_meeting_modal.ex
 #, elixir-autogen, elixir-format
@@ -240,7 +240,7 @@ msgstr "Le participant ne récupère aucune somme. À utiliser uniquement s’il
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_meeting_modal.ex
 #, elixir-autogen, elixir-format
 msgid "This action cannot be undone. Every participant will be notified of the cancellation."
-msgstr "Cette action est irréversible. Chaque participant sera informé de l'annulation."
+msgstr "Cette action est irréversible. Chaque participant sera informé de l’annulation."
 
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_meeting_modal.ex
 #, elixir-autogen, elixir-format
@@ -250,7 +250,7 @@ msgstr "Cette action est irréversible. Le participant sera informé de l’annu
 #: lib/tymeslot_web/live/dashboard/bookings_management/cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "This booking was already cancelled, so no refund was issued."
-msgstr "Cette réservation a déjà été annulée, aucun remboursement n'a donc été effectué."
+msgstr "Cette réservation a déjà été annulée, aucun remboursement n’a donc été effectué."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/cancellation.ex
 #, elixir-autogen, elixir-format
@@ -280,7 +280,7 @@ msgstr "Les paiements de cette réunion ont changé pendant que cette fenêtre �
 #: lib/tymeslot_web/live/dashboard/bookings_management/cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Session cancelled. No payment could be refunded automatically: they are older than the 60-day refund window. You can refund them from Stripe."
-msgstr "Séance annulée. Aucun paiement n'a pu être remboursé automatiquement, car ils datent de plus de 60 jours et dépassent le délai de remboursement. Vous pouvez les rembourser depuis Stripe."
+msgstr "Séance annulée. Aucun paiement n’a pu être remboursé automatiquement, car ils datent de plus de 60 jours et dépassent le délai de remboursement. Vous pouvez les rembourser depuis Stripe."
 
 #: lib/tymeslot_web/components/dashboard/meetings/cancel_meeting_modal.ex
 #, elixir-autogen, elixir-format

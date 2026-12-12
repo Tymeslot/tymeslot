@@ -28,6 +28,7 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Video
+  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Helpers.MicrosoftOAuth
@@ -196,6 +197,14 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
     Logger.warning("OAuth callback rejected", provider: config.name, reason: reason)
   end
 
+  defp log_failure({:total_reached, kind}, config) do
+    Logger.warning("OAuth callback rejected",
+      provider: config.name,
+      reason: :total_reached,
+      kind: kind
+    )
+  end
+
   # A callback whose flow is already spent or expired: a replayed or reloaded
   # callback, or a connect started before a deploy that introduced the flows.
   # Expected now and then, and the user is asked to try again.
@@ -206,6 +215,9 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   defp log_failure(reason, config) do
     Logger.error("OAuth callback failed", provider: config.name, reason: LogFormat.reason(reason))
   end
+
+  defp failure_message({:total_reached, _kind} = refusal, _config),
+    do: AccountTotals.message(refusal)
 
   defp failure_message(:calendar_scope_missing, config) do
     dgettext(

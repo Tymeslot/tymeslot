@@ -4,7 +4,7 @@ defmodule Tymeslot.MixProject do
   def project do
     [
       app: :tymeslot,
-      version: "1.57.0",
+      version: "1.58.0",
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
@@ -114,6 +114,9 @@ defmodule Tymeslot.MixProject do
       {:swoosh, "~> 1.27"},
       # Required by Swoosh's Mailgun adapter (multipart request bodies).
       {:multipart, "~> 0.4"},
+      # Shows an internationalised join-link host as the punycode a browser
+      # opens (`Tymeslot.Integrations.Video.JoinHosts`). Swoosh requires it too.
+      {:idna, "~> 8.0"},
       {:finch, "~> 0.20"},
       {:req, "~> 0.7"},
       {:telemetry_metrics, "~> 1.0"},

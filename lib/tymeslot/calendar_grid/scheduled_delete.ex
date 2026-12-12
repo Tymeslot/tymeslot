@@ -49,6 +49,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
+  alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Workers.CalendarEventDeleteWorker
 
   @undo_delay 12
@@ -91,14 +92,25 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   (default `false`) and `tab` (the browser tab that asked, kept with the
   job so only that tab offers Undo again after a reload; see `pending/1`).
   An event `EditGuard.write_gates/3` refuses is refused with its reason, and
-  nothing is scheduled.
+  nothing is scheduled. So is a delete that tells the attendees when those
+  the organiser never invited through Tymeslot do not fit their sending
+  budget (`AttendeeNotifications.Charges.charge/3`, on the cached row the
+  delete reads), with `{:error, :sending_limit, message}`.
   """
   @spec schedule(pos_integer(), map(), EventDeletion.scope(), keyword()) ::
-          {:ok, token()} | {:error, term()}
+          {:ok, token()} | {:error, term()} | {:error, :sending_limit, String.t()}
   def schedule(user_id, event, scope, opts \\ []) when scope in [:occurrence, :series] do
     with :ok <- EditGuard.write_gates(user_id, event, :change),
+         :ok <- charge_notice(user_id, event, Keyword.get(opts, :notify_attendees, false)),
          do: insert(user_id, event, scope, opts)
   end
+
+  defp charge_notice(user_id, event, true) do
+    stored = Occurrence.cached_row(event)
+    Charges.charge(stored, List.wrap(Map.get(stored, :attendees)), user_id)
+  end
+
+  defp charge_notice(_user_id, _event, false), do: :ok
 
   defp insert(user_id, event, scope, opts) do
     delay = Keyword.get(opts, :delay, @undo_delay)
@@ -140,10 +152,10 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   """
   @spec cancel(pos_integer(), token()) :: :ok | {:error, :cancelled | :too_late}
   def cancel(user_id, token) do
-    if ScheduledDeleteQueries.cancel_waiting(token, user_id) do
+    if ScheduledDeleteQueries.cancel_waiting(CalendarEventDeleteWorker, token, user_id) do
       SyncBroadcast.broadcast_delete_cancelled(user_id, token)
     else
-      case ScheduledDeleteQueries.state(token, user_id) do
+      case ScheduledDeleteQueries.state(CalendarEventDeleteWorker, token, user_id) do
         "cancelled" -> {:error, :cancelled}
         _running_done_or_unknown -> {:error, :too_late}
       end
@@ -164,8 +176,8 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   """
   @spec pending(pos_integer()) :: [map()]
   def pending(user_id) do
-    user_id
-    |> ScheduledDeleteQueries.waiting()
+    CalendarEventDeleteWorker
+    |> ScheduledDeleteQueries.waiting(user_id)
     |> Enum.map(fn %Oban.Job{id: id, args: args, scheduled_at: scheduled_at, state: state} ->
       args
       |> event_from()

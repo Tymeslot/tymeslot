@@ -402,7 +402,13 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
       insert(:participant, meeting: session, email: "ada@example.com")
       insert(:participant, meeting: session, email: "bob@example.com")
 
-      assert Meetings.count_bookings(ctx.user.id, DateTime.add(now, -7, :day), now) == 1
+      # The sign-ups are inserted after `now` was read, within the same second
+      # or the next, so the window runs a minute past it.
+      assert Meetings.count_bookings(
+               ctx.user.id,
+               DateTime.add(now, -7, :day),
+               DateTime.add(now, 1, :minute)
+             ) == 1
 
       assert Meetings.count_bookings(
                ctx.user.id,

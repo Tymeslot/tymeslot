@@ -652,3 +652,8 @@ msgstr "Whereby-Serverfehler (Status %{status}) - bitte versuchen Sie es später
 #, elixir-autogen, elixir-format
 msgid "Whereby refused the API key. Edit this integration and enter a new API key."
 msgstr "Whereby hat den API-Schlüssel abgelehnt. Bearbeiten Sie diese Integration und geben Sie einen neuen API-Schlüssel ein."
+
+#: lib/tymeslot/integrations/video/join_host_restriction.ex
+#, elixir-autogen, elixir-format
+msgid "While your account is new, video links can only point to a well-known meeting service, such as Zoom, Google Meet, Microsoft Teams, Webex, Whereby or meet.jit.si. This keeps people from using new accounts to send links to unknown sites. You can use your own address once your account is a few days old."
+msgstr "Solange Ihr Konto neu ist, können Videolinks nur auf einen bekannten Meeting-Dienst verweisen, etwa Zoom, Google Meet, Microsoft Teams, Webex, Whereby oder meet.jit.si. So kann niemand neue Konten nutzen, um Links zu unbekannten Websites zu verschicken. Sobald Ihr Konto einige Tage alt ist, können Sie Ihre eigene Adresse verwenden."
