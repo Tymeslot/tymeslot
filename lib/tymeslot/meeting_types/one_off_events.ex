@@ -127,7 +127,7 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   Brings the event `meeting_type` back from the archive, for a session just
   planned on it; a type that is no archived event is left as it is.
   """
-  @spec reopen(%{id: pos_integer()}) :: :ok
+  @spec reopen(%{:id => pos_integer(), optional(atom()) => any()}) :: :ok
   def reopen(%{id: meeting_type_id}), do: MeetingTypeQueries.unarchive_one_off(meeting_type_id)
 
   @doc "Whether `meeting_type` was created as a one-off event."

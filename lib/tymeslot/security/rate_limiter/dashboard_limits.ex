@@ -11,6 +11,7 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Security.RateLimiter.Limits
 
   @minute 60_000
   @hour 60 * @minute
