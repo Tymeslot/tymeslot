@@ -527,6 +527,7 @@ setmore
 simplybook
 tidycal
 treatwell
+tymeslot
 vagaro
 youcanbookme
 zcal

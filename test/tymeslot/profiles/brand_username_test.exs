@@ -83,6 +83,12 @@ defmodule Tymeslot.Profiles.BrandUsernameTest do
       end
     end
 
+    test "the platform's own name is refused however it is spelt or joined" do
+      for username <- ~w(tymes1ot tymeslot-support tymeslotsupport secure-login-tymeslot) do
+        assert BrandNames.impersonates?(username), "#{username} should be refused"
+      end
+    end
+
     test "a company is refused with an impersonation word set apart, before, after or both" do
       for username <- ~w(target-support shell-billing secure-login-target siemens_login) do
         assert BrandNames.impersonates?(username), "#{username} should be refused"
