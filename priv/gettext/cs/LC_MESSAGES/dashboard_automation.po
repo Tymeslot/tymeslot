@@ -762,3 +762,8 @@ msgstr "Spustí se jednou, když zamítnete žádost o sérii, místo „Rezerva
 #, elixir-autogen, elixir-format
 msgid "too many consecutive delivery failures"
 msgstr "příliš mnoho po sobě jdoucích chyb doručení"
+
+#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "This automation is not enabled on this deployment."
+msgstr "Tato automatizace není v této instalaci zapnutá."

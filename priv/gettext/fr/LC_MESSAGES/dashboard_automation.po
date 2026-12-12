@@ -761,3 +761,8 @@ msgstr "Se déclenche une seule fois lorsque vous refusez une demande de série,
 #, elixir-autogen, elixir-format
 msgid "too many consecutive delivery failures"
 msgstr "trop d’échecs de livraison consécutifs"
+
+#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "This automation is not enabled on this deployment."
+msgstr "Cette automatisation n’est pas activée sur ce déploiement."

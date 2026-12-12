@@ -297,7 +297,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
       )
     end
 
-    test "pausing shows the plan message and leaves the integration active", %{
+    test "pausing says the automation is not enabled and leaves the integration active", %{
       conn: conn,
       user: user
     } do
@@ -310,14 +310,14 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
       view |> element("#slack-toggle-#{integration.id}") |> render_click()
 
       html = render(view)
-      assert html =~ "This automation feature is available on the Pro plan."
+      assert html =~ "This automation is not enabled on this deployment."
       refute html =~ "Failed to update status"
 
       {:ok, refreshed} = Slack.get_integration(integration.id, user.id)
       assert refreshed.is_active
     end
 
-    test "re-enabling shows the plan message and leaves the integration disabled", %{
+    test "re-enabling says the automation is not enabled and leaves the integration disabled", %{
       conn: conn,
       user: user
     } do
@@ -330,7 +330,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
       view |> element("button", "Re-enable") |> render_click()
 
       html = render(view)
-      assert html =~ "This automation feature is available on the Pro plan."
+      assert html =~ "This automation is not enabled on this deployment."
       refute html =~ "Failed to re-enable"
 
       {:ok, refreshed} = Slack.get_integration(integration.id, user.id)

@@ -758,3 +758,8 @@ msgstr "Wyzwalany raz, gdy odrzucisz prośbę o serię, zamiast „Rezerwacja od
 #, elixir-autogen, elixir-format
 msgid "too many consecutive delivery failures"
 msgstr "zbyt wiele nieudanych wysyłek z rzędu"
+
+#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "This automation is not enabled on this deployment."
+msgstr "Ta automatyzacja nie jest włączona w tej instalacji."

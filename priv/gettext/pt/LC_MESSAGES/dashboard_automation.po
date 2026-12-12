@@ -761,3 +761,8 @@ msgstr "Dispara uma vez quando você recusa um pedido de série, em vez de «Age
 #, elixir-autogen, elixir-format
 msgid "too many consecutive delivery failures"
 msgstr "muitas falhas de entrega consecutivas"
+
+#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "This automation is not enabled on this deployment."
+msgstr "Esta automação não está ativada nesta instalação."

@@ -214,7 +214,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
       )
     end
 
-    test "pausing shows the plan message and leaves the integration active", %{
+    test "pausing says the automation is not enabled and leaves the integration active", %{
       conn: conn,
       user: user
     } do
@@ -227,14 +227,14 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
       view |> element("#telegram-toggle-#{integration.id}") |> render_click()
 
       html = render(view)
-      assert html =~ "This automation feature is available on the Pro plan."
+      assert html =~ "This automation is not enabled on this deployment."
       refute html =~ "Failed to update status"
 
       {:ok, refreshed} = Telegram.get_integration(integration.id, user.id)
       assert refreshed.is_active
     end
 
-    test "re-enabling shows the plan message and leaves the integration disabled", %{
+    test "re-enabling says the automation is not enabled and leaves the integration disabled", %{
       conn: conn,
       user: user
     } do
@@ -252,14 +252,14 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
       view |> element("button", "Re-enable") |> render_click()
 
       html = render(view)
-      assert html =~ "This automation feature is available on the Pro plan."
+      assert html =~ "This automation is not enabled on this deployment."
       refute html =~ "Failed to re-enable"
 
       {:ok, refreshed} = Telegram.get_integration(integration.id, user.id)
       assert %DateTime{} = refreshed.disabled_at
     end
 
-    test "starting a shared-bot link shows the plan message and creates no stub", %{
+    test "starting a shared-bot link says the automation is not enabled and creates no stub", %{
       conn: conn,
       user: user
     } do
@@ -272,7 +272,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
       view |> element("button", "Add Telegram Account") |> render_click()
 
       html = render(view)
-      assert html =~ "This automation feature is available on the Pro plan."
+      assert html =~ "This automation is not enabled on this deployment."
       refute html =~ "Failed to initialise integration"
       refute html =~ "Open in Telegram"
       assert Telegram.list_integrations(user.id) == []

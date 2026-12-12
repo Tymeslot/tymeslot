@@ -762,3 +762,8 @@ msgstr "Спрацьовує один раз, коли ви відхиляєте
 #, elixir-autogen, elixir-format
 msgid "too many consecutive delivery failures"
 msgstr "забагато послідовних помилок доставки"
+
+#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "This automation is not enabled on this deployment."
+msgstr "Цю автоматизацію не ввімкнено у цьому розгортанні."

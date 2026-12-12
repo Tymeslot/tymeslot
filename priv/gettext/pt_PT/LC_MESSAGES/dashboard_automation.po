@@ -761,3 +761,8 @@ msgstr "É acionado uma vez quando recusa um pedido de série, em vez de «Marca
 #, elixir-autogen, elixir-format
 msgid "too many consecutive delivery failures"
 msgstr "demasiadas falhas de entrega consecutivas"
+
+#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "This automation is not enabled on this deployment."
+msgstr "Esta automação não está ativada nesta instalação."
