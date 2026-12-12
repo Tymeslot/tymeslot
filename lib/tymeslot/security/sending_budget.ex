@@ -225,6 +225,16 @@ defmodule Tymeslot.Security.SendingBudget do
   end
 
   @doc """
+  Whether the account `user_id`'s own budget has room for the invitations
+  to `emails` now, whatever the addresses' own limits say. Charges nothing.
+  """
+  @spec room_for?(pos_integer(), [String.t()]) :: boolean()
+  def room_for?(user_id, emails) when is_integer(user_id) and user_id > 0 and is_list(emails) do
+    {budget, _per_address} = limits_for(user_id)
+    account_has_room(budget, user_id, length(normalise(emails))) == :ok
+  end
+
+  @doc """
   Spends the invitations to `emails` from the account `user_id`'s budget
   and from each address's own limit, without refusing: for invitations
   going out because an action checked by `check/2` has been confirmed, and

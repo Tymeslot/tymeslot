@@ -105,6 +105,22 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
       )
     end
 
+    test "with a guest whose own address is full is refused, and the host is not told", %{
+      user: user
+    } do
+      assert :ok = RateLimiter.consume(:first_contact_recipient_new, "guest1@example.com", 5)
+
+      assert {:error, _guests_over_sending_limit} = book(user, guest_type(user), @guests)
+
+      assert room(user) == 30
+      assert RefusedBookings.notice(user.id) == nil
+
+      refute_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_bookings_refused_by_sending_limit", "user_id" => user.id}
+      )
+    end
+
     test "gives its charge back when it is not made after all", %{user: user} do
       JobRefusal.refuse_inserts(JobRefusal.worker(EmailWorker), :simulated_failure)
 

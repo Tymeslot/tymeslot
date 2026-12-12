@@ -26,6 +26,10 @@ defmodule Tymeslot.Bookings.GuestBudget do
   taken meanwhile, a failed write) gives the charge back (`settle/2`), so
   a visitor retrying it does not spend the budget, or the guests' own
   limits, on invitations that never went.
+
+  Only a budget that cannot take the guests is the host's to hear about. A
+  guest whose own address has had too many invitations recently is refused
+  whichever account invites them, and the host's budget is not the cause.
   """
 
   alias Tymeslot.Bookings.Create.Prepare
@@ -56,7 +60,7 @@ defmodule Tymeslot.Bookings.GuestBudget do
         :ok
 
       {:error, :sending_limit, _owner_message} ->
-        :ok = RefusedBookings.record(host_id)
+        :ok = record_refusal(host_id, emails)
         {:error, :guests_over_sending_limit}
     end
   end
@@ -98,6 +102,12 @@ defmodule Tymeslot.Bookings.GuestBudget do
   # A booking with no host left (the account deleted meanwhile) has nobody's
   # budget to spend.
   defp spend_on(_guests, _no_host), do: :ok
+
+  defp record_refusal(host_id, emails) do
+    if SendingBudget.room_for?(host_id, emails),
+      do: :ok,
+      else: RefusedBookings.record(host_id)
+  end
 
   # A booking confirmed later was only checked, so it holds nothing to give
   # back.
