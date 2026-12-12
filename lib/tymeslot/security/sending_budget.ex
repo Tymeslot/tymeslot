@@ -239,8 +239,9 @@ defmodule Tymeslot.Security.SendingBudget do
   and from each address's own limit, without refusing: for invitations
   going out because an action checked by `check/2` has been confirmed, and
   paid for or verified, so that they are owed whatever the budget says by
-  now. What does not fit is not charged; each such overshoot is bounded by
-  the guests one booking may bring, and is logged.
+  now. What does not fit is not charged, and is logged. `check/2` holds
+  nothing back, so the bookings checked while the budget had room may all
+  be confirmed after it is spent, and together pass it by all their guests.
   """
   @spec spend(pos_integer(), [String.t()]) :: :ok
   def spend(user_id, emails) when is_integer(user_id) and user_id > 0 and is_list(emails) do

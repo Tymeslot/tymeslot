@@ -19,8 +19,10 @@ defmodule Tymeslot.Bookings.GuestBudget do
   it is made, and spends the budget once it is confirmed (`spend/1`,
   `spend/2`), as its invitations go out. By then the visitor has paid, or
   proved their address, so a budget spent meanwhile does not hold the
-  invitations back: they go, and the budget is passed by at most one
-  booking's guests (`SendingBudget.spend/2`).
+  invitations back: they go, and the budget is passed by the guests of
+  every booking checked while it had room and confirmed after it ran out
+  (`SendingBudget.spend/2`). Holding the budget at the check instead would
+  let a visitor who never pays or verifies spend it.
 
   A booking charged as it is made and then not made after all (its slot
   taken meanwhile, a failed write) gives the charge back (`settle/2`), so
