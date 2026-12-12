@@ -1,8 +1,10 @@
 defmodule Tymeslot.Infrastructure.AdminAlertsDependencyTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   @moduletag :infrastructure
   @moduletag :unit
+  # `Mix.Task.rerun/2` resets the node-wide record of which Mix tasks have run.
+  @moduletag sync: :global_state
 
   import ExUnit.CaptureIO
 
