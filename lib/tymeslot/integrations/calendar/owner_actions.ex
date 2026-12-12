@@ -44,6 +44,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
   alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.Integrations.Shared.InputValidators
   alias Tymeslot.Security.RateLimiter
@@ -205,7 +206,9 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   @doc """
   Makes one of an integration's calendars the one its bookings go to when a
   meeting type names none (see `Blocking.choose_default_booking_calendar/2`).
-  `{:error, :not_bookable}` for a calendar that cannot take bookings.
+  `{:error, :not_bookable}` for a calendar that cannot take bookings, and for
+  any calendar of an integration that is not the one such meeting types book
+  into (`BookingIntegrationResolver.resolve/1`).
 
   It draws on the integration write budget, as it changes where bookings are
   written, and on the refresh budget as well when it makes another person's
@@ -215,9 +218,17 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
           {:ok, integration()} | {:error, refusal() | :not_bookable | term()}
   def set_default_booking_calendar(user_id, integration_id, calendar_id) do
     with_owned(user_id, integration_id, :write, fn integration ->
-      with :ok <- charge_mailbox_read(integration, calendar_id, {:blocks, true}, user_id),
+      with :ok <- takes_untargeted_bookings(integration, user_id),
+           :ok <- charge_mailbox_read(integration, calendar_id, {:blocks, true}, user_id),
            do: Blocking.choose_default_booking_calendar(integration, calendar_id)
     end)
+  end
+
+  defp takes_untargeted_bookings(%{id: id}, user_id) do
+    case BookingIntegrationResolver.resolve(user_id) do
+      %{id: ^id} -> :ok
+      _another_or_none -> {:error, :not_bookable}
+    end
   end
 
   @doc """

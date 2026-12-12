@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.DefaultBookingCalendarTest do
 
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CalendarEntry
@@ -86,12 +87,26 @@ defmodule Tymeslot.Integrations.Calendar.DefaultBookingCalendarTest do
       assert Repo.reload!(ctx.integration).default_booking_calendar_id == "work"
     end
 
+    test "refuses a connection that is not the one meeting types naming no calendar book into",
+         ctx do
+      other = google(ctx.user, [%{id: "side", primary: true, selected: true}], [])
+      insert(:profile, user: ctx.user, primary_calendar_integration_id: ctx.integration.id)
+
+      assert {:error, :not_bookable} =
+               Calendar.set_default_booking_calendar(ctx.user.id, other.id, "side")
+
+      assert Repo.reload!(other).default_booking_calendar_id == nil
+
+      assert {:ok, _updated} =
+               Calendar.set_default_booking_calendar(ctx.user.id, ctx.integration.id, "team")
+    end
+
     test "judges the calendar as it is when written, not as the caller read it", ctx do
       stale = Repo.reload!(ctx.integration)
 
       # Deselected after the caller read the integration, before the write.
       ctx.integration
-      |> Ecto.Changeset.change(
+      |> Changeset.change(
         calendar_list: [
           %{id: "work", primary: true, selected: true},
           %{id: "team", selected: false, blocks_availability: false}
