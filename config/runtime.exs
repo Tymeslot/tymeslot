@@ -939,7 +939,8 @@ end
 
 # Integration addresses (CalDAV servers, calendar feeds, self-hosted video) are
 # refused at save when they name a port other than the usual web ones: none,
-# 80, 443, 5232 or 8000-8999 (Tymeslot.Security.SsrfGuard.validate_port/2).
+# 80, 443, 2079-2080 (cPanel), 5000-5001 (Synology), 5232 (Radicale) or
+# 8000-8999 (Tymeslot.Security.SsrfGuard.validate_port/2).
 # EXTRA_INTEGRATION_PORTS widens that for a server that listens elsewhere, as a
 # comma-separated list of ports and ranges such as "3000,9000-9100". A value
 # that is not one stops the boot rather than being ignored. The private-address
