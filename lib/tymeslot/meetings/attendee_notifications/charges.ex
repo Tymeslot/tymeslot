@@ -79,12 +79,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Charges do
       and answers them all, or the refusal, sending none;
     * `:charged_only`: for a job sending what was asked for earlier, charges
       nothing and answers those already charged (`charged/3`);
+    * `:charge_or_charged`: for a cancellation, which reaches whoever it
+      can: charges as `:charge` does, and when that is refused answers those
+      already charged (`charged/3`), or the refusal when there are none;
     * `:invited`: for the invitations of a new event, charged as it was asked
       for, before it had a uid (`SendingBudget.charge/2`), records them all
       for it and answers them.
   """
   @spec for_send(
-          :charge | :charged_only | :invited,
+          :charge | :charged_only | :charge_or_charged | :invited,
           [map() | String.t()],
           map(),
           pos_integer() | nil
@@ -96,6 +99,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Charges do
 
   def for_send(:charged_only, recipients, event, owner_user_id),
     do: {:ok, charged(recipients, event, owner_user_id)}
+
+  def for_send(:charge_or_charged, recipients, event, owner_user_id) do
+    with {:error, _refusal} = refused <- for_send(:charge, recipients, event, owner_user_id) do
+      case charged(recipients, event, owner_user_id) do
+        [] -> refused
+        charged -> {:ok, charged}
+      end
+    end
+  end
 
   def for_send(:invited, recipients, event, owner_user_id) when is_integer(owner_user_id) do
     :ok = SendingBudget.record(owner_user_id, emails(recipients), event_uid(event))

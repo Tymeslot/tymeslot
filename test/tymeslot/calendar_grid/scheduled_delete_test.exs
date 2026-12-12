@@ -16,13 +16,16 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteTest do
   import Mox
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.ScheduledDelete
   alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Repo
+  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.CalendarEventDeleteWorker
+  alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
 
@@ -155,6 +158,43 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteTest do
                     {:deleted, :attendees_not_notified}}
 
     assert ProviderCalendarEventQueries.get_by_uid(caldav.id, "offsite-1") == {:error, :not_found}
+  end
+
+  test "a delete tells the guests charged as it was scheduled, though the budget is spent by then",
+       %{user: user, caldav: caldav} do
+    event =
+      insert(:provider_calendar_event,
+        calendar_integration: caldav,
+        uid: "review-1",
+        provider: "caldav",
+        provider_calendar_id: "/cal/",
+        provider_event_id: "/cal/review.ics",
+        attendees: [%{"email" => "a@example.com"}, %{"email" => "b@example.com"}],
+        start_at: ~U[2026-10-15 09:00:00.000000Z],
+        end_at: ~U[2026-10-15 10:00:00.000000Z],
+        all_day: false
+      )
+
+    expect(Tymeslot.CalendarMock, :delete_event, fn "review-1", _context, _opts -> :ok end)
+
+    {:ok, token} =
+      Changes.schedule_delete(user.id, event, :occurrence, delay: 0, notify_attendees: true)
+
+    # The budget runs out, and a sync adds a guest, before the delete runs.
+    room = RateLimiter.remaining(:sending_budget_new, user.id)
+    assert :ok = RateLimiter.consume(:sending_budget_new, user.id, room)
+
+    event
+    |> Changeset.change(attendees: event.attendees ++ [%{"email" => "late@example.com"}])
+    |> Repo.update!()
+
+    assert %{success: 1} = Oban.drain_queue(queue: :calendar_events, with_scheduled: true)
+
+    assert_receive {:calendar_delete_result, _user_id, ^token, :deleted}
+
+    assert all_enqueued(worker: EmailWorker)
+           |> Enum.map(& &1.args["attendee_email"])
+           |> Enum.sort() == ["a@example.com", "b@example.com"]
   end
 
   test "a delete that told nobody is reported as plainly deleted, guests or not", %{

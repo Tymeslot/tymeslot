@@ -343,6 +343,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   an event still in the calendar is wrong, and one sent before a delete that
   then fails cannot be taken back.
 
+  The guests never charged for the event are charged to the sending budget
+  as the cancellation is queued. When they do not fit, it still reaches
+  those already charged, such as every guest a delete charged as it was
+  asked for (`Tymeslot.CalendarGrid.ScheduledDelete.schedule/4`), and is
+  refused only when nobody was (`Charges.for_send/4`).
+
   `event` is the cached row as it was before the delete, whose attendees are
   the recipients, less anyone who declined and the user `owner_user_id`
   (who made the delete). `scope` is `:series` when the whole series was
@@ -392,7 +398,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
       other_entries: scope |> cancelled_entries(event, sequence) |> SeriesIdentity.to_arg()
     }
 
-    case send_immediate(event, recipients, method, sequence, extra) do
+    case send_immediate(event, recipients, method, sequence, extra, :charge_or_charged) do
       :ok ->
         forget_cancelled(scope, event, ical_uid)
         {:ok, :sent}

@@ -145,6 +145,25 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SendingBudgetTest do
       assert all_enqueued(worker: EmailWorker) == []
     end
 
+    test "a cancellation whose new guests do not fit still reaches those charged for it",
+         %{user: user, event: event} do
+      # The delete charges them as it is scheduled.
+      assert :ok = Charges.charge(event, guests(event), user.id)
+      spend(user, 28)
+
+      # A guest a sync adds before the delete runs was never charged.
+      late = %{event | attendees: event.attendees ++ [%{"email" => "late@x.com"}]}
+
+      assert {:ok, :sent} = AttendeeNotifications.event_deleted_confirm(late, user.id, :series)
+
+      assert room(user) == 0
+
+      assert all_enqueued(worker: EmailWorker)
+             |> Enum.map(& &1.args["attendee_email"])
+             |> Enum.sort() ==
+               ["B@x.com", "a@x.com"]
+    end
+
     test "a removal notice whose guest does not fit sends nothing", %{user: user, event: event} do
       spend(user, 30)
 
