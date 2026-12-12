@@ -32,8 +32,14 @@ defmodule Tymeslot.Test.WorkerNameLiterals do
         do: {file, name}
   end
 
+  # Read from the beam file rather than the loaded module: loading every
+  # module of both apps is what makes the check slow under load.
   defp oban_worker?(module) do
-    Code.ensure_loaded?(module) and
-      Worker in List.flatten(Keyword.get_values(module.module_info(:attributes), :behaviour))
+    with path when is_list(path) <- :code.which(module),
+         {:ok, {^module, [attributes: attributes]}} <- :beam_lib.chunks(path, [:attributes]) do
+      Worker in List.flatten(Keyword.get_values(attributes, :behaviour))
+    else
+      _not_found -> false
+    end
   end
 end
