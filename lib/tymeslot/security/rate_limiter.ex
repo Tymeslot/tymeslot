@@ -109,6 +109,18 @@ defmodule Tymeslot.Security.RateLimiter do
   defp user_metadata(_scope, _key), do: []
 
   @doc """
+  Hands back `count` units that `consume/3` charged `key` under the named
+  limit, for an action that failed once it was charged and so used none of
+  them (`RateLimit.release/3`).
+  """
+  @spec release(Limits.name(), term(), non_neg_integer()) ::
+          :ok | {:error, :invalid_user_id} | {:error, :invalid_id}
+  def release(name, key, count) when is_integer(count) and count >= 0 do
+    with {:ok, buckets} <- buckets(Limits.fetch!(name), key),
+         do: RateLimit.release(buckets, count)
+  end
+
+  @doc """
   How many more units the named limit allows `key` right now, in its
   tightest window. Charges nothing.
   """

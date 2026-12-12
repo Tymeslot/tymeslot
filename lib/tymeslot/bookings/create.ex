@@ -92,7 +92,9 @@ defmodule Tymeslot.Bookings.Create do
          :ok <- Prepare.validate_custom_field_answers(booking_data),
          {:ok, :validated} <- validate_booking(booking_data),
          :ok <- GuestBudget.reserve(booking_data) do
-      create_meeting_and_all_side_effects_atomically(booking_data, opts)
+      booking_data
+      |> create_meeting_and_all_side_effects_atomically(opts)
+      |> GuestBudget.settle(booking_data)
     else
       {:error, reason} -> {:error, Errors.classify_error(reason)}
     end

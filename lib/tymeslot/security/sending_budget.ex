@@ -105,6 +105,24 @@ defmodule Tymeslot.Security.SendingBudget do
   end
 
   @doc """
+  Gives back what `charge/2` took for the invitations to `emails`, to the
+  account's budget and to each address's own limit, for an action that
+  failed once they were charged and so invited none of them.
+  """
+  @spec release(pos_integer(), [String.t()]) :: :ok
+  def release(user_id, emails) when is_integer(user_id) and user_id > 0 and is_list(emails) do
+    case normalise(emails) do
+      [] ->
+        :ok
+
+      recipients ->
+        {budget, per_address} = limits_for(user_id)
+        :ok = RateLimiter.release(budget, user_id, length(recipients))
+        Enum.each(recipients, &RateLimiter.release(per_address, &1, 1))
+    end
+  end
+
+  @doc """
   Charges, as `charge/2` does, the invitations to `emails` to the calendar
   event `event_uid`, and records them against it, so that later notices to
   them about it are not charged again.

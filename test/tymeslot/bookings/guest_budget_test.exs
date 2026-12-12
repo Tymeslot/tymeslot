@@ -29,6 +29,7 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
   alias Tymeslot.Security.SendingBudget.RefusedBookings
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
 
@@ -102,6 +103,16 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
         worker: EmailWorker,
         args: %{"action" => "send_bookings_refused_by_sending_limit", "user_id" => user.id}
       )
+    end
+
+    test "gives its charge back when it is not made after all", %{user: user} do
+      JobRefusal.refuse_inserts(JobRefusal.worker(EmailWorker), :simulated_failure)
+
+      assert {:error, _reason} = book(user, guest_type(user), @guests)
+
+      assert room(user) == 30
+      assert RateLimiter.remaining(:first_contact_recipient_new, "guest1@example.com") == 5
+      assert RateLimiter.remaining(:first_contact_recipient_new, "guest2@example.com") == 5
     end
   end
 

@@ -21,6 +21,11 @@ defmodule Tymeslot.Bookings.GuestBudget do
   proved their address, so a budget spent meanwhile does not hold the
   invitations back: they go, and the budget is passed by at most one
   booking's guests (`SendingBudget.spend/2`).
+
+  A booking charged as it is made and then not made after all (its slot
+  taken meanwhile, a failed write) gives the charge back (`settle/2`), so
+  a visitor retrying it does not spend the budget, or the guests' own
+  limits, on invitations that never went.
   """
 
   alias Tymeslot.Bookings.Create.Prepare
@@ -57,6 +62,19 @@ defmodule Tymeslot.Bookings.GuestBudget do
   end
 
   @doc """
+  Settles what `reserve/1` charged once the booking `booking_data`
+  describes has been attempted, answering `result`, the outcome of making
+  it: a booking made keeps the charge, and one that failed gives it back.
+  """
+  @spec settle(result, map()) :: result when result: term()
+  def settle({:error, _reason} = failure, booking_data) do
+    :ok = give_back(booking_data, confirmed_later?(booking_data))
+    failure
+  end
+
+  def settle(made, _booking_data), do: made
+
+  @doc """
   Spends the host's budget on the guests of `meeting`, a booking held for
   payment or verification that has just been confirmed.
   """
@@ -80,6 +98,13 @@ defmodule Tymeslot.Bookings.GuestBudget do
   # A booking with no host left (the account deleted meanwhile) has nobody's
   # budget to spend.
   defp spend_on(_guests, _no_host), do: :ok
+
+  # A booking confirmed later was only checked, so it holds nothing to give
+  # back.
+  defp give_back(_booking_data, true), do: :ok
+
+  defp give_back(%{organizer_user_id: host_id} = booking_data, false),
+    do: SendingBudget.release(host_id, CreateGroup.guest_emails(booking_data))
 
   # A paid booking waits for its checkout (a group's as a held seat), and
   # one on a type requiring verification for its booker's address.
