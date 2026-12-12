@@ -11,8 +11,10 @@ defmodule Tymeslot.Analytics.FingerprintTest do
   alias Tymeslot.Analytics.SaltSchema
 
   # A day no other test module hashes on, so this module's uncommitted salt rows
-  # never contend with those of concurrently running tests.
-  @day ~D[2033-04-20]
+  # never contend with those of concurrently running tests. It lies in the past,
+  # so a hash on it drops no other module's cached salt, all of a later day.
+  @day ~D[2003-04-20]
+  @next_day Date.add(@day, 1)
 
   setup do
     freeze_clock(DateTime.new!(@day, ~T[12:00:00], "Etc/UTC"))
@@ -22,7 +24,14 @@ defmodule Tymeslot.Analytics.FingerprintTest do
     :ok
   end
 
-  defp forget_cached_salt, do: :persistent_term.erase({Fingerprint, :daily_salt})
+  # Forgets only this module's days: the cache is shared by every test running
+  # alongside, and erasing it whole would send each of them back to the database.
+  defp forget_cached_salt do
+    key = {Fingerprint, :daily_salt}
+    :persistent_term.put(key, Map.drop(:persistent_term.get(key, %{}), [@day, @next_day]))
+  end
+
+  defp delete_salt(day), do: Repo.delete!(Repo.get!(SaltSchema, day))
 
   describe "daily salt" do
     test "salts every hash of a day with that day's stored salt" do
@@ -55,9 +64,36 @@ defmodule Tymeslot.Analytics.FingerprintTest do
     test "gives the same visitor a different hash the next day" do
       today = Fingerprint.hash("1.2.3.4", "Mozilla/5.0")
 
-      freeze_clock(DateTime.new!(Date.add(@day, 1), ~T[00:00:00], "Etc/UTC"))
+      freeze_clock(DateTime.new!(@next_day, ~T[00:00:00], "Etc/UTC"))
 
       refute Fingerprint.hash("1.2.3.4", "Mozilla/5.0") == today
+    end
+
+    test "keeps no salt of a past day once a later day has hashed" do
+      original = Fingerprint.hash("1.2.3.4", "Mozilla/5.0")
+      freeze_clock(DateTime.new!(@next_day, ~T[00:00:00], "Etc/UTC"))
+      Fingerprint.hash("1.2.3.4", "Mozilla/5.0")
+
+      # The retention sweep deletes the past day's row; nothing on the node may
+      # still hold its salt.
+      delete_salt(@day)
+      freeze_clock(DateTime.new!(@day, ~T[12:00:00], "Etc/UTC"))
+
+      refute Fingerprint.hash("1.2.3.4", "Mozilla/5.0") == original
+    end
+
+    test "keeps a later day's salt cached while an earlier day hashes" do
+      freeze_clock(DateTime.new!(@next_day, ~T[00:00:00], "Etc/UTC"))
+      later = Fingerprint.hash("1.2.3.4", "Mozilla/5.0")
+
+      freeze_clock(DateTime.new!(@day, ~T[12:00:00], "Etc/UTC"))
+      Fingerprint.hash("1.2.3.4", "Mozilla/5.0")
+
+      # Answered from the cache, the later day's hash survives its row going.
+      delete_salt(@next_day)
+      freeze_clock(DateTime.new!(@next_day, ~T[00:00:00], "Etc/UTC"))
+
+      assert Fingerprint.hash("1.2.3.4", "Mozilla/5.0") == later
     end
 
     test "cannot recompute a day's hashes once that day's salt is deleted" do
@@ -65,7 +101,7 @@ defmodule Tymeslot.Analytics.FingerprintTest do
 
       # A salt derived from the date and a secret would come back identical
       # here; a random one is gone for good.
-      Repo.delete!(Repo.get!(SaltSchema, @day))
+      delete_salt(@day)
       forget_cached_salt()
 
       refute Fingerprint.hash("1.2.3.4", "Mozilla/5.0") == original
