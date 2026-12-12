@@ -21,6 +21,7 @@ defmodule Tymeslot.Security.CredentialReencryption do
   left as-is — they continue to flow through the normal `needs_reauth` path.
   """
 
+  alias Tymeslot.Contacts
   alias Tymeslot.EmailSending
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
@@ -50,6 +51,7 @@ defmodule Tymeslot.Security.CredentialReencryption do
   @contexts [
     EmailSending,
     Calendar,
+    Contacts,
     Video,
     Slack,
     Telegram,
