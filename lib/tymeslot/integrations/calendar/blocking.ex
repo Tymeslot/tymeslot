@@ -440,28 +440,37 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   """
   @spec set_default_booking_calendar(integration(), String.t()) ::
           {:ok, integration()} | {:error, Ecto.Changeset.t() | :not_found | term()}
-  def set_default_booking_calendar(%{id: id}, calendar_id) do
+  def set_default_booking_calendar(integration, calendar_id),
+    do: store_default(integration, calendar_id, fn _fresh -> :ok end)
+
+  # `guard` judges the row as read under the lock, so a selection changed
+  # since the caller read it decides the outcome.
+  defp store_default(%{id: id}, calendar_id, guard) do
     id
     |> CalendarSelectionQueries.with_locked(fn fresh ->
-      {attrs, starts_reading?} =
-        case find(fresh.calendar_list, calendar_id) do
-          %CalendarEntry{blocks_availability: false} = entry ->
-            {Selection.calendar_list_attrs(put(fresh.calendar_list, calendar_id, true)),
-             starts_reading?(fresh, entry, {:blocks, true})}
-
-          _blocking_or_unlisted ->
-            {%{}, false}
-        end
-
-      with {:ok, updated} <-
-             Management.update_calendar_integration(
-               fresh,
-               Map.put(attrs, :default_booking_calendar_id, calendar_id)
-             ),
-           do: {:ok, {updated, starts_reading?}}
+      with :ok <- guard.(fresh), do: write_default(fresh, calendar_id)
     end)
     |> read_mailbox()
     |> invalidate_on_success()
+  end
+
+  defp write_default(fresh, calendar_id) do
+    {attrs, starts_reading?} =
+      case find(fresh.calendar_list, calendar_id) do
+        %CalendarEntry{blocks_availability: false} = entry ->
+          {Selection.calendar_list_attrs(put(fresh.calendar_list, calendar_id, true)),
+           starts_reading?(fresh, entry, {:blocks, true})}
+
+        _blocking_or_unlisted ->
+          {%{}, false}
+      end
+
+    with {:ok, updated} <-
+           Management.update_calendar_integration(
+             fresh,
+             Map.put(attrs, :default_booking_calendar_id, calendar_id)
+           ),
+         do: {:ok, {updated, starts_reading?}}
   end
 
   @doc """
@@ -479,15 +488,25 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
           {:ok, integration()} | {:error, :not_bookable | Ecto.Changeset.t() | term()}
   def choose_default_booking_calendar(integration, calendar_id) do
     case find(integration.calendar_list, calendar_id) do
-      nil -> {:error, :not_bookable}
-      listed -> choose(integration, CalendarEntry.normalize(listed))
+      nil ->
+        {:error, :not_bookable}
+
+      listed ->
+        entry = CalendarEntry.normalize(listed)
+        store_default(integration, entry.id, &bookable(&1, entry.id))
     end
   end
 
-  defp choose(integration, entry) do
-    if takes_bookings?(integration, entry),
-      do: set_default_booking_calendar(integration, entry.id),
-      else: {:error, :not_bookable}
+  defp bookable(fresh, calendar_id) do
+    case find(fresh.calendar_list, calendar_id) do
+      nil ->
+        {:error, :not_bookable}
+
+      listed ->
+        if takes_bookings?(fresh, CalendarEntry.normalize(listed)),
+          do: :ok,
+          else: {:error, :not_bookable}
+    end
   end
 
   @doc """
