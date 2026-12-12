@@ -26,7 +26,7 @@ defmodule Tymeslot.Workers.ContactsSyncSweepWorker do
     ids
     |> Enum.with_index()
     |> Enum.each(fn {id, index} ->
-      Oban.insert(ContactsSyncWorker.job(id, schedule_in: index))
+      Oban.insert(ContactsSyncWorker.new_job(id, schedule_in: index))
     end)
 
     Logger.info("Contacts sync sweep queued", connections: length(ids), dropped_books: dropped)

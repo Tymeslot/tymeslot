@@ -29,8 +29,8 @@ defmodule Tymeslot.Workers.ContactsSyncWorker do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
 
   @doc "The job syncing the connection `integration_id`."
-  @spec job(pos_integer(), keyword()) :: Oban.Job.changeset()
-  def job(integration_id, opts \\ []),
+  @spec new_job(pos_integer(), keyword()) :: Oban.Job.changeset()
+  def new_job(integration_id, opts \\ []),
     do: new(%{"calendar_integration_id" => integration_id}, opts)
 
   @impl Oban.Worker

@@ -87,7 +87,7 @@ defmodule Tymeslot.Contacts do
   """
   @spec sync_soon(pos_integer()) :: :ok | {:error, term()}
   def sync_soon(integration_id) do
-    case integration_id |> ContactsSyncWorker.job() |> Oban.insert() do
+    case integration_id |> ContactsSyncWorker.new_job() |> Oban.insert() do
       {:ok, _job} -> :ok
       {:error, _reason} = error -> error
     end
