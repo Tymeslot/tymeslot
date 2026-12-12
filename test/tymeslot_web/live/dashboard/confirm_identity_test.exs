@@ -25,6 +25,9 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
   import Tymeslot.EmailSendingTestHelpers, only: [setup_custom_sender_dashboard_user: 1]
   import Tymeslot.Factory
 
+  import Tymeslot.Test.OAuthProviderStub,
+    only: [authorise_params: 1, setup_providers: 1, stub_google: 1]
+
   alias Tymeslot.EmailSending
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
@@ -462,6 +465,35 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
       conn = get(conn, "/auth/google?redirect_to=%2Fdashboard%2Fintegrations%3Ftab%3Dvideo")
 
       assert %{"path" => "/dashboard/integrations?tab=video"} = get_session(conn, "return_to")
+    end
+
+    test "signing in again with the provider brings it back to the page, free to make the change",
+         %{conn: conn, user: user} do
+      setup_providers(%{})
+
+      stub_google(%{
+        "id" => "google-lapsed-host",
+        "email" => user.email,
+        "verified_email" => true
+      })
+
+      age_sessions(user)
+
+      start = get(conn, "/auth/google?redirect_to=%2Fdashboard%2Fintegrations%3Ftab%3Dvideo")
+      %{"state" => state} = start |> redirected_to(302) |> authorise_params()
+
+      back =
+        start
+        |> recycle()
+        |> get("/auth/google/callback", %{"code" => "provider-code", "state" => state})
+
+      assert redirected_to(back) == "/dashboard/integrations?tab=video"
+
+      {:ok, view, _html} = back |> recycle() |> live(~p"/dashboard/integrations?tab=video")
+      view |> element("button[phx-click='show_picker']") |> render_click()
+
+      refute has_element?(view, @dialog)
+      assert shown?(view, "video-provider-picker-modal")
     end
   end
 end
