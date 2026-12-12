@@ -86,8 +86,11 @@ defmodule Tymeslot.Security.SsrfGuard do
   (`Tymeslot.Infrastructure.RedirectLocation.next_integration_url/3`), but
   never on the saved address at request time: an integration saved on another
   port keeps syncing, since refusing it there would silently break a working
-  calendar, while a redirect names an address nobody saved. It shares the
-  `:prod` gate and the private-address opt-outs with the address checks.
+  calendar, while a redirect names an address nobody saved. The exception is
+  a calendar feed subscribed before the rule, whose redirects are followed to
+  any port (`CalendarIntegrationSchema`'s `redirect_port_rule_exempt`). It
+  shares the `:prod` gate and the private-address opt-outs with the address
+  checks.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext

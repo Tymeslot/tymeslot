@@ -149,10 +149,21 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   The one network entry point on this provider, used by the sync worker and
   the connection test. Everything on the read path goes through
   `list_events/2` and the local cache instead.
+
+  `subscription` carries `redirect_port_rule_exempt` for a saved
+  subscription; a feed being tested before it is saved has none, and is held
+  to the port rule on its redirects (`Feed.fetch_events/2`).
   """
-  @spec fetch_feed(String.t() | nil) :: {:ok, [map()]} | {:error, Feed.error()}
-  def fetch_feed(url) when is_binary(url) and url != "", do: Feed.fetch_events(url)
-  def fetch_feed(_url), do: {:error, :missing_url}
+  @spec fetch_feed(String.t() | nil, map()) :: {:ok, [map()]} | {:error, Feed.error()}
+  def fetch_feed(url, subscription \\ %{})
+
+  def fetch_feed(url, subscription) when is_binary(url) and url != "",
+    do: Feed.fetch_events(url, redirect_port_rule_exempt: exempt?(subscription))
+
+  def fetch_feed(_url, _subscription), do: {:error, :missing_url}
+
+  defp exempt?(%{redirect_port_rule_exempt: true}), do: true
+  defp exempt?(_subscription), do: false
 
   @impl Tymeslot.Integrations.Calendar.Provider
   def discover_calendars(client) do

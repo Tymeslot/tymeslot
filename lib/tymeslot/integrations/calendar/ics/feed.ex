@@ -61,6 +61,11 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   The events are the same shape `ICalParser` produces for CalDAV payloads, so
   `Tymeslot.Integrations.Calendar.ICalNormaliser` turns them into
   `CalendarEvent` structs without a feed-specific branch.
+
+  Each redirect is held to the integration port rule unless
+  `redirect_port_rule_exempt: true` is given, for a subscription saved before
+  the rule (`CalendarIntegrationSchema`'s `redirect_port_rule_exempt`). Every
+  hop is checked against private addresses either way.
   """
   @spec fetch_events(String.t(), keyword()) :: {:ok, [map()]} | {:error, error()}
   def fetch_events(url, opts \\ []) when is_binary(url) do
@@ -238,7 +243,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   defp handle_response(status, _body, headers, url, opts, redirects_left)
        when status in @redirect_statuses do
-    case RedirectLocation.next_integration_url(headers, url, port_rule_opts(opts)) do
+    case next_hop(headers, url, opts) do
       {:error, {:port, _message}} -> {:error, {:blocked, :port}}
       # A 3xx whose Location is missing or not a plain HTTP target is reported
       # as the status it was, not as a redirect we silently gave up on.
@@ -258,6 +263,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
     do: {:error, {:http_status, status}}
 
   # The private-address opt-out the request ran under, when the caller set one.
+  defp next_hop(headers, url, opts) do
+    if Keyword.get(opts, :redirect_port_rule_exempt, false),
+      do: RedirectLocation.next_url(headers, url),
+      else: RedirectLocation.next_integration_url(headers, url, port_rule_opts(opts))
+  end
+
   defp port_rule_opts(opts) do
     case Keyword.fetch(opts, :ssrf_allow_private) do
       {:ok, allow_private} -> [allow_private: allow_private]

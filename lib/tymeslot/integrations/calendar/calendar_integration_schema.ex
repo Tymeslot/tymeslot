@@ -56,6 +56,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           verify_ssl: boolean(),
           is_active: boolean(),
           all_events_busy: boolean(),
+          redirect_port_rule_exempt: boolean(),
           needs_reauth: boolean(),
           reauth_flagged_at: DateTime.t() | nil,
           provider_account_id: String.t() | nil,
@@ -118,6 +119,11 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # by `Ics.Provider.list_events/2` and by `FreeBusy`, which reads the event
     # cache directly; no other provider honours it.
     field(:all_events_busy, :boolean, default: false)
+    # A subscription saved before its feed's redirects were held to the port
+    # rule, which `Ics.Feed` therefore follows to any port; the private
+    # address checks still apply. Set only by the migration that introduced
+    # it and never cast: a new subscription is held to the rule.
+    field(:redirect_port_rule_exempt, :boolean, default: false)
     field(:needs_reauth, :boolean, default: false)
     # When `needs_reauth` last went from false to true. Deliberately left in
     # place when the flag clears, so a flag raised and resolved within the

@@ -70,6 +70,29 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
       assert {:error, {:blocked, _reason}} =
                Feed.fetch_events("https://feeds.example.com/calendar.ics")
     end
+
+    # The exemption lifts the port rule only; the hop is still re-validated.
+    test "refuses an exempt subscription's redirect to an internal address on the hop" do
+      with_scoped_config(:tymeslot, :dns_resolver_module, IcsFeedSsrfPermissiveResolver)
+
+      stub_sequential(
+        fn conn ->
+          conn
+          |> Conn.put_resp_header("location", "http://169.254.169.254:9443/latest/meta-data/")
+          |> Conn.send_resp(302, "")
+        end,
+        fn _conn ->
+          flunk("redirect target must be re-validated — it must never reach the internal host")
+        end
+      )
+
+      assert {:error, {:blocked, reason}} =
+               Feed.fetch_events("https://feeds.example.com/calendar.ics",
+                 redirect_port_rule_exempt: true
+               )
+
+      refute reason == :port
+    end
   end
 
   describe "fetch_events/2 and the integration port rule" do
@@ -132,6 +155,31 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
 
       assert Feed.error_message(reason) =~ "redirects to a port Tymeslot does not connect to"
       refute Feed.error_message(reason) =~ "blocked address"
+    end
+
+    # A subscription saved before the rule may depend on such a redirect, to
+    # another server, and is not held to it.
+    test "follows an exempt subscription's redirect to such a port on another host" do
+      test_pid = self()
+
+      stub_sequential(
+        fn conn ->
+          conn
+          |> Conn.put_resp_header("location", "https://cdn.example.net:9443/calendar.ics")
+          |> Conn.send_resp(302, "")
+        end,
+        fn conn ->
+          send(test_pid, {:fetched, conn.host, conn.port})
+          Conn.send_resp(conn, 200, "BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n")
+        end
+      )
+
+      assert {:ok, _events} =
+               Feed.fetch_events("https://feeds.example.com/calendar.ics",
+                 redirect_port_rule_exempt: true
+               )
+
+      assert_received {:fetched, "cdn.example.net", 9443}
     end
 
     test "follows a redirect to an allowed port" do
