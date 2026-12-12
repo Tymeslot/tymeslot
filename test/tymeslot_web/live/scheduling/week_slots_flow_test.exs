@@ -22,9 +22,11 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 
   alias Tymeslot.Availability.Offer
   alias Tymeslot.CalendarMock
+  alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
@@ -84,6 +86,15 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
     end
 
     test "moving on twice before the first week arrives shows the second", %{conn: conn} do
+      # A week whose middle falls in another month makes the page fetch that
+      # month too, and in tests the month is read in the LiveView itself. That
+      # read waits on the host's calendar entry the held first fetch is
+      # computing, so the page would stall before the second click cancels
+      # it. From the 1st of a month, the linked week and the two after it all
+      # sit in that month.
+      first_of_next_month = Clock.utc_today() |> Date.end_of_month() |> Date.add(1)
+      freeze_clock(DateTime.new!(first_of_next_month, ~T[12:00:00], "Etc/UTC"))
+
       %{view: view, user: user} = page = open_schedule(conn, "week-twice")
       load_week(view)
       week = grid_week(view)
@@ -335,7 +346,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
   # Nine days out: the Monday-started week holding it starts three to nine
   # days from today and ends inside the 30-day booking window.
-  defp linked_day, do: Date.add(Date.utc_today(), 9)
+  defp linked_day, do: Date.add(Clock.utc_today(), 9)
 
   defp open_schedule(conn, username) do
     %{user: user, profile: profile} =
