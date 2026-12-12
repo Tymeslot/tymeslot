@@ -29,6 +29,7 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
 
   alias Phoenix.LiveView.JS
   alias Phoenix.LiveView.Socket
+  alias Tymeslot.Auth
   alias Tymeslot.Auth.{RecentAuth, Validation}
   alias TymeslotWeb.Hooks.ModalHook
   alias TymeslotWeb.Live.Shared.Flash
@@ -186,6 +187,8 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
     do: Validation.current_password_message(reason)
 
   defp error_message({:rate_limited, message}), do: message
+
+  defp error_message(:password_auth_disabled), do: Auth.error_message(:password_auth_disabled)
 
   defp error_message(:session_expired),
     do: dgettext("auth", "Your session has expired. Please log in again.")

@@ -8,6 +8,7 @@ defmodule Tymeslot.Auth.RecentAuthTest do
 
   import Tymeslot.ConfigTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.Auth.{RecentAuth, Session, UserSessionSchema}
   alias Tymeslot.Security.{Password, Token}
   alias Tymeslot.TestFixtures
@@ -119,6 +120,19 @@ defmodule Tymeslot.Auth.RecentAuthTest do
       assert RecentAuth.require_recent(user.id, token) == {:error, :reauthentication_required}
     end
 
+    test "a password is refused while it is not how the account confirms", %{user: user} do
+      with_scoped_config(:tymeslot, :password_auth_enabled, false)
+      with_scoped_config(:tymeslot, :social_auth, google_enabled: true, github_enabled: true)
+      user = user |> Changeset.change(google_user_id: "g-1") |> Repo.update!()
+      {:ok, token} = Session.create_session(user.id)
+      age_sessions(user)
+
+      assert RecentAuth.confirm_password(user, token, @password) ==
+               {:error, :password_auth_disabled}
+
+      assert RecentAuth.require_recent(user.id, token) == {:error, :reauthentication_required}
+    end
+
     test "a session that has gone is reported as expired", %{user: user} do
       {:ok, token} = Session.create_session(user.id)
       Session.delete_session(token)
@@ -138,6 +152,23 @@ defmodule Tymeslot.Auth.RecentAuthTest do
 
       assert RecentAuth.confirmation_method(user) ==
                {:providers, [%{slug: "google", name: "Google"}]}
+    end
+
+    test "with password sign-in off, an account with a password confirms through its provider",
+         %{user: user} do
+      with_scoped_config(:tymeslot, :password_auth_enabled, false)
+      with_scoped_config(:tymeslot, :social_auth, google_enabled: true, github_enabled: true)
+      user = user |> Changeset.change(google_user_id: "g-1") |> Repo.update!()
+
+      assert RecentAuth.confirmation_method(user) ==
+               {:providers, [%{slug: "google", name: "Google"}]}
+    end
+
+    test "with password sign-in off, an account with only a password still confirms with it",
+         %{user: user} do
+      with_scoped_config(:tymeslot, :password_auth_enabled, false)
+
+      assert RecentAuth.confirmation_method(user) == :password
     end
 
     test "a passwordless account whose provider is switched off has no route" do

@@ -26,15 +26,18 @@ defmodule Tymeslot.Auth.RecentAuth do
     * an account with a password re-enters it (`confirm_password/4`), which
       restarts the window for this session. Attempts are rate-limited per
       account (`:identity_confirmation`).
-    * an account with no password (signed up through Google, GitHub or SSO)
-      signs in again through a provider linked to it. That creates a new
-      session, and so a fresh window.
+    * an account with no password (signed up through Google, GitHub or SSO),
+      or one whose password this deployment no longer signs in with
+      (`password_auth_enabled` off) that has a provider linked, signs in
+      again through that provider. That creates a new session, and so a
+      fresh window.
   """
 
   alias Tymeslot.AppEnv
   alias Tymeslot.Auth.OAuth.Providers
   alias Tymeslot.Auth.{UserSchema, UserSessionQueries, Validation}
   alias Tymeslot.Clock
+  alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Security.{RateLimiter, SecurityLogger}
 
   @default_window_minutes 15
@@ -83,18 +86,23 @@ defmodule Tymeslot.Auth.RecentAuth do
   @doc """
   How `user` confirms who they are once the window has lapsed: `:password`,
   `{:providers, providers}` naming (`%{slug: _, name: _}`, in button order)
-  the enabled sign-in providers linked to a passwordless account, or
-  `:unavailable` when it has neither (an operator switched its provider
-  off). Such an account can still set a password through the reset link on
-  the sign-in page.
+  the enabled sign-in providers linked to the account, or `:unavailable`
+  when it has neither (an operator switched its provider off). Such an
+  account can still set a password through the reset link on the sign-in
+  page.
+
+  The password is the way while this deployment signs in with passwords.
+  With `password_auth_enabled` off, a linked provider is, as it is the way
+  the account signs in; the password stays the way only for an account with
+  no provider linked, which has nothing else.
   """
   @spec confirmation_method(UserSchema.t()) :: confirmation_method()
-  def confirmation_method(%UserSchema{password_hash: hash}) when is_binary(hash), do: :password
-
-  def confirmation_method(%UserSchema{} = user) do
-    case Providers.linked(user) do
-      [] -> :unavailable
-      providers -> {:providers, Enum.map(providers, &provider_link/1)}
+  def confirmation_method(%UserSchema{password_hash: hash} = user) do
+    case {is_binary(hash), Config.password_auth_enabled?(), Providers.linked(user)} do
+      {true, true, _linked} -> :password
+      {true, false, []} -> :password
+      {false, _enabled, []} -> :unavailable
+      {_has_password, _enabled, providers} -> {:providers, Enum.map(providers, &provider_link/1)}
     end
   end
 
@@ -105,8 +113,9 @@ defmodule Tymeslot.Auth.RecentAuth do
   Confirms `user`'s identity for the session `session_token` with their
   current password and restarts its window.
 
-  Every attempt is charged to the account's `:identity_confirmation` limit
-  before the password is checked. `opts` carries the client (`:ip`,
+  Refused with `{:error, :password_auth_disabled}` for an account with a
+  password when `confirmation_method/1` names another way. Every attempt is charged to the
+  account's `:identity_confirmation` limit before the password is checked. `opts` carries the client (`:ip`,
   `:user_agent`) for the audit entry a wrong password writes.
   """
   @spec confirm_password(UserSchema.t(), session_token(), term(), keyword()) ::
@@ -114,15 +123,26 @@ defmodule Tymeslot.Auth.RecentAuth do
           | {:error,
              :missing_password
              | :invalid_password
+             | :password_auth_disabled
              | :session_expired
              | {:rate_limited, String.t()}}
   def confirm_password(%UserSchema{id: user_id} = user, session_token, password, opts \\ []) do
-    with :ok <- Validation.validate_current_password_input(password),
+    with :ok <- accepts_password(user),
+         :ok <- Validation.validate_current_password_input(password),
          :ok <- charge(user_id),
          :ok <- check_password(user, password, opts) do
       restart_window(user_id, session_token)
     end
   end
+
+  # An account with no password fails the password check itself.
+  defp accepts_password(%UserSchema{password_hash: hash} = user) when is_binary(hash) do
+    if confirmation_method(user) == :password,
+      do: :ok,
+      else: {:error, :password_auth_disabled}
+  end
+
+  defp accepts_password(_passwordless), do: :ok
 
   defp charge(user_id) do
     case RateLimiter.check(:identity_confirmation, user_id) do
