@@ -358,9 +358,8 @@ defmodule Tymeslot.Meetings.Approval do
   `Notifications.Events.meeting_created_deferred/2`).
 
   What is left runs here, in this order: cancel the request's expiry and its
-  nudge, flip
-  the tentative calendar hold to a real event, fan out to webhooks, Telegram
-  and Slack, and send any reapproval notice. Each step is best-effort and is
+  nudge, flip the tentative calendar hold to a real event, fan out to
+  webhooks, Telegram and Slack, and send any reapproval notice. Each step is best-effort and is
   separately retried or logged by its own module; the confirmation stands.
   """
   @spec activate_confirmed(Meeting.t(), Events.pending()) :: :ok

@@ -215,8 +215,8 @@ defmodule Tymeslot.Notifications.Events do
   `meeting_requested/2` without its integration fan-out, for a caller inside
   a transaction; see `meeting_created_deferred/2`.
 
-  `emails: false` schedules none of the request's emails, nudge or expiry,
-  and returns no fan-out: a session of a booking series, whose request is
+  `emails: false` schedules none of the request's emails or its nudge, and
+  returns no fan-out: a session of a booking series, whose request is
   sent once for the whole series, to people and automations alike
   (`Tymeslot.BookingSeries.Approval.request_in_transaction/1`).
   """
