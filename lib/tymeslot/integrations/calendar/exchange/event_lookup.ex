@@ -26,15 +26,18 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
 
   ## Which folders, each read once
 
-  First the calendars the integration has selected. Then, only if none of them has it, the other calendar folders of the
+  First the calendars the integration has selected, among them a calendar of
+  another person's mailbox, into which a delegate may have moved the event.
+  Then, only if none of them has it, the other calendar folders of the
   login's own mailbox, listed by `FindFolder`, since the organiser may have
   moved it into one Tymeslot does not show; with nothing selected, those are
   all of them, the default calendar included.
 
-  An unselected folder the login can only read is never asked: nothing can
-  have been moved into it, and its refusal would leave the event's absence
-  unproven. A folder that cannot be read leaves it unproven, unless another
-  folder has the event. A cancelled copy counts as none.
+  A folder the login can only read is never asked, selected or not: nothing
+  can have been moved into it, and its refusal would leave the event's
+  absence unproven. A folder the login can write to that refuses the read
+  does leave it unproven, unless another folder has the event. A cancelled
+  copy counts as none.
 
   ## An event cached under its item id cannot be proven gone
 
@@ -91,7 +94,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
 
       EventSearch.first_found([:selected, :others], fn
         :selected ->
-          config |> selected_folders(selected) |> first_in(uid, window)
+          config |> writable_folders(selected) |> first_in(uid, window)
 
         :others ->
           with {:ok, others} <- other_folders(config, selected),
@@ -133,12 +136,17 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
     end
   end
 
-  # The folders the item read covers (`Provider.item_client_configs/1`). The
-  # default calendar it falls back to with nothing selected is left to
-  # `FindFolder`, which names it by its own id: read under both it would be
-  # read twice.
-  defp selected_folders(config, selected),
-    do: for(folder <- selected, folder != :calendar, do: folder_config(config, folder))
+  # The folders the item read covers (`Provider.item_client_configs/1`), less
+  # those the integration lists as read-only. The default calendar it falls
+  # back to with nothing selected is left to `FindFolder`, which names it by
+  # its own id: read under both it would be read twice.
+  defp writable_folders(config, selected) do
+    read_only = for %{read_only: true, id: id} <- config.calendar_list, do: id
+
+    for folder <- selected,
+        folder != :calendar and folder not in read_only,
+        do: folder_config(config, folder)
+  end
 
   # Every folder of the login's own mailbox it can write to, but those
   # selected, which are answered for already. The default calendar first,

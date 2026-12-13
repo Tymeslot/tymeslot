@@ -93,6 +93,25 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
     refute "shared-folder" in read_folders(ctx)
   end
 
+  test "does not ask a selected calendar the login can only read", ctx do
+    change_calendars(ctx, fn entry -> %{entry | read_only: entry.id == "second-folder"} end)
+    ExchangeMailbox.add_folder(ctx.mailbox, "second-folder", writable: false)
+    ExchangeMailbox.refuse(ctx.mailbox, "FindItem", "ErrorAccessDenied", "second-folder")
+    ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+
+    assert fetch(ctx, "ical-1") == {:error, :not_found}
+    refute "second-folder" in read_folders(ctx)
+  end
+
+  # A delegate may have moved the event into it.
+  test "is not not-found when another person's calendar it can write to refuses", ctx do
+    ExchangeMailbox.share(ctx.mailbox, ctx.exchange, "colleague@example.com", "colleague-folder")
+    ExchangeMailbox.refuse(ctx.mailbox, "FindItem", "ErrorAccessDenied", "colleague-folder")
+    ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+
+    assert fetch(ctx, "ical-1") == {:error, {:response_code, "ErrorAccessDenied"}}
+  end
+
   test "does not count a cancelled copy as found", ctx do
     ExchangeMailbox.remove(ctx.mailbox, ctx.id)
 

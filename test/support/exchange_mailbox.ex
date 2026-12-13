@@ -156,10 +156,13 @@ defmodule Tymeslot.ExchangeMailbox do
   @spec change(pid(), String.t(), map()) :: :ok
   def change(mailbox, id, fields), do: Agent.update(mailbox, &merge(&1, id, fields))
 
-  @doc "Refuses every request naming `operation` with `code`."
-  @spec refuse(pid(), String.t(), String.t()) :: :ok
-  def refuse(mailbox, operation, code),
-    do: Agent.update(mailbox, &%{&1 | fail: {operation, code}})
+  @doc """
+  Refuses every request naming `operation` with `code`, or only those that
+  name the folder `folder`.
+  """
+  @spec refuse(pid(), String.t(), String.t(), String.t() | nil) :: :ok
+  def refuse(mailbox, operation, code, folder \\ nil),
+    do: Agent.update(mailbox, &%{&1 | fail: {operation, code, folder}})
 
   @doc "The mailbox's items by id, each a map of EWS element names."
   @spec items(pid()) :: %{String.t() => map()}
@@ -175,8 +178,8 @@ defmodule Tymeslot.ExchangeMailbox do
 
   defp record(state, body), do: %{state | requests: [body | state.requests]}
 
-  defp answer(%{fail: {operation, code}} = state, body) do
-    if body =~ "<m:#{operation}",
+  defp answer(%{fail: {operation, code, folder}} = state, body) do
+    if body =~ "<m:#{operation}" and (folder == nil or body =~ ~s(Id="#{folder}")),
       do: {ExchangeFixtures.failed_response(operation, code), state},
       else: answer(%{state | fail: nil}, body, state.fail)
   end
