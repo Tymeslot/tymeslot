@@ -23,6 +23,7 @@ defmodule TymeslotWeb.Dashboard.Automation.ConfirmIdentityTest do
   alias Tymeslot.ConfigTestHelpers
   alias Tymeslot.Onboarding.OnboardingQueries
   alias Tymeslot.Repo
+  alias Tymeslot.Security.Encryption
   alias Tymeslot.Slack
   alias Tymeslot.Telegram
   alias Tymeslot.Webhooks
@@ -241,6 +242,102 @@ defmodule TymeslotWeb.Dashboard.Automation.ConfirmIdentityTest do
 
       assert has_element?(view, @dialog)
       refute has_element?(view, "form[phx-submit='slack_save_webhook']")
+    end
+  end
+
+  describe "a Slack channel" do
+    setup %{user: user} do
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
+        slack_notifications_allowed: true,
+        slack_oauth_available: true,
+        slack_client_id: "test-client-id"
+      )
+
+      stub(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
+        channels = [
+          %{"id" => "C123", "name" => "bookings", "is_private" => false},
+          %{"id" => "C999", "name" => "everyone", "is_private" => false}
+        ]
+
+        body = Jason.encode!(%{"ok" => true, "channels" => channels})
+        {:ok, %{status: 200, body: body}}
+      end)
+
+      integration =
+        insert(:slack_integration,
+          user: user,
+          app_mode: :oauth,
+          bot_token_encrypted: Encryption.encrypt("xoxb-test-token"),
+          channel_id: "C123",
+          channel_name: "#bookings",
+          is_active: true
+        )
+
+      {:ok, integration: integration}
+    end
+
+    # The hidden channel name follows the picked id only after a validation
+    # round, so each pick is a change and then a submit.
+    defp pick_channel(view, submit, values) do
+      view |> form("#slack-form") |> render_change(%{"slack" => values})
+      view |> form("form[phx-submit='#{submit}']") |> render_submit(%{"slack" => values})
+    end
+
+    defp open_edit(conn, integration) do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/automation")
+      view |> element("button", "Slack") |> render_click()
+
+      view
+      |> element(~s([phx-click*='slack_show_edit_form'][phx-click*='"id":#{integration.id}']))
+      |> render_click()
+
+      render_async(view)
+      view
+    end
+
+    test "changed in the edit form is refused while the sign-in has lapsed, and saved once confirmed",
+         %{conn: conn, user: user, integration: integration} do
+      view = open_edit(conn, integration)
+
+      age_sessions(user)
+      pick_channel(view, "slack_update", %{"channel_id" => "C999"})
+
+      assert has_element?(view, @dialog)
+      assert Repo.reload!(integration).channel_id == "C123"
+
+      confirm(view)
+
+      refute has_element?(view, @dialog)
+      assert %{channel_id: "C999", channel_name: "everyone"} = Repo.reload!(integration)
+    end
+
+    test "kept in the edit form needs no confirmation",
+         %{conn: conn, user: user, integration: integration} do
+      view = open_edit(conn, integration)
+
+      age_sessions(user)
+      pick_channel(view, "slack_update", %{"channel_id" => "C123", "name" => "Renamed"})
+
+      refute has_element?(view, @dialog)
+      assert %{channel_id: "C123", name: "Renamed"} = Repo.reload!(integration)
+    end
+
+    test "picked after a disconnect is refused while the sign-in has lapsed, and saved once confirmed",
+         %{conn: conn, user: user, integration: integration} do
+      {:ok, pending} = Slack.disconnect(integration)
+      {:ok, view, _html} = live(conn, ~p"/dashboard/automation?slack_pending=#{pending.id}")
+      render_async(view)
+
+      age_sessions(user)
+      pick_channel(view, "slack_save_channel", %{"channel_id" => "C999"})
+
+      assert has_element?(view, @dialog)
+      assert Repo.reload!(pending).channel_id == nil
+
+      confirm(view)
+
+      refute has_element?(view, @dialog)
+      assert Repo.reload!(pending).channel_id == "C999"
     end
   end
 

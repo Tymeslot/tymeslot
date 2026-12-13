@@ -3,10 +3,11 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
   Handles create, update, show-edit-form, and show-channel-picker events for
   Slack integrations.
 
-  Saving a new webhook-URL integration, or a new URL for one, needs a recent
-  sign-in (`Tymeslot.Auth.RecentAuth`); a save refused for want of one hands
-  over to `ConfirmIdentityComponent.request/2`, which keeps what was typed and
-  saves it once the user has confirmed.
+  Saving a new webhook-URL integration, a new URL for one, or a different
+  channel for an installed one needs a recent sign-in
+  (`Tymeslot.Auth.RecentAuth`); a save refused for want of one hands over to
+  `ConfirmIdentityComponent.request/2`, which keeps what was chosen and saves
+  it once the user has confirmed.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -37,10 +38,17 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
   def handle_save_channel(%{"slack" => params}, socket) do
     with_integration(socket, fn integration ->
       with_slack_write(params, :oauth_pending, socket, fn sanitized ->
-        case Slack.set_channel(integration, sanitized) do
+        case Slack.set_channel(integration, sanitized, session_opts(socket)) do
           {:ok, _updated} ->
             Flash.info(dgettext("dashboard_automation_chat", "Slack channel saved"))
             {:noreply, socket |> close_form() |> AutomationHelpers.maybe_load_slack()}
+
+          {:error, :reauthentication_required} ->
+            {:noreply,
+             ConfirmIdentityComponent.request(
+               socket,
+               {"slack_save_channel", %{"slack" => params}}
+             )}
 
           {:error, %Ecto.Changeset{} = changeset} ->
             errors = FormErrors.first_per_field(changeset)

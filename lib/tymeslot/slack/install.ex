@@ -7,9 +7,11 @@ defmodule Tymeslot.Slack.Install do
   and `Tymeslot.Slack.complete_oauth_callback/4`; the protocol itself
   (authorize URL, state token, code exchange) is `Tymeslot.Slack.OAuth`.
 
-  Only the start checks for a recent sign-in. The state token the callback
-  verifies is signed for the user and handed out by the start alone, so a
-  callback that verifies is the end of a flow that passed the check.
+  The start checks for a recent sign-in, and so does picking the channel
+  afterwards (`Tymeslot.Slack.set_channel/3`); the callback does not. The
+  state token it verifies is signed for the user and handed out by the start
+  alone, so a callback that verifies is the end of a flow that passed the
+  check.
   """
 
   alias Tymeslot.Auth
@@ -54,7 +56,7 @@ defmodule Tymeslot.Slack.Install do
   the integration subscribes to every event until the user prunes the list.
 
   The returned integration is in `:pending_oauth` status until
-  `Tymeslot.Slack.set_channel/2` is called with the user's channel selection.
+  `Tymeslot.Slack.set_channel/3` is called with the user's channel selection.
   """
   @spec complete_oauth(integer(), OAuth.install()) ::
           {:ok, SlackIntegrationSchema.t()}
