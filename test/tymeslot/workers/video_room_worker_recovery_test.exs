@@ -243,11 +243,15 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
       %{meeting: meeting} = setup_future_meeting_scenario()
 
       {:ok, _webhook} =
-        Webhooks.create_webhook(meeting.organizer_user_id, %{
-          name: "Late room",
-          url: "https://example.com/hooks/late-room",
-          events: ["meeting.created"]
-        })
+        Webhooks.create_webhook(
+          meeting.organizer_user_id,
+          %{
+            name: "Late room",
+            url: "https://example.com/hooks/late-room",
+            events: ["meeting.created"]
+          },
+          recent_auth(meeting.organizer_user_id)
+        )
 
       stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
         {:error, %Mint.TransportError{reason: :econnrefused}}

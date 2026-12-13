@@ -1,0 +1,170 @@
+defmodule TymeslotWeb.Dashboard.Automation.ConfirmIdentityTest do
+  @moduledoc """
+  Journeys through the recent sign-in guard on the automation page: a host
+  whose sign-in is no longer recent is refused a change that would send
+  booking details somewhere new, is asked to confirm who they are, and the
+  change is then made for them without retyping it.
+
+  Each refusal is driven by aging the session after the form opened, so the
+  context's own check is what refuses, not the step that opens the form.
+  """
+
+  use TymeslotWeb.LiveCase, async: true
+
+  @moduletag :automation
+  @moduletag :security
+  @moduletag :live
+
+  import Tymeslot.AuthTestHelpers
+  import Tymeslot.Factory
+  import Tymeslot.TestFixtures
+
+  alias Tymeslot.ConfigTestHelpers
+  alias Tymeslot.Onboarding.OnboardingQueries
+  alias Tymeslot.Repo
+  alias Tymeslot.Webhooks
+  alias Tymeslot.Webhooks.WebhookSchema
+
+  @password "Password123!"
+  @dialog "#confirm-identity-modal"
+
+  setup %{conn: conn} do
+    user = create_user_fixture()
+    {:ok, user} = OnboardingQueries.mark_onboarding_complete(user)
+
+    ConfigTestHelpers.with_scoped_config(:tymeslot,
+      feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+      dashboard_additional_hooks: [],
+      feature_placeholder_components: %{}
+    )
+
+    conn = conn |> init_test_session(%{}) |> fetch_session() |> log_in_user(user)
+    {:ok, conn: conn, user: user}
+  end
+
+  defp confirm(view) do
+    view
+    |> form("#confirm-identity-form", confirm_identity: %{password: @password})
+    |> render_submit()
+  end
+
+  defp cancel(view),
+    do: view |> element("#confirm-identity-modal button", "Cancel") |> render_click()
+
+  describe "a new webhook" do
+    defp submit_webhook(view) do
+      view
+      |> form("#webhook-form", %{
+        "webhook" => %{
+          "name" => "Bookings",
+          "url" => "https://hooks.example.com/bookings",
+          "events" => ["meeting.created"]
+        }
+      })
+      |> render_submit()
+    end
+
+    test "is refused while the sign-in has lapsed, and created once confirmed",
+         %{conn: conn, user: user} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/automation")
+      view |> element("button", "Create Your First Webhook") |> render_click()
+      refute has_element?(view, @dialog)
+
+      age_sessions(user)
+      submit_webhook(view)
+
+      assert has_element?(view, @dialog, "Confirm it's you")
+      assert Webhooks.list_webhooks(user.id) == []
+
+      confirm(view)
+
+      refute has_element?(view, @dialog)
+
+      assert [%{name: "Bookings", url: "https://hooks.example.com/bookings"}] =
+               Webhooks.list_webhooks(user.id)
+
+      assert render(view) =~ "Webhook created successfully"
+    end
+
+    test "is left unsaved when the confirmation is cancelled", %{conn: conn, user: user} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/automation")
+      view |> element("button", "Create Your First Webhook") |> render_click()
+
+      age_sessions(user)
+      submit_webhook(view)
+      cancel(view)
+
+      refute has_element?(view, @dialog)
+      assert has_element?(view, "#webhook-form")
+      assert Webhooks.list_webhooks(user.id) == []
+    end
+
+    test "asks before the form opens when the sign-in has already lapsed",
+         %{conn: conn, user: user} do
+      age_sessions(user)
+      {:ok, view, _html} = live(conn, ~p"/dashboard/automation")
+
+      view |> element("button", "Create Your First Webhook") |> render_click()
+
+      assert has_element?(view, @dialog)
+      refute has_element?(view, "#webhook-form")
+    end
+  end
+
+  describe "editing a webhook" do
+    setup %{user: user} do
+      %{
+        webhook:
+          insert(:webhook,
+            user: user,
+            name: "Bookings",
+            url: "https://hooks.example.com/bookings",
+            events: ["meeting.created"]
+          )
+      }
+    end
+
+    defp open_edit(conn) do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/automation")
+      view |> element("button[aria-label='Edit Webhook']") |> render_click()
+      view
+    end
+
+    defp submit_edit(view, url) do
+      view
+      |> form("#webhook-form", %{
+        "webhook" => %{"name" => "Renamed", "url" => url, "events" => ["meeting.created"]}
+      })
+      |> render_submit()
+    end
+
+    test "to a new URL is refused while the sign-in has lapsed, and saved once confirmed",
+         %{conn: conn, user: user, webhook: webhook} do
+      view = open_edit(conn)
+
+      age_sessions(user)
+      submit_edit(view, "https://hooks.example.com/moved")
+
+      assert has_element?(view, @dialog)
+      assert Repo.get!(WebhookSchema, webhook.id).url == "https://hooks.example.com/bookings"
+
+      confirm(view)
+
+      refute has_element?(view, @dialog)
+
+      assert %{name: "Renamed", url: "https://hooks.example.com/moved"} =
+               Repo.get!(WebhookSchema, webhook.id)
+    end
+
+    test "without changing the URL needs no confirmation",
+         %{conn: conn, user: user, webhook: webhook} do
+      view = open_edit(conn)
+
+      age_sessions(user)
+      submit_edit(view, webhook.url)
+
+      refute has_element?(view, @dialog)
+      assert Repo.get!(WebhookSchema, webhook.id).name == "Renamed"
+    end
+  end
+end

@@ -2,6 +2,11 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
   @moduledoc """
   Event handler implementations for webhook management in AutomationSettingsComponent.
   Each function takes event params and a socket, returning `{:noreply, socket}`.
+
+  Creating a webhook, or pointing one at a new URL, needs a recent sign-in
+  (`Tymeslot.Auth.RecentAuth`). The create form opens only after one; a save
+  refused for want of one hands over to `ConfirmIdentityComponent.request/2`,
+  which keeps what was typed and saves it once the user has confirmed.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -12,6 +17,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Webhooks
   alias Tymeslot.Webhooks.InputValidation, as: WebhookInputValidation
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Helpers.FormErrors
   alias TymeslotWeb.Hooks.ModalHook
@@ -22,7 +28,9 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
   @spec handle_show_form(map(), Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_show_form(_params, socket) do
-    {:noreply, open_webhook_form(socket, :create, nil)}
+    if ConfirmIdentityComponent.recent_or_request(socket),
+      do: {:noreply, open_webhook_form(socket, :create, nil)},
+      else: {:noreply, socket}
   end
 
   @spec handle_close_form(map(), Phoenix.LiveView.Socket.t()) ::
@@ -94,7 +102,12 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
       RateLimiter.check(:webhook_write, user_id),
       socket,
       fn ->
-        do_webhook_write(params, socket, &Webhooks.create_webhook(user_id, &1), "created")
+        do_webhook_write(
+          params,
+          socket,
+          &Webhooks.create_webhook(user_id, &1, session_opts(socket)),
+          "created"
+        )
       end
     )
   end
@@ -129,7 +142,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
             do_webhook_write(
               params,
               socket,
-              &Webhooks.update_webhook(user_id, webhook.id, &1),
+              &Webhooks.update_webhook(user_id, webhook.id, &1, session_opts(socket)),
               "updated"
             )
           end
@@ -312,7 +325,11 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
           when is_access_error(reason) ->
             {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
 
-          # `save_fn` is `Webhooks.create_webhook/2` or `update_webhook/3`,
+          {:error, :reauthentication_required} ->
+            {:noreply,
+             ConfirmIdentityComponent.request(socket, {write_event(verb), %{"webhook" => params}})}
+
+          # `save_fn` is `Webhooks.create_webhook/3` or `update_webhook/4`,
           # whose specs only promise a changeset or one of the access-error
           # atoms above — but a case with no catch-all turns any drift from
           # that contract into a `CaseClauseError` instead of a flash.
@@ -332,6 +349,11 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
         {:noreply, assign(socket, :form_errors, errors)}
     end
   end
+
+  defp session_opts(socket), do: [session_token: socket.assigns[:session_token]]
+
+  defp write_event("created"), do: "create_webhook"
+  defp write_event("updated"), do: "update_webhook"
 
   defp webhook_write_success_message("created"),
     do: dgettext("dashboard_automation", "Webhook created successfully")

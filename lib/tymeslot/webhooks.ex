@@ -7,6 +7,13 @@ defmodule Tymeslot.Webhooks do
   - Testing webhook connections
   - Triggering webhook deliveries
   - Viewing delivery logs and statistics
+
+  A webhook receives each booking's attendee names and email addresses, so
+  creating one, or changing the URL of an existing one, needs a recent
+  sign-in: the acting browser's session token as the `:session_token` option
+  (`Tymeslot.Auth.RecentAuth`), refused with
+  `{:error, :reauthentication_required}` otherwise. Renaming, changing the
+  events, toggling, regenerating the token, testing and deleting need none.
   """
 
   @behaviour Tymeslot.Notifications.Channel
@@ -14,6 +21,8 @@ defmodule Tymeslot.Webhooks do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Ecto.Changeset
+  alias Tymeslot.Auth
   alias Tymeslot.Features
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Meetings.SeatView
@@ -68,13 +77,15 @@ defmodule Tymeslot.Webhooks do
   end
 
   @doc """
-  Creates a new webhook for a user.
+  Creates a new webhook for a user. Needs a recent sign-in
+  (`opts[:session_token]`, see the moduledoc).
   """
-  @spec create_webhook(integer(), map()) ::
+  @spec create_webhook(integer(), map(), keyword()) ::
           {:ok, WebhookSchema.t()}
-          | {:error, Ecto.Changeset.t() | Features.access_error()}
-  def create_webhook(user_id, attrs) do
-    with :ok <- Features.check_access(user_id, :automations_allowed) do
+          | {:error, Ecto.Changeset.t() | Features.access_error() | :reauthentication_required}
+  def create_webhook(user_id, attrs, opts \\ []) do
+    with :ok <- Features.check_access(user_id, :automations_allowed),
+         :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]) do
       attrs
       |> Map.put(:user_id, user_id)
       |> WebhookQueries.create_webhook()
@@ -86,16 +97,31 @@ defmodule Tymeslot.Webhooks do
   # user does not own. The delivery worker's system writes
   # (`record_delivery_failure/2`) take the webhook it already loaded.
 
-  @doc "Updates the name, URL, events or token of one of `user_id`'s webhooks."
-  @spec update_webhook(integer(), integer(), map()) ::
+  @doc """
+  Updates the name, URL, events or token of one of `user_id`'s webhooks. A
+  new URL needs a recent sign-in (`opts[:session_token]`, see the moduledoc).
+  """
+  @spec update_webhook(integer(), integer(), map(), keyword()) ::
           {:ok, WebhookSchema.t()}
-          | {:error, :not_found | Ecto.Changeset.t() | Features.access_error()}
-  def update_webhook(user_id, id, attrs) do
+          | {:error,
+             :not_found
+             | Ecto.Changeset.t()
+             | Features.access_error()
+             | :reauthentication_required}
+  def update_webhook(user_id, id, attrs, opts \\ []) do
     with_webhook(user_id, id, fn webhook ->
-      with :ok <- Features.check_access(user_id, :automations_allowed) do
+      with :ok <- Features.check_access(user_id, :automations_allowed),
+           :ok <- require_recent_auth_for_new_url(webhook, attrs, opts) do
         WebhookQueries.update_webhook(webhook, attrs)
       end
     end)
+  end
+
+  # Cast as the save casts it, so a URL given unchanged is no change.
+  defp require_recent_auth_for_new_url(webhook, attrs, opts) do
+    if webhook |> Changeset.cast(attrs, [:url]) |> Changeset.changed?(:url),
+      do: Auth.require_recent_authentication(webhook.user_id, opts[:session_token]),
+      else: :ok
   end
 
   @doc "Deletes one of `user_id`'s webhooks."

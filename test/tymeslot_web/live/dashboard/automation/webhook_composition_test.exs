@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCompositionTest do
   invalid-URL + empty-name form validation (line 121). This file fills
   the single remaining plan-required gap: the rate-limit seam between
   the LiveComponent, `&RateLimiter.check(:webhook_write, &1)/1`,
-  and the `Webhooks.create_webhook/2` entry point.
+  and the `Webhooks.create_webhook/3` entry point.
 
   Dropped from the plan with rationale:
 
@@ -100,11 +100,15 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCompositionTest do
     @tag :capture_log
     test "flashes the refusal and leaves the webhook unchanged", %{conn: conn, user: user} do
       {:ok, webhook} =
-        Webhooks.create_webhook(user.id, %{
-          name: "Original Name",
-          url: "https://example.com/webhook",
-          events: ["meeting.created"]
-        })
+        Webhooks.create_webhook(
+          user.id,
+          %{
+            name: "Original Name",
+            url: "https://example.com/webhook",
+            events: ["meeting.created"]
+          },
+          recent_auth(user.id)
+        )
 
       message = RateLimiterTestHelpers.exhaust_limit!(:webhook_write, user.id)
 
@@ -132,11 +136,15 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCompositionTest do
     @tag :capture_log
     test "flashes the refusal and keeps the existing token", %{conn: conn, user: user} do
       {:ok, webhook} =
-        Webhooks.create_webhook(user.id, %{
-          name: "Token Webhook",
-          url: "https://example.com/webhook",
-          events: ["meeting.created"]
-        })
+        Webhooks.create_webhook(
+          user.id,
+          %{
+            name: "Token Webhook",
+            url: "https://example.com/webhook",
+            events: ["meeting.created"]
+          },
+          recent_auth(user.id)
+        )
 
       message = RateLimiterTestHelpers.exhaust_limit!(:webhook_token_regen, user.id)
 
@@ -157,11 +165,15 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCompositionTest do
     test "a webhook deleted since the page loaded is reported as not found",
          %{conn: conn, user: user} do
       {:ok, webhook} =
-        Webhooks.create_webhook(user.id, %{
-          name: "Gone Webhook",
-          url: "https://example.com/webhook",
-          events: ["meeting.created"]
-        })
+        Webhooks.create_webhook(
+          user.id,
+          %{
+            name: "Gone Webhook",
+            url: "https://example.com/webhook",
+            events: ["meeting.created"]
+          },
+          recent_auth(user.id)
+        )
 
       {:ok, view, _html} = live(conn, "/dashboard/automation")
       assert has_element?(view, "button[id^='webhook-test-']")
@@ -179,11 +191,15 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCompositionTest do
     test "flashes the refusal instead of testing once the test limit is exhausted",
          %{conn: conn, user: user} do
       {:ok, _webhook} =
-        Webhooks.create_webhook(user.id, %{
-          name: "Limited Webhook",
-          url: "https://example.com/webhook",
-          events: ["meeting.created"]
-        })
+        Webhooks.create_webhook(
+          user.id,
+          %{
+            name: "Limited Webhook",
+            url: "https://example.com/webhook",
+            events: ["meeting.created"]
+          },
+          recent_auth(user.id)
+        )
 
       message = RateLimiterTestHelpers.exhaust_limit!(:webhook_test, user.id)
 
