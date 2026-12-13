@@ -275,7 +275,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
       synced_at: read_at
     }
 
-    {completed, master_reads} = OccurrenceStubs.complete(events, integration, retry)
+    {completed, master_reads} =
+      OccurrenceStubs.complete(events, integration, FeedCalendar.id(integration), retry)
+
     {:ok, calendar_events} = OutlookProvider.normalise_events(completed, context)
 
     {calendar_events, master_reads}

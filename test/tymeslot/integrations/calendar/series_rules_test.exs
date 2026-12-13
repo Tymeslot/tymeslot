@@ -413,7 +413,7 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRulesTest do
   # (the one its invitation carried) is only the master's.
   describe "ical_uid/2" do
     test "is the iCalUId an Outlook master was read with", %{integration: integration} do
-      expect(OutlookCalendarAPIMock, :get_series_master, fn _integration, "master-1" ->
+      expect(OutlookCalendarAPIMock, :get_series_master, fn _integration, nil, "master-1" ->
         {:ok,
          %{
            "type" => "seriesMaster",

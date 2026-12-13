@@ -286,7 +286,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
       synced_at: read_at
     }
 
-    {completed, master_reads} = OccurrenceStubs.complete(events, integration)
+    {completed, master_reads} =
+      OccurrenceStubs.complete(events, integration, FeedCalendar.id(integration))
 
     with {:ok, calendar_events} <- OutlookProvider.normalise_events(completed, context) do
       {:ok, calendar_events, master_reads}
