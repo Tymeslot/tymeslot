@@ -356,8 +356,10 @@ defmodule TymeslotWeb.Dashboard.Automation.ConfirmIdentityTest do
     test "with its own bot is refused while the sign-in has lapsed, and saved once confirmed",
          %{conn: conn, user: user} do
       ConfigTestHelpers.with_scoped_config(:tymeslot, telegram_shared_bot: false)
+      test_pid = self()
 
       stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        send(test_pid, :telegram_test_sent)
         {:ok, %{status: 200, body: ~s({"ok":true,"result":{}})}}
       end)
 
@@ -379,11 +381,14 @@ defmodule TymeslotWeb.Dashboard.Automation.ConfirmIdentityTest do
 
       assert has_element?(view, @dialog)
       assert Telegram.list_integrations(user.id) == []
+      refute_received :telegram_test_sent, "a refused save must send no test message"
 
       confirm(view)
 
       refute has_element?(view, @dialog)
       assert [%{name: "Booking Alerts", chat_id: "100001"}] = Telegram.list_integrations(user.id)
+      assert_received :telegram_test_sent
+      refute_received :telegram_test_sent, "the resumed save must send one test message"
     end
 
     test "linked through the shared bot asks first while the sign-in has lapsed, then starts linking",
