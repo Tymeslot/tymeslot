@@ -61,10 +61,10 @@ defmodule Tymeslot.Infrastructure.AvailabilityCache do
   @doc """
   Cache key for the host's whole booking window of calendar events.
 
-  `Tymeslot.Integrations.Calendar.Events.get_calendar_events/3` ignores
-  the date it is handed and always fetches `today .. today +
-  advance_booking_days`, so the user id is the fetch's entire input and
-  the entire key. Deliberately *not* keyed on a display range: that is
+  `Tymeslot.Availability.Offer.HostCalendar` reads the host's whole
+  booking window whatever dates it is asked about, so the user id is the
+  only part of the request that shapes the fetch, and the entire key.
+  Deliberately *not* keyed on a display range: that is
   what makes one cached fetch serve every month a booking page can walk
   to, rather than one identical provider round trip per rendered month.
   """
