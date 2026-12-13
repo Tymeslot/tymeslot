@@ -7,6 +7,16 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.MeetingPayments
+  alias Tymeslot.MeetingTypes
+
+  @ready_account [
+    default_currency: "eur",
+    details_submitted: true,
+    charges_enabled: true,
+    payouts_enabled: true
+  ]
+
   setup :setup_dashboard_user
 
   setup do
@@ -33,6 +43,99 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
 
       assert html =~ ~s(data-tab-panel="calendars")
       refute html =~ ~s(data-tab-panel="payments")
+    end
+  end
+
+  # Losing access stops new payments, not the refunds the host owes: a
+  # Connect account or an outstanding refund keeps the tab, with only what
+  # settles payments already taken.
+  describe "when payments access is denied but the host has payments to settle" do
+    setup do: set_payments_enabled(false)
+
+    test "keeps the Payments tab for a host with a Connect account", %{conn: conn, user: user} do
+      insert(:connect_account, [user: user] ++ @ready_account)
+
+      {:ok, _view, html} = live(conn, ~p"/dashboard/integrations")
+
+      assert html =~ ~s(href="/dashboard/integrations?tab=payments")
+    end
+
+    test "offers the payments, refunds and disconnect, and nothing that takes a payment",
+         %{conn: conn, user: user} do
+      insert(:connect_account, [user: user] ++ @ready_account)
+
+      payment =
+        insert(:paid_booking_payment,
+          host_user_id: user.id,
+          attendee_email: "owed@example.com",
+          meeting: insert(:cancelled_meeting, cancelled_at: DateTime.utc_now(:second))
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+
+      assert has_element?(view, "#payments-settle-only", "Meeting payments are not enabled")
+      assert has_element?(view, "#payments-settle-only", "You can still refund the payments")
+      assert has_element?(view, "[data-testid='payments-table']", "owed@example.com")
+      assert has_element?(view, "#outstanding-refunds button[phx-value-id='#{payment.id}']")
+      assert has_element?(view, "button[phx-click='open_disconnect_modal']")
+
+      refute has_element?(view, "button[phx-click='change_currency']")
+      refute has_element?(view, "#stripe-connect")
+      refute has_element?(view, "#stripe-connect-form")
+      refute render(view) =~ "Total received"
+    end
+
+    test "raises no attention about taking payments", %{conn: conn, user: user} do
+      insert(:connect_account, user: user, details_submitted: false)
+
+      {:ok, _view, html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+
+      refute html =~ "Finish connecting Stripe to accept payments."
+      refute html =~ "needs attention"
+    end
+
+    test "refuses a currency change sent to the screen", %{conn: conn, user: user} do
+      insert(:connect_account, [user: user] ++ @ready_account)
+      paid = insert(:meeting_type, user: user, payment_required: true, price_cents: 5000)
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+
+      view
+      |> with_target("#payments-settings")
+      |> render_click("change_currency", %{"currency" => "gbp"})
+
+      assert MeetingPayments.account_currency(user.id) == "eur"
+      assert MeetingTypes.get_meeting_type(paid.id, user.id).price_cents == 5000
+    end
+
+    test "lets the host disconnect Stripe", %{conn: conn, user: user} do
+      insert(:connect_account, [user: user] ++ @ready_account)
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+
+      view |> element("button[phx-click='open_disconnect_modal']") |> render_click()
+
+      view
+      |> element("#disconnect-modal [data-testid='confirm-disconnect-stripe']")
+      |> render_click()
+
+      assert MeetingPayments.get_connect_account_for_user(user.id) == nil
+      refute has_element?(view, "#stripe-connect-form")
+    end
+
+    test "keeps the tab for refunds owed without an account, pointing at Stripe",
+         %{conn: conn, user: user} do
+      insert(:paid_booking_payment,
+        host_user_id: user.id,
+        meeting: insert(:cancelled_meeting, cancelled_at: DateTime.utc_now(:second))
+      )
+
+      {:ok, view, html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+
+      assert html =~ ~s(data-tab-panel="payments")
+      assert has_element?(view, "#outstanding-refunds", "Refund in Stripe")
+      refute has_element?(view, "#payments-settle-only", "You can still refund")
+      refute has_element?(view, "#stripe-connect-form")
     end
   end
 
