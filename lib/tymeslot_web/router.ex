@@ -69,9 +69,10 @@ defmodule TymeslotWeb.Router do
     post "/webhook", TelegramWebhookController, :webhook
   end
 
-  # Slack OAuth start/callback (authenticated browser flow — the user must be
-  # logged in to begin the dance and the callback needs the session cookie to
-  # redirect them back to /dashboard/automation).
+  # Slack OAuth callback (authenticated browser flow: the callback needs the
+  # session cookie to redirect the user back to /dashboard/automation). The
+  # install starts from the dashboard, which checks for a recent sign-in
+  # before sending the browser to Slack.
   scope "/api/slack", TymeslotWeb do
     pipe_through [
       :browser,
@@ -79,7 +80,6 @@ defmodule TymeslotWeb.Router do
       TymeslotWeb.Plugs.AdditionalDashboardPlugs
     ]
 
-    get "/oauth/start", SlackOAuthController, :start
     get "/oauth/callback", SlackOAuthController, :callback
   end
 

@@ -5,6 +5,15 @@ defmodule Tymeslot.Slack do
   Public boundary for the Slack feature — controllers, LiveViews, and workers
   must call into this module rather than reaching into queries, schemas or the
   HTTP client directly.
+
+  An integration posts each booking's attendee details to a Slack channel, so
+  connecting one (starting the app install, or saving an integration) and
+  pointing a webhook-URL integration at a new URL need a recent sign-in: the
+  acting browser's session token as the `:session_token` option
+  (`Tymeslot.Auth.RecentAuth`), refused with
+  `{:error, :reauthentication_required}` otherwise. Finishing an install
+  started that way, picking its channel, renaming, toggling, testing,
+  disconnecting and deleting need none.
   """
 
   @behaviour Tymeslot.Notifications.Channel
@@ -12,7 +21,9 @@ defmodule Tymeslot.Slack do
 
   require Logger
 
+  alias Ecto.Changeset
   alias Tymeslot.AppEnv
+  alias Tymeslot.Auth
   alias Tymeslot.Features
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
@@ -60,16 +71,22 @@ defmodule Tymeslot.Slack do
   @spec revoke_tokens_for_user(integer()) :: :ok
   defdelegate revoke_tokens_for_user(user_id), to: AccountCleanup, as: :run
 
-  @spec create_integration(integer(), map()) ::
+  @doc """
+  Saves a new integration for `user_id`. Needs a recent sign-in
+  (`opts[:session_token]`, see the moduledoc).
+  """
+  @spec create_integration(integer(), map(), keyword()) ::
           {:ok, SlackIntegrationSchema.t()}
           | {:error,
              Ecto.Changeset.t()
              | :insufficient_plan
              | :feature_access_checker_failed
-             | :feature_disabled}
-  def create_integration(user_id, attrs) do
+             | :feature_disabled
+             | :reauthentication_required}
+  def create_integration(user_id, attrs, opts \\ []) do
     if slack_enabled?() do
-      with :ok <- Features.check_access(user_id, :automations_allowed) do
+      with :ok <- Features.check_access(user_id, :automations_allowed),
+           :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]) do
         attrs
         |> Map.put(:user_id, user_id)
         |> SlackQueries.create_integration()
@@ -81,24 +98,52 @@ defmodule Tymeslot.Slack do
 
   @doc """
   Creates an integration that posts through a pasted Incoming Webhook URL.
+  Needs a recent sign-in (`opts[:session_token]`, see the moduledoc).
   """
-  @spec create_webhook_integration(integer(), map()) ::
+  @spec create_webhook_integration(integer(), map(), keyword()) ::
           {:ok, SlackIntegrationSchema.t()}
           | {:error,
              Ecto.Changeset.t()
              | :insufficient_plan
              | :feature_access_checker_failed
-             | :feature_disabled}
-  def create_webhook_integration(user_id, attrs) do
-    create_integration(user_id, Map.put(attrs, :app_mode, :webhook_url))
+             | :feature_disabled
+             | :reauthentication_required}
+  def create_webhook_integration(user_id, attrs, opts \\ []) do
+    create_integration(user_id, Map.put(attrs, :app_mode, :webhook_url), opts)
   end
 
-  @spec update_integration(SlackIntegrationSchema.t(), map()) ::
+  @doc """
+  Saves the organiser's edits to `integration`. A new webhook URL needs a
+  recent sign-in (`opts[:session_token]`, see the moduledoc).
+  """
+  @spec update_integration(SlackIntegrationSchema.t(), map(), keyword()) ::
           {:ok, SlackIntegrationSchema.t()}
-          | {:error, Ecto.Changeset.t() | :insufficient_plan | :feature_access_checker_failed}
-  def update_integration(integration, attrs) do
-    with :ok <- Features.check_access(integration.user_id, :automations_allowed) do
+          | {:error,
+             Ecto.Changeset.t()
+             | :insufficient_plan
+             | :feature_access_checker_failed
+             | :reauthentication_required}
+  def update_integration(integration, attrs, opts \\ []) do
+    with :ok <- Features.check_access(integration.user_id, :automations_allowed),
+         :ok <- require_recent_auth_for_new_url(integration, attrs, opts) do
       SlackQueries.update_integration(integration, attrs)
+    end
+  end
+
+  defp require_recent_auth_for_new_url(integration, attrs, opts) do
+    if new_webhook_url?(integration, attrs),
+      do: Auth.require_recent_authentication(integration.user_id, opts[:session_token]),
+      else: :ok
+  end
+
+  # Cast as the save casts it. The loaded row carries no plaintext URL, so the
+  # given one is compared with the decrypted stored one.
+  defp new_webhook_url?(integration, attrs) do
+    case integration
+         |> Changeset.cast(attrs, [:webhook_url])
+         |> Changeset.fetch_change(:webhook_url) do
+      {:ok, url} -> url != SlackIntegrationSchema.webhook_url(integration)
+      :error -> false
     end
   end
 
@@ -133,6 +178,23 @@ defmodule Tymeslot.Slack do
   # ============================================================================
   # OAuth flow
   # ============================================================================
+
+  @doc """
+  The Slack authorize URL that starts installing the app for `user_id`; see
+  `Tymeslot.Slack.Install.initiate_oauth/2`. Needs a recent sign-in
+  (`opts[:session_token]`, see the moduledoc).
+  """
+  @spec initiate_oauth(integer(), keyword()) ::
+          {:ok, String.t()}
+          | {:error,
+             :oauth_unavailable
+             | :reauthentication_required
+             | Features.access_error()}
+  defdelegate initiate_oauth(user_id, opts), to: Install
+
+  @doc "The URL Slack redirects back to once the user has approved the install."
+  @spec oauth_redirect_uri() :: String.t()
+  defdelegate oauth_redirect_uri, to: Install, as: :redirect_uri
 
   @doc """
   Persists a partial OAuth-completed integration record; see

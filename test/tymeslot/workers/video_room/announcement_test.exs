@@ -30,11 +30,15 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
       scenario = setup_video_scenario()
 
       {:ok, _webhook} =
-        Webhooks.create_webhook(scenario.user.id, %{
-          name: "Reschedules",
-          url: "https://example.com/hooks/reschedules",
-          events: ["meeting.rescheduled"]
-        })
+        Webhooks.create_webhook(
+          scenario.user.id,
+          %{
+            name: "Reschedules",
+            url: "https://example.com/hooks/reschedules",
+            events: ["meeting.rescheduled"]
+          },
+          recent_auth(scenario.user.id)
+        )
 
       test_pid = self()
 

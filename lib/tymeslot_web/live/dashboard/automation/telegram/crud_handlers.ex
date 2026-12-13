@@ -1,6 +1,11 @@
 defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
   @moduledoc """
   Handles create, update, and show-edit-form events for Telegram integrations.
+
+  Creating an own-bot integration, or changing its chat or bot token, needs a
+  recent sign-in (`Tymeslot.Auth.RecentAuth`); a save refused for want of one
+  hands over to `ConfirmIdentityComponent.request/2`, which keeps what was
+  typed and saves it once the user has confirmed.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -12,6 +17,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
   alias Tymeslot.Telegram
   alias Tymeslot.Telegram.InputValidation, as: TelegramInputValidation
   alias Tymeslot.Telegram.TelegramIntegrationSchema
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Helpers.FormErrors
   alias TymeslotWeb.Live.Shared.Flash
@@ -22,7 +28,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
   def handle_create(%{"telegram" => params}, socket) do
     with_telegram_write(params, :create, socket, fn bot_mode, sanitized ->
       if bot_mode == :own do
-        test_and_save_telegram(socket.assigns.current_user.id, sanitized, socket)
+        test_and_save_telegram(socket.assigns.current_user.id, sanitized, socket, params)
       else
         test_and_update_telegram(sanitized, socket)
       end
@@ -38,7 +44,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
 
       integration ->
         with_telegram_write(params, :edit, socket, fn _bot_mode, sanitized ->
-          case Telegram.update_integration(integration, sanitized) do
+          case Telegram.update_integration(integration, sanitized, session_opts(socket)) do
             {:ok, _updated} ->
               Flash.info(
                 dgettext("dashboard_automation_chat", "Integration updated successfully")
@@ -56,6 +62,9 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
               errors = FormErrors.first_per_field(changeset)
               Flash.error(dgettext("dashboard_automation_chat", "Failed to update integration"))
               {:noreply, assign(socket, :telegram_form_errors, errors)}
+
+            {:error, :reauthentication_required} ->
+              {:noreply, await_identity(socket, "update_telegram", params)}
 
             {:error, reason}
             when is_access_error(reason) ->
@@ -113,7 +122,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
     )
   end
 
-  defp test_and_save_telegram(user_id, sanitized, socket) do
+  defp test_and_save_telegram(user_id, sanitized, socket, params) do
     test_integration = %TelegramIntegrationSchema{
       user_id: user_id,
       bot_mode: :own,
@@ -123,7 +132,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
 
     case Telegram.test_integration(test_integration) do
       :ok ->
-        save_telegram(user_id, sanitized, socket)
+        save_telegram(user_id, sanitized, socket, params)
 
       {:error, reason} when is_access_error(reason) ->
         {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
@@ -139,8 +148,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
     end
   end
 
-  defp save_telegram(user_id, sanitized, socket) do
-    case Telegram.create_integration(user_id, sanitized) do
+  defp save_telegram(user_id, sanitized, socket, params) do
+    case Telegram.create_integration(user_id, sanitized, session_opts(socket)) do
       {:ok, _integration} ->
         Flash.info(dgettext("dashboard_automation_chat", "Telegram integration created"))
 
@@ -157,10 +166,18 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
         Flash.error(dgettext("dashboard_automation_chat", "Failed to create integration"))
         {:noreply, assign(socket, :telegram_form_errors, errors)}
 
+      {:error, :reauthentication_required} ->
+        {:noreply, await_identity(socket, "create_telegram", params)}
+
       {:error, reason} when is_access_error(reason) ->
         {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
     end
   end
+
+  defp session_opts(socket), do: [session_token: socket.assigns[:session_token]]
+
+  defp await_identity(socket, event, params),
+    do: ConfirmIdentityComponent.request(socket, {event, %{"telegram" => params}})
 
   defp test_and_update_telegram(sanitized, socket) do
     case socket.assigns.telegram_form_data do

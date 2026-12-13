@@ -348,11 +348,15 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
     # already sent at booking time.
     test "the room worker never re-dispatches meeting.created for a group meeting", ctx do
       {:ok, _webhook} =
-        Webhooks.create_webhook(ctx.user.id, %{
-          name: "Bookings",
-          url: "https://example.com/hooks/bookings",
-          events: ["meeting.created"]
-        })
+        Webhooks.create_webhook(
+          ctx.user.id,
+          %{
+            name: "Bookings",
+            url: "https://example.com/hooks/bookings",
+            events: ["meeting.created"]
+          },
+          recent_auth(ctx.user.id)
+        )
 
       assert {:ok, meeting} = execute(ctx, "one@example.com")
       assert length(all_enqueued(worker: WebhookWorker)) == 1

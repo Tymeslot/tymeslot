@@ -624,11 +624,15 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
       assert html =~ ~s(value="meeting.series_cancelled")
 
       assert {:ok, webhook} =
-               Webhooks.create_webhook(host.user.id, %{
-                 name: "Courses",
-                 url: "https://example.com/hook",
-                 events: ["meeting.series_created", "meeting.series_cancelled"]
-               })
+               Webhooks.create_webhook(
+                 host.user.id,
+                 %{
+                   name: "Courses",
+                   url: "https://example.com/hook",
+                   events: ["meeting.series_created", "meeting.series_cancelled"]
+                 },
+                 recent_auth(host.user.id)
+               )
 
       assert webhook.events == ["meeting.series_created", "meeting.series_cancelled"]
     end
