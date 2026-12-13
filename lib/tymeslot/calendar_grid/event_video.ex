@@ -311,9 +311,15 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
   # join details Outlook adds to the event are not overwritten by that write.
   defp change_to_attached_teams(user_id, event, video_integration_id) do
     with :ok <- write_description(user_id, event, nil, []) do
-      case create_room(user_id, event, video_integration_id,
-             calendar_event_id: outlook_event_id(event)
-           ) do
+      attach_opts =
+        MeetingProvisioning.attach_opts(
+          event.calendar_integration_id,
+          user_id,
+          outlook_event_id(event),
+          Map.get(event, :provider_calendar_id)
+        )
+
+      case create_room(user_id, event, video_integration_id, attach_opts) do
         {:ok, url} ->
           with :ok <- cache_link(event, video_integration_id, url) do
             discard_replaced(user_id, event)
@@ -462,8 +468,8 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
 
   defp join_line(url), do: @join_line_prefix <> url
 
-  # `extra_opts` carries `:calendar_event_id` for a Teams meeting attached to
-  # the event itself (see `change_to_attached_teams/3`).
+  # `extra_opts` names the event for a Teams meeting attached to the event
+  # itself (see `change_to_attached_teams/3`).
   defp create_room(user_id, event, video_integration_id, extra_opts \\ []) do
     # The event's iCal uid, the same identifier the creation flow passes as
     # `meeting_id`, so a provider that derives its room from it (a templated

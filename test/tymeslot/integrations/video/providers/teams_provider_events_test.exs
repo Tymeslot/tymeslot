@@ -120,6 +120,35 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProviderEventsTest do
       assert room.meeting_url == "https://teams.microsoft.com/l/meetup-join/booking-event-1"
     end
 
+    test "reads and patches a booking's event in a shared calendar through that calendar" do
+      config =
+        Map.merge(valid_config(), %{
+          calendar_event_id: "booking-event-4",
+          calendar_event_calendar_id: "pat-cal",
+          adopt_calendar_meeting: true
+        })
+
+      test_pid = self()
+
+      expect(TeamsOAuthHelperMock, :validate_token, fn ^config -> {:ok, :valid} end)
+
+      expect(HTTPClientMock, :request, 2, fn
+        :get, url, _body, _headers, _opts ->
+          send(test_pid, {:read, url})
+          {:ok, %Req.Response{status: 200, body: Jason.encode!(%{"id" => "booking-event-4"})}}
+
+        :patch, url, _body, _headers, _opts ->
+          send(test_pid, {:patched, url})
+          {:ok, %Req.Response{status: 200, body: Jason.encode!(teams_event("booking-event-4"))}}
+      end)
+
+      assert {:ok, _room} = TeamsProvider.create_meeting_room(config)
+
+      path = "https://graph.microsoft.com/v1.0/me/calendars/pat-cal/events/booking-event-4"
+      assert_received {:read, ^path}
+      assert_received {:patched, ^path}
+    end
+
     test "leaves the provider to Graph for a personal Microsoft account" do
       config =
         Map.merge(valid_config(), %{

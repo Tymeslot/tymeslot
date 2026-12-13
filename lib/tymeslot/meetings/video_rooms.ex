@@ -205,8 +205,8 @@ defmodule Tymeslot.Meetings.VideoRooms do
   # should the event never arrive, announces the booking without a link.
   defp room_placement(meeting) do
     case MeetingProvisioning.booking_room_placement(meeting) do
-      {:calendar_event, event_id} ->
-        {:ok, [calendar_event_id: event_id, adopt_calendar_meeting: true]}
+      {:calendar_event, attach_opts} ->
+        {:ok, attach_opts ++ [adopt_calendar_meeting: true]}
 
       :awaiting_calendar_event ->
         Logger.info("Video room waits for the booking's calendar event",
