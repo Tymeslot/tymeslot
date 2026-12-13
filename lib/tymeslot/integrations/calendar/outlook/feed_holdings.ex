@@ -44,6 +44,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
+  alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
   alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
@@ -52,6 +53,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Repo
 
   @typedoc "What writes rows: one of the feeds, or a change notification."
   @type writer :: CalendarFeed.t() | :notification
@@ -60,15 +62,44 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   @type removal :: %{provider_event_id: String.t() | nil, uid: String.t() | nil}
 
   @doc """
-  Of `events`, a read by `writer` normalised under its calendar, the ones to
-  write to the cache, and the uids of those to file under its calendar once
-  written (see the moduledoc). Records what `writer` yields and what it
+  Writes to the cache the copies of `events`, a read by `writer` normalised
+  under its calendar, whose rows `writer` stands for (see the moduledoc), and
+  files them under its calendar; records what it yields and what it
   displaces. With `replace: true`, for a bootstrap, what `writer` yielded
-  before is forgotten: the read lists every copy it still holds.
+  before is forgotten: the read lists every copy it still holds. Answers the
+  events written.
+
+  Deciding, writing and filing run as one, under the integration cache lock
+  (`IntegrationCacheQueries.under_lock/2`): two writers deciding on the same
+  uid at once would both take its row, and one's copy would end filed under
+  the other's calendar, where no removal of either could find it.
   """
-  @spec claim(CalendarIntegrationSchema.t(), writer(), [map()], keyword()) ::
-          {[map()], [String.t()]}
-  def claim(%CalendarIntegrationSchema{} = integration, writer, events, opts \\ []) do
+  @spec write(CalendarIntegrationSchema.t(), writer(), [map()], keyword()) ::
+          {:ok, [map()]} | {:error, term()}
+  def write(integration, writer, events, opts \\ [])
+
+  def write(_integration, _writer, [], _opts), do: {:ok, []}
+
+  def write(%CalendarIntegrationSchema{} = integration, writer, events, opts) do
+    IntegrationCacheQueries.under_lock(integration.id, fn ->
+      {written, filed_uids} = claim(integration, writer, events, opts)
+
+      # Through `Sync.upsert_cache/2` for the ownership flagging it adds.
+      case Sync.upsert_cache(integration, written) do
+        {:ok, _count} ->
+          CalendarFeed.relabel(integration, feed_of(writer), filed_uids)
+          written
+
+        {:error, reason} ->
+          Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp feed_of(:notification), do: :default
+  defp feed_of(feed), do: feed
+
+  defp claim(integration, writer, events, opts) do
     calendar = calendar(integration, writer)
     ranks = ranks(integration)
     filed = ProviderCalendarLabelQueries.filed(integration.id, Enum.map(events, & &1.uid))

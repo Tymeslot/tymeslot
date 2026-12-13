@@ -71,9 +71,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
              fetch_initial_delta(token, feed),
            {:ok, calendar_events, master_reads} <-
              normalise_delta_events(events, {integration, calendar_id}, read_at),
-           # Only the copies whose rows this feed stands for (`FeedHoldings`).
-           {calendar_events, filed_uids} =
-             FeedHoldings.claim(integration, feed, calendar_events, replace: true),
            :ok <-
              SeriesRules.refresh(
                integration.id,
@@ -81,11 +78,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
                SeriesMaster.reader(integration),
                already_read: master_reads
              ),
-           # Through `Sync.upsert_cache/2` for the ownership flagging it adds;
-           # see the note in `DeltaSync.apply_delta/3`.
-           {:ok, _count} <- Sync.upsert_cache(integration, calendar_events) do
-        CalendarFeed.relabel(integration, feed, filed_uids)
-
+           # Only the copies whose rows this feed stands for; see the note in
+           # `DeltaSync.apply_delta/4`.
+           {:ok, calendar_events} <-
+             FeedHoldings.write(integration, feed, calendar_events, replace: true) do
         # Before the link is stored, so that a crash here leaves the next
         # sweep to bootstrap again.
         reconcile(integration, feed, calendar_events)

@@ -182,8 +182,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   defp apply_delta({integration, feed}, events, new_delta_link, read_at) do
     {removed, changed} = Enum.split_with(events, &Map.has_key?(&1, "@removed"))
 
-    {calendar_events, filed_uids, master_reads} =
-      claim_changed({integration, feed}, changed, Enum.map(events, & &1["id"]), read_at)
+    {calendar_events, master_reads} =
+      read_changed({integration, feed}, changed, Enum.map(events, & &1["id"]), read_at)
 
     removed_uids = remove(integration, feed, removal_refs(removed))
 
@@ -197,14 +197,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
     # module so this path gets ownership flagging like every other. A booking
     # Tymeslot wrote to an Outlook calendar carries a bare UUID uid, which the
     # payload-level `tymeslot_origin?/1` check cannot recognise, so without
-    # this the delta sweep cached every one of them as server-owned.
-    with {:ok, _count} <- Sync.upsert_cache(integration, calendar_events),
-         :ok <-
-           reconcile_and_announce(
-             {integration, feed},
-             {calendar_events, filed_uids},
-             removed_uids
-           ),
+    # this the delta sweep cached every one of them as server-owned. Only the
+    # copies whose rows this feed stands for are written (`FeedHoldings`).
+    with {:ok, written} <- FeedHoldings.write(integration, feed, calendar_events),
+         :ok <- reconcile_and_announce(integration, written, removed_uids),
          :ok <- persist_delta_link({integration, feed}, new_delta_link) do
       :ok
     else
@@ -223,17 +219,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   # The changed events as this feed's calendar holds them, with the stubs an
   # earlier sweep of this feed could not complete tried again: the delta
   # will not list them again until their series changes. Not the ones this
-  # delta lists or removes (`listed`), which it supersedes. Only the copies
-  # whose rows this feed stands for are written (`FeedHoldings`).
-  defp claim_changed({integration, feed}, changed, listed, read_at) do
+  # delta lists or removes (`listed`), which it supersedes.
+  defp read_changed({integration, feed}, changed, listed, read_at) do
     calendar_id = CalendarFeed.calendar_id(integration, feed)
     retry = OccurrenceStubs.unresolved(integration, CalendarFeed.rows(integration, feed), listed)
-
-    {calendar_events, master_reads} =
-      build_calendar_events(changed, retry, {integration, calendar_id}, read_at)
-
-    {written, filed_uids} = FeedHoldings.claim(integration, feed, calendar_events)
-    {written, filed_uids, master_reads}
+    build_calendar_events(changed, retry, {integration, calendar_id}, read_at)
   end
 
   # The post-commit work the webhook path gets through
@@ -248,11 +238,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   # re-applies them (the cache upsert and the reconciliation are idempotent)
   # rather than skipping the reconciliation for good.
   #
-  # The changed rows are filed under the feed's calendar first
-  # (`CalendarFeed.relabel/3`), so the grids the broadcast refreshes read
-  # them where they belong.
-  defp reconcile_and_announce({integration, feed}, {calendar_events, filed_uids}, removed_uids) do
-    CalendarFeed.relabel(integration, feed, filed_uids)
+  # The written rows are already filed under the feed's calendar
+  # (`FeedHoldings.write/4`), so the grids the broadcast refreshes read them
+  # where they belong.
+  defp reconcile_and_announce(integration, calendar_events, removed_uids) do
     Sync.post_commit_reconciliation(integration, calendar_events)
     announce_removed(integration, removed_uids)
     :ok
