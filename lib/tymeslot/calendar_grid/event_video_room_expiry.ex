@@ -30,14 +30,14 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomExpiry do
     * Found and ending later, or recurring: kept, and the room follows it.
     * Found and still over: deleted.
     * Not found (a 404 or 410, or for Google and Outlook a cancelled event):
-      deleted. Outlook changes an event's id when it moves to another
-      calendar, so it confirms a 404 by the iCalendar UID the event's cached
-      row carries, and without one the event is kept.
+      deleted. Outlook and Exchange change an event's id when it moves to
+      another calendar, so they confirm a 404 by the iCalendar UID the
+      event's cached row carries, and without one the event is kept.
     * Any error, timeout or refused credentials: kept, and the next scan asks
       again.
-    * A provider that cannot fetch one event (Exchange, and the read-only
-      subscription and demo calendars): deleted only when the cache still
-      holds the event as ended, and otherwise kept.
+    * A provider that cannot fetch one event (the read-only subscription
+      and demo calendars): deleted only when the cache still holds the event
+      as ended, and otherwise kept.
   """
 
   require Logger

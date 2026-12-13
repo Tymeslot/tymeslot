@@ -333,13 +333,13 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomExpiryTest do
     end
   end
 
-  # Exchange has no single-event fetch.
+  # The dev-only debug calendar has no single-event fetch.
   describe "a calendar that cannot fetch one event" do
     setup %{user: user} do
       calendar =
         insert(:calendar_integration,
           user: user,
-          provider: "exchange",
+          provider: "debug",
           last_external_sync_at: DateTime.utc_now(:second)
         )
 
@@ -347,7 +347,7 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomExpiryTest do
     end
 
     test "keeps the conversation of an event absent from the cache", ctx do
-      room = ended_room(ctx, event_uid: "grid-ews-1")
+      room = ended_room(ctx, event_uid: "grid-debug-1")
 
       assert :ok = expire(room)
 
@@ -356,12 +356,12 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomExpiryTest do
     end
 
     test "deletes the conversation of an event the cache still holds as over", ctx do
-      room = ended_room(ctx, event_uid: "grid-ews-2")
+      room = ended_room(ctx, event_uid: "grid-debug-2")
 
       insert(:provider_calendar_event,
         calendar_integration: ctx.calendar,
-        provider: "exchange",
-        uid: "grid-ews-2",
+        provider: "debug",
+        uid: "grid-debug-2",
         start_at: DateTime.add(room.ends_at, -1800, :second),
         end_at: room.ends_at
       )

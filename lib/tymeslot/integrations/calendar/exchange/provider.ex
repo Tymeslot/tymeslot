@@ -128,6 +128,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   alias Tymeslot.Integrations.Calendar.Exchange.Client
   alias Tymeslot.Integrations.Calendar.Exchange.ClientConfig
   alias Tymeslot.Integrations.Calendar.Exchange.DelegatedAvailability
+  alias Tymeslot.Integrations.Calendar.Exchange.EventLookup
   alias Tymeslot.Integrations.Calendar.Exchange.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.FolderDiscovery
   alias Tymeslot.Integrations.Calendar.Exchange.FreeBusy
@@ -540,6 +541,20 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
     |> ClientConfig.new()
     |> Writes.delete_item(item_id)
   end
+
+  @doc """
+  Fetches one event at its item id, or else by its iCalendar UID in the
+  folders the integration reads, which a move keeps (`Exchange.EventLookup`).
+  """
+  @impl Tymeslot.Integrations.Calendar.Provider
+  def fetch_event(client, event_ref), do: EventLookup.fetch_event(client, event_ref)
+
+  @doc """
+  Looks for an event by its iCalendar UID in the mailbox's other calendar
+  folders the login can write to (`Exchange.EventLookup`).
+  """
+  @impl Tymeslot.Integrations.Calendar.Provider
+  def find_moved_event(client, event_ref), do: EventLookup.find_moved_event(client, event_ref)
 
   @doc """
   Builds the transport config an EWS call is issued with.

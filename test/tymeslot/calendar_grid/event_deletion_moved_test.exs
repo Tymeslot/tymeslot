@@ -1,9 +1,10 @@
 defmodule Tymeslot.CalendarGrid.EventDeletionMovedTest do
   @moduledoc """
-  Deleting an Outlook or CalDAV event that was moved to another calendar since
-  the last sync. The move gives it a new id or href, so the delete gets a 404
-  for an event that still exists: the delete fails, and the booking and the
-  cached rows stay. The delete runs down to HTTP, where that 404 is answered.
+  Deleting an Outlook, CalDAV or Exchange event that was moved to another
+  calendar since the last sync. The move gives it a new id or href, so the
+  delete gets a 404 (Exchange: `ErrorItemNotFound`) for an event that still
+  exists: the delete fails, and the booking and the cached rows stay. The
+  delete runs down to HTTP, where that answer is given.
   """
 
   use Tymeslot.DataCase, async: true
@@ -13,9 +14,13 @@ defmodule Tymeslot.CalendarGrid.EventDeletionMovedTest do
   @moduletag :integration
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.CalendarGridHelpers
 
   alias Tymeslot.CalendarGrid.Changes
+  alias Tymeslot.ExchangeCase
+  alias Tymeslot.ExchangeMailbox
+  alias Tymeslot.ExchangeSyncStubs
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
@@ -186,6 +191,54 @@ defmodule Tymeslot.CalendarGrid.EventDeletionMovedTest do
         assert {:ok, _deleted} = Changes.delete_event(ctx.user.id, ctx.clicked, unquote(scope))
         refute cached?(ctx.clicked) or cached?(ctx.other)
       end
+    end
+  end
+
+  # Against a stateful mailbox (`Tymeslot.ExchangeMailbox`), whose delete of
+  # an item id it no longer holds answers `ErrorItemNotFound`.
+  describe "an Exchange event" do
+    setup %{user: user} do
+      with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+      ExchangeCase.reset_breaker()
+
+      mailbox = ExchangeMailbox.start()
+      exchange = ExchangeMailbox.integration(user)
+      day = Date.add(Date.utc_today(), 10)
+
+      id =
+        ExchangeMailbox.put(mailbox, %{
+          "Subject" => "Standup",
+          "Start" => "#{day}T09:00:00Z",
+          "End" => "#{day}T09:30:00Z"
+        })
+
+      :ok = ExchangeSyncStubs.run(exchange)
+      [event] = ExchangeSyncStubs.grid_rows(exchange)
+
+      %{mailbox: mailbox, id: id, event: event, meeting: booking(user, event)}
+    end
+
+    test "moved in Outlook keeps its booking", ctx do
+      moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
+
+      assert Changes.delete_event(ctx.user.id, ctx.event) == refused(:not_found)
+      assert_kept(ctx.event, ctx.meeting)
+      assert Map.has_key?(ExchangeMailbox.items(ctx.mailbox), moved)
+    end
+
+    test "moved to a calendar the integration does not read keeps its booking", ctx do
+      ExchangeMailbox.add_folder(ctx.mailbox, "archive-folder")
+      ExchangeMailbox.move(ctx.mailbox, ctx.id, "archive-folder")
+
+      assert Changes.delete_event(ctx.user.id, ctx.event) == refused(:not_found)
+      assert_kept(ctx.event, ctx.meeting)
+    end
+
+    test "deleted in Outlook counts as deleted", ctx do
+      ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+
+      assert {:ok, _deleted} = Changes.delete_event(ctx.user.id, ctx.event)
+      refute cached?(ctx.event)
     end
   end
 

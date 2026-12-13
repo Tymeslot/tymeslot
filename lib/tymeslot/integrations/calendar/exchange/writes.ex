@@ -201,10 +201,17 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   defp require_success(doc, message_name),
     do: doc |> Soap.require_success(message_name) |> name_gone()
 
-  defp name_gone({:error, {:response_code, code}}) when code in @gone_codes,
+  @doc """
+  Reads a stated failure naming an item that is gone, or that no id could
+  address, as `{:error, :not_found}` (see the moduledoc); passes anything else
+  through. Public for `Exchange.EventLookup`, whose `GetItem` of one id has the
+  same codes to read.
+  """
+  @spec name_gone(result) :: result | {:error, :not_found} when result: term()
+  def name_gone({:error, {:response_code, code}}) when code in @gone_codes,
     do: {:error, :not_found}
 
-  defp name_gone(result), do: result
+  def name_gone(result), do: result
 
   # A success message carrying no id is not a success this caller can use: the
   # item is on the server and nothing can address it to update or remove it.

@@ -17,6 +17,10 @@ defmodule Tymeslot.ExchangeMailbox do
   item frees its old time and the second calendar's never block. Another
   person's mailbox the login can open (`share/4`) is answered from the items
   of its own calendar folder.
+
+  `FindFolder` lists the calendar folders of the login's own mailbox: the
+  integration's two, and any `add_folder/3` adds. A move (`move/3`) gives an
+  item a new id and keeps its UID, as a live server does.
   """
 
   import Tymeslot.Factory
@@ -50,6 +54,7 @@ defmodule Tymeslot.ExchangeMailbox do
              next: 1,
              requests: [],
              fail: nil,
+             folders: %{"main-folder" => true, "second-folder" => true},
              calendars: %{"user@example.com" => "main-folder"}
            }
          end}
@@ -123,6 +128,30 @@ defmodule Tymeslot.ExchangeMailbox do
     Agent.get_and_update(mailbox, fn state -> add(state, folder, fields) end)
   end
 
+  @doc """
+  Adds a calendar folder to the login's mailbox, one the integration does
+  not list; `writable: false` makes it one the login can only read.
+  """
+  @spec add_folder(pid(), String.t(), keyword()) :: :ok
+  def add_folder(mailbox, folder, opts \\ []),
+    do: Agent.update(mailbox, &put_in(&1, [:folders, folder], Keyword.get(opts, :writable, true)))
+
+  @doc """
+  Moves an item to `folder` as Outlook would: it gets a new id there and
+  keeps its iCalendar UID. Answers the new id.
+  """
+  @spec move(pid(), String.t(), String.t()) :: String.t()
+  def move(mailbox, id, folder) do
+    Agent.get_and_update(mailbox, fn state ->
+      {item, state} = take(state, id)
+      add(state, folder, Map.delete(item, :folder))
+    end)
+  end
+
+  @doc "Deletes an item as Outlook would."
+  @spec remove(pid(), String.t()) :: :ok
+  def remove(mailbox, id), do: Agent.update(mailbox, &(&1 |> take(id) |> elem(1)))
+
   @doc "Changes an item as Outlook would."
   @spec change(pid(), String.t(), map()) :: :ok
   def change(mailbox, id, fields), do: Agent.update(mailbox, &merge(&1, id, fields))
@@ -188,13 +217,23 @@ defmodule Tymeslot.ExchangeMailbox do
 
   defp handle("DeleteItem", body, state) do
     with_item("DeleteItem", body, state, fn id ->
-      {ExchangeCase.response_envelope("DeleteItem"),
-       %{
-         state
-         | items: Map.delete(state.items, id),
-           log: state.log ++ [{:delete, id, folder(state, id)}]
-       }}
+      {_item, state} = take(state, id)
+      {ExchangeCase.response_envelope("DeleteItem"), state}
     end)
+  end
+
+  defp handle("FindFolder", _body, state) do
+    folders =
+      for {id, writable} <- state.folders do
+        ~s(<t:CalendarFolder><t:FolderId Id="#{id}"/><t:DisplayName>#{id}</t:DisplayName>) <>
+          ~s(<t:EffectiveRights><t:CreateContents>#{writable}</t:CreateContents>) <>
+          ~s(</t:EffectiveRights></t:CalendarFolder>)
+      end
+
+    {ExchangeCase.response_envelope(
+       "FindFolder",
+       "<m:RootFolder><t:Folders>#{Enum.join(folders)}</t:Folders></m:RootFolder>"
+     ), state}
   end
 
   defp handle("GetItem", body, state) do
@@ -299,6 +338,11 @@ defmodule Tymeslot.ExchangeMailbox do
       | items: Map.update!(state.items, id, &Map.merge(&1, fields)),
         log: state.log ++ [{:update, id, folder(state, id)}]
     }
+  end
+
+  defp take(state, id) do
+    {item, items} = Map.pop!(state.items, id)
+    {item, %{state | items: items, log: state.log ++ [{:delete, id, item.folder}]}}
   end
 
   defp folder(state, id), do: state.items[id].folder
