@@ -4,34 +4,40 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   `fetch_event/2` and `find_moved_event/2` (see
   `Tymeslot.Integrations.Calendar.Provider`).
 
-  ## By the iCalendar UID, folder by folder
+  ## The item id first, then the iCalendar UID
 
-  EWS gives an item a new id when it moves to another folder, so an id the
-  server no longer knows cannot tell a moved event from a deleted one. The
-  iCalendar UID survives the move, but EWS offers no way to look an item up
-  by it: `FindItem` drops the property (see `Exchange.Requests`), and a
-  search restriction has to name the binary `GlobalObjectId` the UID is
-  derived from. So a folder is read as the sync reads it, `FindItem` over the
-  sync window and a batched `GetItem` (`Provider.list_calendar_items/2`), and
-  its items are matched on the UID they carry. The event is found wherever,
-  and whenever within the window, a sync would show it.
+  `fetch_event/2` asks for the item at its item id, one round trip that finds
+  any event that has not moved. It answers for that id alone: EWS gives an
+  item a new id when it moves to another folder, so an id the server no
+  longer knows cannot tell a moved event from a deleted one, and its
+  `:not_found` is the runtime's cue to call `find_moved_event/2`
+  (`Runtime.EventOperations.fetch_event/2`). The runtime asks once per client
+  and an Exchange integration has two, both reaching the whole mailbox, which
+  is why the search is not done here: it would run twice.
 
-  The item id is still asked first, because an event that has not moved is
-  found that way in one round trip. Only an answer that the id is gone leads
-  to the search.
+  `find_moved_event/2` looks the event up by its iCalendar UID, which a move
+  keeps. EWS offers no way to search by it: `FindItem` drops the property
+  (see `Exchange.Requests`), and a search restriction has to name the binary
+  `GlobalObjectId` the UID is derived from. So each folder is read as the
+  sync reads it, `FindItem` over the sync window and a batched `GetItem`
+  (`Provider.list_calendar_items/2`), and its items are matched on the UID
+  they carry. The event is found wherever, and whenever within the window, a
+  sync would show it.
 
-  ## Which folders
+  ## Which folders, each read once
 
-  `fetch_event/2` reads the folders the integration's item read covers
-  (`Provider.item_client_configs/1`): the selected calendars, or the
-  mailbox's default one when none is. `find_moved_event/2` reads every other
-  calendar folder of the login's own mailbox it can write to, since the
-  organiser may have moved the event into one Tymeslot does not show. A folder
-  the login can only read is never asked: nothing can have been moved into
-  it, and its refusal would leave the event's absence unproven.
+  First the calendars the integration has selected, among them a calendar of
+  another person's mailbox, into which a delegate may have moved the event.
+  Then, only if none of them has it, the other calendar folders of the
+  login's own mailbox, listed by `FindFolder`, since the organiser may have
+  moved it into one Tymeslot does not show; with nothing selected, those are
+  all of them, the default calendar included.
 
-  A cancelled copy counts as none. A folder that cannot be read leaves the
-  event's absence unproven, unless another folder has it.
+  A folder the login can only read is never asked, selected or not: nothing
+  can have been moved into it, and its refusal would leave the event's
+  absence unproven. A folder the login can write to that refuses the read
+  does leave it unproven, unless another folder has the event. A cancelled
+  copy counts as none.
 
   ## An event cached under its item id cannot be proven gone
 
@@ -55,36 +61,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   @type answer :: {:ok, [CalendarEvent.t()]} | {:error, :not_found} | {:error, term()}
 
   @doc """
-  Fetches the event at the item id in `provider_event_id`, and failing that
-  looks for it by its iCalendar UID in the folders the integration reads.
+  Fetches the event at the item id in `provider_event_id`. `:not_found` when
+  the server no longer knows the id, or the ref names none.
   """
   @spec fetch_event(ClientConfig.t() | map(), map()) :: answer()
-  def fetch_event(client, event_ref) do
+  def fetch_event(client, %{provider_event_id: item_id} = event_ref)
+      when is_binary(item_id) and item_id != "" do
     config = ClientConfig.new(client)
 
-    with {:error, :not_found} <- at_item_id(config, event_ref),
-         {:ok, uid} <- search_uid(event_ref) do
-      config |> Provider.item_client_configs() |> first_in(uid)
-    end
-  end
-
-  @doc """
-  Looks for the event by its iCalendar UID in the calendar folders of the
-  login's own mailbox that the integration does not read and the login can
-  write to.
-  """
-  @spec find_moved_event(ClientConfig.t() | map(), map()) :: answer()
-  def find_moved_event(client, event_ref) do
-    config = ClientConfig.new(client)
-
-    with {:ok, uid} <- search_uid(event_ref),
-         {:ok, folders} <- unread_folders(config) do
-      first_in(folders, uid)
-    end
-  end
-
-  defp at_item_id(config, %{provider_event_id: item_id} = event_ref)
-       when is_binary(item_id) and item_id != "" do
     with {:ok, items} <-
            config |> ItemDiscovery.fetch_items([{item_id, ""}]) |> Writes.name_gone(),
          {:ok, events} <-
@@ -93,11 +77,30 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
     end
   end
 
-  defp at_item_id(_config, _event_ref), do: {:error, :not_found}
+  def fetch_event(_client, _event_ref), do: {:error, :not_found}
 
-  defp first_in(folders, uid) do
-    window = Sync.window()
-    EventSearch.first_found(folders, &in_folder(&1, uid, window))
+  @doc """
+  Looks for the event by its iCalendar UID in the calendars the integration
+  has selected, then in the other calendar folders of the login's own
+  mailbox, reading only folders the login can write to.
+  """
+  @spec find_moved_event(ClientConfig.t() | map(), map()) :: answer()
+  def find_moved_event(client, event_ref) do
+    config = ClientConfig.new(client)
+
+    with {:ok, uid} <- search_uid(event_ref) do
+      window = Sync.window()
+      selected = config |> Provider.item_client_configs() |> Enum.map(& &1.calendar_id)
+
+      EventSearch.first_found([:selected, :others], fn
+        :selected ->
+          config |> writable_folders(selected) |> first_in(uid, window)
+
+        :others ->
+          with {:ok, others} <- other_folders(config, selected),
+               do: first_in(others, uid, window)
+      end)
+    end
   end
 
   # The UID the item carries: the series' for an occurrence, which is cached
@@ -113,6 +116,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
       uid -> {:ok, uid}
     end
   end
+
+  defp first_in(folders, uid, window),
+    do: EventSearch.first_found(folders, &in_folder(&1, uid, window))
 
   defp in_folder(folder, uid, {from, to}) do
     with {:ok, items} <- Provider.list_calendar_items(folder, start_time: from, end_time: to),
@@ -130,19 +136,34 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
     end
   end
 
-  defp unread_folders(config) do
-    read = config |> Provider.item_client_configs() |> Enum.map(& &1.calendar_id)
+  # The folders the item read covers (`Provider.item_client_configs/1`), less
+  # those the integration lists as read-only. The default calendar it falls
+  # back to with nothing selected is left to `FindFolder`, which names it by
+  # its own id: read under both it would be read twice.
+  defp writable_folders(config, selected) do
+    read_only = for %{read_only: true, id: id} <- config.calendar_list, do: id
 
+    for folder <- selected,
+        folder != :calendar and folder not in read_only,
+        do: folder_config(config, folder)
+  end
+
+  # Every folder of the login's own mailbox it can write to, but those
+  # selected, which are answered for already. The default calendar first,
+  # where an event moved back out of a selected calendar is likeliest to be.
+  defp other_folders(config, selected) do
     with {:ok, doc} <- Client.call(config, Requests.find_folder()),
          {:ok, calendars} <- FolderDiscovery.parse_calendars(doc) do
       {:ok,
        for(
-         %{id: id, read_only: false} <- calendars,
-         id not in read,
-         do: %{config | calendar_id: id}
+         %{id: id, read_only: false} <- Enum.sort_by(calendars, &(not &1.primary)),
+         id not in selected,
+         do: folder_config(config, id)
        )}
     end
   end
+
+  defp folder_config(config, folder), do: %{config | calendar_id: folder}
 
   # The folder an event is cached under, as the sync names it
   # (`Exchange.ItemCache.item_context/2`).
