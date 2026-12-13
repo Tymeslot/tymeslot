@@ -60,28 +60,44 @@ defmodule Tymeslot.Telegram do
   @doc """
   Saves a new integration for `user_id`. Needs a recent sign-in
   (`opts[:session_token]`, see the moduledoc).
+
+  With `test_first: true` it first sends a test message to the chat and saves
+  only once that arrives, returning the failure reason otherwise. The test
+  follows the sign-in check, so a refused save sends nothing.
   """
   @spec create_integration(integer(), map(), keyword()) ::
           {:ok, TelegramIntegrationSchema.t()}
           | {:error,
              Ecto.Changeset.t()
+             | test_error()
              | :insufficient_plan
              | :feature_access_checker_failed
              | :feature_disabled
              | :reauthentication_required}
   def create_integration(user_id, attrs, opts \\ []) do
     if telegram_enabled?() do
+      attrs = attrs |> Map.put(:user_id, user_id) |> Map.put(:bot_mode, installation_bot_mode())
+
       with :ok <- Features.check_access(user_id, :automations_allowed),
-           :ok <- require_recent_auth(user_id, opts) do
-        attrs
-        |> Map.put(:user_id, user_id)
-        |> Map.put(:bot_mode, installation_bot_mode())
-        |> TelegramQueries.create_integration()
+           :ok <- require_recent_auth(user_id, opts),
+           :ok <- maybe_send_test(attrs, opts[:test_first]) do
+        TelegramQueries.create_integration(attrs)
       end
     else
       {:error, :feature_disabled}
     end
   end
+
+  # The unsaved integration as the save would cast it, so the test goes to the
+  # chat and through the bot the row will hold.
+  defp maybe_send_test(attrs, true) do
+    %TelegramIntegrationSchema{user_id: attrs.user_id, bot_mode: attrs.bot_mode}
+    |> Changeset.cast(attrs, [:chat_id, :bot_token])
+    |> Changeset.apply_changes()
+    |> send_test()
+  end
+
+  defp maybe_send_test(_attrs, _test_first), do: :ok
 
   @doc """
   Saves the organiser's edits to `integration`. A new chat or bot token on an

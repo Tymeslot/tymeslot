@@ -16,7 +16,6 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Telegram
   alias Tymeslot.Telegram.InputValidation, as: TelegramInputValidation
-  alias Tymeslot.Telegram.TelegramIntegrationSchema
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Helpers.FormErrors
@@ -122,34 +121,12 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
     )
   end
 
+  # The context sends the test message only after the sign-in check, so a
+  # save refused for want of one sends nothing until it is resumed.
   defp test_and_save_telegram(user_id, sanitized, socket, params) do
-    test_integration = %TelegramIntegrationSchema{
-      user_id: user_id,
-      bot_mode: :own,
-      bot_token: sanitized[:bot_token],
-      chat_id: sanitized[:chat_id]
-    }
+    opts = [test_first: true] ++ session_opts(socket)
 
-    case Telegram.test_integration(test_integration) do
-      :ok ->
-        save_telegram(user_id, sanitized, socket, params)
-
-      {:error, reason} when is_access_error(reason) ->
-        {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
-
-      {:error, reason} ->
-        Flash.error(
-          dgettext("dashboard_automation_chat", "Test failed: %{reason}",
-            reason: Telegram.translate_error(reason)
-          )
-        )
-
-        {:noreply, socket}
-    end
-  end
-
-  defp save_telegram(user_id, sanitized, socket, params) do
-    case Telegram.create_integration(user_id, sanitized, session_opts(socket)) do
+    case Telegram.create_integration(user_id, sanitized, opts) do
       {:ok, _integration} ->
         Flash.info(dgettext("dashboard_automation_chat", "Telegram integration created"))
 
@@ -171,6 +148,15 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
 
       {:error, reason} when is_access_error(reason) ->
         {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
+
+      {:error, reason} ->
+        Flash.error(
+          dgettext("dashboard_automation_chat", "Test failed: %{reason}",
+            reason: Telegram.translate_error(reason)
+          )
+        )
+
+        {:noreply, socket}
     end
   end
 

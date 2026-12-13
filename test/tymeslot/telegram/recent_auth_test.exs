@@ -13,6 +13,7 @@ defmodule Tymeslot.Telegram.RecentAuthTest do
   @moduletag :telegram
   @moduletag :security
 
+  import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
@@ -21,6 +22,8 @@ defmodule Tymeslot.Telegram.RecentAuthTest do
 
   @bot_token "1234567890:ABCdefGHIjklMNOpqrSTUvwxyz123456789"
   @other_token "9876543210:ZYXwvuTSRqpoNMLkjiHGFedcba987654321"
+
+  setup :verify_on_exit!
 
   setup do
     with_scoped_config(:tymeslot,
@@ -60,6 +63,44 @@ defmodule Tymeslot.Telegram.RecentAuthTest do
         assert Telegram.create_integration(user.id, attrs, opts) ==
                  {:error, :reauthentication_required}
       end
+
+      assert [_existing_only] = Telegram.list_integrations(user.id)
+    end
+
+    test "create_integration/3 sends its test only once the sign-in has passed",
+         %{user: user} do
+      attrs = %{name: "Bot", bot_token: @bot_token, chat_id: "200002", events: []}
+
+      assert Telegram.create_integration(user.id, attrs, [test_first: true] ++ lapsed_auth(user)) ==
+               {:error, :reauthentication_required}
+
+      expect(Tymeslot.HTTPClientMock, :post, fn url, body, _headers, _opts ->
+        assert url =~ @bot_token
+        assert body =~ "200002"
+        {:ok, %{status: 200, body: ~s({"ok":true,"result":{}})}}
+      end)
+
+      assert {:ok, %{chat_id: "200002"}} =
+               Telegram.create_integration(
+                 user.id,
+                 attrs,
+                 [test_first: true] ++ recent_auth(user)
+               )
+    end
+
+    test "create_integration/3 saves nothing when the test fails", %{user: user} do
+      attrs = %{name: "Bot", bot_token: @bot_token, chat_id: "200002", events: []}
+
+      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok, %{status: 400, body: ~s({"ok":false,"description":"Bad Request: chat not found"})}}
+      end)
+
+      assert {:error, {:api_error, 400, _description}} =
+               Telegram.create_integration(
+                 user.id,
+                 attrs,
+                 [test_first: true] ++ recent_auth(user)
+               )
 
       assert [_existing_only] = Telegram.list_integrations(user.id)
     end
