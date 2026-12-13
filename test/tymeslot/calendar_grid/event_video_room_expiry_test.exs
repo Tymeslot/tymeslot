@@ -20,7 +20,10 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomExpiryTest do
   alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.EventVideoRoomQueries
   alias Tymeslot.CalendarGrid.EventVideoRoomSchema
+  alias Tymeslot.ExchangeCase
+  alias Tymeslot.ExchangeMailbox
   alias Tymeslot.HTTPClientMock
+  alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.CalDAVAccountStub
@@ -333,6 +336,56 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomExpiryTest do
     end
   end
 
+  # Played by a stateful mailbox (`Tymeslot.ExchangeMailbox`), whose EWS
+  # requests the real HTTP client carries to it.
+  describe "an Exchange calendar" do
+    setup %{user: user} do
+      stub(HTTPClientMock, :post, &HTTPClient.post/4)
+      ExchangeCase.reset_breaker()
+      mailbox = ExchangeMailbox.start()
+
+      calendar =
+        user
+        |> ExchangeMailbox.integration()
+        |> Changeset.change(last_external_sync_at: DateTime.utc_now(:second))
+        |> Repo.update!()
+
+      %{mailbox: mailbox, calendar: calendar}
+    end
+
+    test "deletes the conversation of an event no calendar of the mailbox has", ctx do
+      room = exchange_room(ctx, "item-gone", "ical-gone")
+
+      assert :ok = expire(room)
+
+      assert ExchangeMailbox.requests(ctx.mailbox, "FindItem") != []
+      assert_talk_deleted(ctx, room)
+    end
+
+    # A move gives the item a new id, so the old one is gone too.
+    test "keeps and follows the conversation of an event moved to another calendar", ctx do
+      day = Date.add(Date.utc_today(), 10)
+
+      ExchangeMailbox.put(
+        ctx.mailbox,
+        %{
+          "UID" => "ical-moved",
+          "Subject" => "Standup",
+          "Start" => "#{day}T09:00:00Z",
+          "End" => "#{day}T09:30:00Z"
+        },
+        "second-folder"
+      )
+
+      room = exchange_room(ctx, "item-before-move", "ical-moved")
+
+      assert :ok = expire(room)
+
+      refute_received {:talk_deleted, _url}
+      assert Repo.reload!(room).ends_at == DateTime.new!(day, ~T[09:30:00])
+    end
+  end
+
   # The dev-only debug calendar has no single-event fetch.
   describe "a calendar that cannot fetch one event" do
     setup %{user: user} do
@@ -404,6 +457,15 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomExpiryTest do
       )
 
     room
+  end
+
+  # A room learns its event's iCalendar UID after the insert, as
+  # `EventVideoRoomQueries.set_event_location/3` records it.
+  defp exchange_room(ctx, item_id, ical_uid) do
+    ctx
+    |> ended_room(provider_event_id: item_id, provider_calendar_id: "main-folder")
+    |> Changeset.change(event_ical_uid: ical_uid)
+    |> Repo.update!()
   end
 
   defp expect_dav_get(ctx, uid, {status, body}) do
