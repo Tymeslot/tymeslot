@@ -76,7 +76,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
       html = open_slack_tab(view)
 
       assert html =~ "Add to Slack"
-      assert html =~ "/api/slack/oauth/start"
+      assert has_element?(view, "button[phx-click='slack_connect']", "Add to Slack")
     end
   end
 

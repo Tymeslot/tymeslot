@@ -22,6 +22,7 @@ defmodule TymeslotWeb.Dashboard.Automation.ConfirmIdentityTest do
   alias Tymeslot.ConfigTestHelpers
   alias Tymeslot.Onboarding.OnboardingQueries
   alias Tymeslot.Repo
+  alias Tymeslot.Slack
   alias Tymeslot.Webhooks
   alias Tymeslot.Webhooks.WebhookSchema
 
@@ -165,6 +166,77 @@ defmodule TymeslotWeb.Dashboard.Automation.ConfirmIdentityTest do
 
       refute has_element?(view, @dialog)
       assert Repo.get!(WebhookSchema, webhook.id).name == "Renamed"
+    end
+  end
+
+  describe "a Slack integration" do
+    @slack_url "https://hooks.slack.com/services/TABC123/BABC123/sometoken123"
+
+    setup do
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
+        slack_notifications_allowed: true,
+        slack_oauth_available: true,
+        slack_client_id: "test-client-id"
+      )
+
+      :ok
+    end
+
+    defp open_slack_tab(conn) do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/automation")
+      view |> element("button", "Slack") |> render_click()
+      view
+    end
+
+    test "installed through Slack asks first while the sign-in has lapsed, then goes to Slack",
+         %{conn: conn, user: user} do
+      view = open_slack_tab(conn)
+
+      age_sessions(user)
+      view |> element("button[phx-click='slack_connect']") |> render_click()
+
+      assert has_element?(view, @dialog, "Confirm it's you")
+
+      confirm(view)
+
+      assert {"https://slack.com/oauth/v2/authorize?" <> _query, _flash} = assert_redirect(view)
+    end
+
+    test "added by webhook URL is refused while the sign-in has lapsed, and saved once confirmed",
+         %{conn: conn, user: user} do
+      view = open_slack_tab(conn)
+      view |> element("button", "Add via webhook URL") |> render_click()
+
+      age_sessions(user)
+
+      view
+      |> form("form[phx-submit='slack_save_webhook']", %{
+        "slack" => %{
+          "name" => "Team Bookings",
+          "webhook_url" => @slack_url,
+          "events" => ["meeting.created"]
+        }
+      })
+      |> render_submit()
+
+      assert has_element?(view, @dialog)
+      assert Slack.list_integrations(user.id) == []
+
+      confirm(view)
+
+      refute has_element?(view, @dialog)
+      assert [%{name: "Team Bookings", app_mode: :webhook_url}] = Slack.list_integrations(user.id)
+    end
+
+    test "asks before the webhook URL form opens when the sign-in has already lapsed",
+         %{conn: conn, user: user} do
+      age_sessions(user)
+      view = open_slack_tab(conn)
+
+      view |> element("button", "Add via webhook URL") |> render_click()
+
+      assert has_element?(view, @dialog)
+      refute has_element?(view, "form[phx-submit='slack_save_webhook']")
     end
   end
 end

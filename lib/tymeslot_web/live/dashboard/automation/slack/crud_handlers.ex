@@ -2,6 +2,11 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
   @moduledoc """
   Handles create, update, show-edit-form, and show-channel-picker events for
   Slack integrations.
+
+  Saving a new webhook-URL integration, or a new URL for one, needs a recent
+  sign-in (`Tymeslot.Auth.RecentAuth`); a save refused for want of one hands
+  over to `ConfirmIdentityComponent.request/2`, which keeps what was typed and
+  saves it once the user has confirmed.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -12,6 +17,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Slack
   alias Tymeslot.Slack.InputValidation, as: SlackInputValidation
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Dashboard.Automation.Slack.FormHandlers
   alias TymeslotWeb.Helpers.FormErrors
@@ -22,7 +28,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_save_webhook(%{"slack" => params}, socket) do
     with_slack_write(params, :webhook_url, socket, fn sanitized ->
-      persist_create(socket.assigns.current_user.id, sanitized, socket)
+      persist_create(socket.assigns.current_user.id, sanitized, socket, params)
     end)
   end
 
@@ -53,10 +59,14 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
   def handle_update(%{"slack" => params}, socket) do
     with_integration(socket, fn integration ->
       with_slack_write(params, socket.assigns.slack_form_mode, socket, fn sanitized ->
-        case Slack.update_integration(integration, sanitized) do
+        case Slack.update_integration(integration, sanitized, session_opts(socket)) do
           {:ok, _updated} ->
             Flash.info(dgettext("dashboard_automation_chat", "Slack integration updated"))
             {:noreply, socket |> close_form() |> AutomationHelpers.maybe_load_slack()}
+
+          {:error, :reauthentication_required} ->
+            {:noreply,
+             ConfirmIdentityComponent.request(socket, {"slack_update", %{"slack" => params}})}
 
           {:error, %Ecto.Changeset{} = changeset} ->
             errors = FormErrors.first_per_field(changeset)
@@ -138,8 +148,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
     end
   end
 
-  defp persist_create(user_id, attrs, socket) do
-    case Slack.create_webhook_integration(user_id, attrs) do
+  defp persist_create(user_id, attrs, socket, params) do
+    case Slack.create_webhook_integration(user_id, attrs, session_opts(socket)) do
       {:ok, _integration} ->
         Flash.info(dgettext("dashboard_automation_chat", "Slack integration created"))
 
@@ -152,6 +162,10 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
         errors = FormErrors.first_per_field(changeset)
         Flash.error(dgettext("dashboard_automation_chat", "Failed to create integration"))
         {:noreply, assign(socket, :slack_form_errors, errors)}
+
+      {:error, :reauthentication_required} ->
+        {:noreply,
+         ConfirmIdentityComponent.request(socket, {"slack_save_webhook", %{"slack" => params}})}
 
       {:error, :feature_disabled} ->
         Flash.error(
@@ -167,6 +181,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
         {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
     end
   end
+
+  defp session_opts(socket), do: [session_token: socket.assigns[:session_token]]
 
   defp close_form(socket) do
     socket

@@ -34,14 +34,18 @@ defmodule Tymeslot.SlackTest do
       user = insert(:user)
 
       assert {:ok, integration} =
-               Slack.create_integration(user.id, %{
-                 name: "Acme Slack",
-                 app_mode: :oauth,
-                 bot_token: "xoxb-real",
-                 team_id: "T1",
-                 channel_id: "C1",
-                 events: ["meeting.created"]
-               })
+               Slack.create_integration(
+                 user.id,
+                 %{
+                   name: "Acme Slack",
+                   app_mode: :oauth,
+                   bot_token: "xoxb-real",
+                   team_id: "T1",
+                   channel_id: "C1",
+                   events: ["meeting.created"]
+                 },
+                 recent_auth(user.id)
+               )
 
       assert integration.name == "Acme Slack"
       assert integration.channel_id == "C1"
@@ -51,11 +55,15 @@ defmodule Tymeslot.SlackTest do
       user = insert(:user)
 
       assert {:ok, integration} =
-               Slack.create_webhook_integration(user.id, %{
-                 name: "Team channel",
-                 webhook_url: "https://hooks.slack.com/services/TABC123/BABC123/sometoken123",
-                 events: ["meeting.created"]
-               })
+               Slack.create_webhook_integration(
+                 user.id,
+                 %{
+                   name: "Team channel",
+                   webhook_url: "https://hooks.slack.com/services/TABC123/BABC123/sometoken123",
+                   events: ["meeting.created"]
+                 },
+                 recent_auth(user.id)
+               )
 
       assert integration.app_mode == :webhook_url
       assert integration.is_active == true
@@ -66,7 +74,7 @@ defmodule Tymeslot.SlackTest do
       with_scoped_config(:tymeslot, slack_notifications_allowed: false)
 
       assert {:error, :feature_disabled} =
-               Slack.create_integration(user.id, %{name: "x"})
+               Slack.create_integration(user.id, %{name: "x"}, recent_auth(user.id))
     end
 
     test "list_integrations/1 returns the user's integrations" do

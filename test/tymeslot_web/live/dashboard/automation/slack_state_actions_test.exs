@@ -215,14 +215,14 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
       assert html =~ "Reconnect"
     end
 
-    test "Reconnect redirects to the OAuth start endpoint", %{conn: conn, user: user} do
+    test "Reconnect sends the browser to Slack's authorize page", %{conn: conn, user: user} do
       _integration = oauth_integration(user, %{channel_id: nil, channel_name: nil})
 
       {:ok, view, _html} = live(conn, "/dashboard/automation")
       open_slack_tab(view)
+      view |> element("button", "Reconnect") |> render_click()
 
-      assert {:error, {:redirect, %{to: "/api/slack/oauth/start"}}} =
-               view |> element("button", "Reconnect") |> render_click()
+      assert {"https://slack.com/oauth/v2/authorize?" <> _query, _flash} = assert_redirect(view)
     end
 
     test "does not show Reconnect on active OAuth integrations", %{conn: conn, user: user} do

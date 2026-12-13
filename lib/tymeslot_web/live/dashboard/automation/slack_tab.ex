@@ -30,7 +30,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackTab do
           count={length(@integrations)}
         >
           <:actions>
-            <.add_to_slack :if={@oauth_mode_available?} paused={@paused} />
+            <.add_to_slack :if={@oauth_mode_available?} paused={@paused} myself={@myself} />
             <.action_button
               variant={:secondary}
               disabled={@paused}
@@ -97,7 +97,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackTab do
       >
         <:graphic><.icon name="brand-slack" class="w-10 h-10" /></:graphic>
         <:action :if={@oauth_mode_available?}>
-          <.add_to_slack paused={@paused} icon />
+          <.add_to_slack paused={@paused} myself={@myself} icon />
           <.action_button
             variant={:secondary}
             disabled={@paused}
@@ -122,25 +122,20 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackTab do
   end
 
   attr :paused, :boolean, required: true
+  attr :myself, :any, required: true
   attr :icon, :boolean, default: false
 
-  # Starting OAuth while paused would only be refused at the callback, so the
-  # link gives way to a disabled button carrying the same label.
-  defp add_to_slack(%{paused: true} = assigns) do
+  # Starting the install while paused would be refused, so it is disabled.
+  defp add_to_slack(assigns) do
     ~H"""
-    <.action_button disabled>
+    <.action_button
+      disabled={@paused}
+      phx-click={!@paused && "slack_connect"}
+      phx-target={@myself}
+    >
       <.icon :if={@icon} name="brand-slack" class="w-5 h-5" />
       {dgettext("dashboard_automation_chat", "Add to Slack")}
     </.action_button>
-    """
-  end
-
-  defp add_to_slack(assigns) do
-    ~H"""
-    <.action_link href={~p"/api/slack/oauth/start"}>
-      <.icon :if={@icon} name="brand-slack" class="w-5 h-5" />
-      {dgettext("dashboard_automation_chat", "Add to Slack")}
-    </.action_link>
     """
   end
 end

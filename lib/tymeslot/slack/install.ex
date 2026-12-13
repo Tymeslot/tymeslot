@@ -1,17 +1,49 @@
 defmodule Tymeslot.Slack.Install do
   @moduledoc """
-  Finishes the Slack app install: verifies the OAuth callback Slack
-  redirected back with and stores the workspace install as a pending
-  integration awaiting its channel. Reached through
-  `Tymeslot.Slack.complete_oauth/2` and
-  `Tymeslot.Slack.complete_oauth_callback/4`; the protocol itself (authorize
-  URL, state token, code exchange) is `Tymeslot.Slack.OAuth`.
+  Starts and finishes the Slack app install: hands out the authorize URL,
+  then verifies the OAuth callback Slack redirected back with and stores the
+  workspace install as a pending integration awaiting its channel. Reached
+  through `Tymeslot.Slack.initiate_oauth/2`, `Tymeslot.Slack.complete_oauth/2`
+  and `Tymeslot.Slack.complete_oauth_callback/4`; the protocol itself
+  (authorize URL, state token, code exchange) is `Tymeslot.Slack.OAuth`.
+
+  Only the start checks for a recent sign-in. The state token the callback
+  verifies is signed for the user and handed out by the start alone, so a
+  callback that verifies is the end of a flow that passed the check.
   """
 
+  alias Tymeslot.Auth
   alias Tymeslot.Features
   alias Tymeslot.Repo
   alias Tymeslot.Slack
   alias Tymeslot.Slack.{OAuth, SlackIntegrationSchema, SlackQueries}
+  alias TymeslotWeb.Endpoint
+
+  @callback_path "/api/slack/oauth/callback"
+
+  @doc "The URL Slack redirects back to once the user has approved the install."
+  @spec redirect_uri() :: String.t()
+  def redirect_uri, do: Endpoint.url() <> @callback_path
+
+  @doc """
+  The Slack authorize URL to send `user_id`'s browser to, carrying a state
+  token signed for them. Refused before anything is signed when OAuth is not
+  configured on this deployment, the plan lacks automations, or the session
+  (`opts[:session_token]`) did not sign in recently.
+  """
+  @spec initiate_oauth(integer(), keyword()) ::
+          {:ok, String.t()}
+          | {:error,
+             :oauth_unavailable
+             | :reauthentication_required
+             | Features.access_error()}
+  def initiate_oauth(user_id, opts) do
+    with :ok <- check_oauth_available(),
+         :ok <- Features.check_access(user_id, :automations_allowed),
+         :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]) do
+      {:ok, OAuth.authorize_url(user_id, redirect_uri())}
+    end
+  end
 
   @doc """
   Persists a partial OAuth-completed integration record using `oauth_init_changeset/2`.
