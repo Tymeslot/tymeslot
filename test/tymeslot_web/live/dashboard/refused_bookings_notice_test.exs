@@ -38,7 +38,9 @@ defmodule TymeslotWeb.Dashboard.RefusedBookingsNoticeTest do
     {:ok, view, _html} = live(conn, ~p"/dashboard/overview")
 
     assert has_element?(view, "#refused-bookings-notice", "2 bookings on your pages were refused")
-    assert has_element?(view, "#refused-bookings-notice", "Room comes back: Today at")
+    # The window can end after midnight UTC, so late in the day it reads "Tomorrow".
+    notice = view |> element("#refused-bookings-notice") |> render()
+    assert notice =~ ~r/Room comes back: (Today|Tomorrow) at \d/
   end
 
   test "says when the limit has room again", %{conn: conn, user: user} do
