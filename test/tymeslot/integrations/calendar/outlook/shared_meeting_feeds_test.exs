@@ -512,6 +512,35 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
     end
   end
 
+  describe "a calendar deselected and dropped while its first read is under way" do
+    test "is read afresh, silently, once selected again" do
+      integration = outlook()
+
+      # The owner deselects Pat's calendar, and another sync drops its feed,
+      # while this sync is still reading it for the first time.
+      graph(%{
+        {:link, "d0"} => page([], "d1"),
+        {:start, "pat-cal"} => fn ->
+          deselected =
+            integration
+            |> reload()
+            |> Changeset.change(calendar_list: deselect(@calendar_list, "pat-cal"))
+            |> Repo.update!()
+
+          CalendarIntegrationWebhookQueries.drop_calendar_feeds(deselected, ["pat-cal"])
+          page([copy("pat-standup")], "p1")
+        end,
+        {:start, "jo-cal"} => page([], "j1")
+      })
+
+      sync(integration)
+
+      reloaded = reload(integration)
+      assert CalendarFeed.link(reloaded, {:calendar, "pat-cal"}) == nil
+      assert CalendarFeed.first_read?(reloaded, {:calendar, "pat-cal"})
+    end
+  end
+
   describe "a calendar dropped while its delta read is under way" do
     test "is read afresh, silently, rather than from the link that read ended with" do
       integration = outlook()
