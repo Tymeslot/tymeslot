@@ -109,10 +109,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
       {:error, :unauthorized} ->
         {:error, :unauthorized}
 
+      {:error, :unauthorized, _answer} = refused ->
+        refused
+
       delta_result ->
         case run_bootstrap(reload(integration), feed) do
-          {:error, :unauthorized, _message} ->
-            {:error, :unauthorized}
+          {:error, :unauthorized, _message} = refused ->
+            bootstrap_outcome(refused, integration, feed)
 
           failure when delta_result == :ok and failure != :ok ->
             log_bootstrap_failure(integration, feed, failure)
@@ -140,7 +143,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
       {:error, :unauthorized} ->
         {:error, :unauthorized}
 
-      {:error, class} ->
+      {:error, :unauthorized, _answer} = refused ->
+        refused
+
+      failure ->
         # DeltaSync clears the stored link on obsolete-endpoint detection (old
         # `events/delta`) or 410 expiry. Reload to see whether that happened:
         # if so, finish the cycle by bootstrapping rather than relying on a
@@ -149,9 +155,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
 
         if is_nil(CalendarFeed.link(reloaded, feed)),
           do: bootstrap(reloaded, feed),
-          else: {:error, {:delta_sync_failed, class}}
+          else: delta_failure(failure)
     end
   end
+
+  # Another calendar's failure carries what Graph answered, for
+  # `log_calendar_failure/2`.
+  defp delta_failure({:error, class}), do: {:error, {:delta_sync_failed, class}}
+
+  defp delta_failure({:error, class, answer}),
+    do: {:error, {:delta_sync_failed, class}, answer}
 
   defp bootstrap(integration, feed),
     do: integration |> run_bootstrap(feed) |> bootstrap_outcome(integration, feed)
@@ -178,8 +191,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
 
   defp bootstrap_outcome(:ok, _integration, _feed), do: :ok
 
-  defp bootstrap_outcome({:error, :unauthorized, _message}, _integration, _feed),
+  defp bootstrap_outcome({:error, :unauthorized, _message}, _integration, :default),
     do: {:error, :unauthorized}
+
+  defp bootstrap_outcome({:error, :unauthorized, _message} = refused, _integration, _feed),
+    do: {:error, :unauthorized, refused}
 
   defp bootstrap_outcome(error, integration, :default) do
     log_bootstrap_failure(integration, :default, error)

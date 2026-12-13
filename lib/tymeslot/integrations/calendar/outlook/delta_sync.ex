@@ -64,9 +64,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   (`:hard` — bad credentials, a failed local write). The caller decides what to
   do with a job that runs out of retries; only `:transient` is safe to abandon
   to the next scheduled sweep.
+
+  The default feed's failure is logged here. Another calendar's is logged
+  once a sync by the caller, so its error carries what went wrong as a third
+  element, `{:error, class, answer}`: what Graph answered, or the local
+  failure.
   """
   @spec fetch_and_apply(map(), CalendarFeed.t()) ::
-          :ok | {:error, ErrorAnalysis.error_class() | :unauthorized}
+          :ok
+          | {:error, ErrorAnalysis.error_class() | :unauthorized}
+          | {:error, ErrorAnalysis.error_class() | :unauthorized, term()}
   def fetch_and_apply(integration, feed \\ :default) do
     delta_link = CalendarFeed.link(integration, feed)
 
@@ -125,7 +132,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
       calendar_integration_id: integration.id
     )
 
-    {:error, :transient}
+    failed(feed, :transient, {:error, :circuit_open})
   end
 
   defp handle_fetch_result({:error, :delta_link_expired}, {integration, feed}, _read_at) do
@@ -140,21 +147,37 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   # Graph refused the stored credentials: only the owner can fix that, so it
   # is told apart from every other hard failure and the caller flags the
   # integration for reconnection rather than retrying.
-  defp handle_fetch_result({:error, :unauthorized}, {integration, feed}, _read_at) do
+  defp handle_fetch_result({:error, :unauthorized}, {integration, feed}, read_at),
+    do:
+      handle_fetch_result(
+        {:error, :unauthorized, {:delta_read, nil}},
+        {integration, feed},
+        read_at
+      )
+
+  defp handle_fetch_result(
+         {:error, :unauthorized, {:delta_read, message}},
+         {integration, feed},
+         _read_at
+       ) do
     warn(feed, "Outlook delta fetch unauthorised", calendar_integration_id: integration.id)
 
-    {:error, :unauthorized}
+    failed(feed, :unauthorized, {:error, :unauthorized, message})
   end
 
   # The same refusal from the token refresh `Tokens.with_access_token/4`
   # runs first: a revoked refresh token. Retrying cannot bring it back, so it
   # is flagged like the fetch's own 401 rather than retried as a hard failure.
-  defp handle_fetch_result({:error, :unauthorized, _message}, {integration, feed}, _read_at) do
+  defp handle_fetch_result(
+         {:error, :unauthorized, _message} = refused,
+         {integration, feed},
+         _read_at
+       ) do
     warn(feed, "Outlook token refresh unauthorised during delta sync",
       calendar_integration_id: integration.id
     )
 
-    {:error, :unauthorized}
+    failed(feed, :unauthorized, refused)
   end
 
   defp handle_fetch_result({:error, reason} = fetch_error, {integration, feed}, _read_at) do
@@ -163,7 +186,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
       error: format_error(fetch_error)
     )
 
-    {:error, ErrorAnalysis.classify_error(reason)}
+    failed(feed, ErrorAnalysis.classify_error(reason), fetch_error)
   end
 
   defp handle_fetch_result(refresh_error, {integration, feed}, _read_at) do
@@ -176,7 +199,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
     # which is the case an operator most needs to hear about. Rather than let
     # the conservative "unknown means transient" default silence a revoked
     # grant, keep every refresh failure alertable.
-    {:error, :hard}
+    failed(feed, :hard, refresh_error)
   end
 
   defp apply_delta({integration, feed}, events, new_delta_link, read_at) do
@@ -212,7 +235,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
 
         # Ours, not the remote's: a failed local write does not heal by waiting
         # for the next sweep, so it stays alertable.
-        {:error, :hard}
+        failed(feed, :hard, {:error, reason})
     end
   end
 
@@ -276,12 +299,17 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   defp warn(:default, message, metadata), do: Logger.warning(message, metadata)
   defp warn(_feed, _message, _metadata), do: :ok
 
-  # The circuit breaker wrapping this read only counts 2-tuple errors as
-  # failures, so the client's {:error, type, message} shape is flattened.
+  defp failed(:default, class, _answer), do: {:error, class}
+  defp failed(_feed, class, answer), do: {:error, class, answer}
+
+  # The client's {:error, type, message} shape is flattened to the two
+  # elements the caller branches on. A refused credential keeps its message,
+  # marked as the read's own so that it is told apart from the token
+  # refresh's refusal, which has the same shape.
   defp fetch_delta(token, delta_link) do
     case Paging.delta_all(token, {:link, delta_link}) do
       {:ok, _events, _new_delta_link} = ok -> ok
-      {:error, :unauthorized, _message} -> {:error, :unauthorized}
+      {:error, :unauthorized, message} -> {:error, :unauthorized, {:delta_read, message}}
       {:error, :delta_link_expired, _message} -> {:error, :delta_link_expired}
       {:error, type, message} -> {:error, {type, message}}
     end

@@ -455,6 +455,27 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
       end
     end
 
+    for {status, code} <- [{404, "ErrorItemNotFound"}, {403, "ErrorAccessDenied"}] do
+      test "logs what Graph answered when a delta read fails (#{status})" do
+        integration = outlook()
+        first_sync(integration)
+        LogCapture.drain()
+
+        graph(%{
+          {:link, "d1"} => page([], "d2"),
+          {:link, "p1"} => refusal(unquote(status), unquote(code)),
+          {:link, "j1"} => page([], "j2")
+        })
+
+        sync(integration)
+
+        assert [failure] =
+                 Enum.filter(feed_logs(), &(LogCapture.dump(&1) =~ "Outlook calendar feed failed"))
+
+        assert LogCapture.dump(failure) =~ "HTTP #{unquote(status)} #{unquote(code)}"
+      end
+    end
+
     test "is read live from a refused delta read until a read succeeds" do
       integration = outlook()
       first_sync(integration)
