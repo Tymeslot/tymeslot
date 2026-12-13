@@ -243,6 +243,28 @@ defmodule TymeslotWeb.Dashboard.Automation.ConfirmIdentityTest do
       assert has_element?(view, @dialog)
       refute has_element?(view, "form[phx-submit='slack_save_webhook']")
     end
+
+    test "reconnected through Slack asks first while the sign-in has lapsed, then goes to Slack",
+         %{conn: conn, user: user} do
+      insert(:slack_integration,
+        user: user,
+        app_mode: :oauth,
+        bot_token_encrypted: Encryption.encrypt("xoxb-test-token"),
+        channel_id: nil,
+        channel_name: nil
+      )
+
+      view = open_slack_tab(conn)
+
+      age_sessions(user)
+      view |> element("button", "Reconnect") |> render_click()
+
+      assert has_element?(view, @dialog)
+
+      confirm(view)
+
+      assert {"https://slack.com/oauth/v2/authorize?" <> _query, _flash} = assert_redirect(view)
+    end
   end
 
   describe "a Slack channel" do
@@ -412,6 +434,92 @@ defmodule TymeslotWeb.Dashboard.Automation.ConfirmIdentityTest do
       refute has_element?(view, @dialog)
       assert [%{chat_id: nil, link_token_hash: "" <> _hash}] = Telegram.list_integrations(user.id)
       assert render(view) =~ "https://t.me/TestBot?start="
+    end
+
+    test "with its own bot moved to a new chat is refused while the sign-in has lapsed, and saved once confirmed",
+         %{conn: conn, user: user} do
+      ConfigTestHelpers.with_scoped_config(:tymeslot, telegram_shared_bot: false)
+      integration = insert(:telegram_integration, user: user, chat_id: "100001")
+
+      view = open_telegram_tab(conn)
+
+      view
+      |> element(~s([phx-click*='show_edit_telegram_form'][phx-click*='"id":#{integration.id}']))
+      |> render_click()
+
+      age_sessions(user)
+
+      view
+      |> form("#telegram-form", %{
+        "telegram" => %{"name" => integration.name, "chat_id" => "200002"}
+      })
+      |> render_submit()
+
+      assert has_element?(view, @dialog)
+      assert Repo.reload!(integration).chat_id == "100001"
+
+      confirm(view)
+
+      refute has_element?(view, @dialog)
+      assert Repo.reload!(integration).chat_id == "200002"
+    end
+
+    test "linked through the shared bot and reconnected asks first while the sign-in has lapsed, then issues a link",
+         %{conn: conn, user: user} do
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
+        telegram_shared_bot: true,
+        telegram_bot_username: "TestBot"
+      )
+
+      integration =
+        insert(:telegram_integration,
+          user: user,
+          bot_mode: :shared,
+          bot_token_encrypted: nil,
+          chat_id: nil
+        )
+
+      view = open_telegram_tab(conn)
+
+      age_sessions(user)
+      view |> element("button", "Connect") |> render_click()
+
+      assert has_element?(view, @dialog)
+      assert Repo.reload!(integration).link_token_hash == nil
+
+      confirm(view)
+
+      refute has_element?(view, @dialog)
+      assert "" <> _hash = Repo.reload!(integration).link_token_hash
+      assert render(view) =~ "https://t.me/TestBot?start="
+    end
+
+    test "linked through the shared bot asks again for an expired link while the sign-in has lapsed",
+         %{conn: conn, user: user} do
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
+        telegram_shared_bot: true,
+        telegram_bot_username: "TestBot"
+      )
+
+      view = open_telegram_tab(conn)
+      view |> element("button", "Add Telegram Account") |> render_click()
+      assert [%{link_token_hash: first_hash} = stub] = Telegram.list_integrations(user.id)
+
+      # The expiry reaches the form through the LiveView, a hop later.
+      send(view.pid, {:telegram_link_expired, stub.id})
+      eventually(fn -> assert render(view) =~ "Link Expired" end)
+
+      age_sessions(user)
+      view |> element("button", "Generate New Link") |> render_click()
+
+      assert has_element?(view, @dialog)
+      assert Repo.reload!(stub).link_token_hash == first_hash
+
+      confirm(view)
+
+      refute has_element?(view, @dialog)
+      refute Repo.reload!(stub).link_token_hash == first_hash
+      refute render(view) =~ "Link Expired"
     end
   end
 end
