@@ -70,9 +70,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
       outcome ->
         refresh_calendars(integration)
         if outcome == :ok, do: broadcast_complete(integration)
-        outcome
+        without_answer(outcome)
     end
   end
+
+  # The default feed's failure is logged where it happens, so the answer a
+  # failure can carry for `log_calendar_failure/2` is not part of the result.
+  defp without_answer({:error, failure, _answer}), do: {:error, failure}
+  defp without_answer(outcome), do: outcome
 
   defp refresh_calendars(integration) do
     CalendarFeed.drop_unselected(integration)

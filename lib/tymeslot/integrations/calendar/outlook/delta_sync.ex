@@ -118,7 +118,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
 
   defp obsolete_delta_link?(nil), do: false
   defp obsolete_delta_link?(url) when is_binary(url), do: String.contains?(url, "/events/delta")
-  defp obsolete_delta_link?(_other), do: false
 
   defp handle_fetch_result({:ok, {:ok, events, new_delta_link}}, {integration, feed}, read_at) do
     apply_delta({integration, feed}, events, new_delta_link, read_at)
