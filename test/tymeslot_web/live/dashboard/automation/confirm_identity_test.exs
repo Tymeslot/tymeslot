@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.Automation.ConfirmIdentityTest do
   @moduletag :security
   @moduletag :live
 
+  import Mox
   import Tymeslot.AuthTestHelpers
   import Tymeslot.Factory
   import Tymeslot.TestFixtures
@@ -23,8 +24,11 @@ defmodule TymeslotWeb.Dashboard.Automation.ConfirmIdentityTest do
   alias Tymeslot.Onboarding.OnboardingQueries
   alias Tymeslot.Repo
   alias Tymeslot.Slack
+  alias Tymeslot.Telegram
   alias Tymeslot.Webhooks
   alias Tymeslot.Webhooks.WebhookSchema
+
+  setup :verify_on_exit!
 
   @password "Password123!"
   @dialog "#confirm-identity-modal"
@@ -237,6 +241,75 @@ defmodule TymeslotWeb.Dashboard.Automation.ConfirmIdentityTest do
 
       assert has_element?(view, @dialog)
       refute has_element?(view, "form[phx-submit='slack_save_webhook']")
+    end
+  end
+
+  describe "a Telegram integration" do
+    setup do
+      ConfigTestHelpers.with_scoped_config(:tymeslot, telegram_notifications_allowed: true)
+      :ok
+    end
+
+    defp open_telegram_tab(conn) do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/automation")
+      view |> element("button", "Telegram") |> render_click()
+      view
+    end
+
+    test "with its own bot is refused while the sign-in has lapsed, and saved once confirmed",
+         %{conn: conn, user: user} do
+      ConfigTestHelpers.with_scoped_config(:tymeslot, telegram_shared_bot: false)
+
+      stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok, %{status: 200, body: ~s({"ok":true,"result":{}})}}
+      end)
+
+      view = open_telegram_tab(conn)
+      view |> element("[phx-click*='show_telegram_form']") |> render_click()
+
+      age_sessions(user)
+
+      view
+      |> form("#telegram-form", %{
+        "telegram" => %{
+          "name" => "Booking Alerts",
+          "bot_token" => "1234567890:ABCdefGHIjklMNOpqrSTUvwxyz123456789",
+          "chat_id" => "100001",
+          "events" => ["meeting.created"]
+        }
+      })
+      |> render_submit()
+
+      assert has_element?(view, @dialog)
+      assert Telegram.list_integrations(user.id) == []
+
+      confirm(view)
+
+      refute has_element?(view, @dialog)
+      assert [%{name: "Booking Alerts", chat_id: "100001"}] = Telegram.list_integrations(user.id)
+    end
+
+    test "linked through the shared bot asks first while the sign-in has lapsed, then starts linking",
+         %{conn: conn, user: user} do
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
+        telegram_shared_bot: true,
+        telegram_bot_username: "TestBot"
+      )
+
+      view = open_telegram_tab(conn)
+
+      age_sessions(user)
+      view |> element("button", "Add Telegram Account") |> render_click()
+
+      assert has_element?(view, @dialog)
+      refute has_element?(view, "#telegram-form")
+      assert Telegram.list_integrations(user.id) == []
+
+      confirm(view)
+
+      refute has_element?(view, @dialog)
+      assert [%{chat_id: nil, link_token_hash: "" <> _hash}] = Telegram.list_integrations(user.id)
+      assert render(view) =~ "https://t.me/TestBot?start="
     end
   end
 end
