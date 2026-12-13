@@ -290,6 +290,53 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorkerTest do
     end
   end
 
+  describe "perform/1 - a booking calendar another person shares" do
+    test "files the event under the account's default calendar, not the booking calendar" do
+      integration =
+        outlook_integration(
+          default_booking_calendar_id: "pat-cal",
+          calendar_list: [
+            %{"id" => "own-default", "primary" => true, "selected" => true},
+            %{
+              "id" => "pat-cal",
+              "selected" => true,
+              "owner_name" => "Pat Principal",
+              "owner_address" => "pat@example.com"
+            }
+          ]
+        )
+
+      graph_event_json =
+        Jason.encode!(%{
+          "id" => "outlook-own-1",
+          "iCalUId" => "own-uid@outlook.com",
+          "subject" => "Meeting",
+          "isAllDay" => false,
+          "start" => %{"dateTime" => "2026-04-10T10:00:00.0000000", "timeZone" => "UTC"},
+          "end" => %{"dateTime" => "2026-04-10T11:00:00.0000000", "timeZone" => "UTC"},
+          "showAs" => "busy",
+          "attendees" => [],
+          "type" => "singleInstance"
+        })
+
+      expect(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
+        {:ok, %{status: 200, body: graph_event_json}}
+      end)
+
+      assert :ok =
+               perform_job(SyncOutlookCalendarWorker, %{
+                 "calendar_integration_id" => integration.id,
+                 "graph_resource_id" => "outlook-own-1"
+               })
+
+      assert %{provider_calendar_id: "own-default"} =
+               Repo.get_by(
+                 Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema,
+                 provider_event_id: "outlook-own-1"
+               )
+    end
+  end
+
   describe "perform/1 - event deletion (404)" do
     test "removes cached event and returns :ok when Graph returns 404" do
       integration = outlook_integration()

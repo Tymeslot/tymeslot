@@ -40,9 +40,9 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
-  alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
+  alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesMaster
   alias Tymeslot.Integrations.Calendar.SeriesRules
@@ -208,10 +208,17 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
     :ok
   end
 
+  # A notification names an event in the account's own mailbox, and not the
+  # calendar that holds it, so a new row is filed under the default calendar
+  # (`Outlook.FeedCalendar`) until the feed of the calendar that holds it
+  # files it there (`Outlook.CalendarFeed`). Never under the booking
+  # calendar: that may be a calendar another person shares with the account,
+  # which a notification can never come from, and an event filed there is
+  # addressed through it (`Outlook.EventAddress`), where Graph cannot find it.
   defp handle_event_fetched(integration, graph_resource_id, event, read_at) do
     context = %{
       calendar_integration_id: integration.id,
-      provider_calendar_id: Defaults.booking_calendar_id(integration),
+      provider_calendar_id: FeedCalendar.id(integration),
       synced_at: read_at
     }
 
