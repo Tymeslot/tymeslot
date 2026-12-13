@@ -262,6 +262,59 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
     |> Repo.update()
   end
 
+  @doc """
+  Merges `fields` into the stored feed of the Outlook calendar `calendar_id`
+  (`graph_calendar_feeds`), creating it when there is none.
+
+  One atomic jsonb edit rather than a changeset over the whole map: a sync
+  writes each calendar's feed from the integration it loaded at the start,
+  so replacing the map would drop what it wrote for another calendar
+  earlier in the same run.
+  """
+  @spec put_calendar_feed(CalendarIntegrationSchema.t(), String.t(), map()) :: :ok
+  def put_calendar_feed(%CalendarIntegrationSchema{id: id}, calendar_id, fields)
+      when is_binary(calendar_id) and is_map(fields) do
+    query =
+      from(ci in CalendarIntegrationSchema,
+        where: ci.id == ^id,
+        update: [
+          set: [
+            graph_calendar_feeds:
+              fragment(
+                "COALESCE(?, '{}'::jsonb) || jsonb_build_object(?::text, COALESCE(? -> ?::text, '{}'::jsonb) || ?::jsonb)",
+                ci.graph_calendar_feeds,
+                ^calendar_id,
+                ci.graph_calendar_feeds,
+                ^calendar_id,
+                type(^fields, :map)
+              )
+          ]
+        ]
+      )
+
+    Repo.update_all(query, [])
+    :ok
+  end
+
+  @doc "Forgets the stored feeds of the Outlook calendars `calendar_ids`."
+  @spec drop_calendar_feeds(CalendarIntegrationSchema.t(), [String.t()]) :: :ok
+  def drop_calendar_feeds(%CalendarIntegrationSchema{id: id}, calendar_ids)
+      when is_list(calendar_ids) do
+    query =
+      from(ci in CalendarIntegrationSchema,
+        where: ci.id == ^id,
+        update: [
+          set: [
+            graph_calendar_feeds:
+              fragment("? - ?::text[]", ci.graph_calendar_feeds, ^calendar_ids)
+          ]
+        ]
+      )
+
+    Repo.update_all(query, [])
+    :ok
+  end
+
   @doc "Touches the notification timestamp for the given integration and field."
   @spec touch_notification_at(CalendarIntegrationSchema.t(), atom()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}

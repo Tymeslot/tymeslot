@@ -57,7 +57,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
   @doc """
   `raw_events`, read from the calendar `calendar_id`, with every stub
   completed from its master, in order, then each of `retry` (stubs cached
-  earlier, from `unresolved/2`) that could be completed this time; the ones
+  earlier, from `unresolved/3`) that could be completed this time; the ones
   that still cannot are left out, as they are cached already. With what
   each master read found, for the series rules. A master is read where its
   calendar is reached (`Outlook.SeriesMaster.fetch/3`).
@@ -83,13 +83,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
 
   @doc """
   The stubs the integration's cache holds as they came, never completed,
-  as Graph listed them: all but the ones with an id in `except` (the events
-  a read about to be applied lists or removes, which supersede them).
+  as Graph listed them, among the rows `rows` names (one feed's, from
+  `Outlook.CalendarFeed.rows/2`): all but the ones with an id in `except`
+  (the events a read about to be applied lists or removes, which supersede
+  them).
   """
-  @spec unresolved(CalendarIntegrationSchema.t(), [String.t()]) :: [map()]
-  def unresolved(%CalendarIntegrationSchema{id: integration_id}, except) do
+  @spec unresolved(
+          CalendarIntegrationSchema.t(),
+          {:only, String.t()} | {:except, [String.t()]},
+          [String.t()]
+        ) :: [map()]
+  def unresolved(%CalendarIntegrationSchema{id: integration_id}, rows, except) do
     integration_id
-    |> ProviderCalendarSeriesQueries.list_unresolved_outlook_stubs(except)
+    |> ProviderCalendarSeriesQueries.list_unresolved_outlook_stubs(rows, except)
     |> Enum.filter(&stub?/1)
   end
 
