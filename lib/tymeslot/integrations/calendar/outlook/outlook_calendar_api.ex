@@ -176,19 +176,23 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   end
 
   @doc """
-  Patches the event `event_id` of the signed-in user, whichever calendar
-  holds it, with `body` exactly as given: a Graph event body carrying only
-  the keys to change, which Graph merges into the event. Unlike
-  `update_event/3,4`, nothing is added to the body, so a key it leaves out
-  keeps its value on the event.
+  Patches the event `event_id` with `body` exactly as given: a Graph event
+  body carrying only the keys to change, which Graph merges into the event.
+  Unlike `update_event/3,4`, nothing is added to the body, so a key it
+  leaves out keeps its value on the event.
+
+  The event is addressed through the calendar `calendar_id` (see
+  `Outlook.EventAddress`), or, when it is nil, wherever the account's own
+  mailbox holds it. The same holds for every call here that takes an event
+  by id with a calendar.
   """
   @impl CalendarAPIBehaviour
-  @spec patch_event(CalendarIntegrationSchema.t(), String.t(), map()) ::
+  @spec patch_event(CalendarIntegrationSchema.t(), String.t() | nil, String.t(), map()) ::
           {:ok, calendar_event()} | api_error()
-  def patch_event(%CalendarIntegrationSchema{} = integration, event_id, body) do
+  def patch_event(%CalendarIntegrationSchema{} = integration, calendar_id, event_id, body) do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
       with {:ok, response} <-
-             make_request_with_body(:patch, event_path(event_id), token, body,
+             make_request_with_body(:patch, event_in(calendar_id, event_id), token, body,
                headers: @silent_event_headers
              ) do
         {:ok, List.first(convert_to_common_format([response]))}
@@ -214,18 +218,33 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   end
 
   @doc """
-  The id of the calendar that holds the event `event_id` of the signed-in
-  user, as Graph states it. An answer without one is
-  `{:error, :unknown_calendar}`.
+  The id of the calendar that holds the event `event_id`, by which the
+  account reaches it.
+
+  Addressed through the calendar `calendar_id`, the answer is that calendar
+  once Graph confirms the event is there: the account reaches another
+  person's calendar only by the id its own mailbox lists it under, which
+  need not be the one the calendar's owner knows it by. Without a calendar,
+  it is the calendar of the account's own mailbox that Graph states holds
+  the event, and an answer without one is `{:error, :unknown_calendar}`.
   """
   @impl CalendarAPIBehaviour
-  @spec get_event_calendar_id(CalendarIntegrationSchema.t(), String.t()) ::
+  @spec get_event_calendar_id(CalendarIntegrationSchema.t(), String.t() | nil, String.t()) ::
           {:ok, String.t()} | {:error, :unknown_calendar} | api_error()
-  def get_event_calendar_id(%CalendarIntegrationSchema{} = integration, event_id) do
+  def get_event_calendar_id(%CalendarIntegrationSchema{} = integration, nil, event_id) do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
       case make_request(:get, event_path(event_id, "/calendar"), token, %{"$select" => "id"}) do
         {:ok, %{"id" => id}} when is_binary(id) and id != "" -> {:ok, id}
         {:ok, _no_id} -> {:error, :unknown_calendar}
+        error -> error
+      end
+    end)
+  end
+
+  def get_event_calendar_id(%CalendarIntegrationSchema{} = integration, calendar_id, event_id) do
+    Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
+      case make_request(:get, event_in(calendar_id, event_id), token, %{"$select" => "id"}) do
+        {:ok, _event} -> {:ok, calendar_id}
         error -> error
       end
     end)
@@ -256,7 +275,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   end
 
   @doc """
-  The series master `master_id`, with what its repeat rule is read from
+  The series master `master_id`, addressed through the calendar
+  `calendar_id` (see `patch_event/4`), with what its repeat rule is read from
   (its type, `recurrence` and first start), its `iCalUId`, which no
   occurrence carries, and what its occurrences take from it when Graph lists
   them as stubs (`Outlook.OccurrenceStubs`). Through the circuit breaker,
@@ -265,9 +285,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   :circuit_open}`.
   """
   @impl CalendarAPIBehaviour
-  @spec get_series_master(CalendarIntegrationSchema.t(), String.t()) ::
+  @spec get_series_master(CalendarIntegrationSchema.t(), String.t() | nil, String.t()) ::
           {:ok, map()} | api_error() | {:error, term()}
-  def get_series_master(%CalendarIntegrationSchema{} = integration, master_id) do
+  def get_series_master(%CalendarIntegrationSchema{} = integration, calendar_id, master_id) do
     params = %{
       "$select" =>
         Enum.join(~w(id type recurrence start iCalUId) ++ OccurrenceStubs.master_fields(), ",")
@@ -275,13 +295,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
       CalendarCircuitBreaker.call(:outlook, fn ->
-        make_request(:get, event_path(master_id), token, params)
+        make_request(:get, event_in(calendar_id, master_id), token, params)
       end)
     end)
   end
 
   @doc """
-  The occurrences of the series master `master_id` changed on their own:
+  The occurrences of the series master `master_id`, addressed through the
+  calendar `calendar_id` (see `patch_event/4`), changed on their own:
   `exceptionOccurrences`, the edited ones as events, and
   `cancelledOccurrences`, the occurrence ids of the cancelled ones. Graph
   answers an expanded exception with the `$select`ed fields only, so it
@@ -289,9 +310,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   timing, and each `body` comes in the format it is stored in.
   """
   @impl CalendarAPIBehaviour
-  @spec get_series_exceptions(CalendarIntegrationSchema.t(), String.t()) ::
+  @spec get_series_exceptions(CalendarIntegrationSchema.t(), String.t() | nil, String.t()) ::
           {:ok, map()} | api_error()
-  def get_series_exceptions(%CalendarIntegrationSchema{} = integration, master_id) do
+  def get_series_exceptions(%CalendarIntegrationSchema{} = integration, calendar_id, master_id) do
     params = %{
       "$select" =>
         Enum.join(
@@ -303,20 +324,32 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     }
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      make_request(:get, event_path(master_id), token, params, body: :stored)
+      make_request(:get, event_in(calendar_id, master_id), token, params, body: :stored)
     end)
   end
 
   @doc """
-  The occurrences of the series master `event_id` between `start_time` and
+  The occurrences of the series master `event_id`, addressed through the
+  calendar `calendar_id` (see `patch_event/4`), between `start_time` and
   `end_time`, as Graph expands them (cancelled ones left out).
   """
   @impl CalendarAPIBehaviour
-  @spec list_instances(CalendarIntegrationSchema.t(), String.t(), DateTime.t(), DateTime.t()) ::
-          {:ok, [calendar_event()]} | api_error()
-  def list_instances(%CalendarIntegrationSchema{} = integration, event_id, start_time, end_time) do
+  @spec list_instances(
+          CalendarIntegrationSchema.t(),
+          String.t() | nil,
+          String.t(),
+          DateTime.t(),
+          DateTime.t()
+        ) :: {:ok, [calendar_event()]} | api_error()
+  def list_instances(
+        %CalendarIntegrationSchema{} = integration,
+        calendar_id,
+        event_id,
+        start_time,
+        end_time
+      ) do
     params = build_events_query_params(start_time, end_time)
-    list_events_for_path(integration, event_path(event_id, "/instances"), params)
+    list_events_for_path(integration, event_in(calendar_id, event_id, "/instances"), params)
   end
 
   @doc """
@@ -465,7 +498,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   and seeding `graph_delta_link`. Works without a webhook URL — this is the
   bootstrap path that lets self-hosted deployments sync correctly.
 
-  Delegates to `Tymeslot.Integrations.Calendar.Outlook.GraphSubscription.bootstrap_sync/1`.
+  Delegates to `Tymeslot.Integrations.Calendar.Outlook.GraphSubscription.bootstrap_sync/2`.
   """
   @impl CalendarAPIBehaviour
   @spec bootstrap_sync(CalendarIntegrationSchema.t()) ::
@@ -528,11 +561,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   defp calendar_path(calendar_id, rest), do: "/me/calendars/#{HTTP.segment(calendar_id)}#{rest}"
   defp event_path(event_id, rest \\ ""), do: "/me/events/#{HTTP.segment(event_id)}#{rest}"
 
-  defp event_in(calendar_id, event_id) when calendar_id in [nil, "primary"],
-    do: event_path(event_id)
+  defp event_in(calendar_id, event_id, rest \\ "")
 
-  defp event_in(calendar_id, event_id),
-    do: calendar_path(calendar_id, "/events/#{HTTP.segment(event_id)}")
+  defp event_in(calendar_id, event_id, rest) when calendar_id in [nil, "primary"],
+    do: event_path(event_id, rest)
+
+  defp event_in(calendar_id, event_id, rest),
+    do: calendar_path(calendar_id, "/events/#{HTTP.segment(event_id)}#{rest}")
 
   defp read_preference(:text), do: ~s(outlook.timezone="UTC", outlook.body-content-type="text")
   defp read_preference(:stored), do: ~s(outlook.timezone="UTC")

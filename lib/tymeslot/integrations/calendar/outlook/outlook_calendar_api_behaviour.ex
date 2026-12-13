@@ -42,23 +42,28 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPIBehaviour do
   @callback get_event(CalendarIntegrationSchema.t(), String.t()) :: {:ok, map()} | api_error()
   @callback get_event(CalendarIntegrationSchema.t(), String.t(), keyword()) ::
               {:ok, map()} | api_error()
-  @callback get_series_master(CalendarIntegrationSchema.t(), String.t()) ::
+  @callback get_series_master(CalendarIntegrationSchema.t(), String.t() | nil, String.t()) ::
               {:ok, map()} | api_error() | {:error, term()}
-  @callback get_series_exceptions(CalendarIntegrationSchema.t(), String.t()) ::
+  @callback get_series_exceptions(CalendarIntegrationSchema.t(), String.t() | nil, String.t()) ::
               {:ok, map()} | api_error()
-  @callback list_instances(CalendarIntegrationSchema.t(), String.t(), DateTime.t(), DateTime.t()) ::
-              {:ok, [map()]} | api_error()
+  @callback list_instances(
+              CalendarIntegrationSchema.t(),
+              String.t() | nil,
+              String.t(),
+              DateTime.t(),
+              DateTime.t()
+            ) :: {:ok, [map()]} | api_error()
   @callback find_events_by_ical_uid(CalendarIntegrationSchema.t(), String.t()) ::
               {:ok, [map()]} | api_error()
   @callback insert_event(CalendarIntegrationSchema.t(), String.t(), map()) ::
               {:ok, map()} | api_error()
-  @callback get_event_calendar_id(CalendarIntegrationSchema.t(), String.t()) ::
+  @callback get_event_calendar_id(CalendarIntegrationSchema.t(), String.t() | nil, String.t()) ::
               {:ok, String.t()} | {:error, :unknown_calendar} | api_error()
-  @callback patch_event(CalendarIntegrationSchema.t(), String.t(), map()) ::
+  @callback patch_event(CalendarIntegrationSchema.t(), String.t() | nil, String.t(), map()) ::
               {:ok, map()} | api_error()
   @callback delete_event(CalendarIntegrationSchema.t(), String.t()) ::
               :ok | api_error()
-  @callback delete_event(CalendarIntegrationSchema.t(), String.t(), String.t()) ::
+  @callback delete_event(CalendarIntegrationSchema.t(), String.t() | nil, String.t()) ::
               :ok | api_error()
   @callback delete_event(
               CalendarIntegrationSchema.t(),

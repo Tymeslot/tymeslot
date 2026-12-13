@@ -5,9 +5,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
 
   Two independent concerns live here:
 
-  - `bootstrap_sync/1` — paginated `calendarView/delta` call that populates the
-    cache and seeds `graph_delta_link`. Has **no webhook dependency**: it's
-    plain HTTP and works on every deployment, self-hosted or managed.
+  - `bootstrap_sync/2` — paginated `calendarView/delta` call that populates the
+    cache and seeds a feed's delta link (`Outlook.CalendarFeed`): the default
+    calendar's `graph_delta_link`, or another calendar's own. Has **no
+    webhook dependency**: it's plain HTTP and works on every deployment,
+    self-hosted or managed.
   - `register/1` — creates a Graph push subscription so changes are pushed to
     our webhook. Requires `:webhook_base_url` because the subscription payload
     needs a `notificationUrl`. Deployments without a public webhook address
@@ -33,36 +35,45 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
   alias Tymeslot.Integrations.Calendar.HTTP
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
-  alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
+  alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
+  alias Tymeslot.Integrations.Calendar.Outlook.FeedHoldings
   alias Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs
   alias Tymeslot.Integrations.Calendar.Outlook.Paging
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesMaster
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.Calendar.Tokens
 
-  @delta_path "/me/calendarView/delta"
-
   @doc """
-  Fetches the initial `calendarView/delta` snapshot, normalises and persists the
-  events to the cache, and stores the returned delta link on the integration
-  so subsequent sweeps can fetch incremental changes.
+  Fetches the initial `calendarView/delta` snapshot of the integration's feed
+  `feed` (by default the default calendar's), normalises and persists the
+  events to the cache under the feed's calendar, and stores the returned
+  delta link so subsequent sweeps can fetch incremental changes.
+
+  Answers the integration, updated for the default feed.
 
   Works on every deployment — no webhook URL required.
   """
-  @spec bootstrap_sync(CalendarIntegrationSchema.t()) ::
+  @spec bootstrap_sync(CalendarIntegrationSchema.t(), CalendarFeed.t()) ::
           {:ok, CalendarIntegrationSchema.t()}
           | {:error, term()}
           | CalendarAPI.api_error()
-  def bootstrap_sync(%CalendarIntegrationSchema{} = integration) do
+  def bootstrap_sync(%CalendarIntegrationSchema{} = integration, feed \\ :default) do
+    calendar_id = CalendarFeed.calendar_id(integration, feed)
+
     Tokens.with_access_token(integration, &CalendarAPI.refresh_token/1, fn token ->
-      # Taken before the read; see the note in `DeltaSync.do_fetch_and_apply/2`.
+      # Taken before the read; see the note in `DeltaSync.do_fetch_and_apply/3`.
       read_at = DateTime.utc_now(:microsecond)
 
-      with {:ok, {events, delta_link}} <- fetch_initial_delta(token),
+      with {:ok, {events, delta_link}} <-
+             fetch_initial_delta(token, feed),
            {:ok, calendar_events, master_reads} <-
-             normalise_delta_events(events, integration, read_at),
+             normalise_delta_events(events, {integration, calendar_id}, read_at),
+           # Only the copies whose rows this feed stands for (`FeedHoldings`).
+           {calendar_events, filed_uids} =
+             FeedHoldings.claim(integration, feed, calendar_events, replace: true),
            :ok <-
              SeriesRules.refresh(
                integration.id,
@@ -73,23 +84,53 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
            # Through `Sync.upsert_cache/2` for the ownership flagging it adds;
            # see the note in `DeltaSync.apply_delta/3`.
            {:ok, _count} <- Sync.upsert_cache(integration, calendar_events) do
-        FeedCalendar.relabel(integration, Enum.map(calendar_events, & &1.uid))
+        CalendarFeed.relabel(integration, feed, filed_uids)
 
-        # A re-bootstrap (after a 410 or an obsolete delta link) is the only
-        # pass that sees a change made while no link was tracking: the new
-        # link reports only what changes after it. So the snapshot is
-        # reconciled like a delta, and before the link is stored, so that a
-        # crash here leaves the next sweep to bootstrap again.
-        Sync.post_commit_reconciliation(integration, calendar_events)
+        # Before the link is stored, so that a crash here leaves the next
+        # sweep to bootstrap again.
+        reconcile(integration, feed, calendar_events)
 
         # The window the new link tracks starts now, which is what
-        # `DeltaSync.rebootstrap_due?/1` measures its age from.
-        persist_subscription(integration, %{
-          graph_delta_link: delta_link,
-          last_full_sync_at: DateTime.utc_now(:second)
-        })
+        # `DeltaSync.rebootstrap_due?/2` measures its age from.
+        store_bootstrap(integration, feed, delta_link)
       end
     end)
+  end
+
+  # A re-bootstrap (after a 410 or an obsolete delta link) is the only pass
+  # that sees a change made while no link was tracking: the new link reports
+  # only what changes after it. So the snapshot is reconciled like a delta.
+  # Not a calendar's first read: what it would find changed may have changed
+  # long ago, while nothing read the calendar, so it only refreshes the
+  # grids and availability (`CalendarFeed.first_read?/2`).
+  defp reconcile(integration, feed, calendar_events) do
+    cond do
+      calendar_events == [] ->
+        :ok
+
+      CalendarFeed.first_read?(integration, feed) ->
+        Sync.invalidate_cache_for_user(integration)
+
+        SyncBroadcast.broadcast_cache_update(
+          integration.user_id,
+          Enum.map(calendar_events, & &1.uid)
+        )
+
+      true ->
+        Sync.post_commit_reconciliation(integration, calendar_events)
+    end
+  end
+
+  defp store_bootstrap(integration, :default, delta_link) do
+    persist_subscription(integration, %{
+      graph_delta_link: delta_link,
+      last_full_sync_at: DateTime.utc_now(:second)
+    })
+  end
+
+  defp store_bootstrap(integration, feed, delta_link) do
+    :ok = CalendarFeed.store_bootstrap(integration, feed, delta_link)
+    {:ok, integration}
   end
 
   @doc """
@@ -112,7 +153,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
   within two days, and nothing is delivered for it, since incoming
   notifications are matched to an integration by the stored subscription id.
 
-  Does **not** touch `graph_delta_link` — that's `bootstrap_sync/1`'s job.
+  Does **not** touch `graph_delta_link` — that's `bootstrap_sync/2`'s job.
   """
   @spec register(CalendarIntegrationSchema.t()) ::
           {:ok, CalendarIntegrationSchema.t()}
@@ -279,14 +320,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
 
   defp expires_at(response), do: parse_iso8601_datetime(response["expirationDateTime"])
 
-  defp normalise_delta_events(events, %CalendarIntegrationSchema{} = integration, read_at) do
+  defp normalise_delta_events(events, {integration, calendar_id}, read_at) do
     context = %{
       calendar_integration_id: integration.id,
-      provider_calendar_id: FeedCalendar.id(integration),
+      provider_calendar_id: calendar_id,
       synced_at: read_at
     }
 
-    {completed, master_reads} = OccurrenceStubs.complete(events, integration)
+    {completed, master_reads} = OccurrenceStubs.complete(events, integration, calendar_id)
 
     with {:ok, calendar_events} <- OutlookProvider.normalise_events(completed, context) do
       {:ok, calendar_events, master_reads}
@@ -321,10 +362,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
     end
   end
 
-  defp fetch_initial_delta(token) do
+  # Another calendar's failure is logged once, by `Outlook.SyncCycle`.
+  defp fetch_initial_delta(token, feed) do
     result =
-      CalendarCircuitBreaker.call(:outlook, fn ->
-        Paging.delta_all(token, {:start, @delta_path, initial_delta_params()})
+      CalendarCircuitBreaker.with_breaker(:outlook, [quiet: feed != :default], fn ->
+        Paging.delta_all(token, {:start, CalendarFeed.delta_path(feed), initial_delta_params()})
       end)
 
     case unwrap_breaker_result(result) do
@@ -340,7 +382,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
   # first request; the returned `$deltatoken` thereafter encodes that window,
   # fixed at these dates, so subsequent calls (using the stored deltaLink
   # as-is) do not repeat them. The window does not move with time: a link is
-  # replaced by a fresh bootstrap once it is old (`DeltaSync.rebootstrap_due?/1`).
+  # replaced by a fresh bootstrap once it is old (`DeltaSync.rebootstrap_due?/2`).
   defp initial_delta_params do
     {start_time, end_time} = Sync.window()
 

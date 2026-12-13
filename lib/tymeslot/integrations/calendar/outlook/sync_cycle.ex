@@ -3,10 +3,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   One refresh of an Outlook Calendar integration from Microsoft Graph, with
   no knowledge of the job running it.
 
-  With a stored `graph_delta_link`, the cycle follows it
-  (`DeltaSync.fetch_and_apply/1`); without one it bootstraps a fresh delta
-  baseline (`OutlookCalendarAPI.bootstrap_sync/1`) and opportunistically
-  registers a webhook subscription.
+  The cache is kept by one delta feed per calendar (`Outlook.CalendarFeed`):
+  the default calendar's first, then, once the feeds of calendars no longer
+  selected are dropped, each other selected calendar's. Every feed is
+  refreshed alike. With a stored delta link the cycle follows it
+  (`DeltaSync.fetch_and_apply/2`); without one it bootstraps a fresh delta
+  baseline (`OutlookCalendarAPI.bootstrap_sync/1` for the default feed,
+  `GraphSubscription.bootstrap_sync/2` for the others), and after the
+  default feed's bootstrap opportunistically registers a webhook
+  subscription.
 
   A link old enough to be replaced (`DeltaSync.rebootstrap_due?/2`) is still
   followed first, then replaced by a bootstrap. The bootstrap only upserts
@@ -18,8 +23,17 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   current as the old link can make it, and the next refresh tries the
   bootstrap again.
 
-  A completed cycle broadcasts `SyncBroadcast.broadcast_sync_complete/2`, so
-  the dashboard's progress counter clears.
+  The default feed's result is the cycle's. Another calendar's feed that
+  fails, whatever the reason, is logged once and read again on the next
+  cycle, and until a read succeeds the calendar is not taken to be cached
+  (`CalendarFeed.mark_failed/2`), so the published free/busy reads it live:
+  one calendar its owner stopped sharing, or whose delta read Graph will not
+  serve, must not stop the account syncing, nor have it flagged for
+  reconnection.
+
+  A cycle whose default feed completed broadcasts
+  `SyncBroadcast.broadcast_sync_complete/2`, so the dashboard's progress
+  counter clears.
   """
 
   require Logger
@@ -28,7 +42,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.DeltaSync
+  alias Tymeslot.Integrations.Calendar.Outlook.GraphSubscription
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.HealthCheck.ErrorAnalysis
 
@@ -42,37 +58,68 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   Refreshes the Outlook integration `integration`.
 
   Returns `:ok`, `{:error, :unauthorized}` when Microsoft refused the
-  credentials, or `{:error, t:failure/0}`.
+  credentials, or `{:error, t:failure/0}`: the outcome of the default
+  calendar's feed.
   """
   @spec run(CalendarIntegrationSchema.t()) :: :ok | {:error, :unauthorized | failure()}
-  def run(%CalendarIntegrationSchema{graph_delta_link: nil} = integration),
-    do: bootstrap(integration)
-
   def run(%CalendarIntegrationSchema{} = integration) do
-    if DeltaSync.rebootstrap_due?(integration),
-      do: delta_then_bootstrap(integration),
-      else: delta_refresh(integration)
+    case refresh(integration, :default) do
+      {:error, :unauthorized} = refused ->
+        refused
+
+      outcome ->
+        refresh_calendars(integration)
+        if outcome == :ok, do: broadcast_complete(integration)
+        outcome
+    end
+  end
+
+  defp refresh_calendars(integration) do
+    CalendarFeed.drop_unselected(integration)
+
+    for feed <- CalendarFeed.calendar_feeds(integration) do
+      case refresh(integration, feed) do
+        :ok ->
+          :ok
+
+        failure ->
+          CalendarFeed.mark_failed(integration, feed)
+          log_calendar_failure(integration, failure)
+      end
+    end
+  end
+
+  defp refresh(integration, feed) do
+    cond do
+      is_nil(CalendarFeed.link(integration, feed)) ->
+        bootstrap(integration, feed)
+
+      DeltaSync.rebootstrap_due?(CalendarFeed.bootstrapped_at(integration, feed)) ->
+        delta_then_bootstrap(integration, feed)
+
+      true ->
+        delta_refresh(integration, feed)
+    end
   end
 
   # A refused credential is the one bootstrap failure that still decides the
   # outcome after the old link was followed.
-  defp delta_then_bootstrap(integration) do
-    case DeltaSync.fetch_and_apply(integration) do
+  defp delta_then_bootstrap(integration, feed) do
+    case DeltaSync.fetch_and_apply(integration, feed) do
       {:error, :unauthorized} ->
         {:error, :unauthorized}
 
       delta_result ->
-        case run_bootstrap(reload(integration)) do
+        case run_bootstrap(reload(integration), feed) do
           {:error, :unauthorized, _message} ->
             {:error, :unauthorized}
 
           failure when delta_result == :ok and failure != :ok ->
-            log_bootstrap_failure(integration, failure)
-            broadcast_complete(integration)
+            log_bootstrap_failure(integration, feed, failure)
             :ok
 
           bootstrap_result ->
-            bootstrap_outcome(bootstrap_result, integration)
+            bootstrap_outcome(bootstrap_result, integration, feed)
         end
     end
   end
@@ -85,10 +132,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
     end
   end
 
-  defp delta_refresh(integration) do
-    case DeltaSync.fetch_and_apply(integration) do
+  defp delta_refresh(integration, feed) do
+    case DeltaSync.fetch_and_apply(integration, feed) do
       :ok ->
-        broadcast_complete(integration)
         :ok
 
       {:error, :unauthorized} ->
@@ -99,23 +145,23 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
         # `events/delta`) or 410 expiry. Reload to see whether that happened:
         # if so, finish the cycle by bootstrapping rather than relying on a
         # retry to converge on the second pass.
-        case CalendarIntegrationQueries.get(integration.id) do
-          {:ok, %{graph_delta_link: nil} = reloaded} -> bootstrap(reloaded)
-          _other -> {:error, {:delta_sync_failed, class}}
-        end
+        reloaded = reload(integration)
+
+        if is_nil(CalendarFeed.link(reloaded, feed)),
+          do: bootstrap(reloaded, feed),
+          else: {:error, {:delta_sync_failed, class}}
     end
   end
 
-  defp bootstrap(integration),
-    do: integration |> run_bootstrap() |> bootstrap_outcome(integration)
+  defp bootstrap(integration, feed),
+    do: integration |> run_bootstrap(feed) |> bootstrap_outcome(integration, feed)
 
-  defp run_bootstrap(integration) do
+  defp run_bootstrap(integration, :default) do
     case Config.outlook_calendar_api_module().bootstrap_sync(integration) do
       {:ok, updated} ->
         # Opportunistic webhook (re-)registration. Non-fatal: a seeded delta
         # link is enough on its own, the next click/sweep can keep things current.
         Config.outlook_calendar_api_module().register_graph_subscription(updated)
-        broadcast_complete(updated)
         :ok
 
       error ->
@@ -123,22 +169,50 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
     end
   end
 
-  defp bootstrap_outcome(:ok, _integration), do: :ok
+  defp run_bootstrap(integration, feed) do
+    case GraphSubscription.bootstrap_sync(integration, feed) do
+      {:ok, _integration} -> :ok
+      error -> error
+    end
+  end
 
-  defp bootstrap_outcome({:error, :unauthorized, _message}, _integration),
+  defp bootstrap_outcome(:ok, _integration, _feed), do: :ok
+
+  defp bootstrap_outcome({:error, :unauthorized, _message}, _integration, _feed),
     do: {:error, :unauthorized}
 
-  defp bootstrap_outcome(error, integration) do
-    log_bootstrap_failure(integration, error)
+  defp bootstrap_outcome(error, integration, :default) do
+    log_bootstrap_failure(integration, :default, error)
     {:error, {:bootstrap_failed, error_class(error)}}
   end
 
-  defp log_bootstrap_failure(integration, error) do
+  # Logged once, with what Graph answered, by `log_calendar_failure/2`.
+  defp bootstrap_outcome(error, _integration, _feed),
+    do: {:error, {:bootstrap_failed, error_class(error)}, error}
+
+  defp log_bootstrap_failure(integration, feed, error) do
     Logger.warning("Outlook bootstrap failed during refresh",
+      calendar_integration_id: integration.id,
+      feed: feed_kind(feed),
+      error: LogFormat.reason(error)
+    )
+  end
+
+  defp log_calendar_failure(integration, failure) do
+    error =
+      case failure do
+        {:error, _failure, answer} -> answer
+        failure -> failure
+      end
+
+    Logger.warning("Outlook calendar feed failed; reading it again on the next sync",
       calendar_integration_id: integration.id,
       error: LogFormat.reason(error)
     )
   end
+
+  defp feed_kind(:default), do: :default
+  defp feed_kind({:calendar, _id}), do: :calendar
 
   defp error_class({:error, type, _message}) when is_atom(type),
     do: ErrorAnalysis.classify_error(type)

@@ -455,7 +455,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.ProviderTest do
       user = insert(:user)
       integration = insert(:calendar_integration, user: user, provider: "outlook")
 
-      expect(OutlookCalendarAPIMock, :get_event, fn _int, "master-1", body: :stored ->
+      expect(OutlookCalendarAPIMock, :get_event, fn _int, "master-1", opts ->
+        assert opts == [body: :stored, calendar_id: nil]
         {:ok, %{"isOrganizer" => false, "recurrence" => %{"pattern" => %{}, "range" => %{}}}}
       end)
 
