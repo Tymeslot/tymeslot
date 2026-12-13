@@ -243,6 +243,20 @@ defmodule Tymeslot.FeaturesTest do
     end
   end
 
+  describe "meeting_payments_access/1" do
+    test "is :ok when the checker only asks for a Stripe account" do
+      with_config(:tymeslot, :feature_access_checker, StripeRequiredChecker)
+
+      assert Features.meeting_payments_access(42) == :ok
+    end
+
+    test "passes the refusal's reason on" do
+      with_config(:tymeslot, :feature_access_checker, ProRequiredChecker)
+
+      assert Features.meeting_payments_access(42) == {:error, :pro_required}
+    end
+  end
+
   describe "is_access_error/1" do
     test "matches the refusals check_access/2 returns and no other error" do
       returned =

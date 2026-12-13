@@ -5,6 +5,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutExpiredTest do
   @moduletag :payments
   @moduletag :integration
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -90,6 +91,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutExpiredTest do
     {hold, payment} = held_seat(ctx, meeting, email: "payer@example.com", seats: 2)
     account = insert(:connect_account, user: ctx.user, default_currency: "eur")
     Phoenix.PubSub.subscribe(Tymeslot.PubSub, SeatHolds.topic(hold.id))
+    # A host without meeting payments may not change currency at all.
+    with_scoped_config(:tymeslot, :meeting_payments_enabled, true)
 
     assert {:error, :pending_payments_exist} =
              AccountCurrency.change_default_currency(account, "usd")
