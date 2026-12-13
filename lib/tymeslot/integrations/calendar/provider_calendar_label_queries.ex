@@ -32,6 +32,23 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries do
   end
 
   @doc """
+  Files the row of the integration `calendar_integration_id` with `uid`
+  under `calendar_id` as the copy `provider_event_id` of its event, the one
+  that calendar holds.
+  """
+  @spec hand_to(pos_integer(), String.t(), String.t(), String.t()) :: non_neg_integer()
+  def hand_to(calendar_integration_id, uid, calendar_id, provider_event_id) do
+    {count, _rows} =
+      ProviderCalendarEventSchema
+      |> where([e], e.calendar_integration_id == ^calendar_integration_id and e.uid == ^uid)
+      |> Repo.update_all(
+        set: [provider_calendar_id: calendar_id, provider_event_id: provider_event_id]
+      )
+
+    count
+  end
+
+  @doc """
   Where the rows of the integration `calendar_integration_id` with `uids`
   are filed, by uid: the calendar each is filed under and the provider
   event id it was written with.

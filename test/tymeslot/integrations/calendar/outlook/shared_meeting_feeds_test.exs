@@ -86,7 +86,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
   # Graph as this account sees it, recording every request: `feeds` maps a
   # delta link's token (`{:link, token}`) or a calendar's first delta read
   # (`{:start, calendar_id}`) to its answer, and `events` an event path to
-  # the event. Anything else is not found.
+  # the event, or the answer Graph gives for it. Anything else is not found.
   defp graph(feeds, events \\ %{}) do
     test_pid = self()
 
@@ -104,6 +104,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
 
         true ->
           case Map.fetch(events, path) do
+            {:ok, {:ok, %Req.Response{}} = answer} -> answer
             {:ok, event} -> {:ok, %Req.Response{status: 200, body: Jason.encode!(event)}}
             :error -> refusal(404, "ErrorItemNotFound")
           end
@@ -250,6 +251,59 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
       sync(integration)
 
       assert row(integration) == {"pat-cal", "pat-standup", "Pat's stand-up"}
+    end
+
+    test "tries the next colleague's copy when the first one is gone" do
+      integration = outlook()
+
+      graph(%{
+        {:link, "d0"} => page([copy("host-standup")], "d1"),
+        {:start, "pat-cal"} => page([copy("pat-standup")], "p1"),
+        {:start, "jo-cal"} => page([copy("jo-standup")], "j1")
+      })
+
+      sync(integration)
+
+      graph(
+        %{
+          {:link, "d1"} => page([removed("host-standup")], "d2"),
+          {:link, "p1"} => page([], "p2"),
+          {:link, "j1"} => page([], "j2")
+        },
+        %{"/me/calendars/jo-cal/events/jo-standup" => copy("jo-standup", "Jo's stand-up")}
+      )
+
+      sync(integration)
+
+      assert row(integration) == {"jo-cal", "jo-standup", "Jo's stand-up"}
+    end
+
+    test "keeps the row, filed as the colleague's copy, when that copy cannot be read for now" do
+      integration = outlook()
+      first_sync(integration)
+
+      graph(
+        %{
+          {:link, "d1"} => page([removed("host-standup")], "d2"),
+          {:link, "p1"} => page([], "p2"),
+          {:link, "j1"} => page([], "j2")
+        },
+        %{"/me/calendars/pat-cal/events/pat-standup" => refusal(503, "ServiceUnavailable")}
+      )
+
+      sync(integration)
+
+      assert row(integration) == {"pat-cal", "pat-standup", "Stand-up"}
+
+      # Pat's removal of the copy the row now is still reaches it.
+      graph(%{
+        {:link, "d2"} => page([], "d3"),
+        {:link, "p2"} => page([removed("pat-standup")], "p3"),
+        {:link, "j2"} => page([], "j3")
+      })
+
+      sync(integration)
+      assert row(integration) == nil
     end
 
     test "deletes the row once no selected calendar holds a copy" do
