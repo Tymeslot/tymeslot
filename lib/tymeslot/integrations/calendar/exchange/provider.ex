@@ -543,15 +543,16 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   end
 
   @doc """
-  Fetches one event at its item id, or else by its iCalendar UID in the
-  folders the integration reads, which a move keeps (`Exchange.EventLookup`).
+  Fetches one event at its item id. A move changes the id, so `:not_found`
+  leaves the search by UID to `find_moved_event/2` (`Exchange.EventLookup`).
   """
   @impl Tymeslot.Integrations.Calendar.Provider
   def fetch_event(client, event_ref), do: EventLookup.fetch_event(client, event_ref)
 
   @doc """
-  Looks for an event by its iCalendar UID in the mailbox's other calendar
-  folders the login can write to (`Exchange.EventLookup`).
+  Looks for an event by its iCalendar UID, which a move keeps, in the
+  selected calendars and the mailbox's other calendar folders the login can
+  write to (`Exchange.EventLookup`).
   """
   @impl Tymeslot.Integrations.Calendar.Provider
   def find_moved_event(client, event_ref), do: EventLookup.find_moved_event(client, event_ref)

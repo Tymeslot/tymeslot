@@ -13,10 +13,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
   @moduletag :calendar
   @moduletag :integrations
 
+  alias Ecto.Changeset
   alias Tymeslot.ExchangeCase
   alias Tymeslot.ExchangeMailbox
   alias Tymeslot.Integrations.Calendar.Events
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
+  alias Tymeslot.Repo
 
   setup do
     with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
@@ -62,7 +64,25 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
     ExchangeMailbox.remove(ctx.mailbox, ctx.id)
 
     assert fetch(ctx, "ical-1") == {:error, :not_found}
-    assert read_folders(ctx) == MapSet.new(["main-folder", "second-folder", "archive-folder"])
+    assert read_folders(ctx) == ["archive-folder", "main-folder", "second-folder"]
+  end
+
+  # The runtime asks each of the integration's two clients, and both reach
+  # the whole mailbox.
+  test "reads each calendar once in all", ctx do
+    ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+
+    assert fetch(ctx, "ical-1") == {:error, :not_found}
+    assert read_folders(ctx) == ["main-folder", "second-folder"]
+  end
+
+  test "with nothing selected, reads the default calendar once, by its own id", ctx do
+    change_calendars(ctx, fn entry -> %{entry | selected: false} end)
+    ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+
+    assert fetch(ctx, "ical-1") == {:error, :not_found}
+    assert read_folders(ctx) == ["main-folder", "second-folder"]
+    refute Enum.any?(ExchangeMailbox.requests(ctx.mailbox, "FindItem"), &(&1 =~ "Distinguished"))
   end
 
   test "does not read a calendar the login can only read", ctx do
@@ -70,7 +90,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
     ExchangeMailbox.remove(ctx.mailbox, ctx.id)
 
     assert fetch(ctx, "ical-1") == {:error, :not_found}
-    refute MapSet.member?(read_folders(ctx), "shared-folder")
+    refute "shared-folder" in read_folders(ctx)
   end
 
   test "does not count a cancelled copy as found", ctx do
@@ -105,11 +125,19 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
     Events.fetch_event(ref, {ctx.exchange.id, ctx.user.id})
   end
 
+  # The folder of every `FindItem` read, a folder read twice listed twice.
   defp read_folders(ctx) do
-    for body <- ExchangeMailbox.requests(ctx.mailbox, "FindItem"),
-        [_match, folder] <- Regex.scan(~r/<t:FolderId Id="([^"]+)"/, body),
-        into: MapSet.new(),
-        do: folder
+    Enum.sort(
+      for body <- ExchangeMailbox.requests(ctx.mailbox, "FindItem"),
+          [_match, folder] <- Regex.scan(~r/<t:FolderId Id="([^"]+)"/, body),
+          do: folder
+    )
+  end
+
+  defp change_calendars(ctx, change) do
+    ctx.exchange
+    |> Changeset.change(calendar_list: Enum.map(ctx.exchange.calendar_list, change))
+    |> Repo.update!()
   end
 
   defp review do
