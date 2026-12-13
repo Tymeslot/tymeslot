@@ -362,9 +362,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
     end
   end
 
+  # Another calendar's failure is logged once, by `Outlook.SyncCycle`.
   defp fetch_initial_delta(token, feed) do
     result =
-      CalendarCircuitBreaker.call(:outlook, fn ->
+      CalendarCircuitBreaker.with_breaker(:outlook, [quiet: feed != :default], fn ->
         Paging.delta_all(token, {:start, CalendarFeed.delta_path(feed), initial_delta_params()})
       end)
 

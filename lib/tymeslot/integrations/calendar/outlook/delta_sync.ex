@@ -100,7 +100,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
 
     result =
       Tokens.with_access_token(integration, &api_module.refresh_token/1, fn token ->
-        CalendarCircuitBreaker.call(:outlook, fn ->
+        # Another calendar's failure is logged once, by the sync cycle.
+        CalendarCircuitBreaker.with_breaker(:outlook, [quiet: feed != :default], fn ->
           fetch_delta(token, delta_link)
         end)
       end)
@@ -119,8 +120,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   # CalendarCircuitBreaker.call returns {:error, :circuit_open} when the breaker
   # is open, and {:error, reason} for errors returned by the function it wraps.
   # The {:ok, {:error, ...}} shape never occurs — errors are not wrapped in {:ok}.
-  defp handle_fetch_result({:error, :circuit_open}, {integration, _feed}, _read_at) do
-    Logger.warning("Outlook circuit breaker open during delta sync",
+  defp handle_fetch_result({:error, :circuit_open}, {integration, feed}, _read_at) do
+    warn(feed, "Outlook circuit breaker open during delta sync",
       calendar_integration_id: integration.id
     )
 
@@ -128,7 +129,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   end
 
   defp handle_fetch_result({:error, :delta_link_expired}, {integration, feed}, _read_at) do
-    Logger.warning("Outlook delta link expired (410); clearing stored link for re-bootstrap",
+    warn(feed, "Outlook delta link expired (410); clearing stored link for re-bootstrap",
       calendar_integration_id: integration.id
     )
 
@@ -139,8 +140,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   # Graph refused the stored credentials: only the owner can fix that, so it
   # is told apart from every other hard failure and the caller flags the
   # integration for reconnection rather than retrying.
-  defp handle_fetch_result({:error, :unauthorized}, {integration, _feed}, _read_at) do
-    Logger.warning("Outlook delta fetch unauthorised", calendar_integration_id: integration.id)
+  defp handle_fetch_result({:error, :unauthorized}, {integration, feed}, _read_at) do
+    warn(feed, "Outlook delta fetch unauthorised", calendar_integration_id: integration.id)
 
     {:error, :unauthorized}
   end
@@ -148,16 +149,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   # The same refusal from the token refresh `Tokens.with_access_token/4`
   # runs first: a revoked refresh token. Retrying cannot bring it back, so it
   # is flagged like the fetch's own 401 rather than retried as a hard failure.
-  defp handle_fetch_result({:error, :unauthorized, _message}, {integration, _feed}, _read_at) do
-    Logger.warning("Outlook token refresh unauthorised during delta sync",
+  defp handle_fetch_result({:error, :unauthorized, _message}, {integration, feed}, _read_at) do
+    warn(feed, "Outlook token refresh unauthorised during delta sync",
       calendar_integration_id: integration.id
     )
 
     {:error, :unauthorized}
   end
 
-  defp handle_fetch_result({:error, reason} = fetch_error, {integration, _feed}, _read_at) do
-    Logger.warning("Outlook delta fetch failed",
+  defp handle_fetch_result({:error, reason} = fetch_error, {integration, feed}, _read_at) do
+    warn(feed, "Outlook delta fetch failed",
       calendar_integration_id: integration.id,
       error: format_error(fetch_error)
     )
@@ -165,8 +166,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
     {:error, ErrorAnalysis.classify_error(reason)}
   end
 
-  defp handle_fetch_result(refresh_error, {integration, _feed}, _read_at) do
-    Logger.warning("Outlook token refresh failed",
+  defp handle_fetch_result(refresh_error, {integration, feed}, _read_at) do
+    warn(feed, "Outlook token refresh failed",
       calendar_integration_id: integration.id,
       error: format_error(refresh_error)
     )
@@ -208,7 +209,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
       :ok
     else
       {:error, reason} ->
-        Logger.warning("Outlook delta upsert/persist failed during fallback sweep",
+        warn(feed, "Outlook delta upsert/persist failed during fallback sweep",
           calendar_integration_id: integration.id,
           error: reason
         )
@@ -280,6 +281,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
     Sync.invalidate_cache_for_user(integration)
     SyncBroadcast.broadcast_cache_update(integration.user_id, removed_uids)
   end
+
+  # Another calendar's feed is logged once per sync, by the sync cycle, with
+  # the outcome this module answers.
+  defp warn(:default, message, metadata), do: Logger.warning(message, metadata)
+  defp warn(_feed, _message, _metadata), do: :ok
 
   # The circuit breaker wrapping this read only counts 2-tuple errors as
   # failures, so the client's {:error, type, message} shape is flattened.

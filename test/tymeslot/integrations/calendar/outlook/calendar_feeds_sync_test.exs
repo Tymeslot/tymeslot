@@ -23,6 +23,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
   alias Tymeslot.CalendarGrid
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
+  alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.SyncCycle
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Meetings.MeetingQueries
@@ -424,7 +425,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
       assert :ok = SyncCycle.run(integration)
 
       assert grid(integration) == %{"Roadmap" => "own-projects"}
-      assert feed(integration, "pat-cal") == nil
+
+      # Never read, so its first read that succeeds stays silent.
+      loaded = reload(integration)
+      refute CalendarFeed.cached?(loaded, "pat-cal")
+      assert CalendarFeed.first_read?(loaded, {:calendar, "pat-cal"})
     end
   end
 

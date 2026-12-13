@@ -9,10 +9,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   it, has a feed of its own, `{:calendar, id}`, reading
   `/me/calendars/{id}/calendarView/delta`, stored in `graph_calendar_feeds`
   under the calendar's id: its delta link (`"delta_link"`), when the
-  bootstrap that issued it ran (`"bootstrapped_at"`) and the copies of
-  meetings it yielded to another feed (`"yielded"`,
-  `Outlook.FeedHoldings`). Each feed's rows are filed under its calendar's
-  id, but for the meetings another feed stands for.
+  bootstrap that issued it ran (`"bootstrapped_at"`), when its last read
+  failed (`"failed_at"`, nil once one succeeds) and the copies of meetings
+  it yielded to another feed (`"yielded"`, `Outlook.FeedHoldings`). Each
+  feed's rows are filed under its calendar's id, but for the meetings
+  another feed stands for.
 
   A calendar never bootstrapped has never been read. Its first bootstrap
   caches what it finds without reconciling the meetings linked to it
@@ -21,6 +22,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   move or cancel bookings and tell their guests. A feed whose link Graph
   stopped honouring keeps its entry, with no link, so its next bootstrap
   reconciles as the default feed's does.
+
+  A calendar whose last read failed is not taken to be cached
+  (`cached?/2`), so a reader that must not publish its busy time as free
+  reads it live (`Outlook.UncachedCalendars`) until a read succeeds.
 
   Graph sends change notifications for the account's own calendars only
   (the integration's subscription on `me/events`), never for one shared
@@ -128,7 +133,21 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
 
   def store_link(integration, {:calendar, id}, link),
     do:
-      CalendarIntegrationWebhookQueries.put_calendar_feed(integration, id, %{"delta_link" => link})
+      CalendarIntegrationWebhookQueries.put_calendar_feed(integration, id, %{
+        "delta_link" => link,
+        "failed_at" => nil
+      })
+
+  @doc """
+  Records that a read of the calendar feed `feed` failed just now, so the
+  calendar is not taken to be cached (`cached?/2`) until one succeeds.
+  """
+  @spec mark_failed(CalendarIntegrationSchema.t(), {:calendar, String.t()}) :: :ok
+  def mark_failed(integration, {:calendar, id}) do
+    CalendarIntegrationWebhookQueries.put_calendar_feed(integration, id, %{
+      "failed_at" => DateTime.to_iso8601(DateTime.utc_now(:second))
+    })
+  end
 
   @doc """
   Stores the delta link a bootstrap of the calendar feed `feed` ended with,
@@ -140,7 +159,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   def store_bootstrap(integration, {:calendar, id}, link) do
     CalendarIntegrationWebhookQueries.put_calendar_feed(integration, id, %{
       "delta_link" => link,
-      "bootstrapped_at" => DateTime.to_iso8601(DateTime.utc_now(:second))
+      "bootstrapped_at" => DateTime.to_iso8601(DateTime.utc_now(:second)),
+      "failed_at" => nil
     })
   end
 
@@ -169,11 +189,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
 
   @doc """
   Whether the calendar `calendar_id` of the integration is cached by a feed
-  of its own: it has a stored delta link.
+  of its own: it has a stored delta link, and its last read did not fail.
   """
   @spec cached?(CalendarIntegrationSchema.t() | map(), String.t()) :: boolean()
-  def cached?(integration, calendar_id),
-    do: is_binary(stored(integration, calendar_id)["delta_link"])
+  def cached?(integration, calendar_id) do
+    case stored(integration, calendar_id) do
+      %{"delta_link" => link} = entry when is_binary(link) -> is_nil(entry["failed_at"])
+      _uncached -> false
+    end
+  end
 
   @doc """
   Forgets the feeds of the calendars no longer selected, and drops the rows

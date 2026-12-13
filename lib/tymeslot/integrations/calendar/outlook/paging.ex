@@ -120,14 +120,38 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Paging do
   defp handle({:ok, %{status: 410}}, :delta),
     do: {:error, :delta_link_expired, "Delta link expired"}
 
-  defp handle({:ok, %{status: 400, body: body}} = response, :delta) do
+  defp handle({:ok, %{status: 400, body: body}}, :delta) do
     if unusable_link?(body),
       do: {:error, :delta_link_expired, "Delta link refused"},
-      else: handle(response, :list)
+      else: refused(400, body)
   end
+
+  # Graph does not document a delta read for every calendar
+  # (`Outlook.CalendarFeed`), and answers one it will not serve with a 400
+  # or a 501. Neither is a passing fault: a 501 is not counted against
+  # Graph's health as other 5xx are (it would open the breaker every account
+  # shares) and is not retried, and the caller logs the refusal, with
+  # Graph's error code, once per read.
+  defp handle({:ok, %{status: 501, body: body}}, :delta), do: refused(501, body)
 
   defp handle(response, _kind),
     do: ApiResponse.handle(response, label: "Outlook Calendar", custom: &GraphStatus.classify/1)
+
+  defp refused(status, body) do
+    detail = if code = error_code(body), do: " #{code}", else: ""
+    {:error, :refused, "Graph refused the delta read (HTTP #{status}#{detail})"}
+  end
+
+  defp error_code(%{"error" => %{"code" => code}}) when is_binary(code), do: code
+
+  defp error_code(body) when is_binary(body) do
+    case Jason.decode(body) do
+      {:ok, %{} = decoded} -> error_code(decoded)
+      _not_json -> nil
+    end
+  end
+
+  defp error_code(_body), do: nil
 
   defp unusable_link?(%{"error" => %{"code" => code}})
        when code in ["syncStateNotFound", "syncStateInvalid"],

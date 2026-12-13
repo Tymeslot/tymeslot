@@ -23,8 +23,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.SyncCycle
+  alias Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.SyncOutlookCalendarWorker
 
   # The circuit breaker runs the reads in its own process.
@@ -364,10 +366,83 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
     end
   end
 
+  describe "a calendar whose delta read Graph refuses" do
+    setup do
+      LogCapture.attach(scope: :test)
+      :ok
+    end
+
+    for {status, code} <- [{501, "NotImplemented"}, {400, "ErrorInvalidRequest"}] do
+      test "is read once a sync, logged once, and read live meanwhile (#{status})" do
+        integration = outlook()
+
+        graph(%{
+          {:link, "d0"} => page([], "d1"),
+          {:start, "pat-cal"} => refusal(unquote(status), unquote(code)),
+          {:start, "jo-cal"} => page([], "j1")
+        })
+
+        sync(integration)
+
+        assert pat_reads() == 1
+        assert [failure] = feed_logs()
+        assert LogCapture.dump(failure) =~ "HTTP #{unquote(status)} #{unquote(code)}"
+        assert "pat-cal" in uncached(integration)
+
+        graph(%{
+          {:link, "d1"} => page([], "d2"),
+          {:start, "pat-cal"} => refusal(unquote(status), unquote(code)),
+          {:link, "j1"} => page([], "j2")
+        })
+
+        sync(integration)
+        assert pat_reads() == 1
+        assert length(feed_logs()) == 1
+      end
+    end
+
+    test "is read live from a refused delta read until a read succeeds" do
+      integration = outlook()
+      first_sync(integration)
+      requested()
+      refute "pat-cal" in uncached(integration)
+
+      graph(%{
+        {:link, "d1"} => page([], "d2"),
+        {:link, "p1"} => refusal(501, "NotImplemented"),
+        {:link, "j1"} => page([], "j2")
+      })
+
+      sync(integration)
+      assert pat_reads() == 1
+      assert "pat-cal" in uncached(integration)
+
+      graph(%{
+        {:link, "d2"} => page([], "d3"),
+        {:link, "p1"} => page([], "p2"),
+        {:link, "j2"} => page([], "j3")
+      })
+
+      sync(integration)
+      refute "pat-cal" in uncached(integration)
+    end
+  end
+
   defp deselect(calendar_list, calendar_id) do
     Enum.map(calendar_list, fn
       %{"id" => ^calendar_id} = calendar -> Map.put(calendar, "selected", false)
       calendar -> calendar
     end)
   end
+
+  defp pat_reads, do: Enum.count(requested(), &(&1 =~ "pat-cal" or &1 =~ "deltatoken=p"))
+
+  defp feed_logs do
+    for %{level: level} = event <- LogCapture.drain(),
+        level in [:warning, :error],
+        do: event
+  end
+
+  defp uncached(integration),
+    do: integration |> reload() |> UncachedCalendars.calendars() |> Enum.map(& &1.id)
 end

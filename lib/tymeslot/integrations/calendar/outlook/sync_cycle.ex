@@ -24,9 +24,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   bootstrap again.
 
   The default feed's result is the cycle's. Another calendar's feed that
-  fails, whatever the reason, is logged and read again on the next cycle:
-  one calendar its owner stopped sharing must not stop the account syncing,
-  nor have it flagged for reconnection.
+  fails, whatever the reason, is logged once and read again on the next
+  cycle, and until a read succeeds the calendar is not taken to be cached
+  (`CalendarFeed.mark_failed/2`), so the published free/busy reads it live:
+  one calendar its owner stopped sharing, or whose delta read Graph will not
+  serve, must not stop the account syncing, nor have it flagged for
+  reconnection.
 
   A cycle whose default feed completed broadcasts
   `SyncBroadcast.broadcast_sync_complete/2`, so the dashboard's progress
@@ -76,8 +79,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
 
     for feed <- CalendarFeed.calendar_feeds(integration) do
       case refresh(integration, feed) do
-        :ok -> :ok
-        failure -> log_calendar_failure(integration, failure)
+        :ok ->
+          :ok
+
+        failure ->
+          CalendarFeed.mark_failed(integration, feed)
+          log_calendar_failure(integration, failure)
       end
     end
   end
@@ -108,11 +115,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
             {:error, :unauthorized}
 
           failure when delta_result == :ok and failure != :ok ->
-            log_bootstrap_failure(integration, failure)
+            log_bootstrap_failure(integration, feed, failure)
             :ok
 
           bootstrap_result ->
-            bootstrap_outcome(bootstrap_result, integration)
+            bootstrap_outcome(bootstrap_result, integration, feed)
         end
     end
   end
@@ -147,7 +154,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   end
 
   defp bootstrap(integration, feed),
-    do: integration |> run_bootstrap(feed) |> bootstrap_outcome(integration)
+    do: integration |> run_bootstrap(feed) |> bootstrap_outcome(integration, feed)
 
   defp run_bootstrap(integration, :default) do
     case Config.outlook_calendar_api_module().bootstrap_sync(integration) do
@@ -169,29 +176,43 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
     end
   end
 
-  defp bootstrap_outcome(:ok, _integration), do: :ok
+  defp bootstrap_outcome(:ok, _integration, _feed), do: :ok
 
-  defp bootstrap_outcome({:error, :unauthorized, _message}, _integration),
+  defp bootstrap_outcome({:error, :unauthorized, _message}, _integration, _feed),
     do: {:error, :unauthorized}
 
-  defp bootstrap_outcome(error, integration) do
-    log_bootstrap_failure(integration, error)
+  defp bootstrap_outcome(error, integration, :default) do
+    log_bootstrap_failure(integration, :default, error)
     {:error, {:bootstrap_failed, error_class(error)}}
   end
 
-  defp log_bootstrap_failure(integration, error) do
+  # Logged once, with what Graph answered, by `log_calendar_failure/2`.
+  defp bootstrap_outcome(error, _integration, _feed),
+    do: {:error, {:bootstrap_failed, error_class(error)}, error}
+
+  defp log_bootstrap_failure(integration, feed, error) do
     Logger.warning("Outlook bootstrap failed during refresh",
       calendar_integration_id: integration.id,
+      feed: feed_kind(feed),
       error: LogFormat.reason(error)
     )
   end
 
   defp log_calendar_failure(integration, failure) do
+    error =
+      case failure do
+        {:error, _failure, answer} -> answer
+        failure -> failure
+      end
+
     Logger.warning("Outlook calendar feed failed; reading it again on the next sync",
       calendar_integration_id: integration.id,
-      error: LogFormat.reason(failure)
+      error: LogFormat.reason(error)
     )
   end
+
+  defp feed_kind(:default), do: :default
+  defp feed_kind({:calendar, _id}), do: :calendar
 
   defp error_class({:error, type, _message}) when is_atom(type),
     do: ErrorAnalysis.classify_error(type)
