@@ -121,6 +121,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   @doc """
   Stores `link`, the delta link a delta read of the feed ended with. Nil
   clears it, so that the next read bootstraps the feed again.
+
+  A calendar feed is written only while it is stored: one dropped during
+  the read (`drop_unselected/1`) stays dropped, so that the calendar, once
+  selected again, is read afresh and silently (`first_read?/2`) rather than
+  from where this read left off.
   """
   @spec store_link(CalendarIntegrationSchema.t(), t(), String.t() | nil) ::
           :ok | {:error, Ecto.Changeset.t()}
@@ -133,10 +138,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
 
   def store_link(integration, {:calendar, id}, link),
     do:
-      CalendarIntegrationWebhookQueries.put_calendar_feed(integration, id, %{
-        "delta_link" => link,
-        "failed_at" => nil
-      })
+      CalendarIntegrationWebhookQueries.put_calendar_feed(
+        integration,
+        id,
+        %{"delta_link" => link, "failed_at" => nil},
+        existing_only: true
+      )
 
   @doc """
   Records that a read of the calendar feed `feed` failed just now, so the

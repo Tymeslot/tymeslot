@@ -21,7 +21,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
 
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
+  alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.SyncCycle
   alias Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
@@ -85,7 +87,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
 
   # Graph as this account sees it, recording every request: `feeds` maps a
   # delta link's token (`{:link, token}`) or a calendar's first delta read
-  # (`{:start, calendar_id}`) to its answer, and `events` an event path to
+  # (`{:start, calendar_id}`) to its answer, or to a function answering it
+  # (for something to happen while Graph is read), and `events` an event path to
   # the event, or the answer Graph gives for it. Anything else is not found.
   defp graph(feeds, events \\ %{}) do
     test_pid = self()
@@ -97,10 +100,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
 
       cond do
         token ->
-          Map.fetch!(feeds, {:link, token})
+          feeds |> Map.fetch!({:link, token}) |> answer()
 
         String.ends_with?(path, "/calendarView/delta") ->
-          Map.fetch!(feeds, {:start, path |> String.split("/") |> Enum.at(3)})
+          feeds |> Map.fetch!({:start, path |> String.split("/") |> Enum.at(3)}) |> answer()
 
         true ->
           case Map.fetch(events, path) do
@@ -111,6 +114,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
       end
     end)
   end
+
+  defp answer(fun) when is_function(fun, 0), do: fun.()
+  defp answer(response), do: response
 
   defp requested do
     receive do
@@ -470,7 +476,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
         sync(integration)
 
         assert [failure] =
-                 Enum.filter(feed_logs(), &(LogCapture.dump(&1) =~ "Outlook calendar feed failed"))
+                 Enum.filter(
+                   feed_logs(),
+                   &(LogCapture.dump(&1) =~ "Outlook calendar feed failed")
+                 )
 
         assert LogCapture.dump(failure) =~ "HTTP #{unquote(status)} #{unquote(code)}"
       end
@@ -500,6 +509,28 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
 
       sync(integration)
       refute "pat-cal" in uncached(integration)
+    end
+  end
+
+  describe "a calendar dropped while its delta read is under way" do
+    test "is read afresh, silently, rather than from the link that read ended with" do
+      integration = outlook()
+      first_sync(integration)
+
+      graph(%{
+        {:link, "d1"} => page([], "d2"),
+        {:link, "p1"} => fn ->
+          CalendarIntegrationWebhookQueries.drop_calendar_feeds(integration, ["pat-cal"])
+          page([], "p2")
+        end,
+        {:link, "j1"} => page([], "j2")
+      })
+
+      sync(integration)
+
+      reloaded = reload(integration)
+      assert CalendarFeed.link(reloaded, {:calendar, "pat-cal"}) == nil
+      assert CalendarFeed.first_read?(reloaded, {:calendar, "pat-cal"})
     end
   end
 
