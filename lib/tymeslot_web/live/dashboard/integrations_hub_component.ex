@@ -58,11 +58,17 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
 
   # The account's onboarding and currency problems are about taking
   # payments, which a host settling up without access cannot do, so only
-  # full access turns them into attention items.
+  # full access turns them into attention items. A restricted account can
+  # also block the refunds the host still owes, so it is raised for both.
   defp payment_attention_state(:full, connect_account),
     do: MeetingPayments.connect_display_state(connect_account)
 
-  defp payment_attention_state(_payments_access, _connect_account), do: :not_connected
+  defp payment_attention_state(_payments_access, connect_account) do
+    case MeetingPayments.connect_display_state(connect_account) do
+      :restricted -> :restricted
+      _setup_only -> :not_connected
+    end
+  end
 
   # ── Tabs ──────────────────────────────────────────────────────────
 

@@ -85,13 +85,41 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
       refute render(view) =~ "Total received"
     end
 
-    test "raises no attention about taking payments", %{conn: conn, user: user} do
-      insert(:connect_account, user: user, details_submitted: false)
+    # Each of these only stands between the host and taking payments.
+    for {state, attrs, message} <- [
+          {"incomplete", [details_submitted: false], "Finish connecting Stripe"},
+          {"pending review", [details_submitted: true], "Stripe is still reviewing"},
+          {"unsupported currency",
+           [
+             default_currency: "jpy",
+             details_submitted: true,
+             charges_enabled: true,
+             payouts_enabled: true
+           ], "currency is not supported"}
+        ] do
+      test "raises no attention for an account that is #{state}", %{conn: conn, user: user} do
+        insert(:connect_account, [user: user] ++ unquote(attrs))
 
-      {:ok, _view, html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+        {:ok, _view, html} = live(conn, ~p"/dashboard/integrations?tab=payments")
 
-      refute html =~ "Finish connecting Stripe to accept payments."
-      refute html =~ "needs attention"
+        refute html =~ unquote(message)
+        refute html =~ "needs attention"
+      end
+    end
+
+    # A restricted account can block the refunds the host still owes.
+    test "raises a restricted account, with the error severity dot", %{conn: conn, user: user} do
+      insert(:connect_account,
+        user: user,
+        details_submitted: true,
+        disabled_reason: "requirements.past_due"
+      )
+
+      {:ok, view, html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+
+      assert html =~ "1 connection needs attention - Your Stripe account is restricted."
+      assert html =~ "bg-red-500"
+      assert has_element?(view, "#payments-settle-only")
     end
 
     test "refuses a currency change sent to the screen", %{conn: conn, user: user} do
