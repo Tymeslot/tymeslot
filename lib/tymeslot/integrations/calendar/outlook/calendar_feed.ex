@@ -42,6 +42,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
+  alias Tymeslot.Integrations.Calendar.CalendarSelectionQueries
   alias Tymeslot.Integrations.Calendar.HTTP
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
@@ -121,6 +122,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   @doc """
   Stores `link`, the delta link a delta read of the feed ended with. Nil
   clears it, so that the next read bootstraps the feed again.
+
+  A calendar feed is written only while it is stored: one dropped during
+  the read (`drop_unselected/1`) stays dropped, so that the calendar, once
+  selected again, is read afresh and silently (`first_read?/2`) rather than
+  from where this read left off.
   """
   @spec store_link(CalendarIntegrationSchema.t(), t(), String.t() | nil) ::
           :ok | {:error, Ecto.Changeset.t()}
@@ -133,10 +139,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
 
   def store_link(integration, {:calendar, id}, link),
     do:
-      CalendarIntegrationWebhookQueries.put_calendar_feed(integration, id, %{
-        "delta_link" => link,
-        "failed_at" => nil
-      })
+      CalendarIntegrationWebhookQueries.put_calendar_feed(
+        integration,
+        id,
+        %{"delta_link" => link, "failed_at" => nil},
+        existing_only: true
+      )
 
   @doc """
   Records that a read of the calendar feed `feed` failed just now, so the
@@ -153,15 +161,32 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   Stores the delta link a bootstrap of the calendar feed `feed` ended with,
   and that it ran now. The default feed's is stored with its subscription
   (`Outlook.GraphSubscription.bootstrap_sync/2`).
+
+  Stored only while the calendar is still selected, read from the row under
+  the lock a change of selection takes (`CalendarSelectionQueries`): a feed
+  deselected, and dropped (`drop_unselected/1`), during the read stays
+  dropped, so that the calendar, once selected again, is read afresh and
+  silently (`first_read?/2`) rather than from where this read left off. A
+  deselection that comes after the write finds the feed to drop.
   """
   @spec store_bootstrap(CalendarIntegrationSchema.t(), {:calendar, String.t()}, String.t() | nil) ::
           :ok
-  def store_bootstrap(integration, {:calendar, id}, link) do
-    CalendarIntegrationWebhookQueries.put_calendar_feed(integration, id, %{
-      "delta_link" => link,
-      "bootstrapped_at" => DateTime.to_iso8601(DateTime.utc_now(:second)),
-      "failed_at" => nil
-    })
+  def store_bootstrap(integration, {:calendar, id} = feed, link) do
+    _stored_or_skipped =
+      CalendarSelectionQueries.with_locked_stored(integration.id, fn row ->
+        if feed in calendar_feeds(row) do
+          {:ok,
+           CalendarIntegrationWebhookQueries.put_calendar_feed(row, id, %{
+             "delta_link" => link,
+             "bootstrapped_at" => DateTime.to_iso8601(DateTime.utc_now(:second)),
+             "failed_at" => nil
+           })}
+        else
+          {:ok, :deselected}
+        end
+      end)
+
+    :ok
   end
 
   @doc """

@@ -25,10 +25,12 @@ defmodule Tymeslot.CalendarGrid.EventVideoTeamsTest do
   import Mox
   import Tymeslot.Test.CalendarGridHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EventCreation
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.VideoSyncWorker
 
@@ -223,6 +225,46 @@ defmodule Tymeslot.CalendarGrid.EventVideoTeamsTest do
 
       assert [{:graph, :post, "#{@graph}/me/events", _body}, {:update, payload}] = mailbox()
       assert payload.description == "Agenda\n\nJoin video call: #{url}"
+    end
+  end
+
+  describe "Teams from the calendar's own account for an event in a calendar shared with it" do
+    setup ctx do
+      calendar =
+        ctx.calendar
+        |> Changeset.change(
+          calendar_list: [
+            %{"id" => "outlook-calendar-1", "primary" => true, "selected" => true},
+            %{
+              "id" => "pat-cal",
+              "selected" => true,
+              "owner_name" => "Pat Principal",
+              "owner_address" => "pat@example.com"
+            }
+          ]
+        )
+        |> Repo.update!()
+
+      %{calendar: calendar}
+    end
+
+    test "switches the meeting on through that calendar when chosen for an existing event", ctx do
+      event = insert_event(ctx.calendar, %{@planning | provider_calendar_id: "pat-cal"})
+
+      assert {:ok, _url} = Changes.change_event_video(ctx.user.id, event, ctx.teams.id)
+
+      assert [{:patch, patched, _body}] = graph_requests()
+      assert patched == "#{@graph}/me/calendars/pat-cal/events/#{@grid_event_id}"
+    end
+
+    test "switches the meeting on through that calendar when the event is created with it", ctx do
+      expect_create()
+      payload = put_in(create_payload(ctx, ctx.teams), [:creating, :calendar_id], "pat-cal")
+
+      assert {:ok, _result} = EventCreation.run_create_event(payload)
+
+      assert [{:patch, patched, _body}] = graph_requests()
+      assert patched == "#{@graph}/me/calendars/pat-cal/events/#{@grid_event_id}"
     end
   end
 

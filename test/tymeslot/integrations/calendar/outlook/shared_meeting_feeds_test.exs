@@ -21,7 +21,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
 
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
+  alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.SyncCycle
   alias Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
@@ -85,8 +87,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
 
   # Graph as this account sees it, recording every request: `feeds` maps a
   # delta link's token (`{:link, token}`) or a calendar's first delta read
-  # (`{:start, calendar_id}`) to its answer, and `events` an event path to
-  # the event. Anything else is not found.
+  # (`{:start, calendar_id}`) to its answer, or to a function answering it
+  # (for something to happen while Graph is read), and `events` an event path to
+  # the event, or the answer Graph gives for it. Anything else is not found.
   defp graph(feeds, events \\ %{}) do
     test_pid = self()
 
@@ -97,19 +100,23 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
 
       cond do
         token ->
-          Map.fetch!(feeds, {:link, token})
+          feeds |> Map.fetch!({:link, token}) |> answer()
 
         String.ends_with?(path, "/calendarView/delta") ->
-          Map.fetch!(feeds, {:start, path |> String.split("/") |> Enum.at(3)})
+          feeds |> Map.fetch!({:start, path |> String.split("/") |> Enum.at(3)}) |> answer()
 
         true ->
           case Map.fetch(events, path) do
+            {:ok, {:ok, %Req.Response{}} = answer} -> answer
             {:ok, event} -> {:ok, %Req.Response{status: 200, body: Jason.encode!(event)}}
             :error -> refusal(404, "ErrorItemNotFound")
           end
       end
     end)
   end
+
+  defp answer(fun) when is_function(fun, 0), do: fun.()
+  defp answer(response), do: response
 
   defp requested do
     receive do
@@ -250,6 +257,59 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
       sync(integration)
 
       assert row(integration) == {"pat-cal", "pat-standup", "Pat's stand-up"}
+    end
+
+    test "tries the next colleague's copy when the first one is gone" do
+      integration = outlook()
+
+      graph(%{
+        {:link, "d0"} => page([copy("host-standup")], "d1"),
+        {:start, "pat-cal"} => page([copy("pat-standup")], "p1"),
+        {:start, "jo-cal"} => page([copy("jo-standup")], "j1")
+      })
+
+      sync(integration)
+
+      graph(
+        %{
+          {:link, "d1"} => page([removed("host-standup")], "d2"),
+          {:link, "p1"} => page([], "p2"),
+          {:link, "j1"} => page([], "j2")
+        },
+        %{"/me/calendars/jo-cal/events/jo-standup" => copy("jo-standup", "Jo's stand-up")}
+      )
+
+      sync(integration)
+
+      assert row(integration) == {"jo-cal", "jo-standup", "Jo's stand-up"}
+    end
+
+    test "keeps the row, filed as the colleague's copy, when that copy cannot be read for now" do
+      integration = outlook()
+      first_sync(integration)
+
+      graph(
+        %{
+          {:link, "d1"} => page([removed("host-standup")], "d2"),
+          {:link, "p1"} => page([], "p2"),
+          {:link, "j1"} => page([], "j2")
+        },
+        %{"/me/calendars/pat-cal/events/pat-standup" => refusal(503, "ServiceUnavailable")}
+      )
+
+      sync(integration)
+
+      assert row(integration) == {"pat-cal", "pat-standup", "Stand-up"}
+
+      # Pat's removal of the copy the row now is still reaches it.
+      graph(%{
+        {:link, "d2"} => page([], "d3"),
+        {:link, "p2"} => page([removed("pat-standup")], "p3"),
+        {:link, "j2"} => page([], "j3")
+      })
+
+      sync(integration)
+      assert row(integration) == nil
     end
 
     test "deletes the row once no selected calendar holds a copy" do
@@ -401,6 +461,30 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
       end
     end
 
+    for {status, code} <- [{404, "ErrorItemNotFound"}, {403, "ErrorAccessDenied"}] do
+      test "logs what Graph answered when a delta read fails (#{status})" do
+        integration = outlook()
+        first_sync(integration)
+        LogCapture.drain()
+
+        graph(%{
+          {:link, "d1"} => page([], "d2"),
+          {:link, "p1"} => refusal(unquote(status), unquote(code)),
+          {:link, "j1"} => page([], "j2")
+        })
+
+        sync(integration)
+
+        assert [failure] =
+                 Enum.filter(
+                   feed_logs(),
+                   &(LogCapture.dump(&1) =~ "Outlook calendar feed failed")
+                 )
+
+        assert LogCapture.dump(failure) =~ "HTTP #{unquote(status)} #{unquote(code)}"
+      end
+    end
+
     test "is read live from a refused delta read until a read succeeds" do
       integration = outlook()
       first_sync(integration)
@@ -425,6 +509,57 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
 
       sync(integration)
       refute "pat-cal" in uncached(integration)
+    end
+  end
+
+  describe "a calendar deselected and dropped while its first read is under way" do
+    test "is read afresh, silently, once selected again" do
+      integration = outlook()
+
+      # The owner deselects Pat's calendar, and another sync drops its feed,
+      # while this sync is still reading it for the first time.
+      graph(%{
+        {:link, "d0"} => page([], "d1"),
+        {:start, "pat-cal"} => fn ->
+          deselected =
+            integration
+            |> reload()
+            |> Changeset.change(calendar_list: deselect(@calendar_list, "pat-cal"))
+            |> Repo.update!()
+
+          CalendarIntegrationWebhookQueries.drop_calendar_feeds(deselected, ["pat-cal"])
+          page([copy("pat-standup")], "p1")
+        end,
+        {:start, "jo-cal"} => page([], "j1")
+      })
+
+      sync(integration)
+
+      reloaded = reload(integration)
+      assert CalendarFeed.link(reloaded, {:calendar, "pat-cal"}) == nil
+      assert CalendarFeed.first_read?(reloaded, {:calendar, "pat-cal"})
+    end
+  end
+
+  describe "a calendar dropped while its delta read is under way" do
+    test "is read afresh, silently, rather than from the link that read ended with" do
+      integration = outlook()
+      first_sync(integration)
+
+      graph(%{
+        {:link, "d1"} => page([], "d2"),
+        {:link, "p1"} => fn ->
+          CalendarIntegrationWebhookQueries.drop_calendar_feeds(integration, ["pat-cal"])
+          page([], "p2")
+        end,
+        {:link, "j1"} => page([], "j2")
+      })
+
+      sync(integration)
+
+      reloaded = reload(integration)
+      assert CalendarFeed.link(reloaded, {:calendar, "pat-cal"}) == nil
+      assert CalendarFeed.first_read?(reloaded, {:calendar, "pat-cal"})
     end
   end
 

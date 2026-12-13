@@ -134,12 +134,28 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Paging do
   # Graph's error code, once per read.
   defp handle({:ok, %{status: 501, body: body}}, :delta), do: refused(501, body)
 
+  # Any other failed delta read: a calendar feed's is logged once a sync from
+  # this message alone, so it names what Graph answered. A rate limit keeps
+  # the message that carries its `Retry-After`.
+  defp handle({:ok, %{status: status, body: body}} = response, :delta) when status >= 300 do
+    case handle(response, :any) do
+      {:error, type, _message} when type != :rate_limited ->
+        {:error, type, "Graph answered the delta read with #{answer(status, body)}"}
+
+      other ->
+        other
+    end
+  end
+
   defp handle(response, _kind),
     do: ApiResponse.handle(response, label: "Outlook Calendar", custom: &GraphStatus.classify/1)
 
-  defp refused(status, body) do
+  defp refused(status, body),
+    do: {:error, :refused, "Graph refused the delta read (#{answer(status, body)})"}
+
+  defp answer(status, body) do
     detail = if code = error_code(body), do: " #{code}", else: ""
-    {:error, :refused, "Graph refused the delta read (HTTP #{status}#{detail})"}
+    "HTTP #{status}#{detail}"
   end
 
   defp error_code(%{"error" => %{"code" => code}}) when is_binary(code), do: code

@@ -264,19 +264,31 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
 
   @doc """
   Merges `fields` into the stored feed of the Outlook calendar `calendar_id`
-  (`graph_calendar_feeds`), creating it when there is none.
+  (`graph_calendar_feeds`), creating it when there is none, unless
+  `existing_only: true` is given.
 
   One atomic jsonb edit rather than a changeset over the whole map: a sync
   writes each calendar's feed from the integration it loaded at the start,
   so replacing the map would drop what it wrote for another calendar
   earlier in the same run.
   """
-  @spec put_calendar_feed(CalendarIntegrationSchema.t(), String.t(), map()) :: :ok
-  def put_calendar_feed(%CalendarIntegrationSchema{id: id}, calendar_id, fields)
+  @spec put_calendar_feed(CalendarIntegrationSchema.t(), String.t(), map(), keyword()) :: :ok
+  def put_calendar_feed(%CalendarIntegrationSchema{id: id}, calendar_id, fields, opts \\ [])
       when is_binary(calendar_id) and is_map(fields) do
+    integration = from(ci in CalendarIntegrationSchema, where: ci.id == ^id)
+
+    integration =
+      if Keyword.get(opts, :existing_only, false),
+        do:
+          where(
+            integration,
+            [ci],
+            fragment("? \\? ?::text", ci.graph_calendar_feeds, ^calendar_id)
+          ),
+        else: integration
+
     query =
-      from(ci in CalendarIntegrationSchema,
-        where: ci.id == ^id,
+      from(ci in integration,
         update: [
           set: [
             graph_calendar_feeds:

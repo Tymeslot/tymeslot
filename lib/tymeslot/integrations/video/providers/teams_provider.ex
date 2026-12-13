@@ -115,6 +115,8 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   # account is also the calendar it was written to (see
   # `Tymeslot.Integrations.MeetingProvisioning.booking_room_placement/1`); the
   # meeting then lives on that event. Otherwise it needs an event of its own.
+  # An event in a calendar another person shares with the account is reached
+  # through that calendar, `:calendar_event_calendar_id`.
   defp create_or_attach(token, config) do
     case Map.get(config, :calendar_event_id) do
       event_id when is_binary(event_id) and event_id != "" ->
@@ -360,20 +362,20 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
 
       :none ->
         :patch
-        |> graph_request(token, event_path(event_id), Payload.online_meeting(config))
+        |> graph_request(token, event_path(event_id, config), Payload.online_meeting(config))
         |> handle_room_event(token, config, :calendar_event)
     end
   end
 
-  defp existing_online_meeting(token, event_id, %{adopt_calendar_meeting: true}),
-    do: read_online_meeting(token, event_id)
+  defp existing_online_meeting(token, event_id, %{adopt_calendar_meeting: true} = config),
+    do: read_online_meeting(token, event_path(event_id, config))
 
   defp existing_online_meeting(_token, _event_id, _config), do: :none
 
   # Any failure to read is left to the write, which reports it properly.
-  defp read_online_meeting(token, event_id) do
+  defp read_online_meeting(token, path) do
     with {:ok, %{status: 200, body: body}} <-
-           graph_request(:get, token, event_path(event_id), nil),
+           graph_request(:get, token, path, nil),
          {:ok, event} <- decode_event(body),
          join_url when is_binary(join_url) <- Payload.join_url(event) do
       {:ok, event}
@@ -506,6 +508,16 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   # Graph ids are base64-like and may carry `/`, `+` or `=`, which must not
   # reach the path unescaped.
   defp event_path(event_id), do: "/me/events/#{URI.encode(event_id, &URI.char_unreserved?/1)}"
+
+  # The booking's or grid event's own event, through the calendar shared with
+  # the account that holds it, if it is in one.
+  defp event_path(event_id, %{calendar_event_calendar_id: calendar_id})
+       when is_binary(calendar_id) and calendar_id != "",
+       do:
+         "/me/calendars/#{URI.encode(calendar_id, &URI.char_unreserved?/1)}" <>
+           "/events/#{URI.encode(event_id, &URI.char_unreserved?/1)}"
+
+  defp event_path(event_id, _config), do: event_path(event_id)
 
   defp graph_headers(token), do: [HttpAuth.bearer(token), {"Content-Type", "application/json"}]
 

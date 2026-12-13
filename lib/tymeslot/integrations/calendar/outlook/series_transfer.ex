@@ -38,12 +38,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesTransfer do
   that follows sends no cancellation to anyone.
 
   A move to the calendar the series is already on is refused with
-  `:same_calendar` before anything is written. The cache records most
-  Outlook rows as on `"primary"`, whichever calendar holds them, so the
-  cached calendar only settles it when it names a real one: within one
-  integration, the calendar Graph says holds the master is compared with
-  the destination once both are known, and only reads have been sent by
-  then.
+  `:same_calendar` before anything is written. The cache files a row under
+  the calendar that holds its event, except a row cached before the
+  account's calendars were discovered, which names the default one
+  `"primary"`. So the cached calendar settles it only when it names a real
+  one; otherwise, within one integration, the calendar Graph says holds the
+  master is compared with the destination once both are known, and only
+  reads have been sent by then.
 
   Every request goes out on its own integration's API client and with its
   own access token, refreshed as every Outlook call refreshes it. A series
