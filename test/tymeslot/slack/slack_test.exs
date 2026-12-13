@@ -231,15 +231,15 @@ defmodule Tymeslot.SlackTest do
     end
   end
 
-  describe "set_channel/2" do
+  describe "set_channel/3" do
     test "transitions a pending stub to active" do
       user = insert(:user)
 
       {:ok, stub} =
         Slack.complete_oauth(user.id, %{bot_token: "xoxb-new", team_id: "T1", team_name: "Acme"})
 
-      assert {:ok, active} =
-               Slack.set_channel(stub, %{channel_id: "C42", channel_name: "#booking"})
+      attrs = %{channel_id: "C42", channel_name: "#booking"}
+      assert {:ok, active} = Slack.set_channel(stub, attrs, recent_auth(user))
 
       assert SlackIntegrationSchema.status(active) == :active
       assert active.channel_id == "C42"

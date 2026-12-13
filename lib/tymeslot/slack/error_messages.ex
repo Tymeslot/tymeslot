@@ -13,7 +13,7 @@ defmodule Tymeslot.Slack.ErrorMessages do
 
   Accepts the exact `{:error, term()}` shapes returned by
   `Tymeslot.Slack.test_integration/1`, delivery worker callbacks, and
-  `Tymeslot.Slack.set_channel/2` failures.
+  `Tymeslot.Slack.set_channel/3` failures.
   """
   @spec translate_error(term()) :: String.t()
   def translate_error({:error, reason}), do: translate_error(reason)

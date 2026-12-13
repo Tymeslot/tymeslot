@@ -2,9 +2,9 @@ defmodule Tymeslot.Slack.RecentAuthTest do
   @moduledoc """
   An integration posts every booking's attendee details to Slack, so starting
   the app install, saving a new integration, or pointing one at a new webhook
-  URL needs a recent sign-in (`Tymeslot.Auth.RecentAuth`); a refusal leaves
-  nothing written and signs no state. Changes that send nothing elsewhere need
-  none.
+  URL or channel needs a recent sign-in (`Tymeslot.Auth.RecentAuth`); a
+  refusal leaves nothing written and signs no state. Changes that send nothing
+  elsewhere need none.
   """
 
   use Tymeslot.DataCase, async: true
@@ -156,6 +156,66 @@ defmodule Tymeslot.Slack.RecentAuthTest do
              })
 
     assert {updated.name, updated.events} == {"Renamed", ["meeting.cancelled"]}
+  end
+
+  defp oauth_integration(user, channel_id) do
+    insert(:slack_integration,
+      user: user,
+      app_mode: :oauth,
+      bot_token_encrypted: Encryption.encrypt("xoxb-test-token"),
+      channel_id: channel_id,
+      channel_name: channel_id && "#bookings"
+    )
+  end
+
+  @other_channel %{channel_id: "C999", channel_name: "#everyone"}
+
+  test "update_integration/3 refuses a new channel without a recent sign-in" do
+    user = insert(:user)
+    integration = oauth_integration(user, "C123")
+
+    assert Slack.update_integration(integration, @other_channel, lapsed_auth(user)) ==
+             {:error, :reauthentication_required}
+
+    assert Slack.update_integration(integration, %{"channel_id" => "C999"}) ==
+             {:error, :reauthentication_required}
+
+    assert Repo.reload!(integration).channel_id == "C123"
+  end
+
+  test "update_integration/3 saves a new channel with a recent sign-in, the same one with none" do
+    user = insert(:user)
+    integration = oauth_integration(user, "C123")
+
+    assert {:ok, %{channel_id: "C999"} = moved} =
+             Slack.update_integration(integration, @other_channel, recent_auth(user))
+
+    age_sessions(user)
+
+    assert {:ok, %{channel_id: "C999", name: "Renamed"}} =
+             Slack.update_integration(moved, %{channel_id: "C999", name: "Renamed"})
+  end
+
+  test "set_channel/3 refuses a channel without a recent sign-in" do
+    user = insert(:user)
+    pending = oauth_integration(user, nil)
+
+    assert Slack.set_channel(pending, @other_channel, lapsed_auth(user)) ==
+             {:error, :reauthentication_required}
+
+    assert Slack.set_channel(pending, @other_channel) == {:error, :reauthentication_required}
+    assert Repo.reload!(pending).channel_id == nil
+  end
+
+  test "set_channel/3 sets a channel with a recent sign-in, the same one again with none" do
+    user = insert(:user)
+    pending = oauth_integration(user, nil)
+
+    assert {:ok, %{channel_id: "C999"} = active} =
+             Slack.set_channel(pending, @other_channel, recent_auth(user))
+
+    age_sessions(user)
+    assert {:ok, %{channel_id: "C999"}} = Slack.set_channel(active, @other_channel)
   end
 
   test "toggling, disconnecting and deleting need none" do
