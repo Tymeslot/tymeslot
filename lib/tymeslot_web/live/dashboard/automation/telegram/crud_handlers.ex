@@ -29,7 +29,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
       if bot_mode == :own do
         test_and_save_telegram(socket.assigns.current_user.id, sanitized, socket, params)
       else
-        test_and_update_telegram(sanitized, socket)
+        test_and_update_telegram(sanitized, socket, params)
       end
     end)
   end
@@ -165,7 +165,10 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
   defp await_identity(socket, event, params),
     do: ConfirmIdentityComponent.request(socket, {event, %{"telegram" => params}})
 
-  defp test_and_update_telegram(sanitized, socket) do
+  # Saves a shared-bot stub, which takes neither chat nor token from the form,
+  # so the context asks for no sign-in here today; the refusal is still met
+  # like every other save's should that change.
+  defp test_and_update_telegram(sanitized, socket, params) do
     case socket.assigns.telegram_form_data do
       nil ->
         Flash.error(
@@ -175,7 +178,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
         {:noreply, socket}
 
       integration ->
-        case Telegram.update_integration(integration, sanitized) do
+        case Telegram.update_integration(integration, sanitized, session_opts(socket)) do
           {:ok, _updated} ->
             if socket.assigns.telegram_link_timer do
               Process.cancel_timer(socket.assigns.telegram_link_timer)
@@ -199,6 +202,9 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
             errors = FormErrors.first_per_field(changeset)
             Flash.error(dgettext("dashboard_automation_chat", "Failed to save integration"))
             {:noreply, assign(socket, :telegram_form_errors, errors)}
+
+          {:error, :reauthentication_required} ->
+            {:noreply, await_identity(socket, "create_telegram", params)}
 
           {:error, reason} when is_access_error(reason) ->
             {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
