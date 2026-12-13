@@ -346,7 +346,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
       meeting: meeting
     } do
       integration =
-        outlook_feeds(integration, %{"pat-cal" => %{"delta_link" => nil}})
+        outlook_feeds(integration, %{
+          "pat-cal" => %{"delta_link" => nil, "bootstrapped_at" => "2030-05-20T00:00:00Z"}
+        })
 
       assert :ok = SyncCycle.run(integration)
 

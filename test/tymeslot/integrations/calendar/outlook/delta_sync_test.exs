@@ -195,7 +195,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSyncTest do
       assert {:error, :not_found} =
                ProviderCalendarEventQueries.get_by_uid(integration.id, "uid-gone")
 
-      assert_receive {:calendar_events_updated, ^user_id, ["graph-id-gone"]}
+      assert_receive {:calendar_events_updated, ^user_id, ["uid-gone"]}
     end
 
     # A removal-only sweep upserts nothing, so the availability invalidation

@@ -36,6 +36,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
   alias Tymeslot.Integrations.Calendar.HTTP
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
+  alias Tymeslot.Integrations.Calendar.Outlook.FeedHoldings
   alias Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs
   alias Tymeslot.Integrations.Calendar.Outlook.Paging
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
@@ -67,9 +68,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
       read_at = DateTime.utc_now(:microsecond)
 
       with {:ok, {events, delta_link}} <-
-             fetch_initial_delta(token, CalendarFeed.delta_path(feed)),
+             fetch_initial_delta(token, feed),
            {:ok, calendar_events, master_reads} <-
              normalise_delta_events(events, {integration, calendar_id}, read_at),
+           # Only the copies whose rows this feed stands for (`FeedHoldings`).
+           {calendar_events, filed_uids} =
+             FeedHoldings.claim(integration, feed, calendar_events, replace: true),
            :ok <-
              SeriesRules.refresh(
                integration.id,
@@ -80,7 +84,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
            # Through `Sync.upsert_cache/2` for the ownership flagging it adds;
            # see the note in `DeltaSync.apply_delta/3`.
            {:ok, _count} <- Sync.upsert_cache(integration, calendar_events) do
-        CalendarFeed.relabel(integration, feed, Enum.map(calendar_events, & &1.uid))
+        CalendarFeed.relabel(integration, feed, filed_uids)
 
         # Before the link is stored, so that a crash here leaves the next
         # sweep to bootstrap again.
@@ -358,10 +362,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
     end
   end
 
-  defp fetch_initial_delta(token, delta_path) do
+  defp fetch_initial_delta(token, feed) do
     result =
       CalendarCircuitBreaker.call(:outlook, fn ->
-        Paging.delta_all(token, {:start, delta_path, initial_delta_params()})
+        Paging.delta_all(token, {:start, CalendarFeed.delta_path(feed), initial_delta_params()})
       end)
 
     case unwrap_breaker_result(result) do

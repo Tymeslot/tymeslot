@@ -8,12 +8,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   selected calendar, the account's own and the ones other people share with
   it, has a feed of its own, `{:calendar, id}`, reading
   `/me/calendars/{id}/calendarView/delta`, stored in `graph_calendar_feeds`
-  under the calendar's id: its delta link (`"delta_link"`) and when the
-  bootstrap that issued it ran (`"bootstrapped_at"`). Each feed's rows are
-  filed under its calendar's id.
+  under the calendar's id: its delta link (`"delta_link"`), when the
+  bootstrap that issued it ran (`"bootstrapped_at"`) and the copies of
+  meetings it yielded to another feed (`"yielded"`,
+  `Outlook.FeedHoldings`). Each feed's rows are filed under its calendar's
+  id, but for the meetings another feed stands for.
 
-  A calendar with no entry has never been read. Its first bootstrap caches
-  what it finds without reconciling the meetings linked to it
+  A calendar never bootstrapped has never been read. Its first bootstrap
+  caches what it finds without reconciling the meetings linked to it
   (`first_read?/2`): what it would see as changed may have changed months
   ago, while nothing was reading the calendar, and acting on it now would
   move or cancel bookings and tell their guests. A feed whose link Graph
@@ -38,6 +40,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   alias Tymeslot.Integrations.Calendar.HTTP
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
+  alias Tymeslot.Integrations.Calendar.Outlook.FeedHoldings
   alias Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Sync
@@ -90,7 +93,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   """
   @spec first_read?(CalendarIntegrationSchema.t(), t()) :: boolean()
   def first_read?(_integration, :default), do: false
-  def first_read?(integration, {:calendar, id}), do: is_nil(stored(integration, id))
+
+  def first_read?(integration, {:calendar, id}),
+    do: not Map.has_key?(stored(integration, id) || %{}, "bootstrapped_at")
 
   @doc """
   When the bootstrap that issued the feed's link ran, or nil when that is
@@ -173,9 +178,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   @doc """
   Forgets the feeds of the calendars no longer selected, and drops the rows
   they cached: the rows go first, so that a failure leaves the feed to be
-  forgotten on the next run. The rows are not deletions: no meeting is
-  reconciled, and the organiser's choices on them stay, for the calendar may
-  be selected again.
+  forgotten on the next run. A row of a meeting another selected feed holds
+  a copy of is handed to that feed instead (`FeedHoldings.release/2`). The
+  rows are not deletions: no meeting is reconciled, and the organiser's
+  choices on them stay, for the calendar may be selected again.
   """
   @spec drop_unselected(CalendarIntegrationSchema.t()) :: :ok | {:error, term()}
   def drop_unselected(%CalendarIntegrationSchema{} = integration) do
@@ -188,6 +194,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   end
 
   defp drop(integration, calendar_ids) do
+    FeedHoldings.release(integration, calendar_ids)
+
     case IntegrationCacheQueries.replace_cached_rows(
            integration.id,
            {:calendars, calendar_ids},

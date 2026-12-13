@@ -296,6 +296,58 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
     :ok
   end
 
+  @doc """
+  Updates what the feed of the Outlook calendar `calendar_id` yielded
+  (`Outlook.FeedHoldings`): adds `added`, its event ids by uid, and forgets
+  `forgotten`, by uid. With `replace: true` the feed's yielded copies
+  become `added` alone. Atomic, as `put_calendar_feed/3` is, and for the
+  same reason.
+  """
+  @spec update_yielded(CalendarIntegrationSchema.t(), String.t(), map(), [String.t()], keyword()) ::
+          :ok
+  def update_yielded(
+        %CalendarIntegrationSchema{id: id},
+        calendar_id,
+        added,
+        forgotten,
+        opts \\ []
+      )
+      when is_binary(calendar_id) and is_map(added) and is_list(forgotten) do
+    # A null list of forgotten uids starts from no copies at all.
+    forgotten = if Keyword.get(opts, :replace, false), do: nil, else: forgotten
+
+    query =
+      from(ci in CalendarIntegrationSchema,
+        where: ci.id == ^id,
+        update: [
+          set: [
+            graph_calendar_feeds:
+              fragment(
+                """
+                COALESCE(?, '{}'::jsonb) || jsonb_build_object(?::text,
+                  COALESCE(? -> ?::text, '{}'::jsonb) || jsonb_build_object('yielded',
+                    CASE WHEN ?::text[] IS NULL THEN '{}'::jsonb
+                    ELSE COALESCE(? -> ?::text -> 'yielded', '{}'::jsonb) - ?::text[] END
+                    || ?::jsonb))
+                """,
+                ci.graph_calendar_feeds,
+                ^calendar_id,
+                ci.graph_calendar_feeds,
+                ^calendar_id,
+                ^forgotten,
+                ci.graph_calendar_feeds,
+                ^calendar_id,
+                ^forgotten,
+                type(^added, :map)
+              )
+          ]
+        ]
+      )
+
+    Repo.update_all(query, [])
+    :ok
+  end
+
   @doc "Forgets the stored feeds of the Outlook calendars `calendar_ids`."
   @spec drop_calendar_feeds(CalendarIntegrationSchema.t(), [String.t()]) :: :ok
   def drop_calendar_feeds(%CalendarIntegrationSchema{id: id}, calendar_ids)

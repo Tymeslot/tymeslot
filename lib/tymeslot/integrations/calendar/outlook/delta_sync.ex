@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
+  alias Tymeslot.Integrations.Calendar.Outlook.FeedHoldings
   alias Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs
   alias Tymeslot.Integrations.Calendar.Outlook.Paging
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
@@ -139,9 +140,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   # is told apart from every other hard failure and the caller flags the
   # integration for reconnection rather than retrying.
   defp handle_fetch_result({:error, :unauthorized}, {integration, _feed}, _read_at) do
-    Logger.warning("Outlook delta fetch unauthorised",
-      calendar_integration_id: integration.id
-    )
+    Logger.warning("Outlook delta fetch unauthorised", calendar_integration_id: integration.id)
 
     {:error, :unauthorized}
   end
@@ -181,22 +180,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
 
   defp apply_delta({integration, feed}, events, new_delta_link, read_at) do
     {removed, changed} = Enum.split_with(events, &Map.has_key?(&1, "@removed"))
-    calendar_id = CalendarFeed.calendar_id(integration, feed)
 
-    # The stubs an earlier sweep of this feed could not complete are tried
-    # again: the delta will not list them again until their series changes.
-    # Not the ones this delta lists or removes, which it supersedes.
-    retry =
-      OccurrenceStubs.unresolved(
-        integration,
-        CalendarFeed.rows(integration, feed),
-        Enum.map(events, & &1["id"])
-      )
+    {calendar_events, filed_uids, master_reads} =
+      claim_changed({integration, feed}, changed, Enum.map(events, & &1["id"]), read_at)
 
-    {calendar_events, master_reads} =
-      build_calendar_events(changed, retry, {integration, calendar_id}, read_at)
-
-    removed_uids = process_removed(removed, integration)
+    removed_uids = remove(integration, feed, removal_refs(removed))
 
     :ok =
       SeriesRules.refresh(integration.id, calendar_events, SeriesMaster.reader(integration),
@@ -210,7 +198,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
     # payload-level `tymeslot_origin?/1` check cannot recognise, so without
     # this the delta sweep cached every one of them as server-owned.
     with {:ok, _count} <- Sync.upsert_cache(integration, calendar_events),
-         :ok <- reconcile_and_announce({integration, feed}, calendar_events, removed_uids),
+         :ok <-
+           reconcile_and_announce(
+             {integration, feed},
+             {calendar_events, filed_uids},
+             removed_uids
+           ),
          :ok <- persist_delta_link({integration, feed}, new_delta_link) do
       :ok
     else
@@ -224,6 +217,22 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
         # for the next sweep, so it stays alertable.
         {:error, :hard}
     end
+  end
+
+  # The changed events as this feed's calendar holds them, with the stubs an
+  # earlier sweep of this feed could not complete tried again: the delta
+  # will not list them again until their series changes. Not the ones this
+  # delta lists or removes (`listed`), which it supersedes. Only the copies
+  # whose rows this feed stands for are written (`FeedHoldings`).
+  defp claim_changed({integration, feed}, changed, listed, read_at) do
+    calendar_id = CalendarFeed.calendar_id(integration, feed)
+    retry = OccurrenceStubs.unresolved(integration, CalendarFeed.rows(integration, feed), listed)
+
+    {calendar_events, master_reads} =
+      build_calendar_events(changed, retry, {integration, calendar_id}, read_at)
+
+    {written, filed_uids} = FeedHoldings.claim(integration, feed, calendar_events)
+    {written, filed_uids, master_reads}
   end
 
   # The post-commit work the webhook path gets through
@@ -241,26 +250,30 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   # The changed rows are filed under the feed's calendar first
   # (`CalendarFeed.relabel/3`), so the grids the broadcast refreshes read
   # them where they belong.
-  defp reconcile_and_announce({integration, feed}, calendar_events, removed_uids) do
-    CalendarFeed.relabel(integration, feed, Enum.map(calendar_events, & &1.uid))
+  defp reconcile_and_announce({integration, feed}, {calendar_events, filed_uids}, removed_uids) do
+    CalendarFeed.relabel(integration, feed, filed_uids)
     Sync.post_commit_reconciliation(integration, calendar_events)
     announce_removed(integration, removed_uids)
     :ok
   end
 
-  defp process_removed(removed, integration) do
-    refs =
-      for event <- removed,
-          event["iCalUId"] || event["id"],
-          do: %{provider_event_id: event["id"], uid: event["iCalUId"]}
-
-    Sync.reconcile_deletions(integration, refs)
-
-    Enum.map(refs, fn ref -> ref.uid || ref.provider_event_id end)
+  # A removal frees time whether or not a row stood for it: the booking page
+  # reads the calendars live, and its availability is cached too.
+  defp remove(integration, feed, refs) do
+    case FeedHoldings.remove(integration, feed, refs) do
+      [] -> Enum.map(refs, &(&1.uid || &1.provider_event_id))
+      changed -> changed
+    end
   end
 
-  # `Sync.reconcile_deletions/2` has already reconciled the meetings; the
-  # freed times still have to reach availability and the open grids.
+  defp removal_refs(removed) do
+    for event <- removed,
+        event["iCalUId"] || event["id"],
+        do: %{provider_event_id: event["id"], uid: event["iCalUId"]}
+  end
+
+  # `FeedHoldings.remove/3` has already reconciled the meetings; the freed
+  # times still have to reach availability and the open grids.
   defp announce_removed(_integration, []), do: :ok
 
   defp announce_removed(integration, removed_uids) do
