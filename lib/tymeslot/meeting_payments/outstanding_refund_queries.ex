@@ -98,6 +98,14 @@ defmodule Tymeslot.MeetingPayments.OutstandingRefundQueries do
     }
   end
 
+  @doc """
+  Whether the host owes any outstanding refund: whether
+  `outstanding_refunds_for_host/2` would list anything, without its bound.
+  """
+  @spec any_for_host?(integer()) :: boolean()
+  def any_for_host?(host_user_id),
+    do: host_user_id |> outstanding_refunds_query() |> Repo.exists?()
+
   # Cancelled or expired bookings whose money the host still holds, the
   # paid seats their participants cancelled (the session goes ahead, and a
   # participant's own cancellation refunds nothing), and the seats paid for

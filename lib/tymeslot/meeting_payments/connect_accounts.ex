@@ -61,7 +61,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
           {:ok, %{url: String.t(), account: account()}}
           | {:error, :oauth_not_configured | :already_connected | term()}
   def start_onboarding(user) do
-    with :ok <- check_onboarding_access(user.id),
+    with :ok <- Features.meeting_payments_access(user.id),
          :ok <- check_oauth_configured(),
          {:ok, placeholder} <- ensure_placeholder(user.id),
          :ok <- check_startable(placeholder),
@@ -106,7 +106,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
     # and the save is then dated after the stamp, and not ignored as older.
     connected_at = DateTime.utc_now(:second)
 
-    with :ok <- check_onboarding_access(user.id),
+    with :ok <- Features.meeting_payments_access(user.id),
          {:ok, nonce} <- verify_state_for(user.id, state),
          :ok <- claim_nonce(user.id, nonce),
          {:ok, %{stripe_user_id: stripe_account_id}} <- StripeOAuthClient.exchange_code(code),
@@ -234,15 +234,6 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   end
 
   defp classify_link_conflict(result), do: result
-
-  # Uses the shared boolean predicate for the yes/no decision, and falls back
-  # to the raw `check_access/2` reason only when denied, so the caller can
-  # tell the host why.
-  defp check_onboarding_access(user_id) do
-    if Features.meeting_payments_allowed?(user_id),
-      do: :ok,
-      else: Features.check_access(user_id, :meeting_payments)
-  end
 
   @doc """
   Reads the host's Connect account from Stripe now and records what it says.
