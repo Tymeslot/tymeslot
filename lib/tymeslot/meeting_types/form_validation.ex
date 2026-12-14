@@ -56,6 +56,7 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
           | :group_bookings_not_allowed
           | :recurring_bookings_not_allowed
           | :meeting_payments_not_allowed
+          | :meeting_payments_disabled
           | atom()
 
   @doc """
@@ -270,10 +271,13 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
   # `FormMapper.payment_opts/1`'s `price_settable`, is the authority on
   # whether a price may actually be persisted), but
   # checks access only once so the denied reason it returns to the caller
-  # (rendered into a specific message) reflects the same read.
+  # (rendered into a specific message) reflects the same read. Payments
+  # switched off for the whole deployment get a reason of their own, so the
+  # form can say so rather than suggest an upgrade.
   defp gate_payment(user_id, %{payment_required: true}) do
     case Features.check_access(user_id, :meeting_payments) do
       {:error, :stripe_required} -> :ok
+      {:error, :feature_disabled} -> {:error, :meeting_payments_disabled}
       result -> name_plan_refusal(result, :meeting_payments_not_allowed)
     end
   end

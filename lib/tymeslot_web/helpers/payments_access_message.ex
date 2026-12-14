@@ -13,8 +13,9 @@ defmodule TymeslotWeb.Helpers.PaymentsAccessMessage do
   `:stripe_required`, where the host may go on to connect an account.
   """
   @spec for_reason(term()) :: String.t() | nil
-  def for_reason(:feature_disabled),
-    do: dgettext("dashboard_payments", "Meeting payments are not enabled for this account.")
+  def for_reason(:feature_disabled), do: switched_off()
+
+  def for_reason(:meeting_payments_disabled), do: switched_off()
 
   def for_reason(:insufficient_plan),
     do: dgettext("dashboard_payments", "Meeting payments require an upgraded plan.")
@@ -27,4 +28,11 @@ defmodule TymeslotWeb.Helpers.PaymentsAccessMessage do
       )
 
   def for_reason(_reason), do: nil
+
+  @doc """
+  The message for meeting payments switched off for the whole deployment.
+  """
+  @spec switched_off() :: String.t()
+  def switched_off,
+    do: dgettext("dashboard_payments", "Meeting payments are not enabled for this account.")
 end

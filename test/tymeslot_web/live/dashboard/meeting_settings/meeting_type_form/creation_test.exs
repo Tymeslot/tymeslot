@@ -73,6 +73,14 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.CreationTest do
       assert socket.assigns.form_errors == %{payment_required: [message]}
     end
 
+    test "says payments are switched off for everyone, beside the payment toggle" do
+      message = "Meeting payments are not enabled for this account."
+      socket = Creation.apply_result({:error, :meeting_payments_disabled}, mock_socket())
+
+      assert_receive {:flash, {:error, ^message}}
+      assert socket.assigns.form_errors == %{payment_required: [message]}
+    end
+
     test "asks to try again when the access check could not be made, without marking a field" do
       socket = Creation.apply_result({:error, :feature_access_checker_failed}, mock_socket())
 

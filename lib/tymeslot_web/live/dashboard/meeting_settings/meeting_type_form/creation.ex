@@ -161,6 +161,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Creation do
   defp error_message(:meeting_payments_not_allowed),
     do: ContextErrors.meeting_payments_not_allowed_message()
 
+  defp error_message(:meeting_payments_disabled),
+    do: ContextErrors.meeting_payments_disabled_message()
+
   defp error_message(:feature_access_checker_failed),
     do:
       dgettext(

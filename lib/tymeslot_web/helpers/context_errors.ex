@@ -6,6 +6,8 @@ defmodule TymeslotWeb.Helpers.ContextErrors do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias TymeslotWeb.Helpers.PaymentsAccessMessage
+
   @doc """
   Converts context error atoms to user-friendly error messages.
   """
@@ -97,6 +99,10 @@ defmodule TymeslotWeb.Helpers.ContextErrors do
     %{payment_required: [meeting_payments_not_allowed_message()]}
   end
 
+  def format_context_error(:meeting_payments_disabled) do
+    %{payment_required: [meeting_payments_disabled_message()]}
+  end
+
   def format_context_error(:group_bookings_not_allowed) do
     %{max_participants: [group_bookings_not_allowed_message()]}
   end
@@ -156,6 +162,13 @@ defmodule TymeslotWeb.Helpers.ContextErrors do
   def meeting_payments_not_allowed_message do
     dgettext("dashboard_meeting_form", "Meeting payments are not included in your current plan.")
   end
+
+  @doc """
+  Why a host may not make a meeting type paid when the deployment has
+  meeting payments switched off for everyone.
+  """
+  @spec meeting_payments_disabled_message() :: String.t()
+  def meeting_payments_disabled_message, do: PaymentsAccessMessage.switched_off()
 
   @doc """
   Why a host may not enable group bookings, or raise a group type's limit.

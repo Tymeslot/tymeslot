@@ -71,13 +71,20 @@ defmodule Tymeslot.MeetingTypes.FormValidationTest do
       assert FormValidation.check(user_id, @questions) == {:error, :custom_questions_not_allowed}
     end
 
-    for reason <- [:feature_disabled, :feature_access_checker_failed] do
-      test "keeps a refusal no plan changes (#{reason}) as it is", %{user_id: user_id} do
-        refuse_with(unquote(reason))
+    test "names payments switched off for everyone apart from a plan refusal", %{
+      user_id: user_id
+    } do
+      refuse_with(:feature_disabled)
 
-        assert FormValidation.check(user_id, @paid) == {:error, unquote(reason)}
-        assert FormValidation.check(user_id, @questions) == {:error, unquote(reason)}
-      end
+      assert FormValidation.check(user_id, @paid) == {:error, :meeting_payments_disabled}
+      assert FormValidation.check(user_id, @questions) == {:error, :feature_disabled}
+    end
+
+    test "keeps a check that could not be made as it is", %{user_id: user_id} do
+      refuse_with(:feature_access_checker_failed)
+
+      assert FormValidation.check(user_id, @paid) == {:error, :feature_access_checker_failed}
+      assert FormValidation.check(user_id, @questions) == {:error, :feature_access_checker_failed}
     end
 
     test "lets a paid type through while only the Stripe account is missing", %{user_id: user_id} do
