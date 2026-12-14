@@ -224,22 +224,32 @@ if config_env() == :prod do
         end
     end
 
-  # URL scheme: Cloudron always uses https, Docker defaults to https but can override
-  # Production deployments should use https via reverse proxy (nginx, Caddy, Traefik, etc.)
+  # A loopback host (the quick start's PHX_HOST=localhost) is reached directly on
+  # the container's port, with no TLS-terminating proxy in front, so it defaults
+  # to http on that port. Any other host is assumed to sit behind a reverse proxy
+  # (nginx, Caddy, Traefik, ...) on the standard ports, so it defaults to https
+  # and its generated URLs carry no port (https://example.com, not :443).
+  loopback_host? = host in ["localhost", "127.0.0.1", "::1"]
+
+  # URL scheme: Cloudron always uses https; Docker can override the default.
   url_scheme =
     case deployment_type do
       "cloudron" -> "https"
-      "docker" -> System.get_env("URL_SCHEME", "https")
+      "docker" -> System.get_env("URL_SCHEME", if(loopback_host?, do: "http", else: "https"))
     end
 
   # URL port for generation (what appears in generated URLs)
-  # Production: Always use standard ports (80/443) - assumes reverse proxy on standard ports
-  # Dev: Uses PORT variable directly (e.g., 4000) via dev.exs
-  # This ensures production URLs never include port suffix (https://example.com not https://example.com:443)
   url_port =
     case deployment_type do
-      "cloudron" -> 443
-      "docker" -> if url_scheme == "https", do: 443, else: 80
+      "cloudron" ->
+        443
+
+      "docker" ->
+        cond do
+          url_scheme == "https" -> 443
+          loopback_host? -> port
+          true -> 80
+        end
     end
 
   # Listen IP configuration
