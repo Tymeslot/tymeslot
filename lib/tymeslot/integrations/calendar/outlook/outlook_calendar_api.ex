@@ -6,9 +6,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
 
   @behaviour Tymeslot.Integrations.Calendar.Outlook.CalendarAPIBehaviour
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.HTTP
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPIBehaviour
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarOwner

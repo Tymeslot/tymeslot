@@ -7,7 +7,7 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProviderCreateRoomTest
 
   alias Tymeslot.GoogleOAuthHelperMock
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Infrastructure.VideoCircuitBreaker
+  alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
   alias Tymeslot.Integrations.Video.Providers.GoogleMeetProvider
   alias Tymeslot.Integrations.Video.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries

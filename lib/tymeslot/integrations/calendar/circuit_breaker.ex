@@ -1,13 +1,13 @@
-defmodule Tymeslot.Infrastructure.CalendarCircuitBreaker do
+defmodule Tymeslot.Integrations.Calendar.CircuitBreaker do
   @moduledoc """
   The calendar providers' circuit breakers: `ProviderBreakers` for the
   `:calendar` kind, plus `breaker_key/2`, which knows which breaker a
   calendar integration's calls trip.
   """
 
-  alias Tymeslot.Infrastructure.ProviderBreakers
   alias Tymeslot.Integrations.Calendar.CalDAV.ServerDetector
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
 
   # Self-hosted providers run every call through a breaker keyed by their
   # server's host (CalDAV events and discovery, the Exchange client); the

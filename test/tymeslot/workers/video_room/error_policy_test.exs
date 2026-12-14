@@ -16,7 +16,7 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicyTest do
 
   @moduletag :workers
 
-  alias Tymeslot.Infrastructure.VideoCircuitBreaker
+  alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
   alias Tymeslot.Workers.VideoRoom.ErrorPolicy
 
   describe "categorize/1" do

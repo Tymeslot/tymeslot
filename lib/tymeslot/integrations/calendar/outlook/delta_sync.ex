@@ -17,9 +17,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
 
   require Logger
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.FeedHoldings
   alias Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs

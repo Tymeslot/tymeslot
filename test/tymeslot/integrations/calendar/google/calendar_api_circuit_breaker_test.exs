@@ -4,7 +4,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPICircuitBreakerTest do
 
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI
   alias Tymeslot.Security.Encryption
 

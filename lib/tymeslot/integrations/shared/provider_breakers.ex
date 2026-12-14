@@ -1,10 +1,10 @@
-defmodule Tymeslot.Infrastructure.ProviderBreakers do
+defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
   @moduledoc """
   The circuit breakers guarding calendar and video provider calls, one module
   for both kinds.
 
   Each kind has a breaker per provider, started by `CircuitBreakerSupervisor`
-  from `child_specs/1`, and a breaker per server host, started on first use
+  from the `child_specs/1` the application passes it, and a breaker per server host, started on first use
   under `DynamicCircuitBreakerSupervisor`. Self-hosted providers (the CalDAV
   family, Exchange, MiroTalk) pass the host of their `base_url` so that one
   tenant's outage cannot trip calls to another tenant's server; OAuth
@@ -22,8 +22,8 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
   per test like a host's, started on first use, and stopped when the test
   exits. One test tripping a breaker then never refuses another's calls.
 
-  `CalendarCircuitBreaker` and `VideoCircuitBreaker` remain as the per-kind
-  entry points their callers already use.
+  `Tymeslot.Integrations.Calendar.CircuitBreaker` and
+  `Tymeslot.Integrations.Video.CircuitBreaker` are the per-kind entry points.
   """
 
   alias Tymeslot.Infrastructure.BreakerOutcome

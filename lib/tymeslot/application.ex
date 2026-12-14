@@ -25,7 +25,6 @@ defmodule Tymeslot.Application do
     ObanQueues,
     ObanRescue,
     PoolPressureMonitor,
-    ProviderBreakers,
     ProxyConfig,
     ProxyCredentials,
     Tasks
@@ -41,6 +40,7 @@ defmodule Tymeslot.Application do
   alias Tymeslot.Infrastructure.Logging.{FileSink, LogFormat, MetadataRedactor}
   alias Tymeslot.Integrations.HealthCheck.Alerting
   alias Tymeslot.Integrations.Shared.Lock
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Locales
   alias Tymeslot.Mailer.HealthCheck, as: MailerHealthCheck

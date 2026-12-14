@@ -1,4 +1,4 @@
-defmodule Tymeslot.Infrastructure.VideoCircuitBreaker do
+defmodule Tymeslot.Integrations.Video.CircuitBreaker do
   @moduledoc """
   The video providers' circuit breakers: `ProviderBreakers` for the `:video`
   kind.
@@ -8,7 +8,7 @@ defmodule Tymeslot.Infrastructure.VideoCircuitBreaker do
   passing the tenant's host to `status/2`.
   """
 
-  alias Tymeslot.Infrastructure.ProviderBreakers
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
 
   @doc "See `ProviderBreakers.call/3`."
   @spec call(atom(), (-> any())) :: ProviderBreakers.result()

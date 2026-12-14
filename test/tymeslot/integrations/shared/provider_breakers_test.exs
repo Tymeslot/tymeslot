@@ -1,16 +1,14 @@
-defmodule Tymeslot.Infrastructure.ProviderBreakersTest do
+defmodule Tymeslot.Integrations.Shared.ProviderBreakersTest do
   use ExUnit.Case, async: true
 
   @moduletag :infrastructure
 
   import ExUnit.CaptureLog
 
-  alias Tymeslot.Infrastructure.{
-    CalendarCircuitBreaker,
-    CircuitBreaker,
-    ProviderBreakers,
-    VideoCircuitBreaker
-  }
+  alias Tymeslot.Infrastructure.CircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
+  alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
 
   @registry Tymeslot.Infrastructure.CircuitBreakerRegistry
 

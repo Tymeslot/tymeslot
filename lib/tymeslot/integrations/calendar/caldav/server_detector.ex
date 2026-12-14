@@ -47,7 +47,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ServerDetector do
 
   The client's calls run through a host breaker keyed by this provider, so
   this is also how that breaker is found again; see
-  `Tymeslot.Infrastructure.CalendarCircuitBreaker.breaker_key/2`.
+  `Tymeslot.Integrations.Calendar.CircuitBreaker.breaker_key/2`.
   """
   @spec client_provider(String.t() | nil) :: atom()
   def client_provider(base_url) when is_binary(base_url) do

@@ -8,8 +8,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerSupervisorTest do
   alias Tymeslot.Infrastructure.CircuitBreakerRegistry
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Infrastructure.DynamicCircuitBreakerSupervisor
-  alias Tymeslot.Infrastructure.ProviderBreakers
   alias Tymeslot.Integrations.Calendar.ProviderConfig, as: CalendarProviderConfig
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Video.ProviderConfig, as: VideoProviderConfig
 
   @static_breakers [:email_service_breaker]

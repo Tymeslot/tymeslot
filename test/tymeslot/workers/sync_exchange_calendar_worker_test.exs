@@ -31,8 +31,8 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
   alias Tymeslot.Availability.Calculate
   alias Tymeslot.ExchangeCase
   alias Tymeslot.ExchangeFixtures
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
   alias Tymeslot.Integrations.HealthCheck.Monitor

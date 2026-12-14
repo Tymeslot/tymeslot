@@ -19,8 +19,8 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionBreakerResetTest do
   import Tymeslot.Factory
 
   alias Tymeslot.ExchangeFixtures
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Connection
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Reconnection

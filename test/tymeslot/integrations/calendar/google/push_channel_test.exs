@@ -26,8 +26,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.PushChannelTest do
   import ExUnit.CaptureLog
 
   alias Ecto.Changeset
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Deletion
   alias Tymeslot.Integrations.Calendar.Google.PushChannel
   alias Tymeslot.Security.Encryption
