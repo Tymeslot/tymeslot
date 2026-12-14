@@ -147,10 +147,28 @@
           {CredoChecks.RepoCallBoundary, [priority: :normal]},
           {CredoChecks.WebLayerBoundary, [priority: :normal]},
           {CredoChecks.WorkerCallBoundary, [priority: :normal]},
-          # reserved_paths.ex: no username may shadow a static path, and the
-          # endpoint's own list is the only complete one.
+          # Files that name the web layer on purpose:
+          # - reserved_paths.ex: no username may shadow a static path, and the
+          #   endpoint's own list is the only complete one.
+          # - url_builder.ex and secret_key_base.ex: the domain's one way to the
+          #   endpoint's address and to its secret.
+          # - auth/session.ex: disconnects a signed-out session's live sockets
+          #   through the endpoint's broadcast.
+          # - security/captcha.ex and admin_alert_delivery/email_notifier.ex:
+          #   read the endpoint's address directly; security/ takes nothing
+          #   from utils/, so captcha.ex cannot go through UrlBuilder.
           {CredoChecks.DomainLayerBoundary,
-           [priority: :normal, allowed: ["lib/tymeslot/profiles/reserved_paths.ex"]]},
+           [
+             priority: :normal,
+             allowed: [
+               "lib/tymeslot/profiles/reserved_paths.ex",
+               "lib/tymeslot/utils/url_builder.ex",
+               "lib/tymeslot/security/secret_key_base.ex",
+               "lib/tymeslot/auth/session.ex",
+               "lib/tymeslot/security/captcha.ex",
+               "lib/tymeslot/admin_alert_delivery/email_notifier.ex"
+             ]
+           ]},
           {CredoChecks.RateLimiterBoundary, [priority: :normal]},
           {CredoChecks.ConnectionProbeBoundary, [priority: :normal]},
           {CredoChecks.ClockUsage,
