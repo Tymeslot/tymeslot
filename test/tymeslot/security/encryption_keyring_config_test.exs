@@ -9,6 +9,7 @@ defmodule Tymeslot.Security.EncryptionKeyringConfigTest do
 
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Security.Encryption.ConfigError
+  alias Tymeslot.Security.Encryption.Keyring
 
   @endpoint TymeslotWeb.Endpoint
 
@@ -74,6 +75,17 @@ defmodule Tymeslot.Security.EncryptionKeyringConfigTest do
     put_secret_key_base(String.duplicate("z", 64))
 
     assert Encryption.decrypt(encrypted) == "still-readable"
+  end
+
+  test "derives the legacy key from SECRET_KEY_BASE exactly as values already stored expect" do
+    put_keys(data_encryption_key: nil)
+    put_secret_key_base(String.duplicate("k", 64))
+
+    # SHA-256 of the base followed by "Tymeslot.Encryption", computed outside
+    # the code under test. A different derivation would leave every value
+    # written under the legacy key unreadable.
+    assert Base.encode16(Keyring.build!().legacy_key, case: :lower) ==
+             "a0943ee506fcb2e4dfdfed0b8a86b1f1f056929c3343241cb715a2b44af0cc43"
   end
 
   test "raises when DATA_ENCRYPTION_KEY is not valid Base64" do
