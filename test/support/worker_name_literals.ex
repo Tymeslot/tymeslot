@@ -17,9 +17,13 @@ defmodule Tymeslot.Test.WorkerNameLiterals do
     apps
     |> Enum.flat_map(fn app ->
       {:ok, modules} = :application.get_key(app, :modules)
-      modules
+      ebin = Application.app_dir(app, "ebin")
+      Enum.map(modules, &{&1, Path.join(ebin, "#{&1}.beam")})
     end)
-    |> Task.async_stream(&{&1, oban_worker?(&1)}, ordered: false, timeout: :infinity)
+    |> Task.async_stream(fn {module, path} -> {module, oban_worker?(module, path)} end,
+      ordered: false,
+      timeout: :infinity
+    )
     |> Enum.flat_map(fn {:ok, {module, worker?}} ->
       if worker?, do: [Worker.to_string(module)], else: []
     end)
@@ -28,25 +32,43 @@ defmodule Tymeslot.Test.WorkerNameLiterals do
 
   @doc "`{file, name}` for every one of `names` quoted in a file matching `glob`."
   @spec quoted(String.t(), [String.t()]) :: [{String.t(), String.t()}]
+  def quoted(_glob, []), do: []
+
   def quoted(glob, names) do
+    by_literal =
+      for name <- names,
+          literal <- [~s("#{name}"), ~s("Elixir.#{name}")],
+          into: %{},
+          do: {literal, name}
+
+    pattern = :binary.compile_pattern(Map.keys(by_literal))
+
     for file <- Path.wildcard(glob),
-        source = File.read!(file),
-        name <- names,
-        String.contains?(source, ~s("#{name}")) or
-          String.contains?(source, ~s("Elixir.#{name}")),
+        name <- file |> File.read!() |> literals(pattern, by_literal),
         do: {file, name}
   end
 
-  # Read from the beam file rather than the loaded module: loading every
-  # module of both apps is what makes the check slow under load. The
-  # caller reads the files in parallel, since one at a time a busy machine
-  # can keep the scan of both apps past the test timeout.
-  defp oban_worker?(module) do
-    with path when is_list(path) <- :code.which(module),
-         {:ok, {^module, [attributes: attributes]}} <- :beam_lib.chunks(path, [:attributes]) do
-      Worker in List.flatten(Keyword.get_values(attributes, :behaviour))
-    else
-      _not_found -> false
+  defp literals(source, pattern, by_literal) do
+    source
+    |> :binary.matches(pattern)
+    |> Enum.map(fn {start, length} ->
+      Map.fetch!(by_literal, binary_part(source, start, length))
+    end)
+    |> Enum.uniq()
+  end
+
+  # Read from the beam file in the app's ebin rather than the loaded module,
+  # and find the file from the app rather than with `:code.which/1`: loading
+  # a module and searching the code path both go through the one code server,
+  # which every other test loading modules is queuing on under a busy gate.
+  # The caller reads the files in parallel to hide the I/O latency.
+  defp oban_worker?(module, path) do
+    case :beam_lib.chunks(String.to_charlist(path), [:attributes]) do
+      {:ok, {^module, [attributes: attributes]}} ->
+        Worker in List.flatten(Keyword.get_values(attributes, :behaviour))
+
+      _not_found ->
+        false
     end
   end
 end
