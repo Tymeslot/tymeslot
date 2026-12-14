@@ -10,7 +10,8 @@ defmodule Tymeslot.BookingSeries.Check do
     1. **Time.** The first occurrence must lie inside the booking window and
        outside the minimum notice (`Validation.validate_booking_time/2`). The
        later ones are checked for notice too, but not against the window;
-       they must instead start within a year of the first.
+       they must instead start within a year of the first
+       (`SeriesSettings.span_days/0`).
     2. **Schedule.** The host's schedule must offer the time
        (`Calculate.offers_slot/6`); a type with fixed dates must have an
        offered time, or an open planned session, at that start.
@@ -55,17 +56,11 @@ defmodule Tymeslot.BookingSeries.Check do
   alias Tymeslot.Meetings.Scheduling
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.TimeRange
 
-  # Every occurrence after the first must start within this many days of it.
-  @series_span_days 365
-
   @seconds_per_day 86_400
-
-  @doc "How many days after the first session every later one must start within."
-  @spec span_days() :: pos_integer()
-  def span_days, do: @series_span_days
 
   @doc """
   Judges every occurrence of `plan`, in order.
@@ -214,7 +209,9 @@ defmodule Tymeslot.BookingSeries.Check do
   defp time_result({:error, {:too_far_ahead, _days}}), do: {:error, :too_far_ahead}
 
   defp check_span(%Occurrence{start: start}, %{first_start: first_start}) do
-    if DateTime.compare(start, DateTime.add(first_start, @series_span_days, :day)) == :gt,
+    latest = DateTime.add(first_start, SeriesSettings.span_days(), :day)
+
+    if DateTime.compare(start, latest) == :gt,
       do: {:error, :beyond_series_span},
       else: :ok
   end

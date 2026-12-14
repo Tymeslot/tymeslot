@@ -43,7 +43,6 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
     ]
 
   alias Ecto.Changeset
-  alias Tymeslot.BookingSeries.Check
   alias Tymeslot.Features
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
 
@@ -52,6 +51,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
   @min_count 2
   @max_count 26
   @intervals 1..4
+  @span_days 365
 
   @feature :recurring_bookings_allowed
 
@@ -62,6 +62,10 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
   @doc "The session counts a host may set as a series' minimum and maximum."
   @spec count_bounds() :: Range.t()
   def count_bounds, do: @min_count..@max_count
+
+  @doc "How many days after the first session every later one must start within."
+  @spec span_days() :: pos_integer()
+  def span_days, do: @span_days
 
   @doc "The intervals a recurring series may repeat at (every 1 to 4 days, weeks or months)."
   @spec intervals() :: Range.t()
@@ -331,7 +335,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
     |> put_change(:series_interval, 1)
   end
 
-  # Every later session must start within `Check.span_days/0` (365) of the
+  # Every later session must start within `span_days/0` (365) of the
   # first, so a recurring rhythm caps how many sessions a series can hold. A
   # count is refused when it fails for any first date, since a fixed package
   # at that count could not be booked from those dates at all. Daily and
@@ -367,7 +371,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
 
   @doc """
   The most sessions a recurring series at `frequency` every `interval` can
-  hold with every one inside `Tymeslot.BookingSeries.Check.span_days/0` of
+  hold with every one inside `span_days/0` of
   the first, whatever the first date, or nil for a rhythm that is not valid.
   """
   @spec max_fitting_count(atom(), term()) :: pos_integer() | nil
@@ -376,7 +380,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
 
   def max_fitting_count(frequency, interval)
       when is_map_key(@frequency_days, frequency) and interval in @intervals,
-      do: div(Check.span_days(), Map.fetch!(@frequency_days, frequency) * interval) + 1
+      do: div(@span_days, Map.fetch!(@frequency_days, frequency) * interval) + 1
 
   def max_fitting_count(_frequency, _interval), do: nil
 

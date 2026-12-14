@@ -6,7 +6,6 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
-  alias Tymeslot.BookingSeries.Check
   alias Tymeslot.BookingSeries.Dates
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.SeriesSettings
@@ -148,7 +147,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
     end
 
     test "the largest count allowed fits the span from every first date of a year" do
-      span = Check.span_days()
+      span = SeriesSettings.span_days()
 
       overruns =
         for zone <- ["Europe/Berlin", "Australia/Sydney"],
@@ -166,7 +165,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
     end
 
     test "one more session than allowed overruns the span from some first date" do
-      span = Check.span_days()
+      span = SeriesSettings.span_days()
 
       fits_everywhere? = fn frequency, interval, count ->
         Enum.all?(0..365, fn day ->
