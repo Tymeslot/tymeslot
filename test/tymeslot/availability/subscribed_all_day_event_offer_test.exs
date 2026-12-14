@@ -34,20 +34,34 @@ defmodule Tymeslot.Availability.SubscribedAllDayEventOfferTest do
     TestMocks.setup_all_mocks()
     stub(CalendarMock, :get_events_for_range_fresh, &EventFetcher.get_events_for_range_fresh/3)
 
-    # The UTC date whose end the clock is frozen around.
-    %{utc_day: Date.add(Date.utc_today(), 1)}
+    :ok
   end
 
   # Honolulu (UTC-10) is still on the UTC date either side of its midnight;
-  # Tokyo (UTC+9) is on the next one. The time is one the host's day offers
-  # at both instants when nothing blocks it.
-  for {timezone, host_day_offset, open_time} <- [
-        {"Pacific/Honolulu", 0, "3:00 PM"},
-        {"Asia/Tokyo", 1, "10:00 AM"}
+  # Tokyo (UTC+9) is on the next one. Etc/GMT+12 (UTC-12) and
+  # Pacific/Kiritimati (UTC+14) are the zones furthest west and east. Los
+  # Angeles is read on the date the clocks go back, when its offset from UTC
+  # changes from -7 to -8 during the day. The time is one the host's day
+  # offers at both instants when nothing blocks it. A fixed UTC date is
+  # given where the case needs one; the others run on tomorrow's.
+  for {timezone, host_day_offset, open_time, fixed_date} <- [
+        {"Pacific/Honolulu", 0, "3:00 PM", nil},
+        {"Asia/Tokyo", 1, "10:00 AM", nil},
+        {"Etc/GMT+12", 0, "3:00 PM", nil},
+        {"Pacific/Kiritimati", 1, "4:00 PM", nil},
+        {"America/Los_Angeles", 0, "4:30 PM", "2030-11-03"}
       ] do
-    describe "a host in #{timezone}" do
-      setup %{utc_day: utc_day} do
+    describe "a host in #{timezone}#{fixed_date && " on #{fixed_date}"}" do
+      setup do
+        # The UTC date whose end the clock is frozen around.
+        utc_day =
+          case unquote(fixed_date) do
+            nil -> Date.add(Date.utc_today(), 1)
+            iso_date -> Date.from_iso8601!(iso_date)
+          end
+
         %{
+          utc_day: utc_day,
           host: host_in(unquote(timezone)),
           host_day: Date.add(utc_day, unquote(host_day_offset))
         }
