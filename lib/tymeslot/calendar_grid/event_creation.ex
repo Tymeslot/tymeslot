@@ -37,9 +37,9 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ICalBuilder
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Outlook.EventMapper
   alias Tymeslot.Integrations.MeetingProvisioning
+  alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.EventDetails
   alias Tymeslot.Integrations.Video.Rooms, as: VideoRooms
   alias Tymeslot.Meetings.AttendeeNotifications
@@ -597,7 +597,7 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
         {integration.provider, integration.default_booking_calendar_id, false}
 
       {:error, :requires_reencryption, integration} ->
-        Management.handle_reauth_required(integration)
+        ReauthHandling.flag(:calendar, integration)
         {nil, nil, true}
 
       {:error, _reason} ->

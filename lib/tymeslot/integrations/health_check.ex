@@ -43,6 +43,7 @@ defmodule Tymeslot.Integrations.HealthCheck do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.Shared.IntegrationTypes
+  alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Repo
   alias Tymeslot.Workers.IntegrationHealthWorker
 
@@ -287,7 +288,7 @@ defmodule Tymeslot.Integrations.HealthCheck do
         :ok
 
       {:error, :requires_reencryption, integration} ->
-        IntegrationTypes.domain(type).handle_reauth_required(integration)
+        ReauthHandling.flag(type, integration)
         :ok
     end
   end

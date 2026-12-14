@@ -15,6 +15,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.Shared.IntegrationTypes
+  alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.RoomCreationError
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
@@ -519,7 +520,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
         {:ok, stored}
 
       {:error, :requires_reencryption, integration} ->
-        IntegrationTypes.domain(kind).handle_reauth_required(integration)
+        ReauthHandling.flag(kind, integration)
         {:error, :not_found}
     end
   end

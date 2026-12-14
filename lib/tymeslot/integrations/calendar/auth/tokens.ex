@@ -15,8 +15,8 @@ defmodule Tymeslot.Integrations.Calendar.Tokens do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Shared.OAuth.Refresh
+  alias Tymeslot.Integrations.Shared.ReauthHandling
 
   require Logger
 
@@ -157,12 +157,13 @@ defmodule Tymeslot.Integrations.Calendar.Tokens do
     end
   end
 
-  # `handle_reauth_required/1` answers in Oban's terms; this module's callers
-  # expect `{:ok, _} | {:error, _}`.
+  # A flag that could not be recorded with its email is the caller's to retry;
+  # every other outcome, a key missing from the keyring included, leaves the
+  # credentials unreadable.
   defp flag_unreadable(stale) do
-    case Management.handle_reauth_required(stale) do
-      {:discard, _reason} -> {:error, :requires_reencryption}
-      {:error, _reason} -> {:error, :reauth_flag_failed}
+    case ReauthHandling.flag(:calendar, stale) do
+      {:error, :notification_failed} -> {:error, :reauth_flag_failed}
+      _flagged_or_unflaggable -> {:error, :requires_reencryption}
     end
   end
 
