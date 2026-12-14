@@ -4,10 +4,12 @@ defmodule CredoChecks.ContextDirection do
 
   Each rule pairs a source directory with the contexts its files may not name.
   A file under the directory may not alias, call or otherwise mention a module
-  at or below any of those contexts, written in full (`Tymeslot.Payments`) or
-  through a multi-alias (`alias Tymeslot.{Payments, Locales}`). A context
-  given as `{:exactly, aliases}` forbids that module alone, for a context
-  module whose namespace also holds the modules below it.
+  at or below any of those contexts, written in full (`Tymeslot.Payments`),
+  through a multi-alias (`alias Tymeslot.{Payments, Locales}`) or through an
+  alias the file declares (`alias Tymeslot.Integrations.Calendar` followed by
+  `Calendar.Management.fetch(...)`, or `alias Tymeslot.Payments, as: Pay`).
+  A context given as `{:exactly, aliases}` forbids that module alone, for a
+  context module whose namespace also holds the modules below it.
 
   ## Rules
 
@@ -24,16 +26,19 @@ defmodule CredoChecks.ContextDirection do
     `Tymeslot.Integrations.Video`. The video context is built on the modules
     in that directory; they reach each other directly.
   - `lib/tymeslot/integrations/shared/` may not name
-    `Tymeslot.Integrations.Calendar.Management` or the module
+    `Tymeslot.Integrations.Calendar.Management`, the module
+    `Tymeslot.Integrations.Calendar` or the module
     `Tymeslot.Integrations.Video`. Both contexts are built on the shared
     layer, reconnect flagging included.
   - The calendar code below its context (`runtime/`, `caldav/`, `shared/`,
     `auth/tokens.ex`, `selection.ex`, `blocking.ex`, `primary_election.ex`,
     `integration_lookup.ex` and `integration_writes.ex`, all under
     `lib/tymeslot/integrations/calendar/`) may not name
-    `Tymeslot.Integrations.Calendar.Management`. The context is built on
-    them; they load integrations through `Calendar.IntegrationLookup` and
-    save them through `Calendar.IntegrationWrites`.
+    `Tymeslot.Integrations.Calendar.Management` or the module
+    `Tymeslot.Integrations.Calendar`, the facade over it. The context is built
+    on them; they load integrations through `Calendar.IntegrationLookup` and
+    save them through `Calendar.IntegrationWrites`. The other modules below
+    `Tymeslot.Integrations.Calendar` stay open to them.
   - `lib/tymeslot/integrations/calendar/`, `lib/tymeslot/integrations/video/`
     and `lib/tymeslot/integrations/video.ex` may not name the module
     `Tymeslot.Integrations.HealthCheck`. Its probes load integrations through
@@ -81,7 +86,10 @@ defmodule CredoChecks.ContextDirection do
   alias Credo.SourceFile
 
   @management [:Tymeslot, :Integrations, :Calendar, :Management]
+  @calendar_facade {:exactly, [:Tymeslot, :Integrations, :Calendar]}
+  @low_level_calendar [@management, @calendar_facade]
   @health_check {:exactly, [:Tymeslot, :Integrations, :HealthCheck]}
+  @assessor [:Tymeslot, :Integrations, :HealthCheck, :Assessor]
 
   @rules [
     {"lib/tymeslot/integrations/calendar/",
@@ -89,27 +97,30 @@ defmodule CredoChecks.ContextDirection do
        [:Tymeslot, :CalendarGrid],
        [:Tymeslot, :CustomFields],
        [:Tymeslot, :Payments],
-       @health_check
+       @health_check,
+       @assessor
      ]},
-    {"lib/tymeslot/integrations/calendar/runtime/", [@management]},
-    {"lib/tymeslot/integrations/calendar/caldav/", [@management]},
-    {"lib/tymeslot/integrations/calendar/shared/", [@management]},
-    {"lib/tymeslot/integrations/calendar/auth/tokens.ex", [@management]},
-    {"lib/tymeslot/integrations/calendar/selection.ex", [@management]},
-    {"lib/tymeslot/integrations/calendar/blocking.ex", [@management]},
-    {"lib/tymeslot/integrations/calendar/primary_election.ex", [@management]},
-    {"lib/tymeslot/integrations/calendar/integration_lookup.ex", [@management]},
-    {"lib/tymeslot/integrations/calendar/integration_writes.ex", [@management]},
+    {"lib/tymeslot/integrations/calendar/runtime/", @low_level_calendar},
+    {"lib/tymeslot/integrations/calendar/caldav/", @low_level_calendar},
+    {"lib/tymeslot/integrations/calendar/shared/", @low_level_calendar},
+    {"lib/tymeslot/integrations/calendar/auth/tokens.ex", @low_level_calendar},
+    {"lib/tymeslot/integrations/calendar/selection.ex", @low_level_calendar},
+    {"lib/tymeslot/integrations/calendar/blocking.ex", @low_level_calendar},
+    {"lib/tymeslot/integrations/calendar/primary_election.ex", @low_level_calendar},
+    {"lib/tymeslot/integrations/calendar/integration_lookup.ex", @low_level_calendar},
+    {"lib/tymeslot/integrations/calendar/integration_writes.ex", @low_level_calendar},
     {"lib/tymeslot/meetings/", [[:Tymeslot, :CalendarGrid]]},
     {"lib/tymeslot/integrations/video/",
      [
        {:exactly, [:Tymeslot, :Integrations, :Video]},
-       @health_check
+       @health_check,
+       @assessor
      ]},
-    {"lib/tymeslot/integrations/video.ex", [@health_check]},
+    {"lib/tymeslot/integrations/video.ex", [@health_check, @assessor]},
     {"lib/tymeslot/integrations/shared/",
      [
        @management,
+       @calendar_facade,
        {:exactly, [:Tymeslot, :Integrations, :Video]}
      ]},
     {"lib/tymeslot/emails/", [[:Tymeslot, :Bookings]]},
@@ -134,9 +145,10 @@ defmodule CredoChecks.ContextDirection do
 
       forbidden ->
         issue_meta = IssueMeta.for(source_file, params)
+        aliases = Credo.Code.prewalk(source_file, &collect_alias/2, %{})
 
         source_file
-        |> Credo.Code.prewalk(&traverse(&1, &2, forbidden))
+        |> Credo.Code.prewalk(&traverse(&1, &2, forbidden, aliases))
         |> Enum.uniq()
         |> Enum.reverse()
         |> Enum.map(&issue_for(&1, issue_meta))
@@ -160,14 +172,81 @@ defmodule CredoChecks.ContextDirection do
       String.contains?(filename, "/test/")
   end
 
+  # The aliases a file declares, from the name they introduce to the full
+  # module: `alias A.B` and `alias A.B, as: C` and `alias A.{B, C}`. One
+  # declared against an earlier alias (`alias B.C` after `alias A.B`) is
+  # resolved as it is collected.
+  defp collect_alias({:alias, _, [{:__aliases__, _, full} | opts]} = ast, acc)
+       when is_list(full) do
+    name = alias_name(full, opts)
+    {ast, Map.put(acc, name, resolve(full, acc))}
+  end
+
+  defp collect_alias(
+         {:alias, _, [{{:., _, [{:__aliases__, _, base}, :{}]}, _, members} | _opts]} = ast,
+         acc
+       )
+       when is_list(base) do
+    base = resolve(base, acc)
+
+    acc =
+      Enum.reduce(members, acc, fn
+        {:__aliases__, _, member}, acc when is_list(member) ->
+          Map.put(acc, List.last(member), base ++ member)
+
+        _other, acc ->
+          acc
+      end)
+
+    {ast, acc}
+  end
+
+  defp collect_alias(ast, acc), do: {ast, acc}
+
+  defp alias_name(full, [opts]) when is_list(opts) do
+    case Keyword.get(opts, :as) do
+      {:__aliases__, _, [name]} -> name
+      _other -> List.last(full)
+    end
+  end
+
+  defp alias_name(full, _opts), do: List.last(full)
+
+  # Replaces a leading alias with the module it stands for: `Calendar.Management`
+  # becomes `Tymeslot.Integrations.Calendar.Management` after
+  # `alias Tymeslot.Integrations.Calendar`.
+  defp resolve([first | rest] = aliases, declared) when is_atom(first) do
+    case declared do
+      %{^first => full} -> full ++ rest
+      _none -> aliases
+    end
+  end
+
+  defp resolve(aliases, _declared), do: aliases
+
+  # A name written through an alias is read as the module it stands for,
+  # unless the declaration itself names a forbidden context: that line is
+  # reported already, and one report per cause is enough.
+  defp match_reference([first | rest] = aliases, forbidden, declared) when is_atom(first) do
+    case declared do
+      %{^first => full} -> unless match(full, forbidden), do: match(full ++ rest, forbidden)
+      _none -> match(aliases, forbidden)
+    end
+  end
+
+  defp match_reference(aliases, forbidden, _declared), do: match(aliases, forbidden)
+
   # `alias Tymeslot.{Payments, Locales}`: the base and each member combine
   # into the full module name.
   defp traverse(
          {{:., _, [{:__aliases__, meta, base}, :{}]}, _, members},
          acc,
-         forbidden
+         forbidden,
+         declared
        )
        when is_list(base) do
+    base = resolve(base, declared)
+
     found =
       for {:__aliases__, _, member} <- members,
           context = match(base ++ member, forbidden),
@@ -178,14 +257,15 @@ defmodule CredoChecks.ContextDirection do
     {{:__block__, [], []}, found ++ acc}
   end
 
-  defp traverse({:__aliases__, meta, aliases} = ast, acc, forbidden) when is_list(aliases) do
-    case match(aliases, forbidden) do
+  defp traverse({:__aliases__, meta, aliases} = ast, acc, forbidden, declared)
+       when is_list(aliases) do
+    case match_reference(aliases, forbidden, declared) do
       nil -> {ast, acc}
       context -> {ast, [{meta[:line], context} | acc]}
     end
   end
 
-  defp traverse(ast, acc, _forbidden), do: {ast, acc}
+  defp traverse(ast, acc, _forbidden, _declared), do: {ast, acc}
 
   defp match(aliases, forbidden) do
     Enum.find_value(forbidden, &forbidden_name(&1, aliases))

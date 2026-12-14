@@ -283,6 +283,201 @@ defmodule CredoChecks.ContextDirectionTest do
     end
   end
 
+  describe "the calendar facade below its context" do
+    @facade "Tymeslot.Integrations.Calendar"
+
+    test "flags the facade named from the low-level calendar code and the shared layer" do
+      for file <- [
+            @runtime_file,
+            "lib/tymeslot/integrations/calendar/caldav/base.ex",
+            "lib/tymeslot/integrations/calendar/shared/event_search.ex",
+            "lib/tymeslot/integrations/calendar/auth/tokens.ex",
+            "lib/tymeslot/integrations/calendar/selection.ex",
+            "lib/tymeslot/integrations/calendar/blocking.ex",
+            "lib/tymeslot/integrations/calendar/primary_election.ex",
+            "lib/tymeslot/integrations/calendar/integration_lookup.ex",
+            "lib/tymeslot/integrations/calendar/integration_writes.ex",
+            "lib/tymeslot/integrations/shared/reauth_handling.ex"
+          ] do
+        """
+        defmodule Tymeslot.Integrations.Example do
+          alias Tymeslot.Integrations.Calendar
+
+          def list(user_id), do: Calendar.list_integrations(user_id)
+        end
+        """
+        |> to_source_file(file)
+        |> run_check(ContextDirection)
+        |> assert_issue(fn issue ->
+          assert issue.trigger == @facade
+          assert issue.line_no == 2
+        end)
+      end
+    end
+
+    test "flags the facade inside a multi-alias" do
+      """
+      defmodule Tymeslot.Integrations.Shared.ReauthHandling do
+        alias Tymeslot.Integrations.{Calendar, Shared}
+      end
+      """
+      |> to_source_file("lib/tymeslot/integrations/shared/reauth_handling.ex")
+      |> run_check(ContextDirection)
+      |> assert_issue(fn issue -> assert issue.trigger == @facade end)
+    end
+
+    test "allows the modules below the facade" do
+      """
+      defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
+        alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
+        alias Tymeslot.Integrations.Calendar.{CalendarIntegrationQueries, Primary}
+
+        def adapter, do: ProviderAdapter
+      end
+      """
+      |> to_source_file(@runtime_file)
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+
+    test "allows the calendar code above the low-level modules to name the facade" do
+      """
+      defmodule Tymeslot.Integrations.Calendar.OwnerActions do
+        alias Tymeslot.Integrations.Calendar
+      end
+      """
+      |> to_source_file("lib/tymeslot/integrations/calendar/owner_actions.ex")
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+  end
+
+  describe "aliases the file declares" do
+    test "flags a forbidden module reached through a short alias" do
+      """
+      defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
+        alias Tymeslot.Integrations
+
+        def fetch(id, user_id),
+          do: Integrations.Calendar.Management.fetch_integration_for_user(id, user_id)
+      end
+      """
+      |> to_source_file(@runtime_file)
+      |> run_check(ContextDirection)
+      |> assert_issue(fn issue ->
+        assert issue.trigger == "Tymeslot.Integrations.Calendar.Management"
+        assert issue.line_no == 5
+      end)
+    end
+
+    test "flags a forbidden module reached through an alias given with :as" do
+      """
+      defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
+        alias Tymeslot.Integrations, as: Int
+
+        def fetch(id, user_id), do: Int.Calendar.Management.fetch_integration_for_user(id, user_id)
+      end
+      """
+      |> to_source_file(@runtime_file)
+      |> run_check(ContextDirection)
+      |> assert_issue(fn issue ->
+        assert issue.trigger == "Tymeslot.Integrations.Calendar.Management"
+        assert issue.line_no == 4
+      end)
+    end
+
+    test "flags a forbidden module reached through a multi-alias" do
+      """
+      defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
+        alias Tymeslot.{Integrations, Locales}
+
+        def fetch(id, user_id), do: Integrations.Calendar.Management.fetch(id, user_id)
+      end
+      """
+      |> to_source_file(@runtime_file)
+      |> run_check(ContextDirection)
+      |> assert_issue(fn issue ->
+        assert issue.trigger == "Tymeslot.Integrations.Calendar.Management"
+        assert issue.line_no == 4
+      end)
+    end
+
+    test "flags an alias declared against an earlier alias" do
+      """
+      defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
+        alias Tymeslot.Integrations
+        alias Integrations.Calendar
+      end
+      """
+      |> to_source_file(@runtime_file)
+      |> run_check(ContextDirection)
+      |> assert_issue(fn issue ->
+        assert issue.trigger == "Tymeslot.Integrations.Calendar"
+        assert issue.line_no == 3
+      end)
+    end
+
+    test "flags a forbidden module inside a multi-alias whose base is an alias" do
+      """
+      defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
+        alias Tymeslot.Integrations
+        alias Integrations.Calendar.{Management, Primary}
+      end
+      """
+      |> to_source_file(@runtime_file)
+      |> run_check(ContextDirection)
+      |> assert_issue(fn issue ->
+        assert issue.trigger == "Tymeslot.Integrations.Calendar.Management"
+        assert issue.line_no == 3
+      end)
+    end
+
+    test "reports a forbidden alias once, not at each use" do
+      """
+      defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
+        alias Tymeslot.Integrations.Calendar
+        alias Tymeslot.Payments, as: Pay
+
+        def fetch(id), do: Calendar.Management.fetch(id) && Pay.amount(id) && Calendar.list(id)
+      end
+      """
+      |> to_source_file(@runtime_file)
+      |> run_check(ContextDirection)
+      |> assert_issues(fn issues ->
+        assert issues |> Enum.map(&{&1.line_no, &1.trigger}) |> Enum.sort() == [
+                 {2, "Tymeslot.Integrations.Calendar"},
+                 {3, "Tymeslot.Payments"}
+               ]
+      end)
+    end
+
+    test "allows a short name that the file does not alias to a forbidden module" do
+      """
+      defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
+        def now(tz), do: Calendar.ISO.day_of_week(2026, 1, 1, :monday) + tz
+        def mgmt, do: Management.run()
+      end
+      """
+      |> to_source_file(@runtime_file)
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+
+    test "allows a short name aliased to a module that is not forbidden" do
+      """
+      defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
+        alias Tymeslot.Integrations.Calendar.Primary
+        alias Tymeslot.Integrations.Calendar.Providers, as: Registry
+
+        def primary(id), do: Primary.get(id) && Registry.ProviderRegistry.list_providers()
+      end
+      """
+      |> to_source_file(@runtime_file)
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+  end
+
   describe "the health check orchestrator" do
     test "flags HealthCheck named from either integration context" do
       for file <- [
@@ -301,6 +496,41 @@ defmodule CredoChecks.ContextDirectionTest do
           assert issue.trigger == "Tymeslot.Integrations.HealthCheck"
         end)
       end
+    end
+
+    test "flags the assessor named from either integration context" do
+      for file <- [
+            "lib/tymeslot/integrations/calendar/domain/management.ex",
+            "lib/tymeslot/integrations/video/update.ex",
+            "lib/tymeslot/integrations/video.ex"
+          ] do
+        """
+        defmodule Tymeslot.Integrations.Example do
+          alias Tymeslot.Integrations.HealthCheck.Assessor
+
+          def probe(type, integration), do: Assessor.assess(type, integration)
+        end
+        """
+        |> to_source_file(file)
+        |> run_check(ContextDirection)
+        |> assert_issue(fn issue ->
+          assert issue.trigger == "Tymeslot.Integrations.HealthCheck.Assessor"
+          assert issue.line_no == 2
+        end)
+      end
+    end
+
+    test "flags the assessor reached through the HealthCheck alias" do
+      """
+      defmodule Tymeslot.Integrations.Video.Update do
+        alias Tymeslot.Integrations.HealthCheck.{Attention, Assessor}
+      end
+      """
+      |> to_source_file("lib/tymeslot/integrations/video/update.ex")
+      |> run_check(ContextDirection)
+      |> assert_issue(fn issue ->
+        assert issue.trigger == "Tymeslot.Integrations.HealthCheck.Assessor"
+      end)
     end
 
     test "allows the modules below HealthCheck" do
