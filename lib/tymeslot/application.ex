@@ -145,7 +145,7 @@ defmodule Tymeslot.Application do
       Enum.reject(
         [
           Tymeslot.Infrastructure.DashboardCache,
-          Tymeslot.Infrastructure.AvailabilityCache,
+          Tymeslot.Availability.Cache,
           # Webhook idempotency cache
           Tymeslot.Payments.Webhooks.IdempotencyCache,
           # Booking-analytics dashboard cache

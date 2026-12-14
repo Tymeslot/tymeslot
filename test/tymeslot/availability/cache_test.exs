@@ -1,6 +1,6 @@
-defmodule Tymeslot.Infrastructure.AvailabilityCacheTest do
+defmodule Tymeslot.Availability.CacheTest do
   @moduledoc """
-  `AvailabilityCache.invalidate_for_user/1` against range computations in
+  `Cache.invalidate_for_user/1` against range computations in
   flight.
 
   A range is folded from the host's cached booking-window events, so an
@@ -17,7 +17,7 @@ defmodule Tymeslot.Infrastructure.AvailabilityCacheTest do
 
   import Tymeslot.TestHelpers.Eventually
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.Cache
 
   @moduletag :availability
   @moduletag sync: :global_state
@@ -27,9 +27,9 @@ defmodule Tymeslot.Infrastructure.AvailabilityCacheTest do
 
     %{
       user_id: user_id,
-      events_key: AvailabilityCache.booking_window_events_key(user_id),
+      events_key: Cache.booking_window_events_key(user_id),
       range_key:
-        AvailabilityCache.availability_range_key(
+        Cache.availability_range_key(
           user_id,
           ~D[2026-11-02],
           ~D[2026-12-13],
@@ -44,15 +44,15 @@ defmodule Tymeslot.Infrastructure.AvailabilityCacheTest do
   test "a range computed while the user's entries are being dropped is not folded from the old events",
        context do
     %{user_id: user_id, events_key: events_key, range_key: range_key} = context
-    AvailabilityCache.put(events_key, {:ok, [:old_event]})
+    Cache.put(events_key, {:ok, [:old_event]})
 
-    cache = Process.whereis(AvailabilityCache)
+    cache = Process.whereis(Cache)
     :sys.suspend(cache)
     on_exit(fn -> if Process.alive?(cache), do: :sys.resume(cache) end)
 
     # The invalidation's first request is queued; holding the invalidating
     # process keeps any later one from being sent until the range is stored.
-    invalidation = Task.async(fn -> AvailabilityCache.invalidate_for_user(user_id) end)
+    invalidation = Task.async(fn -> Cache.invalidate_for_user(user_id) end)
 
     eventually(fn ->
       assert Process.info(cache, :message_queue_len) == {:message_queue_len, 1}
@@ -76,16 +76,16 @@ defmodule Tymeslot.Infrastructure.AvailabilityCacheTest do
   test "a range that read the events before the invalidation is not stored, because it registers before reading",
        context do
     %{user_id: user_id, events_key: events_key, range_key: range_key} = context
-    AvailabilityCache.put(events_key, {:ok, [:old_event]})
+    Cache.put(events_key, {:ok, [:old_event]})
     caller = self()
 
     # The range's computation is registered before it reads the events, and
     # parks once it has read them.
     in_flight =
       Task.async(fn ->
-        AvailabilityCache.get_or_compute_events(range_key, fn ->
+        Cache.get_or_compute_events(range_key, fn ->
           events =
-            AvailabilityCache.get_or_compute_events(events_key, fn -> flunk("refetched") end)
+            Cache.get_or_compute_events(events_key, fn -> flunk("refetched") end)
 
           send(caller, {:read, self(), events})
 
@@ -97,7 +97,7 @@ defmodule Tymeslot.Infrastructure.AvailabilityCacheTest do
 
     assert_receive {:read, computing, {:ok, [:old_event]}}
 
-    AvailabilityCache.invalidate_for_user(user_id)
+    Cache.invalidate_for_user(user_id)
     send(computing, :finish)
 
     # It still answers the caller that asked before the invalidation.
@@ -110,12 +110,12 @@ defmodule Tymeslot.Infrastructure.AvailabilityCacheTest do
   # `Offer.days_in_range/4` builds one, with the provider now answering
   # `:new_event`.
   defp range(range_key, events_key) do
-    AvailabilityCache.get_or_compute_events(range_key, fn ->
-      AvailabilityCache.get_or_compute_events(events_key, fn -> {:ok, [:new_event]} end)
+    Cache.get_or_compute_events(range_key, fn ->
+      Cache.get_or_compute_events(events_key, fn -> {:ok, [:new_event]} end)
     end)
   end
 
   defp cached(key) do
-    AvailabilityCache.get_or_compute_events(key, fn -> {:ok, :not_cached} end)
+    Cache.get_or_compute_events(key, fn -> {:ok, :not_cached} end)
   end
 end

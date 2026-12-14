@@ -1,4 +1,4 @@
-defmodule Tymeslot.Infrastructure.AvailabilityCache do
+defmodule Tymeslot.Availability.Cache do
   @moduledoc """
   ETS-based cache for availability data using the shared CacheStore.
   """

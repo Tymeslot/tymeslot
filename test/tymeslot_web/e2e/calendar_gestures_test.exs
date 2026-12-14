@@ -28,8 +28,8 @@ defmodule TymeslotWeb.E2E.CalendarGesturesTest do
 
   import Tymeslot.TestHelpers.Eventually
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CalendarPreferencesQueries
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
@@ -69,7 +69,7 @@ defmodule TymeslotWeb.E2E.CalendarGesturesTest do
 
   setup do
     TestMocks.stub_no_calendar_events()
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
     test_pid = self()
 
     Mox.stub(CalendarMock, :update_event, fn uid, _payload, _context ->

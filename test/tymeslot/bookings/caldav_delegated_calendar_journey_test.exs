@@ -31,11 +31,11 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
   alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Bookings.Reschedule
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Runtime.EventOperations
@@ -440,7 +440,7 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
   end
 
   defp slots(%{profile: profile, meeting_type: meeting_type, date: date}) do
-    AvailabilityCache.invalidate_for_user(profile.user_id)
+    Cache.invalidate_for_user(profile.user_id)
 
     {:ok, slots} =
       Offer.slots_for_date(
@@ -461,7 +461,7 @@ defmodule Tymeslot.Bookings.CaldavDelegatedCalendarJourneyTest do
   end
 
   defp submit(%{user: user, meeting_type: meeting_type, profile: profile, date: date}, time) do
-    AvailabilityCache.invalidate_for_user(profile.user_id)
+    Cache.invalidate_for_user(profile.user_id)
 
     Orchestrator.submit_booking(
       %{

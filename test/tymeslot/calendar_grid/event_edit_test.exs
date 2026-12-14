@@ -19,8 +19,8 @@ defmodule Tymeslot.CalendarGrid.EventEditTest do
   import Mox
   import Tymeslot.Test.CalendarGridHelpers
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarGrid.Changes
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.Google.EventMapper, as: GoogleMapper
   alias Tymeslot.Integrations.Calendar.ICalBuilder
   alias Tymeslot.Integrations.Calendar.Outlook.EventMapper, as: OutlookMapper
@@ -511,11 +511,11 @@ defmodule Tymeslot.CalendarGrid.EventEditTest do
       event = insert_event(integration, @weekly_sync, %{})
       expect_provider_update()
 
-      key = AvailabilityCache.booking_window_events_key(user.id)
-      :ok = AvailabilityCache.put(key, :stale)
+      key = Cache.booking_window_events_key(user.id)
+      :ok = Cache.put(key, :stale)
 
       assert {:ok, _updated} = Changes.update_event(user.id, event, %{summary: "Renamed"})
-      assert AvailabilityCache.get_or_compute(key, fn -> :recomputed end) == :recomputed
+      assert Cache.get_or_compute(key, fn -> :recomputed end) == :recomputed
     end
   end
 

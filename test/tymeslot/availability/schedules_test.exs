@@ -10,10 +10,10 @@ defmodule Tymeslot.Availability.SchedulesTest do
   alias Tymeslot.Availability.AvailabilityScheduleQueries
   alias Tymeslot.Availability.AvailabilityScheduleSchema
   alias Tymeslot.Availability.Breaks
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.Availability.WeeklyAvailabilityQueries
   alias Tymeslot.Availability.WeeklySchedule
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes
 
   setup do
@@ -396,7 +396,7 @@ defmodule Tymeslot.Availability.SchedulesTest do
 
     defp seed_cache(user_id) do
       key =
-        AvailabilityCache.availability_range_key(
+        Cache.availability_range_key(
           user_id,
           ~D[2026-09-01],
           ~D[2026-09-30],
@@ -406,14 +406,14 @@ defmodule Tymeslot.Availability.SchedulesTest do
           nil
         )
 
-      AvailabilityCache.put(key, :cached)
+      Cache.put(key, :cached)
       refute cache_missing?(key)
 
       key
     end
 
     defp cache_missing?(key) do
-      AvailabilityCache.get_or_compute(key, fn -> :recomputed end) == :recomputed
+      Cache.get_or_compute(key, fn -> :recomputed end) == :recomputed
     end
   end
 

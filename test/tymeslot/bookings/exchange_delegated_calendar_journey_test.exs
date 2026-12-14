@@ -23,12 +23,12 @@ defmodule Tymeslot.Bookings.ExchangeDelegatedCalendarJourneyTest do
   import Tymeslot.ExchangeSyncStubs, only: [run: 1]
 
   alias Ecto.Changeset
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.ExchangeCase
   alias Tymeslot.ExchangeMailbox
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.CalendarEventSync
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.TestMocks
@@ -176,7 +176,7 @@ defmodule Tymeslot.Bookings.ExchangeDelegatedCalendarJourneyTest do
   end
 
   defp slots(ctx, extra \\ []) do
-    AvailabilityCache.invalidate_for_user(ctx.user.id)
+    Cache.invalidate_for_user(ctx.user.id)
 
     request =
       Map.merge(

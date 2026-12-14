@@ -26,10 +26,17 @@ defmodule Tymeslot.Availability.Offer do
   capture it whole and nothing here depends on the web layer.
   """
 
-  alias Tymeslot.Availability.{BusyIntervals, Calculate, GroupSlots, Schedules, SessionSlots}
+  alias Tymeslot.Availability.{
+    BusyIntervals,
+    Cache,
+    Calculate,
+    GroupSlots,
+    Schedules,
+    SessionSlots
+  }
+
   alias Tymeslot.Availability.Offer.{HostCalendar, Moving, Range, Request}
   alias Tymeslot.Demo
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.Lengths
   alias Tymeslot.Scheduling.{RescheduleContext, SeatMoveContext}
@@ -356,7 +363,7 @@ defmodule Tymeslot.Availability.Offer do
     # Keyed on the proven uid only, so a mover's view is never served to
     # anyone else and an arbitrary link value cannot mint an entry of its own.
     cache_key =
-      AvailabilityCache.availability_range_key(
+      Cache.availability_range_key(
         user_id,
         start_date,
         end_date,
@@ -366,7 +373,7 @@ defmodule Tymeslot.Availability.Offer do
         moving_uid
       )
 
-    AvailabilityCache.get_or_compute_events(cache_key, fn ->
+    Cache.get_or_compute_events(cache_key, fn ->
       with {:ok, events} <- HostCalendar.for_window(request, {start_date, end_date}) do
         config =
           meeting_type

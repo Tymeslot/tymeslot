@@ -11,7 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.LifecycleCacheInvalidationTest do
   @moduletag :integrations
   @moduletag :calendar
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Management
@@ -27,12 +27,12 @@ defmodule Tymeslot.Integrations.Calendar.LifecycleCacheInvalidationTest do
   # Caches a read of the host's events, as a booking page or the preview
   # does, and returns a check of whether the next read still gets it.
   defp warm(user_id) do
-    AvailabilityCache.invalidate_for_user(user_id)
-    key = AvailabilityCache.booking_window_events_key(user_id)
-    {:ok, [:before]} = AvailabilityCache.get_or_compute_events(key, fn -> {:ok, [:before]} end)
+    Cache.invalidate_for_user(user_id)
+    key = Cache.booking_window_events_key(user_id)
+    {:ok, [:before]} = Cache.get_or_compute_events(key, fn -> {:ok, [:before]} end)
 
     fn ->
-      {:ok, events} = AvailabilityCache.get_or_compute_events(key, fn -> {:ok, [:after]} end)
+      {:ok, events} = Cache.get_or_compute_events(key, fn -> {:ok, [:after]} end)
       events == [:before]
     end
   end

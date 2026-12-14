@@ -18,7 +18,7 @@ defmodule Tymeslot.DataCase do
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Ecto.Changeset
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Repo
   alias Tymeslot.StripeFixtures
@@ -97,7 +97,7 @@ defmodule Tymeslot.DataCase do
     if Process.whereis(:email_service_breaker), do: CircuitBreaker.reset(:email_service_breaker)
 
     # Clear availability cache
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
 
     :ok
   end

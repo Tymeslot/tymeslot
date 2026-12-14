@@ -20,10 +20,10 @@ defmodule Tymeslot.CalendarGrid.EventDeletionTest do
   import Mox
   import Tymeslot.Test.CalendarGridHelpers
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.EventVideoRoomQueries
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Meetings.MeetingQueries
@@ -94,11 +94,11 @@ defmodule Tymeslot.CalendarGrid.EventDeletionTest do
       event = insert_event(caldav, @design_review)
       expect_delete(:ok)
 
-      key = AvailabilityCache.booking_window_events_key(user.id)
-      :ok = AvailabilityCache.put(key, :stale)
+      key = Cache.booking_window_events_key(user.id)
+      :ok = Cache.put(key, :stale)
 
       assert {:ok, _result} = Changes.delete_event(user.id, event)
-      assert AvailabilityCache.get_or_compute(key, fn -> :recomputed end) == :recomputed
+      assert Cache.get_or_compute(key, fn -> :recomputed end) == :recomputed
     end
 
     test "addresses an event without a provider id by its uid", %{user: user, caldav: caldav} do
@@ -190,8 +190,8 @@ defmodule Tymeslot.CalendarGrid.EventDeletionTest do
     test "queues a CalDAV delete for the next sync", %{user: user, caldav: caldav} do
       event = insert_event(caldav, @design_review)
       expect_delete({:error, :network_error})
-      key = AvailabilityCache.booking_window_events_key(user.id)
-      :ok = AvailabilityCache.put(key, :stale)
+      key = Cache.booking_window_events_key(user.id)
+      :ok = Cache.put(key, :stale)
 
       assert {:error, %{reason: :network_error, retry: :queued}} =
                Changes.delete_event(user.id, event)
@@ -202,7 +202,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletionTest do
       # The event is still on the calendar until the queued delete lands, and
       # the grid puts it back, so the slot it holds must not be offered to
       # bookers in the meantime.
-      assert AvailabilityCache.get_or_compute(key, fn -> :recomputed end) == :stale
+      assert Cache.get_or_compute(key, fn -> :recomputed end) == :stale
     end
 
     test "does not queue a delete a retry cannot recover", %{user: user, caldav: caldav} do

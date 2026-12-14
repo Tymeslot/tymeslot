@@ -89,7 +89,7 @@ defmodule Tymeslot.Availability.EventsTest do
 
   describe "convert_events_to_timezone/3 — OAuth fresh-fetch plain maps" do
     # Plain maps from convert_events carry UTC start_time/end_time (no all_day/start_at/end_at).
-    # This is the shape that caused the AvailabilityCache crash.
+    # This is the shape that caused the availability cache crash.
     test "converts a plain map event to the target timezone" do
       event = %{
         uid: "12tknqdsq0vh5ue9hqj5ak4ckp",
@@ -124,7 +124,7 @@ defmodule Tymeslot.Availability.EventsTest do
     test "converts an all-day plain map event (Date values) anchored to the owner timezone" do
       # Google/Outlook emit Date values for all-day events in the plain-map
       # fresh-fetch path. The previous fix only handled DateTime values and
-      # crashed the AvailabilityCache task with a function_clause on shift_safe.
+      # crashed the availability cache task with a function_clause on shift_safe.
       event = %{
         uid: "all-day-evt",
         summary: "Holiday",

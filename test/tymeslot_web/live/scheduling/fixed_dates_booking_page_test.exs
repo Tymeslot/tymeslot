@@ -17,7 +17,7 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
   import Mox
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.PlannedSessions
@@ -88,7 +88,7 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
       set: [{field, value}]
     )
 
-    AvailabilityCache.invalidate_for_user(session.organizer_user_id)
+    Cache.invalidate_for_user(session.organizer_user_id)
   end
 
   for %{id: theme, name: name} <- ThemeTestMatrix.all() do
@@ -143,7 +143,7 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
         assert [%{id: id}] = PlannedSessions.list(meeting_type)
         assert id == session.id
 
-        AvailabilityCache.invalidate_for_user(meeting_type.user_id)
+        Cache.invalidate_for_user(meeting_type.user_id)
         {:ok, view, _html} = open(profile)
         wait_until(fn -> has_element?(view, @entry) end)
         assert has_element?(view, @entry, "2 spots left")

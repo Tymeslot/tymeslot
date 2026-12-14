@@ -17,8 +17,8 @@ defmodule TymeslotWeb.Live.Themes.ScrollLocaleSwitchTest do
   import Mox
   import Tymeslot.JourneyFixtureHelpers
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
@@ -121,7 +121,7 @@ defmodule TymeslotWeb.Live.Themes.ScrollLocaleSwitchTest do
 
       assert Repo.get_by(MeetingSchema, attendee_email: "grace@example.com")
 
-      AvailabilityCache.invalidate_for_user(profile.user_id)
+      Cache.invalidate_for_user(profile.user_id)
       {_path, view} = switch_language(view, conn, "de")
       await_moment(view, :when, "current")
 

@@ -3,10 +3,10 @@ defmodule Tymeslot.ApplicationTest do
   @moduletag :infrastructure
   @moduletag sync: :breaker
 
+  alias Tymeslot.Availability.Cache, as: AvailabilityCache
   alias Tymeslot.CalendarGrid.WriteGuardianSupervisor
 
   alias Tymeslot.Infrastructure.{
-    AvailabilityCache,
     CircuitBreaker,
     CircuitBreakerSupervisor,
     DashboardCache

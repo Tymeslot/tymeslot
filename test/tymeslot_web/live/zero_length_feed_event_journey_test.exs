@@ -31,7 +31,7 @@ defmodule TymeslotWeb.ZeroLengthFeedEventJourneyTest do
   alias Plug.Conn
   alias Plug.Test
   alias Req.Test, as: ReqTest
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
   alias Tymeslot.Meetings.MeetingSchema
@@ -52,7 +52,7 @@ defmodule TymeslotWeb.ZeroLengthFeedEventJourneyTest do
     with_config(:tymeslot, :calendar_module, Operations)
 
     TestMocks.setup_email_mocks()
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
 
     recaptcha = Application.get_env(:tymeslot, :captcha, [])
     Application.put_env(:tymeslot, :captcha, Keyword.put(recaptcha, :booking_enabled, false))
