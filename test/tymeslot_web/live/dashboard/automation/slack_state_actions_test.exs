@@ -19,10 +19,12 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
   import Tymeslot.TestFixtures
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Plug.HTML
   alias Tymeslot.ConfigTestHelpers
   alias Tymeslot.Onboarding.OnboardingQueries
   alias Tymeslot.RateLimiterTestHelpers
+  alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Slack
   alias Tymeslot.Test.ProcessAccessChecker
@@ -282,6 +284,108 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
 
       {:ok, refreshed} = Slack.get_integration(integration.id, user.id)
       assert refreshed.disabled_at == nil
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Installing the Slack app
+  # ---------------------------------------------------------------------------
+
+  # The button is only drawn while the install is available, so the page
+  # mounts that way and the deployment loses it before the click.
+  describe "installing the Slack app with a recent sign-in" do
+    defp lose_oauth do
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
+        slack_oauth_available: false,
+        slack_client_id: nil
+      )
+    end
+
+    defp lapsed_oauth_integration(user) do
+      insert(:slack_integration,
+        user: user,
+        app_mode: :oauth,
+        bot_token_encrypted: Encryption.encrypt("xoxb-test-token"),
+        channel_id: nil,
+        channel_name: nil
+      )
+    end
+
+    test "Add to Slack says so when the install is not available on this deployment",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      open_slack_tab(view)
+      lose_oauth()
+
+      view |> element("button[phx-click='slack_connect']") |> render_click()
+      html = render(view)
+
+      assert html =~ "Slack app install is not available on this deployment"
+      refute_redirected(view)
+    end
+
+    test "Reconnect says so when the install is not available on this deployment",
+         %{conn: conn, user: user} do
+      lapsed_oauth_integration(user)
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      open_slack_tab(view)
+      lose_oauth()
+
+      view |> element("button", "Reconnect") |> render_click()
+      html = render(view)
+
+      assert html =~ "Slack app install is not available on this deployment"
+      refute_redirected(view)
+    end
+
+    test "Add to Slack names the plan when it lacks Slack, through the shared access message",
+         %{conn: conn} do
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
+        feature_access_checker: ProcessAccessChecker
+      )
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      open_slack_tab(view)
+      ProcessAccessChecker.answer({:error, :insufficient_plan})
+
+      view |> element("button[phx-click='slack_connect']") |> render_click()
+      html = render(view)
+
+      assert html =~ "Automation is available on Pro plans."
+      refute html =~ "Your plan does not include Slack notifications"
+      refute_redirected(view)
+    end
+
+    test "Reconnect names the plan when it lacks Slack, through the shared access message",
+         %{conn: conn, user: user} do
+      lapsed_oauth_integration(user)
+
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
+        feature_access_checker: ProcessAccessChecker
+      )
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      open_slack_tab(view)
+      ProcessAccessChecker.answer({:error, :insufficient_plan})
+
+      view |> element("button", "Reconnect") |> render_click()
+      html = render(view)
+
+      assert html =~ "Automation is available on Pro plans."
+      refute_redirected(view)
+    end
+
+    test "shows the refusal in the host's language", %{conn: conn, user: user} do
+      user |> Changeset.change(locale: "de") |> Repo.update!()
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      open_slack_tab(view)
+      lose_oauth()
+
+      view |> element("button[phx-click='slack_connect']") |> render_click()
+      html = render(view)
+
+      assert html =~ "Die Installation der Slack-App ist in dieser Installation nicht verfügbar"
     end
   end
 

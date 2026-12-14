@@ -146,6 +146,9 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.StateHandlers do
       {:error, :reauthentication_required} ->
         {:noreply, ConfirmIdentityComponent.request(socket, {event, params})}
 
+      {:error, reason} when is_access_error(reason) ->
+        {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
+
       {:error, reason} ->
         Flash.error(Slack.translate_error(reason))
         {:noreply, socket}
