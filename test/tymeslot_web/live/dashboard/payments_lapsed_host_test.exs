@@ -17,6 +17,9 @@ defmodule TymeslotWeb.Dashboard.PaymentsLapsedHostTest do
   alias Ecto.Changeset
   alias Tymeslot.Emails.Templates.RefundFailed
   alias Tymeslot.Emails.Templates.RefundFailed.RefundContext
+  alias Tymeslot.Features.DefaultAccessChecker
+  alias Tymeslot.MeetingPayments
+  alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
   alias Tymeslot.StripeConnectTestHelpers
   alias Tymeslot.StripeStub
@@ -109,6 +112,30 @@ defmodule TymeslotWeb.Dashboard.PaymentsLapsedHostTest do
     assert Repo.reload!(payment).status == :refunded
     assert has_element?(view, "#app-flash-group-info", "Refund issued.")
     refute has_element?(view, refund_button)
+  end
+
+  # The screen settles its access when it loads. A plan that lapses while it
+  # is open still offers the currency buttons, so the refusal comes from the
+  # context, and the host is told why rather than that something went wrong.
+  test "a currency change after the plan lapsed on an open screen is refused with the reason",
+       %{conn: conn, user: user} do
+    with_scoped_config(:tymeslot,
+      feature_access_checker: DefaultAccessChecker,
+      meeting_payments_enabled: true
+    )
+
+    paid = insert(:meeting_type, user: user, payment_required: true, price_cents: 5000)
+    {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+
+    gbp = "#payments-settings button[phx-click='change_currency'][phx-value-currency='gbp']"
+    refute has_element?(view, "#payments-settle-only")
+
+    with_scoped_config(:tymeslot, :feature_access_checker, LapsedPlanChecker)
+    view |> element(gbp) |> render_click()
+
+    assert has_element?(view, "#app-flash-group-error", @plan)
+    assert MeetingPayments.account_currency(user.id) == "eur"
+    assert MeetingTypes.get_meeting_type(paid.id, user.id).price_cents == 5000
   end
 
   # The hub's restricted banner sends the host here; the restriction can block
