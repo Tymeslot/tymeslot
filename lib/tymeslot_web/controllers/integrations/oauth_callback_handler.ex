@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   `error`, or something malformed. An account pending deletion is sent to the
   restore page before anything else. The success path checks the state belongs
   to the signed-in user, rate limits by IP, and hands the code to the owning
-  context (`Calendar.complete_oauth/4` or `Video.complete_oauth/4`), which
+  context (`Calendar.OAuth.complete/4` or `Video.complete_oauth/4`), which
   connects the integration and refreshes the dashboard's cached status. The
   error path turns the provider's error into a flash.
 
@@ -26,7 +26,7 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   alias Tymeslot.Auth
   alias Tymeslot.Auth.ErrorFormatter
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.OAuth, as: CalendarOAuth
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.RateLimiter
@@ -188,7 +188,7 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   end
 
   defp complete(%{domain: :calendar, provider: provider}, code, state, user_id),
-    do: Calendar.complete_oauth(provider, code, state, user_id)
+    do: CalendarOAuth.complete(provider, code, state, user_id)
 
   defp complete(%{domain: :video, provider: provider}, code, state, user_id),
     do: Video.complete_oauth(provider, code, state, user_id)
