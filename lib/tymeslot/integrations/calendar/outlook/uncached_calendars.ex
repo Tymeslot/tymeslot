@@ -1,14 +1,15 @@
 defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   @moduledoc """
   The busy time of an Outlook integration's blocking calendars that its event
-  cache does not hold, read live from Graph.
+  cache does not hold yet, read live from Graph.
 
-  The cache holds the delta feed of the account's default calendar only
-  (`Outlook.FeedCalendar`). Any other calendar the owner lets block, whether
-  the account's own or one another person shares with it, is read live by
-  the booking page (`Shared.MultiCalendarFetch`), so a reader that publishes
-  busy time from the cache must read these the same way, or their busy time
-  is published as free.
+  The cache holds a calendar once its delta feed has been read
+  (`Outlook.CalendarFeed`): the default calendar's always, every other
+  selected calendar's from the first sync that bootstraps its own feed
+  (`CalendarFeed.cached?/2`). Until then, and for as long as Graph refuses
+  that read, a reader that publishes busy time from the cache must read the
+  calendar live, as the booking page reads every calendar
+  (`Shared.MultiCalendarFetch`), or its busy time is published as free.
 
   A calendar whose read fails is logged and left out: the caller has no way
   to publish "unknown", and the next read asks again.
@@ -21,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEvent
+  alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
   alias Tymeslot.Integrations.Calendar.Selection
@@ -29,9 +31,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   @timeout 30_000
 
   @doc """
-  The blocking calendars of `integration` its cache does not hold: none for
-  an integration that is not Outlook, or that blocks with its default
-  calendar alone (nothing selected reads that calendar only).
+  The blocking calendars of `integration` its cache does not hold yet: none
+  for an integration that is not Outlook, or that blocks with its default
+  calendar alone (nothing selected reads that calendar only), or whose
+  other blocking calendars all have a feed read.
   """
   @spec calendars(map()) :: [CalendarEntry.t()]
   def calendars(%{provider: "outlook", calendar_list: calendar_list} = integration) do
@@ -39,7 +42,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
 
     calendar_list
     |> Selection.blocking_calendars()
-    |> Enum.reject(&(&1.primary or &1.id in [nil, feed_calendar]))
+    |> Enum.reject(
+      &(&1.primary or &1.id in [nil, feed_calendar] or CalendarFeed.cached?(integration, &1.id))
+    )
   end
 
   def calendars(_integration), do: []

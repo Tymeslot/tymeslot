@@ -510,3 +510,8 @@ msgstr "Tato událost se přesunula do jiného kalendáře ve vašem účtu. Sm
 #, elixir-autogen, elixir-format
 msgid "Your calendar couldn't confirm whether this event still exists, so it wasn't deleted. It is refreshing now; if the event is still there afterwards, try again."
 msgstr "Váš kalendář nedokázal potvrdit, zda tato událost ještě existuje, a proto nebyla smazána. Kalendář se právě obnovuje. Pokud tam událost i poté zůstane, zkuste to znovu."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft Teams could not be added to this event because it is in a shared calendar, so the video link was not changed."
+msgstr "Microsoft Teams se k této události nepodařilo přidat, protože je uložena ve sdíleném kalendáři, a proto odkaz na videoschůzku nebyl změněn."

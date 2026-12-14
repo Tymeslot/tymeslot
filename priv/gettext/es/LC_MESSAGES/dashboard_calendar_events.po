@@ -503,3 +503,8 @@ msgstr "Este evento se movió a otro calendario de tu cuenta. Elimínalo allí, 
 #, elixir-autogen, elixir-format
 msgid "Your calendar couldn't confirm whether this event still exists, so it wasn't deleted. It is refreshing now; if the event is still there afterwards, try again."
 msgstr "Tu calendario no pudo confirmar si este evento todavía existe, así que no se eliminó. El calendario se está actualizando; si al terminar el evento sigue allí, inténtalo de nuevo."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft Teams could not be added to this event because it is in a shared calendar, so the video link was not changed."
+msgstr "No se pudo agregar Microsoft Teams a este evento porque está en un calendario compartido, por eso el enlace de video sigue igual."

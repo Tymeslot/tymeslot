@@ -348,6 +348,13 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
     )
   end
 
+  defp video_failed_message(:teams_not_available_in_shared_calendar) do
+    dgettext(
+      "dashboard_calendar_events",
+      "Microsoft Teams could not be added to this event because it is in a shared calendar, so the video link was not changed."
+    )
+  end
+
   # A provider that refuses to create rooms because of a setting on its own
   # server says which one, and that is what the organiser has to change; the
   # same words their video integration's row shows. Anything else is a failure

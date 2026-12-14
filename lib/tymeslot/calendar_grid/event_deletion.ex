@@ -314,7 +314,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
            uid,
            Map.get(event, :provider_event_id),
            {integration_id, user_id},
-           DeletionAddress.single(event)
+           DeletionAddress.single(event, stored)
          ) do
       {:ok, result} ->
         linked_meeting = linked_meeting(result)

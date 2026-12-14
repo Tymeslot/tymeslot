@@ -1,7 +1,8 @@
 defmodule Tymeslot.Integrations.Calendar.Outlook.FeedCalendar do
   @moduledoc """
-  The calendar an Outlook integration's delta feed covers, and the label its
-  cached rows are filed under.
+  The calendar an Outlook integration's default delta feed covers, and the
+  label its cached rows are filed under. Every other selected calendar has a
+  feed of its own (`Outlook.CalendarFeed`).
 
   The feed is `/me/calendarView/delta`: the account's default calendar. Its
   rows are filed under that calendar's real Graph id, as discovery lists it

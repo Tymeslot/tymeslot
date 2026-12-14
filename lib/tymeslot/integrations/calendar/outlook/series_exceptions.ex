@@ -3,7 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesExceptions do
   The occurrences of an Outlook series edited or cancelled on their own,
   carried to the tail of a split (see `Recurrence.SplitExceptions`).
 
-  Graph lists them on the series master, read with `get_series_exceptions/2`
+  Graph lists them on the series master, read with `get_series_exceptions/3`
   before the split is written, since Graph drops them once the master's
   range ends before them: `exceptionOccurrences`, each an event with its
   slot in `originalStart`, and `cancelledOccurrences`, each an occurrence id
@@ -12,10 +12,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesExceptions do
 
   The tail's occurrences have ids of their own, so the one at a target is
   found among the tail's instances around it by its `originalStart`
-  (`list_instances/4`); the tail has none there when the edit gave it a new
+  (`list_instances/5`); the tail has none there when the edit gave it a new
   rule that no longer makes the target, which is `:unmatched`. An edited
   occurrence is written there with a patch of what it had of its own, and a
   cancelled one by deleting it, which cancels that occurrence.
+
+  Every request names the calendar the series is reached through, as the
+  `{integration, address}` target carries it (`Outlook.EventAddress`): the
+  tail is created in the master's calendar, so it is reached the same way.
   """
 
   alias Tymeslot.Integrations.Calendar.Outlook.CreatableEvent
@@ -24,19 +28,25 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesExceptions do
   alias Tymeslot.Integrations.Calendar.Recurrence.SeriesSplit
   alias Tymeslot.Integrations.Calendar.Recurrence.SplitExceptions
 
+  @typedoc """
+  The integration a series is on, and the calendar it is reached through
+  (nil for the account's own mailbox).
+  """
+  @type target :: {map(), String.t() | nil}
+
   @doc """
   Reads the exceptions of `master`, the series master as Graph returned it,
   through `api`, and plans their carry to the tail of a split by `edit`
   (see `Recurrence.SeriesMove.edit/0`, with `:slot`).
   """
-  @spec plan(module(), map(), map(), SeriesMove.edit()) ::
+  @spec plan(module(), target(), map(), SeriesMove.edit()) ::
           {:ok, [SplitExceptions.carry()]} | {:error, term()} | {:error, atom(), String.t()}
-  def plan(api, integration, master, edit) do
+  def plan(api, {integration, address}, master, edit) do
     with {:ok, timing, zones} <- SeriesPatch.master_timing(master),
          clock = clock(master, timing, zones),
          {:ok, slot} <- SeriesSplit.slot_wall(edit.slot, timing, clock.zone),
          {:ok, move} <- SeriesMove.move(edit, timing, elem(zones, 0)),
-         {:ok, series} <- api.get_series_exceptions(integration, edit.master_id) do
+         {:ok, series} <- api.get_series_exceptions(integration, address, edit.master_id) do
       exceptions =
         Enum.flat_map(series["exceptionOccurrences"] || [], &edited(&1, master, clock)) ++
           Enum.flat_map(series["cancelledOccurrences"] || [], &cancelled(&1, clock))
@@ -49,14 +59,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesExceptions do
   Writes `carries` to the tail `tail_id` of the split `master` through
   `api`. See `Recurrence.SplitExceptions.carry/2`.
   """
-  @spec carry(module(), map(), map(), String.t(), [SplitExceptions.carry()]) :: map()
-  def carry(api, integration, master, tail_id, carries) do
+  @spec carry(module(), target(), map(), String.t(), [SplitExceptions.carry()]) :: map()
+  def carry(api, target, master, tail_id, carries) do
     {:ok, timing, zones} = SeriesPatch.master_timing(master)
     clock = clock(master, timing, zones)
 
-    SplitExceptions.carry(carries, fn %{target: target, change: change} ->
-      case find_instance(api, integration, tail_id, target, clock) do
-        {:ok, %{"id" => id}} -> write(api, integration, id, change, clock)
+    SplitExceptions.carry(carries, fn %{target: slot_target, change: change} ->
+      case find_instance(api, target, tail_id, slot_target, clock) do
+        {:ok, %{"id" => id}} -> write(api, target, id, change, clock)
         other -> other
       end
     end)
@@ -136,11 +146,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesExceptions do
 
   # The tail's instances within a day of the target, so each is found
   # whatever its zone; the one whose original start is the target.
-  defp find_instance(api, integration, tail_id, target, clock) do
+  defp find_instance(api, {integration, address}, tail_id, target, clock) do
     instant = instant(target, clock.zone)
 
     case api.list_instances(
            integration,
+           address,
            tail_id,
            DateTime.add(instant, -1, :day),
            DateTime.add(instant, 1, :day)
@@ -161,16 +172,21 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesExceptions do
 
   defp instant(wall, zone), do: SeriesSplit.boundary(wall, zone)
 
-  defp write(api, integration, id, :cancelled, _clock),
-    do: outcome(api.delete_event(integration, id))
+  defp write(api, {integration, address}, id, :cancelled, _clock),
+    do: outcome(api.delete_event(integration, address, id))
 
-  defp write(api, integration, id, {:edited, fields, nil}, _clock),
-    do: outcome(api.patch_event(integration, id, fields))
+  defp write(api, {integration, address}, id, {:edited, fields, nil}, _clock),
+    do: outcome(api.patch_event(integration, address, id, fields))
 
-  defp write(api, integration, id, {:edited, fields, timing}, clock),
+  defp write(api, {integration, address}, id, {:edited, fields, timing}, clock),
     do:
       outcome(
-        api.patch_event(integration, id, CreatableEvent.put_timing(fields, timing, clock.label))
+        api.patch_event(
+          integration,
+          address,
+          id,
+          CreatableEvent.put_timing(fields, timing, clock.label)
+        )
       )
 
   defp outcome(:ok), do: :ok

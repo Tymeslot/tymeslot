@@ -105,12 +105,12 @@ msgid "Default currency"
 msgstr "Moeda padrão"
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_modal.ex
-#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_zone.ex
 #, elixir-autogen, elixir-format
 msgid "Disconnect Stripe"
 msgstr "Desconectar o Stripe"
 
-#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_zone.ex
 #, elixir-autogen, elixir-format
 msgid "Disconnect your Stripe account from Tymeslot. Existing payments remain visible. New paid bookings will fail until you reconnect."
 msgstr "Desconecte sua conta do Stripe do Tymeslot. Os pagamentos existentes continuam visíveis. Novos agendamentos pagos vão falhar até você reconectar."
@@ -625,3 +625,8 @@ msgstr "Não foi possível verificar o status da assinatura. Tente novamente."
 #, elixir-autogen, elixir-format
 msgid "These bookings were confirmed, then expired when a request to move them went unanswered. They are not refunded automatically: refund them here or in Stripe."
 msgstr "Estes agendamentos foram confirmados e depois expiraram quando um pedido de remarcação ficou sem resposta. Eles não são reembolsados automaticamente: faça o reembolso aqui ou no Stripe."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/settle_only.ex
+#, elixir-autogen, elixir-format
+msgid "You can still refund the payments you have taken and disconnect Stripe."
+msgstr "Você ainda pode reembolsar os pagamentos já recebidos e desconectar o Stripe."

@@ -34,6 +34,7 @@ defmodule TymeslotWeb.DashboardLive do
   alias Tymeslot.CalendarGrid.WriteGuardian
   alias Tymeslot.Dashboard.DashboardContext
   alias Tymeslot.Features
+  alias Tymeslot.MeetingPayments
   alias Tymeslot.Meetings
   alias Tymeslot.Onboarding
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
@@ -108,7 +109,7 @@ defmodule TymeslotWeb.DashboardLive do
     case Map.fetch(@legacy_integration_tabs, socket.assigns.live_action) do
       {:ok, tab} ->
         socket =
-          if socket.assigns.live_action == :payments && !socket.assigns.payments_allowed,
+          if socket.assigns.live_action == :payments and payments_tab_missing?(socket),
             do: explain_payments_refusal(socket),
             else: socket
 
@@ -118,6 +119,13 @@ defmodule TymeslotWeb.DashboardLive do
         {:noreply, handle_dashboard_params(params, socket)}
     end
   end
+
+  # A host without payments access who still has payments to settle keeps the
+  # tab, which explains the refusal itself; only a host left without one is
+  # told here why the link landed elsewhere.
+  defp payments_tab_missing?(%{assigns: assigns}),
+    do:
+      MeetingPayments.payments_access(assigns.current_user.id, assigns.payments_allowed) == :none
 
   # An error already on its way to the host (the payments controller redirects
   # here with one) says more than the refusal would, so it stays.

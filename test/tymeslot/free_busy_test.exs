@@ -6,6 +6,7 @@ defmodule Tymeslot.FreeBusyTest do
   import Mox
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.Availability.Bookability
   alias Tymeslot.FreeBusy
 
@@ -387,8 +388,9 @@ defmodule Tymeslot.FreeBusyTest do
     end
   end
 
-  # The cache holds an Outlook account's default calendar only; the booking
-  # page reads its other blocking calendars live, and so must the feed.
+  # The cache holds an Outlook account's other calendars only once their own
+  # feed has been read; until then the booking page reads them live, and so
+  # must the feed.
   describe "feed/2 and an Outlook account's calendars outside its cache" do
     setup do
       profile = insert(:profile)
@@ -417,7 +419,7 @@ defmodule Tymeslot.FreeBusyTest do
         end_at: ~U[2030-06-03 10:00:00Z]
       )
 
-      %{profile: profile}
+      %{profile: profile, integration: integration}
     end
 
     test "publishes another person's blocking calendar, read live", %{profile: profile} do
@@ -451,6 +453,60 @@ defmodule Tymeslot.FreeBusyTest do
       ics = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
 
       assert ics =~ "FREEBUSY;FBTYPE=BUSY:20300603T090000Z/20300603T100000Z"
+    end
+
+    test "reads a calendar whose own feed has been read from the cache instead", %{
+      profile: profile,
+      integration: integration
+    } do
+      integration
+      |> Changeset.change(
+        graph_calendar_feeds: %{"AAMk-pat" => %{"delta_link" => "https://graph.example/delta"}}
+      )
+      |> Repo.update!()
+
+      insert(:provider_calendar_event,
+        calendar_integration: integration,
+        provider: "outlook",
+        provider_calendar_id: "AAMk-pat",
+        start_at: ~U[2030-06-03 13:00:00Z],
+        end_at: ~U[2030-06-03 14:00:00Z]
+      )
+
+      test_pid = self()
+
+      stub(OutlookCalendarAPIMock, :list_events, fn _integration, calendar_id, _from, _to ->
+        send(test_pid, {:read_live, calendar_id})
+        {:ok, []}
+      end)
+
+      ics = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
+
+      assert ics =~ "FREEBUSY;FBTYPE=BUSY:20300603T130000Z/20300603T140000Z"
+      refute_received {:read_live, _calendar_id}
+    end
+
+    for {reason, entry} <- [
+          {"its last read failed",
+           %{"delta_link" => "https://graph.example/delta", "failed_at" => "2030-05-31T00:00:00Z"}},
+          {"it has no delta link yet", %{}}
+        ] do
+      test "reads a calendar live when #{reason}", %{
+        profile: profile,
+        integration: integration
+      } do
+        integration
+        |> Changeset.change(graph_calendar_feeds: %{"AAMk-pat" => unquote(Macro.escape(entry))})
+        |> Repo.update!()
+
+        expect(OutlookCalendarAPIMock, :list_events, fn _integration, "AAMk-pat", _from, _to ->
+          {:ok, [graph_event("pat-1", "2030-06-03T11:00:00", "2030-06-03T12:00:00", "busy")]}
+        end)
+
+        ics = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
+
+        assert ics =~ "FREEBUSY;FBTYPE=BUSY:20300603T110000Z/20300603T120000Z"
+      end
     end
 
     # The dashboard pages through weeks with these, so they stay on the cache.

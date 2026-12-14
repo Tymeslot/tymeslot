@@ -30,15 +30,25 @@ defmodule Tymeslot.CalendarGrid.DeletionAddress do
   The delete options for `event` outside any series: both halves of its
   address, its own id and the calendar it is on. Without the calendar a
   Google or Outlook delete could only address the integration's default
-  booking calendar, so an event on any other one would 404.
+  booking calendar, so an event on any other one would 404. Given its cached
+  row `stored`, the start the row records goes in `lookup:` too, narrowing
+  the search for an event moved since the sync (`Provider.event_ref/0`).
   """
-  @spec single(map()) :: keyword()
-  def single(event),
-    do:
-      compact(
-        provider_event_id: Map.get(event, :provider_event_id),
-        calendar_id: Map.get(event, :provider_calendar_id)
-      )
+  @spec single(map(), map()) :: keyword()
+  def single(event, stored \\ %{}) do
+    compact(
+      provider_event_id: Map.get(event, :provider_event_id),
+      calendar_id: Map.get(event, :provider_calendar_id),
+      lookup: start_lookup(stored)
+    )
+  end
+
+  defp start_lookup(stored) do
+    case Map.get(stored, :start_at) || Map.get(stored, :start_date) do
+      nil -> nil
+      start -> %{start: start}
+    end
+  end
 
   @doc """
   The delete options and the `removal` for the series member `stored` (its

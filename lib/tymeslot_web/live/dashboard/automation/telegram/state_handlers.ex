@@ -2,6 +2,11 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.StateHandlers do
   @moduledoc """
   Handles state-transition events for Telegram integrations: toggling, testing,
   re-enabling, disconnecting, and reconnecting.
+
+  Reconnecting issues a link token any chat can claim, so it needs a recent
+  sign-in (`Tymeslot.Auth.RecentAuth`); a refusal hands over to
+  `ConfirmIdentityComponent.request/2`, which reconnects once the user has
+  confirmed.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -10,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.StateHandlers do
   import Tymeslot.Features.AccessErrors, only: [is_access_error: 1]
 
   alias Tymeslot.Telegram
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Live.Shared.Flash
 
@@ -125,32 +131,15 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.StateHandlers do
           Process.cancel_timer(socket.assigns.telegram_link_timer)
         end
 
-        case Telegram.reconnect_integration(integration) do
+        case Telegram.reconnect_integration(integration,
+               session_token: socket.assigns[:session_token]
+             ) do
           {:ok, updated, deep_link} ->
-            timer_ref =
-              Process.send_after(
-                self(),
-                {:telegram_link_expired, updated.id},
-                Telegram.link_token_ttl_ms()
-              )
+            {:noreply, open_relink_form(socket, integration, updated, deep_link)}
 
+          {:error, :reauthentication_required} ->
             {:noreply,
-             socket
-             |> assign(:show_telegram_form, true)
-             |> assign(:telegram_form_mode, :create)
-             |> assign(:telegram_form_data, updated)
-             |> assign(:telegram_form_timestamp, System.system_time())
-             |> assign(:telegram_form_errors, %{})
-             |> assign(:telegram_form_values, %{
-               "name" => integration.name,
-               "events" => integration.events
-             })
-             |> assign(:telegram_wizard_step, 1)
-             |> assign(:telegram_link_expired, false)
-             |> assign(:telegram_deep_link, deep_link)
-             |> assign(:telegram_link_timer, timer_ref)
-             |> assign(:telegram_form_is_stub, false)
-             |> AutomationHelpers.maybe_load_telegram()}
+             ConfirmIdentityComponent.request(socket, {"reconnect_telegram", %{"id" => id}})}
 
           {:error, :own_bot_mode} ->
             Flash.error(dgettext("dashboard_automation_chat", "Cannot reconnect in own-bot mode"))
@@ -172,5 +161,33 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.StateHandlers do
         Flash.error(dgettext("dashboard_automation_chat", "Integration not found"))
         {:noreply, socket}
     end
+  end
+
+  # The link step of the create form, for the chat the integration is waiting
+  # on; it keeps the name and events the organiser chose.
+  defp open_relink_form(socket, integration, updated, deep_link) do
+    timer_ref =
+      Process.send_after(
+        self(),
+        {:telegram_link_expired, updated.id},
+        Telegram.link_token_ttl_ms()
+      )
+
+    socket
+    |> assign(:show_telegram_form, true)
+    |> assign(:telegram_form_mode, :create)
+    |> assign(:telegram_form_data, updated)
+    |> assign(:telegram_form_timestamp, System.system_time())
+    |> assign(:telegram_form_errors, %{})
+    |> assign(:telegram_form_values, %{
+      "name" => integration.name,
+      "events" => integration.events
+    })
+    |> assign(:telegram_wizard_step, 1)
+    |> assign(:telegram_link_expired, false)
+    |> assign(:telegram_deep_link, deep_link)
+    |> assign(:telegram_link_timer, timer_ref)
+    |> assign(:telegram_form_is_stub, false)
+    |> AutomationHelpers.maybe_load_telegram()
   end
 end

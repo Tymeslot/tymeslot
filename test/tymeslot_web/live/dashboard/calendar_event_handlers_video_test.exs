@@ -44,6 +44,11 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlersVideoTest do
                "The video provider did not return a meeting link, so the video link was not changed."
     end
 
+    test "says Teams could not be added because the event is in a shared calendar" do
+      assert flash_for(failure(:teams_not_available_in_shared_calendar)) ==
+               "Microsoft Teams could not be added to this event because it is in a shared calendar, so the video link was not changed."
+    end
+
     test "says Google has not returned the Meet link yet when that is what happened" do
       assert flash_for(failure(:meet_link_pending)) ==
                "Google Calendar added Google Meet to the event but has not returned its link yet. Choose Google Meet again to fetch it."

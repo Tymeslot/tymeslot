@@ -2,8 +2,9 @@ defmodule Tymeslot.Auth.RecentAuth do
   @moduledoc """
   Recent authentication for changes that could send a user's mail,
   bookings or credentials somewhere else: saving or switching on a custom
-  sender, and connecting a calendar or video account or changing where an
-  existing one points.
+  sender, connecting a calendar or video account or changing where an
+  existing one points, and adding a webhook, Slack or Telegram destination
+  for booking notifications or changing where one points.
 
   Such a change is allowed only while the browser making it signed in, or
   confirmed who it is, within the last `:recent_auth_window_minutes`

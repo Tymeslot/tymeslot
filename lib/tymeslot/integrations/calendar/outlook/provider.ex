@@ -18,6 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarOwner
+  alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
   alias Tymeslot.Integrations.Calendar.Outlook.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesExceptions
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesPatch
@@ -237,12 +238,18 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   @impl OAuthProvider
   @spec call_update_event(CalendarIntegrationSchema.t(), String.t(), map()) ::
           {:ok, map()} | {:error, atom(), String.t()} | {:error, term()}
-  def call_update_event(integration, _event_id, %{occurrence: %{scope: scope} = edit})
+  def call_update_event(integration, _event_id, %{occurrence: %{scope: scope} = edit} = attrs)
       when scope in [:all, :following] do
-    with {:ok, master} <- api_module().get_event(integration, edit.master_id, body: :stored) do
+    address = EventAddress.calendar(integration, attrs[:calendar_id])
+
+    with {:ok, master} <-
+           api_module().get_event(integration, edit.master_id,
+             body: :stored,
+             calendar_id: address
+           ) do
       if scope == :all,
-        do: patch_series(integration, master, edit),
-        else: split_series(integration, master, edit)
+        do: patch_series({integration, address}, master, edit),
+        else: split_series({integration, address}, master, edit)
     end
   end
 
@@ -258,11 +265,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
     end
   end
 
-  defp patch_series(integration, master, edit) do
+  # Each series call names `address`, the calendar the series is reached
+  # through (`Outlook.EventAddress`).
+  defp patch_series({integration, address}, master, edit) do
     with {:ok, body} <- SeriesPatch.build(master, edit) do
       if body == %{},
         do: {:ok, master},
-        else: api_module().patch_event(integration, edit.master_id, body)
+        else: api_module().patch_event(integration, address, edit.master_id, body)
     end
   end
 
@@ -270,32 +279,32 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   # written: the tail would carry its attendees from this account, so Graph
   # would invite them all afresh to a series this account now organises,
   # leaving the real organiser off it.
-  defp split_series(_integration, %{"isOrganizer" => false}, _edit), do: {:error, :not_organiser}
+  defp split_series(_target, %{"isOrganizer" => false}, _edit), do: {:error, :not_organiser}
 
   # The tail goes into the calendar Graph says holds the master: the cached
   # row's calendar can read "primary" for a series in another calendar, and
   # a tail created there would move the following occurrences with it. A
   # calendar that cannot be read refuses the split before anything is
   # written.
-  defp split_series(integration, master, edit) do
+  defp split_series({integration, address} = target, master, edit) do
     case SeriesSplit.build(master, edit) do
       {:ok, %{tail: tail, head: head}} ->
         api = api_module()
 
-        with {:ok, calendar_id} <- api.get_event_calendar_id(integration, edit.master_id),
-             {:ok, carries} <- SeriesExceptions.plan(api, integration, master, edit),
+        with {:ok, calendar_id} <- api.get_event_calendar_id(integration, address, edit.master_id),
+             {:ok, carries} <- SeriesExceptions.plan(api, target, master, edit),
              {:ok, created} <-
                RecurrenceSplit.write(
                  fn -> api.insert_event(integration, calendar_id, tail) end,
-                 fn -> api.patch_event(integration, edit.master_id, head) end,
-                 &api.delete_event(integration, &1["id"])
+                 fn -> api.patch_event(integration, address, edit.master_id, head) end,
+                 &api.delete_event(integration, address, &1["id"])
                ) do
-          SeriesExceptions.carry(api, integration, master, created["id"], carries)
+          SeriesExceptions.carry(api, target, master, created["id"], carries)
           {:ok, %{tail: %{uid: created["iCalUId"], id: created["id"]}}}
         end
 
       :first_occurrence ->
-        patch_series(integration, master, edit)
+        patch_series(target, master, edit)
 
       error ->
         error
@@ -357,22 +366,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
     end
   end
 
-  # The account's own mailbox reaches every event in its own calendars by
-  # id alone; an event in another person's calendar only through that
-  # calendar.
   defp read_event(integration, calendar_id, event_id) do
-    if shared_calendar?(integration, calendar_id),
-      do: api_module().get_event(integration, event_id, calendar_id: calendar_id),
-      else: api_module().get_event(integration, event_id)
-  end
-
-  defp shared_calendar?(_integration, nil), do: false
-
-  defp shared_calendar?(integration, calendar_id) do
-    Enum.any?(
-      integration.calendar_list || [],
-      &(CalendarEntry.normalize(&1).id == calendar_id and not CalendarEntry.own?(&1))
-    )
+    case EventAddress.calendar(integration, calendar_id) do
+      nil -> api_module().get_event(integration, event_id)
+      address -> api_module().get_event(integration, event_id, calendar_id: address)
+    end
   end
 
   defp find_by_ical_uid(integration, ical_uid) when is_binary(ical_uid) and ical_uid != "" do

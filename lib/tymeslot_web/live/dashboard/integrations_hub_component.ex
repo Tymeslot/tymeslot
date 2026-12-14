@@ -20,13 +20,14 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
     payments_allowed? = Map.get(assigns, :payments_allowed, false)
     socket = assign(socket, assigns)
     user_id = socket.assigns.current_user.id
+    payments_access = MeetingPayments.payments_access(user_id, payments_allowed?)
 
     calendars = Calendar.list_integrations(user_id)
     videos = Video.list_integrations(user_id)
     health_states = HealthCheck.health_states_for_user(user_id)
     stuck_changes = Calendar.stuck_changes(user_id)
-    connect_account = load_connect_account(payments_allowed?, user_id)
-    payment_state = MeetingPayments.connect_display_state(connect_account)
+    connect_account = load_connect_account(payments_access, user_id)
+    payment_state = payment_attention_state(payments_access, connect_account)
 
     # A single attention list drives both the aggregated banner and the
     # per-tab status dots — one source of truth for "what needs attention".
@@ -34,7 +35,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
 
     {:ok,
      socket
-     |> assign(:tabs, build_tabs(calendars, videos, attention, payments_allowed?))
+     |> assign(:tabs, build_tabs(calendars, videos, attention, payments_access))
      |> assign(:attention, attention)
      # Handed down to the active tab's child component so it can reuse this
      # data instead of re-querying it in its own `update/2` — see the
@@ -44,28 +45,43 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
      |> assign(:health_states, health_states)
      |> assign(:stuck_changes, stuck_changes)
      |> assign(:connect_account, connect_account)
-     |> assign(:active_tab, parse_tab(assigns[:params], payments_allowed?))}
+     |> assign(:payments_access, payments_access)
+     |> assign(:active_tab, parse_tab(assigns[:params], payments_access))}
   end
 
   # ── Summary data loading ──────────────────────────────────────────
 
-  defp load_connect_account(false, _user_id), do: nil
+  defp load_connect_account(:none, _user_id), do: nil
 
-  defp load_connect_account(true, user_id),
+  defp load_connect_account(_payments_access, user_id),
     do: MeetingPayments.get_connect_account_for_user(user_id)
+
+  # The account's onboarding and currency problems are about taking
+  # payments, which a host settling up without access cannot do, so only
+  # full access turns them into attention items. A restricted account can
+  # also block the refunds the host still owes, so it is raised for both.
+  defp payment_attention_state(:full, connect_account),
+    do: MeetingPayments.connect_display_state(connect_account)
+
+  defp payment_attention_state(_payments_access, connect_account) do
+    case MeetingPayments.connect_display_state(connect_account) do
+      :restricted -> :restricted
+      _setup_only -> :not_connected
+    end
+  end
 
   # ── Tabs ──────────────────────────────────────────────────────────
 
-  defp build_tabs(calendars, videos, attention, payments_allowed?) do
+  defp build_tabs(calendars, videos, attention, payments_access) do
     [
       tab(:calendars, dgettext("dashboard_integrations", "Calendars"), calendars, attention),
       tab(:video, dgettext("dashboard_integrations", "Video"), videos, attention)
-    ] ++ payments_tab(payments_allowed?, attention)
+    ] ++ payments_tab(payments_access, attention)
   end
 
-  defp payments_tab(false, _attention), do: []
+  defp payments_tab(:none, _attention), do: []
 
-  defp payments_tab(true, attention),
+  defp payments_tab(_payments_access, attention),
     do: [tab(:payments, dgettext("dashboard_integrations", "Payments"), nil, attention)]
 
   # Each tab is a link to its own URL, carrying a count of what is connected
@@ -333,14 +349,14 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
   @spec tab_params() :: [String.t()]
   def tab_params, do: @tab_params
 
-  # `?tab=payments` is only honoured when the host may access payments;
+  # `?tab=payments` is only honoured when the host has a payments tab;
   # otherwise it falls back to calendars rather than rendering a gated tab.
-  defp parse_tab(%{"tab" => "payments"}, false), do: :calendars
+  defp parse_tab(%{"tab" => "payments"}, :none), do: :calendars
 
-  defp parse_tab(%{"tab" => tab}, _payments_allowed?) when tab in @tab_params,
+  defp parse_tab(%{"tab" => tab}, _payments_access) when tab in @tab_params,
     do: String.to_existing_atom(tab)
 
-  defp parse_tab(_params, _payments_allowed?), do: :calendars
+  defp parse_tab(_params, _payments_access), do: :calendars
 
   @impl Phoenix.LiveComponent
   def render(assigns) do
@@ -402,6 +418,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
             profile={@profile}
             time_format={@time_format}
             connect_account={@connect_account}
+            payments_access={@payments_access}
           />
         </div>
       </.dashboard_page>

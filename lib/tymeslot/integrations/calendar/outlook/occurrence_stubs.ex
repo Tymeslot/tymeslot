@@ -55,19 +55,22 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
   def master_fields, do: @from_master
 
   @doc """
-  `raw_events` with every stub completed from its master, in order, then
-  each of `retry` (stubs cached earlier, from `unresolved/2`) that could be
-  completed this time; the ones that still cannot are left out, as they are
-  cached already. With what each master read found, for the series rules.
+  `raw_events`, read from the calendar `calendar_id`, with every stub
+  completed from its master, in order, then each of `retry` (stubs cached
+  earlier, from `unresolved/3`) that could be completed this time; the ones
+  that still cannot are left out, as they are cached already. With what
+  each master read found, for the series rules. A master is read where its
+  calendar is reached (`Outlook.SeriesMaster.fetch/3`).
   """
-  @spec complete([map()], CalendarIntegrationSchema.t(), [map()]) :: {[map()], reads()}
-  def complete(raw_events, %CalendarIntegrationSchema{} = integration, retry \\ []) do
+  @spec complete([map()], CalendarIntegrationSchema.t(), String.t(), [map()]) ::
+          {[map()], reads()}
+  def complete(raw_events, %CalendarIntegrationSchema{} = integration, calendar_id, retry \\ []) do
     case Enum.filter(raw_events, &stub?/1) ++ retry do
       [] ->
         {raw_events, %{}}
 
       stubs ->
-        {masters, reads} = masters(raw_events, stubs, integration)
+        {masters, reads} = masters(raw_events, stubs, {integration, calendar_id})
 
         retried =
           retry
@@ -80,13 +83,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
 
   @doc """
   The stubs the integration's cache holds as they came, never completed,
-  as Graph listed them: all but the ones with an id in `except` (the events
-  a read about to be applied lists or removes, which supersede them).
+  as Graph listed them, among the rows `rows` names (one feed's, from
+  `Outlook.CalendarFeed.rows/2`): all but the ones with an id in `except`
+  (the events a read about to be applied lists or removes, which supersede
+  them).
   """
-  @spec unresolved(CalendarIntegrationSchema.t(), [String.t()]) :: [map()]
-  def unresolved(%CalendarIntegrationSchema{id: integration_id}, except) do
+  @spec unresolved(
+          CalendarIntegrationSchema.t(),
+          {:only, String.t()} | {:except, [String.t()]},
+          [String.t()]
+        ) :: [map()]
+  def unresolved(%CalendarIntegrationSchema{id: integration_id}, rows, except) do
     integration_id
-    |> ProviderCalendarSeriesQueries.list_unresolved_outlook_stubs(except)
+    |> ProviderCalendarSeriesQueries.list_unresolved_outlook_stubs(rows, except)
     |> Enum.filter(&stub?/1)
   end
 
@@ -109,7 +118,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
   # The masters the read listed, and a read of each other one a stub names
   # until a read fails (every later one would fail alike, and spend the
   # budget); with what each read found.
-  defp masters(raw_events, stubs, integration) do
+  defp masters(raw_events, stubs, {integration, calendar_id}) do
     listed =
       for %{"type" => "seriesMaster", "id" => id} = raw <- raw_events, into: %{}, do: {id, raw}
 
@@ -118,7 +127,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
     |> Enum.uniq()
     |> Enum.reject(&Map.has_key?(listed, &1))
     |> Enum.reduce_while({listed, %{}}, fn master_id, {masters, reads} ->
-      case read_master(integration, master_id) do
+      case read_master(integration, calendar_id, master_id) do
         {:ok, master} ->
           {:cont,
            {Map.put(masters, master_id, master),
@@ -142,7 +151,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
     )
   end
 
-  defp read_master(integration, master_id) do
-    SeriesRules.charged_read(integration.id, fn -> SeriesMaster.fetch(integration, master_id) end)
+  defp read_master(integration, calendar_id, master_id) do
+    SeriesRules.charged_read(integration.id, fn ->
+      SeriesMaster.fetch(integration, master_id, calendar_id)
+    end)
   end
 end

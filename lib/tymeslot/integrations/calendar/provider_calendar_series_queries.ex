@@ -258,13 +258,20 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries do
   @doc """
   The raw Graph event (`provider_metadata`) of every cached Outlook
   occurrence of the integration still held as `calendarView/delta` listed
-  it, a stub without the fields its master completes it with, leaving out
-  the rows whose `provider_event_id` is in `except`.
+  it, a stub without the fields its master completes it with, among the
+  rows filed under the calendar `{:only, id}` names, or under none of those
+  `{:except, ids}` names, leaving out the rows whose `provider_event_id` is
+  in `except`.
   """
-  @spec list_unresolved_outlook_stubs(integer(), [String.t()]) :: [map()]
-  def list_unresolved_outlook_stubs(calendar_integration_id, except) do
+  @spec list_unresolved_outlook_stubs(
+          integer(),
+          {:only, String.t()} | {:except, [String.t()]},
+          [String.t()]
+        ) :: [map()]
+  def list_unresolved_outlook_stubs(calendar_integration_id, rows, except) do
     ProviderCalendarEventSchema
     |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where_filed(rows)
     |> where([e], e.provider == "outlook" and not is_nil(e.recurring_event_id))
     |> where([e], e.provider_event_id not in ^except)
     |> where([e], fragment("?->>'type' = 'occurrence'", e.provider_metadata))
@@ -272,4 +279,12 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries do
     |> select([e], e.provider_metadata)
     |> Repo.all()
   end
+
+  defp where_filed(query, {:only, calendar_id}),
+    do: where(query, [e], e.provider_calendar_id == ^calendar_id)
+
+  defp where_filed(query, {:except, []}), do: query
+
+  defp where_filed(query, {:except, calendar_ids}),
+    do: where(query, [e], e.provider_calendar_id not in ^calendar_ids)
 end

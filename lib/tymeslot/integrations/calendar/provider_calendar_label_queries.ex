@@ -1,6 +1,7 @@
 defmodule Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries do
   @moduledoc """
-  Rewrites the calendar a cached row is filed under (`provider_calendar_id`).
+  The calendar a cached row is filed under (`provider_calendar_id`): reads
+  it, and rewrites it.
 
   The cache upsert never changes that label on an existing row: it is the
   row's identity, and a partial update that omits it must not re-file the
@@ -28,5 +29,64 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries do
       |> Repo.update_all(set: [provider_calendar_id: calendar_id])
 
     count
+  end
+
+  @doc """
+  Files the row of the integration `calendar_integration_id` with `uid`
+  under `calendar_id` as the copy `provider_event_id` of its event, the one
+  that calendar holds.
+  """
+  @spec hand_to(pos_integer(), String.t(), String.t(), String.t()) :: non_neg_integer()
+  def hand_to(calendar_integration_id, uid, calendar_id, provider_event_id) do
+    {count, _rows} =
+      ProviderCalendarEventSchema
+      |> where([e], e.calendar_integration_id == ^calendar_integration_id and e.uid == ^uid)
+      |> Repo.update_all(
+        set: [provider_calendar_id: calendar_id, provider_event_id: provider_event_id]
+      )
+
+    count
+  end
+
+  @doc """
+  Where the rows of the integration `calendar_integration_id` with `uids`
+  are filed, by uid: the calendar each is filed under and the provider
+  event id it was written with.
+  """
+  @spec filed(pos_integer(), [String.t()]) :: %{
+          String.t() => {String.t() | nil, String.t() | nil}
+        }
+  def filed(_calendar_integration_id, []), do: %{}
+
+  def filed(calendar_integration_id, uids) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id and e.uid in ^uids)
+    |> select([e], {e.uid, {e.provider_calendar_id, e.provider_event_id}})
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  @doc """
+  The rows of the integration `calendar_integration_id` an event removal
+  can name: the event with a provider event id in `event_ids`, the
+  occurrences of a series with one of them (`recurring_event_id`), and the
+  rows with a uid in `uids`. Each as `{uid, calendar it is filed under,
+  provider event id}`.
+  """
+  @spec filed_matching(pos_integer(), [String.t()], [String.t()]) :: [
+          {String.t(), String.t() | nil, String.t() | nil}
+        ]
+  def filed_matching(_calendar_integration_id, [], []), do: []
+
+  def filed_matching(calendar_integration_id, event_ids, uids) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where(
+      [e],
+      e.provider_event_id in ^event_ids or e.recurring_event_id in ^event_ids or
+        e.uid in ^uids
+    )
+    |> select([e], {e.uid, e.provider_calendar_id, e.provider_event_id})
+    |> Repo.all()
   end
 end

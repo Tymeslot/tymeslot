@@ -57,7 +57,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCompositionTest do
 
       assert html =~ "No Slack Integrations"
       assert html =~ "Add to Slack"
-      assert html =~ ~s(href="/api/slack/oauth/start")
+      assert has_element?(view, "button[phx-click='slack_connect']", "Add to Slack")
       assert html =~ "Add via webhook URL"
     end
 

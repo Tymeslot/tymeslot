@@ -70,7 +70,12 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
     video_integration_missing: "Video integration missing",
     video_integration_inactive: "Video integration inactive",
     video_integration_needs_reauth: "Video integration needs reconnecting",
-    video_meeting_not_enabled: "Account cannot host video meetings"
+    video_meeting_not_enabled: "Account cannot host video meetings",
+    # Graph refused a Teams meeting on an event in a calendar another person
+    # shares with the account: an answer about that calendar, which another
+    # attempt on the same event does not change.
+    teams_not_available_in_shared_calendar:
+      "Teams cannot be added to an event in a shared calendar"
   }
 
   # The terminal failures that are an expected end of the job rather than a
@@ -84,7 +89,8 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
     :video_integration_missing,
     :video_integration_inactive,
     :video_integration_needs_reauth,
-    :video_meeting_not_enabled
+    :video_meeting_not_enabled,
+    :teams_not_available_in_shared_calendar
   ]
   @expected_discard_reasons @terminal |> Map.take(@expected_terminal) |> Map.values()
 

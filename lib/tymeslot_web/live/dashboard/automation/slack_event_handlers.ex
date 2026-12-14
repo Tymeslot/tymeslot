@@ -58,6 +58,9 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlers do
   def handle("slack_disconnect", params, socket),
     do: StateHandlers.handle_disconnect(params, socket)
 
+  def handle("slack_connect", params, socket),
+    do: StateHandlers.handle_connect(params, socket)
+
   def handle("slack_reconnect", params, socket),
     do: StateHandlers.handle_reconnect(params, socket)
 

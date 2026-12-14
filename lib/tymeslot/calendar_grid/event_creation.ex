@@ -410,16 +410,22 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
   # second one carrying the meeting. The link lives on the event's own online
   # meeting, as a Meet link Google makes lives on its conference, so the
   # description written to the calendar carries no line for it.
-  defp attach_video_room(%{plan: {:attach, video_id}} = ctx, %CreatedEvent{
-         provider_event_id: event_id
-       })
+  defp attach_video_room(
+         %{plan: {:attach, video_id}} = ctx,
+         %CreatedEvent{provider_event_id: event_id} = created
+       )
        when is_binary(event_id) and event_id != "" do
     video_context =
       provision_video_room(
         video_id,
         ctx.event_details,
         Map.put(ctx.grid_event, :provider_event_id, event_id),
-        calendar_event_id: event_id
+        MeetingProvisioning.attach_opts(
+          ctx.creating.integration_id,
+          ctx.grid_event.user_id,
+          event_id,
+          created.calendar_id || written_calendar_id(ctx.creating)
+        )
       )
 
     %{ctx | video_context: video_context}

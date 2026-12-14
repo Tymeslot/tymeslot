@@ -102,9 +102,9 @@ defmodule Tymeslot.FreeBusy do
 
   # `:cached` reads the event cache only, which is quick enough to page
   # through. The published feed (`:live`) also reads live the blocking
-  # calendars the cache does not hold (an Outlook account's calendars other
-  # than its default, `Outlook.UncachedCalendars`), as the booking page does,
-  # so their busy time is not published as free.
+  # calendars the cache does not hold yet (an Outlook calendar whose own feed
+  # has not been read, `Outlook.UncachedCalendars`), as the booking page
+  # does, so their busy time is not published as free.
   defp busy_intervals(profile, window_start, window_end, reach) do
     integrations = CalendarIntegrationQueries.list_active_for_user(profile.user_id)
     by_id = Map.new(integrations, &{&1.id, &1})

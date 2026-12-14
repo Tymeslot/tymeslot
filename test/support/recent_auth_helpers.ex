@@ -2,7 +2,8 @@ defmodule Tymeslot.RecentAuthHelpers do
   @moduledoc """
   The proof of a recent sign-in that changes guarded by
   `Tymeslot.Auth.RecentAuth` need (custom sender, calendar and video
-  connections), for tests that call those context functions directly.
+  connections, webhook, Slack and Telegram destinations), for tests that
+  call those context functions directly.
 
   Imported by `Tymeslot.DataCase`. LiveView tests need none of this: a conn
   signed in with `log_in_user/2` already carries a session that has just

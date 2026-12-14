@@ -49,7 +49,7 @@ defmodule TymeslotWeb.AccountDeletion.FrozenAccountTest do
             "/dashboard/account",
             "/dashboard/settings",
             "/onboarding",
-            "/api/slack/oauth/start"
+            "/api/slack/oauth/callback"
           ] do
         conn =
           build_conn() |> init_test_session(%{}) |> log_in_user(pending) |> get(path)
