@@ -117,6 +117,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
         payments={@payments}
         timezone={Profiles.timezone(@profile)}
         time_format={@time_format}
+        checking={@checking_status}
         myself={@myself}
       />
 

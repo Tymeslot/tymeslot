@@ -2,8 +2,9 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.SettleOnly do
   @moduledoc """
   The payments screen for a host settling up without payments access
   (`MeetingPayments.payments_access/2` answering `:settle_only`): why
-  payments are limited, the recent payments with their Refund buttons, and
-  disconnect.
+  payments are limited, a Stripe restriction with its reason and Check again
+  (a restricted account can block the refunds still owed), the recent
+  payments with their Refund buttons, and disconnect.
 
   Stateless function component rendered by `PaymentsSettingsComponent`
   below the outstanding refunds card, in place of everything that takes a
@@ -17,13 +18,16 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.SettleOnly do
 
   import TymeslotWeb.Dashboard.PaymentsSettings.DisconnectZone, only: [disconnect_zone: 1]
   import TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTable, only: [payments_table: 1]
-  import TymeslotWeb.Dashboard.PaymentsSettings.StatusCard, only: [needs_onboarding?: 1]
+
+  import TymeslotWeb.Dashboard.PaymentsSettings.StatusCard,
+    only: [status_card: 1, needs_onboarding?: 1, restricted?: 1]
 
   attr :access_message, :string, default: nil, doc: "why the host may not take payments"
   attr :account, :map, default: nil
   attr :payments, :list, required: true
   attr :timezone, :string, required: true
   attr :time_format, :string, required: true
+  attr :checking, :boolean, default: false, doc: "A status check with Stripe is in flight"
   attr :myself, :any, required: true
 
   @spec settle_only(map()) :: Phoenix.LiveView.Rendered.t()
@@ -39,6 +43,13 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.SettleOnly do
           )}
         </span>
       </.info_box>
+
+      <.status_card
+        :if={@account && restricted?(@account)}
+        account={@account}
+        checking={@checking}
+        myself={@myself}
+      />
 
       <.payments_table
         :if={@account && not needs_onboarding?(@account)}

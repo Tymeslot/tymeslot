@@ -14,9 +14,11 @@ defmodule TymeslotWeb.Dashboard.PaymentsLapsedHostTest do
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.Emails.Templates.RefundFailed
   alias Tymeslot.Emails.Templates.RefundFailed.RefundContext
   alias Tymeslot.Repo
+  alias Tymeslot.StripeConnectTestHelpers
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
 
@@ -56,7 +58,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsLapsedHostTest do
         meeting: insert(:cancelled_meeting, cancelled_at: DateTime.utc_now(:second))
       )
 
-    %{payment: payment}
+    %{account: account, payment: payment}
   end
 
   # The path of the email's "Open payments" button, as the host's browser
@@ -107,5 +109,35 @@ defmodule TymeslotWeb.Dashboard.PaymentsLapsedHostTest do
     assert Repo.reload!(payment).status == :refunded
     assert has_element?(view, "#app-flash-group-info", "Refund issued.")
     refute has_element?(view, refund_button)
+  end
+
+  # The hub's restricted banner sends the host here; the restriction can block
+  # the refunds they owe, so they must see why and be able to re-check once
+  # they have resolved it in Stripe.
+  test "a restricted account shows its reason, and Check again reads it back from Stripe",
+       %{conn: conn, account: account} do
+    account
+    |> Changeset.change(charges_enabled: false, disabled_reason: "requirements.past_due")
+    |> Repo.update!()
+
+    StripeConnectTestHelpers.expect_retrieve("acct_lapsed", %{
+      "charges_enabled" => true,
+      "payouts_enabled" => true,
+      "details_submitted" => true,
+      "default_currency" => "eur"
+    })
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+
+    check_again = "#payments-settle-only #stripe-connect-check-again"
+    assert has_element?(view, "#payments-settle-only", "Reason: requirements.past_due")
+    assert has_element?(view, check_again)
+
+    view |> element(check_again) |> render_click()
+    render_async(view, 5_000)
+
+    assert %{charges_enabled: true, disabled_reason: nil} = Repo.reload!(account)
+    refute has_element?(view, "#payments-settle-only", "Reason:")
+    refute has_element?(view, check_again)
   end
 end
