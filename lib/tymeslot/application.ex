@@ -25,6 +25,7 @@ defmodule Tymeslot.Application do
     ObanQueues,
     ObanRescue,
     PoolPressureMonitor,
+    ProviderBreakers,
     ProxyConfig,
     ProxyCredentials,
     Tasks
@@ -153,7 +154,9 @@ defmodule Tymeslot.Application do
           Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer,
           # Rate limiter (sliding log in ETS)
           {Tymeslot.Security.RateLimit, clean_period: :timer.minutes(5)},
-          Tymeslot.Infrastructure.CircuitBreakerSupervisor,
+          {Tymeslot.Infrastructure.CircuitBreakerSupervisor,
+           provider_breakers:
+             ProviderBreakers.child_specs(:calendar) ++ ProviderBreakers.child_specs(:video)},
           # Background jobs (manual testing mode in tests)
           {Oban, oban_config()},
           # Alert when queries keep waiting for a database connection
