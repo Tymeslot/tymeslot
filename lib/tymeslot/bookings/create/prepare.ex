@@ -23,7 +23,7 @@ defmodule Tymeslot.Bookings.Create.Prepare do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.Lengths
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
-  alias Tymeslot.MeetingTypes.SeriesSettings
+  alias Tymeslot.MeetingTypes.SeriesAccess
 
   @doc """
   The booking data for one booking at the submitted date and time: `common/2`
@@ -162,7 +162,7 @@ defmodule Tymeslot.Bookings.Create.Prepare do
   """
   @spec validate_single_allowed(map()) :: :ok | {:error, :series_required}
   def validate_single_allowed(%{meeting_type: %MeetingTypeSchema{} = type}) do
-    if SeriesSettings.single_allowed?(type), do: :ok, else: {:error, :series_required}
+    if SeriesAccess.single_allowed?(type), do: :ok, else: {:error, :series_required}
   end
 
   def validate_single_allowed(_booking_data), do: :ok

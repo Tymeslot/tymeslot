@@ -388,7 +388,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
   #
   # A held seat ignores `opts`, `:emails` included: it is never a series'
   # seat, because a type asking invitees to confirm their email cannot offer
-  # a series (`Tymeslot.MeetingTypes.SeriesSettings.offered?/1`). Relaxing
+  # a series (`Tymeslot.MeetingTypes.SeriesAccess.offered?/1`). Relaxing
   # that rule needs a held series seat to be designed first.
   #
   # A held slot's deadline is its latest held seat's, which is what the

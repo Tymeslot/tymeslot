@@ -67,7 +67,7 @@ defmodule Tymeslot.BookingSeries.Create do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
-  alias Tymeslot.MeetingTypes.SeriesSettings
+  alias Tymeslot.MeetingTypes.SeriesAccess
   alias Tymeslot.Repo
   alias Tymeslot.Timezones
 
@@ -128,7 +128,7 @@ defmodule Tymeslot.BookingSeries.Create do
     end
   end
 
-  # `SeriesSettings.offered?/1` asks the host's plan, so it is asked once.
+  # `SeriesAccess.offered?/1` asks the host's plan, so it is asked once.
   # A booking made without a type (or for a type that is not the host's,
   # refused by the admission check next) has no series to book.
   defp ensure_offered(%{meeting_type: nil, meeting_type_id: nil}),
@@ -137,7 +137,7 @@ defmodule Tymeslot.BookingSeries.Create do
   defp ensure_offered(%{meeting_type: nil}), do: :ok
 
   defp ensure_offered(%{meeting_type: %MeetingTypeSchema{} = type}) do
-    if SeriesSettings.offered?(type), do: :ok, else: {:error, :series_not_offered}
+    if SeriesAccess.offered?(type), do: :ok, else: {:error, :series_not_offered}
   end
 
   # Guests are not invited to a series' sessions yet, so a series takes

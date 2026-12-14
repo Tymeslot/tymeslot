@@ -36,8 +36,9 @@ defmodule Tymeslot.BookingSeries.Check do
   window, and the host's calendar, other bookings and booking limits play no
   part, because the session is the host's own plan.
 
-  Whether the series is offered at all (`SeriesSettings.offered?/1`) is the
-  caller's question, not this module's.
+  Whether the series is offered at all
+  (`Tymeslot.MeetingTypes.SeriesAccess.offered?/1`) is the caller's
+  question, not this module's.
   """
 
   alias Tymeslot.Availability.Calculate
