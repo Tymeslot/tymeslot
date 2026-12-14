@@ -13,7 +13,7 @@ defmodule Tymeslot.Integrations.Video.NeedsReauth do
   require Logger
 
   alias Tymeslot.Integrations.Shared.ReauthHandling
-  alias Tymeslot.Integrations.Video
+  alias Tymeslot.Integrations.Video.IntegrationLookup
 
   @doc """
   Marks an integration as needing reconnection, surfacing the "Reconnect
@@ -61,11 +61,11 @@ defmodule Tymeslot.Integrations.Video.NeedsReauth do
     :ok
   end
 
-  # Delegates to `ReauthHandling.flag_and_notify/3`, the same false to true seam used by
-  # `Video.handle_reauth_required/2`, so the two paths cannot drift on whether
+  # Delegates to `ReauthHandling.flag_and_notify/3`, the same false to true seam
+  # `ReauthHandling.flag/3` uses, so the two paths cannot drift on whether
   # reconnecting is announced.
   defp mark_needs_reauth(integration_id, user_id, message) do
-    case Video.fetch_integration_for_user(integration_id, user_id) do
+    case IntegrationLookup.fetch_integration_for_user(integration_id, user_id) do
       {:ok, integration} -> ReauthHandling.flag_and_notify(:video, integration, message)
       {:error, :not_found} -> :ok
     end

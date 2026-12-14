@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Video do
   alias Tymeslot.Integrations.Video.AttrsCasting
   alias Tymeslot.Integrations.Video.Connection
   alias Tymeslot.Integrations.Video.Disconnect
+  alias Tymeslot.Integrations.Video.IntegrationLookup
   alias Tymeslot.Integrations.Video.JoinHostRestriction
   alias Tymeslot.Integrations.Video.MeetingLinkTemplate
   alias Tymeslot.Integrations.Video.OAuth
@@ -143,44 +144,17 @@ defmodule Tymeslot.Integrations.Video do
     end
   end
 
-  @doc """
-  Fetches a video integration by ID for a specific user, collapsing the
-  `{:error, :requires_reencryption, integration}` arm into `{:error, :not_found}`
-  after silently flagging the integration for reauthentication.
-
-  Use this in non-Oban callers that only care about the two-outcome
-  `{:ok, _} | {:error, :not_found}` shape.
-  """
+  @doc "See `Tymeslot.Integrations.Video.IntegrationLookup.fetch_integration_for_user/2`."
   @spec fetch_integration_for_user(integer(), integer()) ::
           {:ok, VideoIntegrationSchema.t()} | {:error, :not_found}
-  def fetch_integration_for_user(id, user_id),
-    do: fetch_flagging_unreadable(VideoIntegrationQueries.get_for_user(id, user_id))
+  defdelegate fetch_integration_for_user(id, user_id), to: IntegrationLookup
 
-  @doc """
-  As `fetch_integration_for_user/2`, but a disconnected (soft-deleted)
-  integration is not found. For what the owner does, as against background
-  cleanup.
-  """
+  @doc "See `Tymeslot.Integrations.Video.IntegrationLookup.fetch_live_integration_for_user/2`."
   @spec fetch_live_integration_for_user(integer(), integer()) ::
           {:ok, VideoIntegrationSchema.t()} | {:error, :not_found}
-  def fetch_live_integration_for_user(id, user_id),
-    do: fetch_flagging_unreadable(VideoIntegrationQueries.get_live_for_user(id, user_id))
+  defdelegate fetch_live_integration_for_user(id, user_id), to: IntegrationLookup
 
-  defp fetch_flagging_unreadable(lookup) do
-    case lookup do
-      {:ok, integration} ->
-        {:ok, integration}
-
-      {:error, :not_found} ->
-        {:error, :not_found}
-
-      {:error, :requires_reencryption, stale} ->
-        flag_for_reauth(stale)
-        {:error, :not_found}
-    end
-  end
-
-  defp flag_for_reauth(integration, opts \\ []) do
+  defp flag_for_reauth(integration, opts) do
     ReauthHandling.flag(
       :video,
       integration,

@@ -11,7 +11,7 @@ defmodule Tymeslot.Integrations.Video.Rooms do
   event it was for.
   """
 
-  alias Tymeslot.Integrations.Video
+  alias Tymeslot.Integrations.Video.IntegrationLookup
   alias Tymeslot.Integrations.Video.MeetingContext
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.Providers.ProviderAdapter
@@ -88,7 +88,8 @@ defmodule Tymeslot.Integrations.Video.Rooms do
   @spec room_creation_budget_ms(pos_integer() | nil, pos_integer() | nil) :: non_neg_integer()
   def room_creation_budget_ms(user_id, integration_id)
       when is_integer(user_id) and is_integer(integration_id) do
-    with {:ok, integration} <- Video.fetch_integration_for_user(integration_id, user_id),
+    with {:ok, integration} <-
+           IntegrationLookup.fetch_integration_for_user(integration_id, user_id),
          {:ok, provider_type} when provider_type != :none <-
            ProviderConfig.parse_known(integration.provider) do
       ProviderConfig.room_creation_budget_ms(provider_type)
@@ -295,7 +296,7 @@ defmodule Tymeslot.Integrations.Video.Rooms do
             :not_found
 
           integration_id ->
-            case Video.fetch_integration_for_user(integration_id, user_id) do
+            case IntegrationLookup.fetch_integration_for_user(integration_id, user_id) do
               {:ok, integration} -> {:ok, integration}
               {:error, :not_found} -> :not_found
             end
