@@ -159,6 +159,28 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
 
   defp removed(id), do: %{"id" => id, "@removed" => %{"reason" => "deleted"}}
 
+  # The weeks a weekly meeting falls in the read window.
+  @weeks 1..30
+
+  # The weekly meeting's occurrence in `owner`'s calendar in `week`: Graph
+  # gives each occurrence a UID of its own, so each is a row.
+  defp occurrence(owner, week, subject \\ "Weekly") do
+    start = Date.add(~D[2030-06-03], 7 * (week - 1))
+
+    %{
+      "id" => "#{owner}-weekly-#{week}",
+      "iCalUId" => "ical-weekly-#{week}",
+      "type" => "occurrence",
+      "seriesMasterId" => "#{owner}-weekly",
+      "subject" => subject,
+      "showAs" => "busy",
+      "isAllDay" => false,
+      "isCancelled" => false,
+      "start" => %{"dateTime" => "#{start}T09:00:00.0000000", "timeZone" => "UTC"},
+      "end" => %{"dateTime" => "#{start}T09:30:00.0000000", "timeZone" => "UTC"}
+    }
+  end
+
   defp row(integration) do
     case ProviderCalendarEventQueries.get_by_uid(integration.id, @uid) do
       {:ok, row} -> {row.provider_calendar_id, row.provider_event_id, row.summary}
@@ -340,6 +362,49 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
       sync(integration)
 
       assert row(integration) == {"own-default", "host-standup", "Stand-up"}
+    end
+  end
+
+  describe "a weekly meeting the host and a colleague both attend" do
+    test "is handed to the colleague's copies with a bounded number of reads when the host removes theirs" do
+      integration = outlook()
+
+      graph(%{
+        {:link, "d0"} => page(Enum.map(@weeks, &occurrence("host", &1)), "d1"),
+        {:start, "pat-cal"} => page(Enum.map(@weeks, &occurrence("pat", &1)), "p1"),
+        {:start, "jo-cal"} => page([], "j1")
+      })
+
+      sync(integration)
+
+      graph(
+        %{
+          {:link, "d1"} => page(Enum.map(@weeks, &removed("host-weekly-#{&1}")), "d2"),
+          {:link, "p1"} => page([], "p2"),
+          {:link, "j1"} => page([], "j2")
+        },
+        Map.new(@weeks, fn week ->
+          {"/me/calendars/pat-cal/events/pat-weekly-#{week}",
+           occurrence("pat", week, "Weekly (Pat)")}
+        end)
+      )
+
+      sync(integration)
+
+      assert Enum.count(requested(), &(&1 =~ "/events/pat-weekly-")) == 20
+
+      rows =
+        for week <- @weeks,
+            {:ok, row} =
+              ProviderCalendarEventQueries.get_by_uid(integration.id, "ical-weekly-#{week}"),
+            do: {row.provider_calendar_id, row.provider_event_id, row.summary}
+
+      # Every occurrence is Pat's copy now; those read again show it.
+      assert Enum.reject(rows, &match?({"pat-cal", "pat-weekly-" <> _week, _summary}, &1)) == []
+      assert Enum.count(rows, &match?({_calendar, _id, "Weekly (Pat)"}, &1)) == 20
+      assert Enum.count(rows, &match?({_calendar, _id, "Weekly"}, &1)) == 10
+
+      assert reload(integration).graph_calendar_feeds["pat-cal"]["yielded"] == %{}
     end
   end
 

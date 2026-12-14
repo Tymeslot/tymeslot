@@ -107,6 +107,60 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldingsRaceTest do
     end)
   end
 
+  test "a notification taking the row while a shared calendar removes its copy keeps the host's copy",
+       %{integration: integration} do
+    unboxed(fn ->
+      {:ok, _written} =
+        FeedHoldings.write(integration, {:calendar, "pat-cal"}, [
+          copy(integration, "pat-standup", "pat-cal")
+        ])
+    end)
+
+    test_pid = self()
+
+    removal =
+      Task.async(fn ->
+        unboxed(fn ->
+          # Parked once it has chosen the rows it stands for, before it
+          # hands any over or deletes any.
+          RaceConductor.arm(
+            RaceConductor.park_here(test_pid),
+            &(&1[:source] == "provider_calendar_events" and
+                String.starts_with?(&1[:query], "SELECT") and
+                &1[:query] =~ "recurring_event_id"),
+            must_park: true
+          )
+
+          FeedHoldings.remove(integration, {:calendar, "pat-cal"}, [
+            %{provider_event_id: "pat-standup", uid: nil}
+          ])
+        end)
+      end)
+
+    assert_receive {:parked, remover}, 5_000
+
+    unboxed(fn ->
+      assert {:ok, [_written]} =
+               FeedHoldings.write(integration, :notification, [
+                 copy(integration, "host-standup", "own-default")
+               ])
+    end)
+
+    send(remover, :release)
+    assert Task.await(removal) == []
+
+    unboxed(fn ->
+      assert %{provider_calendar_id: "own-default", provider_event_id: "host-standup"} =
+               Repo.get_by!(ProviderCalendarEventSchema,
+                 calendar_integration_id: integration.id,
+                 uid: @uid
+               )
+
+      {:ok, loaded} = CalendarIntegrationQueries.get(integration.id)
+      assert loaded.graph_calendar_feeds["pat-cal"]["yielded"] == %{}
+    end)
+  end
+
   # Parks each writer right after it has read who stands for the uid's row,
   # before it writes anything.
   defp park_after_deciding(hold) do

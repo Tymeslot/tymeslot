@@ -28,7 +28,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   selected. The yielding feeds are tried in order of precedence, passing
   over a copy Graph no longer has. A copy that cannot be read for now still
   takes the row, as it was, so a passing failure never deletes a meeting
-  another calendar holds.
+  another calendar holds. So does a copy left unread because one removal
+  reads only so many: a series removed is a removal of each of its
+  occurrences, and each read counts against the circuit breaker every
+  Outlook account shares.
 
   A change notification names an event in the account's own mailbox but not
   the calendar holding it, so it takes rows as the default feed does
@@ -57,6 +60,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Repo
+
+  # The most copies one removal or release reads again (see `read_copies/3`).
+  @reads_per_hand_over 20
 
   @typedoc "What writes rows: one of the feeds, or a change notification."
   @type writer :: CalendarFeed.t() | :notification
@@ -123,6 +129,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   that yielded a copy of the same meeting, deletes the others, and
   reconciles the meetings linked to the removed events. Answers the uids of
   the rows that changed.
+
+  The copies a row may be handed to are read from Graph first, and the rows
+  are then handed over or deleted under the integration cache lock, each
+  only if it is still filed as it was when chosen: a feed that has taken the
+  row since, with a copy of its own, keeps it.
   """
   @spec remove(CalendarIntegrationSchema.t(), writer(), [removal()]) :: [String.t()]
   def remove(_integration, _writer, []), do: []
@@ -130,21 +141,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   def remove(%CalendarIntegrationSchema{} = integration, writer, removals) do
     integration = reload(integration)
     calendar = calendar(integration, writer)
-    ranks = ranks(integration)
     ids = for %{provider_event_id: id} when is_binary(id) <- removals, do: id
-    uids = for %{uid: uid} when is_binary(uid) <- removals, do: uid
+    stood_for = stood_for(integration, writer, calendar, ids, removals)
+    read = read_copies(integration, Map.keys(stood_for), [calendar])
 
-    forget_yielded_events(integration, writer, ids)
+    {handed, deleted} =
+      locked(integration, fn locked ->
+        forget_yielded_events(locked, writer, ids)
+        {handed, gone} = hand_over(locked, stood_for, [calendar], read)
+        ProviderCalendarEventQueries.delete_by_uids(integration.id, gone)
+        {handed, gone}
+      end)
 
-    stood_for =
-      for {uid, label, _event_id} <-
-            ProviderCalendarLabelQueries.filed_matching(integration.id, ids, uids),
-          stands_for?(writer, calendar, ranks, label),
-          uniq: true,
-          do: uid
-
-    {handed, deleted} = hand_over(integration, stood_for, [calendar])
-    ProviderCalendarEventQueries.delete_by_uids(integration.id, deleted)
+    if handed != [], do: Sync.invalidate_cache_for_user(integration)
     SeriesRules.forget_orphans(integration.id)
 
     # A uid names every copy of the meeting, so a meeting is reconciled by it
@@ -155,10 +164,24 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
     handed ++ deleted
   end
 
+  # The rows `removals` name that `writer` stands for, each with where it is
+  # filed: `{calendar, event id}` by uid.
+  defp stood_for(integration, writer, calendar, ids, removals) do
+    ranks = ranks(integration)
+    uids = for %{uid: uid} when is_binary(uid) <- removals, do: uid
+
+    for {uid, label, event_id} <-
+          ProviderCalendarLabelQueries.filed_matching(integration.id, ids, uids),
+        stands_for?(writer, calendar, ranks, label),
+        into: %{},
+        do: {uid, {label, event_id}}
+  end
+
   @doc """
   Hands the rows filed under `calendar_ids`, calendars no longer selected,
-  to a selected feed that yielded a copy of the same meeting. Answers the
-  uids of the rows handed over; the others are left where they are.
+  to a selected feed that yielded a copy of the same meeting, as `remove/3`
+  hands rows over. Answers the uids of the rows handed over; the others are
+  left where they are.
   """
   @spec release(CalendarIntegrationSchema.t(), [String.t()]) :: [String.t()]
   def release(%CalendarIntegrationSchema{} = integration, calendar_ids) do
@@ -169,12 +192,18 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
       |> Enum.uniq()
 
     filed_there =
-      for {uid, {label, _event_id}} <-
+      for {uid, {label, _event_id} = filed} <-
             ProviderCalendarLabelQueries.filed(integration.id, yielded_uids),
           label in calendar_ids,
-          do: uid
+          into: %{},
+          do: {uid, filed}
 
-    {handed, _not_handed} = hand_over(integration, filed_there, calendar_ids)
+    read = read_copies(integration, Map.keys(filed_there), calendar_ids)
+
+    {handed, _not_handed} =
+      locked(integration, &hand_over(&1, filed_there, calendar_ids, read))
+
+    if handed != [], do: Sync.invalidate_cache_for_user(integration)
     handed
   end
 
@@ -257,48 +286,87 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
 
   defp forget_yielded_events(_integration, _writer, _event_ids), do: :ok
 
-  # Each of `uids`, a row to be handed over, to the selected feeds outside
-  # `excluded` that yielded a copy of it, tried in order of precedence: read
-  # again from the first copy that can be read, and filed under its
-  # calendar. A copy Graph no longer has is forgotten and the next tried. A
-  # copy that cannot be read for now (a timeout, an open breaker) takes the
-  # row as it is, filed under its calendar with its event id, so the row
-  # stays and its next change or removal reaches it. Answers the rows handed
-  # over and the ones no selected feed holds a copy of.
-  defp hand_over(_integration, [], _excluded), do: {[], []}
+  # What Graph has of the yielded copies of the rows `uids`, a removal or a
+  # release is about to hand over, read before the cache lock is taken (see
+  # `hand_over/4`), keyed `{uid, {calendar, event_id}}`: `{:read, events}`,
+  # `:gone`, or `:unread`. Each row's copies are read in order of precedence
+  # up to the first that is not gone, and no more than
+  # `@reads_per_hand_over` reads in all (see the moduledoc): a removal names
+  # each occurrence of a series, and a release every row the calendar holds,
+  # so one pass can name hundreds of rows. A copy left unread takes its row
+  # as it is (see `hand_over/4`); its next change or removal reaches it.
+  defp read_copies(_integration, [], _excluded), do: %{}
 
-  defp hand_over(integration, uids, excluded) do
+  defp read_copies(integration, uids, excluded) do
     candidates = holders(integration, excluded)
 
-    {handed, gone} =
-      Enum.split_with(uids, fn uid ->
-        copies =
-          for {_order, calendar, %{^uid => event_id}} <- candidates, do: {calendar, event_id}
-
-        hand_one(integration, uid, copies) == :handed
+    {read, _reads_left} =
+      Enum.reduce(uids, {%{}, @reads_per_hand_over}, fn uid, acc ->
+        read_until_found(integration, uid, copies_of(candidates, uid), acc)
       end)
 
-    if handed != [], do: Sync.invalidate_cache_for_user(integration)
-    {handed, gone}
+    read
   end
 
-  defp hand_one(_integration, _uid, []), do: :gone
+  defp read_until_found(_integration, _uid, _copies, {_read, 0} = acc), do: acc
+  defp read_until_found(_integration, _uid, [], acc), do: acc
 
-  defp hand_one(integration, uid, [{calendar, event_id} | others]) do
-    outcome = read_copy(integration, calendar, uid, event_id)
-
-    if outcome == :unreadable,
-      do: ProviderCalendarLabelQueries.hand_to(integration.id, uid, calendar, event_id)
-
-    CalendarIntegrationWebhookQueries.update_yielded(integration, calendar, %{}, [uid])
+  defp read_until_found(integration, uid, [copy | others], {read, reads_left}) do
+    outcome = read_copy(integration, uid, copy)
+    acc = {Map.put(read, {uid, copy}, outcome), reads_left - 1}
 
     case outcome do
-      :gone -> hand_one(integration, uid, others)
-      _read_or_kept -> :handed
+      :gone -> read_until_found(integration, uid, others, acc)
+      _read_or_unread -> acc
     end
   end
 
-  defp read_copy(integration, calendar, uid, event_id) do
+  # Hands each row of `filed` (uid => the calendar and event id it was filed
+  # with when chosen) to the selected feeds outside `excluded` that yielded a
+  # copy of it, in order of precedence, given what `read_copies/3` read of
+  # them. Runs under the cache lock, on `integration` as it stands there: a
+  # row filed otherwise by now was written by a feed since, and is left to
+  # it, and only copies still yielded are handed the row. The first copy not
+  # gone takes the row, read again from it when it was read, or else as it
+  # is, filed under its calendar with its event id, so a passing failure
+  # never deletes a meeting another calendar holds. A gone copy is
+  # forgotten. Answers the rows handed over and those no selected feed holds
+  # a copy of, which are left where they are.
+  defp hand_over(integration, filed, excluded, read) do
+    candidates = holders(integration, excluded)
+    current = ProviderCalendarLabelQueries.filed(integration.id, Map.keys(filed))
+
+    still_filed = for {uid, at} <- filed, Map.get(current, uid) == at, do: uid
+
+    Enum.split_with(
+      still_filed,
+      &(hand_one(integration, &1, copies_of(candidates, &1), read) == :handed)
+    )
+  end
+
+  defp hand_one(_integration, _uid, [], _read), do: :gone
+
+  defp hand_one(integration, uid, [{calendar, event_id} = copy | others], read) do
+    # Gone, or about to stand for the row: either way no longer yielded.
+    CalendarIntegrationWebhookQueries.update_yielded(integration, calendar, %{}, [uid])
+
+    case Map.get(read, {uid, copy}, :unread) do
+      :gone ->
+        hand_one(integration, uid, others, read)
+
+      {:read, events} ->
+        put_copy(integration, calendar, uid, events)
+
+      :unread ->
+        ProviderCalendarLabelQueries.hand_to(integration.id, uid, calendar, event_id)
+        :handed
+    end
+  end
+
+  defp copies_of(candidates, uid),
+    do: for({_order, calendar, %{^uid => event_id}} <- candidates, do: {calendar, event_id})
+
+  defp read_copy(integration, uid, {calendar, event_id}) do
     api = Config.outlook_calendar_api_module()
     address = EventAddress.calendar(integration, calendar)
     opts = if address, do: [calendar_id: address], else: []
@@ -311,9 +379,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
 
     with {:ok, %{} = raw} <- api.get_event(integration, event_id, opts),
          {:ok, [%{uid: ^uid} | _rest] = events} <-
-           OutlookProvider.normalise_events([raw], context),
-         {:ok, _events} <- put_copy(integration, calendar, uid, events) do
-      :read
+           OutlookProvider.normalise_events([raw], context) do
+      {:read, events}
     else
       # Gone, or no longer a copy of this meeting.
       {:error, :not_found, _message} ->
@@ -328,21 +395,38 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
           error: LogFormat.reason(failure)
         )
 
-        :unreadable
+        :unread
     end
   end
 
+  # Inside the cache lock already.
   defp put_copy(integration, calendar, uid, events) do
-    IntegrationCacheQueries.under_lock(integration.id, fn ->
-      case Sync.upsert_cache(integration, events) do
-        {:ok, _count} ->
-          ProviderCalendarLabelQueries.relabel(integration.id, calendar, [uid], [])
-          events
+    case Sync.upsert_cache(integration, events) do
+      {:ok, _count} ->
+        ProviderCalendarLabelQueries.relabel(integration.id, calendar, [uid], [])
+        :handed
 
-        {:error, reason} ->
-          Repo.rollback(reason)
-      end
-    end)
+      {:error, reason} ->
+        Repo.rollback(reason)
+    end
+  end
+
+  # Runs `fun` under the integration cache lock, given the integration as it
+  # stands there. When the transaction fails nothing has changed, and every
+  # row is kept as it was: `{[], []}`.
+  defp locked(integration, fun) do
+    case IntegrationCacheQueries.under_lock(integration.id, fn -> fun.(reload(integration)) end) do
+      {:ok, outcome} ->
+        outcome
+
+      {:error, reason} ->
+        Logger.warning("Outlook cached rows could not be handed over or removed",
+          calendar_integration_id: integration.id,
+          error: LogFormat.reason(reason)
+        )
+
+        {[], []}
+    end
   end
 
   # The selected feeds outside `excluded` that yielded copies, in order of
