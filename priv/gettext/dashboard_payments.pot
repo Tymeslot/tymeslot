@@ -630,3 +630,18 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "You can still refund the payments you have taken and disconnect Stripe."
 msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect your Stripe account from Tymeslot. Your payments stay in your Stripe dashboard, but you cannot connect Stripe again until meeting payments are available to you."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect your Stripe account from Tymeslot? Your payments stay in your Stripe dashboard, but you cannot connect Stripe again until meeting payments are available to you."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/settle_only.ex
+#, elixir-autogen, elixir-format
+msgid "You can still disconnect Stripe."
+msgstr ""

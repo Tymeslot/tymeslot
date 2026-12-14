@@ -17,6 +17,9 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
     payouts_enabled: true
   ]
 
+  @bookings_will_fail "New paid bookings will fail until you reconnect."
+  @cannot_reconnect "you cannot connect Stripe again until meeting payments are available to you"
+
   setup :setup_dashboard_user
 
   setup do
@@ -136,12 +139,21 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
       assert MeetingTypes.get_meeting_type(paid.id, user.id).price_cents == 5000
     end
 
-    test "lets the host disconnect Stripe", %{conn: conn, user: user} do
+    # They take no paid bookings and cannot connect again, so the full
+    # screen's warning about failing bookings is not theirs.
+    test "lets the host disconnect Stripe, warning that they cannot reconnect",
+         %{conn: conn, user: user} do
       insert(:connect_account, [user: user] ++ @ready_account)
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=payments")
 
+      assert has_element?(view, "#payments-settle-only", @cannot_reconnect)
+      refute render(view) =~ @bookings_will_fail
+
       view |> element("button[phx-click='open_disconnect_modal']") |> render_click()
+
+      assert has_element?(view, "#disconnect-modal", @cannot_reconnect)
+      refute has_element?(view, "#disconnect-modal", @bookings_will_fail)
 
       view
       |> element("#disconnect-modal [data-testid='confirm-disconnect-stripe']")
@@ -149,6 +161,19 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
 
       assert MeetingPayments.get_connect_account_for_user(user.id) == nil
       refute has_element?(view, "#stripe-connect-form")
+    end
+
+    # Without onboarding there is nothing to refund from, so the notice
+    # offers only the disconnect the screen renders.
+    test "offers an account still onboarding only its disconnect", %{conn: conn, user: user} do
+      insert(:connect_account, user: user, details_submitted: false)
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+
+      assert has_element?(view, "#payments-settle-only", "You can still disconnect Stripe.")
+      refute has_element?(view, "#payments-settle-only", "You can still refund")
+      refute has_element?(view, "[data-testid='payments-table']")
+      assert has_element?(view, "button[phx-click='open_disconnect_modal']")
     end
 
     test "keeps the tab for refunds owed without an account, pointing at Stripe",
@@ -197,6 +222,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
 
       assert html =~ "Connected and ready"
       assert html =~ "Recent payments"
+      assert html =~ @bookings_will_fail
     end
 
     test "shows the restricted-account banner with the error severity dot",

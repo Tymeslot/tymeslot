@@ -630,3 +630,18 @@ msgstr "Estas marcações foram confirmadas e depois caducaram quando um pedido 
 #, elixir-autogen, elixir-format
 msgid "You can still refund the payments you have taken and disconnect Stripe."
 msgstr "Ainda pode reembolsar os pagamentos já recebidos e desligar o Stripe."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect your Stripe account from Tymeslot. Your payments stay in your Stripe dashboard, but you cannot connect Stripe again until meeting payments are available to you."
+msgstr "Desligue a sua conta Stripe do Tymeslot. Os seus pagamentos continuam no painel do Stripe, mas só poderá voltar a ligar o Stripe quando tiver acesso aos pagamentos em reuniões."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect your Stripe account from Tymeslot? Your payments stay in your Stripe dashboard, but you cannot connect Stripe again until meeting payments are available to you."
+msgstr "Desligar a sua conta Stripe do Tymeslot? Os seus pagamentos continuam no painel do Stripe, mas só poderá voltar a ligar o Stripe quando tiver acesso aos pagamentos em reuniões."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/settle_only.ex
+#, elixir-autogen, elixir-format
+msgid "You can still disconnect Stripe."
+msgstr "Ainda pode desligar o Stripe."

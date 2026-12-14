@@ -635,3 +635,18 @@ msgstr "Tyto rezervace byly potvrzeny, ale pak vypršely, protože žádost o je
 #, elixir-autogen, elixir-format
 msgid "You can still refund the payments you have taken and disconnect Stripe."
 msgstr "I nadále můžete vracet již přijaté platby a odpojit Stripe."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect your Stripe account from Tymeslot. Your payments stay in your Stripe dashboard, but you cannot connect Stripe again until meeting payments are available to you."
+msgstr "Odpojte svůj účet Stripe od služby Tymeslot. Vaše platby zůstanou v nástěnce Stripe, ale Stripe znovu připojit nebudete moci, dokud vám platby za schůzky nebudou k dispozici."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect your Stripe account from Tymeslot? Your payments stay in your Stripe dashboard, but you cannot connect Stripe again until meeting payments are available to you."
+msgstr "Opravdu chcete odpojit svůj účet Stripe od služby Tymeslot? Vaše platby zůstanou v nástěnce Stripe, ale Stripe znovu připojit nebudete moci, dokud vám platby za schůzky nebudou k dispozici."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/settle_only.ex
+#, elixir-autogen, elixir-format
+msgid "You can still disconnect Stripe."
+msgstr "I nadále můžete odpojit Stripe."

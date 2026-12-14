@@ -165,6 +165,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
         open={@show_disconnect_modal}
         pending_count={@pending_payments_count}
         outstanding_refunds={@outstanding_refunds_summary}
+        settle_only={@payments_access != :full}
         myself={@myself}
       />
     </div>

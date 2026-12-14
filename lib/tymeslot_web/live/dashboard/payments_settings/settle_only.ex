@@ -32,16 +32,13 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.SettleOnly do
 
   @spec settle_only(map()) :: Phoenix.LiveView.Rendered.t()
   def settle_only(assigns) do
+    assigns = assign(assigns, :still_offered, still_offered(assigns.account))
+
     ~H"""
     <div id="payments-settle-only" class="space-y-8">
-      <.info_box :if={@access_message || @account} variant={:info}>
+      <.info_box :if={@access_message || @still_offered} variant={:info}>
         {@access_message}
-        <span :if={@account}>
-          {dgettext(
-            "dashboard_payments",
-            "You can still refund the payments you have taken and disconnect Stripe."
-          )}
-        </span>
+        <span :if={@still_offered}>{@still_offered}</span>
       </.info_box>
 
       <.status_card
@@ -60,8 +57,29 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.SettleOnly do
         myself={@myself}
       />
 
-      <.disconnect_zone :if={@account && @account.stripe_account_id} myself={@myself} />
+      <.disconnect_zone
+        :if={@account && @account.stripe_account_id}
+        settle_only
+        myself={@myself}
+      />
     </div>
     """
+  end
+
+  # The notice names only what the sections below it offer: the table needs
+  # an onboarded account, so an account still onboarding has only its
+  # disconnect, and without an account the outstanding refunds card is the
+  # host's only route.
+  defp still_offered(nil), do: nil
+
+  defp still_offered(account) do
+    if needs_onboarding?(account) do
+      dgettext("dashboard_payments", "You can still disconnect Stripe.")
+    else
+      dgettext(
+        "dashboard_payments",
+        "You can still refund the payments you have taken and disconnect Stripe."
+      )
+    end
   end
 end

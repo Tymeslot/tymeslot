@@ -12,6 +12,9 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.DisconnectModal do
   `@outstanding_refunds` is what it will not touch and can no longer settle,
   money the host is already holding on the attendee's behalf and will have to
   refund from their Stripe dashboard instead.
+
+  `@settle_only` words the question for a host without payments access, as
+  `DisconnectZone` does: they take no paid bookings and cannot reconnect.
   """
 
   use TymeslotWeb, :html
@@ -24,6 +27,11 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.DisconnectModal do
   attr :open, :boolean, required: true
   attr :pending_count, :integer, required: true
   attr :outstanding_refunds, :map, required: true
+
+  attr :settle_only, :boolean,
+    default: false,
+    doc: "The host has no payments access (`SettleOnly`)"
+
   attr :myself, :any, required: true
 
   @spec disconnect_modal(map()) :: Phoenix.LiveView.Rendered.t()
@@ -39,12 +47,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.DisconnectModal do
       on_confirm={JS.push("disconnect", target: @myself)}
       data-testid="confirm-disconnect-stripe"
     >
-      <p>
-        {dgettext(
-          "dashboard_payments",
-          "Disconnect your Stripe account from Tymeslot? Existing payments remain visible, but new paid bookings will fail until you reconnect."
-        )}
-      </p>
+      <p>{question(@settle_only)}</p>
 
       <:extra :if={@pending_count > 0 or @outstanding_refunds.count > 0}>
         <.info_box :if={@pending_count > 0} variant={:warning}>
@@ -68,6 +71,20 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.DisconnectModal do
       </:extra>
     </.confirm_modal>
     """
+  end
+
+  defp question(false) do
+    dgettext(
+      "dashboard_payments",
+      "Disconnect your Stripe account from Tymeslot? Existing payments remain visible, but new paid bookings will fail until you reconnect."
+    )
+  end
+
+  defp question(true) do
+    dgettext(
+      "dashboard_payments",
+      "Disconnect your Stripe account from Tymeslot? Your payments stay in your Stripe dashboard, but you cannot connect Stripe again until meeting payments are available to you."
+    )
   end
 
   # A host who has changed their default currency can be holding money in more

@@ -630,3 +630,18 @@ msgstr "Diese Buchungen waren bestätigt und sind dann abgelaufen, weil eine Ver
 #, elixir-autogen, elixir-format
 msgid "You can still refund the payments you have taken and disconnect Stripe."
 msgstr "Sie können bereits erhaltene Zahlungen weiterhin erstatten und Stripe trennen."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect your Stripe account from Tymeslot. Your payments stay in your Stripe dashboard, but you cannot connect Stripe again until meeting payments are available to you."
+msgstr "Trennen Sie Ihr Stripe-Konto von Tymeslot. Ihre Zahlungen bleiben in Ihrem Stripe-Dashboard erhalten, aber Sie können Stripe erst dann erneut verbinden, wenn Ihnen Terminzahlungen zur Verfügung stehen."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect your Stripe account from Tymeslot? Your payments stay in your Stripe dashboard, but you cannot connect Stripe again until meeting payments are available to you."
+msgstr "Ihr Stripe-Konto von Tymeslot trennen? Ihre Zahlungen bleiben in Ihrem Stripe-Dashboard erhalten, aber Sie können Stripe erst dann erneut verbinden, wenn Ihnen Terminzahlungen zur Verfügung stehen."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/settle_only.ex
+#, elixir-autogen, elixir-format
+msgid "You can still disconnect Stripe."
+msgstr "Sie können Stripe weiterhin trennen."
