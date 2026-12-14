@@ -44,7 +44,8 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
   event beside it. The previous room's line leaves the description first,
   then the Teams provider attaches the meeting to the event by its Outlook
   id; Outlook adds the meeting's own join details to the event, so no line is
-  written for it.
+  written for it. A meeting Graph does not switch on leaves the event as it
+  was: the previous line is written back and the previous room kept.
 
   Microsoft Graph cannot take an online meeting off an event again. Moving
   such an event to another room, or to "None", therefore leaves the Teams
@@ -108,6 +109,9 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
       conference but the event read back carries no link yet. The previous
       link is gone and the event keeps the integration without a link, so
       choosing Google Meet again fetches one;
+    * `{:error, :teams_not_available_in_shared_calendar}` when the event is
+      in a calendar another person shares with the account and Graph would
+      not switch a Teams meeting on for it. The event keeps its current link;
     * `{:error, {:configuration_error, code}}` when the provider's own server
       refuses to create rooms, which
       `Tymeslot.Integrations.Video.RoomCreationError` puts into words for the
@@ -123,6 +127,7 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
              | :not_found
              | :video_integration_inactive
              | :linked_to_booking
+             | :teams_not_available_in_shared_calendar
              | term()}
   def change_event_video(_user_id, %{video_integration_id: id, video_link: link}, id)
       when is_integer(id) and is_binary(link),
@@ -307,8 +312,11 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
 
   # An Outlook event whose Teams comes from the calendar's own Microsoft
   # account gets the meeting switched on for it, as when it is created from
-  # the grid. The previous room's line leaves the description first, so the
-  # join details Outlook adds to the event are not overwritten by that write.
+  # the grid. The previous room's line leaves the description first: Outlook
+  # adds the meeting's join details to the event's body, and a description
+  # written after the attach would overwrite them. A meeting that could not
+  # be switched on leaves the event as it was, so the description gets the
+  # previous line back, and the previous room is kept with it.
   defp change_to_attached_teams(user_id, event, video_integration_id) do
     with :ok <- write_description(user_id, event, nil, []) do
       attach_opts =
@@ -327,20 +335,27 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
           end
 
         {:error, _reason} = error ->
-          drop_replaced(user_id, event)
+          restore_description(user_id, event)
           error
       end
     end
   end
 
-  # The previous link has left the description, but no meeting took its
-  # place: the event has no video now, and its cached row says so.
-  defp drop_replaced(user_id, %{video_link: link} = event) when is_binary(link) and link != "" do
-    _cached = cache_link(event, nil, nil)
-    discard_replaced(user_id, event)
-  end
+  # Writes `event`'s own description back over the one without its join
+  # line. A write the calendar rejects outright is logged: the event then
+  # keeps its room and cached link, and only the line is missing from it.
+  defp restore_description(user_id, event) do
+    with true <- put_join_link(event.description, event.video_link, nil) != event.description,
+         {:error, reason} <- send_description(user_id, event, event.description, []) do
+      Logger.warning("Could not put the video link back after a failed Teams change",
+        user_id: user_id,
+        calendar_integration_id: event.calendar_integration_id,
+        reason: LogFormat.reason(reason)
+      )
+    end
 
-  defp drop_replaced(_user_id, _event), do: :ok
+    :ok
+  end
 
   # One read of the event, only after a write that asked Google for a Meet
   # conference: the update's own answer does not reach this layer.
@@ -571,17 +586,19 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
   defp write_description(user_id, event, url, opts) do
     description = put_join_link(event.description, event.video_link, url)
 
-    if description == event.description and opts == [] do
-      :ok
-    else
-      opts = Keyword.put(opts, :notes_read, true)
+    if description == event.description and opts == [],
+      do: :ok,
+      else: send_description(user_id, event, description, opts)
+  end
 
-      case EventEdit.update_event(user_id, event, %{description: description}, opts) do
-        {:ok, _updated} -> :ok
-        # Saved locally and replayed on the next sync, like any queued edit.
-        {:error, %{retry: :queued}} -> :ok
-        {:error, %{reason: reason}} -> {:error, reason}
-      end
+  defp send_description(user_id, event, description, opts) do
+    opts = Keyword.put(opts, :notes_read, true)
+
+    case EventEdit.update_event(user_id, event, %{description: description}, opts) do
+      {:ok, _updated} -> :ok
+      # Saved locally and replayed on the next sync, like any queued edit.
+      {:error, %{retry: :queued}} -> :ok
+      {:error, %{reason: reason}} -> {:error, reason}
     end
   end
 

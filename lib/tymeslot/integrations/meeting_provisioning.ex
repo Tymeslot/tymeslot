@@ -220,7 +220,10 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   * `{:calendar_event, attach_opts}`: a Teams meeting, to be attached to
     the booking's Outlook event, named by `attach_opts` as `attach_opts/4`
     names it. A Teams meeting is itself an Outlook event, so a separate one
-    would be a second calendar entry.
+    would be a second calendar entry. On an event in a calendar another
+    person shares with the account, Graph may refuse the meeting
+    (`:teams_not_available_in_shared_calendar`); the meeting then gets an
+    event of its own, as for `:own_event` (`Tymeslot.Meetings.VideoRooms`).
   * `{:calendar_meet, provider_event_id, meet_url}`: the Meet conference
     Google made on the booking's Google event, which was created asking for
     one (`booking_event_video_fields/1`). Google replaces a Meet code made

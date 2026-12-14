@@ -79,6 +79,14 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicyTest do
                ErrorPolicy.to_result(:video_meeting_not_enabled, 1)
     end
 
+    test "discards a Teams meeting refused in a shared calendar as an expected end" do
+      assert {:discard, reason} =
+               ErrorPolicy.to_result(:teams_not_available_in_shared_calendar, 1)
+
+      assert reason == "Teams cannot be added to an event in a shared calendar"
+      assert ErrorPolicy.expected_discard?(reason)
+    end
+
     test "keeps snoozing a rate limit" do
       assert {:snooze, seconds} = ErrorPolicy.to_result(:rate_limited, 1)
       assert seconds > 0

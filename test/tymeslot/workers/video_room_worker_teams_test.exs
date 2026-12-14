@@ -333,6 +333,67 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTeamsTest do
     end
   end
 
+  # The booking is written to a calendar another person shares with the
+  # account, where Graph may not switch a Teams meeting on for its event. The
+  # account still hosts Teams in its own calendar, so the meeting gets an
+  # event of its own there rather than the guest a booking with no link.
+  describe "a Teams meeting refused on the booking's event in a calendar shared with the account" do
+    setup %{user: user, profile: profile, video: video} do
+      calendar =
+        insert(:calendar_integration,
+          user: user,
+          provider: "outlook",
+          provider_account_id: @account_id,
+          calendar_list: [
+            %{"id" => "outlook-calendar-1", "primary" => true, "selected" => true},
+            %{
+              "id" => "pat-cal",
+              "selected" => true,
+              "owner_name" => "Pat Principal",
+              "owner_address" => "pat@example.com"
+            }
+          ]
+        )
+
+      meeting =
+        user
+        |> insert_booking(profile, video)
+        |> Changeset.change(
+          calendar_integration_id: calendar.id,
+          calendar_path: "pat-cal",
+          provider_event_id: "AAMk-booking-event"
+        )
+        |> Repo.update!()
+
+      stub(Tymeslot.CalendarMock, :get_booking_integration_info, fn
+        %MeetingSchema{id: id} when id == meeting.id ->
+          {:ok, %{integration_id: calendar.id, calendar_path: "pat-cal"}}
+      end)
+
+      %{meeting: meeting}
+    end
+
+    test "gives the meeting an event of its own when Graph refuses it", %{meeting: meeting} do
+      stub_shared_attach_answer(
+        {403, %{"error" => %{"code" => "ErrorAccessDenied", "message" => "Access is denied."}}}
+      )
+
+      assert :ok = perform_job(VideoRoomWorker, %{"meeting_id" => meeting.id})
+
+      assert_own_event_after_refusal(meeting)
+    end
+
+    test "gives the meeting an event of its own when Graph returns no join link", %{
+      meeting: meeting
+    } do
+      stub_shared_attach_answer({200, %{"id" => "AAMk-booking-event", "isOnlineMeeting" => true}})
+
+      assert :ok = perform_job(VideoRoomWorker, %{"meeting_id" => meeting.id})
+
+      assert_own_event_after_refusal(meeting)
+    end
+  end
+
   # A personal Microsoft account has no Teams for Business: Graph picks the
   # consumer Teams itself and answers with a teams.live.com link, which is what
   # a live run against a personal account returned.
@@ -410,6 +471,38 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTeamsTest do
       cancel_url: base <> "/cancel",
       reschedule_url: base <> "/reschedule"
     )
+  end
+
+  # Graph answers the PATCH on the booking's event in the shared calendar
+  # with `{status, body}`; a read finds the event without a meeting, and a
+  # new event in the account's own calendar gets one.
+  defp stub_shared_attach_answer({status, body}) do
+    test_pid = self()
+
+    stub(Tymeslot.HTTPClientMock, :request, fn
+      :patch, url, sent, _headers, _opts ->
+        send(test_pid, {:graph, :patch, url, sent})
+        {:ok, %Req.Response{status: status, body: Jason.encode!(body)}}
+
+      method, url, sent, _headers, _opts ->
+        send(test_pid, {:graph, method, url, sent})
+        event_id = graph_event_id(method, url)
+        graph_answer(method, event_id, "https://teams.microsoft.com/l/meetup-join/#{event_id}")
+    end)
+  end
+
+  defp assert_own_event_after_refusal(meeting) do
+    shared_event = @graph <> "/me/calendars/pat-cal/events/AAMk-booking-event"
+    assert_received {:graph, :get, ^shared_event, _body}
+    assert_received {:graph, :patch, ^shared_event, _body}
+    assert_received {:graph, :post, own_event, _body}
+    assert own_event == @graph <> "/me/events"
+    refute_received {:graph, _method, _url, _body}
+
+    updated = Repo.get!(MeetingSchema, meeting.id)
+    assert updated.video_room_id == "AAMk-own-event"
+    assert updated.meeting_url == "https://teams.microsoft.com/l/meetup-join/AAMk-own-event"
+    assert updated.provider_event_id == "AAMk-booking-event"
   end
 
   defp backdate(meeting, seconds) do

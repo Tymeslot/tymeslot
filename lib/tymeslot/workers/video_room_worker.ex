@@ -79,6 +79,7 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
     :video_integration_inactive,
     :video_integration_needs_reauth,
     :video_meeting_not_enabled,
+    :teams_not_available_in_shared_calendar,
     :invalid_configuration,
     :unauthorized,
     :insufficient_scope
