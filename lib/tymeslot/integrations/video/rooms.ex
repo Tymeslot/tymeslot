@@ -38,7 +38,10 @@ defmodule Tymeslot.Integrations.Video.Rooms do
     - `:adopt_calendar_meeting`: true when that event may have been created
       with the meeting already on it (a booking's, see
       `MeetingProvisioning.booking_event_video_fields/1`), so the provider reads
-      it first and writes only when the meeting is not there
+      it first and writes only when the meeting is not there; `:only` to
+      read it and never write, answering `{:error, :no_online_meeting}` when
+      the event has no meeting (for a caller that cannot tell whether an
+      earlier write was applied)
   """
   # The outcome is kept on the integration: a refusal its server will repeat
   # for every booking is recorded for the owner, and a created room clears one.

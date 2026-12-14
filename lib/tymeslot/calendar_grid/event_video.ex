@@ -45,7 +45,10 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
   then the Teams provider attaches the meeting to the event by its Outlook
   id; Outlook adds the meeting's own join details to the event, so no line is
   written for it. A meeting Graph does not switch on leaves the event as it
-  was: the previous line is written back and the previous room kept.
+  was: the previous line is written back and the previous room kept. When
+  Graph's answer is lost (a timeout, a server error) the event is read once
+  to tell which happened, so it never carries both the meeting and the
+  previous line.
 
   Microsoft Graph cannot take an online meeting off an event again. Moving
   such an event to another room, or to "None", therefore leaves the Teams
@@ -68,6 +71,7 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
   alias Tymeslot.CalendarGrid.EventVideoDiscard
   alias Tymeslot.CalendarGrid.EventVideoRooms
   alias Tymeslot.CalendarGrid.ExchangeItem
+  alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.Google.ConferenceData
@@ -314,37 +318,64 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
   # account gets the meeting switched on for it, as when it is created from
   # the grid. The previous room's line leaves the description first: Outlook
   # adds the meeting's join details to the event's body, and a description
-  # written after the attach would overwrite them. A meeting that could not
-  # be switched on leaves the event as it was, so the description gets the
+  # written after the attach would overwrite them. A meeting that was not
+  # switched on leaves the event as it was, so the description gets the
   # previous line back, and the previous room is kept with it.
   defp change_to_attached_teams(user_id, event, video_integration_id) do
-    with :ok <- write_description(user_id, event, nil, []) do
-      attach_opts =
-        MeetingProvisioning.attach_opts(
-          event.calendar_integration_id,
-          user_id,
-          outlook_event_id(event),
-          Map.get(event, :provider_calendar_id)
-        )
-
-      case create_room(user_id, event, video_integration_id, attach_opts) do
-        {:ok, url} ->
-          with :ok <- cache_link(event, video_integration_id, url) do
-            discard_replaced(user_id, event)
-            {:ok, url}
-          end
-
-        {:error, _reason} = error ->
-          restore_description(user_id, event)
-          error
-      end
+    with :ok <- write_description(user_id, event, nil, []),
+         {:ok, url} <- attach_teams(user_id, event, video_integration_id),
+         :ok <- cache_link(event, video_integration_id, url) do
+      discard_replaced(user_id, event)
+      {:ok, url}
     end
   end
 
+  defp attach_teams(user_id, event, video_integration_id) do
+    attach_opts =
+      MeetingProvisioning.attach_opts(
+        event.calendar_integration_id,
+        user_id,
+        outlook_event_id(event),
+        Map.get(event, :provider_calendar_id)
+      )
+
+    case create_room(user_id, event, video_integration_id, attach_opts) do
+      {:error, reason} = error ->
+        if unanswered?(reason),
+          do: settle_unanswered(user_id, event, {video_integration_id, attach_opts}, error),
+          else: restored(user_id, event, error)
+
+      attached ->
+        attached
+    end
+  end
+
+  # Graph may have switched the meeting on without its answer arriving, so
+  # the event is read: a meeting found is the change made, and the line goes
+  # back only to an event known to have none. An event that cannot be read is
+  # left without the line rather than risk both.
+  defp settle_unanswered(user_id, event, {video_integration_id, attach_opts}, error) do
+    probe_opts = attach_opts ++ [adopt_calendar_meeting: :only]
+
+    case create_room(user_id, event, video_integration_id, probe_opts) do
+      {:error, :no_online_meeting} -> restored(user_id, event, error)
+      {:ok, _url} = attached -> attached
+      {:error, _unread} -> error
+    end
+  end
+
+  # No answer, or a server error. A rate limit and an open breaker refused
+  # the request before it changed anything, as any other 4xx did.
+  defp unanswered?(:rate_limited), do: false
+  defp unanswered?({:rate_limited, _seconds}), do: false
+  defp unanswered?({:http_error, 429, _message}), do: false
+  defp unanswered?(reason), do: BreakerOutcome.transient?(reason)
+
   # Writes `event`'s own description back over the one without its join
-  # line. A write the calendar rejects outright is logged: the event then
-  # keeps its room and cached link, and only the line is missing from it.
-  defp restore_description(user_id, event) do
+  # line, and answers `error`, the failure that called for it. A write the
+  # calendar rejects outright is logged: the event then keeps its room and
+  # cached link, and only the line is missing from it.
+  defp restored(user_id, event, error) do
     with true <- put_join_link(event.description, event.video_link, nil) != event.description,
          {:error, reason} <- send_description(user_id, event, event.description, []) do
       Logger.warning("Could not put the video link back after a failed Teams change",
@@ -354,7 +385,7 @@ defmodule Tymeslot.CalendarGrid.EventVideo do
       )
     end
 
-    :ok
+    error
   end
 
   # One read of the event, only after a write that asked Google for a Meet

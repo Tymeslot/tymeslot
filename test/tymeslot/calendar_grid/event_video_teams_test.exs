@@ -200,6 +200,69 @@ defmodule Tymeslot.CalendarGrid.EventVideoTeamsTest do
       assert_previous_video_kept(event)
     end
 
+    # Graph may apply the PATCH and the answer still not arrive, and Outlook
+    # then has the meeting's join details in the event's body.
+    test "takes the meeting the event was given when Graph's answer timed out", ctx do
+      zoom = insert(:video_integration, user: ctx.user, provider: "zoom")
+      event = insert_event(ctx.calendar, @planning, zoom_video(zoom))
+      expect_update()
+      stub_graph(patch: {:error, %Req.TransportError{reason: :timeout}}, get: meeting_on_event())
+
+      assert {:ok, url} = Changes.change_event_video(ctx.user.id, event, ctx.teams.id)
+      assert url == join_url(@grid_event_id)
+
+      assert [{:update, stripped}, {:graph, :patch, _patch, _body}, {:graph, :get, read, _none}] =
+               mailbox()
+
+      assert stripped.description == "Agenda"
+      assert read == "#{@graph}/me/events/#{@grid_event_id}"
+
+      row = reload(event)
+      assert {row.video_link, row.video_integration_id} == {url, ctx.teams.id}
+      assert_enqueued(worker: VideoSyncWorker, args: %{"room_id" => "86360699337"})
+    end
+
+    test "puts the previous link back when a server error left the event without a meeting",
+         ctx do
+      zoom = insert(:video_integration, user: ctx.user, provider: "zoom")
+      event = insert_event(ctx.calendar, @planning, zoom_video(zoom))
+      expect_update(2)
+      stub_graph(patch: {:ok, %Req.Response{status: 503, body: ""}}, get: no_meeting_on_event())
+
+      assert {:error, {:http_error, 503, _message}} =
+               Changes.change_event_video(ctx.user.id, event, ctx.teams.id)
+
+      assert [
+               {:update, _stripped},
+               {:graph, :patch, _patch, _body},
+               {:graph, :get, _read, _none},
+               {:update, restored}
+             ] = mailbox()
+
+      assert restored.description == "Agenda\n\nJoin video call: #{@zoom_url}"
+      row = reload(event)
+      assert {row.video_link, row.video_integration_id} == {@zoom_url, zoom.id}
+      refute_enqueued(worker: VideoSyncWorker)
+    end
+
+    test "puts neither link on an event it cannot read after Graph's answer timed out", ctx do
+      zoom = insert(:video_integration, user: ctx.user, provider: "zoom")
+      event = insert_event(ctx.calendar, @planning, zoom_video(zoom))
+      expect_update()
+      timeout = {:error, %Req.TransportError{reason: :timeout}}
+      stub_graph(patch: timeout, get: timeout)
+
+      assert {:error, %Req.TransportError{reason: :timeout}} =
+               Changes.change_event_video(ctx.user.id, event, ctx.teams.id)
+
+      assert [{:update, stripped}, {:graph, :patch, _patch, _body}, {:graph, :get, _read, _none}] =
+               mailbox()
+
+      assert stripped.description == "Agenda"
+      assert reload(event).video_link == @zoom_url
+      refute_enqueued(worker: VideoSyncWorker)
+    end
+
     test "gives the meeting its own event while the Outlook event's id is unknown", ctx do
       event = insert_event(ctx.calendar, @planning, %{provider_event_id: nil})
       expect_update()
@@ -427,6 +490,25 @@ defmodule Tymeslot.CalendarGrid.EventVideoTeamsTest do
       {:ok, %Req.Response{status: status, body: Jason.encode!(body)}}
     end)
   end
+
+  # Graph's answers to the PATCH that switches the meeting on and to a GET of
+  # the event, by method.
+  defp stub_graph(answers) do
+    test_pid = self()
+
+    stub(Tymeslot.HTTPClientMock, :request, fn method, url, _body, _headers, _opts ->
+      send(test_pid, {:graph, method, url, nil})
+      Keyword.fetch!(answers, method)
+    end)
+  end
+
+  defp meeting_on_event do
+    body = %{"id" => @grid_event_id, "onlineMeeting" => %{"joinUrl" => join_url(@grid_event_id)}}
+    {:ok, %Req.Response{status: 200, body: Jason.encode!(body)}}
+  end
+
+  defp no_meeting_on_event,
+    do: {:ok, %Req.Response{status: 200, body: Jason.encode!(%{"id" => @grid_event_id})}}
 
   # The description lost the Zoom line before the attach and was given it
   # back after the attach failed; the cached link and the Zoom room stay.
