@@ -269,28 +269,54 @@ defmodule Tymeslot.Integrations.Calendar.Events do
           {:ok, %{optional(:document) => String.t() | nil, optional(:already_gone) => true}}
           | {:error, term()}
   def delete_confirmed(uid, context, opts) do
-    {lookup, opts} = Keyword.pop(opts, :lookup, %{})
+    delete_opts = opts |> Keyword.delete(:lookup) |> Keyword.put(:missing, :error)
 
-    case delete_event(uid, context, Keyword.put(opts, :missing, :error)) do
-      {:error, :not_found} -> confirm_gone(uid, context, opts, lookup)
+    case delete_event(uid, context, delete_opts) do
+      {:error, :not_found} -> confirm_gone(lookup_ref(uid, opts), context)
       result -> deleted(result)
     end
   end
 
   # An event found anywhere is still on the calendar, so the delete's 404
-  # stands as the failure it is. `:unsupported` leaves only the 404 to go on.
-  defp confirm_gone(uid, context, opts, lookup) do
-    event_ref = %{
-      uid: uid,
-      ical_uid: uid,
-      provider_event_id: opts[:provider_event_id],
-      calendar_id: opts[:calendar_id]
-    }
+  # stands as the failure it is.
+  defp confirm_gone(ref, context) do
+    case locate(ref, context) do
+      :gone -> {:ok, %{already_gone: true}}
+      :found -> {:error, :not_found}
+      {:unconfirmed, reason} -> {:error, {:unconfirmed, reason}}
+    end
+  end
 
-    case fetch_event(Map.merge(event_ref, lookup), context) do
-      {:ok, _found} -> {:error, :not_found}
-      {:error, reason} when reason in [:not_found, :unsupported] -> {:ok, %{already_gone: true}}
-      {:error, reason} -> {:error, {:unconfirmed, reason}}
+  @doc """
+  The ref `delete_confirmed/3` looks the event up by, for `locate/2`, when
+  its delete of `uid` with `opts` answers `:not_found`.
+  """
+  @spec lookup_ref(String.t(), keyword()) :: map()
+  def lookup_ref(uid, opts) do
+    Map.merge(
+      %{
+        uid: uid,
+        ical_uid: uid,
+        provider_event_id: opts[:provider_event_id],
+        calendar_id: opts[:calendar_id]
+      },
+      Keyword.get(opts, :lookup, %{})
+    )
+  end
+
+  @doc """
+  Whether the event `ref` (see `lookup_ref/2`) is on a writable calendar of
+  the account, wherever it has moved: `:found`, `:gone` when none has it,
+  or `{:unconfirmed, reason}` when the lookup failed. A provider that cannot
+  fetch a single event answers `:gone`, having nothing to go on but the
+  absence.
+  """
+  @spec locate(map(), {integration_id(), user_id()}) :: :found | :gone | {:unconfirmed, term()}
+  def locate(ref, context) do
+    case fetch_event(ref, context) do
+      {:ok, _found} -> :found
+      {:error, reason} when reason in [:not_found, :unsupported] -> :gone
+      {:error, reason} -> {:unconfirmed, reason}
     end
   end
 

@@ -4,6 +4,10 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
   calendar of the account has is already gone: everything a delete does still
   happens, guests told included. One moved to another calendar since the last
   sync still exists, so the delete is reported as failed and nothing changes.
+
+  The same holds for an event whose cached row a sync dropped during the undo
+  window, before the delete ever reached the calendar: it is looked up, not
+  taken for deleted.
   """
 
   use Tymeslot.DataCase, async: true
@@ -38,14 +42,19 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
     google = insert(:calendar_integration, user: user, provider: "google")
     Phoenix.PubSub.subscribe(Tymeslot.PubSub, "calendar_events:#{user.id}")
 
+    %{user: user, google: google}
+  end
+
+  # The delete answers 404, then the account has (`{:ok, [...]}`) or lacks
+  # the event, and is asked once.
+  defp expect_404_then_lookup(provider_event_id, answer) do
     expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _context, _opts ->
       {:error, :not_found}
     end)
 
-    %{user: user, google: google}
+    expect_lookup(provider_event_id, answer)
   end
 
-  # The account has (`{:ok, [...]}`) or lacks the event, and is asked once.
   defp expect_lookup(provider_event_id, answer) do
     expect(Tymeslot.CalendarMock, :fetch_event, fn ref, _context ->
       assert ref.provider_event_id == provider_event_id
@@ -87,7 +96,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
 
   test "an event that is gone counts as deleted, and its row goes", %{user: user, google: google} do
     event = insert_event(google, @standup)
-    expect_lookup("standup", {:error, :not_found})
+    expect_404_then_lookup("standup", {:error, :not_found})
 
     assert run_delete(user, event, :occurrence) == :deleted
     refute cached?(event)
@@ -106,7 +115,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
         provider_event_id: "standup"
       )
 
-    expect_lookup("standup", {:ok, [:found_on_another_calendar]})
+    expect_404_then_lookup("standup", {:ok, [:found_on_another_calendar]})
 
     assert run_delete(user, event, :occurrence) == {:failed, :not_found}
     assert cached?(event)
@@ -121,7 +130,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
   } do
     event = insert_event(google, @standup)
     refute_enqueued(worker: SyncGoogleCalendarWorker)
-    expect_lookup("standup", {:ok, [:found_on_another_calendar]})
+    expect_404_then_lookup("standup", {:ok, [:found_on_another_calendar]})
 
     assert run_delete(user, event, :occurrence) == {:failed, :not_found}
 
@@ -136,7 +145,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
     google: google
   } do
     event = insert_event(google, @standup)
-    expect_lookup("standup", {:error, :unconfirmed})
+    expect_404_then_lookup("standup", {:error, :unconfirmed})
 
     assert run_delete(user, event, :occurrence) == {:failed, :unconfirmed}
     assert cached?(event)
@@ -168,7 +177,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
 
       key = AvailabilityCache.booking_window_events_key(user.id)
       :ok = AvailabilityCache.put(key, :stale)
-      expect_lookup(unquote(address), {:error, :not_found})
+      expect_404_then_lookup(unquote(address), {:error, :not_found})
 
       assert run_delete(user, clicked, unquote(scope), notify_attendees: true) == :deleted
 
@@ -184,13 +193,100 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
       google: google
     } do
       [clicked, _other] = rows = occurrences(google)
-      expect_lookup(unquote(address), {:ok, [:found_on_another_calendar]})
+      expect_404_then_lookup(unquote(address), {:ok, [:found_on_another_calendar]})
 
       assert run_delete(user, clicked, unquote(scope), notify_attendees: true) ==
                {:failed, :not_found}
 
       assert Enum.map(rows, &cached?/1) == [true, true]
       assert cancellations() == []
+    end
+  end
+
+  describe "a delete whose cached row a sync dropped during the undo window" do
+    # The sync runs between the schedule and the job, as a move in the
+    # provider would have it: the row goes, and the provider is never asked
+    # to delete.
+    defp run_after_sync(user, event, scope) do
+      {:ok, token} = Changes.schedule_delete(user.id, event, scope, delay: 0)
+      drop_rows(event)
+      Oban.drain_queue(queue: :calendar_events, with_scheduled: true)
+      assert_receive {:calendar_delete_result, _user_id, ^token, outcome}
+      outcome
+    end
+
+    defp drop_rows(rows) do
+      for row <- List.wrap(rows),
+          do:
+            {:ok, _row} =
+              ProviderCalendarEventQueries.delete_by_uid(row.calendar_integration_id, row.uid)
+    end
+
+    test "an event moved to another calendar is not reported deleted, and a sync is asked for", %{
+      user: user,
+      google: google
+    } do
+      event = insert_event(google, @standup, attendees: [%{"email" => "guest@example.com"}])
+      expect_lookup("standup", {:ok, [:found_on_another_calendar]})
+
+      assert run_after_sync(user, event, :occurrence) == {:failed, :not_found}
+      assert cancellations() == []
+
+      assert_enqueued(
+        worker: SyncGoogleCalendarWorker,
+        args: %{"calendar_integration_id" => google.id}
+      )
+    end
+
+    test "an event found nowhere is deleted", %{user: user, google: google} do
+      event = insert_event(google, @standup)
+      expect_lookup("standup", {:error, :not_found})
+
+      assert run_after_sync(user, event, :occurrence) == :deleted
+    end
+
+    test "a lookup that fails reports the delete unconfirmed", %{user: user, google: google} do
+      event = insert_event(google, @standup)
+      expect_lookup("standup", {:error, :unconfirmed})
+
+      assert run_after_sync(user, event, :occurrence) == {:failed, :unconfirmed}
+    end
+
+    test "a moved occurrence is looked for by its series, as the delete would", %{
+      user: user,
+      google: google
+    } do
+      [clicked, _other] = rows = occurrences(google)
+
+      expect(Tymeslot.CalendarMock, :fetch_event, fn ref, _context ->
+        assert %{uid: "series-1@google.com", series_master_id: "series-1"} = ref
+        assert ref.provider_event_id == "series-1_20260601T090000Z"
+        {:ok, [:found_on_another_calendar]}
+      end)
+
+      {:ok, token} = Changes.schedule_delete(user.id, clicked, :occurrence, delay: 0)
+      drop_rows(rows)
+      Oban.drain_queue(queue: :calendar_events, with_scheduled: true)
+
+      assert_receive {:calendar_delete_result, _user_id, ^token, {:failed, :not_found}}
+    end
+
+    test "a job run again after its first attempt deleted the event still reads as deleted", %{
+      user: user,
+      google: google
+    } do
+      event = insert_event(google, @standup)
+      expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _context, _opts -> :ok end)
+
+      {:ok, token} = Changes.schedule_delete(user.id, event, :occurrence, delay: 0)
+      Oban.drain_queue(queue: :calendar_events, with_scheduled: true)
+      assert_receive {:calendar_delete_result, _user_id, ^token, :deleted}
+      refute cached?(event)
+
+      expect_lookup("standup", {:error, :not_found})
+      job = Repo.get!(Oban.Job, token)
+      assert :ok = perform_job(Tymeslot.Workers.CalendarEventDeleteWorker, job.args, attempt: 2)
+      assert_receive {:calendar_delete_result, _user_id, _token, :deleted}
     end
   end
 end

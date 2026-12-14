@@ -35,10 +35,20 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   calendar could not say either way about, `{:failed, :unconfirmed}`. Both
   failures ask for a sync of the calendar the event was cached under, so the
   grid shows the event where it now is, or drops it if it is gone.
+
+  An event whose cached row is gone by the time the job runs is not taken
+  for deleted on that alone: a sync during the window drops the row of an
+  event moved to another calendar just as it drops a deleted one's. The job
+  carries the ref its delete would look the event up by after a 404
+  (`DeletionAddress.lookup_ref/2`, from the row as it was at `schedule/4`),
+  and looks: an event found is `{:failed, :not_found}`, as above, and one
+  found nowhere is `:deleted`, which is also what an earlier attempt of the
+  same job that deleted it leaves behind.
   """
 
   require Logger
 
+  alias Tymeslot.CalendarGrid.DeletionAddress
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.Freshness
@@ -46,6 +56,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   alias Tymeslot.CalendarGrid.ScheduledDeleteQueries
   alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
@@ -74,6 +85,13 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
     :recurring_event_id,
     :recurrence_rule
   ]
+
+  # The fields of a `CalendarEvents.lookup_ref/2` ref, by their key in the
+  # job's args.
+  @lookup_fields Map.new(
+                   [:uid, :ical_uid, :provider_event_id, :calendar_id, :series_master_id],
+                   &{Atom.to_string(&1), &1}
+                 )
 
   @type token :: pos_integer()
   @type outcome ::
@@ -112,6 +130,15 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
 
   defp charge_notice(_user_id, _event, false), do: :ok
 
+  # Nil for an event its delete could not address, which `EventDeletion`
+  # refuses when the job runs.
+  defp lookup(event, scope) do
+    case DeletionAddress.lookup_ref(event, scope) do
+      {:ok, ref} -> ref
+      {:error, _unaddressable} -> nil
+    end
+  end
+
   defp insert(user_id, event, scope, opts) do
     delay = Keyword.get(opts, :delay, @undo_delay)
 
@@ -123,7 +150,8 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
         scope: scope,
         notify_attendees: Keyword.get(opts, :notify_attendees, false),
         undoable: delay > 0,
-        tab: Keyword.get(opts, :tab)
+        tab: Keyword.get(opts, :tab),
+        lookup: lookup(event, scope)
       })
 
     case args |> CalendarEventDeleteWorker.new(schedule_in: delay) |> Oban.insert() do
@@ -242,12 +270,9 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   defp run(user_id, args) do
     event = event_from(args)
 
-    if still_cached?(event, scope(args)) do
-      delete(user_id, event, args)
-    else
-      # The sync (or an earlier attempt) already removed it.
-      :deleted
-    end
+    if still_cached?(event, scope(args)),
+      do: delete(user_id, event, args),
+      else: locate(user_id, event, args)
   rescue
     error ->
       Logger.error("Scheduled calendar delete crashed",
@@ -278,6 +303,23 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
         {:ok, _row},
         ProviderCalendarEventQueries.get_by_uid(event.calendar_integration_id, event.uid)
       )
+
+  # The row is gone, which says nothing on its own (see the moduledoc). A job
+  # with no ref has only the absence to go on.
+  defp locate(user_id, event, %{"lookup" => %{} = lookup}) do
+    ref =
+      lookup
+      |> Map.take(Map.keys(@lookup_fields))
+      |> Map.new(fn {k, v} -> {@lookup_fields[k], v} end)
+
+    case CalendarEvents.locate(ref, {event.calendar_integration_id, user_id}) do
+      :gone -> :deleted
+      :found -> {:failed, :not_found}
+      {:unconfirmed, reason} -> classify(reason, :not_queued, event)
+    end
+  end
+
+  defp locate(_user_id, _event, _args), do: :deleted
 
   defp delete(user_id, event, args) do
     notify? = args["notify_attendees"] == true

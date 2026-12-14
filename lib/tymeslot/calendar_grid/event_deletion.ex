@@ -80,6 +80,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
 
   alias Tymeslot.Availability
   alias Tymeslot.CalendarGrid.BookingCopy
+  alias Tymeslot.CalendarGrid.DeletionAddress
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventVideoDiscard
   alias Tymeslot.CalendarGrid.EventVideoRooms
@@ -96,7 +97,6 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
-  alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.MeetingState
 
@@ -310,23 +310,11 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
          stored,
          notify?
        ) do
-    provider_event_id = Map.get(event, :provider_event_id)
-
-    # Both halves of the event's address: its own id, and the calendar it is
-    # on. Without the calendar a Google or Outlook delete could only address
-    # the integration's default booking calendar, so deleting an event on any
-    # other one 404'd.
-    opts =
-      compact(
-        provider_event_id: provider_event_id,
-        calendar_id: Map.get(event, :provider_calendar_id)
-      )
-
     case BookingCopy.delete_event_and_reconcile(
            uid,
-           provider_event_id,
+           Map.get(event, :provider_event_id),
            {integration_id, user_id},
-           opts
+           DeletionAddress.single(event)
          ) do
       {:ok, result} ->
         linked_meeting = linked_meeting(result)
@@ -361,8 +349,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
          family,
          {scope, notify?}
        ) do
-    with {:ok, opts, removal} <- series_delete(family, scope, stored),
-         opts = [lookup: series_lookup(scope, stored)] ++ opts,
+    with {:ok, opts, removal} <- DeletionAddress.series(family, scope, stored),
          {:ok, removal} <- provider_delete(uid, {integration_id, user_id}, opts, removal) do
       notified = notify_attendees(notify?, stored, user_id, scope)
       purge_local_traces(user_id, event, stored, removal)
@@ -380,61 +367,6 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
     end
   end
 
-  # A series moved to another calendar is found by its own UID, which an
-  # occurrence's row is not cached under. An unknown series UID stays nil in
-  # the lookup rather than falling back to the occurrence's, whose absence
-  # would pass for the series'; the provider then answers `:unconfirmed`.
-  defp series_lookup(scope, stored) do
-    master_id = Map.get(stored, :recurring_event_id)
-    uid = SeriesIdentity.series_uid(stored) || if(master_id in [nil, ""], do: stored.uid)
-    lookup = %{uid: uid, ical_uid: uid}
-
-    if scope == :occurrence, do: Map.put(lookup, :series_master_id, master_id), else: lookup
-  end
-
-  defp series_delete(:provider_ids, :occurrence, %{recurring_event_id: master_id} = stored)
-       when is_binary(master_id) and master_id != "",
-       do: {:ok, provider_ids_opts(stored, stored.provider_event_id), :occurrence}
-
-  # A row naming no master is the master itself, whose id would take the whole
-  # series.
-  defp series_delete(:provider_ids, :occurrence, _stored),
-    do: {:error, :unaddressable_occurrence}
-
-  # The whole series goes by the address that names it: the master's id, or
-  # the resource's href.
-  defp series_delete(_family, :series, stored) do
-    with {:ok, {_kind, id} = address} <- Occurrence.series_address(stored),
-         do: {:ok, provider_ids_opts(stored, id), address}
-  end
-
-  defp series_delete(:caldav, :occurrence, %{provider_event_id: href} = stored)
-       when is_binary(href) and href != "",
-       do: caldav_occurrence_delete(stored, href)
-
-  defp series_delete(:caldav, :occurrence, _stored), do: {:error, :unaddressable_occurrence}
-
-  defp caldav_occurrence_delete(stored, href) do
-    with {:ok, key} <- Occurrence.occurrence_key(stored) do
-      occurrence = %{
-        href: href,
-        key: key,
-        timezone: Map.get(stored, :timezone),
-        document: Map.get(stored, :raw_ical),
-        etag: Map.get(stored, :etag)
-      }
-
-      {:ok, [provider_event_id: href, occurrence: occurrence], {:caldav_occurrence, href, nil}}
-    end
-  end
-
-  defp provider_ids_opts(stored, provider_event_id),
-    do:
-      compact(
-        provider_event_id: provider_event_id,
-        calendar_id: Map.get(stored, :provider_calendar_id)
-      )
-
   defp provider_delete(uid, context, opts, removal) do
     case CalendarEvents.delete_confirmed(uid, context, opts) do
       {:ok, %{document: document}} -> {:ok, with_document(removal, document)}
@@ -448,12 +380,8 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
 
   defp with_document(removal, _document), do: removal
 
-  # `removal` is what the cached rows lose, now the provider has deleted:
-  # `:single` or `:occurrence`, the event's own row;
-  # `{:caldav_occurrence, href, document}`, the occurrence's row, with the
-  # resource's new document on its siblings (all of them when `nil`, the
-  # resource having been deleted); a series address (`{:master, master_id}`
-  # or `{:resource, href}`), every row of the series.
+  # `removal` is what the cached rows lose, now the provider has deleted
+  # (`DeletionAddress.removal/0`).
   #
   # Every step runs after the event has already gone from the calendar, so none
   # of them may turn a delete that happened into one the organiser is told to
@@ -622,8 +550,6 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
 
   defp email_scope(:series), do: :series
   defp email_scope(_scope), do: :occurrence
-
-  defp compact(opts), do: Enum.reject(opts, fn {_key, value} -> is_nil(value) end)
 
   defp linked_meeting(%{meeting_attendee_email: _email, reconcile_result: :ok}), do: :cancelled
 
