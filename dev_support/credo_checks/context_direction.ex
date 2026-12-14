@@ -16,6 +16,10 @@ defmodule CredoChecks.ContextDirection do
     text a booking puts in a calendar event is written in
     `Tymeslot.Meetings.CalendarEventBuilder` and `Tymeslot.Meetings.CalendarText`,
     which call down into it.
+  - `lib/tymeslot/integrations/calendar/` and `lib/tymeslot/meetings/` may not
+    name `Tymeslot.CalendarGrid`. The dashboard grid is built on both; what
+    they need to know of a synced event (its series, the records keyed to
+    it) lives in the calendar integration.
   - `lib/tymeslot/integrations/video/` may not name the module
     `Tymeslot.Integrations.Video`. The video context is built on the modules
     in that directory; they reach each other directly.
@@ -33,7 +37,8 @@ defmodule CredoChecks.ContextDirection do
     which calls down into it.
 
   Only direct references are seen: a shared module calling something that
-  reads a context closes the same loop unnoticed.
+  reads a context closes the same loop unnoticed. Docs and comments are not
+  code and may name any context.
 
   Tests and migrations are exempt.
   """
@@ -66,9 +71,11 @@ defmodule CredoChecks.ContextDirection do
   @rules [
     {"lib/tymeslot/integrations/calendar/",
      [
+       [:Tymeslot, :CalendarGrid],
        [:Tymeslot, :CustomFields],
        [:Tymeslot, :Payments]
      ]},
+    {"lib/tymeslot/meetings/", [[:Tymeslot, :CalendarGrid]]},
     {"lib/tymeslot/integrations/video/",
      [
        {:exactly, [:Tymeslot, :Integrations, :Video]}

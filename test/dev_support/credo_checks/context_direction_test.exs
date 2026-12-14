@@ -205,6 +205,40 @@ defmodule CredoChecks.ContextDirectionTest do
     end
   end
 
+  describe "the dashboard grid" do
+    test "flags the grid named from the calendar integration and Meetings" do
+      for path <- [
+            "lib/tymeslot/integrations/calendar/exchange/stand_in_queries.ex",
+            "lib/tymeslot/meetings/attendee_notifications/series_identity.ex"
+          ] do
+        """
+        defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
+          alias Tymeslot.CalendarGrid.Occurrence
+        end
+        """
+        |> to_source_file(path)
+        |> run_check(ContextDirection)
+        |> assert_issue(fn issue -> assert issue.trigger == "Tymeslot.CalendarGrid" end)
+      end
+    end
+
+    test "allows docs and comments to name the grid" do
+      ~S'''
+      defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
+        @moduledoc """
+        Written by a whole-series edit (`Tymeslot.CalendarGrid.SeriesEdit`).
+        """
+
+        # The grid's write (`Tymeslot.CalendarGrid.EventEdit`) calls this.
+        def entries, do: []
+      end
+      '''
+      |> to_source_file("lib/tymeslot/meetings/attendee_notifications/series_entries.ex")
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+  end
+
   describe "files the rules do not cover" do
     test "allows a forbidden context outside the directory" do
       """
