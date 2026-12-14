@@ -153,7 +153,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   end
 
   @doc """
-  Updates an existing event in a specific calendar.
+  Updates an existing event in a specific calendar, or wherever it is when
+  `calendar_id` is nil or `"primary"`.
   """
   @impl CalendarAPIBehaviour
   @spec update_event(CalendarIntegrationSchema.t(), String.t(), String.t(), map()) ::
@@ -162,11 +163,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     with {:ok, body} <- event_body(event_data) do
       Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
         with {:ok, response} <-
-               make_request_with_body(
-                 :patch,
-                 calendar_path(calendar_id, "/events/#{HTTP.segment(event_id)}"),
-                 token,
-                 body,
+               make_request_with_body(:patch, event_in(calendar_id, event_id), token, body,
                  headers: @silent_event_headers
                ) do
           {:ok, List.first(convert_to_common_format([response]))}
@@ -421,7 +418,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
 
   @doc """
   Deletes an event from a specific calendar, or wherever it is when
-  `calendar_id` is nil.
+  `calendar_id` is nil or `"primary"`.
 
   An event that is not there counts as deleted, unless `missing: :error`
   asks for the `:not_found` error: Graph answers the old id of an event
@@ -431,10 +428,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   @spec delete_event(CalendarIntegrationSchema.t(), String.t() | nil, String.t(), keyword()) ::
           :ok | api_error()
   def delete_event(%CalendarIntegrationSchema{} = integration, calendar_id, event_id, opts \\ []) do
-    path =
-      if calendar_id,
-        do: calendar_path(calendar_id, "/events/#{HTTP.segment(event_id)}"),
-        else: event_path(event_id)
+    path = event_in(calendar_id, event_id)
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
       case {make_request(:delete, path, token, %{}), opts[:missing]} do
