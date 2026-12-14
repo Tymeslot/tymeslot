@@ -1,6 +1,6 @@
 defmodule Tymeslot.Notifications.Email.Handler do
   @moduledoc """
-  What every module named as a handler in `Tymeslot.Emails.EmailActions`
+  What every module named as a handler in `Tymeslot.Notifications.EmailActions`
   answers: which of its own discards are an expected end of the email job.
 
   `Tymeslot.Notifications.EmailHandlers.expected_discard?/1` asks every

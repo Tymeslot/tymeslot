@@ -1,7 +1,7 @@
 defmodule Tymeslot.Workers.EmailWorkerRelevanceTest do
   @moduledoc """
   The email jobs dropped unsent once the moment they are about has passed
-  (`Tymeslot.Emails.EmailActions.relevant?/2`).
+  (`Tymeslot.Notifications.EmailActions.relevant?/2`).
   """
 
   use Tymeslot.DataCase, async: true
@@ -15,11 +15,11 @@ defmodule Tymeslot.Workers.EmailWorkerRelevanceTest do
 
   alias Ecto.Changeset
   alias Ecto.UUID
-  alias Tymeslot.Emails.EmailActions
   alias Tymeslot.Emails.EmailScheduler.Helpers
   alias Tymeslot.Emails.EmailScheduler.MeetingScheduler
   alias Tymeslot.Emails.EmailScheduler.SeatScheduler
   alias Tymeslot.EmailServiceMock
+  alias Tymeslot.Notifications.EmailActions
   alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
@@ -43,8 +43,8 @@ defmodule Tymeslot.Workers.EmailWorkerRelevanceTest do
     end
 
     # Every action that carries a `relevant_until`, read from the table the
-    # worker checks; `Tymeslot.Emails.EmailActionsTest` pins which they are,
-    # so the list cannot come up empty unnoticed. The ids name nothing, so a
+    # worker checks; `Tymeslot.Notifications.EmailActionsTest` pins which
+    # they are, so the list cannot come up empty unnoticed. The ids name nothing, so a
     # job that got past the check would discard as "not found" instead.
     @time_bound_actions Enum.filter(EmailActions.names(), fn action ->
                           {:ok, fields} = EmailActions.required_fields(action)

@@ -1,4 +1,4 @@
-defmodule Tymeslot.Emails.EmailActions do
+defmodule Tymeslot.Notifications.EmailActions do
   @moduledoc """
   Every action an email job can carry: its name as stored in the job's
   `"action"` arg, the args it cannot run without, and the handler that runs

@@ -1,10 +1,10 @@
-defmodule Tymeslot.Emails.EmailActionsTest do
+defmodule Tymeslot.Notifications.EmailActionsTest do
   use ExUnit.Case, async: true
 
   @moduletag :emails
 
-  alias Tymeslot.Emails.EmailActions
   alias Tymeslot.Notifications.Email.Handler
+  alias Tymeslot.Notifications.EmailActions
   alias Tymeslot.Workers.EmailWorker
 
   # The names are stored in queued jobs. Renaming one strands every job queued

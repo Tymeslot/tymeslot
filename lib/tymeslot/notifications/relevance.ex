@@ -10,7 +10,7 @@ defmodule Tymeslot.Notifications.Relevance do
   restored backup or a long outage would otherwise send them all at once.
 
   The moment travels with the job as `"relevant_until"`: email jobs are
-  checked by `Tymeslot.Emails.EmailActions.relevant?/2` when they run. Slack
+  checked by `Tymeslot.Notifications.EmailActions.relevant?/2` when they run. Slack
   and Telegram messages are checked as they are fanned out
   (`Tymeslot.Notifications.ChannelFanout`): their deliveries retry for
   seconds, not days, so the lateness that matters is upstream, a sweep or a
