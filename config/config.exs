@@ -596,6 +596,14 @@ config :tymeslot, :auth,
 
 config :tymeslot, :transcoder, Tymeslot.Media.Transcoder
 
+# The modules `Tymeslot.Infrastructure.Config` hands out; config/test.exs
+# replaces them with mocks.
+config :tymeslot,
+  user_queries_module: Tymeslot.Auth.UserQueries,
+  email_service_module: Tymeslot.Emails.EmailService,
+  google_calendar_api_module: Tymeslot.Integrations.Calendar.Google.CalendarAPI,
+  outlook_calendar_api_module: Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
+
 # Provider enable/disable switches
 config :tymeslot, :video_providers, %{
   mirotalk: [enabled: true],
