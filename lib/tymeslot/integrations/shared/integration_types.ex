@@ -4,8 +4,8 @@ defmodule Tymeslot.Integrations.Shared.IntegrationTypes do
   values that differ between them.
 
   Code that handles both kinds (health checks, reauth flagging, auto-pause)
-  looks a kind up here instead of switching on `:calendar | :video` itself,
-  so a behaviour added for one kind cannot silently miss the other.
+  takes the kinds, and each one's queries, schema and log name, from here, so
+  the sweeps that walk `kinds/0` reach a kind added to this module.
   """
 
   alias Tymeslot.Integrations.Calendar.{CalendarIntegrationQueries, CalendarIntegrationSchema}
