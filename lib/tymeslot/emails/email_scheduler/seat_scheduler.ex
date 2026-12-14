@@ -11,7 +11,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   """
 
   alias Tymeslot.Emails.EmailScheduler.Helpers
-  alias Tymeslot.Notifications.Events.Seats
+  alias Tymeslot.Meetings.Seats
   alias Tymeslot.Workers.EmailWorker
 
   @doc """
@@ -119,7 +119,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   @doc """
   Schedules the cancellation emails for a single group-booking seat. `slot`
   says what the seat's leaving did to its slot
-  (`t:Tymeslot.Notifications.Events.Seats.slot_outcome/0`), carried as
+  (`t:Tymeslot.Meetings.Seats.slot_outcome/0`), carried as
   `"slot_freed"` (the meeting was cancelled with it), `"slot_held"` (held
   seats still occupy its time) and `"organizer_told"` (another leaver had
   already ended it for the organiser, who is sent nothing).
