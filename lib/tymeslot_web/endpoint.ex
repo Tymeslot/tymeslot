@@ -207,7 +207,7 @@ defmodule TymeslotWeb.Endpoint do
   end
 
   plug Plug.RequestId
-  plug Tymeslot.Infrastructure.CorrelationId
+  plug TymeslotWeb.Plugs.CorrelationId
   # Derive client IP from proxy headers. RemoteIp reads no application config,
   # so its options belong here. `headers:` narrows its default list to the two
   # the socket path reads: `forwarded` and `x-client-ip` would let a client that
