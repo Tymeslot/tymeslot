@@ -1,9 +1,7 @@
-defmodule Tymeslot.Infrastructure.PubSub do
+defmodule Tymeslot.Auth.Events do
   @moduledoc """
-  Handles PubSub broadcasting for auth-related events.
-
-  This module provides a centralized way to broadcast authentication events
-  within the Tymeslot application.
+  The account events Auth announces over `Tymeslot.PubSub`: a completed
+  sign-up, and a request to delete an account.
 
   The topic name is private to this module. Subscribers go through
   `Tymeslot.Auth.subscribe_to_user_registrations/0`, which re-exports
@@ -28,7 +26,7 @@ defmodule Tymeslot.Infrastructure.PubSub do
   the registration hook instead.
 
   ## Example
-      Tymeslot.Infrastructure.PubSub.broadcast_user_registered(user)
+      Tymeslot.Auth.Events.broadcast_user_registered(user)
   """
   @spec broadcast_user_registered(%{
           :id => term(),
