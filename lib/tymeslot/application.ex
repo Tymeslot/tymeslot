@@ -144,7 +144,6 @@ defmodule Tymeslot.Application do
     service_children =
       Enum.reject(
         [
-          Tymeslot.Infrastructure.DashboardCache,
           Tymeslot.Availability.Cache,
           # Webhook idempotency cache
           Tymeslot.Payments.Webhooks.IdempotencyCache,

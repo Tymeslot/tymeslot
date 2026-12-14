@@ -30,7 +30,6 @@ defmodule TymeslotWeb.VideoOAuthCallbackPersistenceTest do
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Factory
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Infrastructure.DashboardCache
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
   alias Tymeslot.Integrations.Video.Teams.TeamsOAuthHelper
@@ -102,11 +101,6 @@ defmodule TymeslotWeb.VideoOAuthCallbackPersistenceTest do
       :video_providers,
       Map.put(originals.video_providers || %{}, :zoom, enabled: true)
     )
-
-    case Process.whereis(DashboardCache) do
-      nil -> DashboardCache.start_link([])
-      _pid -> :ok
-    end
 
     on_exit(fn ->
       Enum.each(helpers, &safe_unload/1)

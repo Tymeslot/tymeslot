@@ -7,10 +7,9 @@ defmodule Tymeslot.Analytics.MetricsCache do
   series). Repeated loads and tab switches within the TTL collapse onto a single
   computation per organizer/window.
 
-  This is a dedicated cache, separate from `Tymeslot.Infrastructure.DashboardCache`:
-  the shared `CacheStore` macro owns one ETS table per module, so the analytics
-  metrics get their own TTL, cleanup and invalidation rather than sharing the
-  general dashboard cache's table.
+  It is a cache of its own: the shared `CacheStore` macro owns one ETS table
+  per module, so the analytics metrics get their own TTL, cleanup and
+  invalidation rather than sharing another cache's table.
 
   Backed by ETS through `Tymeslot.Infrastructure.CacheStore`. The ETS backend is
   an implementation detail behind `fetch/4` — swapping it for a distributed cache

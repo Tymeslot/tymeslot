@@ -10,20 +10,8 @@ defmodule TymeslotWeb.DashboardRoutesTest do
   import Tymeslot.Factory
 
   alias Phoenix.Flash
-  alias Tymeslot.Infrastructure.DashboardCache
-
-  setup_all do
-    case Process.whereis(DashboardCache) do
-      nil -> start_supervised!(DashboardCache)
-      _pid -> :ok
-    end
-
-    :ok
-  end
 
   defp setup_authenticated_user(conn) do
-    DashboardCache.clear_all()
-
     user =
       insert(:user,
         onboarding_completed_at: DateTime.utc_now(),
@@ -389,8 +377,6 @@ defmodule TymeslotWeb.DashboardRoutesTest do
 
   describe "overview - nil full name" do
     setup %{conn: conn} do
-      DashboardCache.clear_all()
-
       user =
         insert(:user,
           onboarding_completed_at: DateTime.utc_now(),
@@ -421,8 +407,6 @@ defmodule TymeslotWeb.DashboardRoutesTest do
 
   describe "overview - first visit" do
     setup %{conn: conn} do
-      DashboardCache.clear_all()
-
       # Onboarding is complete (so no redirect) but the dashboard tour has
       # never been seen — the hallmark of a first dashboard visit.
       user =
@@ -456,7 +440,6 @@ defmodule TymeslotWeb.DashboardRoutesTest do
 
   describe "onboarding redirect" do
     test "redirects to onboarding when onboarding is not completed", %{conn: conn} do
-      DashboardCache.clear_all()
       user = insert(:user, onboarding_completed_at: nil)
       insert(:profile, user: user, username: "incomplete", booking_theme: "1")
 
@@ -471,8 +454,6 @@ defmodule TymeslotWeb.DashboardRoutesTest do
 
   describe "overview - invalid timezone" do
     setup %{conn: conn} do
-      DashboardCache.clear_all()
-
       user =
         insert(:user,
           onboarding_completed_at: DateTime.utc_now(),
