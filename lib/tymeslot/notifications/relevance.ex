@@ -122,8 +122,4 @@ defmodule Tymeslot.Notifications.Relevance do
   end
 
   defp after_grace(deadline), do: DateTime.add(deadline, @late_news_grace_seconds, :second)
-
-  @doc "A reminder to vote in a poll: the poll's deadline."
-  @spec poll_deadline(map()) :: DateTime.t() | nil
-  def poll_deadline(%{deadline_at: deadline}), do: deadline
 end
