@@ -110,14 +110,6 @@ defmodule Tymeslot.Emails.EmailActionsTest do
              []
   end
 
-  test "every per-seat action is a registered action" do
-    seats =
-      ~w(seat_confirmation seat_cancellation seat_meeting_cancellation seat_reschedule
-         seat_reschedule_request seat_reminder seat_email_verification seat_slot_revived)a
-
-    assert Enum.reject(seats, &(EmailActions.seat_action(&1) in EmailActions.names())) == []
-  end
-
   describe "EmailWorker.new/2" do
     test "builds a job for a known action with its required args" do
       assert %{valid?: true} =

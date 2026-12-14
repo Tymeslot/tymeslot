@@ -69,23 +69,6 @@ defmodule Tymeslot.Emails.EmailActions do
   @type handler ::
           {module(), atom()} | {module(), atom(), :with_job_id} | {module(), atom(), :with_job}
 
-  # The per-seat actions, named by atom at their call sites: `:seat_cancellation`
-  # (a seat's own cancellation) and `:seat_meeting_cancellation` (a live
-  # participant's copy of a whole meeting's cancellation) are deliberately
-  # close strings for different actions, the near-collision a retyped copy
-  # could miss.
-  @seat_actions %{
-    seat_confirmation: "send_seat_confirmation_emails",
-    seat_cancellation: "send_seat_cancellation_emails",
-    seat_meeting_cancellation: "send_seat_meeting_cancellation",
-    seat_reschedule: "send_seat_reschedule_emails",
-    seat_reschedule_request: "send_seat_reschedule_request",
-    seat_reminder: "send_seat_reminder",
-    seat_session_moved: "send_seat_session_moved",
-    seat_email_verification: "send_seat_email_verification",
-    seat_slot_revived: "send_seat_slot_revived"
-  }
-
   @actions %{
     # Meetings
     "send_confirmation_emails" => {["meeting_id"], {MeetingEmails, :handle_confirmation_emails}},
@@ -272,10 +255,6 @@ defmodule Tymeslot.Emails.EmailActions do
   end
 
   def relevant?(_args, %DateTime{}), do: true
-
-  @doc "The stored name of a per-seat action."
-  @spec seat_action(atom()) :: String.t()
-  def seat_action(seat_action), do: Map.fetch!(@seat_actions, seat_action)
 
   @doc "The args a job for `action` cannot run without."
   @spec required_fields(String.t()) :: {:ok, [String.t()]} | :error
