@@ -51,7 +51,7 @@ defmodule Tymeslot.SlackTest do
       assert integration.channel_id == "C1"
     end
 
-    test "create_webhook_integration/2 stores an active webhook-URL integration" do
+    test "create_webhook_integration/3 stores an active webhook-URL integration" do
       user = insert(:user)
 
       assert {:ok, integration} =

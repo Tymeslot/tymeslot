@@ -291,7 +291,7 @@ defmodule Tymeslot.TelegramTest do
     end
   end
 
-  describe "disconnect_integration/1 and reconnect_integration/1" do
+  describe "disconnect_integration/1 and reconnect_integration/2" do
     test "disconnect_integration/1 clears chat_id on shared-bot integrations" do
       integration = insert(:telegram_integration, bot_mode: :shared, chat_id: "123456")
 
@@ -360,7 +360,7 @@ defmodule Tymeslot.TelegramTest do
     end
   end
 
-  describe "start_link_flow/1" do
+  describe "start_link_flow/2" do
     setup do
       with_scoped_config(:tymeslot, telegram_shared_bot: true, telegram_bot_username: "TestBot")
       {:ok, user: insert(:user)}
@@ -459,7 +459,7 @@ defmodule Tymeslot.TelegramTest do
     end
   end
 
-  describe "refresh_link_token/1" do
+  describe "refresh_link_token/2" do
     test "returns not_found when the stub was deleted elsewhere" do
       stub = pending_stub(insert(:user))
       Repo.delete!(stub)
