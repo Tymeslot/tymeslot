@@ -1,4 +1,4 @@
-defmodule Tymeslot.Infrastructure.Security.Recaptcha do
+defmodule Tymeslot.Captcha.Recaptcha do
   @moduledoc """
   reCAPTCHA v3 verification module for validating tokens.
 

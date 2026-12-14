@@ -31,9 +31,9 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
   import Tymeslot.Test.RecaptchaKeys, only: [put_recaptcha_keys: 0]
 
   alias Ecto.Changeset
+  alias Tymeslot.Captcha.Altcha
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.Captcha.Altcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.Test.LogCapture

@@ -1,10 +1,10 @@
-defmodule Tymeslot.Security.Captcha.SpentChallengeQueriesTest do
+defmodule Tymeslot.Captcha.SpentChallengeQueriesTest do
   use Tymeslot.DataCase, async: true
 
   @moduletag :security
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias Tymeslot.Security.Captcha.{SpentChallengeQueries, SpentChallengeSchema}
+  alias Tymeslot.Captcha.{SpentChallengeQueries, SpentChallengeSchema}
 
   defp in_an_hour, do: DateTime.add(DateTime.utc_now(), 3600, :second)
 

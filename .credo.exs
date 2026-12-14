@@ -164,6 +164,7 @@
                # No trailing slash: also covers the top-level context module
                # beside the directory, which `String.contains?` would miss.
                "/tymeslot/analytics",
+               "/tymeslot/captcha",
                "/tymeslot/integrations/health_check",
                "/tymeslot/free_busy",
                "/tymeslot/timezones/",

@@ -11,8 +11,8 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlug do
   require Logger
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Captcha
   alias Tymeslot.Profiles
-  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.Token
   alias TymeslotWeb.Analytics.Providers, as: AnalyticsProviders
   alias TymeslotWeb.Endpoint

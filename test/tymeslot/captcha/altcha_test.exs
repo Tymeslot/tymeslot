@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.Captcha.AltchaTest do
+defmodule Tymeslot.Captcha.AltchaTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :security
@@ -8,8 +8,8 @@ defmodule Tymeslot.Security.Captcha.AltchaTest do
 
   alias Altcha.V2
   alias Tymeslot.AppSettings
-  alias Tymeslot.Security.Captcha.Altcha
-  alias Tymeslot.Security.Captcha.SpentChallengeSchema
+  alias Tymeslot.Captcha.Altcha
+  alias Tymeslot.Captcha.SpentChallengeSchema
 
   describe "verify/1" do
     test "a freshly solved payload verifies once" do

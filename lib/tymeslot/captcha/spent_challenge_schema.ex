@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.Captcha.SpentChallengeSchema do
+defmodule Tymeslot.Captcha.SpentChallengeSchema do
   @moduledoc """
   A solved ALTCHA challenge, keyed on the signature our server produced for it.
 

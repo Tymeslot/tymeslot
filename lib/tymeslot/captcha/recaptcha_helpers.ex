@@ -1,11 +1,11 @@
-defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
+defmodule Tymeslot.Captcha.RecaptchaHelpers do
   @moduledoc """
   Helper functions for reCAPTCHA v3 integration.
   """
 
   alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings.CaptchaProviderDefault
-  alias Tymeslot.Infrastructure.Security.Recaptcha
+  alias Tymeslot.Captcha.Recaptcha
   require Logger
 
   # Sent by `assets/js/hooks/recaptcha_v3_hook.js` in place of a token when the
@@ -65,7 +65,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   @doc """
   Verifies the reCAPTCHA token a public form (`:booking` or `:signup`)
   submitted. Whether the form's protection is switched on is the caller's
-  question (`Tymeslot.Security.Captcha`), asked before this is called.
+  question (`Tymeslot.Captcha`), asked before this is called.
 
   Each form has its own score threshold and expected action. A form whose
   protection is switched on without keys is let through, with a warning

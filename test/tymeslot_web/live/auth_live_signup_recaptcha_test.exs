@@ -5,9 +5,9 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
   import Tymeslot.Test.RecaptchaKeys
 
   alias Tymeslot.Auth.UserSchema
+  alias Tymeslot.Captcha.Recaptcha
+  alias Tymeslot.Captcha.RecaptchaHelpers
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Infrastructure.Security.Recaptcha
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Repo
   alias Tymeslot.Test.SuiteConfig
 

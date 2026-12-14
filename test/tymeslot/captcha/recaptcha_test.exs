@@ -1,12 +1,12 @@
-defmodule Tymeslot.Infrastructure.Security.RecaptchaTest do
+defmodule Tymeslot.Captcha.RecaptchaTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :infrastructure
   @moduletag sync: [:logger, :system_env, :app_env, :global_state]
 
+  alias Tymeslot.Captcha.Recaptcha
+  alias Tymeslot.Captcha.RecaptchaHelpers
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Infrastructure.Security.Recaptcha
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Test.LogCapture
   import Mox
 

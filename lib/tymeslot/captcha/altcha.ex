@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.Captcha.Altcha do
+defmodule Tymeslot.Captcha.Altcha do
   @moduledoc """
   ALTCHA proof-of-work: issues signed challenges and verifies the solutions
   visitors send back.
@@ -11,7 +11,7 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   ## Replay protection
 
   A verified payload is single use: its signature is recorded through
-  `Tymeslot.Security.Captcha.SpentChallengeQueries`, and a second submission of
+  `Tymeslot.Captcha.SpentChallengeQueries`, and a second submission of
   the same challenge is `{:error, :replayed}`. The key is the challenge's
   signature, which our own HMAC has validated, never the client's bytes.
 
@@ -46,7 +46,7 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   alias Plug.Crypto.KeyGenerator
   alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings
-  alias Tymeslot.Security.Captcha.SpentChallengeQueries
+  alias Tymeslot.Captcha.SpentChallengeQueries
 
   @algorithm "PBKDF2/SHA-256"
   @expires_in_seconds 600

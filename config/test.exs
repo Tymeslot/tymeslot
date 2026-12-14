@@ -149,8 +149,7 @@ config :tymeslot, TymeslotWeb.Endpoint,
   server: false
 
 # Cheap proof-of-work so tests solve challenges instantly.
-config :tymeslot, Tymeslot.Security.Captcha.Altcha,
-  costs: %{"low" => 1, "standard" => 1, "high" => 2}
+config :tymeslot, Tymeslot.Captcha.Altcha, costs: %{"low" => 1, "standard" => 1, "high" => 2}
 
 # Data-at-rest encryption key, decoupled from SECRET_KEY_BASE. A fixed default is
 # used in test; production supplies DATA_ENCRYPTION_KEY via runtime.exs.

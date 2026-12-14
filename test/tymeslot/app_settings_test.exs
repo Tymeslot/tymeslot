@@ -14,10 +14,10 @@ defmodule Tymeslot.AppSettingsTest do
   alias Tymeslot.AppSettings
   alias Tymeslot.AppSettings.Env
   alias Tymeslot.Auth
+  alias Tymeslot.Captcha
+  alias Tymeslot.Captcha.RecaptchaHelpers
   alias Tymeslot.ConfigTestHelpers
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Locales
-  alias Tymeslot.Security.Captcha
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Helpers.ClientIP
 

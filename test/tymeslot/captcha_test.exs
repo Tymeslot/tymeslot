@@ -1,12 +1,12 @@
-defmodule Tymeslot.Security.CaptchaTest do
+defmodule Tymeslot.CaptchaTest do
   use Tymeslot.DataCase, async: false
 
   import ExUnit.CaptureLog
   import Mox
   import Tymeslot.Test.RecaptchaKeys
 
+  alias Tymeslot.Captcha
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Security.Captcha
   alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.Test.LogCapture
 

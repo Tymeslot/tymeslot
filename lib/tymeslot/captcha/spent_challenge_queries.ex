@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.Captcha.SpentChallengeQueries do
+defmodule Tymeslot.Captcha.SpentChallengeQueries do
   @moduledoc """
   Replay store for ALTCHA challenges, backed by Postgres so it is correct
   across nodes and restarts.
@@ -10,9 +10,9 @@ defmodule Tymeslot.Security.Captcha.SpentChallengeQueries do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Tymeslot.Captcha.SpentChallengeSchema
   alias Tymeslot.Clock
   alias Tymeslot.Repo
-  alias Tymeslot.Security.Captcha.SpentChallengeSchema
 
   @doc """
   Records a signature as spent. The primary key makes this the one atomic

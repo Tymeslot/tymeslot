@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.Captcha do
+defmodule Tymeslot.Captcha do
   @moduledoc """
   The one entry point for bot checks on public forms.
 
@@ -15,8 +15,8 @@ defmodule Tymeslot.Security.Captcha do
   alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings
   alias Tymeslot.AppSettings.CaptchaProviderDefault
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
-  alias Tymeslot.Security.Captcha.Altcha
+  alias Tymeslot.Captcha.Altcha
+  alias Tymeslot.Captcha.RecaptchaHelpers
   alias Tymeslot.Security.SecurityLogger
   alias TymeslotWeb.Endpoint
 

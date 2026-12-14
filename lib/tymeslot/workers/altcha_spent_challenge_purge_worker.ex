@@ -10,8 +10,8 @@ defmodule Tymeslot.Workers.AltchaSpentChallengePurgeWorker do
   use Oban.Worker, queue: :default, max_attempts: 3, unique: [period: 30 * 60]
   require Logger
 
+  alias Tymeslot.Captcha.SpentChallengeQueries
   alias Tymeslot.Clock
-  alias Tymeslot.Security.Captcha.SpentChallengeQueries
 
   @grace_seconds 300
 

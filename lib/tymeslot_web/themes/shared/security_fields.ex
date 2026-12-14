@@ -1,7 +1,7 @@
 defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   @moduledoc """
   The bot-check markup of the public forms (booking, poll registration,
-  signup, and any contact form a deployment adds), for whichever provider `Tymeslot.Security.Captcha` runs.
+  signup, and any contact form a deployment adds), for whichever provider `Tymeslot.Captcha` runs.
 
   A form renders `captcha_field/1` just above its submit button (inside
   itself, or outside it with `form_id`), `captcha_notice/1` where its notice
@@ -35,9 +35,9 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
   import TymeslotWeb.Components.CoreComponents.TranslatedLink, only: [link_html: 2]
 
   alias Phoenix.LiveView
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
+  alias Tymeslot.Captcha
+  alias Tymeslot.Captcha.RecaptchaHelpers
   alias Tymeslot.Locales
-  alias Tymeslot.Security.Captcha
 
   @typedoc "A form with a bot check (`Captcha.form/0`)."
   @type form :: Captcha.form()
