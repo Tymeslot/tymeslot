@@ -144,7 +144,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPITest do
   end
 
   describe "create_event/3" do
-    test "sends correct payload to Outlook API" do
+    test "creates an event in the default calendar with the expected payload" do
       user = insert(:user)
 
       integration =
@@ -163,7 +163,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPITest do
       }
 
       expect(Tymeslot.HTTPClientMock, :request, fn :post, url, body, _headers, _opts ->
-        assert String.contains?(url, "/me/calendars/primary/events")
+        assert URI.parse(url).path == "/v1.0/me/events"
         decoded_body = Jason.decode!(body)
         assert decoded_body["subject"] == "New Meeting"
 

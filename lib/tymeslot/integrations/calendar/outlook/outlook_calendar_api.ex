@@ -79,7 +79,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
           {:ok, [calendar_event()]} | api_error()
   def list_events(%CalendarIntegrationSchema{} = integration, calendar_id, start_time, end_time) do
     params = build_events_query_params(start_time, end_time)
-    path = calendar_path(calendar_id, "/calendarView")
+    path = calendar_scope(calendar_id, "/calendarView")
     list_events_for_path(integration, path, params)
   end
 
@@ -124,7 +124,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     with {:ok, body} <- create_body(integration, calendar_id, event_data) do
       Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
         with {:ok, response} <-
-               make_request_with_body(:post, calendar_path(calendar_id, "/events"), token, body,
+               make_request_with_body(:post, calendar_scope(calendar_id, "/events"), token, body,
                  headers: @silent_event_headers
                ) do
           {:ok, List.first(convert_to_common_format([response]))}
@@ -208,7 +208,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   def insert_event(%CalendarIntegrationSchema{} = integration, calendar_id, body)
       when is_binary(calendar_id) do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      make_request_with_body(:post, calendar_path(calendar_id, "/events"), token, body,
+      make_request_with_body(:post, calendar_scope(calendar_id, "/events"), token, body,
         headers: @silent_event_headers
       )
     end)
@@ -555,13 +555,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   defp calendar_path(calendar_id, rest), do: "/me/calendars/#{HTTP.segment(calendar_id)}#{rest}"
   defp event_path(event_id, rest \\ ""), do: "/me/events/#{HTTP.segment(event_id)}#{rest}"
 
-  defp event_in(calendar_id, event_id, rest \\ "")
+  # `"primary"` is not a Graph id. It names the account's default calendar
+  # where no real id is known (`Defaults.booking_calendar_id/1`, rows cached
+  # before calendar discovery), and Graph serves that calendar under `/me`.
+  defp calendar_scope(calendar_id, rest) when calendar_id in [nil, "primary"], do: "/me#{rest}"
+  defp calendar_scope(calendar_id, rest), do: calendar_path(calendar_id, rest)
 
-  defp event_in(calendar_id, event_id, rest) when calendar_id in [nil, "primary"],
-    do: event_path(event_id, rest)
-
-  defp event_in(calendar_id, event_id, rest),
-    do: calendar_path(calendar_id, "/events/#{HTTP.segment(event_id)}#{rest}")
+  defp event_in(calendar_id, event_id, rest \\ ""),
+    do: calendar_scope(calendar_id, "/events/#{HTTP.segment(event_id)}#{rest}")
 
   defp read_preference(:text), do: ~s(outlook.timezone="UTC", outlook.body-content-type="text")
   defp read_preference(:stored), do: ~s(outlook.timezone="UTC")
