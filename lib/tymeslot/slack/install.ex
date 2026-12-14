@@ -19,13 +19,13 @@ defmodule Tymeslot.Slack.Install do
   alias Tymeslot.Repo
   alias Tymeslot.Slack
   alias Tymeslot.Slack.{OAuth, SlackIntegrationSchema, SlackQueries}
-  alias TymeslotWeb.Endpoint
+  alias Tymeslot.Utils.UrlBuilder
 
   @callback_path "/api/slack/oauth/callback"
 
   @doc "The URL Slack redirects back to once the user has approved the install."
   @spec redirect_uri() :: String.t()
-  def redirect_uri, do: Endpoint.url() <> @callback_path
+  def redirect_uri, do: UrlBuilder.build_url(@callback_path)
 
   @doc """
   The Slack authorize URL to send `user_id`'s browser to, carrying a state
