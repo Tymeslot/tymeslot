@@ -1,4 +1,4 @@
-defmodule Tymeslot.Bookings.BookingTitle do
+defmodule Tymeslot.Meetings.BookingTitle do
   @moduledoc """
   The title a booking is given, "<meeting type> with <name>", and the same
   title in another reader's language.

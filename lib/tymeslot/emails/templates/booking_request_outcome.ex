@@ -25,8 +25,8 @@ defmodule Tymeslot.Emails.Templates.BookingRequestOutcome do
 
   import Swoosh.Email
 
-  alias Tymeslot.ContentTranslations.AttendeeTexts
   alias Tymeslot.Emails.RecipientLocale
+  alias Tymeslot.Meetings.AttendeeView
 
   alias Tymeslot.Emails.Shared.{
     Buttons,
@@ -58,7 +58,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestOutcome do
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
       # The stored title and texts are in the organiser's language; the booker
       # reads them in theirs.
-      meeting = AttendeeTexts.attendee_view(meeting, locale)
+      meeting = AttendeeView.build(meeting, locale)
 
       kind = if rescheduled?(meeting), do: :reschedule, else: :booking
       attendee_time = TimezoneHelper.convert_to_attendee_timezone(meeting)

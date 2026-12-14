@@ -10,9 +10,7 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
 
   alias Tymeslot.AppEnv
   alias Tymeslot.Availability.Schedules
-  alias Tymeslot.Bookings.BookingTitle
   alias Tymeslot.Bookings.BuildParams
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Clock
   alias Tymeslot.ContentTranslations.AttendeeTexts
   alias Tymeslot.CustomFields.Snapshot
@@ -21,6 +19,8 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.Approval
+  alias Tymeslot.Meetings.BookingTitle
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.LocationOption

@@ -16,7 +16,7 @@ defmodule Tymeslot.Meetings.CalendarExport do
 
   @type format :: :ics | :google
 
-  alias Tymeslot.Bookings.BookingTitle
+  alias Tymeslot.Meetings.BookingTitle
   alias Tymeslot.Meetings.CalendarText.GoogleCalendarLink
   alias Tymeslot.Meetings.CalendarText.IcsGenerator
   alias Tymeslot.Meetings.MeetingAccess

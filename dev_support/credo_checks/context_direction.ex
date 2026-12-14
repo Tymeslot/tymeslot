@@ -23,6 +23,14 @@ defmodule CredoChecks.ContextDirection do
     `Tymeslot.Integrations.Calendar.Management` or the module
     `Tymeslot.Integrations.Video`. Both contexts are built on the shared
     layer, reconnect flagging included.
+  - `lib/tymeslot/emails/` and `lib/tymeslot/notifications/` may not name
+    `Tymeslot.Bookings`. Bookings sends its emails and notifications; what
+    they need of a booking (its links, its title) is read from
+    `Tymeslot.Meetings`.
+  - `lib/tymeslot/content_translations/` may not name `Tymeslot.Bookings` or
+    `Tymeslot.Meetings`. Translation sits below both; a meeting as its
+    attendee reads it is put together in `Tymeslot.Meetings.AttendeeView`,
+    which calls down into it.
 
   Only direct references are seen: a shared module calling something that
   reads a context closes the same loop unnoticed.
@@ -69,6 +77,13 @@ defmodule CredoChecks.ContextDirection do
      [
        [:Tymeslot, :Integrations, :Calendar, :Management],
        {:exactly, [:Tymeslot, :Integrations, :Video]}
+     ]},
+    {"lib/tymeslot/emails/", [[:Tymeslot, :Bookings]]},
+    {"lib/tymeslot/notifications/", [[:Tymeslot, :Bookings]]},
+    {"lib/tymeslot/content_translations/",
+     [
+       [:Tymeslot, :Bookings],
+       [:Tymeslot, :Meetings]
      ]}
   ]
 

@@ -13,9 +13,9 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.CalendarJobs
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.Guests
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.Scheduling
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.ReminderValidation

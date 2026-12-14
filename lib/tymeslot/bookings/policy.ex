@@ -8,7 +8,7 @@ defmodule Tymeslot.Bookings.Policy do
   their blocked branches. The scheduling policy a booking time is checked
   against is `Tymeslot.Availability.Schedules.booking_config/2`. The attributes a booking is written with are assembled by
   `Tymeslot.Bookings.MeetingAttributes`, and its links by
-  `Tymeslot.Bookings.MeetingLinks`.
+  `Tymeslot.Meetings.MeetingLinks`.
   """
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Clock

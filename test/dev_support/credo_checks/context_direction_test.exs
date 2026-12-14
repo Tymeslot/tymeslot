@@ -158,6 +158,53 @@ defmodule CredoChecks.ContextDirectionTest do
     end
   end
 
+  describe "the booking and translation layers" do
+    test "flags Bookings named from emails and notifications" do
+      for path <- [
+            "lib/tymeslot/emails/templates/booking_request_received.ex",
+            "lib/tymeslot/notifications/guest_notifications.ex"
+          ] do
+        """
+        defmodule Tymeslot.Emails.Template do
+          alias Tymeslot.Bookings.Policy
+        end
+        """
+        |> to_source_file(path)
+        |> run_check(ContextDirection)
+        |> assert_issue(fn issue -> assert issue.trigger == "Tymeslot.Bookings" end)
+      end
+    end
+
+    test "allows emails and notifications to name Meetings" do
+      """
+      defmodule Tymeslot.Notifications.GuestNotifications do
+        alias Tymeslot.Meetings.{AttendeeView, MeetingLinks}
+      end
+      """
+      |> to_source_file("lib/tymeslot/notifications/guest_notifications.ex")
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+
+    test "flags Bookings and Meetings named from content translations" do
+      """
+      defmodule Tymeslot.ContentTranslations.AttendeeTexts do
+        alias Tymeslot.Bookings.Policy
+        alias Tymeslot.Meetings.BookingTitle
+        alias Tymeslot.MeetingTypes
+      end
+      """
+      |> to_source_file("lib/tymeslot/content_translations/attendee_texts.ex")
+      |> run_check(ContextDirection)
+      |> assert_issues(fn issues ->
+        assert issues |> Enum.map(& &1.trigger) |> Enum.sort() == [
+                 "Tymeslot.Bookings",
+                 "Tymeslot.Meetings"
+               ]
+      end)
+    end
+  end
+
   describe "files the rules do not cover" do
     test "allows a forbidden context outside the directory" do
       """
@@ -186,7 +233,7 @@ defmodule CredoChecks.ContextDirectionTest do
     test "replaces the built-in rules" do
       """
       defmodule Tymeslot.Emails.Template do
-        alias Tymeslot.Bookings.MeetingLinks
+        alias Tymeslot.Bookings.Policy
         alias Tymeslot.Payments
       end
       """

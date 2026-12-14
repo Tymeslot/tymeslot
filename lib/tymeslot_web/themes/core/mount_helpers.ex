@@ -12,9 +12,9 @@ defmodule TymeslotWeb.Themes.Core.MountHelpers do
 
   alias Phoenix.LiveView
   alias Tymeslot.BookingPages
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.ContentTranslations
   alias Tymeslot.Demo
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Polls
   alias Tymeslot.Scheduling.LinkAccessPolicy
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage

@@ -19,9 +19,9 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
   import Tymeslot.Factory
 
   alias Phoenix.Router
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Emails.Shared.IntegrationLabels
   alias Tymeslot.MeetingPayments.StripeConnectOAuth
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Utils.UrlBuilder

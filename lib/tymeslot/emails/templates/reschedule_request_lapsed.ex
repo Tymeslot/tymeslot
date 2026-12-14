@@ -14,9 +14,9 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
 
   import Swoosh.Email
 
-  alias Tymeslot.Bookings.MeetingLinks
-  alias Tymeslot.ContentTranslations.AttendeeTexts
   alias Tymeslot.Emails.RecipientLocale
+  alias Tymeslot.Meetings.AttendeeView
+  alias Tymeslot.Meetings.MeetingLinks
 
   alias Tymeslot.Emails.Shared.{
     BookingRequestLocation,
@@ -48,7 +48,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
       # The stored title and texts are in the organiser's language; the
       # attendee reads them in theirs.
-      meeting = AttendeeTexts.attendee_view(meeting, locale)
+      meeting = AttendeeView.build(meeting, locale)
       attendee_time = TimezoneHelper.convert_to_attendee_timezone(meeting)
 
       details =

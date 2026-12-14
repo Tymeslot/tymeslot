@@ -15,8 +15,8 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
 
   import Swoosh.Email
 
-  alias Tymeslot.Bookings.BookingTitle
   alias Tymeslot.Emails.RecipientLocale
+  alias Tymeslot.Meetings.BookingTitle
 
   alias Tymeslot.Emails.Shared.{
     Buttons,

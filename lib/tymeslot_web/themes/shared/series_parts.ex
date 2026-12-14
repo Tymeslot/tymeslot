@@ -17,9 +17,9 @@ defmodule TymeslotWeb.Themes.Shared.SeriesParts do
 
   alias Phoenix.LiveView.JS
 
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.BookingSeries
   alias Tymeslot.Meetings.Approval
+  alias Tymeslot.Meetings.MeetingLinks
   alias TymeslotWeb.Components.PaymentHelpers
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Themes.Shared.BookingText

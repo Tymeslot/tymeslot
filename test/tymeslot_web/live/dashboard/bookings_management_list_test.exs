@@ -12,7 +12,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementListTest do
   import Tymeslot.AuthTestHelpers
 
   alias Plug.Test
-  alias Tymeslot.Bookings.MeetingLinks
+  alias Tymeslot.Meetings.MeetingLinks
 
   setup %{conn: conn} do
     user = insert(:user, onboarding_completed_at: DateTime.utc_now())

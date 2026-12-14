@@ -12,7 +12,7 @@ defmodule TymeslotWeb.Live.Themes.MeetingLinkRedirectTest do
   import Tymeslot.Factory
 
   alias Ecto.UUID
-  alias Tymeslot.Bookings.MeetingLinks
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Profiles
 
   defp host(username) do
