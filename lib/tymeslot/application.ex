@@ -31,6 +31,7 @@ defmodule Tymeslot.Application do
   }
 
   alias Tymeslot.Captcha
+  alias Tymeslot.CredentialReencryption.KeyReport
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.ErrorTracking.Alerter, as: ErrorAlerter
@@ -46,7 +47,6 @@ defmodule Tymeslot.Application do
   alias Tymeslot.Locales
   alias Tymeslot.Mailer.HealthCheck, as: MailerHealthCheck
   alias Tymeslot.Payments.Webhooks.SecretCheck
-  alias Tymeslot.Security.CredentialReencryption.KeyReport
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Telegram.BotSetup
   alias Tymeslot.Workers.ErrorTrackerMaintenanceWorker

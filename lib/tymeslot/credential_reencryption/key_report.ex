@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.CredentialReencryption.KeyReport do
+defmodule Tymeslot.CredentialReencryption.KeyReport do
   @moduledoc """
   Read-only evidence for retiring an encryption key: how many stored values
   each key version still holds, per table and column.
@@ -16,10 +16,10 @@ defmodule Tymeslot.Security.CredentialReencryption.KeyReport do
 
   require Logger
 
+  alias Tymeslot.CredentialReencryption
+  alias Tymeslot.CredentialReencryption.CredentialQueries, as: Queries
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Infrastructure.Tasks
-  alias Tymeslot.Security.CredentialReencryption
-  alias Tymeslot.Security.CredentialReencryptionQueries, as: Queries
   alias Tymeslot.Security.EncryptedStorage
   alias Tymeslot.Security.Encryption
 

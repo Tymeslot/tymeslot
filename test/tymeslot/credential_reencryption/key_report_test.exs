@@ -1,10 +1,10 @@
-defmodule Tymeslot.Security.CredentialReencryption.KeyReportTest do
+defmodule Tymeslot.CredentialReencryption.KeyReportTest do
   use Tymeslot.DataCase, async: true
 
   @moduletag :security
 
+  alias Tymeslot.CredentialReencryption
   alias Tymeslot.Emails.EmailScheduler.LinkArg
-  alias Tymeslot.Security.CredentialReencryption
   alias Tymeslot.Security.EncryptedStorage
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LegacyCiphertext

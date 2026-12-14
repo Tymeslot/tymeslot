@@ -15,14 +15,14 @@ defmodule Tymeslot.Security.RetiredLegacyKeyTest do
   @moduletag :capture_log
   @moduletag sync: [:logger, :app_env, :global_state]
 
+  alias Tymeslot.CredentialReencryption
+  alias Tymeslot.CredentialReencryption.KeyReport
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.TokenRefreshJob
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
-  alias Tymeslot.Security.CredentialReencryption
-  alias Tymeslot.Security.CredentialReencryption.KeyReport
   alias Tymeslot.Security.EncryptedStorage
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LogCapture

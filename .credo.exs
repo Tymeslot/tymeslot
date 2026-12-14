@@ -165,6 +165,7 @@
                # beside the directory, which `String.contains?` would miss.
                "/tymeslot/analytics",
                "/tymeslot/captcha",
+               "/tymeslot/credential_reencryption",
                "/tymeslot/integrations/health_check",
                "/tymeslot/free_busy",
                "/tymeslot/timezones/",

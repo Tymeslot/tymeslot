@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.CredentialReencryption do
+defmodule Tymeslot.CredentialReencryption do
   @moduledoc """
   One-time sweep that re-encrypts stored credentials under the current primary
   key (see `Tymeslot.Security.Encryption`).
@@ -21,6 +21,8 @@ defmodule Tymeslot.Security.CredentialReencryption do
   left as-is — they continue to flow through the normal `needs_reauth` path.
   """
 
+  alias Tymeslot.CredentialReencryption.CredentialQueries, as: Queries
+  alias Tymeslot.CredentialReencryption.KeyReport
   alias Tymeslot.EmailSending
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
@@ -29,8 +31,6 @@ defmodule Tymeslot.Security.CredentialReencryption do
   alias Tymeslot.Meetings
   alias Tymeslot.Polls
   alias Tymeslot.Profiles
-  alias Tymeslot.Security.CredentialReencryption.KeyReport
-  alias Tymeslot.Security.CredentialReencryptionQueries, as: Queries
   alias Tymeslot.Security.EncryptedStorage
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Slack
@@ -112,7 +112,7 @@ defmodule Tymeslot.Security.CredentialReencryption do
   @doc """
   Read-only counts of the stored values under each key version, per table and
   column: the evidence for retiring a key. See
-  `Tymeslot.Security.CredentialReencryption.KeyReport`.
+  `Tymeslot.CredentialReencryption.KeyReport`.
   """
   @spec key_report(keyword()) :: KeyReport.report()
   defdelegate key_report(opts \\ []), to: KeyReport, as: :run

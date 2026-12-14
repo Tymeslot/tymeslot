@@ -1,13 +1,13 @@
-defmodule Tymeslot.Security.CredentialReencryptionTest do
+defmodule Tymeslot.CredentialReencryptionTest do
   use Tymeslot.DataCase, async: true
   @moduletag :security
   @moduletag :integration
 
   alias Ecto.UUID
+  alias Tymeslot.CredentialReencryption
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Polls.PollSchema
-  alias Tymeslot.Security.CredentialReencryption
   alias Tymeslot.Security.EncryptedStorage
   alias Tymeslot.Security.EncryptedString
   alias Tymeslot.Security.Encryption

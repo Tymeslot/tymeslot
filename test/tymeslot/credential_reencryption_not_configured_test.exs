@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.CredentialReencryptionNotConfiguredTest do
+defmodule Tymeslot.CredentialReencryptionNotConfiguredTest do
   # async: false — mutates the global DATA_ENCRYPTION_KEY config and the cached
   # keyring in :persistent_term, so it must not run alongside other tests.
   use Tymeslot.DataCase, async: false
@@ -6,7 +6,7 @@ defmodule Tymeslot.Security.CredentialReencryptionNotConfiguredTest do
   @moduletag :integration
   @moduletag sync: [:app_env, :global_state]
 
-  alias Tymeslot.Security.CredentialReencryption
+  alias Tymeslot.CredentialReencryption
   alias Tymeslot.Security.Encryption
 
   setup do

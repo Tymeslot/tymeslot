@@ -18,7 +18,7 @@ defmodule Tymeslot.Security.Encryption do
   `Tymeslot.Security.Encryption.Keyring` builds the keyring from configuration
   and documents the settings. New writes use the primary key; every other
   configured key stays readable. Rotating is a configuration change followed by
-  the re-encryption sweep (`Tymeslot.Security.CredentialReencryption`), never a
+  the re-encryption sweep (`Tymeslot.CredentialReencryption`), never a
   wipe: the README's "Data-at-rest encryption" section has the procedure.
 
   ## Graceful rollout

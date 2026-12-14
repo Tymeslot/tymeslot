@@ -1,11 +1,11 @@
-defmodule Tymeslot.Security.CredentialReencryptionQueries do
+defmodule Tymeslot.CredentialReencryption.CredentialQueries do
   @moduledoc """
   Data access for the credential re-encryption sweep.
 
   Reads encrypted columns in keyset-paginated batches and writes migrated values
   back a row at a time. Schemaless queries keep the sweep decoupled from the
   individual integration schemas — it operates purely on table names and column
-  lists supplied by `Tymeslot.Security.CredentialReencryption`.
+  lists supplied by `Tymeslot.CredentialReencryption`.
   """
 
   import Ecto.Query

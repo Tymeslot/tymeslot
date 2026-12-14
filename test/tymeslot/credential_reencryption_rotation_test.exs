@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.CredentialReencryptionRotationTest do
+defmodule Tymeslot.CredentialReencryptionRotationTest do
   @moduledoc """
   The sweep is how a rotated key's values move to the new primary. These are
   the ways it can go wrong while it runs: the primary changes again part-way,
@@ -13,11 +13,11 @@ defmodule Tymeslot.Security.CredentialReencryptionRotationTest do
   @moduletag :integration
   @moduletag sync: [:app_env, :migrations]
 
+  alias Tymeslot.CredentialReencryption
   alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
-  alias Tymeslot.Security.CredentialReencryption
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Telegram.TelegramIntegrationSchema
 
