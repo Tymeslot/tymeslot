@@ -14,9 +14,9 @@ defmodule Tymeslot.Security.Captcha do
 
   alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings
+  alias Tymeslot.AppSettings.CaptchaProviderDefault
   alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Security.Captcha.Altcha
-  alias Tymeslot.Security.Captcha.ProviderDefault
   alias Tymeslot.Security.SecurityLogger
   alias TymeslotWeb.Endpoint
 
@@ -68,15 +68,15 @@ defmodule Tymeslot.Security.Captcha do
 
   @doc """
   Why the provider defaults to what it does when nothing sets it; see
-  `ProviderDefault.reason/1`.
+  `CaptchaProviderDefault.reason/1`.
   """
-  @spec default_reason() :: ProviderDefault.reason()
-  def default_reason, do: ProviderDefault.reason(ProviderDefault.env())
+  @spec default_reason() :: CaptchaProviderDefault.reason()
+  def default_reason, do: CaptchaProviderDefault.reason(CaptchaProviderDefault.env())
 
   @doc """
   Logs a warning at boot when bot protection is off because a deprecated
   `RECAPTCHA_*_ENABLED` variable turns a check on without reCAPTCHA keys
-  (see `ProviderDefault`), saying how to opt in to ALTCHA.
+  (see `CaptchaProviderDefault`), saying how to opt in to ALTCHA.
   """
   @spec warn_if_legacy_toggle_keeps_protection_off() :: :ok
   def warn_if_legacy_toggle_keeps_protection_off do
@@ -95,7 +95,8 @@ defmodule Tymeslot.Security.Captcha do
 
   @doc "Whether both reCAPTCHA keys are set in the environment."
   @spec recaptcha_keys_present?() :: boolean()
-  def recaptcha_keys_present?, do: ProviderDefault.keys_present?(ProviderDefault.env())
+  def recaptcha_keys_present?,
+    do: CaptchaProviderDefault.keys_present?(CaptchaProviderDefault.env())
 
   @doc """
   Whether the signup check is switched on, whatever the provider.
@@ -225,7 +226,7 @@ defmodule Tymeslot.Security.Captcha do
   defp parse_provider(_unrecognised), do: :error
 
   defp default_provider do
-    {:ok, provider} = parse_provider(ProviderDefault.compute(ProviderDefault.env()))
+    {:ok, provider} = parse_provider(CaptchaProviderDefault.compute(CaptchaProviderDefault.env()))
     provider
   end
 

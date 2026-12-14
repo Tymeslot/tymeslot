@@ -4,8 +4,8 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   """
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.AppSettings.CaptchaProviderDefault
   alias Tymeslot.Infrastructure.Security.Recaptcha
-  alias Tymeslot.Security.Captcha.ProviderDefault
   require Logger
 
   # Sent by `assets/js/hooks/recaptcha_v3_hook.js` in place of a token when the
@@ -227,7 +227,7 @@ defmodule Tymeslot.Infrastructure.Security.RecaptchaHelpers do
   defp form_action(:booking), do: booking_action()
   defp form_action(:signup), do: signup_action()
 
-  defp keys_present?, do: ProviderDefault.keys_present?(ProviderDefault.env())
+  defp keys_present?, do: CaptchaProviderDefault.keys_present?(CaptchaProviderDefault.env())
 
   # Avoid log spam by emitting at most once per minute per node and form. The
   # timestamp is swapped atomically, so concurrent submissions log it once.

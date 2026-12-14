@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.Captcha.ProviderDefault do
+defmodule Tymeslot.AppSettings.CaptchaProviderDefault do
   @moduledoc """
   The bot-protection provider an instance uses when nothing sets one.
 
