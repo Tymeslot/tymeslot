@@ -40,6 +40,7 @@ docker run -d \
   --name tymeslot \
   -p 4000:4000 \
   -e SECRET_KEY_BASE="$(openssl rand -base64 64 | tr -d '\n')" \
+  -e DATA_ENCRYPTION_KEY="$(openssl rand -base64 48 | tr -d '\n')" \
   -e PHX_HOST=localhost \
   -e EMAIL_ADAPTER=smtp \
   -e EMAIL_FROM_NAME="Tymeslot" \

@@ -146,14 +146,15 @@ No add-ons and no per-feature upsells: self-hosted gets all of it.
 ## 🚀 Self-host in one command
 
 ```bash
-docker run --name tymeslot -p 4000:4000 \
+docker run -d --name tymeslot -p 4000:4000 \
   -e SECRET_KEY_BASE="$(openssl rand -base64 64 | tr -d '\n')" \
+  -e DATA_ENCRYPTION_KEY="$(openssl rand -base64 48 | tr -d '\n')" \
   -e PHX_HOST=localhost \
   -v tymeslot_data:/app/data -v tymeslot_pg:/var/lib/postgresql/data \
   luka1thb/tymeslot:latest
 ```
 
-Open <http://localhost:4000>; the first account becomes admin. SMTP, TLS, Compose and external Postgres: **[Docker guide →](README-Docker.md)**
+Open <http://localhost:4000> once `docker logs -f tymeslot` shows `Running TymeslotWeb.Endpoint`; the first account becomes admin. SMTP, TLS, Compose and external Postgres: **[Docker guide →](README-Docker.md)**
 
 <p>
   <a href="https://www.cloudron.io/store/tymeslot.html"><img src="https://img.shields.io/badge/Install_on-Cloudron-1F6FEB?style=for-the-badge" alt="Install on Cloudron" /></a>
