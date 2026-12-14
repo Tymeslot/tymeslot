@@ -15,6 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Discovery
   alias Tymeslot.Integrations.Calendar.IntegrationLookup
+  alias Tymeslot.Integrations.Calendar.IntegrationWrites
   alias Tymeslot.Integrations.Calendar.Preferences
   alias Tymeslot.Integrations.Calendar.PrimaryElection
   alias Tymeslot.Integrations.Calendar.ProviderConfig
@@ -219,29 +220,13 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   defp maybe_mark_recovered(result), do: result
 
   @doc """
-  Updates a calendar integration.
-
-  When the attrs carry credentials — i.e. the owner has supplied fresh ones via
-  a reconnect form — `needs_reauth` is cleared, the integration's health state
-  row is reset, and an immediate verification probe is enqueued so the in-app
-  badge clears without waiting up to an hour for the next scheduled probe.
+  Updates a calendar integration; see `IntegrationWrites.update/2`.
   """
   @spec update_calendar_integration(CalendarIntegrationSchema.t(), integration_attrs()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
-  def update_calendar_integration(integration, attrs) do
-    if credentials_in_attrs?(attrs) do
-      update_with_credentials(integration, attrs)
-    else
-      CalendarIntegrationQueries.update(integration, attrs)
-    end
-  end
-
-  defp update_with_credentials(integration, attrs) do
-    with {:ok, updated} = ok <- CalendarIntegrationQueries.update_credentials(integration, attrs) do
-      UserRecovery.mark_user_recovered(:calendar, updated.id)
-      ok
-    end
-  end
+  defdelegate update_calendar_integration(integration, attrs),
+    to: IntegrationWrites,
+    as: :update
 
   @doc """
   Sets whether a subscription counts every event in its feed as busy, even
@@ -313,15 +298,6 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     )
   end
 
-  # Callers supply the virtual field names (`:password`), never the encrypted
-  # ones — those only exist after `encrypt_credentials/1` runs inside the
-  # changeset, by which point the attrs have already been consumed.
-  defp credentials_in_attrs?(attrs) when is_map(attrs) do
-    fields = CalendarIntegrationSchema.credential_fields()
-
-    Enum.any?(fields, fn f -> Map.has_key?(attrs, f) or Map.has_key?(attrs, Atom.to_string(f)) end)
-  end
-
   defp maybe_rebalance_primary(%{is_active: false, id: id, user_id: uid}, current_primary_id)
        when current_primary_id == id do
     PrimaryElection.elect_next(uid, [id])
@@ -353,7 +329,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     PrimaryElection.under_lock(integration.user_id, fn ->
       with {:ok, stored} <- stored_for_reconnect(integration),
            :ok <- reactivation_allowed(stored, attrs),
-           {:ok, updated} <- update_calendar_integration(stored, attrs) do
+           {:ok, updated} <- IntegrationWrites.update(stored, attrs) do
         if updated.is_active, do: PrimaryElection.adopt_if_vacant(updated)
         updated
       else

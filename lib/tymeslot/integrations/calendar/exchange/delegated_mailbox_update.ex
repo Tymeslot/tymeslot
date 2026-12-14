@@ -31,7 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate do
   alias Tymeslot.Integrations.Calendar.CalendarSelectionQueries
   alias Tymeslot.Integrations.Calendar.Discovery
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
-  alias Tymeslot.Integrations.Calendar.Management
+  alias Tymeslot.Integrations.Calendar.IntegrationWrites
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.MeetingTypes.BookingCalendar
   alias Tymeslot.Repo
@@ -100,7 +100,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate do
       case BookingCalendar.meeting_types_booking_into(fresh.user_id, fresh.id, dropped_ids) do
         [] ->
           with {:ok, updated} <-
-                 Management.update_calendar_integration(
+                 IntegrationWrites.update(
                    fresh,
                    Map.merge(Selection.calendar_list_attrs(listed), %{
                      delegated_mailboxes: mailboxes,
