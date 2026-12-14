@@ -46,7 +46,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   Then, only if none of them has it, the other calendar folders of the
   login's own mailbox, listed by `FindFolder`, since the organiser may have
   moved it into one Tymeslot does not show; with nothing selected, those are
-  all of them, the default calendar included.
+  all of them, the default calendar included. They are listed once per
+  lookup, however many windows it reads them over.
 
   A folder the login can only read is never asked, selected or not: nothing
   can have been moved into it, and its refusal would leave the event's
@@ -109,28 +110,47 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
 
     with {:ok, uid} <- search_uid(event_ref) do
       selected = config |> Provider.item_client_configs() |> Enum.map(& &1.calendar_id)
+      folders = %{selected: writable_folders(config, selected), others: :unlisted}
 
       event_ref
       |> search_windows()
-      |> Enum.reduce_while({:error, :not_found}, fn window, _miss ->
-        case search(config, selected, uid, window) do
-          {:error, :not_found} = miss -> {:cont, miss}
+      |> Enum.reduce_while({{:error, :not_found}, folders}, fn window, {_miss, folders} ->
+        case search(config, selected, folders, {uid, window}) do
+          {{:error, :not_found}, _folders} = miss -> {:cont, miss}
           answer -> {:halt, answer}
         end
       end)
+      |> elem(0)
     end
   end
 
-  defp search(config, selected, uid, window) do
-    EventSearch.first_found([:selected, :others], fn
-      :selected ->
-        config |> writable_folders(selected) |> first_in(uid, window)
+  # The answer for one window, and the folders with the other folders listed
+  # once a window has needed them, so a later window does not list them again.
+  defp search(config, selected, folders, {uid, window}) do
+    case first_in(folders.selected, uid, window) do
+      {:ok, _events} = found ->
+        {found, folders}
 
-      :others ->
-        with {:ok, others} <- other_folders(config, selected),
-             do: first_in(others, uid, window)
-    end)
+      # The two answers combine as any two folders' do: a refusal in one
+      # leaves the event unproven unless the other has it.
+      in_selected ->
+        others = listed(folders.others, config, selected)
+
+        answer =
+          EventSearch.first_found(
+            [fn -> in_selected end, fn -> in_others(others, uid, window) end],
+            & &1.()
+          )
+
+        {answer, %{folders | others: others}}
+    end
   end
+
+  defp listed(:unlisted, config, selected), do: other_folders(config, selected)
+  defp listed(others, _config, _selected), do: others
+
+  defp in_others({:ok, others}, uid, window), do: first_in(others, uid, window)
+  defp in_others({:error, _reason} = error, _uid, _window), do: error
 
   # The UID the item carries: the series' for an occurrence, which is cached
   # under its own item id. A row still cached under its item id names none.

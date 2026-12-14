@@ -76,6 +76,18 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
     assert read_folders(ctx) == ["main-folder", "second-folder"]
   end
 
+  # Around the start, then over the whole sync window: each window reads
+  # every calendar, but the mailbox's calendars are listed once.
+  test "lists the calendars once when it reads around a start and then in full", ctx do
+    ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+
+    assert fetch(ctx, "ical-1", start: review_start()) == {:error, :not_found}
+
+    assert read_folders(ctx) == ["main-folder", "main-folder", "second-folder", "second-folder"]
+    assert length(ExchangeMailbox.requests(ctx.mailbox, "FindFolder")) == 1
+    assert length(ExchangeMailbox.requests(ctx.mailbox, "GetItem")) == 2
+  end
+
   test "with nothing selected, reads the default calendar once, by its own id", ctx do
     change_calendars(ctx, fn entry -> %{entry | selected: false} end)
     ExchangeMailbox.remove(ctx.mailbox, ctx.id)
