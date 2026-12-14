@@ -319,6 +319,24 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   end
 
   @doc """
+  Records the calendar event's timing later syncs measure the meeting
+  against (`Calendar.TimingChange`): `accepted_start` as its
+  `accepted_calendar_start_time`, nil when the calendar shows the meeting's
+  own start, and `seen_end` as its `seen_calendar_end_time`, left as it is
+  when nil.
+  """
+  @spec put_calendar_baseline(String.t(), DateTime.t() | nil, DateTime.t() | nil) :: :ok
+  def put_calendar_baseline(meeting_id, accepted_start, seen_end) do
+    seen = if seen_end, do: [seen_calendar_end_time: seen_end], else: []
+
+    Meeting
+    |> where([m], m.id == ^meeting_id)
+    |> Repo.update_all(set: [accepted_calendar_start_time: accepted_start] ++ seen)
+
+    :ok
+  end
+
+  @doc """
   Forgets every seat's `notified_end_time` (the booker's, each participant's,
   each guest's): the meeting's new times were just announced to all of them,
   so none has an end change left to hear about.

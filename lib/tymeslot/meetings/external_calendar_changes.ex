@@ -182,15 +182,43 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   that found it in step, as the end a later end change is measured against
   (see `Tymeslot.Integrations.Calendar.TimingChange`). Writes only when it
   differs from the one already recorded; nil (an event with no hours) records
-  nothing.
+  nothing. A calendar start accepted at the calendar's first read is
+  forgotten, since the calendar shows the meeting's own start again.
   """
   @spec record_seen_calendar_end(Meeting.t(), DateTime.t() | nil) :: :ok
+  def record_seen_calendar_end(
+        %Meeting{accepted_calendar_start_time: %DateTime{}} = meeting,
+        end_time
+      ),
+      do: MeetingCalendarQueries.put_calendar_baseline(meeting.id, nil, end_time)
+
   def record_seen_calendar_end(_meeting, nil), do: :ok
 
   def record_seen_calendar_end(%Meeting{seen_calendar_end_time: seen} = meeting, end_time) do
     if seen && DateTime.compare(seen, end_time) == :eq,
       do: :ok,
       else: MeetingCalendarQueries.put_seen_calendar_end(meeting.id, end_time)
+  end
+
+  @doc """
+  Takes the timing the meeting's calendar event showed when its calendar was
+  first read as the starting point later syncs measure it against
+  (`Tymeslot.Integrations.Calendar.TimingChange`): `accepted_start`, a start
+  other than the meeting's (nil when the event shows the meeting's own), and
+  `seen_end`, the end it showed. Nothing about the meeting changes and nobody
+  is told: what differs may have changed long ago, while nothing read the
+  calendar.
+
+  Skipped when the event read, begun at `snapshot_at`, may predate a
+  Tymeslot write to it, so that a time Tymeslot is moving the event away
+  from is never accepted; the next sync compares the event afresh.
+  """
+  @spec accept_calendar_timing(Meeting.t(), DateTime.t() | nil, DateTime.t() | nil, DateTime.t()) ::
+          :ok
+  def accept_calendar_timing(%Meeting{} = meeting, accepted_start, seen_end, snapshot_at) do
+    if own_write_unseen?(meeting, snapshot_at),
+      do: ignore(meeting, :first_read, "the event read may predate a Tymeslot calendar write"),
+      else: MeetingCalendarQueries.put_calendar_baseline(meeting.id, accepted_start, seen_end)
   end
 
   @doc """
@@ -340,7 +368,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
 
   defp slot_elapsed?(_meeting), do: false
 
-  @spec ignore(Meeting.t(), signal() | :end_moved, String.t()) :: :ok
+  @spec ignore(Meeting.t(), signal() | :end_moved | :first_read, String.t()) :: :ok
   defp ignore(meeting, signal, reason) do
     Logger.info("Ignoring external calendar signal",
       meeting_id: meeting.id,

@@ -123,6 +123,30 @@ defmodule Tymeslot.Meetings.MeetingSchemaTest do
     end
   end
 
+  describe "accepted_calendar_start_time" do
+    # Accepted beside the start the meeting had; once it has another, a
+    # calendar still showing the accepted one disagrees with it.
+    test "is forgotten when the meeting is given a new start" do
+      meeting = insert(:meeting, accepted_calendar_start_time: ~U[2030-06-04 15:00:00Z])
+
+      cs =
+        Meeting.changeset(meeting, %{
+          start_time: DateTime.add(meeting.start_time, 3600),
+          end_time: DateTime.add(meeting.end_time, 3600)
+        })
+
+      assert Changeset.fetch_change(cs, :accepted_calendar_start_time) == {:ok, nil}
+    end
+
+    test "is kept by an update that leaves the start alone" do
+      meeting = insert(:meeting, accepted_calendar_start_time: ~U[2030-06-04 15:00:00Z])
+
+      cs = Meeting.changeset(meeting, %{end_time: DateTime.add(meeting.end_time, 1800)})
+
+      refute Changeset.changed?(cs, :accepted_calendar_start_time)
+    end
+  end
+
   describe "provider_event_id" do
     test "accepts an id at Google's 1024-character maximum" do
       attrs = Map.put(@valid_base_attrs, :provider_event_id, String.duplicate("a", 1024))

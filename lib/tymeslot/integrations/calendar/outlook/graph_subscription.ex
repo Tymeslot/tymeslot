@@ -43,7 +43,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesMaster
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
-  alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.Calendar.Tokens
 
   @doc """
@@ -96,25 +95,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
   # A re-bootstrap (after a 410 or an obsolete delta link) is the only pass
   # that sees a change made while no link was tracking: the new link reports
   # only what changes after it. So the snapshot is reconciled like a delta.
-  # Not a calendar's first read: what it would find changed may have changed
-  # long ago, while nothing read the calendar, so it only refreshes the
-  # grids and availability (`CalendarFeed.first_read?/2`).
+  # A calendar's first read instead takes what it finds as the meetings'
+  # starting point (`CalendarFeed.first_read?/2`): what it would find changed
+  # may have changed long ago, while nothing read the calendar, and every
+  # later read, delta or snapshot, measures against what it accepted.
   defp reconcile(integration, feed, calendar_events) do
-    cond do
-      calendar_events == [] ->
-        :ok
-
-      CalendarFeed.first_read?(integration, feed) ->
-        Sync.invalidate_cache_for_user(integration)
-
-        SyncBroadcast.broadcast_cache_update(
-          integration.user_id,
-          Enum.map(calendar_events, & &1.uid)
-        )
-
-      true ->
-        Sync.post_commit_reconciliation(integration, calendar_events)
-    end
+    if CalendarFeed.first_read?(integration, feed),
+      do: Sync.accept_calendar_timing(integration, calendar_events),
+      else: Sync.post_commit_reconciliation(integration, calendar_events)
   end
 
   defp store_bootstrap(integration, :default, delta_link) do
