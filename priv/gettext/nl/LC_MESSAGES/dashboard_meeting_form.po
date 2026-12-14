@@ -1010,3 +1010,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Wrench - Technical meetings"
 msgstr ""
+
+#: lib/tymeslot_web/helpers/context_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting payments are not included in your current plan."
+msgstr ""

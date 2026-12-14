@@ -1016,3 +1016,8 @@ msgstr "Відеокамера - онлайн-зустрічі"
 #, elixir-autogen, elixir-format
 msgid "Wrench - Technical meetings"
 msgstr "Гайковий ключ - технічні зустрічі"
+
+#: lib/tymeslot_web/helpers/context_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting payments are not included in your current plan."
+msgstr "Прийом оплати за зустрічі не входить до вашого поточного тарифу."

@@ -1010,3 +1010,8 @@ msgstr "Caméra - Réunions en ligne"
 #, elixir-autogen, elixir-format
 msgid "Wrench - Technical meetings"
 msgstr "Clé à molette - Réunions techniques"
+
+#: lib/tymeslot_web/helpers/context_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting payments are not included in your current plan."
+msgstr "Les paiements de réunion ne sont pas inclus dans votre forfait actuel."

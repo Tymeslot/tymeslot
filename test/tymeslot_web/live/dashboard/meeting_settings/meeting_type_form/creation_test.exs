@@ -66,7 +66,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.CreationTest do
     end
 
     test "names the plan's refusal of meeting payments, beside the payment toggle" do
-      message = "Meeting payments require an upgraded plan."
+      message = "Meeting payments are not included in your current plan."
       socket = Creation.apply_result({:error, :meeting_payments_not_allowed}, mock_socket())
 
       assert_receive {:flash, {:error, ^message}}

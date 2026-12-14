@@ -1010,3 +1010,8 @@ msgstr "Cámara de video: reuniones en línea"
 #, elixir-autogen, elixir-format
 msgid "Wrench - Technical meetings"
 msgstr "Llave de tuercas: reuniones técnicas"
+
+#: lib/tymeslot_web/helpers/context_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting payments are not included in your current plan."
+msgstr "Los pagos de reuniones no están incluidos en tu plan actual."
