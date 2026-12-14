@@ -360,11 +360,6 @@ msgstr "Esta ação não pode ser anulada. Todos os registos de entrega desta in
 msgid "This action cannot be undone. All delivery logs for this webhook will also be deleted."
 msgstr "Esta ação não pode ser anulada. Todos os registos de entrega deste webhook também serão eliminados."
 
-#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
-#, elixir-autogen, elixir-format
-msgid "This automation feature is available on the Pro plan."
-msgstr "Esta funcionalidade de automação está disponível no plano Pro."
-
 #: lib/tymeslot_web/live/dashboard/automation/delivery_components.ex
 #, elixir-autogen, elixir-format
 msgid "Total"

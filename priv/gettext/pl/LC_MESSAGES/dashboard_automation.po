@@ -356,11 +356,6 @@ msgstr "Tej operacji nie można cofnąć. Usunięte zostaną także wszystkie lo
 msgid "This action cannot be undone. All delivery logs for this webhook will also be deleted."
 msgstr "Tej operacji nie można cofnąć. Usunięte zostaną także wszystkie logi wysyłek tego webhooka."
 
-#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
-#, elixir-autogen, elixir-format
-msgid "This automation feature is available on the Pro plan."
-msgstr "Ta funkcja automatyzacji jest dostępna w planie Pro."
-
 #: lib/tymeslot_web/live/dashboard/automation/delivery_components.ex
 #, elixir-autogen, elixir-format
 msgid "Total"

@@ -64,15 +64,11 @@ defmodule Tymeslot.MeetingTypes.FormValidationTest do
 
     defp refuse_with(reason), do: Process.put({RefusingChecker, :reason}, reason)
 
-    for reason <- [:insufficient_plan, :pro_required] do
-      test "names the feature a plan refusal (#{reason}) was about", %{user_id: user_id} do
-        refuse_with(unquote(reason))
+    test "names the feature a plan refusal was about", %{user_id: user_id} do
+      refuse_with(:insufficient_plan)
 
-        assert FormValidation.check(user_id, @paid) == {:error, :meeting_payments_not_allowed}
-
-        assert FormValidation.check(user_id, @questions) ==
-                 {:error, :custom_questions_not_allowed}
-      end
+      assert FormValidation.check(user_id, @paid) == {:error, :meeting_payments_not_allowed}
+      assert FormValidation.check(user_id, @questions) == {:error, :custom_questions_not_allowed}
     end
 
     for reason <- [:feature_disabled, :feature_access_checker_failed] do

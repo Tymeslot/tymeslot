@@ -360,11 +360,6 @@ msgstr "Tuto akci nelze vzít zpět. Smažou se také všechny protokoly doruče
 msgid "This action cannot be undone. All delivery logs for this webhook will also be deleted."
 msgstr "Tuto akci nelze vzít zpět. Smažou se také všechny protokoly doručení tohoto webhooku."
 
-#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
-#, elixir-autogen, elixir-format
-msgid "This automation feature is available on the Pro plan."
-msgstr "Tato funkce automatizace je k dispozici v tarifu Pro."
-
 #: lib/tymeslot_web/live/dashboard/automation/delivery_components.ex
 #, elixir-autogen, elixir-format
 msgid "Total"

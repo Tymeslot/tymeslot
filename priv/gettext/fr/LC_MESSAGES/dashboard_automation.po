@@ -360,11 +360,6 @@ msgstr "Cette action est irréversible. Tous les journaux de livraison de cette 
 msgid "This action cannot be undone. All delivery logs for this webhook will also be deleted."
 msgstr "Cette action est irréversible. Tous les journaux de livraison de ce webhook seront également supprimés."
 
-#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
-#, elixir-autogen, elixir-format
-msgid "This automation feature is available on the Pro plan."
-msgstr "Cette fonctionnalité d’automatisation est disponible avec le forfait Pro."
-
 #: lib/tymeslot_web/live/dashboard/automation/delivery_components.ex
 #, elixir-autogen, elixir-format
 msgid "Total"

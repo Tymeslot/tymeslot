@@ -284,9 +284,8 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
   # say which one the plan leaves out. Any other refusal keeps its own
   # reason: the feature switched off for everyone, or a check that could not
   # be made, is not something an upgrade changes.
-  defp name_plan_refusal({:error, reason}, feature_refusal)
-       when reason in [:insufficient_plan, :pro_required],
-       do: {:error, feature_refusal}
+  defp name_plan_refusal({:error, :insufficient_plan}, feature_refusal),
+    do: {:error, feature_refusal}
 
   defp name_plan_refusal(result, _feature_refusal), do: result
 

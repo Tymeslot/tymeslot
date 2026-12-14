@@ -360,11 +360,6 @@ msgstr "Цю дію неможливо скасувати. Усі журнали
 msgid "This action cannot be undone. All delivery logs for this webhook will also be deleted."
 msgstr "Цю дію неможливо скасувати. Усі журнали відправлень для цього вебхука також будуть видалені."
 
-#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
-#, elixir-autogen, elixir-format
-msgid "This automation feature is available on the Pro plan."
-msgstr "Ця функція автоматизації доступна в тарифі Pro."
-
 #: lib/tymeslot_web/live/dashboard/automation/delivery_components.ex
 #, elixir-autogen, elixir-format
 msgid "Total"

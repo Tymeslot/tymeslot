@@ -229,7 +229,7 @@ defmodule Tymeslot.MeetingTypesFormTest do
     defmodule DenyPaymentsChecker do
       @behaviour Tymeslot.Features.CheckerBehaviour
       @impl Tymeslot.Features.CheckerBehaviour
-      def check_access(_user_id, :meeting_payments), do: {:error, :pro_required}
+      def check_access(_user_id, :meeting_payments), do: {:error, :insufficient_plan}
       def check_access(_user_id, _feature), do: :ok
     end
 
@@ -238,7 +238,7 @@ defmodule Tymeslot.MeetingTypesFormTest do
       @impl Tymeslot.Features.CheckerBehaviour
       def check_access(_user_id, :meeting_payments) do
         Agent.update(__MODULE__, &(&1 + 1))
-        {:error, :pro_required}
+        {:error, :insufficient_plan}
       end
 
       def check_access(_user_id, _feature), do: :ok
