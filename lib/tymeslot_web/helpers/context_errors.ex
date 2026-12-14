@@ -6,6 +6,8 @@ defmodule TymeslotWeb.Helpers.ContextErrors do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias TymeslotWeb.Helpers.PaymentsAccessMessage
+
   @doc """
   Converts context error atoms to user-friendly error messages.
   """
@@ -89,6 +91,14 @@ defmodule TymeslotWeb.Helpers.ContextErrors do
     %{price_cents: [dgettext("dashboard_meeting_form", "Enter a valid price")]}
   end
 
+  def format_context_error(:custom_questions_not_allowed) do
+    %{base: [custom_questions_not_allowed_message()]}
+  end
+
+  def format_context_error(:meeting_payments_not_allowed) do
+    %{payment_required: [meeting_payments_not_allowed_message()]}
+  end
+
   def format_context_error(:group_bookings_not_allowed) do
     %{max_participants: [group_bookings_not_allowed_message()]}
   end
@@ -128,6 +138,25 @@ defmodule TymeslotWeb.Helpers.ContextErrors do
   def format_context_error(error) do
     %{base: [to_string(error)]}
   end
+
+  @doc """
+  Why a host may not save a meeting type that asks custom booking questions.
+  """
+  @spec custom_questions_not_allowed_message() :: String.t()
+  def custom_questions_not_allowed_message do
+    dgettext(
+      "dashboard_meeting_questions",
+      "Custom booking questions are not available on your current plan."
+    )
+  end
+
+  @doc """
+  Why a host may not make a meeting type paid, worded as the payments
+  settings word the same refusal.
+  """
+  @spec meeting_payments_not_allowed_message() :: String.t()
+  def meeting_payments_not_allowed_message,
+    do: PaymentsAccessMessage.for_reason(:insufficient_plan)
 
   @doc """
   Why a host may not enable group bookings, or raise a group type's limit.
