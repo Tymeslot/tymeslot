@@ -204,10 +204,12 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   been moved to another calendar since it was synced. So it is looked for in
   every writable calendar of the account (`fetch_event/2`, with `lookup:`
   merged into the ref: a series is found by its own UID, not its
-  occurrence's). When none has it, it is off the calendar as asked, and the
-  answer is `{:ok, %{already_gone: true}}`. When one does, the delete failed
-  with `:not_found`; when the lookup fails, with `{:unconfirmed, reason}`. A
-  provider that cannot fetch a single event has only the 404 to go on.
+  occurrence's, and an event's `start` there narrows a search by time, see
+  `Provider.event_ref/0`). When none has it, it is off the calendar as asked,
+  and the answer is `{:ok, %{already_gone: true}}`. When one does, the delete
+  failed with `:not_found`; when the lookup fails, with
+  `{:unconfirmed, reason}`. A provider that cannot fetch a single event has
+  only the 404 to go on.
 
   Otherwise `{:ok, deleted}`, with the `:document` a delete of one occurrence
   answers, or the delete's own error.

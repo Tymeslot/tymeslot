@@ -234,6 +234,31 @@ defmodule Tymeslot.CalendarGrid.EventDeletionMovedTest do
       assert_kept(ctx.event, ctx.meeting)
     end
 
+    # The server cuts a `FindItem` view at its `FindCountLimit`, earliest
+    # first, so a read of the whole sync window would stop short of the event.
+    test "moved to a calendar too busy to read in full keeps its booking", ctx do
+      moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
+      ExchangeMailbox.limit_find(ctx.mailbox, 3)
+      ExchangeMailbox.crowd(ctx.mailbox, "second-folder", ctx.event.start_at, 4)
+
+      assert Changes.delete_event(ctx.user.id, ctx.event) == refused(:not_found)
+      assert_kept(ctx.event, ctx.meeting)
+      assert Map.has_key?(ExchangeMailbox.items(ctx.mailbox), moved)
+    end
+
+    test "moved and rescheduled before a sync keeps its booking", ctx do
+      moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
+      start = DateTime.add(ctx.event.start_at, 10, :day)
+
+      ExchangeMailbox.change(ctx.mailbox, moved, %{
+        "Start" => DateTime.to_iso8601(start),
+        "End" => start |> DateTime.add(30, :minute) |> DateTime.to_iso8601()
+      })
+
+      assert Changes.delete_event(ctx.user.id, ctx.event) == refused(:not_found)
+      assert_kept(ctx.event, ctx.meeting)
+    end
+
     test "deleted in Outlook counts as deleted", ctx do
       ExchangeMailbox.remove(ctx.mailbox, ctx.id)
 

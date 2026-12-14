@@ -384,6 +384,19 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomExpiryTest do
       refute_received {:talk_deleted, _url}
       assert Repo.reload!(room).ends_at == DateTime.new!(day, ~T[09:30:00])
     end
+
+    # The server cuts a `FindItem` view at its `FindCountLimit`, earliest
+    # first, so the event may sit past the cut.
+    test "keeps the conversation when a calendar is too busy to read in full", ctx do
+      ExchangeMailbox.limit_find(ctx.mailbox, 3)
+      ExchangeMailbox.crowd(ctx.mailbox, "second-folder", DateTime.utc_now(), 4)
+      room = exchange_room(ctx, "item-gone", "ical-gone")
+
+      assert :ok = expire(room)
+
+      refute_received {:talk_deleted, _url}
+      assert Repo.get(EventVideoRoomSchema, room.id)
+    end
   end
 
   # The dev-only debug calendar has no single-event fetch.

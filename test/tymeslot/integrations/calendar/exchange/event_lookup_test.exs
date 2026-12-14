@@ -131,6 +131,39 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
     assert fetch(ctx, "ical-1") == {:error, {:response_code, "ErrorAccessDenied"}}
   end
 
+  # A server cuts a `FindItem` view at its `FindCountLimit`, earliest first, so
+  # a long read of a busy calendar stops short of an event ten days out.
+  test "is not not-found when a calendar is too busy to read in full", ctx do
+    ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+    crowd(ctx.mailbox, "second-folder")
+
+    assert fetch(ctx, "ical-1") == {:error, :truncated}
+  end
+
+  test "reads only around the start the ref carries", ctx do
+    moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
+    crowd(ctx.mailbox, "second-folder")
+
+    assert {:ok, [%{provider_event_id: ^moved}]} = fetch(ctx, "ical-1", start: review_start())
+  end
+
+  test "reads only around the date an all-day ref carries", ctx do
+    moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
+    crowd(ctx.mailbox, "second-folder")
+
+    assert {:ok, [%{provider_event_id: ^moved}]} =
+             fetch(ctx, "ical-1", start: DateTime.to_date(review_start()))
+  end
+
+  # The item id cannot say the event is gone without an answer from the server.
+  test "is not not-found when the item id read times out", ctx do
+    ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+    ExchangeMailbox.drop(ctx.mailbox, "GetItem")
+
+    assert fetch(ctx, "ical-1") == {:error, :timeout}
+    assert ExchangeMailbox.requests(ctx.mailbox, "FindItem") == []
+  end
+
   # The dashboard caches an event it created under its item id until a sync
   # reads the UID, so once the id is gone nothing names the event.
   test "cannot prove gone an event cached under its item id", ctx do
@@ -139,9 +172,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
     assert fetch(ctx, ctx.id) == {:error, :unconfirmed}
   end
 
-  defp fetch(ctx, uid) do
+  defp fetch(ctx, uid, lookup \\ []) do
     ref = %{uid: uid, ical_uid: uid, provider_event_id: ctx.id, calendar_id: "main-folder"}
-    Events.fetch_event(ref, {ctx.exchange.id, ctx.user.id})
+    Events.fetch_event(Map.merge(ref, Map.new(lookup)), {ctx.exchange.id, ctx.user.id})
+  end
+
+  # More earlier items in `folder` than the server answers to one view.
+  defp crowd(mailbox, folder) do
+    ExchangeMailbox.limit_find(mailbox, 3)
+    ExchangeMailbox.crowd(mailbox, folder, review_start(), 4)
   end
 
   # The folder of every `FindItem` read, a folder read twice listed twice.
@@ -160,12 +199,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
   end
 
   defp review do
-    day = Date.add(Date.utc_today(), 10)
+    start = review_start()
 
     %{
       "Subject" => "Review",
-      "Start" => "#{day}T09:00:00Z",
-      "End" => "#{day}T10:00:00Z"
+      "Start" => DateTime.to_iso8601(start),
+      "End" => start |> DateTime.add(1, :hour) |> DateTime.to_iso8601()
     }
   end
+
+  defp review_start, do: DateTime.new!(Date.add(Date.utc_today(), 10), ~T[09:00:00])
 end

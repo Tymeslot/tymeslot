@@ -312,14 +312,14 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
        ) do
     provider_event_id = Map.get(event, :provider_event_id)
 
-    # Both halves of the event's address: its own id, and the calendar it is
-    # on. Without the calendar a Google or Outlook delete could only address
-    # the integration's default booking calendar, so deleting an event on any
-    # other one 404'd.
+    # The event's own id and the calendar it is on, without which a Google or
+    # Outlook delete addresses only the default booking calendar; its start
+    # narrows the search for one moved since the sync (`Provider.event_ref/0`).
     opts =
       compact(
         provider_event_id: provider_event_id,
-        calendar_id: Map.get(event, :provider_calendar_id)
+        calendar_id: Map.get(event, :provider_calendar_id),
+        lookup: %{start: Map.get(stored, :start_at) || Map.get(stored, :start_date)}
       )
 
     case BookingCopy.delete_event_and_reconcile(

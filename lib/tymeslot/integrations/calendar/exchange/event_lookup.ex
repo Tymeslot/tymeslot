@@ -19,10 +19,25 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   keeps. EWS offers no way to search by it: `FindItem` drops the property
   (see `Exchange.Requests`), and a search restriction has to name the binary
   `GlobalObjectId` the UID is derived from. So each folder is read as the
-  sync reads it, `FindItem` over the sync window and a batched `GetItem`
-  (`Provider.list_calendar_items/2`), and its items are matched on the UID
-  they carry. The event is found wherever, and whenever within the window, a
-  sync would show it.
+  sync reads it, `FindItem` over a `CalendarView` and a batched `GetItem`,
+  and its items are matched on the UID they carry.
+
+  ## Around the event's own time first, and only when read in full
+
+  A move keeps the event's time too, so a ref carrying the start the event
+  was cached with (`start`) is looked for a day either side of it first, a
+  margin that also covers an all-day event's date, taken as midnight UTC, in
+  any zone. Found there, the answer stands. Not found in any folder, the
+  event may also have been rescheduled since the sync, so the search runs
+  again over the whole sync window (`Sync.window/0`), wherever a sync would
+  show it: the full read is paid only when the narrow one misses. A ref
+  without a start is looked for over the whole sync window alone.
+
+  `FindItem` answers at most the server's `FindCountLimit` worth of items,
+  earliest first, so a busy folder read over a long window is cut short of
+  its later items, where bookings are. A folder whose view the server cut
+  answers `{:error, :truncated}` (`ItemDiscovery.all_item_ids/1`): the event
+  may be past the cut, so its absence there is unproven.
 
   ## Which folders, each read once
 
@@ -36,8 +51,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   A folder the login can only read is never asked, selected or not: nothing
   can have been moved into it, and its refusal would leave the event's
   absence unproven. A folder the login can write to that refuses the read
-  does leave it unproven, unless another folder has the event. A cancelled
-  copy counts as none.
+  does leave it unproven, unless another folder has the event, and so does
+  one read short. A cancelled copy counts as none.
 
   ## An event cached under its item id cannot be proven gone
 
@@ -59,6 +74,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   alias Tymeslot.Integrations.Calendar.Sync
 
   @type answer :: {:ok, [CalendarEvent.t()]} | {:error, :not_found} | {:error, term()}
+
+  @search_margin_days 1
 
   @doc """
   Fetches the event at the item id in `provider_event_id`. `:not_found` when
@@ -82,25 +99,37 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   @doc """
   Looks for the event by its iCalendar UID in the calendars the integration
   has selected, then in the other calendar folders of the login's own
-  mailbox, reading only folders the login can write to.
+  mailbox, reading only folders the login can write to: around the event's
+  `start` where the ref carries one, and then, if no folder has it there,
+  over the whole sync window.
   """
   @spec find_moved_event(ClientConfig.t() | map(), map()) :: answer()
   def find_moved_event(client, event_ref) do
     config = ClientConfig.new(client)
 
     with {:ok, uid} <- search_uid(event_ref) do
-      window = Sync.window()
       selected = config |> Provider.item_client_configs() |> Enum.map(& &1.calendar_id)
 
-      EventSearch.first_found([:selected, :others], fn
-        :selected ->
-          config |> writable_folders(selected) |> first_in(uid, window)
-
-        :others ->
-          with {:ok, others} <- other_folders(config, selected),
-               do: first_in(others, uid, window)
+      event_ref
+      |> search_windows()
+      |> Enum.reduce_while({:error, :not_found}, fn window, _miss ->
+        case search(config, selected, uid, window) do
+          {:error, :not_found} = miss -> {:cont, miss}
+          answer -> {:halt, answer}
+        end
       end)
     end
+  end
+
+  defp search(config, selected, uid, window) do
+    EventSearch.first_found([:selected, :others], fn
+      :selected ->
+        config |> writable_folders(selected) |> first_in(uid, window)
+
+      :others ->
+        with {:ok, others} <- other_folders(config, selected),
+             do: first_in(others, uid, window)
+    end)
   end
 
   # The UID the item carries: the series' for an occurrence, which is cached
@@ -117,11 +146,28 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
     end
   end
 
+  defp search_windows(%{start: %Date{} = date}),
+    do: search_windows(%{start: DateTime.new!(date, ~T[00:00:00])})
+
+  defp search_windows(%{start: %DateTime{} = start}) do
+    [
+      {DateTime.add(start, -@search_margin_days, :day),
+       DateTime.add(start, @search_margin_days, :day)},
+      Sync.window()
+    ]
+  end
+
+  defp search_windows(_event_ref), do: [Sync.window()]
+
   defp first_in(folders, uid, window),
     do: EventSearch.first_found(folders, &in_folder(&1, uid, window))
 
+  # The sync's read (`Provider.list_calendar_items/2`), but refusing a view
+  # the server cut short.
   defp in_folder(folder, uid, {from, to}) do
-    with {:ok, items} <- Provider.list_calendar_items(folder, start_time: from, end_time: to),
+    with {:ok, doc} <- Client.call(folder, Requests.find_item(folder.calendar_id, from, to)),
+         {:ok, ids} <- ItemDiscovery.all_item_ids(doc),
+         {:ok, items} <- ItemDiscovery.fetch_items(folder, ids),
          {:ok, events} <- Provider.normalise_events(items, context(folder, folder.calendar_id)) do
       events
       |> Enum.filter(&match?(%{"ical_uid" => ^uid}, &1.provider_metadata))
