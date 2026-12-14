@@ -52,13 +52,13 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.Freshness
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.ScheduledDeleteQueries
   alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Workers.CalendarEventDeleteWorker

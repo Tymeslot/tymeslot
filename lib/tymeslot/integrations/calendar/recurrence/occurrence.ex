@@ -1,13 +1,13 @@
-defmodule Tymeslot.CalendarGrid.Occurrence do
+defmodule Tymeslot.Integrations.Calendar.Recurrence.Occurrence do
   @moduledoc """
-  What the grid needs to know about an event's place in a recurring series,
-  shared by every write that can take part or all of one (deletes, edits and
-  moves).
+  An event's place in a recurring series, read from the event cache: asked
+  by every write that can take part or all of a series (deletes, edits and
+  moves) and by the guest emails that name one.
 
   Every question is asked of the cached row (`cached_row/1`), which is the
   only copy that reliably says which series and occurrence an event is:
-  callers of the grid writes often pass an address or an optimistic copy
-  built from a form.
+  callers of the writes often pass an address or an optimistic copy built
+  from a form.
   """
 
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries

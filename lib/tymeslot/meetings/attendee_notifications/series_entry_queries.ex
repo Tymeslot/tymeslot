@@ -122,7 +122,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
   end
 
   # A cached row of the series the `:entry` row belongs to, as
-  # `Tymeslot.CalendarGrid.Occurrence.series_address/1` addresses it: by its
+  # `Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1` addresses it: by its
   # master, which a master's own row carries as its provider id, or by its
   # CalDAV resource. Matching an unrelated row only keeps a record longer.
   defp cached_occurrences do

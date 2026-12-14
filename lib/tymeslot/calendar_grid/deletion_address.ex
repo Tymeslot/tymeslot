@@ -9,8 +9,8 @@ defmodule Tymeslot.CalendarGrid.DeletionAddress do
   for how each provider family deletes one).
   """
 
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
 
   @typedoc """

@@ -21,9 +21,9 @@ defmodule Tymeslot.CalendarGrid.Changes do
   alias Tymeslot.CalendarGrid.RepeatRefusal
   alias Tymeslot.CalendarGrid.ScheduledDelete
   alias Tymeslot.CalendarGrid.SeriesEdit
-  alias Tymeslot.CalendarGrid.SeriesStart
   alias Tymeslot.CalendarGrid.WriteQueue.SeriesActivity
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Recurrence.SeriesStart
 
   @doc """
   Applies `changes` to an existing event, writes the whole updated event to

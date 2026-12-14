@@ -75,7 +75,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteQueries do
 
   @doc """
   Whether any cached row of the series at `address` (see
-  `Tymeslot.CalendarGrid.Occurrence.series_address/1`) remains for the
+  `Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1`) remains for the
   integration.
   """
   @spec series_row_exists?(pos_integer(), {:master | :resource, String.t()}) :: boolean()

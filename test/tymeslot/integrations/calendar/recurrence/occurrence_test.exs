@@ -1,10 +1,10 @@
-defmodule Tymeslot.CalendarGrid.OccurrenceTest do
+defmodule Tymeslot.Integrations.Calendar.Recurrence.OccurrenceTest do
   use ExUnit.Case, async: true
 
   @moduletag :calendar
   @moduletag :unit
 
-  alias Tymeslot.CalendarGrid.Occurrence
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
 
   describe "original_start/1 of a Google occurrence" do
     test "reads the UTC stamp its uid ends in, not where it shows now" do

@@ -14,10 +14,10 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider.SeriesTest do
   import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 
   alias Tymeslot.CalendarGrid.Changes
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.DebugCalendarProvider
   alias Tymeslot.Integrations.Calendar.DebugStore
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
 
   setup do
     # A series expands over the window every sync reads, around "now".

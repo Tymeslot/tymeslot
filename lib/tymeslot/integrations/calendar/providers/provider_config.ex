@@ -291,7 +291,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderConfig do
   @doc """
   Whether the provider keeps a repeating series as one resource whose
   occurrences the calendar edits by key, so that
-  `Tymeslot.CalendarGrid.Occurrence.series_family/1` answers `:caldav`: the
+  `Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_family/1` answers `:caldav`: the
   CalDAV family, and the debug calendar, which mirrors it so a development
   calendar exercises every scoped edit.
   """

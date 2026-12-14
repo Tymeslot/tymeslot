@@ -80,12 +80,12 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
 
   alias Tymeslot.CalendarGrid.EventVideo
   alias Tymeslot.CalendarGrid.EventVideoRooms
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.UndeliveredUpdates
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.ColourOverrideQueries
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Integrations.MeetingProvisioning
   alias Tymeslot.Utils.MapKeys
   alias Tymeslot.Workers.SeriesVideoWorker

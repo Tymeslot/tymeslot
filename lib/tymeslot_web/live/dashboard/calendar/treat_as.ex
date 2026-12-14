@@ -22,7 +22,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.TreatAs do
   alias Tymeslot.Availability.Bookability
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventBlocking
-  alias Tymeslot.CalendarGrid.Occurrence
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Integrations.Calendar.Selection
   alias TymeslotWeb.Dashboard.Calendar.Preview
   alias TymeslotWeb.Dashboard.Calendar.SurfaceData
