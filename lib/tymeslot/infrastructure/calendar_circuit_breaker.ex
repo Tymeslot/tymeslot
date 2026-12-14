@@ -6,7 +6,7 @@ defmodule Tymeslot.Infrastructure.CalendarCircuitBreaker do
   """
 
   alias Tymeslot.Infrastructure.ProviderBreakers
-  alias Tymeslot.Integrations.Calendar.CalDAV.Provider, as: CalDAVProvider
+  alias Tymeslot.Integrations.Calendar.CalDAV.ServerDetector
   alias Tymeslot.Integrations.Calendar.ProviderConfig
 
   # Self-hosted providers run every call through a breaker keyed by their
@@ -36,13 +36,13 @@ defmodule Tymeslot.Infrastructure.CalendarCircuitBreaker do
   Self-hosted providers key it by their server's host, and by the provider
   their client carries, which is not always the integration's: a generic
   CalDAV client takes the server type detected from the URL
-  (`CalDAV.Provider.client_provider/1`), so a `:caldav` integration at
+  (`CalDAV.ServerDetector.client_provider/1`), so a `:caldav` integration at
   `/remote.php/dav` trips a `:nextcloud` breaker. Every other provider runs
   through its provider-level breaker, and gets a `nil` host.
   """
   @spec breaker_key(atom(), String.t() | nil) :: {atom(), String.t() | nil}
   def breaker_key(:caldav, base_url),
-    do: {CalDAVProvider.client_provider(base_url), ProviderBreakers.host_from_base_url(base_url)}
+    do: {ServerDetector.client_provider(base_url), ProviderBreakers.host_from_base_url(base_url)}
 
   def breaker_key(provider, base_url) when provider in @host_keyed_providers,
     do: {provider, ProviderBreakers.host_from_base_url(base_url)}

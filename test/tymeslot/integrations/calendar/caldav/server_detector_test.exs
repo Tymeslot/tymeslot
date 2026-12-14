@@ -374,4 +374,22 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ServerDetectorTest do
              ) == :open_xchange
     end
   end
+
+  describe "client_provider/1" do
+    test "is the server type detected from the URL" do
+      assert ServerDetector.client_provider("https://cloud.example.com/remote.php/dav") ==
+               :nextcloud
+
+      assert ServerDetector.client_provider("https://radicale.example.com:5232") == :radicale
+    end
+
+    test "is plain CalDAV for a server whose type gives no client of its own" do
+      assert ServerDetector.client_provider("https://calendar.example.com/caldav/") == :caldav
+      assert ServerDetector.client_provider("https://dav.mailbox.org/caldav/") == :caldav
+    end
+
+    test "is plain CalDAV without a URL" do
+      assert ServerDetector.client_provider(nil) == :caldav
+    end
+  end
 end

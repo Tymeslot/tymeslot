@@ -16,7 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
   """
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Family
-  alias Tymeslot.Integrations.Calendar.CalDAV.Provider, as: CalDAVProvider
+  alias Tymeslot.Integrations.Calendar.CalDAV.ServerDetector
 
   @derive {Inspect, except: [:password]}
   defstruct [
@@ -159,7 +159,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
   defp client_provider(%{provider: provider, base_url: base_url}) do
     case Map.fetch(Family.client_providers(), provider) do
       {:ok, provider_atom} -> provider_atom
-      :error -> CalDAVProvider.client_provider(base_url)
+      :error -> ServerDetector.client_provider(base_url)
     end
   end
 end
