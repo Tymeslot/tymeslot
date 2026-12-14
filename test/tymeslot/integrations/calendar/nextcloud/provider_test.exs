@@ -3,8 +3,8 @@ defmodule Tymeslot.Integrations.Calendar.Nextcloud.ProviderTest do
   @moduletag :integrations
 
   import ExUnit.CaptureLog
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Nextcloud.Provider
   alias Tymeslot.Integrations.Calendar.Shared.ErrorHandler
 

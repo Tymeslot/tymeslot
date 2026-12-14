@@ -118,7 +118,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
     deliberate reap rather than a failure.
   - `:owner` - a process whose exit stops the breaker and drops its persisted
     snapshot, for a breaker that only serves that process (a test's own, see
-    `Tymeslot.Infrastructure.ProviderBreakers`).
+    `Tymeslot.Integrations.Shared.ProviderBreakers`).
   """
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts) do

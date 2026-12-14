@@ -25,9 +25,9 @@ defmodule Tymeslot.Bookings.RescheduleCalendarCheckTest do
   import Tymeslot.AvailabilityTestHelpers
 
   alias Tymeslot.Availability.Bookability
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Reschedule
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.TestMocks
 
@@ -224,7 +224,7 @@ defmodule Tymeslot.Bookings.RescheduleCalendarCheckTest do
   end
 
   defp slots(%{profile: profile, meeting_type: meeting_type, date: date}, reschedule_uid) do
-    AvailabilityCache.invalidate_for_user(profile.user_id)
+    Cache.invalidate_for_user(profile.user_id)
 
     {:ok, slots} =
       Offer.slots_for_date(
@@ -262,6 +262,6 @@ defmodule Tymeslot.Bookings.RescheduleCalendarCheckTest do
 
   defp stub_calendar_result(context, result) do
     TestMocks.setup_calendar_mocks(result: result)
-    AvailabilityCache.invalidate_for_user(context.profile.user_id)
+    Cache.invalidate_for_user(context.profile.user_id)
   end
 end

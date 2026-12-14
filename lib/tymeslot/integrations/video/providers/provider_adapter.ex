@@ -22,8 +22,8 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderAdapter do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Infrastructure.Metrics
-  alias Tymeslot.Infrastructure.ProviderBreakers
-  alias Tymeslot.Infrastructure.VideoCircuitBreaker
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
+  alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
   alias Tymeslot.Integrations.Video.MeetingContext
   alias Tymeslot.Integrations.Video.ProviderConfig
 

@@ -43,14 +43,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   wrong password stop the syncs of everyone else on the same server.
   """
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Infrastructure.ProviderBreakers
   alias Tymeslot.Infrastructure.ResponseTooLargeError
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Exchange.ClientConfig
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
   alias Tymeslot.Integrations.Calendar.Shared.HttpLogging
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
 
   require Logger
 

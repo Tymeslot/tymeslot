@@ -16,7 +16,7 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
   alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Infrastructure.VideoCircuitBreaker
+  alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption

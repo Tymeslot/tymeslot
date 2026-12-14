@@ -16,6 +16,7 @@ defmodule Tymeslot.Auth do
     Authentication,
     EmailChange,
     ErrorFormatter,
+    Events,
     PasswordReset,
     PasswordUpdate,
     RecentAuth,
@@ -28,7 +29,6 @@ defmodule Tymeslot.Auth do
   }
 
   alias Tymeslot.Infrastructure.Config
-  alias Tymeslot.Infrastructure.PubSub
 
   @typedoc "A flow that signs in or manages an account with an email and password."
   @type password_flow :: :login | :signup | :reset
@@ -398,7 +398,7 @@ defmodule Tymeslot.Auth do
   leaving the caller to decide whether a missing subscription is fatal.
   """
   @spec subscribe_to_user_registrations() :: :ok | {:error, term()}
-  defdelegate subscribe_to_user_registrations, to: PubSub
+  defdelegate subscribe_to_user_registrations, to: Events
 
   @doc """
   Publishes a user-registration event to every subscriber.
@@ -413,7 +413,7 @@ defmodule Tymeslot.Auth do
           optional(atom()) => term()
         }) ::
           :ok
-  defdelegate broadcast_user_registered(user), to: PubSub
+  defdelegate broadcast_user_registered(user), to: Events
 
   @doc """
   Generates a fresh verification token for a user and persists it without sending an email.
@@ -516,7 +516,7 @@ defmodule Tymeslot.Auth do
   `{:account_deletion_requested, user_id}`.
   """
   @spec subscribe_to_account(pos_integer()) :: :ok | {:error, term()}
-  defdelegate subscribe_to_account(user_id), to: PubSub
+  defdelegate subscribe_to_account(user_id), to: Events
 
   @doc """
   The reasons the deletion dialog offers, as stored values. See

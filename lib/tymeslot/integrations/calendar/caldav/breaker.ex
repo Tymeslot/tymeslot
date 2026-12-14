@@ -9,8 +9,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Breaker do
   re-raises a breaker exit.
   """
 
-  alias Tymeslot.Infrastructure.{CalendarCircuitBreaker, ProviderBreakers}
   alias Tymeslot.Integrations.Calendar.CalDAV.Base
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
 
   @doc """
   Runs `fun` under the breaker for `client`'s provider and server host,

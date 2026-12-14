@@ -10,7 +10,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorkerTest do
   import Tymeslot.Factory
 
   alias Oban.Job
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.HealthCheck.Monitor
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.SyncOutlookCalendarWorker

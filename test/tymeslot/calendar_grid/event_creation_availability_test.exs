@@ -133,7 +133,7 @@ defmodule Tymeslot.CalendarGrid.EventCreationAvailabilityTest do
   end
 
   # The day-level answer the booking page's month grid renders, which is the
-  # surface `AvailabilityCache` memoises.
+  # surface `Availability.Cache` memoises.
   defp offered?(profile, date) do
     request = %{profile: profile, user_timezone: "Etc/UTC", meeting_type: nil}
 

@@ -5,7 +5,7 @@ defmodule Tymeslot.Workers.AltchaSpentChallengePurgeWorkerTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
 
-  alias Tymeslot.Security.Captcha.{SpentChallengeQueries, SpentChallengeSchema}
+  alias Tymeslot.Captcha.{SpentChallengeQueries, SpentChallengeSchema}
   alias Tymeslot.Workers.AltchaSpentChallengePurgeWorker
 
   test "the worker purges with a five-minute grace" do

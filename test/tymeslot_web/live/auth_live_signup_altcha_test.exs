@@ -13,8 +13,8 @@ defmodule TymeslotWeb.AuthLiveSignupAltchaTest do
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Tymeslot.Auth.UserSchema
+  alias Tymeslot.Captcha.Altcha
   alias Tymeslot.Repo
-  alias Tymeslot.Security.Captcha.Altcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.AltchaHelpers
 

@@ -8,8 +8,8 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
   import Tymeslot.TestHelpers.Eventually
   import Tymeslot.Test.RecaptchaKeys
 
+  alias Tymeslot.Captcha.RecaptchaHelpers
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Test.SuiteConfig

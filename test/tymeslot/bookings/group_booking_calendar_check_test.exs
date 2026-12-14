@@ -20,9 +20,9 @@ defmodule Tymeslot.Bookings.GroupBookingCalendarCheckTest do
 
   import Tymeslot.AvailabilityTestHelpers
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Create
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.TestMocks
 
@@ -127,7 +127,7 @@ defmodule Tymeslot.Bookings.GroupBookingCalendarCheckTest do
   end
 
   defp ten_oclock_slot(%{profile: profile, meeting_type: meeting_type, date: date}) do
-    AvailabilityCache.invalidate_for_user(profile.user_id)
+    Cache.invalidate_for_user(profile.user_id)
 
     {:ok, slots} =
       Offer.slots_for_date(
@@ -154,6 +154,6 @@ defmodule Tymeslot.Bookings.GroupBookingCalendarCheckTest do
 
   defp stub_calendar_events(context, events) do
     TestMocks.setup_calendar_mocks(result: {:ok, events})
-    AvailabilityCache.invalidate_for_user(context.profile.user_id)
+    Cache.invalidate_for_user(context.profile.user_id)
   end
 end

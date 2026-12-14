@@ -14,9 +14,9 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
   import Tymeslot.WorkerTestHelpers, only: [expect_mirotalk_group_success: 0]
 
   alias Ecto.Changeset
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Bookings.Create
   alias Tymeslot.EmailServiceMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
@@ -229,7 +229,7 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
     :ok = Phoenix.PubSub.subscribe(Tymeslot.PubSub, SeatBroadcast.topic(type_id))
 
     cache_key =
-      AvailabilityCache.availability_range_key(
+      Cache.availability_range_key(
         ctx.user.id,
         Date.utc_today(),
         Date.add(Date.utc_today(), 41),
@@ -239,12 +239,12 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
         nil
       )
 
-    AvailabilityCache.put(cache_key, {:ok, %{"seeded" => true}})
+    Cache.put(cache_key, {:ok, %{"seeded" => true}})
 
     assert {:ok, _meeting} = execute(ctx, "one@example.com")
 
     assert_receive {:seat_update, ^type_id}
-    assert AvailabilityCache.get_or_compute(cache_key, fn -> :recomputed end) == :recomputed
+    assert Cache.get_or_compute(cache_key, fn -> :recomputed end) == :recomputed
   end
 
   describe "video rooms" do

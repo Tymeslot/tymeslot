@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
   import Tymeslot.AppSettingsEnvHelpers
 
   alias Tymeslot.AppSettings
-  alias Tymeslot.Security.Captcha.Altcha
+  alias Tymeslot.Captcha.Altcha
   alias TymeslotWeb.Dev.CaptchaController
   alias TymeslotWeb.Router
 

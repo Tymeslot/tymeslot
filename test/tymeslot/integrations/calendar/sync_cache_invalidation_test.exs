@@ -16,14 +16,14 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
   @moduletag :unit
   @moduletag sync: :global_state
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.Sync
 
   setup do
     # DataCase already clears the cache, but be explicit — these tests
     # assert cache contents as the observable signal.
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
     :ok
   end
 
@@ -53,7 +53,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
       # The cache entry represents the pre-sync "these slots are free" answer
       # that would be served to the booking page until invalidation or TTL.
       range_key =
-        AvailabilityCache.availability_range_key(
+        Cache.availability_range_key(
           user.id,
           ~D[2026-06-01],
           ~D[2026-06-07],
@@ -65,10 +65,10 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
 
       stale_range = {:stale, :range}
 
-      AvailabilityCache.put(range_key, stale_range)
+      Cache.put(range_key, stale_range)
 
       # Sanity: the cache really is populated with the stale response.
-      assert AvailabilityCache.get_or_compute(range_key, fn -> :recomputed end) == stale_range
+      assert Cache.get_or_compute(range_key, fn -> :recomputed end) == stale_range
 
       # A provider sync persists a new blocking event for this user.
       event = build_timed_event(integration, uid: "cache-invalidation-evt-1")
@@ -78,7 +78,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
       # After sync, a subsequent availability lookup must NOT return the
       # stale pre-sync response — the compute lambda must fire and its
       # fresh result be served instead.
-      assert AvailabilityCache.get_or_compute(range_key, fn -> :recomputed_range end) ==
+      assert Cache.get_or_compute(range_key, fn -> :recomputed_range end) ==
                :recomputed_range
     end
 
@@ -88,7 +88,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
       integration = insert(:calendar_integration, user: owner)
 
       owner_key =
-        AvailabilityCache.availability_range_key(
+        Cache.availability_range_key(
           owner.id,
           ~D[2026-07-01],
           ~D[2026-07-07],
@@ -99,7 +99,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
         )
 
       other_key =
-        AvailabilityCache.availability_range_key(
+        Cache.availability_range_key(
           other_user.id,
           ~D[2026-07-01],
           ~D[2026-07-07],
@@ -112,19 +112,19 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
       owner_stale = {:stale, :owner}
       other_value = {:live, :other}
 
-      AvailabilityCache.put(owner_key, owner_stale)
-      AvailabilityCache.put(other_key, other_value)
+      Cache.put(owner_key, owner_stale)
+      Cache.put(other_key, other_value)
 
       event = build_timed_event(integration, uid: "cache-invalidation-evt-scope")
 
       assert :ok = Sync.persist_normalised_events(integration, [event])
 
       # Owner's cache was dropped — lambda fires and returns its value.
-      assert AvailabilityCache.get_or_compute(owner_key, fn -> :recomputed end) == :recomputed
+      assert Cache.get_or_compute(owner_key, fn -> :recomputed end) == :recomputed
 
       # Unrelated user's cache is untouched — still returns the prior value
       # without invoking the compute fun.
-      assert AvailabilityCache.get_or_compute(other_key, fn -> :should_not_run end) ==
+      assert Cache.get_or_compute(other_key, fn -> :should_not_run end) ==
                other_value
     end
 
@@ -133,7 +133,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
       integration = insert(:calendar_integration, user: user)
 
       key =
-        AvailabilityCache.availability_range_key(
+        Cache.availability_range_key(
           user.id,
           ~D[2026-08-01],
           ~D[2026-08-07],
@@ -144,13 +144,13 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
         )
 
       value = {:live, :empty_sync}
-      AvailabilityCache.put(key, value)
+      Cache.put(key, value)
 
       assert :ok = Sync.persist_normalised_events(integration, [])
 
       # An empty sync batch is a no-op; the cache stays intact so we do not
       # needlessly hammer the availability compute path.
-      assert AvailabilityCache.get_or_compute(key, fn -> :should_not_run end) == value
+      assert Cache.get_or_compute(key, fn -> :should_not_run end) == value
     end
 
     test "post_commit_reconciliation alone (transactional path) still invalidates the cache" do
@@ -161,7 +161,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
       integration = insert(:calendar_integration, user: user)
 
       key =
-        AvailabilityCache.availability_range_key(
+        Cache.availability_range_key(
           user.id,
           ~D[2026-09-01],
           ~D[2026-09-07],
@@ -171,14 +171,14 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
           nil
         )
 
-      AvailabilityCache.put(key, {:stale, :transactional})
+      Cache.put(key, {:stale, :transactional})
 
       event = build_timed_event(integration, uid: "cache-invalidation-evt-transactional")
 
       assert {:ok, _count} = Sync.upsert_cache(integration, [event])
       assert :ok = Sync.post_commit_reconciliation(integration, [event])
 
-      assert AvailabilityCache.get_or_compute(key, fn -> :recomputed end) == :recomputed
+      assert Cache.get_or_compute(key, fn -> :recomputed end) == :recomputed
     end
 
     test "deletion-only sync invalidates the cache via invalidate_cache_for_user/1" do
@@ -191,7 +191,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
       integration = insert(:calendar_integration, user: user)
 
       key =
-        AvailabilityCache.availability_range_key(
+        Cache.availability_range_key(
           user.id,
           ~D[2026-10-01],
           ~D[2026-10-07],
@@ -201,27 +201,27 @@ defmodule Tymeslot.Integrations.Calendar.SyncCacheInvalidationTest do
           nil
         )
 
-      AvailabilityCache.put(key, {:stale, :deletion_only})
+      Cache.put(key, {:stale, :deletion_only})
 
       assert :ok = Sync.invalidate_cache_for_user(integration)
 
-      assert AvailabilityCache.get_or_compute(key, fn -> :recomputed end) == :recomputed
+      assert Cache.get_or_compute(key, fn -> :recomputed end) == :recomputed
     end
 
     test "invalidate_cache_for_user/1 returns :ok even when the ETS table is absent" do
-      # Regression: if AvailabilityCache is mid-restart its ETS table is gone
+      # Regression: if Cache is mid-restart its ETS table is gone
       # and :ets.match_delete raises ArgumentError. A committed sync transaction
       # must not propagate that crash — the function must return :ok regardless.
       #
       # We simulate the mid-restart window by deleting the ETS table directly.
       # The table is :public so any process can drop it. We restore state by
-      # re-creating the table and handing ownership to the AvailabilityCache
+      # re-creating the table and handing ownership to the availability cache
       # GenServer — if ownership stays with the test process, the table would
       # be dropped when this process exits, poisoning subsequent tests.
       user = insert(:user)
       integration = insert(:calendar_integration, user: user)
 
-      cache_pid = Process.whereis(AvailabilityCache)
+      cache_pid = Process.whereis(Cache)
       :ets.delete(:availability_cache)
 
       try do

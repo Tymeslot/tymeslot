@@ -16,7 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.RegistrationTest do
   @moduletag :integrations
   @moduletag :calendar
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Exchange.Provider
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry

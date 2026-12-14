@@ -27,12 +27,12 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyTest do
   import Tymeslot.Test.ClockHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Availability.TimeSlots
   alias Tymeslot.AvailabilityTestHelpers
   alias Tymeslot.Bookings.Create
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.TestMocks
   alias Tymeslot.Utils.DateTimeUtils
@@ -111,7 +111,7 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyTest do
       end)
 
       # Display path with the blocking event, once a sync drops the cached window.
-      AvailabilityCache.invalidate_for_user(user.id)
+      Cache.invalidate_for_user(user.id)
       slots_with_block = offered(profile, target_date, "30min")
 
       assert slots_with_block == [],

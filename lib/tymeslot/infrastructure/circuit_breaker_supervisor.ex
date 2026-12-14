@@ -1,11 +1,13 @@
 defmodule Tymeslot.Infrastructure.CircuitBreakerSupervisor do
   @moduledoc """
   Supervisor for circuit breakers used in the application.
+
+  Besides the email breaker and the registry and dynamic supervisor that host
+  breakers start under, it supervises the provider breakers it is started
+  with, as child specs under `:provider_breakers`.
   """
 
   use Supervisor
-
-  alias Tymeslot.Infrastructure.ProviderBreakers
 
   @email_breaker_name :email_service_breaker
 
@@ -16,7 +18,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerSupervisor do
     half_open_requests: 2
   }
 
-  @spec start_link(any()) :: Supervisor.on_start()
+  @spec start_link(keyword()) :: Supervisor.on_start()
   def start_link(init_arg) do
     Supervisor.start_link(__MODULE__, init_arg, name: __MODULE__)
   end
@@ -42,7 +44,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerSupervisor do
     do: div(@email_breaker_config.recovery_timeout, 1_000)
 
   @impl Supervisor
-  def init(_init_arg) do
+  def init(init_arg) do
     # Own the shared state table so its entries survive individual breaker GenServers
     # crashing and being restarted on the same BEAM. The table is lost only when this
     # supervisor exits (BEAM shutdown / full application restart) — not across deploys.
@@ -67,9 +69,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerSupervisor do
       )
     ]
 
-    children =
-      ProviderBreakers.child_specs(:calendar) ++
-        ProviderBreakers.child_specs(:video) ++ dynamic_breakers ++ other_breakers
+    children = Keyword.get(init_arg, :provider_breakers, []) ++ dynamic_breakers ++ other_breakers
 
     Supervisor.init(children, strategy: :one_for_one)
   end

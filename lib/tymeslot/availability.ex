@@ -8,7 +8,7 @@ defmodule Tymeslot.Availability do
   page labels (`Tymeslot.Availability.BookableWindows`).
 
   The slot engine caches a host's offered days and the booking-window events
-  it folds them from (`Tymeslot.Infrastructure.AvailabilityCache`), keyed by
+  it folds them from (`Tymeslot.Availability.Cache`), keyed by
   user. Anything that changes an input of that computation (the host's
   timezone or booking limits, a schedule, time off, a meeting type, a
   booking, a calendar or its events) calls `changed/1` once it has committed,
@@ -28,11 +28,11 @@ defmodule Tymeslot.Availability do
 
   alias Tymeslot.Availability.AvailabilityScheduleSchema
   alias Tymeslot.Availability.BookableWindows
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.TimeOff
   alias Tymeslot.Availability.TimeSlots
   alias Tymeslot.Availability.WeeklyHours
   alias Tymeslot.Availability.WeekPreview
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Profiles.ProfileSchema
@@ -75,7 +75,7 @@ defmodule Tymeslot.Availability do
   def changed(nil), do: :ok
 
   def changed(user_id) when is_integer(user_id) do
-    AvailabilityCache.invalidate_for_user(user_id)
+    Cache.invalidate_for_user(user_id)
     broadcast(user_id)
   end
 
@@ -117,7 +117,7 @@ defmodule Tymeslot.Availability do
   weekly hours, or a meeting type's name, length or place. Clears the
   cached availability ranges and keeps the cached calendar events, whose
   window depends only on the host's calendars and their schedules'
-  booking windows (`AvailabilityCache.invalidate_ranges_for_user/1`). Takes
+  booking windows (`Cache.invalidate_ranges_for_user/1`). Takes
   what `changed/1` takes. Anything else, a booking, a calendar or a
   schedule's booking policy, calls `changed/1`.
   """
@@ -126,7 +126,7 @@ defmodule Tymeslot.Availability do
   def offer_changed(nil), do: :ok
 
   def offer_changed(user_id) when is_integer(user_id),
-    do: AvailabilityCache.invalidate_ranges_for_user(user_id)
+    do: Cache.invalidate_ranges_for_user(user_id)
 
   def offer_changed(%ProfileSchema{user_id: user_id}), do: offer_changed(user_id)
 

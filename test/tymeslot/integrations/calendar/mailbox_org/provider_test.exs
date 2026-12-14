@@ -4,7 +4,7 @@ defmodule Tymeslot.Integrations.Calendar.MailboxOrg.ProviderTest do
 
   import Tymeslot.CalDAVTestHelpers
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.MailboxOrg.Provider
 
   setup do

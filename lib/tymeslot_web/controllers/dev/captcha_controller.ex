@@ -45,7 +45,7 @@ defmodule TymeslotWeb.Dev.CaptchaController do
   alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings
   alias Tymeslot.AppSettings.Choices
-  alias Tymeslot.Security.Captcha.Altcha
+  alias Tymeslot.Captcha.Altcha
 
   @providers ~w(none recaptcha altcha)
   @switches [{"on", true}, {"off", false}]

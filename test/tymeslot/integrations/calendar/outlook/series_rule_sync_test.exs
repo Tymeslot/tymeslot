@@ -15,7 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesRuleSyncTest do
   import ExUnit.CaptureLog
   import Mox
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookAPI
   alias Tymeslot.Integrations.Calendar.Outlook.DeltaSync
   alias Tymeslot.Integrations.Calendar.Outlook.GraphSubscription

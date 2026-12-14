@@ -8,11 +8,11 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
 
   alias Ecto.Changeset
   alias Tymeslot.BookingPages
+  alias Tymeslot.Captcha
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.Scheduling.LinkAccessPolicy
-  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Themes.Catalog
   alias Tymeslot.Utils.UrlBuilder

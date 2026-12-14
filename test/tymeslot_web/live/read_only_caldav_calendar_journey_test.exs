@@ -25,7 +25,7 @@ defmodule TymeslotWeb.ReadOnlyCalDAVCalendarJourneyTest do
   import Tymeslot.Factory
   import Tymeslot.TestHelpers.Eventually
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
@@ -45,7 +45,7 @@ defmodule TymeslotWeb.ReadOnlyCalDAVCalendarJourneyTest do
     on_exit(fn -> Application.put_env(:tymeslot, :calendar_module, previous) end)
 
     TestMocks.setup_email_mocks()
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
 
     recaptcha = Application.get_env(:tymeslot, :captcha, [])
     Application.put_env(:tymeslot, :captcha, Keyword.put(recaptcha, :booking_enabled, false))

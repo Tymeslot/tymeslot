@@ -56,9 +56,9 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
 
   import Phoenix.Component, only: [assign: 3]
 
+  alias Tymeslot.Captcha
   alias Tymeslot.Demo
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
   alias Tymeslot.Security.SubmitTiming

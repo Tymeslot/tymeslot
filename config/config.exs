@@ -135,7 +135,7 @@ config :tymeslot,
   # The Oban crontab, one definition for every environment that runs the cron
   # service (dev and production; test does not). The environment's Oban
   # config only switches the service on with `cron: []`, and
-  # Tymeslot.Infrastructure.ObanCron.extend/1 fills this in at startup.
+  # Tymeslot.Application.ObanCron.extend/1 fills this in at startup.
   oban_crontab: [
     # Run every 30 minutes for Oban maintenance
     {"*/30 * * * *", Tymeslot.Workers.ObanMaintenanceWorker},
@@ -204,7 +204,7 @@ config :tymeslot,
 
   # Additional Oban crontab entries - none by default. An external layer adds
   # its periodic workers here; they are appended to the crontab at startup
-  # (see Tymeslot.Infrastructure.ObanCron.extend/1).
+  # (see Tymeslot.Application.ObanCron.extend/1).
   oban_additional_crontab: [],
 
   # Payment-event handler - nil by default. An external layer can provide a
@@ -595,6 +595,14 @@ config :tymeslot, :auth,
 # Social Authentication Configuration moved to runtime.exs (needs runtime env vars)
 
 config :tymeslot, :transcoder, Tymeslot.Media.Transcoder
+
+# The modules `Tymeslot.Infrastructure.Config` hands out; config/test.exs
+# replaces them with mocks.
+config :tymeslot,
+  user_queries_module: Tymeslot.Auth.UserQueries,
+  email_service_module: Tymeslot.Emails.EmailService,
+  google_calendar_api_module: Tymeslot.Integrations.Calendar.Google.CalendarAPI,
+  outlook_calendar_api_module: Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
 
 # Provider enable/disable switches
 config :tymeslot, :video_providers, %{

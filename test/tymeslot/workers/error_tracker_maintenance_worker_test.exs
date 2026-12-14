@@ -13,8 +13,8 @@ defmodule Tymeslot.Workers.ErrorTrackerMaintenanceWorkerTest do
   alias ErrorTracker.Error
   alias ErrorTracker.Occurrence
   alias Oban.Cron.Expression
+  alias Tymeslot.Application.ObanCron
   alias Tymeslot.Infrastructure.ErrorTracking.ReasonScrubber
-  alias Tymeslot.Infrastructure.ObanCron
   alias Tymeslot.Workers.ErrorTrackerMaintenanceWorker
 
   describe "perform/1" do

@@ -21,7 +21,7 @@ defmodule TymeslotWeb.AdminLive.BotProtectionSettingsTest do
   import Tymeslot.Test.RecaptchaKeys, only: [delete_recaptcha_keys: 0, put_booking_toggle_var: 1]
 
   alias Tymeslot.AppSettings
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.Cache
   alias TymeslotWeb.BookingDriver
 
   setup do
@@ -56,7 +56,7 @@ defmodule TymeslotWeb.AdminLive.BotProtectionSettingsTest do
     test "choosing ALTCHA in the admin panel switches the booking form",
          %{conn: conn} = tags do
       Mox.set_mox_from_context(tags)
-      AvailabilityCache.clear_all()
+      Cache.clear_all()
 
       Mox.stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user, _from, _to ->
         {:ok, []}

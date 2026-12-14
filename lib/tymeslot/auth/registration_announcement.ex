@@ -14,7 +14,7 @@ defmodule Tymeslot.Auth.RegistrationAnnouncement do
   """
 
   alias Tymeslot.AppEnv
-  alias Tymeslot.Infrastructure.PubSub
+  alias Tymeslot.Auth.Events
   alias Tymeslot.Workers.UserRegisteredHookWorker
 
   @doc """
@@ -40,5 +40,5 @@ defmodule Tymeslot.Auth.RegistrationAnnouncement do
   after the account has committed.
   """
   @spec announce(struct()) :: :ok
-  def announce(user), do: PubSub.broadcast_user_registered(user)
+  def announce(user), do: Events.broadcast_user_registered(user)
 end

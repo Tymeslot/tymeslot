@@ -23,9 +23,9 @@ defmodule Tymeslot.Availability.BookingLimitsFarZonesTest do
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.Test.ClockHelpers
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Create
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
 
   setup do
@@ -105,7 +105,7 @@ defmodule Tymeslot.Availability.BookingLimitsFarZonesTest do
       status: :confirmed
     )
 
-    AvailabilityCache.invalidate_for_user(host.user.id)
+    Cache.invalidate_for_user(host.user.id)
   end
 
   defp available_day?(host, date, booker) do

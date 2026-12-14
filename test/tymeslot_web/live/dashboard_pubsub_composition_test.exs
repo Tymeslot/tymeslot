@@ -47,26 +47,11 @@ defmodule TymeslotWeb.DashboardPubsubCompositionTest do
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.DashboardCache
   alias Tymeslot.Integrations.Calendar
-
-  setup_all do
-    case Process.whereis(DashboardCache) do
-      nil -> start_supervised!(DashboardCache)
-      _pid -> :ok
-    end
-
-    :ok
-  end
 
   setup :setup_dashboard_user
   setup :set_mox_from_context
   setup :verify_on_exit!
-
-  setup do
-    DashboardCache.clear_all()
-    :ok
-  end
 
   describe "calendar_list_refreshed — selection filter at the LiveView seam" do
     @tag :capture_log

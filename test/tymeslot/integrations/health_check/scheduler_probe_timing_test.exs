@@ -15,7 +15,7 @@ defmodule Tymeslot.Integrations.HealthCheck.SchedulerProbeTimingTest do
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.HealthCheck.Scheduler
   alias Tymeslot.Workers.{IntegrationHealthSweepWorker, IntegrationHealthWorker}
