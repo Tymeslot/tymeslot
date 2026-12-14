@@ -5,7 +5,9 @@ defmodule CredoChecks.ContextDirection do
   Each rule pairs a source directory with the contexts its files may not name.
   A file under the directory may not alias, call or otherwise mention a module
   at or below any of those contexts, written in full (`Tymeslot.Payments`) or
-  through a multi-alias (`alias Tymeslot.{Payments, Locales}`).
+  through a multi-alias (`alias Tymeslot.{Payments, Locales}`). A context
+  given as `{:exactly, aliases}` forbids that module alone, for a context
+  module whose namespace also holds the modules below it.
 
   ## Rules
 
@@ -14,6 +16,16 @@ defmodule CredoChecks.ContextDirection do
     text a booking puts in a calendar event is written in
     `Tymeslot.Meetings.CalendarEventBuilder` and `Tymeslot.Meetings.CalendarText`,
     which call down into it.
+  - `lib/tymeslot/integrations/video/` may not name the module
+    `Tymeslot.Integrations.Video`. The video context is built on the modules
+    in that directory; they reach each other directly.
+  - `lib/tymeslot/integrations/shared/` may not name
+    `Tymeslot.Integrations.Calendar.Management` or the module
+    `Tymeslot.Integrations.Video`. Both contexts are built on the shared
+    layer, reconnect flagging included.
+
+  Only direct references are seen: a shared module calling something that
+  reads a context closes the same loop unnoticed.
 
   Tests and migrations are exempt.
   """
@@ -35,7 +47,8 @@ defmodule CredoChecks.ContextDirection do
       params: [
         rules:
           "Override the rules: a list of `{path_fragment, [forbidden_context_aliases]}`, " <>
-            "where each forbidden context is an alias list such as `[:Tymeslot, :Payments]`."
+            "where each forbidden context is an alias list such as `[:Tymeslot, :Payments]`, " <>
+            "or `{:exactly, aliases}` to forbid that module but not the modules below it."
       ]
     ]
 
@@ -47,6 +60,15 @@ defmodule CredoChecks.ContextDirection do
      [
        [:Tymeslot, :CustomFields],
        [:Tymeslot, :Payments]
+     ]},
+    {"lib/tymeslot/integrations/video/",
+     [
+       {:exactly, [:Tymeslot, :Integrations, :Video]}
+     ]},
+    {"lib/tymeslot/integrations/shared/",
+     [
+       [:Tymeslot, :Integrations, :Calendar, :Management],
+       {:exactly, [:Tymeslot, :Integrations, :Video]}
      ]}
   ]
 
@@ -117,7 +139,14 @@ defmodule CredoChecks.ContextDirection do
   defp traverse(ast, acc, _forbidden), do: {ast, acc}
 
   defp match(aliases, forbidden) do
-    Enum.find(forbidden, &List.starts_with?(aliases, &1))
+    Enum.find_value(forbidden, &forbidden_name(&1, aliases))
+  end
+
+  defp forbidden_name({:exactly, context}, aliases) when aliases == context, do: context
+  defp forbidden_name({:exactly, _context}, _aliases), do: nil
+
+  defp forbidden_name(context, aliases) do
+    if List.starts_with?(aliases, context), do: context
   end
 
   defp issue_for({line, context}, issue_meta) do

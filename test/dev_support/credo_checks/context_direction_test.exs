@@ -83,6 +83,81 @@ defmodule CredoChecks.ContextDirectionTest do
     end
   end
 
+  describe "a context forbidden as exactly one module" do
+    @video_file "lib/tymeslot/integrations/video/rooms.ex"
+    @shared_file "lib/tymeslot/integrations/shared/reauth_handling.ex"
+
+    test "flags the video context named from inside its own directory" do
+      """
+      defmodule Tymeslot.Integrations.Video.Rooms do
+        alias Tymeslot.Integrations.Video
+
+        def fetch(id, user_id), do: Video.fetch_integration_for_user(id, user_id)
+      end
+      """
+      |> to_source_file(@video_file)
+      |> run_check(ContextDirection)
+      |> assert_issue(fn issue ->
+        assert issue.trigger == "Tymeslot.Integrations.Video"
+        assert issue.line_no == 2
+      end)
+    end
+
+    test "flags the video context inside a multi-alias" do
+      """
+      defmodule Tymeslot.Integrations.Video.Rooms do
+        alias Tymeslot.Integrations.{Shared, Video}
+      end
+      """
+      |> to_source_file(@video_file)
+      |> run_check(ContextDirection)
+      |> assert_issue(fn issue -> assert issue.trigger == "Tymeslot.Integrations.Video" end)
+    end
+
+    test "allows the modules below the video context" do
+      """
+      defmodule Tymeslot.Integrations.Video.Rooms do
+        alias Tymeslot.Integrations.Video.IntegrationLookup
+        alias Tymeslot.Integrations.Video.{VideoIntegrationQueries, VideoIntegrationSchema}
+
+        def fetch(id, user_id), do: IntegrationLookup.fetch_integration_for_user(id, user_id)
+      end
+      """
+      |> to_source_file(@video_file)
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+
+    test "flags either context named from the shared layer" do
+      """
+      defmodule Tymeslot.Integrations.Shared.ReauthHandling do
+        alias Tymeslot.Integrations.Calendar.{CalendarIntegrationQueries, Management}
+        alias Tymeslot.Integrations.Video
+      end
+      """
+      |> to_source_file(@shared_file)
+      |> run_check(ContextDirection)
+      |> assert_issues(fn issues ->
+        assert issues |> Enum.map(& &1.trigger) |> Enum.sort() == [
+                 "Tymeslot.Integrations.Calendar.Management",
+                 "Tymeslot.Integrations.Video"
+               ]
+      end)
+    end
+
+    test "allows the shared layer the queries and schemas below the contexts" do
+      """
+      defmodule Tymeslot.Integrations.Shared.IntegrationTypes do
+        alias Tymeslot.Integrations.Calendar.{CalendarIntegrationQueries, CalendarIntegrationSchema}
+        alias Tymeslot.Integrations.Video.{VideoIntegrationQueries, VideoIntegrationSchema}
+      end
+      """
+      |> to_source_file(@shared_file)
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+  end
+
   describe "files the rules do not cover" do
     test "allows a forbidden context outside the directory" do
       """
