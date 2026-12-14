@@ -31,7 +31,7 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.MeetingTypes.{FormValidation, MeetingTypeQueries, MeetingTypeSchema, Slugs}
+  alias Tymeslot.MeetingTypes.{FormValidation, MeetingTypeQueries, SlugRules, Slugs}
   alias Tymeslot.Repo
   alias Tymeslot.Validation.Constraints
 
@@ -179,10 +179,10 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   # The host never chose this link, so one they cannot have is replaced
   # rather than refused.
   defp unique_slug(name, user_id, existing) do
-    slug = Slugs.to_slug(%{name: name})
-    taken = MapSet.new(existing, &Slugs.effective_slug/1)
+    slug = SlugRules.from_name(name)
+    taken = MapSet.new(existing, &SlugRules.effective/1)
 
-    if slug == "" or String.length(slug) > 80 or MeetingTypeSchema.reserved_slug?(slug) or
+    if slug == "" or String.length(slug) > SlugRules.max_length() or SlugRules.reserved?(slug) or
          MapSet.member?(taken, slug) or BookingPages.slug_in_use?(user_id, slug),
        do: Slugs.generate_random_slug(user_id),
        else: slug

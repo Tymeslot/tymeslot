@@ -35,7 +35,7 @@ defmodule Tymeslot.ContentTranslations do
   alias Tymeslot.Locales
   alias Tymeslot.MeetingTypes.LocationSelection
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
-  alias Tymeslot.MeetingTypes.Slugs
+  alias Tymeslot.MeetingTypes.SlugRules
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Validation.Constraints
   alias Tymeslot.Venues.VenueSchema
@@ -480,7 +480,7 @@ defmodule Tymeslot.ContentTranslations do
     # A type without a custom slug is addressed by its name's slug: pinned
     # here, so the translated name does not move its address.
     meeting_type
-    |> Map.put(:slug, Slugs.effective_slug(meeting_type))
+    |> Map.put(:slug, SlugRules.effective(meeting_type))
     |> replace_fields(entries, [:name, :description])
     |> Map.put(
       :custom_fields,
