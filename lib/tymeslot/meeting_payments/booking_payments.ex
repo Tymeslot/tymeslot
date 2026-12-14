@@ -225,9 +225,9 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
 
   Only the seats live when it is read count: a payment linked to a
   participant who has not cancelled. A payment whose hold never became a
-  seat is settled by its own path (one refused at checkout by
-  `Tymeslot.MeetingPayments.Workers.RefundLatePayment`), so it is not
-  refunded twice, nor counted as a paid seat. A participant who left before the host cancelled is not
+  seat is settled by its own path (one refused at checkout gets a
+  `:late_payment` refund), so it is not refunded twice, nor counted as a
+  paid seat. A participant who left before the host cancelled is not
   refunded here either: leaving refunds nothing automatically, and the
   host can still refund them from the payments page.
   """
