@@ -351,7 +351,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
       view |> element("button[phx-click='slack_connect']") |> render_click()
       html = render(view)
 
-      assert html =~ "Automation is available on Pro plans."
+      assert html =~ "Automation is not included in your current plan."
       refute html =~ "Your plan does not include Slack notifications"
       refute_redirected(view)
     end
@@ -371,7 +371,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
       view |> element("button", "Reconnect") |> render_click()
       html = render(view)
 
-      assert html =~ "Automation is available on Pro plans."
+      assert html =~ "Automation is not included in your current plan."
       refute_redirected(view)
     end
 

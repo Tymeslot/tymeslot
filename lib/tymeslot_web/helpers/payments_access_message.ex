@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Helpers.PaymentsAccessMessage do
   def for_reason(:feature_disabled),
     do: dgettext("dashboard_payments", "Meeting payments are not enabled for this account.")
 
-  def for_reason(reason) when reason in [:pro_required, :insufficient_plan],
+  def for_reason(:insufficient_plan),
     do: dgettext("dashboard_payments", "Meeting payments require an upgraded plan.")
 
   def for_reason(:feature_access_checker_failed),

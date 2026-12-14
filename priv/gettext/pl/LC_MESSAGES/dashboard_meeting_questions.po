@@ -52,7 +52,7 @@ msgstr "Zmiana typu wyczyści skonfigurowane ustawienia (opcje, treść, min/mak
 msgid "Controls how the booker enters their answer."
 msgstr "Określa, w jaki sposób rezerwujący wpisuje odpowiedź."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/custom_questions_section.ex
+#: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Custom booking questions are not available on your current plan."
 msgstr "Własne pytania w rezerwacji nie są dostępne w obecnym planie."

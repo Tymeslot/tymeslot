@@ -76,11 +76,6 @@ msgstr "Connecter un calendrier"
 msgid "Couldn't save changes"
 msgstr "Impossible d’enregistrer les modifications"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
-#, elixir-autogen, elixir-format
-msgid "Custom booking questions are available on Pro plans."
-msgstr "Les questions de réservation personnalisées sont disponibles avec les forfaits Pro."
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/details_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Description (optional)"

@@ -245,7 +245,7 @@ defmodule Tymeslot.MeetingTypes.DuplicateMeetingTypeTest do
           ]
         )
 
-      assert {:error, :insufficient_plan} = MeetingTypes.duplicate_meeting_type(source)
+      assert {:error, :custom_questions_not_allowed} = MeetingTypes.duplicate_meeting_type(source)
       assert length(MeetingTypes.get_all_meeting_types(user.id)) == 1
     end
   end

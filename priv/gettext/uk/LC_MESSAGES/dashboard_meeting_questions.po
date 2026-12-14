@@ -52,7 +52,7 @@ msgstr "Зміна типу призведе до видалення ваших 
 msgid "Controls how the booker enters their answer."
 msgstr "Визначає спосіб введення відповіді під час бронювання."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/custom_questions_section.ex
+#: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Custom booking questions are not available on your current plan."
 msgstr "Власні запитання для бронювання недоступні у вашому поточному тарифі."

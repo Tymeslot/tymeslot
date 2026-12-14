@@ -13,7 +13,7 @@ defmodule Tymeslot.MeetingPayments.CurrencyChangeTest do
   defmodule LapsedPlanChecker do
     @behaviour Tymeslot.Features.CheckerBehaviour
     @impl Tymeslot.Features.CheckerBehaviour
-    def check_access(_user_id, :meeting_payments), do: {:error, :pro_required}
+    def check_access(_user_id, :meeting_payments), do: {:error, :insufficient_plan}
     def check_access(_user_id, _feature), do: :ok
   end
 
@@ -106,7 +106,8 @@ defmodule Tymeslot.MeetingPayments.CurrencyChangeTest do
     test "refuses a host who may no longer use meeting payments", ctx do
       with_scoped_config(:tymeslot, :feature_access_checker, LapsedPlanChecker)
 
-      assert {:error, :pro_required} = MeetingPayments.change_default_currency(ctx.account, "gbp")
+      assert {:error, :insufficient_plan} =
+               MeetingPayments.change_default_currency(ctx.account, "gbp")
 
       assert currency_of(ctx.user) == "eur"
       assert price_of(ctx.paid) == 5000

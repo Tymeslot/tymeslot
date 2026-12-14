@@ -76,11 +76,6 @@ msgstr "Připojit kalendář"
 msgid "Couldn't save changes"
 msgstr "Změny se nepodařilo uložit"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
-#, elixir-autogen, elixir-format
-msgid "Custom booking questions are available on Pro plans."
-msgstr "Vlastní otázky k rezervaci jsou dostupné v tarifech Pro."
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/details_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Description (optional)"

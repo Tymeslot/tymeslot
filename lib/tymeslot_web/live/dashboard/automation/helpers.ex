@@ -244,13 +244,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Helpers do
   @spec handle_feature_access_error(Phoenix.LiveView.Socket.t(), atom()) ::
           Phoenix.LiveView.Socket.t()
   def handle_feature_access_error(socket, :insufficient_plan) do
-    Flash.error(dgettext("dashboard_automation", "Automation is available on Pro plans."))
-    socket
-  end
-
-  def handle_feature_access_error(socket, :pro_required) do
     Flash.error(
-      dgettext("dashboard_automation", "This automation feature is available on the Pro plan.")
+      dgettext("dashboard_automation", "Automation is not included in your current plan.")
     )
 
     socket
