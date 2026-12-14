@@ -18,7 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   alias Tymeslot.Integrations.Calendar.PrimaryElection
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
-  alias Tymeslot.Integrations.HealthCheck
+  alias Tymeslot.Integrations.HealthCheck.UserRecovery
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
@@ -245,7 +245,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   # an Oban probe, which must not be rolled back with the toggle if a later
   # step in the same transaction were ever added and failed.
   defp maybe_mark_recovered({:ok, %{is_active: true} = updated} = ok) do
-    HealthCheck.mark_user_recovered(:calendar, updated.id)
+    UserRecovery.mark_user_recovered(:calendar, updated.id)
     ok
   end
 
@@ -271,7 +271,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
 
   defp update_with_credentials(integration, attrs) do
     with {:ok, updated} = ok <- CalendarIntegrationQueries.update_credentials(integration, attrs) do
-      HealthCheck.mark_user_recovered(:calendar, updated.id)
+      UserRecovery.mark_user_recovered(:calendar, updated.id)
       ok
     end
   end

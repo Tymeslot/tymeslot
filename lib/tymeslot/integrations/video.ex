@@ -13,7 +13,9 @@ defmodule Tymeslot.Integrations.Video do
   """
 
   alias Tymeslot.Auth
-  alias Tymeslot.Integrations.HealthCheck
+  alias Tymeslot.Integrations.HealthCheck.Attention
+  alias Tymeslot.Integrations.HealthCheck.Monitor
+  alias Tymeslot.Integrations.HealthCheck.UserRecovery
   alias Tymeslot.Integrations.Video.AccessToken
   alias Tymeslot.Integrations.Video.AccountKey
   alias Tymeslot.Integrations.Video.AttrsCasting
@@ -79,15 +81,15 @@ defmodule Tymeslot.Integrations.Video do
 
   @doc """
   What a video integration needs its owner for, if anything: the precedence of
-  `HealthCheck.attention_status/2`, then the problems a working connection can
+  `Attention.attention_status/2`, then the problems a working connection can
   still have. `:rooms_refused` is a provider that accepts the credentials but
   refuses to create rooms, `:meeting_link_invalid` a custom link whose
   placeholder is malformed, so every booking shares one room.
   """
-  @spec attention_status(map(), HealthCheck.health_state() | nil) ::
+  @spec attention_status(map(), Monitor.health_state() | nil) ::
           :paused | :needs_reauth | :unhealthy | :rooms_refused | :meeting_link_invalid | :ok
   def attention_status(integration, health) do
-    with :ok <- HealthCheck.attention_status(integration, health) do
+    with :ok <- Attention.attention_status(integration, health) do
       cond do
         Map.get(integration, :room_creation_error) -> :rooms_refused
         meeting_link_template_invalid?(integration) -> :meeting_link_invalid
@@ -350,7 +352,7 @@ defmodule Tymeslot.Integrations.Video do
       {:ok, integration} ->
         case VideoIntegrationQueries.toggle_active(integration) do
           {:ok, %{is_active: true} = updated} = ok ->
-            HealthCheck.mark_user_recovered(:video, updated.id)
+            UserRecovery.mark_user_recovered(:video, updated.id)
             ok
 
           result ->
