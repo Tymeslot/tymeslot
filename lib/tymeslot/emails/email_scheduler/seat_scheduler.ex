@@ -199,7 +199,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
       %{
         "reminder_value" => reminder_value,
         "reminder_unit" => reminder_unit,
-        "relevant_until" => EmailActions.relevant_until(relevant_until)
+        "relevant_until" => Helpers.relevant_until(relevant_until)
       },
       [:reminder_value, :reminder_unit]
     )

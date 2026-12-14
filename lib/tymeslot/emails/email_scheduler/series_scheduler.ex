@@ -7,7 +7,6 @@ defmodule Tymeslot.Emails.EmailScheduler.SeriesScheduler do
   (`Tymeslot.Notifications.Email.SeriesEmails`).
   """
 
-  alias Tymeslot.Emails.EmailActions
   alias Tymeslot.Emails.EmailScheduler.Helpers
   alias Tymeslot.Workers.EmailWorker
 
@@ -65,7 +64,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeriesScheduler do
     %{
       "action" => "send_series_request",
       "series_id" => series_id,
-      "relevant_until" => EmailActions.relevant_until(relevant_until)
+      "relevant_until" => Helpers.relevant_until(relevant_until)
     }
     |> EmailWorker.new(queue: :emails, priority: 0, unique: @once_per_series)
     |> Helpers.insert(series_id: series_id)
@@ -84,7 +83,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeriesScheduler do
     %{
       "action" => "send_series_request_nudge",
       "series_id" => series_id,
-      "relevant_until" => EmailActions.relevant_until(relevant_until)
+      "relevant_until" => Helpers.relevant_until(relevant_until)
     }
     |> EmailWorker.new(
       queue: :emails,
@@ -109,7 +108,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeriesScheduler do
       "action" => "send_series_request_outcome",
       "series_id" => series_id,
       "variant" => Atom.to_string(variant),
-      "relevant_until" => EmailActions.relevant_until(relevant_until)
+      "relevant_until" => Helpers.relevant_until(relevant_until)
     }
     |> EmailWorker.new(queue: :emails, priority: 0, unique: @once_per_series)
     |> Helpers.insert(series_id: series_id)

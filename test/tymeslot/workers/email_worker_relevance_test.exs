@@ -16,6 +16,7 @@ defmodule Tymeslot.Workers.EmailWorkerRelevanceTest do
   alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.Emails.EmailActions
+  alias Tymeslot.Emails.EmailScheduler.Helpers
   alias Tymeslot.Emails.EmailScheduler.MeetingScheduler
   alias Tymeslot.Emails.EmailScheduler.SeatScheduler
   alias Tymeslot.EmailServiceMock
@@ -186,7 +187,7 @@ defmodule Tymeslot.Workers.EmailWorkerRelevanceTest do
     |> Map.new(&{&1, placeholder(&1)})
     |> Map.merge(%{
       "action" => action,
-      "relevant_until" => EmailActions.relevant_until(relevant_until)
+      "relevant_until" => Helpers.relevant_until(relevant_until)
     })
   end
 

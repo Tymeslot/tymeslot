@@ -47,6 +47,13 @@ defmodule Tymeslot.Emails.EmailScheduler.HelpersTest do
     end
   end
 
+  describe "relevant_until/1" do
+    test "carries the moment as ISO 8601, and no moment as nil" do
+      assert Helpers.relevant_until(~U[2026-11-21 12:00:00Z]) == "2026-11-21T12:00:00Z"
+      assert Helpers.relevant_until(nil) == nil
+    end
+  end
+
   describe "format_insert_error/1" do
     test "traverses changeset errors into a plain map" do
       changeset =

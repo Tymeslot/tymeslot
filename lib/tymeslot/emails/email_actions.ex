@@ -17,9 +17,9 @@ defmodule Tymeslot.Emails.EmailActions do
 
   An action whose news stops mattering at some moment lists
   `"relevant_until"` among its required args: the job carries that moment
-  (`relevant_until/1`), or an explicit `nil` for a variant that stays owed
-  (a decline sharing an action with an expiry), and `relevant?/2` is false
-  once it has passed, so `Tymeslot.Workers.EmailWorker` drops the job
+  (`Tymeslot.Emails.EmailScheduler.Helpers.relevant_until/1`), or an
+  explicit `nil` for a variant that stays owed (a decline sharing an action
+  with an expiry), and `relevant?/2` is false once it has passed, so `Tymeslot.Workers.EmailWorker` drops the job
   unsent. A sweep catching up on old rows, a restored backup or a long mail
   outage would otherwise deliver news nobody can use.
 
@@ -258,14 +258,6 @@ defmodule Tymeslot.Emails.EmailActions do
   @doc "Every action name, as stored in a job's args."
   @spec names() :: [String.t()]
   def names, do: Map.keys(@actions)
-
-  @doc """
-  The `"relevant_until"` arg for a job whose email stops mattering at
-  `moment`; `nil` for one that stays owed.
-  """
-  @spec relevant_until(DateTime.t() | nil) :: String.t() | nil
-  def relevant_until(nil), do: nil
-  def relevant_until(%DateTime{} = moment), do: DateTime.to_iso8601(moment)
 
   @doc """
   Whether a job with `args` is still worth sending at `now`: true unless it
