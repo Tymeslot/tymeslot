@@ -9,6 +9,22 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistryTest do
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
 
+  @provider_modules %{
+    caldav: Tymeslot.Integrations.Calendar.CalDAV.Provider,
+    radicale: Tymeslot.Integrations.Calendar.Radicale.Provider,
+    nextcloud: Tymeslot.Integrations.Calendar.Nextcloud.Provider,
+    zimbra: Tymeslot.Integrations.Calendar.Zimbra.Provider,
+    mailbox_org: Tymeslot.Integrations.Calendar.MailboxOrg.Provider,
+    apple: Tymeslot.Integrations.Calendar.Apple.Provider,
+    baikal: Tymeslot.Integrations.Calendar.Baikal.Provider,
+    ics_url: Tymeslot.Integrations.Calendar.Ics.Provider,
+    google: Tymeslot.Integrations.Calendar.Google.Provider,
+    outlook: Tymeslot.Integrations.Calendar.Outlook.Provider,
+    exchange: Tymeslot.Integrations.Calendar.Exchange.Provider,
+    debug: Tymeslot.Integrations.Calendar.DebugCalendarProvider,
+    demo: Tymeslot.Integrations.Calendar.DemoCalendarProvider
+  }
+
   # The debug provider's `new/1` answers `{:error, reason}` for a config
   # without a `user_id`, as any provider may for a config it cannot use.
   describe "create_client/3 when the provider's new/1 fails" do
@@ -186,6 +202,48 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistryTest do
     end
   end
 
+  describe "create_client/3" do
+    # `validate_config/1` is structural only and never performs network I/O,
+    # so a structurally complete config passes validation and the client is
+    # built.
+    @caldav_config %{
+      base_url: "https://caldav.example.com",
+      username: "user",
+      password: "pass",
+      calendar_paths: []
+    }
+
+    test "creates a client with validation for caldav" do
+      assert {:ok, client} = ProviderRegistry.create_client(:caldav, @caldav_config)
+      assert client.base_url == "https://caldav.example.com"
+    end
+
+    test "creates a client without validation when skip_validation is true" do
+      # A config validation would reject still builds a client.
+      config = %{base_url: "https://example.com"}
+
+      assert {:error, _reason} = ProviderRegistry.create_client(:caldav, config)
+
+      assert {:ok, client} =
+               ProviderRegistry.create_client(:caldav, config, skip_validation: true)
+
+      assert client.base_url == "https://example.com"
+    end
+
+    test "returns an error for an unknown provider" do
+      assert {:error, "Unknown provider type: :unknown"} =
+               ProviderRegistry.create_client(:unknown, %{})
+    end
+
+    test "returns the validation error when the config is incomplete" do
+      assert {:error, reason} =
+               ProviderRegistry.create_client(:caldav, %{base_url: "https://example.com"})
+
+      assert reason =~ "Missing required fields"
+      assert reason =~ "username"
+    end
+  end
+
   describe "the registry and ProviderConfig" do
     # ProviderConfig lists the providers and what is known of each; the
     # registry alone maps each to its module. A provider added to one and
@@ -200,8 +258,16 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistryTest do
       assert registry_types == Enum.sort(config_providers())
 
       for provider <- config_providers() do
-        assert {:ok, module} = ProviderRegistry.get_provider(provider)
-        assert ProviderRegistry.get_provider_module(provider) == module
+        assert {:ok, _module} = ProviderRegistry.get_provider(provider)
+      end
+    end
+
+    test "map each provider to its own module" do
+      assert Map.new(config_providers(), &{&1, ProviderRegistry.get_provider_module(&1)}) ==
+               @provider_modules
+
+      for {provider, module} <- @provider_modules do
+        assert ProviderRegistry.get_provider(provider) == {:ok, module}
       end
     end
 
