@@ -154,9 +154,6 @@
           #   endpoint's address and to its secret.
           # - auth/session.ex: disconnects a signed-out session's live sockets
           #   through the endpoint's broadcast.
-          # - security/captcha.ex and admin_alert_delivery/email_notifier.ex:
-          #   read the endpoint's address directly; security/ takes nothing
-          #   from utils/, so captcha.ex cannot go through UrlBuilder.
           {CredoChecks.DomainLayerBoundary,
            [
              priority: :normal,
@@ -164,9 +161,7 @@
                "lib/tymeslot/profiles/reserved_paths.ex",
                "lib/tymeslot/utils/url_builder.ex",
                "lib/tymeslot/security/secret_key_base.ex",
-               "lib/tymeslot/auth/session.ex",
-               "lib/tymeslot/security/captcha.ex",
-               "lib/tymeslot/admin_alert_delivery/email_notifier.ex"
+               "lib/tymeslot/auth/session.ex"
              ]
            ]},
           {CredoChecks.RateLimiterBoundary, [priority: :normal]},

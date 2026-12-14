@@ -18,7 +18,7 @@ defmodule Tymeslot.Captcha do
   alias Tymeslot.Captcha.Altcha
   alias Tymeslot.Captcha.RecaptchaHelpers
   alias Tymeslot.Security.SecurityLogger
-  alias TymeslotWeb.Endpoint
+  alias Tymeslot.Utils.UrlBuilder
 
   require Logger
 
@@ -246,7 +246,7 @@ defmodule Tymeslot.Captcha do
   # fault of the instance, typically a booking page embedded in a website
   # served over plain HTTP.
   defp insecure_context_level,
-    do: if(Altcha.secure_origin?(Endpoint.url()), do: :info, else: :warning)
+    do: if(Altcha.secure_origin?(UrlBuilder.base_url()), do: :info, else: :warning)
 
   defp blank?(token) when is_binary(token), do: String.trim(token) == ""
   defp blank?(_token), do: true
