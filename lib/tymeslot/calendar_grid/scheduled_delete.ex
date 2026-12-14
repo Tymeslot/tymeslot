@@ -32,18 +32,22 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   delete is reported as failed. An event that is already gone counts as
   deleted; `EventDeletion` is what tells it from one moved to another
   calendar, whose delete is `{:failed, :not_found}`, and from one the
-  calendar could not say either way about, `{:failed, :unconfirmed}`. Both
-  failures ask for a sync of the calendar the event was cached under, so the
-  grid shows the event where it now is, or drops it if it is gone.
+  calendar could not say either way about, `{:failed, :unconfirmed}`,
+  whatever stopped the lookup. A lookup stopped by a failure that may pass is
+  retried or snoozed as a delete is, and reported as `:unconfirmed` once it
+  gives up. Both failures ask for a sync of the calendar the event was cached
+  under, so the grid shows the event where it now is, or drops it if it is
+  gone.
 
   An event whose cached row is gone by the time the job runs is not taken
   for deleted on that alone: a sync during the window drops the row of an
   event moved to another calendar just as it drops a deleted one's. The job
   carries the ref its delete would look the event up by after a 404
-  (`DeletionAddress.lookup_ref/2`, from the row as it was at `schedule/4`),
-  and looks: an event found is `{:failed, :not_found}`, as above, and one
-  found nowhere is `:deleted`, which is also what an earlier attempt of the
-  same job that deleted it leaves behind.
+  (`DeletionAddress.lookup_ref/2`, from the row as it was at `schedule/4`,
+  the start that narrows the search included), and looks: an event found is
+  `{:failed, :not_found}`, as above, and one found nowhere is `:deleted`,
+  which is also what an earlier attempt of the same job that deleted it
+  leaves behind.
   """
 
   require Logger
@@ -89,7 +93,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   # The fields of a `CalendarEvents.lookup_ref/2` ref, by their key in the
   # job's args.
   @lookup_fields Map.new(
-                   [:uid, :ical_uid, :provider_event_id, :calendar_id, :series_master_id],
+                   [:uid, :ical_uid, :provider_event_id, :calendar_id, :series_master_id, :start],
                    &{Atom.to_string(&1), &1}
                  )
 
@@ -131,9 +135,12 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   defp charge_notice(_user_id, _event, false), do: :ok
 
   # Nil for an event its delete could not address, which `EventDeletion`
-  # refuses when the job runs.
+  # refuses when the job runs. The args are JSON, so the start the ref
+  # carries is stored as ISO 8601 text, and `job_ref/1` reads it back.
   defp lookup(event, scope) do
     case DeletionAddress.lookup_ref(event, scope) do
+      {:ok, %{start: %Date{} = date} = ref} -> %{ref | start: Date.to_iso8601(date)}
+      {:ok, %{start: %DateTime{} = start} = ref} -> %{ref | start: DateTime.to_iso8601(start)}
       {:ok, ref} -> ref
       {:error, _unaddressable} -> nil
     end
@@ -307,19 +314,49 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   # The row is gone, which says nothing on its own (see the moduledoc). A job
   # with no ref has only the absence to go on.
   defp locate(user_id, event, %{"lookup" => %{} = lookup}) do
+    case CalendarEvents.locate(job_ref(lookup), {event.calendar_integration_id, user_id}) do
+      :gone ->
+        :deleted
+
+      :found ->
+        {:failed, :not_found}
+
+      {:unconfirmed, cause} ->
+        Logger.warning("Scheduled calendar delete could not locate the event",
+          user_id: user_id,
+          calendar_integration_id: event.calendar_integration_id,
+          reason: LogFormat.reason(cause)
+        )
+
+        unconfirmed(cause, event)
+    end
+  end
+
+  defp locate(_user_id, _event, _args), do: :deleted
+
+  # A job stored without a start, or with one that does not parse, is looked
+  # for over the provider's whole search window.
+  defp job_ref(lookup) do
     ref =
       lookup
       |> Map.take(Map.keys(@lookup_fields))
       |> Map.new(fn {k, v} -> {@lookup_fields[k], v} end)
 
-    case CalendarEvents.locate(ref, {event.calendar_integration_id, user_id}) do
-      :gone -> :deleted
-      :found -> {:failed, :not_found}
-      {:unconfirmed, reason} -> classify(reason, :not_queued, event)
+    case parse_start(Map.get(ref, :start)) do
+      nil -> Map.delete(ref, :start)
+      start -> %{ref | start: start}
     end
   end
 
-  defp locate(_user_id, _event, _args), do: :deleted
+  defp parse_start(text) when is_binary(text) do
+    case {DateTime.from_iso8601(text), Date.from_iso8601(text)} do
+      {{:ok, start, _offset}, _not_a_date} -> start
+      {_not_a_time, {:ok, date}} -> date
+      _neither -> nil
+    end
+  end
+
+  defp parse_start(_none), do: nil
 
   defp delete(user_id, event, args) do
     notify? = args["notify_attendees"] == true
@@ -327,6 +364,9 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
     case EventDeletion.delete_event(user_id, event, scope(args), notify_attendees: notify?) do
       {:ok, deleted} ->
         deleted_outcome(deleted)
+
+      {:error, %{reason: :unconfirmed} = failure} ->
+        unconfirmed(Map.get(failure, :cause), event)
 
       {:error, %{reason: reason, retry: retry}} ->
         classify(reason, retry, event)
@@ -351,6 +391,17 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
 
   defp classify(reason, :not_queued, _event) do
     if transient?(reason), do: {:retry, reason}, else: {:failed, reason}
+  end
+
+  # A lookup that could not say whether the event is gone is retried or
+  # snoozed by what stopped it, as a delete is, and is otherwise reported as
+  # `:unconfirmed`, whatever the provider's reason (see the moduledoc).
+  defp unconfirmed(cause, event) do
+    case classify(cause, :not_queued, event) do
+      {:retry, _cause} -> {:retry, :unconfirmed}
+      {:snooze, _cause, seconds} -> {:snooze, :unconfirmed, seconds}
+      {:failed, _cause} -> {:failed, :unconfirmed}
+    end
   end
 
   # The breaker lets a probe through once its recovery time has passed.

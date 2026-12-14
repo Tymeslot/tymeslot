@@ -75,7 +75,7 @@ defmodule Tymeslot.CalendarGrid.DeletionAddress do
 
     case Occurrence.series_family(stored) do
       :single ->
-        {:ok, CalendarEvents.lookup_ref(uid, single(event))}
+        {:ok, CalendarEvents.lookup_ref(uid, single(event, stored))}
 
       :unsupported ->
         {:error, :recurring_event}

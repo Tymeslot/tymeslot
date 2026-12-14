@@ -24,6 +24,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
   alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Meetings.MeetingQueries
+  alias Tymeslot.Workers.CalendarEventDeleteWorker
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
 
@@ -156,6 +157,42 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
     )
   end
 
+  # Whatever the provider says stopped its lookup, the organiser hears that
+  # the calendar could not confirm the event gone, and the grid is refreshed.
+  test "a lookup stopped for any reason reports the delete unconfirmed, and asks for a sync", %{
+    user: user,
+    google: google
+  } do
+    event = insert_event(google, @standup)
+    expect_404_then_lookup("standup", {:error, :truncated})
+
+    assert run_delete(user, event, :occurrence) == {:failed, :unconfirmed}
+    assert cached?(event)
+
+    assert_enqueued(
+      worker: SyncGoogleCalendarWorker,
+      args: %{"calendar_integration_id" => google.id}
+    )
+  end
+
+  test "a lookup that timed out is retried, and reported unconfirmed on the last attempt", %{
+    user: user,
+    google: google
+  } do
+    event = insert_event(google, @standup)
+    {:ok, token} = Changes.schedule_delete(user.id, event, :occurrence, delay: 0)
+    %Oban.Job{args: args} = Repo.get!(Oban.Job, token)
+
+    expect_404_then_lookup("standup", {:error, :timeout})
+    assert {:error, :unconfirmed} = perform_job(CalendarEventDeleteWorker, args, attempt: 1)
+    refute_received {:calendar_delete_result, _user_id, ^token, _outcome}
+
+    expect_404_then_lookup("standup", {:error, :timeout})
+    assert :ok = perform_job(CalendarEventDeleteWorker, args, attempt: 3)
+    assert_receive {:calendar_delete_result, _user_id, _token, {:failed, :unconfirmed}}
+    assert cached?(event)
+  end
+
   for {scope, address, whole_series?, kept} <- [
         {:occurrence, "series-1_20260601T090000Z", false, [false, true]},
         {:series, "series-1", true, [false, false]}
@@ -252,6 +289,50 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
       assert run_after_sync(user, event, :occurrence) == {:failed, :unconfirmed}
     end
 
+    test "a lookup stopped for any reason reports the delete unconfirmed, and asks for a sync",
+         %{user: user, google: google} do
+      event = insert_event(google, @standup)
+      expect_lookup("standup", {:error, :truncated})
+
+      assert run_after_sync(user, event, :occurrence) == {:failed, :unconfirmed}
+
+      assert_enqueued(
+        worker: SyncGoogleCalendarWorker,
+        args: %{"calendar_integration_id" => google.id}
+      )
+    end
+
+    test "the event is looked for around the start it was cached with", %{
+      user: user,
+      google: google
+    } do
+      event = insert_event(google, @standup)
+
+      expect(Tymeslot.CalendarMock, :fetch_event, fn ref, _context ->
+        assert ref.start == @standup.start_at
+        {:error, :not_found}
+      end)
+
+      assert run_after_sync(user, event, :occurrence) == :deleted
+    end
+
+    test "a job stored without a start is looked for without one", %{user: user, google: google} do
+      event = insert_event(google, @standup)
+
+      expect(Tymeslot.CalendarMock, :fetch_event, fn ref, _context ->
+        refute Map.has_key?(ref, :start)
+        {:ok, [:found_on_another_calendar]}
+      end)
+
+      {:ok, token} = Changes.schedule_delete(user.id, event, :occurrence, delay: 0)
+      %Oban.Job{args: args} = Repo.get!(Oban.Job, token)
+      drop_rows(event)
+      args = update_in(args, ["lookup"], &Map.delete(&1, "start"))
+
+      assert :ok = perform_job(CalendarEventDeleteWorker, args)
+      assert_receive {:calendar_delete_result, _user_id, _token, {:failed, :not_found}}
+    end
+
     test "a moved occurrence is looked for by its series, as the delete would", %{
       user: user,
       google: google
@@ -285,7 +366,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
 
       expect_lookup("standup", {:error, :not_found})
       job = Repo.get!(Oban.Job, token)
-      assert :ok = perform_job(Tymeslot.Workers.CalendarEventDeleteWorker, job.args, attempt: 2)
+      assert :ok = perform_job(CalendarEventDeleteWorker, job.args, attempt: 2)
       assert_receive {:calendar_delete_result, _user_id, _token, :deleted}
     end
   end

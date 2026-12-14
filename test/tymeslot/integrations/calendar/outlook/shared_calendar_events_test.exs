@@ -82,7 +82,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedCalendarEventsTest do
 
       graph(%{{:events, "pat-cal"} => forbidden()})
 
-      assert Changes.delete_event(user.id, event) == refused(:unauthorized)
+      assert Changes.delete_event(user.id, event) == unconfirmed(:unauthorized)
       assert_kept(event, meeting)
     end
 
@@ -95,7 +95,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedCalendarEventsTest do
         {:events, "pat-cal"} => ok([%{"id" => "new-id", "iCalUId" => "ical-1"}])
       })
 
-      assert Changes.delete_event(user.id, event) == refused(:unauthorized)
+      assert Changes.delete_event(user.id, event) == unconfirmed(:unauthorized)
       assert_kept(event, meeting)
     end
   end
@@ -214,6 +214,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedCalendarEventsTest do
     do: {:ok, %Req.Response{status: 404, body: ~s({"error":{"message":"Not Found"}})}}
 
   defp refused(reason), do: {:error, %{reason: reason, retry: :not_queued}}
+
+  defp unconfirmed(cause),
+    do: {:error, %{reason: :unconfirmed, cause: cause, retry: :not_queued}}
 
   defp assert_kept(event, meeting) do
     {:ok, kept} = MeetingQueries.get_meeting(meeting.id)

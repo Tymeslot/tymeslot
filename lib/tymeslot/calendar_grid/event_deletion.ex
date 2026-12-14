@@ -134,7 +134,15 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
 
   @type option :: {:notify_attendees, boolean()}
 
-  @type failure :: %{reason: term(), retry: :queued | :not_queued}
+  @typedoc """
+  Why a delete failed, and whether it was queued for the next sync. An
+  `:unconfirmed` failure carries the `cause` its lookup failed with.
+  """
+  @type failure :: %{
+          required(:reason) => term(),
+          required(:retry) => :queued | :not_queued,
+          optional(:cause) => term()
+        }
 
   @doc """
   How `event` may be deleted from the grid: `{:ok, :single}` for an event
@@ -330,8 +338,8 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
          }}
 
       # Not queued: the replayed delete would take the same 404 for done.
-      {:error, {:unconfirmed, reason}} ->
-        {:error, %{reason: reason, retry: :not_queued}}
+      {:error, {:unconfirmed, cause}} ->
+        unconfirmed(user_id, event, cause)
 
       {:error, reason} ->
         {:error, %{reason: reason, retry: queue_retry(event, reason)}}
@@ -362,9 +370,23 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
          attendees_notified: notified
        }}
     else
-      {:error, {:unconfirmed, reason}} -> {:error, %{reason: reason, retry: :not_queued}}
+      {:error, {:unconfirmed, cause}} -> unconfirmed(user_id, event, cause)
       {:error, reason} -> {:error, %{reason: reason, retry: :not_queued}}
     end
+  end
+
+  # Whatever stopped the lookup (a timeout, a refused folder, a view the
+  # server cut short), the organiser is told the same thing: the event may
+  # still exist. The cause is logged, and kept as `cause` for a caller that
+  # retries a failure that may pass.
+  defp unconfirmed(user_id, event, cause) do
+    Logger.warning("Calendar delete could not confirm the event gone",
+      user_id: user_id,
+      calendar_integration_id: event.calendar_integration_id,
+      reason: LogFormat.reason(cause)
+    )
+
+    {:error, %{reason: :unconfirmed, retry: :not_queued, cause: cause}}
   end
 
   defp provider_delete(uid, context, opts, removal) do
