@@ -81,17 +81,16 @@ defmodule Tymeslot.Application do
 
     Logger.info("Starting Tymeslot application")
 
-    # Oban's default logger handles non-job events (plugin, notifier, peer,
-    # queue, stager). Job events are owned by ObanLogger instead, so every job
-    # log line carries a correlation_id and failures surface at :warning/:error
-    # rather than being buried at :info.
+    # Oban's default logger handles the rare events (notifier, peer, queue,
+    # stager). Job and plugin events are owned by ObanLogger instead, so every
+    # job log line carries a correlation_id, failures surface at :warning/:error
+    # rather than being buried at :info, and routine plugin runs stay at :debug.
     Oban.Telemetry.attach_default_logger(
       encode: false,
-      events: [:notifier, :peer, :plugin, :queue, :stager]
+      events: [:notifier, :peer, :queue, :stager]
     )
 
-    # Emit job start/stop/exception logs with correlation_id and failure-aware
-    # levels for every Oban job process.
+    # Emit job and plugin logs with correlation ids and failure-aware levels.
     ObanLogger.attach()
 
     attach_error_tracking()
