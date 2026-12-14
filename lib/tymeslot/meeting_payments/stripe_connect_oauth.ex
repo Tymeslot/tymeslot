@@ -11,7 +11,7 @@ defmodule Tymeslot.MeetingPayments.StripeConnectOAuth do
 
   alias Tymeslot.AppEnv
   alias Tymeslot.SignedToken
-  alias TymeslotWeb.Endpoint
+  alias Tymeslot.Utils.UrlBuilder
 
   @authorize_url "https://connect.stripe.com/oauth/authorize"
   @callback_path "/dashboard/payments/connect/callback"
@@ -62,5 +62,5 @@ defmodule Tymeslot.MeetingPayments.StripeConnectOAuth do
 
   @doc "The callback URL registered as a redirect URI in the Stripe Connect settings."
   @spec redirect_uri() :: String.t()
-  def redirect_uri, do: Endpoint.url() <> @callback_path
+  def redirect_uri, do: UrlBuilder.build_url(@callback_path)
 end

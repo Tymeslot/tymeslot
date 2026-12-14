@@ -47,6 +47,7 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings
   alias Tymeslot.Security.Captcha.SpentChallengeQueries
+  alias Tymeslot.Security.SecretKeyBase
 
   @algorithm "PBKDF2/SHA-256"
   @expires_in_seconds 600
@@ -249,7 +250,7 @@ defmodule Tymeslot.Security.Captcha.Altcha do
   end
 
   defp secret_key_base do
-    case AppEnv.get_env(:tymeslot, TymeslotWeb.Endpoint)[:secret_key_base] do
+    case SecretKeyBase.get() do
       base when is_binary(base) and byte_size(base) >= 32 ->
         base
 

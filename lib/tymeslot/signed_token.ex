@@ -10,7 +10,7 @@ defmodule Tymeslot.SignedToken do
   """
 
   alias Phoenix.Token
-  alias TymeslotWeb.Endpoint
+  alias Tymeslot.Security.SecretKeyBase
 
   @type purpose ::
           :embed_session
@@ -66,7 +66,7 @@ defmodule Tymeslot.SignedToken do
   @spec sign(purpose(), term()) :: String.t()
   def sign(purpose, payload) do
     entry = Map.fetch!(@purposes, purpose)
-    Token.sign(Endpoint, entry[:salt], payload, max_age: entry[:max_age])
+    Token.sign(SecretKeyBase.fetch!(), entry[:salt], payload, max_age: entry[:max_age])
   end
 
   @doc """
@@ -87,7 +87,7 @@ defmodule Tymeslot.SignedToken do
     max_age = Keyword.get(opts, :max_age, entry[:max_age])
     validate = Keyword.get(opts, :validate, &{:ok, &1})
 
-    case Token.verify(Endpoint, entry[:salt], token, max_age: max_age) do
+    case Token.verify(SecretKeyBase.fetch!(), entry[:salt], token, max_age: max_age) do
       {:ok, value} -> validate.(value)
       {:error, reason} -> {:error, reason}
     end

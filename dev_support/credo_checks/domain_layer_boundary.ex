@@ -18,8 +18,7 @@ defmodule CredoChecks.DomainLayerBoundary do
   ## Not flagged
 
   - The modules in `:allowed_modules` and any module below one: the Gettext
-    backends, which domain code translates its messages through, and the
-    endpoint, which generates URLs and disconnects live sockets.
+    backends, which domain code translates its messages through.
   - Each repo's `application.ex`, which starts the web layer's processes.
   - Comments, `@moduledoc` and `@doc`, since the check walks the AST.
   - Calls through an alias: the `alias` line is reported once, and removing it
@@ -44,12 +43,12 @@ defmodule CredoChecks.DomainLayerBoundary do
     category: :design,
     param_defaults: [
       allowed: [],
-      allowed_modules: [TymeslotWeb.Endpoint, TymeslotWeb.Gettext, TymeslotSaasWeb.Gettext]
+      allowed_modules: [TymeslotWeb.Gettext, TymeslotSaasWeb.Gettext]
     ],
     explanations: [
       check: """
       Domain modules must not use the web layer, apart from the Gettext
-      backend and the endpoint. Move what both layers need into the domain.
+      backends. Move what both layers need into the domain.
       """,
       params: [
         allowed: "List of filename substrings exempt from the check.",
