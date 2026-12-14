@@ -32,6 +32,7 @@ defmodule Tymeslot.Integrations.Calendar.ValidateConfigNoNetworkContractTest do
   import Mox
 
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
 
   setup :verify_on_exit!
 
@@ -71,7 +72,7 @@ defmodule Tymeslot.Integrations.Calendar.ValidateConfigNoNetworkContractTest do
     for provider <- @credentialed_providers do
       test "#{provider} accepts a complete config without an HTTP call" do
         provider = unquote(provider)
-        module = ProviderConfig.get_provider_module(provider)
+        {:ok, module} = ProviderRegistry.get_provider(provider)
         base_url = Map.fetch!(@example_urls, provider)
 
         config = %{

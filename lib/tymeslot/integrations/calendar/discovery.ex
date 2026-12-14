@@ -72,7 +72,7 @@ defmodule Tymeslot.Integrations.Calendar.Discovery do
           metered_integration_discovery(provider_atom, provider_module, integration)
 
         true ->
-          provider_module.discover_calendars_for_integration(integration)
+          call_discovery(provider_module, :discover_calendars_for_integration, [integration])
       end
     else
       _other ->
@@ -379,6 +379,13 @@ defmodule Tymeslot.Integrations.Calendar.Discovery do
       function_exported?(provider_module, :discover_calendars_for_integration, 1)
   end
 
+  # The discovery callbacks are optional, and the family checks around each
+  # call decide which providers have them. The type checker sees every
+  # registered provider at these calls, the Debug and Demo ones too, so
+  # apply/3 keeps it from flagging those that omit them.
+  # credo:disable-for-next-line Credo.Check.Refactor.Apply
+  defp call_discovery(provider_module, callback, args), do: apply(provider_module, callback, args)
+
   defp provider_module_for(provider_atom) do
     case ProviderRegistry.get_provider(provider_atom) do
       {:ok, mod} -> {:ok, mod}
@@ -529,11 +536,11 @@ defmodule Tymeslot.Integrations.Calendar.Discovery do
     cond do
       ProviderConfig.caldav_based?(provider_atom) ->
         {:ok, provider_module} = provider_module_for(provider_atom)
-        config |> provider_module.new() |> provider_module.discover_calendars()
+        call_discovery(provider_module, :discover_calendars, [provider_module.new(config)])
 
       ProviderConfig.ews?(provider_atom) ->
         {:ok, provider_module} = provider_module_for(provider_atom)
-        provider_module.discover_calendars(config)
+        call_discovery(provider_module, :discover_calendars, [config])
 
       true ->
         {:error,

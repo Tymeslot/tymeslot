@@ -3,6 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderConfigTest do
   @moduletag :integrations
 
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Shared.Providers.Families
 
   describe "caldav_based_provider_strings/0" do
@@ -299,7 +300,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderConfigTest do
     end
 
     test "resolves to the Exchange provider module" do
-      assert ProviderConfig.get_provider_module(:exchange) ==
+      assert ProviderRegistry.get_provider_module(:exchange) ==
                Tymeslot.Integrations.Calendar.Exchange.Provider
     end
 
@@ -366,7 +367,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderConfigTest do
       assert {:error, :read_only} =
                Tymeslot.Integrations.Calendar.Ics.Provider.create_event(%{}, %{})
 
-      assert ProviderConfig.get_provider_module(:ics_url) ==
+      assert ProviderRegistry.get_provider_module(:ics_url) ==
                Tymeslot.Integrations.Calendar.Ics.Provider
     end
 

@@ -4,7 +4,8 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistry do
 
   This module manages the available calendar providers and provides
   a way to get the appropriate provider implementation.
-  Uses the centralized ProviderConfig for provider definitions.
+  It is the one table from provider type to provider module; `ProviderConfig`
+  holds what is known of each provider without naming its module.
   """
 
   alias Tymeslot.Integrations.Calendar.ProviderConfig
@@ -29,6 +30,14 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistry do
       demo: Tymeslot.Integrations.Calendar.DemoCalendarProvider
     }
 
+  @doc """
+  The provider module for a provider type, or `nil` for a type this registry
+  does not list. Like `get_provider/1`, it ignores whether the provider is
+  currently enabled.
+  """
+  @spec get_provider_module(atom()) :: module() | nil
+  def get_provider_module(provider), do: Map.get(@providers, provider)
+
   # Toggle-agnostic module lookup: returns the provider module for any known
   # provider, regardless of whether it is currently enabled via config. This
   # ensures persisted integrations (sync, room creation, connection test)
@@ -39,7 +48,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistry do
   def get_provider(provider_type) do
     with {:ok, type} <- ProviderConfig.parse_known(provider_type),
          module when is_atom(module) and module != nil <-
-           ProviderConfig.get_provider_module(type) do
+           get_provider_module(type) do
       {:ok, module}
     else
       _other -> {:error, "Unknown provider type: #{inspect(provider_type)}"}

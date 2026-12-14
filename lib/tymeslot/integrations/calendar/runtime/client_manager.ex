@@ -23,6 +23,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
+  alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Meetings.MeetingSchema
@@ -313,7 +314,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   defp create_clients_from_integration(integration, keep?) do
     with {:ok, provider} <- ProviderConfig.parse_known(integration.provider),
          provider_module when is_atom(provider_module) and provider_module != nil <-
-           ProviderConfig.get_provider_module(provider),
+           ProviderRegistry.get_provider_module(provider),
          true <- callback_exported?(provider_module, :build_client_configs, 1) do
       # Optional callback resolved at runtime via the guard above; apply/3
       # keeps the static type checker from flagging providers that omit it.
@@ -365,7 +366,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   defp booking_client_for_integration(integration) do
     with {:ok, provider} <- ProviderConfig.parse_known(integration.provider),
          provider_module when is_atom(provider_module) and provider_module != nil <-
-           ProviderConfig.get_provider_module(provider),
+           ProviderRegistry.get_provider_module(provider),
          true <- callback_exported?(provider_module, :build_booking_client_config, 1),
          # credo:disable-for-next-line Credo.Check.Refactor.Apply
          %{} = config <- apply(provider_module, :build_booking_client_config, [integration]),

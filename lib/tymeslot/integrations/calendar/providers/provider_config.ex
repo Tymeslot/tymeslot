@@ -453,31 +453,6 @@ defmodule Tymeslot.Integrations.Calendar.ProviderConfig do
   def display_name(_provider), do: "Unknown Provider"
 
   @doc """
-  Gets the provider module for a given provider type.
-  """
-  @spec get_provider_module(atom()) :: module() | nil
-  def get_provider_module(:caldav), do: Tymeslot.Integrations.Calendar.CalDAV.Provider
-  def get_provider_module(:radicale), do: Tymeslot.Integrations.Calendar.Radicale.Provider
-  def get_provider_module(:nextcloud), do: Tymeslot.Integrations.Calendar.Nextcloud.Provider
-  def get_provider_module(:zimbra), do: Tymeslot.Integrations.Calendar.Zimbra.Provider
-
-  def get_provider_module(:mailbox_org),
-    do: Tymeslot.Integrations.Calendar.MailboxOrg.Provider
-
-  def get_provider_module(:apple), do: Tymeslot.Integrations.Calendar.Apple.Provider
-
-  def get_provider_module(:baikal), do: Tymeslot.Integrations.Calendar.Baikal.Provider
-
-  def get_provider_module(:ics_url), do: Tymeslot.Integrations.Calendar.Ics.Provider
-
-  def get_provider_module(:google), do: Tymeslot.Integrations.Calendar.Google.Provider
-  def get_provider_module(:outlook), do: Tymeslot.Integrations.Calendar.Outlook.Provider
-  def get_provider_module(:exchange), do: Tymeslot.Integrations.Calendar.Exchange.Provider
-  def get_provider_module(:debug), do: Tymeslot.Integrations.Calendar.DebugCalendarProvider
-  def get_provider_module(:demo), do: Tymeslot.Integrations.Calendar.DemoCalendarProvider
-  def get_provider_module(_provider), do: nil
-
-  @doc """
   Returns provider string for database constraint.
   Used in migrations and changesets.
   """
