@@ -4,9 +4,10 @@ defmodule Tymeslot.Integrations.Video.ReauthTest do
 
   When stored credentials were encrypted under a different SECRET_KEY_BASE,
   the queries layer must surface `{:error, :requires_reencryption, integration}`
-  rather than silently returning nil for every credential. The context's
-  `handle_reauth_required/1` must then flag the integration and return
-  `{:discard, _}` so Oban jobs don't crash or loop indefinitely.
+  rather than silently returning nil for every credential.
+  `Tymeslot.Workers.ReauthOutcome.handle_reauth_required/2` must then flag
+  the integration and return `{:discard, _}` so Oban jobs don't crash or loop
+  indefinitely.
 
   Once the user reconnects and supplies fresh credentials, `update/2` must
   clear the flag.
@@ -16,11 +17,11 @@ defmodule Tymeslot.Integrations.Video.ReauthTest do
   @moduletag :video
   @moduletag :security
 
-  alias Tymeslot.Integrations.Video
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Workers.ReauthOutcome
 
   describe "VideoIntegrationQueries.get/1 with a stale encryption key" do
     test "returns {:error, :requires_reencryption, integration} when credentials were encrypted under a different key" do
@@ -42,7 +43,7 @@ defmodule Tymeslot.Integrations.Video.ReauthTest do
     end
   end
 
-  describe "Video.handle_reauth_required/1" do
+  describe "ReauthOutcome.handle_reauth_required/2" do
     test "sets needs_reauth: true and returns {:discard, reason} containing 'reauthentication'" do
       # Undecryptable bytes stand in for a credential whose key is genuinely gone
       # (rotating SECRET_KEY_BASE no longer produces this — see decoupling).
@@ -55,14 +56,14 @@ defmodule Tymeslot.Integrations.Video.ReauthTest do
 
       {:error, :requires_reencryption, stale} = VideoIntegrationQueries.get(integration.id)
 
-      assert {:discard, reason} = Video.handle_reauth_required(stale)
+      assert {:discard, reason} = ReauthOutcome.handle_reauth_required(stale)
       assert reason =~ "reauthentication"
 
       reloaded = Repo.get!(VideoIntegrationSchema, integration.id)
       assert reloaded.needs_reauth == true
     end
 
-    test "records a sync_error after handle_reauth_required/1" do
+    test "records a sync_error after handle_reauth_required/2" do
       # Undecryptable bytes stand in for a credential whose key is genuinely gone
       # (rotating SECRET_KEY_BASE no longer produces this — see decoupling).
       integration =
@@ -74,7 +75,7 @@ defmodule Tymeslot.Integrations.Video.ReauthTest do
 
       {:error, :requires_reencryption, stale} = VideoIntegrationQueries.get(integration.id)
 
-      {:discard, _reason} = Video.handle_reauth_required(stale)
+      {:discard, _reason} = ReauthOutcome.handle_reauth_required(stale)
 
       reloaded = Repo.get!(VideoIntegrationSchema, integration.id)
       assert reloaded.sync_error =~ "could not be decrypted"

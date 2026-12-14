@@ -14,7 +14,6 @@ defmodule Tymeslot.Integrations.Video do
 
   alias Tymeslot.Auth
   alias Tymeslot.Integrations.HealthCheck
-  alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.AccessToken
   alias Tymeslot.Integrations.Video.AccountKey
   alias Tymeslot.Integrations.Video.AttrsCasting
@@ -117,33 +116,6 @@ defmodule Tymeslot.Integrations.Video do
     VideoIntegrationQueries.get_live_for_user(id, user_id)
   end
 
-  @doc """
-  Entry point for the "credentials no longer decrypt" path, used by any
-  worker or caller that receives `{:error, :requires_reencryption, integration}`
-  from `VideoIntegrationQueries.get/1` or `VideoIntegrationQueries.get_for_user/2`.
-
-  Pass `cause: cause` (see `t:Tymeslot.Integrations.Shared.ReauthHandling.cause/0`)
-  when the integration needs reconnecting for a different reason, so the message
-  recorded on `sync_error` describes what actually failed.
-
-  Returns an Oban return value: `{:discard, _}` once flagged (retrying won't
-  recover the credentials) or when the integration's row is gone, and
-  `{:error, _}` when the flag could not be recorded with its email, so Oban
-  retries the job and takes another shot. Credentials under an encryption key
-  missing from the keyring are not flagged (see `ReauthHandling.flag/3`): the
-  job is discarded with `ReauthHandling.key_missing_discard_reason/0`.
-  """
-  @spec handle_reauth_required(VideoIntegrationSchema.t(), keyword()) ::
-          {:discard, String.t()} | {:error, String.t()}
-  def handle_reauth_required(%VideoIntegrationSchema{} = integration, opts \\ []) do
-    case flag_for_reauth(integration, opts) do
-      :ok -> {:discard, ReauthHandling.discard_reason()}
-      {:error, :not_found} -> {:discard, "Integration no longer exists"}
-      {:error, :notification_failed} -> {:error, "Failed to flag integration for reauth"}
-      {:error, :encryption_key_missing} -> {:discard, ReauthHandling.key_missing_discard_reason()}
-    end
-  end
-
   @doc "See `Tymeslot.Integrations.Video.IntegrationLookup.fetch_integration_for_user/2`."
   @spec fetch_integration_for_user(integer(), integer()) ::
           {:ok, VideoIntegrationSchema.t()} | {:error, :not_found}
@@ -153,14 +125,6 @@ defmodule Tymeslot.Integrations.Video do
   @spec fetch_live_integration_for_user(integer(), integer()) ::
           {:ok, VideoIntegrationSchema.t()} | {:error, :not_found}
   defdelegate fetch_live_integration_for_user(id, user_id), to: IntegrationLookup
-
-  defp flag_for_reauth(integration, opts) do
-    ReauthHandling.flag(
-      :video,
-      integration,
-      Keyword.get(opts, :cause, :credentials_undecryptable)
-    )
-  end
 
   # ---------------
   # Create

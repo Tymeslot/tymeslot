@@ -304,64 +304,6 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   end
 
   @doc """
-  Entry point for the "credentials no longer decrypt" path, used by any
-  worker or caller that receives `{:error, :requires_reencryption, integration}`
-  from `CalendarIntegrationQueries.get/1`.
-
-  Pass `cause: cause` (see `t:Tymeslot.Integrations.Shared.ReauthHandling.cause/0`)
-  when the integration needs reconnecting for a different reason, so the message
-  recorded on `sync_error` describes what actually failed.
-
-  Returns an Oban return value: `{:discard, _}` once flagged (retrying won't
-  recover the credentials) or when the integration's row is gone, and
-  `{:error, _}` when the flag could not be recorded with its email, so Oban
-  retries the job and takes another shot. Credentials under an encryption key
-  missing from the keyring are not flagged (see `ReauthHandling.flag/3`): the
-  job is discarded with `ReauthHandling.key_missing_discard_reason/0`.
-  """
-  @spec handle_reauth_required(CalendarIntegrationSchema.t(), keyword()) ::
-          {:discard, String.t()} | {:error, String.t()}
-  def handle_reauth_required(%CalendarIntegrationSchema{} = integration, opts \\ []) do
-    case flag_for_reauth(integration, opts) do
-      :ok -> {:discard, ReauthHandling.discard_reason()}
-      {:error, :not_found} -> {:discard, "Integration no longer exists"}
-      {:error, :notification_failed} -> {:error, "Failed to flag integration for reauth"}
-      {:error, :encryption_key_missing} -> {:discard, ReauthHandling.key_missing_discard_reason()}
-    end
-  end
-
-  @doc """
-  Flags an integration for reconnection and returns the Oban value a worker
-  should return, for failures only the owner can resolve: a deleted booking
-  calendar, or credentials the provider now rejects.
-
-  `message` is the explanation shown on the dashboard, passed as its
-  untranslated msgid (mark it with `dgettext_noop/2` in the
-  `integrations_calendar` or `dashboard_integrations` domain) so the
-  dashboard can translate it into the viewer's locale;
-  `discard_reason` is the operator-facing reason recorded on the job.
-
-  Discarding rather than returning `{:error, _}` is the point. Retrying re-asks
-  a question already answered, and an exhausted retry chain raises a
-  permanent-failure admin alert about a condition no operator can fix.
-  A flag that could not be recorded with its email is `{:error, _}` and is
-  retried, though: without it the owner is never told why their calendar
-  stopped syncing.
-
-  The first flag also emails the owner a reconnection notice carrying
-  `message`; re-flagging an integration already awaiting reconnection does not.
-  """
-  @spec flag_for_reconnection(CalendarIntegrationSchema.t(), String.t(), String.t()) ::
-          {:discard, String.t()} | {:error, String.t()}
-  def flag_for_reconnection(%CalendarIntegrationSchema{} = integration, message, discard_reason) do
-    case ReauthHandling.flag_and_notify(:calendar, integration, message) do
-      {:ok, _updated} -> {:discard, discard_reason}
-      {:error, :not_found} -> {:discard, "Integration no longer exists"}
-      {:error, :notification_failed} -> {:error, "Failed to flag integration: #{discard_reason}"}
-    end
-  end
-
-  @doc """
   Flags the integration a booking's calendar writes go to for reconnection,
   after the provider refused one of them as unauthorised: a Google connection
   granted only read access, or any other grant that no longer covers writing
@@ -379,8 +321,8 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   def flag_write_unauthorized(%MeetingSchema{} = meeting) do
     case BookingIntegrationResolver.resolve(meeting) do
       %CalendarIntegrationSchema{} = integration ->
-        integration
-        |> flag_for_reconnection(@write_unauthorized_message, "Calendar write unauthorised")
+        :calendar
+        |> ReauthHandling.flag_and_notify(integration, @write_unauthorized_message)
         |> log_write_unauthorized_flag(integration)
 
       _none ->
@@ -388,11 +330,14 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     end
   end
 
-  defp log_write_unauthorized_flag({:discard, _reason}, integration) do
+  defp log_write_unauthorized_flag({:ok, _flagged}, integration) do
     Logger.warning("Calendar refused a booking write as unauthorised; flagged for reconnection",
       calendar_integration_id: integration.id
     )
   end
+
+  # `flag_and_notify/3` has already logged the missing row.
+  defp log_write_unauthorized_flag({:error, :not_found}, _integration), do: :ok
 
   defp log_write_unauthorized_flag({:error, reason}, integration) do
     Logger.error("Failed to flag calendar integration after an unauthorised write",
@@ -401,13 +346,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     )
   end
 
-  defp flag_for_reauth(integration, opts \\ []) do
-    ReauthHandling.flag(
-      :calendar,
-      integration,
-      Keyword.get(opts, :cause, :credentials_undecryptable)
-    )
-  end
+  defp flag_for_reauth(integration), do: ReauthHandling.flag(:calendar, integration)
 
   # Only an integration not yet flagged is flagged here: these listings run on
   # every booking page load, and re-flagging reports the same undecryptable

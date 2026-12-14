@@ -39,11 +39,11 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Tokens
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Shared.RetryAfterMessage
   alias Tymeslot.Workers.Backoff
+  alias Tymeslot.Workers.ReauthOutcome
   alias Tymeslot.Workers.SnoozePolicy
 
   @refresh_threshold_hours 2
@@ -106,7 +106,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
         {:discard, @integration_gone}
 
       {:error, :requires_reencryption, integration} ->
-        Management.handle_reauth_required(integration)
+        ReauthOutcome.handle_reauth_required(integration)
 
       {:ok, integration} ->
         refresh_integration_token(
@@ -225,7 +225,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
         # point at different things (the owner's account, our client
         # registration) and the flag alone cannot tell them apart.
         with {:discard, message} <-
-               Management.handle_reauth_required(integration,
+               ReauthOutcome.handle_reauth_required(integration,
                  cause: ReauthHandling.rejection_cause(reason)
                ) do
           {:discard, "#{message}: #{reason}"}

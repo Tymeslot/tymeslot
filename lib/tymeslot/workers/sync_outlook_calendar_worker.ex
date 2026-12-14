@@ -41,7 +41,6 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Defaults
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesMaster
@@ -51,6 +50,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Shared.RetryAfterMessage
   alias Tymeslot.Workers.CalendarSyncJob
+  alias Tymeslot.Workers.ReauthOutcome
   alias Tymeslot.Workers.RetryHelpers
 
   # CalendarGrid enqueues Outlook jobs with only calendar_integration_id (no graph_resource_id).
@@ -187,7 +187,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   # emails them, and the scheduler's uniqueness window backstops the race
   # between two event jobs flagging at once.
   defp handle_credentials_rejected(integration) do
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       dgettext_noop(
         "integrations_calendar",

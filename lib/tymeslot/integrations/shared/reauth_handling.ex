@@ -10,16 +10,12 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   side-effects but not the same diagnosis, so the reason is carried explicitly
   as a `t:cause/0`.
 
-  Two distinct return shapes are available depending on context:
+  `flag/3` and `flag_and_notify/3` return plain results, for callers that
+  want the side-effect and a success/failure signal. Oban jobs translate them
+  into `{:discard, _} | {:error, _}` through `Tymeslot.Workers.ReauthOutcome`.
 
-  - `flag/3` — returns `:ok | {:error, reason}`. Suitable for non-Oban
-    callers (fetch helpers, token refreshers) that just want the side-effect
-    and a simple success/failure signal.
-
-  - Oban workers that need `{:discard, _} | {:error, _}` build that shape
-    themselves on top of `flag/3`, typically via the
-    `Calendar.Management.handle_reauth_required/2` or
-    `Video.handle_reauth_required/2` wrappers.
+  Nothing here may read the calendar or video context: both are built on
+  this module, and the code below them flags through it.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext

@@ -17,10 +17,9 @@ defmodule Tymeslot.Notifications.Email.ReauthNoticeUnreadableCredentialsTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
-  alias Tymeslot.Integrations.Calendar.Management
-  alias Tymeslot.Integrations.Video
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Notifications.EmailHandlers
+  alias Tymeslot.Workers.ReauthOutcome
 
   setup do
     with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
@@ -45,7 +44,7 @@ defmodule Tymeslot.Notifications.Email.ReauthNoticeUnreadableCredentialsTest do
     assert {:error, :requires_reencryption, stored} =
              CalendarIntegrationQueries.get(integration.id)
 
-    assert {:discard, _reason} = Management.handle_reauth_required(stored)
+    assert {:discard, _reason} = ReauthOutcome.handle_reauth_required(stored)
 
     assert %{success: 1, failure: 0, discard: 0} = Oban.drain_queue(queue: :emails)
     assert_reconnect_email(user.email, "CalDAV")
@@ -63,7 +62,7 @@ defmodule Tymeslot.Notifications.Email.ReauthNoticeUnreadableCredentialsTest do
       )
 
     assert {:error, :requires_reencryption, stored} = VideoIntegrationQueries.get(integration.id)
-    assert {:discard, _reason} = Video.handle_reauth_required(stored)
+    assert {:discard, _reason} = ReauthOutcome.handle_reauth_required(stored)
 
     assert %{success: 1, failure: 0, discard: 0} = Oban.drain_queue(queue: :emails)
     assert_reconnect_email(user.email, "MiroTalk P2P")

@@ -29,11 +29,11 @@ defmodule Tymeslot.Workers.RefreshOutlookCalendarWorker do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Outlook.SyncCycle
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.CalendarSyncJob
+  alias Tymeslot.Workers.ReauthOutcome
   alias Tymeslot.Workers.SyncRequest
 
   @behaviour ExpectedJobOutcome
@@ -99,7 +99,7 @@ defmodule Tymeslot.Workers.RefreshOutlookCalendarWorker do
 
   # Retrying a refused credential cannot help; only the owner reconnecting can.
   defp handle_credentials_rejected(integration) do
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       dgettext_noop(
         "integrations_calendar",

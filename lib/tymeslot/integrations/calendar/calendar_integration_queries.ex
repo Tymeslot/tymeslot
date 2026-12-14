@@ -157,8 +157,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
 
   Callers must handle the `{:error, :requires_reencryption, integration}`
   clause as well as `{:ok, _}` and `{:error, :not_found}`, and route it to
-  `Calendar.Management.handle_reauth_required/1` (for background workers) or
-  surface a reconnect prompt (for the web layer).
+  `Tymeslot.Workers.ReauthOutcome.handle_reauth_required/2` (for background
+  workers) or surface a reconnect prompt (for the web layer).
   """
   @spec get(integer()) ::
           {:ok, CalendarIntegrationSchema.t()}

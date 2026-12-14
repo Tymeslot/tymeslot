@@ -24,7 +24,6 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
   alias Tymeslot.Integrations.Calendar.Tokens
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.Integrations.Shared.ReauthHandling
-  alias Tymeslot.Integrations.Video
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Release.Encryption, as: ReleaseEncryption
   alias Tymeslot.Security.CredentialReencryption
@@ -32,6 +31,7 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.EmailWorker
+  alias Tymeslot.Workers.ReauthOutcome
 
   @key_1 Base.encode64(:crypto.strong_rand_bytes(48))
   @key_2 Base.encode64(:crypto.strong_rand_bytes(48))
@@ -191,7 +191,7 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
 
       put_keys("2:#{@key_2}")
 
-      assert Management.handle_reauth_required(integration) ==
+      assert ReauthOutcome.handle_reauth_required(integration) ==
                {:discard, ReauthHandling.key_missing_discard_reason()}
 
       refute Repo.get!(CalendarIntegrationSchema, integration.id).needs_reauth
@@ -207,7 +207,7 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
 
       put_keys("2:#{@key_2}")
 
-      assert Video.handle_reauth_required(integration) ==
+      assert ReauthOutcome.handle_reauth_required(integration) ==
                {:discard, ReauthHandling.key_missing_discard_reason()}
 
       refute Repo.get!(VideoIntegrationSchema, integration.id).needs_reauth
@@ -222,7 +222,7 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
         |> Repo.update!()
 
       # Key 1 is configured, so the value is corrupt, not under a missing key.
-      assert Management.handle_reauth_required(integration) ==
+      assert ReauthOutcome.handle_reauth_required(integration) ==
                {:discard, ReauthHandling.discard_reason()}
 
       assert Repo.get!(CalendarIntegrationSchema, integration.id).needs_reauth

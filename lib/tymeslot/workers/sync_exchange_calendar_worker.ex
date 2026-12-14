@@ -62,9 +62,9 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Exchange.SyncCycle
   alias Tymeslot.Integrations.Calendar.Exchange.SyncErrors
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Workers.CalendarSyncJob
+  alias Tymeslot.Workers.ReauthOutcome
   alias Tymeslot.Workers.SyncRequest
 
   # Long enough to clear the Exchange breaker's `recovery_timeout` (two
@@ -128,7 +128,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
       calendar_integration_id: integration.id
     )
 
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       dgettext_noop(
         "integrations_calendar",
@@ -142,7 +142,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   # that can be addressed. No retry can invent one; the owner has to supply an
   # address, so the dashboard is told and the job discarded.
   defp handle_result({:error, :no_mailbox_address}, integration) do
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       dgettext_noop(
         "integrations_calendar",

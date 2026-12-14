@@ -142,7 +142,7 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
 
   Callers must handle the `{:error, :requires_reencryption, integration}`
   clause as well as `{:ok, _}` and `{:error, :not_found}`, and route it to
-  `Tymeslot.Integrations.Video.handle_reauth_required/1` (for background
+  `Tymeslot.Workers.ReauthOutcome.handle_reauth_required/2` (for background
   workers) or surface a reconnect prompt (for the web layer).
   """
   @spec get_for_user(integer(), integer()) ::
