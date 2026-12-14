@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Discovery
+  alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Preferences
   alias Tymeslot.Integrations.Calendar.PrimaryElection
   alias Tymeslot.Integrations.Calendar.ProviderConfig
@@ -44,74 +45,40 @@ defmodule Tymeslot.Integrations.Calendar.Management do
 
   @doc """
   Lists the user's active calendar integrations whose credentials can be read,
-  decrypted.
-
-  An integration whose credentials no longer decrypt is left out and flagged
-  for reconnection; see `partition_active_calendar_integrations/1`.
+  decrypted; see `IntegrationLookup.list_active_calendar_integrations/1`.
   """
   @spec list_active_calendar_integrations(user_id()) :: [CalendarIntegrationSchema.t()]
-  def list_active_calendar_integrations(user_id) do
-    {readable, _unreadable} = partition_active_calendar_integrations(user_id)
-    readable
-  end
+  defdelegate list_active_calendar_integrations(user_id), to: IntegrationLookup
 
   @doc """
-  Splits the user's active calendar integrations into those whose credentials
-  can be read, decrypted, and those whose credentials no longer decrypt (a
-  changed key, a corrupt row), as stored.
-
-  Each unreadable integration not already awaiting reconnection is flagged for
-  it, which also tells the owner. The caller decides what an unreadable one
-  means: the availability check treats it as a calendar it could not read.
+  Splits the user's active calendar integrations into readable and unreadable
+  ones; see `IntegrationLookup.partition_active_calendar_integrations/1`.
   """
   @spec partition_active_calendar_integrations(user_id()) ::
           {[CalendarIntegrationSchema.t()], [CalendarIntegrationSchema.t()]}
-  def partition_active_calendar_integrations(user_id) do
-    user_id
-    |> CalendarIntegrationQueries.list_active_for_user()
-    |> decrypt_or_flag()
-  end
+  defdelegate partition_active_calendar_integrations(user_id), to: IntegrationLookup
 
   defdelegate get_or_create_preferences(user_id), to: Preferences
   defdelegate get_week_start(user_id), to: Preferences
   defdelegate save_preferences(user_id, attrs), to: Preferences
 
   @doc """
-  Gets a single calendar integration, returning a two-outcome tuple.
-
-  Delegates to `fetch_integration_for_user/2` so that a
-  `{:error, :requires_reencryption, _}` result is silently flagged and
-  collapsed to `{:error, :not_found}` before it reaches callers.
+  Gets a single calendar integration for its owner, returning a two-outcome
+  tuple; see `IntegrationLookup.fetch_integration_for_user/2`.
   """
   @spec get_calendar_integration(integration_id(), user_id()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, :not_found}
-  def get_calendar_integration(integration_id, user_id) do
-    fetch_integration_for_user(integration_id, user_id)
-  end
+  defdelegate get_calendar_integration(integration_id, user_id),
+    to: IntegrationLookup,
+    as: :fetch_integration_for_user
 
   @doc """
-  Fetches a calendar integration by ID for a user, collapsing the
-  `{:error, :requires_reencryption, integration}` arm into `{:error, :not_found}`
-  after silently flagging the integration for reauthentication.
-
-  Use this in non-Oban callers that only care about the two-outcome
-  `{:ok, _} | {:error, :not_found}` shape.
+  Fetches a calendar integration by ID for a user; see
+  `IntegrationLookup.fetch_integration_for_user/2`.
   """
   @spec fetch_integration_for_user(integration_id(), user_id()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, :not_found}
-  def fetch_integration_for_user(integration_id, user_id) do
-    case CalendarIntegrationQueries.get_for_user(integration_id, user_id) do
-      {:ok, integration} ->
-        {:ok, integration}
-
-      {:error, :not_found} ->
-        {:error, :not_found}
-
-      {:error, :requires_reencryption, stale} ->
-        flag_for_reauth(stale)
-        {:error, :not_found}
-    end
-  end
+  defdelegate fetch_integration_for_user(integration_id, user_id), to: IntegrationLookup
 
   @doc """
   Creates a new calendar integration.
@@ -344,25 +311,6 @@ defmodule Tymeslot.Integrations.Calendar.Management do
       calendar_integration_id: integration.id,
       error: reason
     )
-  end
-
-  defp flag_for_reauth(integration), do: ReauthHandling.flag(:calendar, integration)
-
-  # Only an integration not yet flagged is flagged here: these listings run on
-  # every booking page load, and re-flagging reports the same undecryptable
-  # row to error tracking each time.
-  defp decrypt_or_flag(integrations) do
-    {readable, unreadable} =
-      Enum.split_with(
-        integrations,
-        &(CalendarIntegrationSchema.decryption_status(&1) == :ok)
-      )
-
-    unreadable
-    |> Enum.reject(& &1.needs_reauth)
-    |> Enum.each(&flag_for_reauth/1)
-
-    {Enum.map(readable, &CalendarIntegrationSchema.decrypt_credentials/1), unreadable}
   end
 
   # Callers supply the virtual field names (`:password`), never the encrypted

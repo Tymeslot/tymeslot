@@ -15,7 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Exchange.ItemNotes, as: ExchangeItemNotes
   alias Tymeslot.Integrations.Calendar.Google.SeriesTransfer, as: GoogleSeriesTransfer
-  alias Tymeslot.Integrations.Calendar.Management
+  alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesTransfer, as: OutlookSeriesTransfer
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
@@ -332,7 +332,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   # so an integration of anyone else resolves to nothing.
   defp caldav_client(integration_id, user_id, missing) do
     with {:ok, integration} <-
-           Management.fetch_integration_for_user(integration_id, user_id),
+           IntegrationLookup.fetch_integration_for_user(integration_id, user_id),
          {:ok, %{client: %CalDAVClient{} = client}} <-
            ProviderAdapter.new_client_from_integration(integration) do
       {:ok,
@@ -433,7 +433,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   end
 
   defp user_integration(provider, integration_id, user_id, missing) do
-    case Management.fetch_integration_for_user(integration_id, user_id) do
+    case IntegrationLookup.fetch_integration_for_user(integration_id, user_id) do
       {:ok, %{provider: ^provider} = integration} -> {:ok, integration}
       _none -> {:error, missing}
     end
