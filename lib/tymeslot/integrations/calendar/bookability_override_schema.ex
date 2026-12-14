@@ -1,8 +1,12 @@
-defmodule Tymeslot.Availability.BookabilityOverrideSchema do
+defmodule Tymeslot.Integrations.Calendar.BookabilityOverrideSchema do
   @moduledoc """
   The organiser's choice for one calendar event: whether it stops guests
   booking its time (`busy`), whatever its calendar marks it. The event is
   named by its integration and its cached uid (`provider_calendar_events.uid`).
+
+  Stored beside the cache it is keyed to, so the cache's writes can delete or
+  re-key a choice in their own transaction; the rule that reads it is
+  `Tymeslot.Availability.Bookability`.
   """
 
   use Ecto.Schema
