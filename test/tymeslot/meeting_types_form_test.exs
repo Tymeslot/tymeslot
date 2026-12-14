@@ -191,7 +191,7 @@ defmodule Tymeslot.MeetingTypesFormTest do
     test "allows update that omits custom_fields, preserving the existing list" do
       user = insert(:user)
       # Bypass the gate by inserting directly — simulates a meeting type that
-      # was created while the user had a Pro plan.
+      # was created while the user's plan included custom questions.
       {:ok, meeting_type} =
         MeetingTypes.create_meeting_type(%{
           name: "Has Questions",

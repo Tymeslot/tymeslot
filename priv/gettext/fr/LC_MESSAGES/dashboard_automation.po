@@ -51,11 +51,6 @@ msgstr "Au moins un abonnement à un événement est requis."
 msgid "Attempt %{count}"
 msgstr "Tentative %{count}"
 
-#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
-#, elixir-autogen, elixir-format
-msgid "Automation is available on Pro plans."
-msgstr "L’automatisation est disponible avec les forfaits Pro."
-
 #: lib/tymeslot_web/live/dashboard/automation/webhook_documentation.ex
 #, elixir-autogen, elixir-format
 msgid "Available Events"
@@ -761,3 +756,8 @@ msgstr "trop d’échecs de livraison consécutifs"
 #, elixir-autogen, elixir-format
 msgid "This automation is not enabled on this deployment."
 msgstr "Cette automatisation n’est pas activée sur ce déploiement."
+
+#: lib/tymeslot_web/live/dashboard/automation/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Automation is not included in your current plan."
+msgstr "L’automatisation n’est pas incluse dans votre offre actuelle."

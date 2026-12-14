@@ -72,7 +72,7 @@ defmodule TymeslotWeb.Dashboard.Automation.HelpersTest do
     } do
       result = Helpers.handle_feature_access_error(socket, :insufficient_plan)
       assert result == socket
-      assert_received {:flash, {:error, "Automation is available on Pro plans."}}
+      assert_received {:flash, {:error, "Automation is not included in your current plan."}}
     end
 
     test "returns socket unchanged for :feature_disabled and sends error flash", %{socket: socket} do
