@@ -13,7 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   default feed's bootstrap opportunistically registers a webhook
   subscription.
 
-  A link old enough to be replaced (`DeltaSync.rebootstrap_due?/2`) is still
+  A link due to be replaced (`CalendarFeed.rebootstrap_due?/2`) is still
   followed first, then replaced by a bootstrap. The bootstrap only upserts
   what it reads, so the removals pending on the old link would otherwise
   never reach the cache; and a bootstrap that keeps failing (a calendar past
@@ -29,7 +29,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   (`CalendarFeed.mark_failed/2`), so the published free/busy reads it live:
   one calendar its owner stopped sharing, or whose delta read Graph will not
   serve, must not stop the account syncing, nor have it flagged for
-  reconnection.
+  reconnection. One whose reads keep failing is read again only once its
+  wait is over (`CalendarFeed.read_due?/2`).
 
   A cycle whose default feed completed broadcasts
   `SyncBroadcast.broadcast_sync_complete/2`, so the dashboard's progress
@@ -82,7 +83,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   defp refresh_calendars(integration) do
     CalendarFeed.drop_unselected(integration)
 
-    for feed <- CalendarFeed.calendar_feeds(integration) do
+    for feed <- CalendarFeed.calendar_feeds(integration),
+        CalendarFeed.read_due?(integration, feed) do
       case refresh(integration, feed) do
         :ok ->
           :ok
@@ -99,7 +101,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
       is_nil(CalendarFeed.link(integration, feed)) ->
         bootstrap(integration, feed)
 
-      DeltaSync.rebootstrap_due?(CalendarFeed.bootstrapped_at(integration, feed)) ->
+      CalendarFeed.rebootstrap_due?(integration, feed) ->
         delta_then_bootstrap(integration, feed)
 
       true ->

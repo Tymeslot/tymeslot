@@ -2,12 +2,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
   @moduledoc """
   An Outlook refresh of the calendars an account selects besides its
   default, down to HTTP: each is read through a delta feed of its own, its
-  events cached under its id, and a calendar no longer selected loses its
-  rows and its feed.
+  events cached under its id, a calendar no longer selected loses its rows
+  and its feed, and one whose reads keep failing is read less often.
 
-  Only the HTTP client is stubbed, with Graph as this account sees it: the
-  default calendar's feed has nothing new, and every other calendar answers
-  its own `calendarView/delta`.
+  Only the HTTP client is stubbed, with Graph as this account sees it
+  (`Tymeslot.Test.OutlookCalendarFeeds`).
   """
 
   use Tymeslot.DataCase, async: false
@@ -18,16 +17,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
   @moduletag sync: :mox_global
 
   import Mox
+  import Tymeslot.Test.OutlookCalendarFeeds
 
-  alias Ecto.Changeset
-  alias Tymeslot.CalendarGrid
-  alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.SyncCycle
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Meetings.MeetingQueries
-  alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.EmailWorker
 
   # The circuit breaker runs the reads in its own process.
@@ -38,143 +34,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
     stub_with(OutlookCalendarAPIMock, OutlookCalendarAPI)
     :ok
   end
-
-  @graph "https://graph.microsoft.com/v1.0"
-  @default_link @graph <> "/me/calendarView/delta?$deltatoken=default"
-
-  # The account's default calendar, a second calendar of its own, a calendar
-  # Pat shares with it, and one Jo shares that it does not select.
-  @calendar_list [
-    %{"id" => "own-default", "name" => "Calendar", "primary" => true, "selected" => true},
-    %{"id" => "own-projects", "name" => "Projects", "selected" => true},
-    %{
-      "id" => "pat-cal",
-      "name" => "Calendar",
-      "selected" => true,
-      "owner_name" => "Pat Principal",
-      "owner_address" => "pat@example.com"
-    },
-    %{
-      "id" => "jo-cal",
-      "name" => "Calendar",
-      "owner_name" => "Jo",
-      "owner_address" => "jo@example.com"
-    }
-  ]
-
-  defp outlook(attrs \\ []) do
-    inserted =
-      insert(
-        :calendar_integration,
-        [
-          provider: "outlook",
-          provider_account_email: "host@example.com",
-          oauth_scope: "Calendars.ReadWrite Calendars.ReadWrite.Shared",
-          access_token_encrypted: Encryption.encrypt("valid_token"),
-          refresh_token_encrypted: Encryption.encrypt("refresh_token"),
-          token_expires_at: DateTime.add(DateTime.utc_now(), 3600),
-          calendar_list: @calendar_list,
-          graph_delta_link: @default_link,
-          last_full_sync_at: DateTime.utc_now(:second)
-        ] ++ attrs
-      )
-
-    reload(inserted)
-  end
-
-  defp reload(integration) do
-    {:ok, loaded} = CalendarIntegrationQueries.get(integration.id)
-    loaded
-  end
-
-  # Graph as this account sees it, recording every request. `feeds` maps a
-  # calendar's first delta read (`{:start, calendar_id}`) or a delta link's
-  # token (`{:link, token}`) to the page it answers, and `events` an event
-  # path to the event. The default calendar's feed is always empty, and an
-  # event in another person's calendar is not found by id from the
-  # account's own mailbox.
-  defp graph(feeds, events \\ %{}) do
-    test_pid = self()
-
-    stub(Tymeslot.HTTPClientMock, :request, fn :get, url, _body, _headers, _opts ->
-      send(test_pid, {:graph, url})
-      %URI{path: "/v1.0" <> path, query: query} = URI.parse(url)
-      token = query && URI.decode_query(query)["$deltatoken"]
-
-      cond do
-        token == "default" ->
-          page([], "default")
-
-        token ->
-          Map.fetch!(feeds, {:link, token})
-
-        String.ends_with?(path, "/calendarView/delta") ->
-          Map.fetch!(feeds, {:start, calendar(path)})
-
-        true ->
-          Map.get(events, path, not_found())
-      end
-    end)
-  end
-
-  defp calendar(path), do: path |> String.split("/") |> Enum.at(3)
-
-  defp requested do
-    receive do
-      {:graph, url} -> [url | requested()]
-    after
-      0 -> []
-    end
-  end
-
-  defp page(events, token),
-    do:
-      {:ok,
-       %Req.Response{
-         status: 200,
-         body:
-           Jason.encode!(%{
-             "value" => events,
-             "@odata.deltaLink" => "#{@graph}/me/calendarView/delta?$deltatoken=#{token}"
-           })
-       }}
-
-  defp forbidden,
-    do:
-      {:ok,
-       %Req.Response{
-         status: 403,
-         body: ~s({"error":{"code":"ErrorAccessDenied","message":"Access is denied."}})
-       }}
-
-  defp not_found,
-    do: {:ok, %Req.Response{status: 404, body: ~s({"error":{"code":"ErrorItemNotFound"}})}}
-
-  defp event(id, subject, from, to, extra \\ %{}),
-    do:
-      Map.merge(
-        %{
-          "id" => id,
-          "iCalUId" => "ical-" <> id,
-          "type" => "singleInstance",
-          "subject" => subject,
-          "showAs" => "busy",
-          "isAllDay" => false,
-          "isCancelled" => false,
-          "start" => %{"dateTime" => from, "timeZone" => "UTC"},
-          "end" => %{"dateTime" => to, "timeZone" => "UTC"}
-        },
-        extra
-      )
-
-  defp grid(integration) do
-    [integration.id]
-    |> CalendarGrid.list_events_for_range(~U[2030-06-01 00:00:00Z], ~U[2030-06-30 00:00:00Z])
-    |> Map.new(&{&1.summary, &1.provider_calendar_id})
-  end
-
-  defp feed(integration, calendar_id),
-    do: Map.get(reload(integration).graph_calendar_feeds || %{}, calendar_id)
 
   describe "the first sync of a secondary and a shared calendar" do
     setup do
@@ -250,10 +109,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
 
       integration =
         outlook(
-          calendar_list: List.delete_at(@calendar_list, 1),
+          calendar_list: List.delete_at(calendar_list(), 1),
           graph_calendar_feeds: %{
             "pat-cal" => %{
-              "delta_link" => "#{@graph}/me/calendarView/delta?$deltatoken=pat-1",
+              "delta_link" => delta_link("pat-1"),
               "bootstrapped_at" => DateTime.to_iso8601(DateTime.utc_now(:second))
             }
           }
@@ -300,7 +159,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
         }
       )
 
-      integration = outlook(calendar_list: List.delete_at(@calendar_list, 1))
+      integration = outlook(calendar_list: List.delete_at(calendar_list(), 1))
 
       assert :ok = SyncCycle.run(integration)
 
@@ -316,7 +175,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
           page([event("pat-1", "Booking", "2030-06-04T15:00:00", "2030-06-04T16:00:00")], "pat-1")
       })
 
-      integration = outlook(calendar_list: List.delete_at(@calendar_list, 1))
+      integration = outlook(calendar_list: List.delete_at(calendar_list(), 1))
 
       # Booked for 11:00, and since moved to 15:00 in Pat's calendar.
       meeting =
@@ -365,14 +224,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
       })
 
       calendar_list =
-        Enum.map(@calendar_list, fn
+        Enum.map(calendar_list(), fn
           %{"id" => "own-projects"} = projects -> Map.put(projects, "selected", false)
           calendar -> calendar
         end)
 
       linked = fn token ->
         %{
-          "delta_link" => "#{@graph}/me/calendarView/delta?$deltatoken=#{token}",
+          "delta_link" => delta_link(token),
           "bootstrapped_at" => DateTime.to_iso8601(DateTime.utc_now(:second))
         }
       end
@@ -433,10 +292,36 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
     end
   end
 
-  defp outlook_feeds(integration, feeds) do
-    integration
-    |> Changeset.change(graph_calendar_feeds: feeds)
-    |> Repo.update!()
-    |> reload()
+  describe "a calendar whose reads keep failing" do
+    test "is read again less often, and as usual once a read succeeds" do
+      graph(%{{:start, "pat-cal"} => forbidden()})
+      integration = outlook(calendar_list: List.delete_at(calendar_list(), 1))
+
+      reads =
+        for _sync <- 1..3 do
+          assert :ok = SyncCycle.run(reload(integration))
+          Enum.count(requested(), &(&1 =~ "pat-cal"))
+        end
+
+      # Read at once after its first failure; after its second, it waits.
+      assert reads == [1, 1, 0]
+      assert feed(integration, "pat-cal")["failures"] == 2
+
+      half_hour_ago =
+        DateTime.utc_now(:second) |> DateTime.add(-30, :minute) |> DateTime.to_iso8601()
+
+      put_feed(integration, "pat-cal", %{"failed_at" => half_hour_ago})
+
+      graph(%{
+        {:start, "pat-cal"} =>
+          page([event("pat-1", "Review", "2030-06-04T11:00:00", "2030-06-04T12:00:00")], "pat-1")
+      })
+
+      assert :ok = SyncCycle.run(reload(integration))
+
+      loaded = reload(integration)
+      assert CalendarFeed.cached?(loaded, "pat-cal")
+      assert %{"failed_at" => nil, "failures" => nil} = loaded.graph_calendar_feeds["pat-cal"]
+    end
   end
 end

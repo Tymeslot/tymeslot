@@ -9,23 +9,32 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   it, has a feed of its own, `{:calendar, id}`, reading
   `/me/calendars/{id}/calendarView/delta`, stored in `graph_calendar_feeds`
   under the calendar's id: its delta link (`"delta_link"`), when the
-  bootstrap that issued it ran (`"bootstrapped_at"`), when its last read
-  failed (`"failed_at"`, nil once one succeeds) and the copies of meetings
-  it yielded to another feed (`"yielded"`, `Outlook.FeedHoldings`). Each
-  feed's rows are filed under its calendar's id, but for the meetings
-  another feed stands for.
+  bootstrap that issued it ran (`"bootstrapped_at"`), the precedence of the
+  feeds it decided its rows by then (`"precedence"`), when its last read
+  failed and how many reads in a row have (`"failed_at"` and `"failures"`,
+  nil once one succeeds) and the copies of meetings it yielded to another
+  feed (`"yielded"`, `Outlook.FeedHoldings`). The default calendar's id
+  keeps only the copies the default feed yielded. Each feed's rows are
+  filed under its calendar's id, but for the meetings another feed stands
+  for.
 
   A calendar never bootstrapped has never been read. Its first bootstrap
-  caches what it finds without reconciling the meetings linked to it
-  (`first_read?/2`): what it would see as changed may have changed months
-  ago, while nothing was reading the calendar, and acting on it now would
-  move or cancel bookings and tell their guests. A feed whose link Graph
-  stopped honouring keeps its entry, with no link, so its next bootstrap
-  reconciles as the default feed's does.
+  caches what it finds and takes what each event shows as the starting
+  point of the meeting linked to it, without reconciling it
+  (`first_read?/2`, `Sync.accept_calendar_timing/2`): what it would see as
+  changed may have changed months ago, while nothing was reading the
+  calendar, and acting on it now would move or cancel bookings and tell
+  their guests. Every later read, delta or bootstrap, reconciles as the
+  default feed's does, against that starting point. A feed whose link Graph
+  stopped honouring keeps its entry, with no link, so its next bootstrap is
+  one of those.
 
   A calendar whose last read failed is not taken to be cached
   (`cached?/2`), so a reader that must not publish its busy time as free
-  reads it live (`Outlook.UncachedCalendars`) until a read succeeds.
+  reads it live (`Outlook.UncachedCalendars`) until a read succeeds. A
+  calendar whose reads keep failing is read again less and less often
+  (`read_due?/2`), down to once every six hours, rather than in full at
+  every sync.
 
   Graph sends change notifications for the account's own calendars only
   (the integration's subscription on `me/events`), never for one shared
@@ -45,6 +54,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   alias Tymeslot.Integrations.Calendar.CalendarSelectionQueries
   alias Tymeslot.Integrations.Calendar.HTTP
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
+  alias Tymeslot.Integrations.Calendar.Outlook.DeltaSync
   alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
   alias Tymeslot.Integrations.Calendar.Outlook.FeedHoldings
   alias Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries
@@ -56,6 +66,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   @type t :: :default | {:calendar, String.t()}
 
   @unnamed "primary"
+
+  # A calendar whose reads keep failing waits this long after its second
+  # failure in a row, twice as long after each further one, up to the most.
+  @first_retry_wait_minutes 30
+  @longest_retry_wait_minutes 6 * 60
 
   @doc """
   The feeds of the integration's selected calendars other than its default:
@@ -142,19 +157,91 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
       CalendarIntegrationWebhookQueries.put_calendar_feed(
         integration,
         id,
-        %{"delta_link" => link, "failed_at" => nil},
+        %{"delta_link" => link, "failed_at" => nil, "failures" => nil},
         existing_only: true
       )
 
   @doc """
   Records that a read of the calendar feed `feed` failed just now, so the
-  calendar is not taken to be cached (`cached?/2`) until one succeeds.
+  calendar is not taken to be cached (`cached?/2`) until one succeeds, and
+  is not read again until its wait is over (`read_due?/2`).
   """
   @spec mark_failed(CalendarIntegrationSchema.t(), {:calendar, String.t()}) :: :ok
   def mark_failed(integration, {:calendar, id}) do
     CalendarIntegrationWebhookQueries.put_calendar_feed(integration, id, %{
-      "failed_at" => DateTime.to_iso8601(DateTime.utc_now(:second))
+      "failed_at" => DateTime.to_iso8601(DateTime.utc_now(:second)),
+      "failures" => failures(integration, id) + 1
     })
+  end
+
+  @doc """
+  Whether a sync reads the feed now. A calendar whose last read failed is
+  read again at the next sync, then, while its reads keep failing, after a
+  wait that doubles with each failure, from
+  #{@first_retry_wait_minutes} minutes up to #{@longest_retry_wait_minutes}
+  minutes: a calendar Graph will not serve whole (past the page cap, say)
+  would otherwise be read in full, and fail, at every sync. Free/busy reads
+  it live meanwhile (`cached?/2`). The default feed's is always due.
+  """
+  @spec read_due?(CalendarIntegrationSchema.t(), t(), DateTime.t()) :: boolean()
+  def read_due?(integration, feed, now \\ DateTime.utc_now())
+  def read_due?(_integration, :default, _now), do: true
+
+  def read_due?(integration, {:calendar, id}, now) do
+    with failures when failures > 1 <- failures(integration, id),
+         value when is_binary(value) <- stored(integration, id)["failed_at"],
+         {:ok, failed_at, _offset} <- DateTime.from_iso8601(value) do
+      wait =
+        min(@first_retry_wait_minutes * 2 ** (failures - 2), @longest_retry_wait_minutes)
+
+      DateTime.diff(now, failed_at, :minute) >= wait
+    else
+      _first_failure_or_none -> true
+    end
+  end
+
+  # The reads in a row that failed; one for a failure recorded without a count.
+  defp failures(integration, id) do
+    case stored(integration, id) do
+      %{"failures" => count} when is_integer(count) -> count
+      %{"failed_at" => failed_at} when is_binary(failed_at) -> 1
+      _never_failed -> 0
+    end
+  end
+
+  @doc """
+  Whether the feed's link is due to be replaced by a bootstrap: the link is
+  old enough (`DeltaSync.rebootstrap_due?/2`), or, for a calendar feed, the
+  precedence of the feeds holding copies of one meeting
+  (`FeedHoldings.ranks/1`) changed since its bootstrap, as when a calendar
+  is set to block availability or not. A feed that ranked below another
+  when it read its copy of a meeting left the row to the other, and only
+  another read of the copy decides again: a delta read reports changed
+  events only, so it would leave the row with a holder that no longer ranks
+  first, possibly one whose busy time free/busy leaves out. The default feed
+  never needs it, as it yields a row only while its calendar does not
+  block, and only to a calendar that does.
+  """
+  @spec rebootstrap_due?(CalendarIntegrationSchema.t(), t()) :: boolean()
+  def rebootstrap_due?(integration, feed) do
+    DeltaSync.rebootstrap_due?(bootstrapped_at(integration, feed)) or
+      precedence_changed?(integration, feed)
+  end
+
+  # A calendar added or dropped since changes nothing for the rows already
+  # decided: its first read decides its own, and a dropped one hands its rows
+  # over (`drop_unselected/1`).
+  defp precedence_changed?(_integration, :default), do: false
+
+  defp precedence_changed?(integration, {:calendar, id}) do
+    case stored(integration, id) do
+      %{"precedence" => %{} = then} ->
+        now = FeedHoldings.ranks(integration)
+        Enum.any?(then, fn {calendar, rank} -> Map.get(now, calendar, rank) != rank end)
+
+      _unrecorded ->
+        false
+    end
   end
 
   @doc """
@@ -179,7 +266,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
            CalendarIntegrationWebhookQueries.put_calendar_feed(row, id, %{
              "delta_link" => link,
              "bootstrapped_at" => DateTime.to_iso8601(DateTime.utc_now(:second)),
-             "failed_at" => nil
+             "precedence" => FeedHoldings.ranks(row),
+             "failed_at" => nil,
+             "failures" => nil
            })}
         else
           {:ok, :deselected}
@@ -228,13 +317,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   Forgets the feeds of the calendars no longer selected, and drops the rows
   they cached: the rows go first, so that a failure leaves the feed to be
   forgotten on the next run. A row of a meeting another selected feed holds
-  a copy of is handed to that feed instead (`FeedHoldings.release/2`). The
-  rows are not deletions: no meeting is reconciled, and the organiser's
-  choices on them stay, for the calendar may be selected again.
+  a copy of is handed to that feed instead (`FeedHoldings.release/2`), and
+  nothing is dropped when that fails, so the next run hands it over before
+  any row goes. The rows are not deletions: no meeting is reconciled, and
+  the organiser's choices on them stay, for the calendar may be selected
+  again.
   """
   @spec drop_unselected(CalendarIntegrationSchema.t()) :: :ok | {:error, term()}
   def drop_unselected(%CalendarIntegrationSchema{} = integration) do
-    kept = Enum.map(calendar_feeds(integration), fn {:calendar, id} -> id end)
+    # The default calendar's entry holds the copies its feed yielded.
+    kept = Enum.map([:default | calendar_feeds(integration)], &calendar_id(integration, &1))
 
     case Map.keys(feeds(integration)) -- kept do
       [] -> :ok
@@ -243,19 +335,18 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   end
 
   defp drop(integration, calendar_ids) do
-    FeedHoldings.release(integration, calendar_ids)
-
-    case IntegrationCacheQueries.replace_cached_rows(
-           integration.id,
-           {:calendars, calendar_ids},
-           []
-         ) do
-      {:ok, _count} ->
-        CalendarIntegrationWebhookQueries.drop_calendar_feeds(integration, calendar_ids)
-        Sync.invalidate_cache_for_user(integration)
-        SyncBroadcast.broadcast_cache_update(integration.user_id, [])
-        :ok
-
+    with {:ok, _handed} <- FeedHoldings.release(integration, calendar_ids),
+         {:ok, _count} <-
+           IntegrationCacheQueries.replace_cached_rows(
+             integration.id,
+             {:calendars, calendar_ids},
+             []
+           ) do
+      CalendarIntegrationWebhookQueries.drop_calendar_feeds(integration, calendar_ids)
+      Sync.invalidate_cache_for_user(integration)
+      SyncBroadcast.broadcast_cache_update(integration.user_id, [])
+      :ok
+    else
       {:error, reason} = error ->
         Logger.warning("Outlook calendar feeds could not be dropped",
           calendar_integration_id: integration.id,
