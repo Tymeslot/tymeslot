@@ -27,6 +27,18 @@ defmodule CredoChecks.ContextDirection do
     `Tymeslot.Integrations.Calendar.Management` or the module
     `Tymeslot.Integrations.Video`. Both contexts are built on the shared
     layer, reconnect flagging included.
+  - The calendar code below its context (`runtime/`, `caldav/`, `shared/`,
+    `auth/tokens.ex`, `selection.ex`, `blocking.ex`, `primary_election.ex`,
+    `integration_lookup.ex` and `integration_writes.ex`, all under
+    `lib/tymeslot/integrations/calendar/`) may not name
+    `Tymeslot.Integrations.Calendar.Management`. The context is built on
+    them; they load integrations through `Calendar.IntegrationLookup` and
+    save them through `Calendar.IntegrationWrites`.
+  - `lib/tymeslot/integrations/calendar/`, `lib/tymeslot/integrations/video/`
+    and `lib/tymeslot/integrations/video.ex` may not name the module
+    `Tymeslot.Integrations.HealthCheck`. Its probes load integrations through
+    both contexts; they reach `HealthCheck.UserRecovery` and
+    `HealthCheck.Attention` directly.
   - `lib/tymeslot/emails/` and `lib/tymeslot/notifications/` may not name
     `Tymeslot.Bookings`. Bookings sends its emails and notifications; what
     they need of a booking (its links, its title) is read from
@@ -68,21 +80,36 @@ defmodule CredoChecks.ContextDirection do
   alias Credo.IssueMeta
   alias Credo.SourceFile
 
+  @management [:Tymeslot, :Integrations, :Calendar, :Management]
+  @health_check {:exactly, [:Tymeslot, :Integrations, :HealthCheck]}
+
   @rules [
     {"lib/tymeslot/integrations/calendar/",
      [
        [:Tymeslot, :CalendarGrid],
        [:Tymeslot, :CustomFields],
-       [:Tymeslot, :Payments]
+       [:Tymeslot, :Payments],
+       @health_check
      ]},
+    {"lib/tymeslot/integrations/calendar/runtime/", [@management]},
+    {"lib/tymeslot/integrations/calendar/caldav/", [@management]},
+    {"lib/tymeslot/integrations/calendar/shared/", [@management]},
+    {"lib/tymeslot/integrations/calendar/auth/tokens.ex", [@management]},
+    {"lib/tymeslot/integrations/calendar/selection.ex", [@management]},
+    {"lib/tymeslot/integrations/calendar/blocking.ex", [@management]},
+    {"lib/tymeslot/integrations/calendar/primary_election.ex", [@management]},
+    {"lib/tymeslot/integrations/calendar/integration_lookup.ex", [@management]},
+    {"lib/tymeslot/integrations/calendar/integration_writes.ex", [@management]},
     {"lib/tymeslot/meetings/", [[:Tymeslot, :CalendarGrid]]},
     {"lib/tymeslot/integrations/video/",
      [
-       {:exactly, [:Tymeslot, :Integrations, :Video]}
+       {:exactly, [:Tymeslot, :Integrations, :Video]},
+       @health_check
      ]},
+    {"lib/tymeslot/integrations/video.ex", [@health_check]},
     {"lib/tymeslot/integrations/shared/",
      [
-       [:Tymeslot, :Integrations, :Calendar, :Management],
+       @management,
        {:exactly, [:Tymeslot, :Integrations, :Video]}
      ]},
     {"lib/tymeslot/emails/", [[:Tymeslot, :Bookings]]},

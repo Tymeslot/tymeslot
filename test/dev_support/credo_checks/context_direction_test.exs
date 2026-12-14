@@ -239,6 +239,82 @@ defmodule CredoChecks.ContextDirectionTest do
     end
   end
 
+  describe "the calendar code below its context" do
+    @runtime_file "lib/tymeslot/integrations/calendar/runtime/client_manager.ex"
+
+    test "flags Management named from the runtime and the selection" do
+      for file <- [@runtime_file, "lib/tymeslot/integrations/calendar/selection.ex"] do
+        """
+        defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
+          alias Tymeslot.Integrations.Calendar.Management
+
+          def fetch(id, user_id), do: Management.fetch_integration_for_user(id, user_id)
+        end
+        """
+        |> to_source_file(file)
+        |> run_check(ContextDirection)
+        |> assert_issue(fn issue ->
+          assert issue.trigger == "Tymeslot.Integrations.Calendar.Management"
+          assert issue.line_no == 2
+        end)
+      end
+    end
+
+    test "allows the lookup and writes modules" do
+      """
+      defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
+        alias Tymeslot.Integrations.Calendar.{IntegrationLookup, IntegrationWrites}
+      end
+      """
+      |> to_source_file(@runtime_file)
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+
+    test "allows the calendar code above it to name Management" do
+      """
+      defmodule Tymeslot.Integrations.Calendar.OwnerActions do
+        alias Tymeslot.Integrations.Calendar.Management
+      end
+      """
+      |> to_source_file("lib/tymeslot/integrations/calendar/owner_actions.ex")
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+  end
+
+  describe "the health check orchestrator" do
+    test "flags HealthCheck named from either integration context" do
+      for file <- [
+            "lib/tymeslot/integrations/calendar/domain/management.ex",
+            "lib/tymeslot/integrations/video/update.ex",
+            "lib/tymeslot/integrations/video.ex"
+          ] do
+        """
+        defmodule Tymeslot.Integrations.Example do
+          alias Tymeslot.Integrations.HealthCheck
+        end
+        """
+        |> to_source_file(file)
+        |> run_check(ContextDirection)
+        |> assert_issue(fn issue ->
+          assert issue.trigger == "Tymeslot.Integrations.HealthCheck"
+        end)
+      end
+    end
+
+    test "allows the modules below HealthCheck" do
+      """
+      defmodule Tymeslot.Integrations.Video do
+        alias Tymeslot.Integrations.HealthCheck.{Attention, UserRecovery}
+      end
+      """
+      |> to_source_file("lib/tymeslot/integrations/video.ex")
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+  end
+
   describe "files the rules do not cover" do
     test "allows a forbidden context outside the directory" do
       """
