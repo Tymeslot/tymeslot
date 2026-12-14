@@ -1,14 +1,14 @@
-defmodule Tymeslot.CalendarGrid.UndeliveredUpdateQueries do
+defmodule Tymeslot.Integrations.Calendar.UndeliveredUpdateQueries do
   @moduledoc """
   Database queries for the guests whose latest update email could not be
-  delivered (`Tymeslot.CalendarGrid.UndeliveredUpdateSchema`).
+  delivered (`Tymeslot.Integrations.Calendar.UndeliveredUpdateSchema`).
   """
 
   import Ecto.Query
 
-  alias Tymeslot.CalendarGrid.UndeliveredUpdateSchema
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.UndeliveredUpdateSchema
   alias Tymeslot.Repo
 
   @conflict_target [:calendar_integration_id, :event_uid, :email]
