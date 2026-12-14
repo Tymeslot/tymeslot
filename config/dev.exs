@@ -152,7 +152,7 @@ config :tymeslot, Oban,
   # deployed system never performs. See `Tymeslot.Infrastructure.ObanRescue`.
   lifeline: [rescue_after: {6, :hours}],
   # The crontab itself is `:oban_crontab` in config.exs, shared with
-  # production; `Tymeslot.Infrastructure.ObanCron.extend/1` fills it in at
+  # production; `Tymeslot.Application.ObanCron.extend/1` fills it in at
   # startup.
   cron: []
 

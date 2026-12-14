@@ -316,7 +316,7 @@ if config_env() == :prod do
     lifeline: [rescue_after: {6, :hours}],
     pruner: [max_age: {7, :days}],
     # The crontab itself is `:oban_crontab` in config.exs, shared with dev;
-    # `Tymeslot.Infrastructure.ObanCron.extend/1` fills it in at startup.
+    # `Tymeslot.Application.ObanCron.extend/1` fills it in at startup.
     cron: []
 
   # Disable the Zoom update scope where the Marketplace app behind this

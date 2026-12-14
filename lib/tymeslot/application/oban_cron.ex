@@ -1,4 +1,4 @@
-defmodule Tymeslot.Infrastructure.ObanCron do
+defmodule Tymeslot.Application.ObanCron do
   @moduledoc """
   Checks the `:cron` section of the Oban configuration for the maintenance
   workers the system depends on.

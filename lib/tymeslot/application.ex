@@ -9,6 +9,7 @@ defmodule Tymeslot.Application do
   alias Phoenix.PubSub
   alias Tymeslot.Analytics.Telemetry, as: AnalyticsTelemetry
   alias Tymeslot.AppEnv
+  alias Tymeslot.Application.ObanCron
   alias Tymeslot.AppSettings
   alias Tymeslot.Auth.AdminBootstrap
   alias Tymeslot.CalendarGrid.WriteGuardianSupervisor
@@ -19,7 +20,6 @@ defmodule Tymeslot.Application do
     FinchPool,
     IndexHealth,
     Metrics,
-    ObanCron,
     ObanEngine,
     ObanLogger,
     ObanQueues,

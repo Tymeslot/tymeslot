@@ -1,4 +1,4 @@
-defmodule Tymeslot.Infrastructure.ObanCronTest do
+defmodule Tymeslot.Application.ObanCronTest do
   use ExUnit.Case, async: true
 
   @moduletag :infrastructure
@@ -6,7 +6,7 @@ defmodule Tymeslot.Infrastructure.ObanCronTest do
 
   alias Config.Reader
   alias Oban.Cron.Expression
-  alias Tymeslot.Infrastructure.ObanCron
+  alias Tymeslot.Application.ObanCron
   alias Tymeslot.Test.CronUniqueness
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.AdminAlertDigestWorker
