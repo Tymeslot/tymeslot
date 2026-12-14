@@ -67,6 +67,14 @@ defmodule Tymeslot.Emails.EmailScheduler.Helpers do
   def ok({:ok, _scheduled_or_duplicate}), do: :ok
   def ok({:error, _reason} = error), do: error
 
+  @doc """
+  The `"relevant_until"` arg for a job whose email stops mattering at
+  `moment`; `nil` for one that stays owed.
+  """
+  @spec relevant_until(DateTime.t() | nil) :: String.t() | nil
+  def relevant_until(nil), do: nil
+  def relevant_until(%DateTime{} = moment), do: DateTime.to_iso8601(moment)
+
   defp action(changeset) do
     case Changeset.get_field(changeset, :args) do
       %{"action" => action} -> action

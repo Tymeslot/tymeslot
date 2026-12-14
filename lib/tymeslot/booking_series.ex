@@ -31,6 +31,7 @@ defmodule Tymeslot.BookingSeries do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Repo
 
   @doc """
@@ -274,8 +275,11 @@ defmodule Tymeslot.BookingSeries do
 
   def window_until(%{series_id: series_id}) when is_binary(series_id) do
     case SeriesQueries.first_start(series_id) do
-      %DateTime{} = first -> first |> DateTime.add(Check.span_days(), :day) |> DateTime.to_date()
-      nil -> nil
+      %DateTime{} = first ->
+        first |> DateTime.add(SeriesSettings.span_days(), :day) |> DateTime.to_date()
+
+      nil ->
+        nil
     end
   end
 

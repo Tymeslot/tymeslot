@@ -1,0 +1,53 @@
+defmodule Tymeslot.MeetingTypes.SlugRules do
+  @moduledoc """
+  The rules a meeting type's address follows, as pure functions: the slug a
+  name gives, the slug that identifies a type (its custom one, else its
+  name's), the addresses no type may have and the longest slug allowed.
+
+  The schema validates against these, and `Tymeslot.MeetingTypes.Slugs`,
+  which looks types up by slug, resolves through them, so the address a
+  type is saved under and the one it is found by follow one rule. Accents
+  are not transliterated: a name's non-ASCII letters become separators.
+  """
+
+  # Reserved because the URL layer rewrites "<n>min" into "<n>-minutes" for
+  # legacy duration links, which would break round-tripping of such a slug.
+  @reserved_format ~r/^\d+min$/
+
+  # Reserved because a fixed route would shadow the type's address:
+  # `/:username/poll/:token` (the public poll voting page) shadows
+  # `/:username/poll/book`, `/:username/series/:series_uid` (a booking
+  # series' page) `/:username/series/book`, and `/:username/thank-you` (and
+  # a page's `/:username/:page/thank-you`) the type's own page. "book" is
+  # free: a name-derived slug can be "book" anyway, and
+  # `TymeslotWeb.Live.Scheduling.PageAddress` reads a page's
+  # `/:username/:page/book` as its type slugged "book".
+  @reserved ~w(poll series thank-you)
+
+  @max_length 80
+
+  @doc "The slug a name gives: lowercased, each run of other characters a hyphen."
+  @spec from_name(String.t()) :: String.t()
+  def from_name(name) when is_binary(name) do
+    name
+    |> String.downcase()
+    |> String.replace(~r/[^a-z0-9]+/, "-")
+    |> String.trim("-")
+  end
+
+  @doc """
+  The slug that identifies a meeting type in its URL: the custom slug when one
+  has been set, otherwise the slug its name gives.
+  """
+  @spec effective(%{:name => String.t(), optional(atom()) => term()}) :: String.t()
+  def effective(%{slug: slug}) when is_binary(slug) and slug != "", do: slug
+  def effective(%{name: name}), do: from_name(name)
+
+  @doc "Whether `slug` is an address no meeting type may have."
+  @spec reserved?(String.t()) :: boolean()
+  def reserved?(slug), do: Regex.match?(@reserved_format, slug) or slug in @reserved
+
+  @doc "The longest custom slug a meeting type may have."
+  @spec max_length() :: pos_integer()
+  def max_length, do: @max_length
+end

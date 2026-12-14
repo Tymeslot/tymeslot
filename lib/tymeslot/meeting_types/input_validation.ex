@@ -10,6 +10,7 @@ defmodule Tymeslot.MeetingTypes.InputValidation do
 
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.ReminderValidation
+  alias Tymeslot.MeetingTypes.SlugRules
   alias Tymeslot.Security.{SecurityLogger, UniversalSanitizer}
   alias Tymeslot.Validation.Constraints
 
@@ -211,7 +212,7 @@ defmodule Tymeslot.MeetingTypes.InputValidation do
   # `Constraints.name_length_range/0` only while that maximum is 100.
   defp check_meeting_name(sanitized_name) do
     trimmed = String.trim(sanitized_name)
-    slug = trimmed |> String.downcase() |> String.replace(~r/[^a-z0-9]+/, "-") |> String.trim("-")
+    slug = SlugRules.from_name(trimmed)
 
     cond do
       String.length(trimmed) > @max_name_length ->

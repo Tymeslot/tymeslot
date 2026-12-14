@@ -1,10 +1,10 @@
-defmodule Tymeslot.Emails.EmailActionsTest do
+defmodule Tymeslot.Notifications.EmailActionsTest do
   use ExUnit.Case, async: true
 
   @moduletag :emails
 
-  alias Tymeslot.Emails.EmailActions
   alias Tymeslot.Notifications.Email.Handler
+  alias Tymeslot.Notifications.EmailActions
   alias Tymeslot.Workers.EmailWorker
 
   # The names are stored in queued jobs. Renaming one strands every job queued
@@ -108,14 +108,6 @@ defmodule Tymeslot.Emails.EmailActionsTest do
              &match?({:ok, [_ | _]}, EmailActions.required_fields(&1))
            ) ==
              []
-  end
-
-  test "every per-seat action is a registered action" do
-    seats =
-      ~w(seat_confirmation seat_cancellation seat_meeting_cancellation seat_reschedule
-         seat_reschedule_request seat_reminder seat_email_verification seat_slot_revived)a
-
-    assert Enum.reject(seats, &(EmailActions.seat_action(&1) in EmailActions.names())) == []
   end
 
   describe "EmailWorker.new/2" do

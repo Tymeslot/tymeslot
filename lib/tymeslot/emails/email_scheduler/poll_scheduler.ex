@@ -17,11 +17,9 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
   handler reads it from the participant when it sends.
   """
 
-  alias Tymeslot.Emails.EmailActions
   alias Tymeslot.Emails.EmailScheduler.EmailJobQueries
   alias Tymeslot.Emails.EmailScheduler.Helpers
   alias Tymeslot.MeetingTypes.Reminders
-  alias Tymeslot.Notifications.Relevance
   alias Tymeslot.Polls.PollSchema
   alias Tymeslot.Workers.EmailWorker
 
@@ -277,7 +275,7 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
           "deadline_at" => deadline_arg(poll.deadline_at),
           "reminder_value" => value,
           "reminder_unit" => unit,
-          "relevant_until" => EmailActions.relevant_until(Relevance.poll_deadline(poll))
+          "relevant_until" => Helpers.relevant_until(poll.deadline_at)
         },
         scheduled_at: reminder_at,
         unique: unique_opts([:action, :poll_id, :deadline_at, :reminder_value, :reminder_unit])

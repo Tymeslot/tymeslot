@@ -1,4 +1,4 @@
-defmodule Tymeslot.Emails.EmailActions do
+defmodule Tymeslot.Notifications.EmailActions do
   @moduledoc """
   Every action an email job can carry: its name as stored in the job's
   `"action"` arg, the args it cannot run without, and the handler that runs
@@ -17,9 +17,9 @@ defmodule Tymeslot.Emails.EmailActions do
 
   An action whose news stops mattering at some moment lists
   `"relevant_until"` among its required args: the job carries that moment
-  (`relevant_until/1`), or an explicit `nil` for a variant that stays owed
-  (a decline sharing an action with an expiry), and `relevant?/2` is false
-  once it has passed, so `Tymeslot.Workers.EmailWorker` drops the job
+  (`Tymeslot.Emails.EmailScheduler.Helpers.relevant_until/1`), or an
+  explicit `nil` for a variant that stays owed (a decline sharing an action
+  with an expiry), and `relevant?/2` is false once it has passed, so `Tymeslot.Workers.EmailWorker` drops the job
   unsent. A sweep catching up on old rows, a restored backup or a long mail
   outage would otherwise deliver news nobody can use.
 
@@ -68,23 +68,6 @@ defmodule Tymeslot.Emails.EmailActions do
 
   @type handler ::
           {module(), atom()} | {module(), atom(), :with_job_id} | {module(), atom(), :with_job}
-
-  # The per-seat actions, named by atom at their call sites: `:seat_cancellation`
-  # (a seat's own cancellation) and `:seat_meeting_cancellation` (a live
-  # participant's copy of a whole meeting's cancellation) are deliberately
-  # close strings for different actions, the near-collision a retyped copy
-  # could miss.
-  @seat_actions %{
-    seat_confirmation: "send_seat_confirmation_emails",
-    seat_cancellation: "send_seat_cancellation_emails",
-    seat_meeting_cancellation: "send_seat_meeting_cancellation",
-    seat_reschedule: "send_seat_reschedule_emails",
-    seat_reschedule_request: "send_seat_reschedule_request",
-    seat_reminder: "send_seat_reminder",
-    seat_session_moved: "send_seat_session_moved",
-    seat_email_verification: "send_seat_email_verification",
-    seat_slot_revived: "send_seat_slot_revived"
-  }
 
   @actions %{
     # Meetings
@@ -260,14 +243,6 @@ defmodule Tymeslot.Emails.EmailActions do
   def names, do: Map.keys(@actions)
 
   @doc """
-  The `"relevant_until"` arg for a job whose email stops mattering at
-  `moment`; `nil` for one that stays owed.
-  """
-  @spec relevant_until(DateTime.t() | nil) :: String.t() | nil
-  def relevant_until(nil), do: nil
-  def relevant_until(%DateTime{} = moment), do: DateTime.to_iso8601(moment)
-
-  @doc """
   Whether a job with `args` is still worth sending at `now`: true unless it
   names a `"relevant_until"` moment that has passed.
   """
@@ -280,10 +255,6 @@ defmodule Tymeslot.Emails.EmailActions do
   end
 
   def relevant?(_args, %DateTime{}), do: true
-
-  @doc "The stored name of a per-seat action."
-  @spec seat_action(atom()) :: String.t()
-  def seat_action(seat_action), do: Map.fetch!(@seat_actions, seat_action)
 
   @doc "The args a job for `action` cannot run without."
   @spec required_fields(String.t()) :: {:ok, [String.t()]} | :error
