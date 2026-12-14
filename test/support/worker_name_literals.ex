@@ -14,11 +14,16 @@ defmodule Tymeslot.Test.WorkerNameLiterals do
   @doc "The name Oban stores for every worker module of `apps`."
   @spec worker_names([atom()]) :: [String.t()]
   def worker_names(apps) do
-    for app <- apps,
-        {:ok, modules} = :application.get_key(app, :modules),
-        module <- modules,
-        oban_worker?(module),
-        do: Worker.to_string(module)
+    apps
+    |> Enum.flat_map(fn app ->
+      {:ok, modules} = :application.get_key(app, :modules)
+      modules
+    end)
+    |> Task.async_stream(&{&1, oban_worker?(&1)}, ordered: false, timeout: :infinity)
+    |> Enum.flat_map(fn {:ok, {module, worker?}} ->
+      if worker?, do: [Worker.to_string(module)], else: []
+    end)
+    |> Enum.sort()
   end
 
   @doc "`{file, name}` for every one of `names` quoted in a file matching `glob`."
@@ -33,7 +38,9 @@ defmodule Tymeslot.Test.WorkerNameLiterals do
   end
 
   # Read from the beam file rather than the loaded module: loading every
-  # module of both apps is what makes the check slow under load.
+  # module of both apps is what makes the check slow under load. The
+  # caller reads the files in parallel, since one at a time a busy machine
+  # can keep the scan of both apps past the test timeout.
   defp oban_worker?(module) do
     with path when is_list(path) <- :code.which(module),
          {:ok, {^module, [attributes: attributes]}} <- :beam_lib.chunks(path, [:attributes]) do
