@@ -760,4 +760,4 @@ msgstr "Cette automatisation n’est pas activée sur ce déploiement."
 #: lib/tymeslot_web/live/dashboard/automation/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Automation is not included in your current plan."
-msgstr "L’automatisation n’est pas incluse dans votre offre actuelle."
+msgstr "L’automatisation n’est pas incluse dans votre forfait actuel."
