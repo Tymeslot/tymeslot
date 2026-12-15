@@ -20,6 +20,11 @@ if config_env() != :test do
     end
 
   Tymeslot.Infrastructure.DotenvLoader.load(dotenv_paths)
+
+  # After the files, so that a value in one of them wins over the image's own.
+  System.get_env()
+  |> Tymeslot.Infrastructure.DockerImageDefaults.missing()
+  |> System.put_env()
 end
 
 # Helper to parse IP addresses using Erlang's built-in parser
@@ -360,7 +365,8 @@ if config_env() == :prod do
   # Configure mailer based on EMAIL_ADAPTER setting. `Tymeslot.Mailer.Providers`
   # owns the list of supported values and the variables each one reads; an
   # unrecognised value raises rather than silently discarding every email.
-  # Default to smtp for self-hosted deployments.
+  # Default to smtp for self-hosted deployments, bar the Docker image, whose own
+  # default DockerImageDefaults has set by now.
   # On Cloudron: auto-detect sendmail addon when EMAIL_ADAPTER is not explicitly set.
   # A set-but-blank EMAIL_ADAPTER= is treated the same as unset, so it falls
   # through to the default/auto-detection below instead of raising as an

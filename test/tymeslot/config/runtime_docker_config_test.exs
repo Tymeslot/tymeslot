@@ -1,8 +1,8 @@
 defmodule Tymeslot.Config.RuntimeDockerConfigTest do
   @moduledoc """
-  Pins the URL a Docker deployment generates links with and the WebSocket
-  origins it accepts, by evaluating the production block of
-  `config/runtime.exs` under a controlled environment.
+  Pins the URL a Docker deployment generates links with, the WebSocket origins
+  it accepts, and the defaults its image supplies, by evaluating the production
+  block of `config/runtime.exs` under a controlled environment.
 
   The process environment is replaced wholesale for each read, so whatever
   the developer's shell exports cannot change the outcome, and restored
@@ -101,10 +101,49 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
     end
   end
 
+  # What a `docker exec` shell has on an install that sets none of these: the
+  # image's own ENV lines, and no entrypoint exports.
+  describe "in the Docker image with no host or email variables" do
+    @exec_env %{
+      "TYMESLOT_DOCKER_IMAGE" => "true",
+      "PHX_HOST" => nil,
+      "EMAIL_ADAPTER" => nil,
+      "EMAIL_FROM_ADDRESS" => nil,
+      "EMAIL_FROM_NAME" => nil
+    }
+
+    test "the configuration loads with the image's defaults" do
+      config = docker_config(@exec_env)
+
+      assert config[Tymeslot.Mailer][:adapter] == Swoosh.Adapters.Test
+      assert config[:email][:from_email] == "hello@localhost"
+      assert config[:email][:from_name] == "Tymeslot"
+      assert config[TymeslotWeb.Endpoint][:url][:host] == "localhost"
+      assert config[Tymeslot.Repo][:pool_size] == 10
+    end
+
+    @tag :tmp_dir
+    test "a .env file still wins over them", %{tmp_dir: tmp_dir} do
+      File.write!(Path.join(tmp_dir, ".env"), "EMAIL_ADAPTER=smtp\nSMTP_HOST=smtp.example.com\n")
+
+      config = docker_config(Map.put(@exec_env, "RELEASE_ROOT", tmp_dir))
+
+      assert config[Tymeslot.Mailer][:adapter] == Tymeslot.Mailer.SMTPAdapter
+      assert config[Tymeslot.Mailer][:relay] == "smtp.example.com"
+    end
+
+    test "a release outside the image refuses to load instead" do
+      env = %{@exec_env | "TYMESLOT_DOCKER_IMAGE" => nil, "PHX_HOST" => "cal.example.com"}
+
+      assert_raise ArgumentError, ~r/SMTP_HOST is not set/, fn -> docker_config(env) end
+    end
+  end
+
   defp url_config(extra_env), do: docker_config(extra_env)[TymeslotWeb.Endpoint][:url]
 
   defp origins(extra_env), do: docker_config(extra_env)[TymeslotWeb.Endpoint][:check_origin]
 
+  # A nil value leaves the variable unset.
   defp docker_config(extra_env) do
     original = System.get_env()
 
@@ -113,6 +152,7 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
       |> Map.take(~w(PATH HOME))
       |> Map.merge(@base_env)
       |> Map.merge(extra_env)
+      |> Map.reject(fn {_name, value} -> is_nil(value) end)
     )
 
     try do
