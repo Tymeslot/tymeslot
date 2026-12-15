@@ -169,7 +169,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
          %{integration: integration} do
       %{id: id} = cached(integration, @booking)
 
-      {:ok, _} =
+      {:ok, _override} =
         BookabilityOverrideQueries.upsert(integration.user_id, integration.id, @uid, false)
 
       assert :ok = sync(integration, [cancelled()], %{@shared => [copy("Colleague's")]})
