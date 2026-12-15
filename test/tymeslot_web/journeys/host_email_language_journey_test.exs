@@ -81,6 +81,22 @@ defmodule TymeslotWeb.HostEmailLanguageJourneyTest do
     assert Repo.reload!(user).detected_locale == "fr"
   end
 
+  test "a language picked in the app beats the browser's, as it does on the dashboard", %{
+    conn: conn
+  } do
+    user = host()
+
+    page =
+      conn
+      |> log_in_user(user)
+      |> browser("de")
+      |> get(~p"/dashboard/account?locale=fr")
+      |> html_response(200)
+
+    assert page =~ ~s(lang="fr")
+    assert %{detected_locale: "fr", locale: nil} = Repo.reload!(user)
+  end
+
   test "a visit that names no language neither records the default nor forgets the last one", %{
     conn: conn
   } do
