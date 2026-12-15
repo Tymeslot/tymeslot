@@ -4,11 +4,11 @@ defmodule Tymeslot.StripeWebhookFixtures do
   way Stripe signs them.
 
   A webhook endpoint renders every event at the API version the endpoint was
-  created with, not the version the client library pins. Both of Tymeslot's
-  endpoints were created at `2020-08-27`, so the fixtures under
-  `fixtures/stripe/2020-08-27/` carry that version's field set, including the
-  fields later versions moved or removed (`charge.invoice`, a subscription's
-  top-level `current_period_start`/`current_period_end`). Feed them through
+  created with, not the version the client library pins. The fixtures under
+  `fixtures/stripe/2020-08-27/` carry the field set of an endpoint created at
+  that version, including the fields later versions moved or removed
+  (`charge.invoice`, a subscription's top-level
+  `current_period_start`/`current_period_end`). Feed them through
   the real signature check so a test exercises the same decoding production
   does, rather than handing a pre-built map to a handler.
 

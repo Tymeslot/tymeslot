@@ -4,15 +4,14 @@ defmodule TymeslotWeb.Plugs.StripeWebhookPlugTest do
   (run as a `body_reader` from `Plug.Parsers`), `StripeWebhookPlug` (rate
   limiting in the `:webhook` router pipeline) and `StripeWebhookController`.
 
-    * **Rate limit on both endpoints**: the platform and the Connect endpoint
-      each answer an exhausted limiter with a halted 429 before any
-      verification work is done.
+    * **Rate limit**: an exhausted limiter is answered with a halted 429 before
+      any verification work is done.
 
-    * **End-to-end signature wiring**: a real POST to `/webhooks/stripe` with
-      a valid HMAC must succeed without any manual `assign(:raw_body,
-      payload)` in the test. This proves the pair (the route's `raw_body: true`
-      metadata + `body_reader` = `WebhookBodyCachePlug.read_body`) is wired
-      correctly; a regression that dropped the metadata would surface here as
+    * **End-to-end signature wiring**: a real POST to
+      `/webhooks/stripe/connect` with a valid HMAC must succeed without any
+      manual `assign(:raw_body, payload)` in the test. This proves the pair
+      (the route's `raw_body: true` metadata + `body_reader` =
+      `WebhookBodyCachePlug.read_body`) is wired correctly; a regression that dropped the metadata would surface here as
       a 400 (empty cached body, so the signature cannot match).
 
   The numeric bound (1000 requests per minute, in a bucket of its own so
@@ -50,24 +49,7 @@ defmodule TymeslotWeb.Plugs.StripeWebhookPlugTest do
       %{conn: conn}
     end
 
-    test "the platform endpoint answers 429 and halts", %{conn: conn} do
-      payload = ~s({"type":"checkout.session.completed","id":"evt_rate_limited"})
-
-      conn =
-        conn
-        |> put_req_header("content-type", "application/json")
-        |> post("/webhooks/stripe", payload)
-
-      assert conn.status == 429
-      assert conn.halted
-
-      assert Jason.decode!(conn.resp_body) == %{
-               "error" => "rate_limited",
-               "message" => "Too many requests"
-             }
-    end
-
-    test "the Connect endpoint answers 429 and halts before verifying anything", %{conn: conn} do
+    test "an exhausted bucket answers 429 and halts before verifying anything", %{conn: conn} do
       # The secret is configured and the payload's signature is invalid, so
       # reaching signature verification would answer 400 rather than 429.
       with_scoped_config(:tymeslot, stripe_connect_webhook_secret: "whsec_test_connect")
@@ -82,6 +64,11 @@ defmodule TymeslotWeb.Plugs.StripeWebhookPlugTest do
 
       assert conn.status == 429
       assert conn.halted
+
+      assert Jason.decode!(conn.resp_body) == %{
+               "error" => "rate_limited",
+               "message" => "Too many requests"
+             }
     end
   end
 
@@ -99,23 +86,24 @@ defmodule TymeslotWeb.Plugs.StripeWebhookPlugTest do
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/webhooks/stripe", ~s({"type":"checkout.session.completed"}))
+        |> post("/webhooks/stripe/connect", ~s({"type":"account.updated"}))
 
       refute conn.status == 429
     end
   end
 
-  describe "end-to-end through /webhooks/stripe: signature verification" do
+  describe "end-to-end through /webhooks/stripe/connect: signature verification" do
     test "accepts a POST with a valid HMAC signature when the body is cached by WebhookBodyCachePlug",
          %{conn: conn} do
       secret = "whsec_e2e_valid"
 
       with_scoped_config(:tymeslot,
-        stripe_webhook_secret: secret
+        stripe_connect_webhook_secret: secret
       )
 
-      session = PaymentTestHelpers.mock_stripe_checkout_session()
-      event = PaymentTestHelpers.mock_stripe_webhook_event("checkout.session.completed", session)
+      event =
+        PaymentTestHelpers.mock_stripe_webhook_event("account.updated", %{"id" => "acct_UNKNOWN"})
+
       payload = Jason.encode!(event)
       signature = PaymentTestHelpers.generate_stripe_signature(payload, secret)
 
@@ -123,7 +111,7 @@ defmodule TymeslotWeb.Plugs.StripeWebhookPlugTest do
         conn
         |> put_req_header("content-type", "application/json")
         |> put_req_header("stripe-signature", signature)
-        |> post("/webhooks/stripe", payload)
+        |> post("/webhooks/stripe/connect", payload)
 
       assert response(conn, 200) == ""
     end
@@ -133,16 +121,16 @@ defmodule TymeslotWeb.Plugs.StripeWebhookPlugTest do
       secret = "whsec_e2e_invalid"
 
       with_scoped_config(:tymeslot,
-        stripe_webhook_secret: secret
+        stripe_connect_webhook_secret: secret
       )
 
-      payload = ~s({"type":"checkout.session.completed","id":"evt_bad_sig"})
+      payload = ~s({"type":"account.updated","id":"evt_bad_sig"})
 
       conn =
         conn
         |> put_req_header("content-type", "application/json")
         |> put_req_header("stripe-signature", "t=1700000000,v1=deadbeef")
-        |> post("/webhooks/stripe", payload)
+        |> post("/webhooks/stripe/connect", payload)
 
       assert response(conn, 400) == ""
     end

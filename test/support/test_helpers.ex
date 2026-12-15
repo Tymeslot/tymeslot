@@ -51,8 +51,8 @@ defmodule Tymeslot.TestHelpers do
 
       use Tymeslot.TestHelpers, payment: true
 
-  Provides: `mock_stripe_checkout_session/1`, `generate_stripe_signature/2`,
-  `create_test_transaction/1`, etc.
+  Provides: `mock_stripe_checkout_session/1`, `mock_stripe_webhook_event/2` and
+  `generate_stripe_signature/2`.
 
   ### Email Helpers (Opt-in)
 

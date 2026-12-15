@@ -1,18 +1,17 @@
 defmodule Tymeslot.Workers.SendConfiguredEmail do
   @moduledoc """
-  Sends an email built by a template the deployment configures (the
-  `:refund_processed_template` and friends a payment webhook names), from a
-  job, so a mail outage delays it rather than losing it.
+  Sends an email built by a template the deployment configures, from a job,
+  so a mail outage delays it rather than losing it.
 
-  The webhook enqueues and returns; this job builds the email when it runs,
+  The caller enqueues and returns; this job builds the email when it runs,
   for the user it names (loaded fresh, with their profile) or for an address,
   and delivers it through `TransactionalEmailDelivery`: an open mail circuit
   snoozes the job without spending an attempt, a permanently rejected
   address discards it, and any other failure retries. The send is claimed,
   so a job the lifeline rescues after it went out does not send it again.
 
-  Only allowed template functions run: the payment templates' own, plus
-  those the deployment lists in `:extra_configured_email_templates`. Both
+  Only the template functions the deployment lists in
+  `:extra_configured_email_templates` run; there are none by default. Both
   `enqueue/4` and the job check the pair, so a job row naming anything else
   is discarded rather than applied.
 
@@ -32,7 +31,6 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
   alias Tymeslot.Auth
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
-  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
@@ -41,16 +39,6 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
   @not_configured "template not configured"
   @not_allowed "template not allowed"
   @user_gone "user not found"
-
-  @payment_templates %{
-    refund_processed_template: [:refund_processed_email],
-    trial_ending_reminder_template: [:trial_ending_reminder_email],
-    dispute_alert_template: [
-      :dispute_created_alert,
-      :dispute_lost_alert,
-      :dispute_won_notification
-    ]
-  }
 
   @type recipient :: {:user, pos_integer()} | {:address, String.t()}
 
@@ -64,9 +52,8 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
   Enqueues the email `template_key`'s module builds with `template_fun`,
   called with the recipient (the user, or the address) followed by
   `template_args`, which must be plain JSON (see the moduledoc). Does
-  nothing for a template the deployment has not configured (a self-hosted
-  install has none of them); a pair that is not allowed, or arguments that
-  are not plain JSON, return an error.
+  nothing for an allowed template whose key names no module; a pair that is
+  not allowed, or arguments that are not plain JSON, return an error.
   """
   @spec enqueue(atom(), atom(), recipient(), list()) :: :ok | {:error, term()}
   def enqueue(template_key, template_fun, recipient, template_args)
@@ -153,36 +140,25 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
     end
   end
 
-  # The deployment's extra templates must be `%{key => [function, ...]}` of
-  # atoms, and must not name a payment template's key: merged over it, the
-  # entry would be silently dropped or would widen what that key may run.
+  # The deployment's templates must be `%{key => [function, ...]}` of atoms.
   defp allowed_templates do
-    extra = AppEnv.get_env(:tymeslot, :extra_configured_email_templates, %{})
+    templates = AppEnv.get_env(:tymeslot, :extra_configured_email_templates, %{})
 
-    cond do
-      not valid_extra?(extra) ->
-        misconfigured(:extra_configured_email_templates_malformed)
-
-      key = Enum.find(Map.keys(extra), &Map.has_key?(@payment_templates, &1)) ->
-        misconfigured({:extra_configured_email_template_is_built_in, key})
-
-      true ->
-        {:ok, Map.merge(extra, @payment_templates)}
+    if valid_templates?(templates) do
+      {:ok, templates}
+    else
+      Logger.error("Configured email templates are malformed")
+      {:error, :extra_configured_email_templates_malformed}
     end
   end
 
-  defp valid_extra?(extra) when is_map(extra) do
-    Enum.all?(extra, fn {key, funs} ->
+  defp valid_templates?(templates) when is_map(templates) do
+    Enum.all?(templates, fn {key, funs} ->
       is_atom(key) and is_list(funs) and Enum.all?(funs, &is_atom/1)
     end)
   end
 
-  defp valid_extra?(_extra), do: false
-
-  defp misconfigured(reason) do
-    Logger.error("Configured email templates are misconfigured", reason: LogFormat.reason(reason))
-    {:error, reason}
-  end
+  defp valid_templates?(_templates), do: false
 
   # Matched as strings, so a job row naming an unknown atom is discarded
   # rather than creating one or raising.

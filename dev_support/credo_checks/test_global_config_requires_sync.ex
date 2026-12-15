@@ -44,7 +44,7 @@ defmodule CredoChecks.TestGlobalConfigRequiresSync do
         use MyApp.DataCase, async: true
 
         setup do
-          with_config(:tymeslot, :subscription_manager, StubManager)
+          with_config(:tymeslot, :branding_policy, StubPolicy)
         end
       end
 
@@ -58,7 +58,7 @@ defmodule CredoChecks.TestGlobalConfigRequiresSync do
         use MyApp.DataCase, async: false
 
         setup do
-          with_config(:tymeslot, :subscription_manager, StubManager)
+          with_config(:tymeslot, :branding_policy, StubPolicy)
         end
       end
 

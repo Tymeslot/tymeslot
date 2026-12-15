@@ -62,8 +62,8 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypesDedupKeyTest do
     {:upload_delete_failed, %{reason_code: :eacces}, "upload_delete_failed:eacces"},
     {:stripe_webhook_secret_missing, %{env_var: "STRIPE_WEBHOOK_SECRET"},
      "stripe_webhook_secret_missing:STRIPE_WEBHOOK_SECRET"},
-    {:refund_processed, %{user_id: 11, total_refunded: "10.00"},
-     "Refund of 10.00 processed for user 11"}
+    {:user_registered_hook_failed, %{user_id: 11, reason_code: :timeout},
+     "Registration hook failed on its final attempt for user 11; its record is missing (timeout)"}
   ]
 
   # A missing field defaults to "unknown" for most types, but `:new_error`

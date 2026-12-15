@@ -3,9 +3,12 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
   The one way a Stripe webhook delivery enters the application, for both
   endpoints:
 
-    * `:platform` (`/webhooks/stripe`): subscription, invoice, refund and
-      dispute events of the platform account, signed with
-      `STRIPE_WEBHOOK_SECRET`.
+    * `:platform` (`/webhooks/stripe`): events of the platform's own Stripe
+      account, signed with the `:stripe_webhook_secret`. It exists only where
+      a deployment names its registry in
+      `config :tymeslot, :platform_webhook_registry`; the default, `nil`,
+      means there is no platform endpoint, and the router serves no route
+      for it.
     * `:connect` (`/webhooks/stripe/connect`): booking-payment events of
       the hosts' connected accounts, signed with
       `STRIPE_CONNECT_WEBHOOK_SECRET`.
@@ -20,13 +23,11 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
 
   The endpoints differ only in data:
 
-    * the registry (`Tymeslot.Payments.Webhooks.WebhookRegistry` or
-      `Tymeslot.MeetingPayments.Webhooks.WebhookRegistry`);
+    * the registry (the configured one, or
+      `Tymeslot.MeetingPayments.Webhooks.WebhookRegistry`), a
+      `Tymeslot.Payments.Behaviours.WebhookRegistry`;
     * whether the processed event's payload is kept for debugging (platform
       only: Connect events carry attendee details);
-    * what an unregistered event type does: the platform endpoint raises an
-      admin alert, since every type it should receive is either registered
-      or listed as deliberately ignored; the Connect endpoint logs it;
     * whether an event of the other mode is ignored (Connect only): a
       connected Standard account keeps one `acct_` id in test and live mode,
       and Stripe delivers both modes' events to the same production
@@ -43,14 +44,12 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
   require Logger
 
   alias Tymeslot.AppEnv
-  alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Stripe
   alias Tymeslot.Integrations.Stripe.WebhookSignature
   alias Tymeslot.MeetingPayments.Webhooks.WebhookRegistry, as: ConnectRegistry
   alias Tymeslot.Payments.Webhooks.Idempotency
-  alias Tymeslot.Payments.Webhooks.WebhookRegistry, as: PlatformRegistry
 
   @type endpoint :: :platform | :connect
 
@@ -60,17 +59,13 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
 
   @endpoints %{
     platform: %{
-      registry: PlatformRegistry,
       secret_key: :stripe_webhook_secret,
       store_payload?: true,
-      alert_unhandled?: true,
       skip_other_mode?: false
     },
     connect: %{
-      registry: ConnectRegistry,
       secret_key: :stripe_connect_webhook_secret,
       store_payload?: false,
-      alert_unhandled?: false,
       skip_other_mode?: true
     }
   }
@@ -80,7 +75,7 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
 
   `signature` is the `Stripe-Signature` header, or `nil` when absent.
   Returns an `t:Idempotency.result/0` for a verified event, otherwise
-  `{:error, :not_configured}` (the endpoint has no signing secret),
+  `{:error, :not_configured}` (the endpoint has no registry or signing secret),
   `{:error, :invalid_signature}` or `{:error, :invalid_payload}` (a correctly
   signed body that is not a JSON object, or an event without an id).
   """
@@ -89,17 +84,25 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
       when is_map_key(@endpoints, endpoint) and is_binary(raw_body) do
     spec = Map.fetch!(@endpoints, endpoint)
 
-    with {:ok, secret} <- fetch_secret(endpoint),
+    with {:ok, registry} <- fetch_registry(endpoint),
+         {:ok, secret} <- fetch_secret(endpoint),
          {:ok, event} <- verify(endpoint, raw_body, signature, secret),
          {:ok, event_id, event_type} <- identify(endpoint, event) do
       Idempotency.with_idempotency(
         event_id,
         event_type,
-        fn -> dispatch(spec, event_type, event) end,
+        fn -> dispatch(spec, registry, event_type, event) end,
         payload: if(spec.store_payload?, do: event)
       )
     end
   end
+
+  @doc """
+  Whether this deployment has a platform endpoint: a registry is configured
+  for it.
+  """
+  @spec platform_endpoint?() :: boolean()
+  def platform_endpoint?, do: not is_nil(registry(:platform))
 
   @doc """
   The signing secret configured for `endpoint`, or `nil` when it is unset.
@@ -109,6 +112,20 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
     case AppEnv.get_env(:tymeslot, @endpoints[endpoint].secret_key) do
       secret when is_binary(secret) and secret != "" -> secret
       _unset -> nil
+    end
+  end
+
+  defp registry(:platform), do: AppEnv.get_env(:tymeslot, :platform_webhook_registry)
+  defp registry(:connect), do: ConnectRegistry
+
+  defp fetch_registry(endpoint) do
+    case registry(endpoint) do
+      nil ->
+        Logger.error("Stripe webhook endpoint has no registry", endpoint: endpoint)
+        {:error, :not_configured}
+
+      registry ->
+        {:ok, registry}
     end
   end
 
@@ -160,7 +177,7 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
     {:error, :invalid_payload}
   end
 
-  defp dispatch(spec, event_type, %{"data" => %{"object" => object}} = event)
+  defp dispatch(spec, registry, event_type, %{"data" => %{"object" => object}} = event)
        when is_binary(event_type) and is_map(object) do
     case spec.skip_other_mode? && other_mode?(event) do
       true ->
@@ -168,11 +185,11 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
         {:ok, :ignored}
 
       _same_mode ->
-        dispatch_to_handler(spec, event_type, event)
+        dispatch_to_handler(registry, event_type, event)
     end
   end
 
-  defp dispatch(_spec, event_type, event) do
+  defp dispatch(_spec, _registry, event_type, event) do
     Logger.warning("Stripe webhook event carries no object",
       event_type: event_type,
       event_id: event["id"]
@@ -186,14 +203,15 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
 
   defp other_mode?(_event), do: false
 
-  defp dispatch_to_handler(spec, event_type, event) do
-    case spec.registry.handler_for(event_type) do
+  defp dispatch_to_handler(registry, event_type, event) do
+    case registry.handler_for(event_type) do
       :ignore ->
         Logger.debug("Ignoring Stripe webhook event", event_type: event_type)
         {:ok, :ignored}
 
       nil ->
-        unhandled(spec, event)
+        Logger.info("Ignoring unhandled Stripe webhook event", event_type: event_type)
+        {:ok, :ignored}
 
       handler ->
         Logger.info("Dispatching Stripe webhook event",
@@ -227,33 +245,5 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
     })
 
     {:error, :retry_later, reason}
-  end
-
-  defp unhandled(%{alert_unhandled?: true}, event) do
-    object = event["data"]["object"]
-
-    Logger.info("Received unhandled Stripe event",
-      event_type: event["type"],
-      object_type: object["object"]
-    )
-
-    AdminAlerts.report(:unhandled_webhook,
-      summary: "Unhandled Stripe webhook event type",
-      context: %{
-        event_id: event["id"],
-        event_type: event["type"],
-        event_created: event["created"],
-        livemode: event["livemode"],
-        object_id: object["id"],
-        object_type: object["object"]
-      }
-    )
-
-    {:ok, :unhandled_event}
-  end
-
-  defp unhandled(%{alert_unhandled?: false}, event) do
-    Logger.info("Ignoring unhandled Stripe webhook event", event_type: event["type"])
-    {:ok, :ignored}
   end
 end

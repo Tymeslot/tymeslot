@@ -491,18 +491,7 @@ if config_env() == :prod do
   if stripe_secret_key do
     config :tymeslot, :stripe_secret_key, stripe_secret_key
 
-    # Stripe webhook secret (optional)
-    stripe_webhook_secret = System.get_env("STRIPE_WEBHOOK_SECRET")
-
-    if stripe_webhook_secret do
-      config :tymeslot, :stripe_webhook_secret, stripe_webhook_secret
-    else
-      Logger.warning(
-        "STRIPE_WEBHOOK_SECRET not set: /webhooks/stripe refuses every delivery with a 503"
-      )
-    end
-
-    # Stripe Connect webhook secret (separate from the platform webhook secret)
+    # Stripe Connect webhook secret
     stripe_connect_webhook_secret = System.get_env("STRIPE_CONNECT_WEBHOOK_SECRET")
 
     if stripe_connect_webhook_secret do
@@ -595,8 +584,6 @@ end
 # Development/test environment Stripe configuration
 if config_env() in [:dev, :test] do
   config :tymeslot, :stripe_secret_key, System.get_env("STRIPE_SECRET_KEY", "sk_test_fake")
-
-  config :tymeslot, :stripe_webhook_secret, System.get_env("STRIPE_WEBHOOK_SECRET")
 
   config :tymeslot,
          :stripe_connect_webhook_secret,
