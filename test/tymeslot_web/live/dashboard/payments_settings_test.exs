@@ -291,7 +291,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
       # The host can resume onboarding rather than landing on a dead-end card.
       assert html =~ "Finish connecting Stripe"
       assert html =~ "Connect your Stripe account"
-      assert html =~ ~s(action="/dashboard/payments/connect")
+      assert html =~ ~s(phx-click="connect_stripe")
 
       # The status conflation bug: an unsubmitted account must NOT claim to be
       # under Stripe review.
@@ -309,8 +309,8 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
       conn = log_in_user(conn, user)
       {:ok, view, html} = live(conn, "/dashboard/integrations?tab=payments")
 
-      assert has_element?(view, "#stripe-connect-form")
-      refute has_element?(view, "#stripe-connect-continue-form")
+      assert has_element?(view, "#stripe-connect-start")
+      refute has_element?(view, "#stripe-connect-continue")
       refute html =~ "Finish connecting Stripe"
       refute html =~ "needs attention"
       refute has_element?(view, "button[phx-click=open_disconnect_modal]")
@@ -421,7 +421,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
       |> render_click()
 
       refute ConnectAccountQueries.live_for_user(user.id)
-      assert has_element?(view, "#stripe-connect-form")
+      assert has_element?(view, "#stripe-connect-start")
     end
   end
 

@@ -6,7 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   alias Oban.Cron.Expression
-  alias Tymeslot.Infrastructure.ObanCron
+  alias Tymeslot.Application.ObanCron
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.TokenRefreshJob

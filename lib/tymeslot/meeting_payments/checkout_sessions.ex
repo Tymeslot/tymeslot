@@ -47,7 +47,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   alias Tymeslot.Repo
   alias Tymeslot.SignedToken
   alias Tymeslot.Themes.Catalog, as: ThemeCatalog
-  alias TymeslotWeb.Endpoint
+  alias Tymeslot.Utils.UrlBuilder
 
   # Stripe documents a Checkout Session's `expires_at` as 30 minutes to 24
   # hours after the session is created, so every session asks for the
@@ -439,7 +439,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   end
 
   defp success_url(theme_slug, %{path: path}) do
-    "#{Endpoint.url()}/themes/#{theme_slug}/payment-processing/#{path}"
+    UrlBuilder.build_url("/themes/#{theme_slug}/payment-processing/#{path}")
   end
 
   # Stripe documents `{CHECKOUT_SESSION_ID}` for the success URL only, so the
@@ -447,8 +447,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   # (or seat hold), which only Stripe and the guest's browser ever see
   # (`returned_from_checkout?/2`, `returned_from_seat_checkout?/2`).
   defp cancel_url(theme_slug, %{path: path, token: {purpose, id}}) do
-    "#{Endpoint.url()}/themes/#{theme_slug}/payment-cancelled/#{path}?" <>
-      URI.encode_query(%{"return_token" => SignedToken.sign(purpose, id)})
+    query = URI.encode_query(%{"return_token" => SignedToken.sign(purpose, id)})
+    UrlBuilder.build_url("/themes/#{theme_slug}/payment-cancelled/#{path}?" <> query)
   end
 
   @doc """

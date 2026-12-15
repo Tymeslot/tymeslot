@@ -18,11 +18,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesSection do
   `series[...]`, a name of their own so the form's other change handlers
   never read them. `Submission.build_params/1` posts the state.
 
-  Series are a Pro feature on the managed plan (`recurring_bookings_allowed`).
-  Without it a type with no series shows the upgrade placeholder registered
+  Offering a series can be a gated feature (`recurring_bookings_allowed`).
+  Without access a type with no series shows the placeholder registered
   under `:feature_placeholder_components[:recurring_bookings]`; a type that
   already has one keeps its settings, read-only and without the notes, and
-  books single sessions until the host upgrades. The switch stays usable
+  books single sessions until the host has access. The switch stays usable
   there, to turn the series off; every other event is ignored, and
   `Tymeslot.MeetingTypes.FormValidation` refuses a forged one on save.
 

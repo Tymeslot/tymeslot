@@ -6,9 +6,10 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
   @moduletag sync: [:logger, :app_env]
 
   import Tymeslot.AuthTestHelpers
-  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
-  import Tymeslot.StripeConnectTestHelpers, only: [expect_exchange: 2, expect_retrieve: 2]
+
+  import Tymeslot.StripeConnectTestHelpers,
+    only: [expect_exchange: 2, expect_retrieve: 2, started_state: 1]
 
   alias Phoenix.Flash
   alias Phoenix.Token
@@ -42,56 +43,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
     :ok
   end
 
-  test "POST connect redirects to Stripe's authorise page", %{conn: conn} do
-    user = insert(:user, onboarding_completed_at: DateTime.utc_now(:second))
-    insert(:profile, user: user)
-    conn = log_in_user(conn, user)
-
-    conn = post(conn, "/dashboard/payments/connect")
-
-    assert %URI{host: "connect.stripe.com", path: "/oauth/authorize"} =
-             URI.parse(redirected_to(conn, 302))
-  end
-
-  test "POST connect explains a missing client ID", %{conn: conn} do
-    with_config(:tymeslot, stripe_connect_client_id: nil)
-
-    user = insert(:user, onboarding_completed_at: DateTime.utc_now(:second))
-    insert(:profile, user: user)
-    conn = log_in_user(conn, user)
-
-    conn = post(conn, "/dashboard/payments/connect")
-    assert redirected_to(conn) == "/dashboard/payments"
-    assert Flash.get(conn.assigns.flash, :error) =~ "not fully set up on this server"
-  end
-
-  test "POST connect refuses a host who already has a Stripe account connected", %{conn: conn} do
-    user = insert(:user, onboarding_completed_at: DateTime.utc_now(:second))
-    insert(:profile, user: user)
-    insert(:connect_account, user: user, oauth_connected_at: DateTime.utc_now(:second))
-
-    conn = conn |> log_in_user(user) |> post("/dashboard/payments/connect")
-
-    assert redirected_to(conn) == "/dashboard/payments"
-    assert Flash.get(conn.assigns.flash, :error) == "A Stripe account is already connected."
-  end
-
-  test "POST /dashboard/payments/connect is rejected when the feature is disabled", %{conn: conn} do
-    # Forged request: the UI hides the button, but a direct POST must not be
-    # able to start onboarding when the operator toggle is off. No Stripe call
-    # is expected: an unstubbed Stripe request fails the test.
-    Application.put_env(:tymeslot, :meeting_payments_enabled, false)
-
-    user = insert(:user, onboarding_completed_at: DateTime.utc_now(:second))
-    insert(:profile, user: user)
-    conn = log_in_user(conn, user)
-
-    conn = post(conn, "/dashboard/payments/connect")
-
-    assert redirected_to(conn) == "/dashboard/payments"
-    assert Flash.get(conn.assigns.flash, :error) =~ "not enabled"
-  end
-
   describe "GET /dashboard/payments/connect/callback" do
     setup do
       user = insert(:user, onboarding_completed_at: DateTime.utc_now(:second))
@@ -100,7 +51,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
     end
 
     test "callback connects and returns to payments with a resync marker", %{user: user} do
-      state = start_state(user)
+      state = started_state(user)
       expect_connection("acct_cb", "eur")
 
       conn = callback(user, state)
@@ -152,7 +103,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
         )
 
       insert(:profile, user: user)
-      state = start_state(user)
+      state = started_state(user)
       requested = "/dashboard/payments/connect/callback?code=c1&state=#{state}"
 
       login = conn |> get(requested) |> redirected_to()
@@ -177,7 +128,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
     end
 
     test "a malformed error, code or state is refused and claims no nonce", %{user: user} do
-      state = start_state(user)
+      state = started_state(user)
       nonce = Repo.get_by!(ConnectAccountSchema, user_id: user.id).oauth_nonce
       assert byte_size(nonce) > 0
 
@@ -199,7 +150,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
     end
 
     test "a failure after Stripe approved says the connection did not complete", %{user: user} do
-      state = start_state(user)
+      state = started_state(user)
       expect_connection("acct_badcountry", "eur", country: 123)
 
       conn = callback(user, state)
@@ -300,11 +251,11 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
   defp refuse(:user_mismatch, user) do
     other = insert(:user, onboarding_completed_at: DateTime.utc_now(:second))
     insert(:profile, user: other)
-    callback(user, start_state(other))
+    callback(user, started_state(other))
   end
 
   defp refuse(:expired_state, user) do
-    start_state(user)
+    started_state(user)
     nonce = Repo.get_by!(ConnectAccountSchema, user_id: user.id).oauth_nonce
 
     aged =
@@ -316,14 +267,14 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
   end
 
   defp refuse(:state_already_used, user) do
-    state = start_state(user)
+    state = started_state(user)
     expect_connection("acct_once", "eur")
     callback(user, state)
     callback(user, state)
   end
 
   defp refuse(:account_already_linked, user) do
-    state = start_state(user)
+    state = started_state(user)
     insert(:connect_account, stripe_account_id: "acct_taken")
 
     expect_exchange("c1", "acct_taken")
@@ -332,28 +283,18 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
   end
 
   defp refuse(:unsupported_currency, user) do
-    state = start_state(user)
+    state = started_state(user)
     expect_connection("acct_jpy", "jpy")
     callback(user, state)
   end
 
   defp failed_exchange(user, error) do
-    state = start_state(user)
+    state = started_state(user)
     expect_exchange("c1", {:error, error})
     callback(user, state)
   end
 
   defp as(user), do: build_conn() |> init_test_session(%{}) |> log_in_user(user)
-
-  defp start_state(user) do
-    %URI{query: query} =
-      as(user)
-      |> post("/dashboard/payments/connect")
-      |> redirected_to(302)
-      |> URI.parse()
-
-    URI.decode_query(query)["state"]
-  end
 
   defp callback(user, state) do
     get(as(user), "/dashboard/payments/connect/callback", %{"code" => "c1", "state" => state})

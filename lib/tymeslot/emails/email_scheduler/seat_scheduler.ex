@@ -10,14 +10,9 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   request that a meeting-level job dispatches.
   """
 
-  alias Tymeslot.Emails.EmailActions
   alias Tymeslot.Emails.EmailScheduler.Helpers
-  alias Tymeslot.Notifications.Events.Seats
+  alias Tymeslot.Meetings.Seats
   alias Tymeslot.Workers.EmailWorker
-
-  # The per-seat action names live in `Tymeslot.Emails.EmailActions` with
-  # every other action; call sites name them by atom.
-  defdelegate seat_action(seat_action), to: EmailActions
 
   @doc """
   Schedules a single-seat email job.
@@ -93,7 +88,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   """
   @spec schedule_seat_confirmation_emails(term(), term()) :: :ok | {:error, term()}
   def schedule_seat_confirmation_emails(meeting_id, participant_id),
-    do: schedule_seat_email(seat_action(:seat_confirmation), meeting_id, participant_id)
+    do: schedule_seat_email("send_seat_confirmation_emails", meeting_id, participant_id)
 
   @doc """
   Schedules the organiser's email that a group slot they were told had been
@@ -102,7 +97,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   """
   @spec schedule_seat_slot_revived_email(term(), term()) :: :ok | {:error, term()}
   def schedule_seat_slot_revived_email(meeting_id, participant_id),
-    do: schedule_seat_email(seat_action(:seat_slot_revived), meeting_id, participant_id)
+    do: schedule_seat_email("send_seat_slot_revived", meeting_id, participant_id)
 
   @doc """
   Schedules the verification email for one held seat of a group meeting.
@@ -113,7 +108,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   def schedule_seat_verification_email(meeting_id, participant_id, send \\ 1)
       when is_integer(send) and send > 0 do
     schedule_seat_email(
-      seat_action(:seat_email_verification),
+      "send_seat_email_verification",
       meeting_id,
       participant_id,
       %{"send" => send},
@@ -124,7 +119,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   @doc """
   Schedules the cancellation emails for a single group-booking seat. `slot`
   says what the seat's leaving did to its slot
-  (`t:Tymeslot.Notifications.Events.Seats.slot_outcome/0`), carried as
+  (`t:Tymeslot.Meetings.Seats.slot_outcome/0`), carried as
   `"slot_freed"` (the meeting was cancelled with it), `"slot_held"` (held
   seats still occupy its time) and `"organizer_told"` (another leaver had
   already ended it for the organiser, who is sent nothing).
@@ -132,7 +127,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   @spec schedule_seat_cancellation_emails(term(), term(), Seats.slot_outcome()) ::
           :ok | {:error, term()}
   def schedule_seat_cancellation_emails(meeting_id, participant_id, slot) do
-    schedule_seat_email(seat_action(:seat_cancellation), meeting_id, participant_id, %{
+    schedule_seat_email("send_seat_cancellation_emails", meeting_id, participant_id, %{
       "slot_freed" => slot != :goes_ahead,
       "slot_held" => slot == :held,
       "organizer_told" => slot == :already_held
@@ -158,7 +153,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
         old_participant_id,
         old_slot
       ) do
-    schedule_seat_email(seat_action(:seat_reschedule), meeting_id, participant_id, %{
+    schedule_seat_email("send_seat_reschedule_emails", meeting_id, participant_id, %{
       "old_participant_id" => old_participant_id,
       "old_slot_freed" => old_slot != :goes_ahead,
       "old_slot_held" => old_slot == :held
@@ -174,7 +169,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   """
   @spec schedule_seat_meeting_cancellation_email(term(), term()) :: :ok | {:error, term()}
   def schedule_seat_meeting_cancellation_email(meeting_id, participant_id),
-    do: schedule_seat_email(seat_action(:seat_meeting_cancellation), meeting_id, participant_id)
+    do: schedule_seat_email("send_seat_meeting_cancellation", meeting_id, participant_id)
 
   @doc """
   Schedules one live participant's reminder.
@@ -193,13 +188,13 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
         relevant_until
       ) do
     schedule_seat_email(
-      seat_action(:seat_reminder),
+      "send_seat_reminder",
       meeting_id,
       participant_id,
       %{
         "reminder_value" => reminder_value,
         "reminder_unit" => reminder_unit,
-        "relevant_until" => EmailActions.relevant_until(relevant_until)
+        "relevant_until" => Helpers.relevant_until(relevant_until)
       },
       [:reminder_value, :reminder_unit]
     )
@@ -220,7 +215,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   @spec schedule_seat_session_moved(term(), term(), String.t()) :: :ok | {:error, String.t()}
   def schedule_seat_session_moved(meeting_id, participant_id, from) do
     schedule_seat_email(
-      seat_action(:seat_session_moved),
+      "send_seat_session_moved",
       meeting_id,
       participant_id,
       %{"from" => from},
@@ -245,7 +240,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
           :ok | {:error, term()}
   def schedule_seat_reschedule_request(meeting_id, participant_id, requested_at) do
     schedule_seat_email(
-      seat_action(:seat_reschedule_request),
+      "send_seat_reschedule_request",
       meeting_id,
       participant_id,
       %{"requested_at" => requested_at},

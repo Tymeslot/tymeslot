@@ -13,9 +13,9 @@ defmodule Tymeslot.Availability.SetWeeklyHoursTest do
 
   alias Tymeslot.Availability
   alias Tymeslot.Availability.Breaks
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.Availability.WeeklySchedule
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Profiles
 
   setup do
@@ -145,10 +145,10 @@ defmodule Tymeslot.Availability.SetWeeklyHoursTest do
   test "keeps the cached calendar events and clears the cached ranges", %{
     profile: profile
   } do
-    events_key = AvailabilityCache.booking_window_events_key(profile.user_id)
+    events_key = Cache.booking_window_events_key(profile.user_id)
 
     range_key =
-      AvailabilityCache.availability_range_key(
+      Cache.availability_range_key(
         profile.user_id,
         ~D[2026-11-02],
         ~D[2026-11-08],
@@ -159,16 +159,16 @@ defmodule Tymeslot.Availability.SetWeeklyHoursTest do
       )
 
     {:ok, [:cached]} =
-      AvailabilityCache.get_or_compute_events(events_key, fn -> {:ok, [:cached]} end)
+      Cache.get_or_compute_events(events_key, fn -> {:ok, [:cached]} end)
 
-    :cached_range = AvailabilityCache.get_or_compute(range_key, fn -> :cached_range end)
+    :cached_range = Cache.get_or_compute(range_key, fn -> :cached_range end)
 
     assert :ok =
              Availability.set_weekly_hours(profile.id, %{days: [1], start: "09:00", end: "12:00"})
 
     assert {:ok, [:cached]} =
-             AvailabilityCache.get_or_compute_events(events_key, fn -> {:ok, [:fresh]} end)
+             Cache.get_or_compute_events(events_key, fn -> {:ok, [:fresh]} end)
 
-    assert :fresh_range = AvailabilityCache.get_or_compute(range_key, fn -> :fresh_range end)
+    assert :fresh_range = Cache.get_or_compute(range_key, fn -> :fresh_range end)
   end
 end

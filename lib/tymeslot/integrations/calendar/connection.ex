@@ -3,8 +3,8 @@ defmodule Tymeslot.Integrations.Calendar.Connection do
   Business logic for connection validation and provider checks.
   """
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Exchange.ClientConfig, as: ExchangeClientConfig
   alias Tymeslot.Integrations.Calendar.Provider
   alias Tymeslot.Integrations.Calendar.ProviderConfig

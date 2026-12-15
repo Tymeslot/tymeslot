@@ -1,7 +1,6 @@
 defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   @moduledoc "Schedules meeting-related emails via Oban."
 
-  alias Tymeslot.Emails.EmailActions
   alias Tymeslot.Emails.EmailScheduler.EmailJobQueries
   alias Tymeslot.Emails.EmailScheduler.Helpers
   alias Tymeslot.Meetings.MeetingQueries
@@ -28,6 +27,21 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
         keys: [:action, :meeting_id]
       ]
     )
+    |> Helpers.insert(meeting_id: meeting_id)
+    |> Helpers.ok()
+  end
+
+  @doc """
+  Schedules the email that brings the join link to the people of a meeting
+  announced before its video room existed
+  (`Tymeslot.Notifications.Email.VideoLinkEmails`). Not deduplicated: the
+  caller, `Tymeslot.Meetings.VideoRoomAttachment`, schedules it in the
+  transaction that settles the announcement owing it.
+  """
+  @spec schedule_video_link_emails(binary()) :: :ok | {:error, term()}
+  def schedule_video_link_emails(meeting_id) do
+    %{"action" => "send_video_link_emails", "meeting_id" => meeting_id}
+    |> EmailWorker.new(queue: :emails, priority: 0)
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
   end
@@ -77,7 +91,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     args = %{
       "action" => "send_booking_request_emails",
       "meeting_id" => meeting_id,
-      "relevant_until" => EmailActions.relevant_until(Keyword.fetch!(opts, :relevant_until))
+      "relevant_until" => Helpers.relevant_until(Keyword.fetch!(opts, :relevant_until))
     }
 
     args = maybe_put_previous_start(args, Keyword.get(opts, :previous_start_time))
@@ -154,7 +168,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     %{
       "action" => "send_booking_approval_nudge",
       "meeting_id" => meeting_id,
-      "relevant_until" => EmailActions.relevant_until(relevant_until)
+      "relevant_until" => Helpers.relevant_until(relevant_until)
     }
     |> EmailWorker.new(
       queue: :emails,
@@ -187,7 +201,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
       "action" => "send_booking_request_outcome",
       "meeting_id" => meeting_id,
       "variant" => Atom.to_string(variant),
-      "relevant_until" => EmailActions.relevant_until(relevant_until)
+      "relevant_until" => Helpers.relevant_until(relevant_until)
     }
     |> EmailWorker.new(
       queue: :emails,
@@ -235,7 +249,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     %{
       "action" => action,
       "meeting_id" => meeting_id,
-      "relevant_until" => EmailActions.relevant_until(relevant_until)
+      "relevant_until" => Helpers.relevant_until(relevant_until)
     }
     |> EmailWorker.new(
       queue: :emails,
@@ -412,7 +426,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
           "reminder_unit" => unit,
           "start_time" => DateTime.to_iso8601(pinned_start),
           # A reminder delivered after the meeting starts reminds nobody.
-          "relevant_until" => EmailActions.relevant_until(pinned_start)
+          "relevant_until" => Helpers.relevant_until(pinned_start)
         }
         |> EmailWorker.new(
           queue: :emails,

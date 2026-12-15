@@ -20,7 +20,7 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.Reminders
   alias Tymeslot.Utils.MapKeys
-  alias TymeslotWeb.Endpoint
+  alias Tymeslot.Utils.UrlBuilder
 
   # Tymeslot's own reminder pipeline sends the reminder emails, so alarms
   # written out to a provider are always `:popup`. An EMAIL alarm would make
@@ -143,9 +143,10 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
   Assembles a calendar event description from a meeting's fields.
 
   The attendee identity is prepended because no provider renders it the same
-  way: Google and Outlook show a real attendee list, CalDAV usually does too,
-  and Zimbra gets only a `CONTACT` line, which most clients ignore (see
-  `CalDAV.Scheduling`). The description is the one field every client shows,
+  way: Google shows a real attendee list, CalDAV usually does too, Zimbra
+  gets only a `CONTACT` line, which most clients ignore (see
+  `CalDAV.Scheduling`), and Outlook and Exchange get no attendee at all,
+  since their server would mail the guest an invitation of its own. The description is the one field every client shows,
   so the organiser can always see who the meeting is with from inside their
   calendar app.
 
@@ -206,7 +207,7 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
   end
 
   defp attachment_url(nil), do: nil
-  defp attachment_url(path), do: Endpoint.url() <> "/uploads/" <> path
+  defp attachment_url(path), do: UrlBuilder.build_url("/uploads/" <> path)
 
   # A plain-text "Attachments" block of download links. This is the universal
   # fallback that renders in every calendar client and provider (CalDAV, Google

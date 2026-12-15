@@ -18,7 +18,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
   alias Tymeslot.MeetingTypes.PaymentValidation
   alias Tymeslot.MeetingTypes.ReminderValidation
   alias Tymeslot.MeetingTypes.SeriesSettings
-  alias Tymeslot.MeetingTypes.Slugs
+  alias Tymeslot.MeetingTypes.SlugRules
   alias Tymeslot.Validation.Constraints
 
   @type t :: %__MODULE__{
@@ -184,19 +184,6 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
 
   # A custom booking slug: lowercase letters, digits and single hyphens.
   @slug_format ~r/^[a-z0-9]+(?:-[a-z0-9]+)*$/
-  # Reserved because the URL layer rewrites "<n>min" into "<n>-minutes" for
-  # legacy duration links, which would break round-tripping of such a slug.
-  @reserved_slug_format ~r/^\d+min$/
-  # Reserved because a fixed route would shadow the type's address:
-  # `/:username/poll/:token` (the public poll voting page) shadows
-  # `/:username/poll/book`, `/:username/series/:series_uid` (a booking
-  # series' page) `/:username/series/book`, and `/:username/thank-you` (and a page's
-  # `/:username/:page/thank-you`) the type's own page. "book" is free: a
-  # name-derived slug can be "book" anyway, and
-  # `TymeslotWeb.Live.Scheduling.PageAddress` reads a page's
-  # `/:username/:page/book` as its type slugged "book".
-  @reserved_slugs ~w(poll series thank-you)
-  @slug_max_length 80
 
   @doc """
   Changeset for creating/updating meeting types.
@@ -442,10 +429,10 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
 
       slug ->
         cond do
-          String.length(slug) > @slug_max_length ->
+          String.length(slug) > SlugRules.max_length() ->
             add_error(changeset, :slug, dgettext_noop("errors", "is too long"))
 
-          reserved_slug?(slug) ->
+          SlugRules.reserved?(slug) ->
             add_error(changeset, :slug, "is reserved")
 
           not Regex.match?(@slug_format, slug) ->
@@ -462,7 +449,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
   end
 
   # Without a custom slug, a type's address comes from its name
-  # (`Slugs.effective_slug/1`), so a name such as "Thank you" would give it an
+  # (`SlugRules.effective/1`), so a name such as "Thank you" would give it an
   # address a fixed route shadows. Checked only when the name or the slug
   # changes, so a type saved before the rule keeps saving its other settings.
   # The error goes on the field the organiser changed: the name, or else the
@@ -473,7 +460,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
 
     if get_field(changeset, :slug) == nil and is_binary(name) and
          (name_changed? or changed?(changeset, :slug)) and
-         reserved_slug?(Slugs.to_slug(%{name: name})) do
+         SlugRules.reserved?(SlugRules.from_name(name)) do
       add_error(
         changeset,
         if(name_changed?, do: :name, else: :slug),
@@ -487,11 +474,6 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
       changeset
     end
   end
-
-  @doc "Whether `slug` is an address no meeting type may have."
-  @spec reserved_slug?(String.t()) :: boolean()
-  def reserved_slug?(slug),
-    do: Regex.match?(@reserved_slug_format, slug) or slug in @reserved_slugs
 
   # A location's label is stored with any localised default put back into
   # English (`LocationSelection.stored_label/2`), so a label the editor showed

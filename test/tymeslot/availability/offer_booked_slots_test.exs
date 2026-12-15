@@ -20,10 +20,10 @@ defmodule Tymeslot.Availability.OfferBookedSlotsTest do
   import Mox
   import Tymeslot.AvailabilityTestHelpers
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Create
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -224,7 +224,7 @@ defmodule Tymeslot.Availability.OfferBookedSlotsTest do
       last_date = Date.add(Date.utc_today(), host.schedule.advance_booking_days)
       event_start = DateTime.new!(Date.add(last_date, 1), ~T[00:05:00], "Etc/UTC")
 
-      AvailabilityCache.invalidate_for_user(host.user.id)
+      Cache.invalidate_for_user(host.user.id)
 
       assert "12:00 AM" in offered(host.profile, last_date, 1440),
              "without the event the slot is on offer, or the refutation below proves nothing"
@@ -240,7 +240,7 @@ defmodule Tymeslot.Availability.OfferBookedSlotsTest do
         }
       ])
 
-      AvailabilityCache.invalidate_for_user(host.user.id)
+      Cache.invalidate_for_user(host.user.id)
       refute "12:00 AM" in offered(host.profile, last_date, 1440)
 
       assert {:error, :slot_taken} =
@@ -293,7 +293,7 @@ defmodule Tymeslot.Availability.OfferBookedSlotsTest do
   end
 
   defp slots(context, reschedule_uid \\ nil) do
-    AvailabilityCache.invalidate_for_user(context.profile.user_id)
+    Cache.invalidate_for_user(context.profile.user_id)
 
     {:ok, slots} =
       context
@@ -304,7 +304,7 @@ defmodule Tymeslot.Availability.OfferBookedSlotsTest do
   end
 
   defp days(context, start_date, end_date) do
-    AvailabilityCache.invalidate_for_user(context.profile.user_id)
+    Cache.invalidate_for_user(context.profile.user_id)
 
     {:ok, days} =
       context

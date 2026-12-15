@@ -12,6 +12,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   listings carry no deletions, so once a run has read every calendar, the
   rows the listings no longer returned are swept
   (`Tymeslot.Integrations.Calendar.Google.CacheSweep`).
+
+  Several of the calendars can hold a copy of one meeting, which the cache
+  keeps as one row; `Tymeslot.Integrations.Calendar.Google.CalendarCopies`
+  decides whose copy that is, and passes it on when one calendar loses it. A
+  delta does not say that the booking calendar still holds an unchanged
+  event, so when a sweep would delete another calendar's rows, the booking
+  calendar is listed in full first and takes those it holds.
   """
 
   require Logger
@@ -22,6 +29,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Google.CacheSweep
+  alias Tymeslot.Integrations.Calendar.Google.CalendarCopies
+  alias Tymeslot.Integrations.Calendar.Google.CancelledBookings
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
   alias Tymeslot.Integrations.Calendar.Google.SeriesMaster
   alias Tymeslot.Integrations.Calendar.Selection
@@ -58,10 +67,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   """
   @spec run(CalendarIntegrationSchema.t(), keyword()) :: :ok | {:error, failure() | term()}
   def run(%CalendarIntegrationSchema{} = integration, opts \\ []) do
-    # `started_at` is taken before anything is read from Google: every row
-    # this run writes is written after it, which is what lets `CacheSweep`
-    # tell the rows a listing returned from the ones it no longer does.
-    started_at = DateTime.utc_now(:microsecond)
+    # The start is taken before anything is read from Google: every row this
+    # run writes is written after it, which is what lets `CacheSweep`
+    # and `CalendarCopies` tell the rows a listing returned from the ones it
+    # no longer does.
+    copies = CalendarCopies.new(integration, DateTime.utc_now(:microsecond))
 
     case Config.google_calendar_api_module().list_events_incremental(integration) do
       {:ok, %{events: events, next_sync_token: next_sync_token}} ->
@@ -75,7 +85,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
             do: :calendar,
             else: {:series, events}
 
-        process_incremental_sync(integration, events, next_sync_token, {started_at, relist})
+        process_incremental_sync(copies, events, next_sync_token, relist)
 
       {:error, :gone, _message} ->
         Logger.warning(
@@ -83,7 +93,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
           calendar_integration_id: integration.id
         )
 
-        bootstrap_integration(integration, started_at)
+        bootstrap_integration(copies)
 
       {:error, :no_sync_token} ->
         Logger.info(
@@ -91,7 +101,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
           calendar_integration_id: integration.id
         )
 
-        bootstrap_integration(integration, started_at)
+        bootstrap_integration(copies)
 
       failure ->
         fetch_failure(integration, :delta, failure)
@@ -100,7 +110,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
   # Unlike a delta, the bootstrap is a complete windowed listing of the
   # booking calendar, so it is swept like a secondary calendar's.
-  defp bootstrap_integration(integration, started_at) do
+  defp bootstrap_integration(%CalendarCopies{integration: integration} = copies) do
     listed = {Defaults.booking_calendar_id(integration), Sync.window()}
 
     case Config.google_calendar_api_module().bootstrap_sync(integration) do
@@ -110,7 +120,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
           event_count: length(events)
         )
 
-        process_incremental_sync(integration, events, next_sync_token, {started_at, [listed]})
+        process_incremental_sync(copies, events, next_sync_token, [listed])
 
       failure ->
         fetch_failure(integration, :bootstrap, failure)
@@ -166,51 +176,111 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   # its row still filed under the calendar it came from), and that listing
   # rewrites it, which spares it.
   #
+  # The rows of cancelled events go once the other calendars have had the
+  # chance to take them, whether or not those could be read, and the sync
+  # token is stored only then: a run cut short before reads the same
+  # cancellations again.
+  #
   # `listed` is what the booking calendar's own read covered: the bootstrap's
   # complete listing, or for a delta what is read of it besides
   # (`relist_booking_calendar/2`).
-  defp process_incremental_sync(integration, events, next_sync_token, {started_at, listed}) do
-    # A listing (the bootstrap's) changed nothing; a delta did.
-    with :ok <- safe_process_events(integration, events, nil, not is_list(listed)),
-         :ok <- persist_sync_state(integration, next_sync_token),
-         {:ok, booking_listed} <- relist_booking_calendar(integration, listed),
-         {:ok, secondary_listed} <- sync_secondary_calendars(integration) do
-      CacheSweep.sweep(integration, booking_listed ++ secondary_listed, started_at)
-      SyncBroadcast.broadcast_sync_complete(integration.user_id, integration.id)
-      :ok
-    else
-      {:error, reason} ->
+  defp process_incremental_sync(%{integration: integration} = copies, events, token, listed) do
+    case process_booking_calendar(copies, events, listed) do
+      {:ok, copies} ->
+        copies |> read_listings(listed) |> finish(copies, token)
+
+      {:error, reason} = error ->
         Logger.error("Google Calendar event processing failed; sync token NOT updated",
           calendar_integration_id: integration.id,
           error: LogFormat.reason(reason)
         )
 
-        {:error, reason}
-
-      other ->
-        other
+        error
     end
   end
 
-  defp relist_booking_calendar(_integration, listed) when is_list(listed), do: {:ok, listed}
+  defp process_booking_calendar(%{integration: integration} = copies, events, listed) do
+    {cancelled, active} = split_cancelled(events)
+    refs = Enum.map(cancelled, &cancelled_ref/1)
+    copies = CalendarCopies.release(copies, refs)
+    booking_id = Defaults.booking_calendar_id(integration)
+    CancelledBookings.reconcile(integration, refs)
+
+    # A listing (the bootstrap's) changed nothing; a delta did.
+    with :ok <- cache_events(copies, active, booking_id, not is_list(listed)) do
+      {:ok, if(is_list(listed), do: CalendarCopies.listed(copies, booking_id), else: copies)}
+    end
+  end
+
+  defp read_listings(copies, listed) do
+    with {:ok, copies, booking_listed} <- relist_booking_calendar(copies, listed),
+         {:ok, copies, secondary_listed} <- sync_secondary_calendars(copies) do
+      {:ok, copies, booking_listed, secondary_listed}
+    end
+  end
+
+  # Deleted while this cycle read it: there is nothing left to write to.
+  defp finish({:error, :integration_gone} = gone, _copies, _token), do: gone
+
+  defp finish(read, copies, token) do
+    CalendarCopies.drop_released(copies)
+    :ok = persist_sync_state(copies.integration, token)
+
+    with {:ok, copies, booking_listed, secondary_listed} <- read do
+      sweep(copies, booking_listed, secondary_listed)
+      SyncBroadcast.broadcast_sync_complete(copies.integration.user_id, copies.integration.id)
+      :ok
+    end
+  end
+
+  defp sweep(%{started_at: started_at} = copies, booking_listed, secondary_listed) do
+    case claim_for_booking_calendar(copies, secondary_listed) do
+      {:ok, claimed} ->
+        listed = booking_listed ++ claimed ++ secondary_listed
+        CacheSweep.sweep(copies.integration, listed, started_at)
+
+      # The rows stay for the next run's sweep to judge.
+      :unread ->
+        :ok
+    end
+  end
+
+  # Rows of another calendar a sweep is about to delete may be meetings the
+  # booking calendar holds too, which its delta does not mention. It is read
+  # in full for them, so that it takes those it holds.
+  defp claim_for_booking_calendar(%{integration: integration} = copies, secondary_listed) do
+    booking_id = Defaults.booking_calendar_id(integration)
+
+    if CalendarCopies.listed?(copies, booking_id) or
+         not CacheSweep.any_gone?(integration, secondary_listed, copies.started_at) do
+      {:ok, []}
+    else
+      case relist_booking_calendar(copies, :calendar) do
+        {:ok, _copies, [_listed] = listed} -> {:ok, listed}
+        _refused_or_failed -> :unread
+      end
+    end
+  end
+
+  defp relist_booking_calendar(copies, listed) when is_list(listed), do: {:ok, copies, listed}
 
   # A requested sync reads the booking calendar in full, as a secondary
   # calendar is read on every run.
-  defp relist_booking_calendar(integration, :calendar) do
+  defp relist_booking_calendar(%{integration: integration} = copies, :calendar) do
     {start_time, end_time} = window = Sync.window()
     calendar_id = Defaults.booking_calendar_id(integration)
 
-    case sync_one_secondary_calendar(integration, calendar_id, start_time, end_time) do
-      :listed -> {:ok, [{calendar_id, window}]}
+    case sync_listed_calendar(copies, calendar_id, start_time, end_time) do
+      :listed -> {:ok, CalendarCopies.listed(copies, calendar_id), [{calendar_id, window}]}
       {:halt, value} -> value
       # Refused or missing: nothing is swept, and the delta has done its work.
-      _skipped -> {:ok, []}
+      _skipped -> {:ok, copies, []}
     end
   end
 
   # Each series the delta names is listed whole, and swept of its own rows
   # alone. A series whose listing fails is not swept this run.
-  defp relist_booking_calendar(integration, {:series, events}) do
+  defp relist_booking_calendar(%{integration: integration} = copies, {:series, events}) do
     {start_time, end_time} = window = Sync.window()
     calendar_id = Defaults.booking_calendar_id(integration)
 
@@ -219,13 +289,15 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
       |> Enum.map(& &1["recurringEventId"])
       |> Enum.filter(&(is_binary(&1) and &1 != ""))
       |> Enum.uniq()
-      |> Enum.filter(&relist_series(integration, calendar_id, &1, start_time, end_time))
+      |> Enum.filter(&relist_series(copies, calendar_id, &1, start_time, end_time))
       |> Enum.map(&{calendar_id, window, &1})
 
-    {:ok, listed}
+    {:ok, copies, listed}
   end
 
-  defp relist_series(integration, calendar_id, master_id, start_time, end_time) do
+  defp relist_series(copies, calendar_id, master_id, start_time, end_time) do
+    integration = copies.integration
+
     with {:ok, instances} <-
            Config.google_calendar_api_module().list_instances(
              integration,
@@ -234,7 +306,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
              start_time,
              end_time
            ),
-         :ok <- safe_process_events(integration, instances, calendar_id) do
+         :ok <- cache_events(copies, instances, calendar_id) do
       true
     else
       failure ->
@@ -247,46 +319,56 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
     end
   end
 
-  defp sync_secondary_calendars(integration) do
-    case selected_secondary_calendar_ids(integration) do
-      [] -> {:ok, []}
-      ids -> sync_each_secondary_calendar(integration, ids)
+  defp sync_secondary_calendars(copies) do
+    case CalendarCopies.secondary_calendar_ids(copies.integration) do
+      [] -> {:ok, copies, []}
+      ids -> sync_each_secondary_calendar(copies, ids)
     end
-  end
-
-  defp selected_secondary_calendar_ids(integration) do
-    primary_id = Defaults.booking_calendar_id(integration)
-
-    integration.calendar_list
-    |> Enum.filter(fn cal -> cal.selected == true and cal.id != primary_id end)
-    |> Enum.map(& &1.id)
   end
 
   # Iterates each selected secondary calendar, accumulating the ids of any that
   # no longer exist on Google's side so they can be de-selected in a single write
   # afterwards — preventing a deleted calendar from being re-fetched (and 404ing)
-  # on every sync — and the calendars read in full, for the sweep. The
-  # accumulator is `{status, missing_ids, listed}`.
-  defp sync_each_secondary_calendar(integration, calendar_ids) do
+  # on every sync — and the calendars read in full, for the sweep. They are
+  # read in order of precedence (`CalendarCopies`), so that a row a higher
+  # calendar has lost is known to be free when a lower one is read. The
+  # accumulator is `{status, copies, missing_ids, listed}`.
+  defp sync_each_secondary_calendar(%{integration: integration} = copies, calendar_ids) do
     {start_time, end_time} = window = Sync.window()
 
-    {status, missing_ids, listed} =
-      Enum.reduce_while(calendar_ids, {:ok, [], []}, fn calendar_id, {:ok, missing, listed} ->
-        case sync_one_secondary_calendar(integration, calendar_id, start_time, end_time) do
-          :listed -> {:cont, {:ok, missing, [{calendar_id, window} | listed]}}
-          :skipped -> {:cont, {:ok, missing, listed}}
-          :not_found -> {:cont, {:ok, [calendar_id | missing], listed}}
-          {:halt, value} -> {:halt, {value, missing, listed}}
+    {status, copies, missing_ids, listed} =
+      Enum.reduce_while(calendar_ids, {:ok, copies, [], []}, fn calendar_id,
+                                                                {:ok, copies, missing, listed} ->
+        case sync_listed_calendar(copies, calendar_id, start_time, end_time) do
+          :listed ->
+            copies = CalendarCopies.listed(copies, calendar_id)
+            {:cont, {:ok, copies, missing, [{calendar_id, window} | listed]}}
+
+          :skipped ->
+            {:cont, {:ok, copies, missing, listed}}
+
+          # A calendar that is gone holds nothing.
+          :not_found ->
+            copies = CalendarCopies.listed(copies, calendar_id)
+            {:cont, {:ok, copies, [calendar_id | missing], listed}}
+
+          {:halt, value} ->
+            {:halt, {value, copies, missing, listed}}
         end
       end)
 
     case deselect_missing_calendars(integration, missing_ids) do
-      :ok -> if status == :ok, do: {:ok, listed}, else: status
+      :ok -> if status == :ok, do: {:ok, copies, listed}, else: status
       gone -> gone
     end
   end
 
-  defp sync_one_secondary_calendar(integration, calendar_id, start_time, end_time) do
+  defp sync_listed_calendar(
+         %{integration: integration} = copies,
+         calendar_id,
+         start_time,
+         end_time
+       ) do
     case Config.google_calendar_api_module().list_events(
            integration,
            calendar_id,
@@ -294,7 +376,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
            end_time
          ) do
       {:ok, events} ->
-        case safe_process_events(integration, events, calendar_id) do
+        case cache_events(copies, events, calendar_id) do
           :ok -> :listed
           error -> {:halt, error}
         end
@@ -365,36 +447,42 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
     end
   end
 
-  # Best-effort: normalise all events via the provider, then delegate to
-  # the shared persistence pipeline in `Sync`. Cancelled events are handled
-  # separately — they are deleted from the cache and reconciled as deletions.
+  # Caches what a read of `calendar_id` returned, as far as that calendar
+  # stands for the rows (`CalendarCopies.write/3`), and reconciles the
+  # meetings linked to the events written. A cancelled event is passed over:
+  # only the booking calendar's delta reports cancellations
+  # (`process_booking_calendar/3`), and a listing's sweep finds what is gone.
   # `changed?` says the events are changes rather than a listing, so their
   # series' rules are read again however fresh (`SeriesRules.refresh/4`).
-  defp safe_process_events(integration, raw_events, calendar_id, changed? \\ false) do
-    {cancelled, active} =
-      Enum.split_with(raw_events, fn event -> event["status"] == "cancelled" end)
-
-    Sync.reconcile_deletions(integration, Enum.map(cancelled, &cancelled_ref/1))
-
+  defp cache_events(
+         %{integration: integration} = copies,
+         raw_events,
+         calendar_id,
+         changed? \\ false
+       ) do
+    {_cancelled, active} = split_cancelled(raw_events)
     context = normalisation_context(integration, calendar_id)
 
-    with {:ok, calendar_events} <- GoogleProvider.normalise_events(active, context) do
-      :ok =
-        SeriesRules.refresh(integration.id, calendar_events, SeriesMaster.reader(integration),
-          changed: changed?
-        )
-
-      Sync.persist_normalised_events(integration, calendar_events)
+    with {:ok, calendar_events} <- GoogleProvider.normalise_events(active, context),
+         :ok =
+           SeriesRules.refresh(integration.id, calendar_events, SeriesMaster.reader(integration),
+             changed: changed?
+           ),
+         {:ok, written} <- CalendarCopies.write(copies, calendar_id, calendar_events) do
+      Sync.post_commit_reconciliation(integration, written)
     end
   rescue
     e ->
       {:error, Exception.message(e)}
   end
 
+  defp split_cancelled(raw_events),
+    do: Enum.split_with(raw_events, &(&1["status"] == "cancelled"))
+
   defp normalisation_context(integration, calendar_id) do
     %{
       calendar_integration_id: integration.id,
-      provider_calendar_id: calendar_id || Defaults.booking_calendar_id(integration),
+      provider_calendar_id: calendar_id,
       synced_at: DateTime.utc_now(:microsecond)
     }
   end

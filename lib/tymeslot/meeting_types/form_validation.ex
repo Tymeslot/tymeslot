@@ -35,7 +35,7 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Video
   alias Tymeslot.MeetingTypes.LocationKind
-  alias Tymeslot.MeetingTypes.SeriesSettings
+  alias Tymeslot.MeetingTypes.SeriesAccess
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.UriUtils
   alias Tymeslot.Venues
@@ -52,8 +52,11 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
           | :target_calendar_invalid
           | :no_writable_calendars
           | :invalid_availability_schedule
+          | :custom_questions_not_allowed
           | :group_bookings_not_allowed
           | :recurring_bookings_not_allowed
+          | :meeting_payments_not_allowed
+          | :meeting_payments_disabled
           | atom()
 
   @doc """
@@ -219,9 +222,16 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
   # an absent or empty list (the no-questions path) is always allowed.
   defp gate_custom_fields(user_id, attrs) do
     case Map.get(attrs, :custom_fields) do
-      nil -> :ok
-      fields when fields == [] or fields == %{} -> :ok
-      _non_empty -> Features.check_access(user_id, :custom_questions_allowed)
+      nil ->
+        :ok
+
+      fields when fields == [] or fields == %{} ->
+        :ok
+
+      _non_empty ->
+        user_id
+        |> Features.check_access(:custom_questions_allowed)
+        |> name_plan_refusal(:custom_questions_not_allowed)
     end
   end
 
@@ -243,10 +253,10 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
   defp gate_group_bookings(_user_id, _attrs, _current), do: :ok
 
   # Switching a series on needs access; changing the settings of a series that
-  # is already on, or switching it off, never does, so a host who lost Pro
+  # is already on, or switching it off, never does, so a host who lost access
   # keeps what they set up.
   defp gate_series(user_id, %{series_mode: mode}, nil) when mode != nil do
-    case Features.check_access(user_id, SeriesSettings.feature()) do
+    case Features.check_access(user_id, SeriesAccess.feature()) do
       :ok -> :ok
       {:error, :feature_access_checker_failed} = error -> error
       {:error, _denied} -> {:error, :recurring_bookings_not_allowed}
@@ -261,16 +271,27 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
   # `FormMapper.payment_opts/1`'s `price_settable`, is the authority on
   # whether a price may actually be persisted), but
   # checks access only once so the denied reason it returns to the caller
-  # (rendered into a specific message) reflects the same read.
+  # (rendered into a specific message) reflects the same read. Payments
+  # switched off for the whole deployment get a reason of their own, so the
+  # form can say so rather than suggest an upgrade.
   defp gate_payment(user_id, %{payment_required: true}) do
     case Features.check_access(user_id, :meeting_payments) do
-      :ok -> :ok
       {:error, :stripe_required} -> :ok
-      {:error, _reason} = error -> error
+      {:error, :feature_disabled} -> {:error, :meeting_payments_disabled}
+      result -> name_plan_refusal(result, :meeting_payments_not_allowed)
     end
   end
 
   defp gate_payment(_user_id, _attrs), do: :ok
+
+  # A plan refusal is reported as the feature it was about, so the form can
+  # say which one the plan leaves out. Any other refusal keeps its own
+  # reason: the feature switched off for everyone, or a check that could not
+  # be made, is not something an upgrade changes.
+  defp name_plan_refusal({:error, :insufficient_plan}, feature_refusal),
+    do: {:error, feature_refusal}
+
+  defp name_plan_refusal(result, _feature_refusal), do: result
 
   defp validate_video_integration(%{allow_video: true, video_integration_id: nil}, _user_id) do
     {:error, :video_integration_required}

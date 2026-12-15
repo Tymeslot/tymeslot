@@ -178,6 +178,13 @@ defmodule Tymeslot.Emails.EmailService do
     to: AppointmentEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_video_link_to_attendee(attendee_email, appointment_details),
+    to: AppointmentEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_guest_video_link(guest_email, appointment_details), to: AppointmentEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_end_change_to_attendee(attendee_email, appointment_details),
     to: AppointmentEmails
 

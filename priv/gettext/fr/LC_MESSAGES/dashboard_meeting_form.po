@@ -76,11 +76,6 @@ msgstr "Connecter un calendrier"
 msgid "Couldn't save changes"
 msgstr "Impossible d’enregistrer les modifications"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
-#, elixir-autogen, elixir-format
-msgid "Custom booking questions are available on Pro plans."
-msgstr "Les questions de réservation personnalisées sont disponibles avec les forfaits Pro."
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/details_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Description (optional)"
@@ -531,7 +526,7 @@ msgstr "La limite de participants doit être d’au moins %{min}"
 #: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings are not included in your current plan."
-msgstr "Les réservations de groupe ne sont pas incluses dans votre offre actuelle."
+msgstr "Les réservations de groupe ne sont pas incluses dans votre forfait actuel."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
@@ -919,7 +914,7 @@ msgstr "Désactivez la confirmation de l’adresse e-mail pour exiger un paiemen
 #: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Recurring bookings are not included in your current plan."
-msgstr "Les réservations récurrentes ne sont pas incluses dans votre offre actuelle."
+msgstr "Les réservations récurrentes ne sont pas incluses dans votre forfait actuel."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format
@@ -1015,3 +1010,8 @@ msgstr "Caméra - Réunions en ligne"
 #, elixir-autogen, elixir-format
 msgid "Wrench - Technical meetings"
 msgstr "Clé à molette - Réunions techniques"
+
+#: lib/tymeslot_web/helpers/context_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting payments are not included in your current plan."
+msgstr "Les paiements de réunion ne sont pas inclus dans votre forfait actuel."

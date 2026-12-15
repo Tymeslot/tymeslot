@@ -53,10 +53,10 @@ defmodule Tymeslot.Availability.Offer.HostCalendar do
   """
 
   alias Tymeslot.Availability.Bookability
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Reach
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.Clock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.HealthCheck.Alerting
   alias Tymeslot.MeetingTypes
@@ -82,8 +82,8 @@ defmodule Tymeslot.Availability.Offer.HostCalendar do
   def context(%{profile: profile}), do: %{organizer_profile: profile}
 
   defp booking_window(%{profile: %{user_id: user_id}} = request) do
-    AvailabilityCache.get_or_compute_events(
-      AvailabilityCache.booking_window_events_key(user_id),
+    Cache.get_or_compute_events(
+      Cache.booking_window_events_key(user_id),
       fn ->
         with {:ok, events} <- fresh(request) do
           {:ok, Bookability.apply_to_window(events, user_id)}

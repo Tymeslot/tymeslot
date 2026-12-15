@@ -25,6 +25,8 @@ defmodule Tymeslot.Mocks.Email do
     |> stub(:send_seat_update_to_organizer, fn _variant, _email, _details -> send_result end)
     |> stub(:send_reschedule_email_to_organizer, fn _email, _details -> send_result end)
     |> stub(:send_reschedule_email_to_attendee, fn _email, _details -> send_result end)
+    |> stub(:send_video_link_to_attendee, fn _email, _details -> send_result end)
+    |> stub(:send_guest_video_link, fn _email, _details -> send_result end)
     |> stub(:send_end_change_to_attendee, fn _email, _details -> send_result end)
     |> stub(:send_guest_end_change, fn _email, _details -> send_result end)
     |> stub(:send_end_change_to_organizer, fn _meeting, _email, _notice -> send_result end)

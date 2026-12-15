@@ -870,3 +870,13 @@ msgstr "Hasło musi zawierać:"
 #, elixir-autogen, elixir-format
 msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
 msgstr "Weryfikacja bezpieczeństwa wymaga bezpiecznego połączenia (HTTPS), a ta strona została wczytana bez niego, więc nie można wysłać formularza. Daj znać właścicielowi witryny."
+
+#: lib/tymeslot/auth/error_formatter.ex
+#, elixir-autogen, elixir-format
+msgid "Please use a permanent email address."
+msgstr "Podaj stały adres e-mail."
+
+#: lib/tymeslot/auth/registration.ex
+#, elixir-autogen, elixir-format
+msgid "Account created successfully. You can now log in."
+msgstr "Konto zostało utworzone. Możesz się teraz zalogować."

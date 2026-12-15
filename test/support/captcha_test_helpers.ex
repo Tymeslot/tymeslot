@@ -13,8 +13,8 @@ defmodule Tymeslot.Test.CaptchaTestHelpers do
   import Tymeslot.ConfigTestHelpers, only: [setup_config: 3, with_scoped_config: 3]
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Captcha.RecaptchaHelpers
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
   alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.Test.RecaptchaKeys
 

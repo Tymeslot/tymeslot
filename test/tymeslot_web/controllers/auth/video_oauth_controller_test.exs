@@ -6,7 +6,6 @@ defmodule TymeslotWeb.VideoOAuthControllerTest do
   alias Phoenix.Flash
   alias Tymeslot.Dashboard.DashboardContext
   alias Tymeslot.Factory
-  alias Tymeslot.Infrastructure.DashboardCache
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
   alias Tymeslot.Integrations.Video.Teams.TeamsOAuthHelper
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
@@ -46,11 +45,6 @@ defmodule TymeslotWeb.VideoOAuthControllerTest do
       :outlook_oauth,
       Keyword.merge(original_outlook_oauth || [], state_secret: "test_state_secret")
     )
-
-    case Process.whereis(DashboardCache) do
-      nil -> DashboardCache.start_link([])
-      _pid -> :ok
-    end
 
     original_video_providers = Application.get_env(:tymeslot, :video_providers)
     Application.put_env(:tymeslot, :video_providers, %{teams: %{enabled: true}})

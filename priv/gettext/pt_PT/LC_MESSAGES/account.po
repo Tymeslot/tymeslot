@@ -408,11 +408,6 @@ msgstr "Obrigado, identidade confirmada. Já pode fazer a alteração."
 
 #: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #, elixir-autogen, elixir-format
-msgid "This change can send your emails, bookings or calendar data somewhere else, so it needs a recent sign-in."
-msgstr "Esta alteração pode enviar os seus e-mails, marcações ou dados de calendário para outro destino, por isso exige um início de sessão recente."
-
-#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
-#, elixir-autogen, elixir-format
 msgid "Your account has no password, and the service you signed up with is not available for signing in at the moment. Set a password with the \"Forgot password\" link on the sign-in page, then try again."
 msgstr "A sua conta não tem palavra-passe e, neste momento, não é possível iniciar sessão com o serviço que utilizou para se registar. Defina uma palavra-passe através da ligação «Esqueceu-se da palavra-passe?» na página de início de sessão e tente novamente."
 
@@ -425,3 +420,8 @@ msgstr "A sua palavra-passe"
 #, elixir-autogen, elixir-format
 msgid "Choose the language for your dashboard and the emails you receive. Automatic follows your browser's preference."
 msgstr "Escolha o idioma do seu painel e dos e-mails que recebe. «Automático» segue a preferência do navegador."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "This change can send your emails, bookings, calendar data or payments somewhere else, so it needs a recent sign-in."
+msgstr "Esta alteração pode enviar os seus e-mails, marcações, dados de calendário ou pagamentos para outro destino, por isso exige um início de sessão recente."

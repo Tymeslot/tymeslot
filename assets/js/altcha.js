@@ -15,7 +15,7 @@
 
 import '../vendor/altcha/altcha.js';
 
-// The server issues PBKDF2/SHA-256 challenges (Tymeslot.Security.Captcha.Altcha).
+// The server issues PBKDF2/SHA-256 challenges (Tymeslot.Captcha.Altcha).
 const ALGORITHMS = ['PBKDF2/SHA-256', 'PBKDF2/SHA-384', 'PBKDF2/SHA-512'];
 
 // The hook sets the worker's (digested) address from the page before it

@@ -19,11 +19,11 @@ defmodule Tymeslot.Bookings.GroupBookingLimitsTest do
   import Ecto.Query
   import Tymeslot.AvailabilityTestHelpers
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.CalendarCheck
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Bookings.RescheduleSeat
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Repo
@@ -34,7 +34,7 @@ defmodule Tymeslot.Bookings.GroupBookingLimitsTest do
   setup do
     TestMocks.setup_all_mocks()
     TestMocks.stub_no_calendar_events()
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
 
     %{user: user, profile: profile} = create_always_bookable_profile(timezone: @timezone)
 
@@ -71,7 +71,7 @@ defmodule Tymeslot.Bookings.GroupBookingLimitsTest do
     end
 
     test "keeps its day offered in the month view", ctx do
-      AvailabilityCache.clear_all()
+      Cache.clear_all()
 
       assert {:ok, %{} = days} =
                Offer.days_in_range(request(ctx), ctx.date, ctx.date, 30)
@@ -179,7 +179,7 @@ defmodule Tymeslot.Bookings.GroupBookingLimitsTest do
     do: %{profile: profile, user_timezone: @timezone, meeting_type: meeting_type}
 
   defp offered_slot(ctx, time) do
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
 
     {:ok, slots} = Offer.slots_for_date(request(ctx), Date.to_iso8601(ctx.date), 30)
 

@@ -135,6 +135,14 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerSweepTest do
     end)
   end
 
+  # Before rows of the work calendar are swept, the booking calendar is listed
+  # for copies of them; here it holds none.
+  defp expect_booking_listing_for_copies do
+    expect(GoogleCalendarAPIMock, :list_events, fn _integration, "primary", _start, _end ->
+      {:ok, []}
+    end)
+  end
+
   defp run(integration),
     do: perform_job(SyncGoogleCalendarWorker, %{"calendar_integration_id" => integration.id})
 
@@ -154,6 +162,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerSweepTest do
 
       expect_delta()
       expect_work_listing({:ok, [google_event("kept", base)]})
+      expect_booking_listing_for_copies()
 
       assert :ok = run(integration)
       assert cached_uids(integration) == ["kept"]
@@ -180,6 +189,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerSweepTest do
 
       expect_delta()
       expect_work_listing({:ok, retimed})
+      expect_booking_listing_for_copies()
 
       assert :ok = run(integration)
 
@@ -455,6 +465,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerSweepTest do
 
       expect_delta()
       expect_work_listing({:ok, []})
+      expect_booking_listing_for_copies()
 
       assert :ok = run(integration)
       assert cached_uids(integration) == ["booking-uid"]
@@ -500,6 +511,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerSweepTest do
 
       expect_delta()
       expect_work_listing({:ok, []})
+      expect_booking_listing_for_copies()
 
       assert :ok = run(integration)
 

@@ -5,8 +5,8 @@ defmodule Tymeslot.Integrations.Calendar.Baikal.ProviderTest do
   import ExUnit.CaptureLog
   import Tymeslot.CalDAVTestHelpers
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Baikal.Provider
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
 
   setup :verify_on_exit!
 

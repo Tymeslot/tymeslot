@@ -8,6 +8,7 @@ defmodule Tymeslot.Auth.OAuth.UserRegistration do
   alias Tymeslot.Auth.OAuth.{Providers, TransactionalUserCreation}
 
   alias Tymeslot.Auth.{
+    DisposableEmail,
     Invitations,
     RegistrationAnnouncement,
     UserQueries,
@@ -130,8 +131,9 @@ defmodule Tymeslot.Auth.OAuth.UserRegistration do
   @doc """
   Validates data submitted via the OAuth completion form.
 
-  Checks that the email is present and well-formed, and that legal
-  agreements have been accepted when required. Whether the address is taken
+  Checks that the email is present and well-formed, that one typed into the
+  form is not a throwaway address, and that legal agreements have been
+  accepted when required. Whether the address is taken
   is the caller's question: a typed address that is taken must be answered
   like a free one (see `Tymeslot.Auth.SocialAuthentication`).
   """
@@ -145,6 +147,9 @@ defmodule Tymeslot.Auth.OAuth.UserRegistration do
 
       EmailValidator.validate(email) != :ok ->
         {:error, :invalid_email}
+
+      oauth_data[:email_from_provider] != true and DisposableEmail.disposable?(email) ->
+        {:error, :disposable_email}
 
       Config.enforce_legal_agreements?() and not oauth_data.terms_accepted ->
         {:error, :terms_not_accepted}

@@ -11,12 +11,12 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
 
   ## Why a honeypot submission looks like a success
 
-  A submission caught by the honeypot is answered with the same message, the
-  same state transition and the same redirect as a real one. That is the point:
-  telling a bot it was detected teaches whoever wrote it which field to leave
-  alone next time. The only difference is that no account exists, so the
-  verify-email screen is flagged (`honeypot_signup`) and the resend handler
-  answers it without touching the database.
+  A submission caught by the honeypot, or sent by a browser that declares itself
+  headless, is answered with the same message, the same state transition and the
+  same redirect as a real one. That is the point: telling a bot it was detected
+  teaches whoever wrote it what to change next time. The only difference is that
+  no account exists, so the verify-email screen is flagged (`honeypot_signup`)
+  and the resend handler answers it without touching the database.
   """
 
   use TymeslotWeb, :verified_routes
@@ -47,7 +47,7 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
     form_data = Map.merge(socket.assigns[:form_data] || %{}, %{email: email})
 
     errors =
-      case Auth.validate_email(email, metadata) do
+      case Auth.validate_signup_email(email, metadata) do
         {:ok, _sanitized} -> %{}
         {:error, message} -> %{email: message}
       end
@@ -57,8 +57,8 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
 
   @doc """
   Submits the signup form once CSRF passes. The anti-abuse gate (honeypot,
-  time to submit, rate limit, bot check) runs in the domain, as part of
-  registering.
+  headless browser, time to submit, rate limit, bot check) runs in the domain,
+  as part of registering.
   """
   @spec submit(map(), Phoenix.LiveView.Socket.t()) :: reply()
   def submit(%{"user" => user_params} = params, socket) do
@@ -79,6 +79,9 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
       ] ++ ClientIP.request_opts(socket)
 
     case Auth.register_user(user_params, opts) do
+      {:ok, %{verified_at: %DateTime{}}, message} ->
+        {:noreply, to_login(socket, message, user_params)}
+
       {:ok, user, message} ->
         {:noreply, answer_signup(socket, message, user_params, %{id: user.id, email: user.email})}
 
@@ -119,6 +122,16 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
     socket
     |> to_verify_email(:verify_email, message, user_params)
     |> bind_pending_verification(pending)
+  end
+
+  # The install's first account on an instance that discards email is created
+  # verified (`Auth.register_user/2`), so there is no link to wait for.
+  defp to_login(socket, message, user_params) do
+    socket
+    |> StateHelper.transition_state(:login, :signup)
+    |> put_flash(:info, message)
+    |> assign(:form_data, %{email: user_params["email"]})
+    |> push_patch(to: ~p"/auth/login")
   end
 
   # The domain has already spent the verification allowance a real sign-up's

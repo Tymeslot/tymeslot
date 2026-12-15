@@ -2,7 +2,7 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
   @moduledoc """
   The dialog that asks a signed-in user to confirm who they are before a
   change `Tymeslot.Auth.RecentAuth` guards: one that could send their mail,
-  bookings or calendar data somewhere else.
+  bookings, calendar data or payments somewhere else.
 
   One instance lives in each LiveView that hosts such changes (the dashboard
   and onboarding), rendered with the assigns `TymeslotWeb.Hooks.RecentAuthHook`
@@ -211,7 +211,7 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
         <:subtitle>
           {dgettext(
             "account",
-            "This change can send your emails, bookings or calendar data somewhere else, so it needs a recent sign-in."
+            "This change can send your emails, bookings, calendar data or payments somewhere else, so it needs a recent sign-in."
           )}
         </:subtitle>
 

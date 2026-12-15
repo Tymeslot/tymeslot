@@ -15,9 +15,9 @@ defmodule TymeslotWeb.Themes.Core.PollVotingAltchaTest do
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
 
+  alias Tymeslot.Captcha.Altcha
   alias Tymeslot.Polls.{PollParticipantSchema, PollSchema}
   alias Tymeslot.Repo
-  alias Tymeslot.Security.Captcha.Altcha
   alias Tymeslot.Test.AltchaHelpers
 
   setup %{conn: conn} do

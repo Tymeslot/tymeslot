@@ -37,6 +37,27 @@ defmodule Tymeslot.Infrastructure.ConfigTest do
     end
   end
 
+  describe "modules" do
+    test "come from the configuration" do
+      assert with_key(:email_service_module, SomeEmailService, &Config.email_service_module/0) ==
+               SomeEmailService
+
+      assert with_key(:user_queries_module, SomeQueries, &Config.user_queries_module/0) ==
+               SomeQueries
+    end
+
+    test "default to the modules config/config.exs names" do
+      # config/test.exs replaces the other three with mocks.
+      assert Config.user_queries_module() == Tymeslot.Auth.UserQueries
+    end
+
+    test "raise when the configuration names none" do
+      assert_raise ArgumentError, ~r/:google_calendar_api_module/, fn ->
+        without_key(:google_calendar_api_module, &Config.google_calendar_api_module/0)
+      end
+    end
+  end
+
   defp with_key(key, value, fun) do
     with_scoped_config(:tymeslot, key, value)
     fun.()

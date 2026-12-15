@@ -24,7 +24,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
   setup do
     # Checkout enforces server-side :meeting_payments access. Pin Core's default
     # checker (a downstream overlay's test env otherwise merges in a
-    # subscription checker, which returns :pro_required for a bare user) and
+    # subscription checker, which refuses a bare user) and
     # enable the Core opt-in flag so the host is permitted to take payments in
     # these tests.
     with_scoped_config(:tymeslot,

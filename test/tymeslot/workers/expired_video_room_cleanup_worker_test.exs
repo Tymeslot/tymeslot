@@ -16,12 +16,12 @@ defmodule Tymeslot.Workers.ExpiredVideoRoomCleanupWorkerTest do
   import Tymeslot.MeetingTestHelpers
 
   alias Oban.Cron.Expression
+  alias Tymeslot.Application.ObanCron
   alias Tymeslot.CalendarGrid
   alias Tymeslot.CalendarGrid.EventCreation
   alias Tymeslot.CalendarGrid.EventVideoRoomQueries
   alias Tymeslot.CalendarGrid.EventVideoRoomSchema
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Infrastructure.ObanCron
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
   alias Tymeslot.Repo

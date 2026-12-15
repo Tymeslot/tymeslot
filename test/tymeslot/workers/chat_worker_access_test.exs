@@ -47,7 +47,7 @@ defmodule Tymeslot.Workers.ChatWorkerAccessTest do
         %{integration: insert(unquote(factory), user: user)}
       end
 
-      for reason <- [:insufficient_plan, :pro_required, :stripe_required] do
+      for reason <- [:insufficient_plan, :stripe_required] do
         # The integration pauses with the plan and resumes with it: the job
         # is dropped, the row left active for the next plan that covers it.
         test "discards the job and leaves the integration on when the plan answers #{reason}",

@@ -223,6 +223,14 @@ defmodule Tymeslot.MeetingTypes.DuplicateMeetingTypeTest do
       assert String.ends_with?(copy.name, " (copy)")
     end
 
+    test "shortens an emoji-heavy source name to the codepoints a name may have" do
+      name = "Family call " <> String.duplicate("👨‍👩‍👧‍👦", 12)
+      source = insert(:meeting_type, user: insert(:user), name: name)
+
+      assert {:ok, copy} = MeetingTypes.duplicate_meeting_type(source)
+      assert copy.name == "Family call " <> String.duplicate("👨‍👩‍👧‍👦", 11) <> " (copy)"
+    end
+
     test "drops a private type's custom slug, so its secret link reaches the source alone" do
       user = insert(:user)
       source = insert(:meeting_type, user: user, name: "VIP", is_private: true, slug: "x7k2q9")
@@ -245,7 +253,7 @@ defmodule Tymeslot.MeetingTypes.DuplicateMeetingTypeTest do
           ]
         )
 
-      assert {:error, :insufficient_plan} = MeetingTypes.duplicate_meeting_type(source)
+      assert {:error, :custom_questions_not_allowed} = MeetingTypes.duplicate_meeting_type(source)
       assert length(MeetingTypes.get_all_meeting_types(user.id)) == 1
     end
   end

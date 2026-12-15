@@ -381,6 +381,15 @@ defmodule Tymeslot.Meetings.ApprovalTest do
       assert String.length(declined.decline_reason) == Constraints.decline_reason_max_length()
     end
 
+    test "declines with an emoji-heavy reason over the limit, kept to whole emoji" do
+      meeting = held_meeting()
+
+      assert {:ok, _declined} =
+               Approval.decline(meeting, String.duplicate("👨‍👩‍👧‍👦", 100))
+
+      assert reload(meeting).decline_reason == String.duplicate("👨‍👩‍👧‍👦", 71)
+    end
+
     test "cannot decline a booking that was already approved" do
       meeting = held_meeting()
 

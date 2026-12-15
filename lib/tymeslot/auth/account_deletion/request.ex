@@ -49,10 +49,10 @@ defmodule Tymeslot.Auth.AccountDeletion.Request do
     Validation
   }
 
+  alias Tymeslot.Auth.Events
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Infrastructure.PubSub
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.{AccountDeletionCheckoutsWorker, AccountDeletionWorker}
@@ -202,7 +202,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Request do
   # hook is best-effort.
   defp after_commit(pending, session_hashes, feedback, opts) do
     Session.disconnect_sessions(session_hashes, leave_connected: opts[:current_session_token])
-    PubSub.broadcast_account_deletion_requested(pending.id)
+    Events.broadcast_account_deletion_requested(pending.id)
     Hook.requested(pending.id, feedback)
 
     _scheduled =

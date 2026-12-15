@@ -57,8 +57,8 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.Freshness
   alias Tymeslot.CalendarGrid.ScheduledDeleteQueries
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig

@@ -22,7 +22,6 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series.CarriedChoice do
   import Phoenix.Component, only: [assign: 3]
 
   alias Phoenix.LiveView.Socket
-  alias Tymeslot.BookingSeries.Check
   alias Tymeslot.BookingSeries.Occurrence
   alias Tymeslot.MeetingTypes.SeriesSettings
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
@@ -119,7 +118,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series.CarriedChoice do
 
   defp parse_offsets("." <> list, max) when max > 0 do
     parts = String.split(list, ".", parts: max + 1)
-    span = Check.span_days() * 24 * 60
+    span = SeriesSettings.span_days() * 24 * 60
 
     if length(parts) <= max do
       Enum.reduce_while(parts, {:ok, []}, fn part, {:ok, minutes} ->

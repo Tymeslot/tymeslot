@@ -21,9 +21,9 @@ defmodule Tymeslot.Bookings.CalendarCheckTest do
 
   import Mox
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Bookings.CalendarCheck
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -172,14 +172,14 @@ defmodule Tymeslot.Bookings.CalendarCheckTest do
   end
 
   defp prime_cache(user) do
-    key = AvailabilityCache.booking_window_events_key(user.id)
-    {:ok, [:cached]} = AvailabilityCache.get_or_compute_events(key, fn -> {:ok, [:cached]} end)
+    key = Cache.booking_window_events_key(user.id)
+    {:ok, [:cached]} = Cache.get_or_compute_events(key, fn -> {:ok, [:cached]} end)
   end
 
   defp cached_events(user) do
     user.id
-    |> AvailabilityCache.booking_window_events_key()
-    |> AvailabilityCache.get_or_compute_events(fn -> {:ok, [:recomputed]} end)
+    |> Cache.booking_window_events_key()
+    |> Cache.get_or_compute_events(fn -> {:ok, [:recomputed]} end)
   end
 
   defp slot(user, start_datetime) do

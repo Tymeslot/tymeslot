@@ -54,6 +54,14 @@ defmodule Tymeslot.Utils.UrlBuilder do
   end
 
   @doc """
+  The host name the application serves, from the endpoint's `:url` config.
+
+  Raises when the endpoint is not running.
+  """
+  @spec host() :: String.t()
+  def host, do: Endpoint.host()
+
+  @doc """
   Builds a full URL for a given path.
 
   ## Examples

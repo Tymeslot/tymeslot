@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsRefusalTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.StripeConnectTestHelpers, only: [enable_meeting_payments: 1]
 
   alias Tymeslot.Features.DefaultAccessChecker
   alias Tymeslot.MeetingTypes
@@ -18,7 +19,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsRefusalTest do
   defmodule LapsedPlanChecker do
     @behaviour Tymeslot.Features.CheckerBehaviour
     @impl Tymeslot.Features.CheckerBehaviour
-    def check_access(_user_id, :meeting_payments), do: {:error, :pro_required}
+    def check_access(_user_id, :meeting_payments), do: {:error, :insufficient_plan}
     def check_access(_user_id, _feature), do: :ok
   end
 
@@ -66,8 +67,12 @@ defmodule TymeslotWeb.Dashboard.PaymentsRefusalTest do
 
     @tag :capture_log
     test "connecting Stripe from a stale tab: #{name}", %{conn: conn} do
+      enable_meeting_payments(%{})
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+
       use_checker(unquote(checker))
-      html = conn |> post(~p"/dashboard/payments/connect") |> follow()
+      view |> element("#stripe-connect-start") |> render_click()
+      html = render(view)
 
       assert html =~ unquote(shown)
 

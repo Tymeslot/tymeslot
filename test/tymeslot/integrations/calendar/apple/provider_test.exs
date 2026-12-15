@@ -4,8 +4,8 @@ defmodule Tymeslot.Integrations.Calendar.Apple.ProviderTest do
 
   import Tymeslot.CalDAVTestHelpers
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Apple.Provider
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
 
   setup do
     CalendarCircuitBreaker.reset(:apple)

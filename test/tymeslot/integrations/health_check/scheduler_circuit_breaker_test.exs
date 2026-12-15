@@ -4,10 +4,10 @@ defmodule Tymeslot.Integrations.HealthCheck.SchedulerCircuitBreakerTest do
 
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
-  alias Tymeslot.Infrastructure.ProviderBreakers
-  alias Tymeslot.Infrastructure.VideoCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.HealthCheck.Scheduler
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
+  alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.IntegrationHealthWorker
 

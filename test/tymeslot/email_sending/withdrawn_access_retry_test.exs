@@ -60,7 +60,7 @@ defmodule Tymeslot.EmailSending.WithdrawnAccessRetryTest do
     @impl Tymeslot.Features.CheckerBehaviour
     def check_access(_user_id, :custom_sender) do
       granted? = Agent.get_and_update(__MODULE__, fn left -> {left > 0, max(left - 1, 0)} end)
-      if granted?, do: :ok, else: {:error, :pro_required}
+      if granted?, do: :ok, else: {:error, :insufficient_plan}
     end
 
     def check_access(_user_id, _feature), do: :ok

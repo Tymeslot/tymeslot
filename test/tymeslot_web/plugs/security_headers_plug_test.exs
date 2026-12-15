@@ -49,7 +49,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugTest do
       # form-action on the redirect. No sign-in provider is listed: the
       # invitation flow leaves for one by a refresh.
       assert csp =~
-               "form-action 'self' https://billing.stripe.com https://checkout.stripe.com https://connect.stripe.com"
+               "form-action 'self' https://billing.stripe.com https://checkout.stripe.com"
     end
 
     test "fonts and stylesheets load only from this instance", %{conn: conn} do

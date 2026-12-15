@@ -337,6 +337,8 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       uid: meeting.calendar_uid,
       title: title,
       organizer_user_id: Map.get(meeting, :organizer_user_id),
+      # Whose colour the email is drawn in (`Tymeslot.Emails.HostAccent`).
+      booking_page_id: Map.get(meeting, :booking_page_id),
       summary: if(meeting.summary in [nil, meeting.title], do: title, else: meeting.summary),
       start_time: meeting.start_time,
       end_time: meeting.end_time,

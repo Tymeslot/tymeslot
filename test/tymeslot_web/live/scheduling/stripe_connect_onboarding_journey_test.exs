@@ -87,10 +87,16 @@ defmodule TymeslotWeb.Live.Scheduling.StripeConnectOnboardingJourneyTest do
   } do
     # Step 1: the host starts the connection, is sent to Stripe and comes back
     # with a code for the account they chose.
-    host_conn =
-      conn |> setup_session() |> log_in_user(user) |> post("/dashboard/payments/connect")
+    {:ok, payments, _html} =
+      conn
+      |> setup_session()
+      |> log_in_user(user)
+      |> live("/dashboard/integrations?tab=payments")
 
-    authorise_url = URI.parse(redirected_to(host_conn, 302))
+    payments |> element("#stripe-connect-start") |> render_click()
+    {url, _flash} = assert_redirect(payments)
+
+    authorise_url = URI.parse(url)
     assert authorise_url.host == "connect.stripe.com"
     %{"state" => state} = URI.decode_query(authorise_url.query)
 

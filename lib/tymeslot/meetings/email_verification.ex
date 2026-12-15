@@ -70,7 +70,7 @@ defmodule Tymeslot.Meetings.EmailVerification do
   alias Tymeslot.Meetings.ParticipantSchema, as: Participant
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.MeetingTypeSchema, as: MeetingType
-  alias Tymeslot.MeetingTypes.SeriesSettings
+  alias Tymeslot.MeetingTypes.SeriesAccess
   alias Tymeslot.Repo
 
   # Fixed rather than per meeting type: the verification email promises this
@@ -209,14 +209,14 @@ defmodule Tymeslot.Meetings.EmailVerification do
   # released. A type the host has since deactivated, or since made
   # series-only, would refuse the booking were it submitted now
   # (`Tymeslot.Bookings.Create`), so it is not confirmed either; the series
-  # rule is read through the same `SeriesSettings.single_allowed?/1` the
+  # rule is read through the same `SeriesAccess.single_allowed?/1` the
   # booking path asks. The host never sees a held booking, so may revoke the
   # invitation link it came through meanwhile; the revocation stands and the
   # hold is released.
   defp still_wanted(meeting) do
     with %MeetingType{is_active: true} = meeting_type <- meeting_type(meeting),
          false <- confirmed_by_other_means?(meeting_type),
-         true <- SeriesSettings.single_allowed?(meeting_type),
+         true <- SeriesAccess.single_allowed?(meeting_type),
          false <- invitation_revoked?(meeting) do
       {:ok, meeting_type}
     else

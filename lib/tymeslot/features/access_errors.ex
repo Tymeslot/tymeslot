@@ -11,7 +11,6 @@ defmodule Tymeslot.Features.AccessErrors do
   @access_errors [
     :insufficient_plan,
     :feature_disabled,
-    :pro_required,
     :stripe_required,
     :feature_access_checker_failed
   ]

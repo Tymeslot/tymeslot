@@ -19,7 +19,7 @@ defmodule Mix.Tasks.Tymeslot.ReencryptCredentials do
       mix tymeslot.reencrypt_credentials --batch-size 500
 
   Re-run until the reported `migrated_values` is `0` to confirm the sweep is
-  complete, then check `Tymeslot.Security.CredentialReencryption.key_report/0`
+  complete, then check `Tymeslot.CredentialReencryption.key_report/0`
   before retiring the previous key (README-Docker.md, "Rotating the data key").
 
   Requires a data encryption key to be set; the task aborts otherwise, since
@@ -28,7 +28,7 @@ defmodule Mix.Tasks.Tymeslot.ReencryptCredentials do
 
   use Mix.Task
 
-  alias Tymeslot.Security.CredentialReencryption
+  alias Tymeslot.CredentialReencryption
 
   @shortdoc "Re-encrypt stored credentials under the current data encryption key"
 

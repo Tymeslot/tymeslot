@@ -149,8 +149,7 @@ config :tymeslot, TymeslotWeb.Endpoint,
   server: false
 
 # Cheap proof-of-work so tests solve challenges instantly.
-config :tymeslot, Tymeslot.Security.Captcha.Altcha,
-  costs: %{"low" => 1, "standard" => 1, "high" => 2}
+config :tymeslot, Tymeslot.Captcha.Altcha, costs: %{"low" => 1, "standard" => 1, "high" => 2}
 
 # Data-at-rest encryption key, decoupled from SECRET_KEY_BASE. A fixed default is
 # used in test; production supplies DATA_ENCRYPTION_KEY via runtime.exs.
@@ -354,6 +353,10 @@ config :tymeslot, :captcha, signup_enabled: false, booking_enabled: false, provi
 # The time-to-submit check is off in tests, which submit forms the moment they
 # render; tests of the check turn it on themselves.
 config :tymeslot, Tymeslot.Security.SubmitTiming, min_ms: 0
+
+# The browser suite signs up in headless Chromium, so headless browsers are let
+# through in tests; tests of the check turn it on themselves.
+config :tymeslot, refuse_headless_signups: false
 
 # Payment system configuration for tests
 config :tymeslot, :subscription_manager, Tymeslot.Payments.SubscriptionManagerMock

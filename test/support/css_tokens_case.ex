@@ -20,13 +20,16 @@ defmodule Tymeslot.Test.CssTokensCase do
 
   using do
     quote do
+      # A directory per module and test, so suite partitions running at the
+      # same time never share a tree.
+      @moduletag :tmp_dir
+
       import Tymeslot.Test.CssTokensCase,
         only: [run_script: 1, variables_css: 0, theme_css: 0, theme_css: 1]
     end
   end
 
-  setup do
-    root = Path.join(System.tmp_dir!(), "css-tokens-#{System.unique_integer([:positive])}")
+  setup %{tmp_dir: root} do
     modules = Path.join(root, "themes/demo/modules")
     File.mkdir_p!(modules)
     File.mkdir_p!(Path.join(root, "shared/components"))
@@ -40,7 +43,6 @@ defmodule Tymeslot.Test.CssTokensCase do
     File.write!(Path.join(modules, "variables.css"), variables_css())
     File.write!(Path.join(modules, "card.css"), ".card {\n  color: var(--ink-1);\n}\n")
 
-    on_exit(fn -> File.rm_rf!(root) end)
     %{root: root, modules: modules}
   end
 

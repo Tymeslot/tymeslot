@@ -412,11 +412,6 @@ msgstr "Děkujeme, ověření je hotové. Teď už můžete změnu provést."
 
 #: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #, elixir-autogen, elixir-format
-msgid "This change can send your emails, bookings or calendar data somewhere else, so it needs a recent sign-in."
-msgstr "Tato změna může vaše e-maily, rezervace nebo data z kalendáře přesměrovat jinam, proto vyžaduje nedávné přihlášení."
-
-#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
-#, elixir-autogen, elixir-format
 msgid "Your account has no password, and the service you signed up with is not available for signing in at the moment. Set a password with the \"Forgot password\" link on the sign-in page, then try again."
 msgstr "Váš účet nemá heslo a přihlášení přes službu použitou při registraci teď není k dispozici. Nastavte si heslo pomocí odkazu „Zapomenuté heslo?“ na přihlašovací stránce a pak to zkuste znovu."
 
@@ -429,3 +424,8 @@ msgstr "Vaše heslo"
 #, elixir-autogen, elixir-format
 msgid "Choose the language for your dashboard and the emails you receive. Automatic follows your browser's preference."
 msgstr "Zvolte jazyk své nástěnky a e-mailů, které dostáváte. Možnost Automaticky se řídí nastavením prohlížeče."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "This change can send your emails, bookings, calendar data or payments somewhere else, so it needs a recent sign-in."
+msgstr "Tato změna může vaše e-maily, rezervace, data z kalendáře nebo platby přesměrovat jinam, proto vyžaduje nedávné přihlášení."

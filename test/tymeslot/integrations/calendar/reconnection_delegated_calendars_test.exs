@@ -16,10 +16,10 @@ defmodule Tymeslot.Integrations.Calendar.ReconnectionDelegatedCalendarsTest do
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
-  alias Tymeslot.Infrastructure.ProviderBreakers
   alias Tymeslot.Integrations.Calendar.CalendarEntry
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Reconnection
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Security.Encryption
 
   @base_url "http://localhost:65432"

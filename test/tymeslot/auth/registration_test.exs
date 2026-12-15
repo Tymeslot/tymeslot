@@ -1,5 +1,6 @@
 defmodule Tymeslot.Auth.RegistrationTest do
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
 
@@ -9,7 +10,9 @@ defmodule Tymeslot.Auth.RegistrationTest do
   alias Tymeslot.Auth.{Registration, UserSchema, UserTokenQueries}
   alias Tymeslot.Repo
   alias Tymeslot.Security.Token
+  alias Tymeslot.Workers.EmailWorker
   import Tymeslot.AuthTestHelpers, only: [isolated_request_opts: 0]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
 
   describe "registration security" do
@@ -69,6 +72,35 @@ defmodule Tymeslot.Auth.RegistrationTest do
 
       {:ok, user, _conn} = Registration.register_user(params, conn)
       assert is_nil(user.verified_at)
+    end
+  end
+
+  describe "a throwaway address" do
+    setup do
+      %{
+        params: %{
+          "email" => "someone@mailinator.com",
+          "password" => "ValidPassword123!",
+          "terms_accepted" => "true"
+        }
+      }
+    end
+
+    test "is refused beside the email field, creating and sending nothing", %{params: params} do
+      for email <- ["someone@mailinator.com", "someone@mx.mailinator.com"] do
+        assert {:error, :input, %{email: "Please use a permanent email address."}} =
+                 Registration.register_user(%{params | "email" => email}, isolated_request_opts())
+      end
+
+      assert Repo.aggregate(UserSchema, :count, :id) == 0
+      assert all_enqueued(worker: EmailWorker) == []
+    end
+
+    test "registers where the instance turns the check off", %{params: params} do
+      with_scoped_config(:tymeslot, :block_disposable_emails, false)
+
+      assert {:ok, %UserSchema{email: "someone@mailinator.com"}, _message} =
+               Registration.register_user(params, isolated_request_opts())
     end
   end
 
@@ -248,6 +280,38 @@ defmodule Tymeslot.Auth.RegistrationTest do
 
       assert {:ok, second, _message} = Registration.register_user(second_params, conn)
       refute second.is_admin, "Expected the second registered user not to be promoted to admin"
+    end
+  end
+
+  # The suite's own mailer adapter is the one that discards. An instance that
+  # delivers is covered in `TymeslotWeb.AuthLiveFirstAccountTest`, since the
+  # adapter cannot be overridden for one async test.
+  describe "the first account when the instance discards email" do
+    setup :reopen_admin_bootstrap
+
+    test "is created verified, with no verification email" do
+      assert {:ok, user, message} = sign_up("owner@example.com")
+
+      assert Repo.reload!(user).verified_at
+      assert message == "Account created successfully. You can now log in."
+      refute_enqueued(worker: EmailWorker, args: %{"user_id" => user.id})
+    end
+
+    test "leaves the next account to verify its address" do
+      {:ok, _owner, _message} = sign_up("owner@example.com")
+
+      assert {:ok, next, message} = sign_up("next@example.com")
+
+      refute Repo.reload!(next).verified_at
+      assert message =~ "check your email"
+      assert_enqueued(worker: EmailWorker, args: %{"user_id" => next.id})
+    end
+
+    defp sign_up(email) do
+      Registration.register_user(
+        %{"email" => email, "password" => "ValidPassword123!", "terms_accepted" => "true"},
+        isolated_request_opts()
+      )
     end
   end
 

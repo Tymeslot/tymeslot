@@ -156,9 +156,10 @@ if config_env() == :prod do
   # A default value is used in config/dev.exs and config/test.exs but you
   # want to use a different value for prod and you most likely don't want
   # to check this value into version control, so we use an environment
-  # variable instead.
+  # variable instead. The Docker image generates one when none is set and keeps
+  # it on the data volume, which PersistedSecrets reads.
   secret_key_base =
-    System.get_env("SECRET_KEY_BASE") ||
+    Tymeslot.Infrastructure.PersistedSecrets.secret_key_base() ||
       raise """
       environment variable SECRET_KEY_BASE is missing.
       You can generate one by calling: mix phx.gen.secret
@@ -172,7 +173,7 @@ if config_env() == :prod do
   # old format), so existing deployments upgrade with no change; a malformed
   # value stops the boot (see Tymeslot.Security.Encryption.Keyring). Once a key
   # is set, run the re-encryption sweep (see README, "Data-at-rest encryption").
-  data_encryption_key = System.get_env("DATA_ENCRYPTION_KEY")
+  data_encryption_key = Tymeslot.Infrastructure.PersistedSecrets.data_encryption_key()
   data_encryption_keys = System.get_env("DATA_ENCRYPTION_KEYS")
 
   # Blank counts as unset, as it does for the keyring: Compose passes an unset
@@ -224,22 +225,32 @@ if config_env() == :prod do
         end
     end
 
-  # URL scheme: Cloudron always uses https, Docker defaults to https but can override
-  # Production deployments should use https via reverse proxy (nginx, Caddy, Traefik, etc.)
+  # A loopback host (the quick start's PHX_HOST=localhost) is reached directly on
+  # the container's port, with no TLS-terminating proxy in front, so it defaults
+  # to http on that port. Any other host is assumed to sit behind a reverse proxy
+  # (nginx, Caddy, Traefik, ...) on the standard ports, so it defaults to https
+  # and its generated URLs carry no port (https://example.com, not :443).
+  loopback_host? = host in ["localhost", "127.0.0.1", "::1"]
+
+  # URL scheme: Cloudron always uses https; Docker can override the default.
   url_scheme =
     case deployment_type do
       "cloudron" -> "https"
-      "docker" -> System.get_env("URL_SCHEME", "https")
+      "docker" -> System.get_env("URL_SCHEME", if(loopback_host?, do: "http", else: "https"))
     end
 
   # URL port for generation (what appears in generated URLs)
-  # Production: Always use standard ports (80/443) - assumes reverse proxy on standard ports
-  # Dev: Uses PORT variable directly (e.g., 4000) via dev.exs
-  # This ensures production URLs never include port suffix (https://example.com not https://example.com:443)
   url_port =
     case deployment_type do
-      "cloudron" -> 443
-      "docker" -> if url_scheme == "https", do: 443, else: 80
+      "cloudron" ->
+        443
+
+      "docker" ->
+        cond do
+          url_scheme == "https" -> 443
+          loopback_host? -> port
+          true -> 80
+        end
     end
 
   # Listen IP configuration
@@ -316,7 +327,7 @@ if config_env() == :prod do
     lifeline: [rescue_after: {6, :hours}],
     pruner: [max_age: {7, :days}],
     # The crontab itself is `:oban_crontab` in config.exs, shared with dev;
-    # `Tymeslot.Infrastructure.ObanCron.extend/1` fills it in at startup.
+    # `Tymeslot.Application.ObanCron.extend/1` fills it in at startup.
     cron: []
 
   # Disable the Zoom update scope where the Marketplace app behind this
@@ -635,6 +646,10 @@ config :tymeslot,
 
 config :tymeslot, registration_enabled: System.get_env("REGISTRATION_ENABLED", "true") == "true"
 config :tymeslot, password_auth_enabled: System.get_env("PASSWORD_AUTH_ENABLED", "true") == "true"
+
+# On unless switched off in so many words, so a mistyped value keeps the check
+config :tymeslot,
+  block_disposable_emails: System.get_env("BLOCK_DISPOSABLE_EMAILS", "true") != "false"
 
 # Social Authentication Configuration
 # These environment variables control whether social login is enabled

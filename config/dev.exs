@@ -112,6 +112,9 @@ config :tymeslot, Tymeslot.Security.Encryption,
 # Enable dev routes for dashboard and mailbox
 config :tymeslot, dev_routes: true
 
+# Scripted and headless browsers may sign up on a development server.
+config :tymeslot, refuse_headless_signups: false
+
 # Where reCAPTCHA tokens are verified: Google's siteverify unless set. A
 # browser test run points it at a local stub, so reCAPTCHA works without Google.
 config :tymeslot, :recaptcha, verify_url: System.get_env("RECAPTCHA_VERIFY_URL")
@@ -152,7 +155,7 @@ config :tymeslot, Oban,
   # deployed system never performs. See `Tymeslot.Infrastructure.ObanRescue`.
   lifeline: [rescue_after: {6, :hours}],
   # The crontab itself is `:oban_crontab` in config.exs, shared with
-  # production; `Tymeslot.Infrastructure.ObanCron.extend/1` fills it in at
+  # production; `Tymeslot.Application.ObanCron.extend/1` fills it in at
   # startup.
   cron: []
 

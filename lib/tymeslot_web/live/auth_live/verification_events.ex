@@ -30,12 +30,12 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   once the password is proved. A sign-up answered in this process (see below)
   keeps the "sent" reply instead, since it has to match a genuine one.
 
-  ## Honeypot and duplicate signups have nothing to resend
+  ## Decoyed and duplicate signups have nothing to resend
 
-  A signup caught by the honeypot, or one for an address that already had an
-  account, bound no user, so there is no email to send. It still has to *look*
-  identical, down to the rate limiting, or the difference in behaviour is
-  itself the tell.
+  A signup caught by the honeypot or the headless browser check, or one for an
+  address that already had an account, bound no user, so there is no email to
+  send. It still has to *look* identical, down to the rate limiting, or the
+  difference in behaviour is itself the tell.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext

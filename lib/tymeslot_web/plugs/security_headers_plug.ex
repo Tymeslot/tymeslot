@@ -11,8 +11,8 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlug do
   require Logger
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Captcha
   alias Tymeslot.Profiles
-  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.Token
   alias TymeslotWeb.Analytics.Providers, as: AnalyticsProviders
   alias TymeslotWeb.Endpoint
@@ -259,11 +259,11 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlug do
       "base-uri 'self'",
       # Chrome enforces form-action on every redirect that follows a form
       # post, so a host a form post redirects to must be listed here: the
-      # Stripe Checkout, billing portal and Connect onboarding posts redirect
-      # to these three. Accepting an invitation with a sign-in provider
+      # Stripe Checkout and billing portal posts redirect to these two.
+      # Accepting an invitation with a sign-in provider
       # leaves by a refresh instead, which form-action does not govern, so no
       # provider host belongs here.
-      "form-action 'self' https://billing.stripe.com https://checkout.stripe.com https://connect.stripe.com"
+      "form-action 'self' https://billing.stripe.com https://checkout.stripe.com"
     ]
     |> Enum.reject(&(&1 == nil))
     |> Enum.join("; ")

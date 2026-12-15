@@ -14,9 +14,11 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.MeetingTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.InviteeData
+  alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Workers.VideoIntegrationDisconnectWorker
   alias Tymeslot.ZoomOAuthHelperMock
@@ -317,8 +319,57 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerTest do
       assert :counters.get(calls, 1) == 2
     end
 
-    test "purges the row on the last execution, without moving on to the next page",
+    test "outlasts a throttle longer than the retries, which are then still all there",
          %{integration: integration} do
+      rate_limited_runs = 8
+
+      # Each throttled run stops at its first call. The run after them fails on
+      # all three rooms for another reason, and the last one gets through.
+      count_zoom_deletes(fn
+        n when n <= rate_limited_runs -> {:ok, %Req.Response{status: 429, body: ""}}
+        n when n <= rate_limited_runs + 3 -> {:error, :timeout}
+        _later -> {:ok, %Req.Response{status: 204, body: ""}}
+      end)
+
+      assert {:ok, :scheduled} = VideoIntegrationDisconnectWorker.enqueue(integration.id)
+
+      for _run <- 1..rate_limited_runs do
+        assert %{snoozed: 1} = run_cleanup_job()
+      end
+
+      assert %{failure: 1} = run_cleanup_job()
+      assert {:ok, _still_there} = VideoIntegrationQueries.get(integration.id)
+
+      assert %{success: 1} = run_cleanup_job()
+      assert {:error, :not_found} = VideoIntegrationQueries.get(integration.id)
+      assert Enum.map(Repo.all(MeetingSchema), & &1.video_room_id) == [nil, nil, nil]
+    end
+
+    test "waits longer each time, up to an hour, and never past 24 hours from the disconnect",
+         %{integration: integration} do
+      count_zoom_deletes(fn _any -> {:ok, %Req.Response{status: 429, body: ""}} end)
+
+      snooze_after = fn waits ->
+        assert {:snooze, seconds} =
+                 perform_job(
+                   VideoIntegrationDisconnectWorker,
+                   %{"integration_id" => integration.id},
+                   meta: %{"snoozed" => waits, "rate_limit_waits" => waits}
+                 )
+
+        seconds
+      end
+
+      assert Enum.map([0, 1, 5, 20], snooze_after) == [60, 120, 1800, 3600]
+
+      disconnected_ago(integration, 24 * 3600 - 600)
+      assert snooze_after.(20) in 590..600
+    end
+
+    test "purges the row once 24 hours have passed, without moving on to the next page",
+         %{integration: integration} do
+      disconnected_ago(integration, 24 * 3600)
+
       # A full page that deleted one room has made progress, which on its own
       # would send the drain on to the next page.
       with_scoped_config(:tymeslot, :video_disconnect_drain_page_limit, 2)
@@ -330,15 +381,34 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerTest do
         end)
 
       assert :ok =
-               perform_job(
-                 VideoIntegrationDisconnectWorker,
-                 %{"integration_id" => integration.id},
-                 attempt: 5
-               )
+               perform_job(VideoIntegrationDisconnectWorker, %{"integration_id" => integration.id})
 
       assert {:error, :not_found} = VideoIntegrationQueries.get(integration.id)
       assert :counters.get(calls, 1) == 2
     end
+  end
+
+  test "does not queue a second cleanup beside one that has been waiting for hours" do
+    assert {:ok, :scheduled} = VideoIntegrationDisconnectWorker.enqueue(123)
+
+    Repo.update_all(Oban.Job,
+      set: [state: "scheduled", inserted_at: DateTime.add(DateTime.utc_now(), -20, :hour)]
+    )
+
+    assert {:ok, :already_scheduled} = VideoIntegrationDisconnectWorker.enqueue(123)
+    assert [_only_one] = all_enqueued(worker: VideoIntegrationDisconnectWorker)
+  end
+
+  # Runs the queued cleanup job once, however long its snooze or backoff.
+  defp run_cleanup_job, do: Oban.drain_queue(queue: :video_rooms, with_scheduled: true)
+
+  defp disconnected_ago(integration, seconds) do
+    deleted_at = DateTime.add(DateTime.utc_now(:second), -seconds, :second)
+
+    integration
+    |> Repo.reload!()
+    |> Changeset.change(deleted_at: deleted_at)
+    |> Repo.update!()
   end
 
   # Answers the nth Zoom delete with `respond.(n)` and returns the counter.

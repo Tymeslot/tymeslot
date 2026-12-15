@@ -27,12 +27,12 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
   alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Calculate
   alias Tymeslot.ExchangeCase
   alias Tymeslot.ExchangeFixtures
-  alias Tymeslot.Infrastructure.AvailabilityCache
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
   alias Tymeslot.Integrations.HealthCheck.Monitor
@@ -507,8 +507,8 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
         |> Changeset.change(last_external_sync_at: stamped_at)
         |> Repo.update!()
 
-      cache_key = AvailabilityCache.booking_window_events_key(user.id)
-      AvailabilityCache.put(cache_key, {:ok, :seeded})
+      cache_key = Cache.booking_window_events_key(user.id)
+      Cache.put(cache_key, {:ok, :seeded})
 
       stub_busy_read_then_item_fault()
 
@@ -529,7 +529,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
       assert reloaded.last_external_sync_at == stamped_at
       assert reloaded.sync_error =~ "rejected the request"
 
-      assert AvailabilityCache.get_or_compute(cache_key, fn -> {:ok, :recomputed} end) ==
+      assert Cache.get_or_compute(cache_key, fn -> {:ok, :recomputed} end) ==
                {:ok, :seeded}
     end
   end

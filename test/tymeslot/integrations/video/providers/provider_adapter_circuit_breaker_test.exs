@@ -11,8 +11,8 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderAdapterCircuitBreakerTes
   @moduletag :infrastructure
 
   alias Tymeslot.Infrastructure.CircuitBreaker
-  alias Tymeslot.Infrastructure.ProviderBreakers
-  alias Tymeslot.Infrastructure.VideoCircuitBreaker
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
+  alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.Providers.ProviderAdapter
 

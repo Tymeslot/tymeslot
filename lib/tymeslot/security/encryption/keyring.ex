@@ -31,6 +31,7 @@ defmodule Tymeslot.Security.Encryption.Keyring do
 
   alias Tymeslot.AppEnv
   alias Tymeslot.Security.Encryption.ConfigError
+  alias Tymeslot.Security.SecretKeyBase
 
   @legacy_version 0
   @aad "Tymeslot.Encryption"
@@ -173,7 +174,7 @@ defmodule Tymeslot.Security.Encryption.Keyring do
   end
 
   defp legacy_key do
-    secret_base = AppEnv.get_env(:tymeslot, TymeslotWeb.Endpoint)[:secret_key_base]
+    secret_base = SecretKeyBase.get()
 
     if is_nil(secret_base) or byte_size(secret_base) < @min_secret_key_base_bytes do
       raise ConfigError,

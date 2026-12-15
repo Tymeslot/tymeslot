@@ -54,6 +54,7 @@ defmodule Tymeslot.Auth.SocialAuthentication do
           | :registration_expired
           | :email_required
           | :invalid_email
+          | :disposable_email
           | :terms_not_accepted
           | :email_already_taken
           | Ecto.Changeset.t()

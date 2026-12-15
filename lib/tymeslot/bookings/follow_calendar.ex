@@ -127,7 +127,8 @@ defmodule Tymeslot.Bookings.FollowCalendar do
   # relative to the meeting time are rebuilt for the new one before the
   # write, since the emails are rendered from the row it returns. The
   # external-change flag, and the host's dismissal of it, described the
-  # difference the move removes.
+  # difference the move removes. The move is announced afresh, so whether the
+  # last announcement carried a join link no longer matters.
   defp attrs(current, start_time, end_time) do
     Map.merge(
       %{
@@ -138,7 +139,8 @@ defmodule Tymeslot.Bookings.FollowCalendar do
         reminder_email_sent: false,
         ical_sequence: current.ical_sequence + 1,
         calendar_sync_status: nil,
-        calendar_sync_status_dismissed_at: nil
+        calendar_sync_status_dismissed_at: nil,
+        announced_without_link_at: nil
       },
       VideoRoomJoinUrls.refreshed_join_url_attrs(current, start_time)
     )

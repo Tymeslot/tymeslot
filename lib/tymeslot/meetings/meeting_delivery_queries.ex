@@ -1,8 +1,9 @@
 defmodule Tymeslot.Meetings.MeetingDeliveryQueries do
   @moduledoc """
   Database writes that record what has been delivered for a meeting: the
-  claim on its `meeting.created` announcement, the sent-email flags and the
-  per-recipient reminder bookkeeping. Each is the durable half of a
+  claim on its `meeting.created` announcement, whether it was announced
+  without its join link, the sent-email flags and the per-recipient reminder
+  bookkeeping. Each is the durable half of a
   notification's idempotency, so a retried job or a racing caller can tell
   what has already gone out.
 
@@ -88,6 +89,27 @@ defmodule Tymeslot.Meetings.MeetingDeliveryQueries do
       # stamp to read, and refusing to announce would be the worse failure.
       true -> {:ok, :first_announcement}
     end
+  end
+
+  @doc """
+  Records that the meeting's people are being told about it without a join
+  link, so that attaching its room emails them the link
+  (`Tymeslot.Meetings.VideoRoomAttachment`).
+
+  Does nothing for a meeting that has its room, or that has no video
+  integration to make one. That is decided by the UPDATE itself, so a room
+  attached at the same moment is never missed.
+  """
+  @spec mark_announced_without_link(term()) :: :ok
+  def mark_announced_without_link(meeting_id) do
+    with {:ok, uuid} <- UUID.cast(meeting_id) do
+      Meeting
+      |> where([m], m.id == ^uuid)
+      |> where([m], not is_nil(m.video_integration_id) and is_nil(m.video_room_id))
+      |> Repo.update_all(set: [announced_without_link_at: DateTime.utc_now(:second)])
+    end
+
+    :ok
   end
 
   @doc """

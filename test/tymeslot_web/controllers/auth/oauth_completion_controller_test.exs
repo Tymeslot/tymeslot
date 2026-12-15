@@ -126,6 +126,26 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
       assert has_element?(view, "#terms[checked]")
     end
 
+    test "a typed throwaway address comes back with the error, and is sent nothing", %{conn: conn} do
+      conn =
+        complete(conn, pending(email: "", email_from_provider: false), %{
+          "auth" => %{"email" => "someone@mailinator.com"}
+        })
+
+      {:ok, view, _html} = live(recycle(conn), redirected_to(conn))
+
+      assert has_element?(view, "#email-error", "Please use a permanent email address.")
+      assert has_element?(view, "#email[value='someone@mailinator.com']")
+      assert all_enqueued(worker: EmailWorker) == []
+    end
+
+    test "a listed address the provider vouched for still gets its account", %{conn: conn} do
+      conn = complete(conn, pending(email: "someone@mailinator.com"), %{})
+
+      assert redirected_to(conn) == "/dashboard"
+      assert %{email: "someone@mailinator.com"} = Repo.get_by(UserSchema, github_user_id: "12345")
+    end
+
     test "unaccepted terms come back with the error beside the checkbox", %{conn: conn} do
       with_scoped_config(:tymeslot, :enforce_legal_agreements, true)
 

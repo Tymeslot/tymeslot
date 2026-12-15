@@ -13,8 +13,8 @@ defmodule Tymeslot.Release.Encryption do
   """
 
   alias Ecto.Migrator
+  alias Tymeslot.CredentialReencryption
   alias Tymeslot.Repo
-  alias Tymeslot.Security.CredentialReencryption
 
   @doc """
   How many stored values each key version still holds, per table and column.

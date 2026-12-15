@@ -148,6 +148,7 @@ defmodule TymeslotWeb.AuthLive.StateHelper do
 
   defp completion_errors("email_required"), do: field_error(:email, :email_required)
   defp completion_errors("invalid_email"), do: field_error(:email, :invalid_email)
+  defp completion_errors("disposable_email"), do: field_error(:email, :disposable_email)
   defp completion_errors("email_taken"), do: field_error(:email, :email_already_taken)
   defp completion_errors("terms_not_accepted"), do: field_error(:terms, :terms_not_accepted)
   defp completion_errors(_reason), do: %{email: [], terms: []}

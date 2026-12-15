@@ -9,6 +9,7 @@ defmodule Tymeslot.Application do
   alias Phoenix.PubSub
   alias Tymeslot.Analytics.Telemetry, as: AnalyticsTelemetry
   alias Tymeslot.AppEnv
+  alias Tymeslot.Application.ObanCron
   alias Tymeslot.AppSettings
   alias Tymeslot.Auth.AdminBootstrap
   alias Tymeslot.CalendarGrid.WriteGuardianSupervisor
@@ -19,7 +20,6 @@ defmodule Tymeslot.Application do
     FinchPool,
     IndexHealth,
     Metrics,
-    ObanCron,
     ObanEngine,
     ObanLogger,
     ObanQueues,
@@ -30,6 +30,8 @@ defmodule Tymeslot.Application do
     Tasks
   }
 
+  alias Tymeslot.Captcha
+  alias Tymeslot.CredentialReencryption.KeyReport
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.ErrorTracking.Alerter, as: ErrorAlerter
@@ -40,12 +42,11 @@ defmodule Tymeslot.Application do
   alias Tymeslot.Infrastructure.Logging.{FileSink, LogFormat, MetadataRedactor}
   alias Tymeslot.Integrations.HealthCheck.Alerting
   alias Tymeslot.Integrations.Shared.Lock
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Locales
   alias Tymeslot.Mailer.HealthCheck, as: MailerHealthCheck
   alias Tymeslot.Payments.Webhooks.SecretCheck
-  alias Tymeslot.Security.Captcha
-  alias Tymeslot.Security.CredentialReencryption.KeyReport
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Telegram.BotSetup
   alias Tymeslot.Workers.ErrorTrackerMaintenanceWorker
@@ -81,17 +82,16 @@ defmodule Tymeslot.Application do
 
     Logger.info("Starting Tymeslot application")
 
-    # Oban's default logger handles non-job events (plugin, notifier, peer,
-    # queue, stager). Job events are owned by ObanLogger instead, so every job
-    # log line carries a correlation_id and failures surface at :warning/:error
-    # rather than being buried at :info.
+    # Oban's default logger handles the rare events (notifier, peer, queue,
+    # stager). Job and plugin events are owned by ObanLogger instead, so every
+    # job log line carries a correlation_id, failures surface at :warning/:error
+    # rather than being buried at :info, and routine plugin runs stay at :debug.
     Oban.Telemetry.attach_default_logger(
       encode: false,
-      events: [:notifier, :peer, :plugin, :queue, :stager]
+      events: [:notifier, :peer, :queue, :stager]
     )
 
-    # Emit job start/stop/exception logs with correlation_id and failure-aware
-    # levels for every Oban job process.
+    # Emit job and plugin logs with correlation ids and failure-aware levels.
     ObanLogger.attach()
 
     attach_error_tracking()
@@ -144,8 +144,7 @@ defmodule Tymeslot.Application do
     service_children =
       Enum.reject(
         [
-          Tymeslot.Infrastructure.DashboardCache,
-          Tymeslot.Infrastructure.AvailabilityCache,
+          Tymeslot.Availability.Cache,
           # Webhook idempotency cache
           Tymeslot.Payments.Webhooks.IdempotencyCache,
           # Booking-analytics dashboard cache
@@ -154,7 +153,9 @@ defmodule Tymeslot.Application do
           Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer,
           # Rate limiter (sliding log in ETS)
           {Tymeslot.Security.RateLimit, clean_period: :timer.minutes(5)},
-          Tymeslot.Infrastructure.CircuitBreakerSupervisor,
+          {Tymeslot.Infrastructure.CircuitBreakerSupervisor,
+           provider_breakers:
+             ProviderBreakers.child_specs(:calendar) ++ ProviderBreakers.child_specs(:video)},
           # Background jobs (manual testing mode in tests)
           {Oban, oban_config()},
           # Alert when queries keep waiting for a database connection

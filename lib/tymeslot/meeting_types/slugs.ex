@@ -15,6 +15,7 @@ defmodule Tymeslot.MeetingTypes.Slugs do
   alias Tymeslot.MeetingTypes.GroupAccess
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
   alias Tymeslot.MeetingTypes.PaymentAccess
+  alias Tymeslot.MeetingTypes.SlugRules
   alias Tymeslot.Repo
 
   @doc """
@@ -44,24 +45,13 @@ defmodule Tymeslot.MeetingTypes.Slugs do
       Enum.find(active, fn mt -> effective_slug(mt) == slug end)
   end
 
-  @doc """
-  The slug that identifies a meeting type in its URL: the custom slug when one
-  has been set, otherwise the slug derived from the name.
-  """
-  @spec effective_slug(Ecto.Schema.t()) :: String.t()
-  def effective_slug(%{slug: slug}) when is_binary(slug) and slug != "", do: slug
-  def effective_slug(meeting_type), do: to_slug(meeting_type)
+  @doc "The slug that identifies a meeting type in its URL (`SlugRules.effective/1`)."
+  @spec effective_slug(%{:name => String.t(), optional(atom()) => term()}) :: String.t()
+  defdelegate effective_slug(meeting_type), to: SlugRules, as: :effective
 
-  @doc """
-  Derives a slug from a meeting type's name.
-  """
+  @doc "The slug a meeting type's name gives (`SlugRules.from_name/1`)."
   @spec to_slug(%{:name => String.t(), optional(atom()) => term()}) :: String.t()
-  def to_slug(meeting_type) do
-    meeting_type.name
-    |> String.downcase()
-    |> String.replace(~r/[^a-z0-9]+/, "-")
-    |> String.trim("-")
-  end
+  def to_slug(%{name: name}), do: SlugRules.from_name(name)
 
   @doc """
   The effective slug, used in URLs.
