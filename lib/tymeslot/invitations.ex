@@ -17,12 +17,12 @@ defmodule Tymeslot.Invitations do
   @behaviour Tymeslot.Security.EncryptedStorage
 
   alias Ecto.Changeset
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Clock
   alias Tymeslot.Invitations.{InvitationQueries, InvitationSchema, InvitationStatus}
   alias Tymeslot.Meetings.{MeetingQueries, MeetingSchema, MeetingState}
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
-  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.EncryptedString
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.Token
@@ -45,7 +45,7 @@ defmodule Tymeslot.Invitations do
 
   A host already holding their total of unused links, across all their types,
   is refused with `{:error, {:total_reached, :invitations}}`
-  (`Tymeslot.Security.AccountTotals`).
+  (`Tymeslot.AccountLimits.AccountTotals`).
   """
   @spec create(pos_integer(), MeetingTypeSchema.t(), map()) ::
           {:ok, InvitationSchema.t()}

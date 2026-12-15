@@ -136,7 +136,7 @@ defmodule Tymeslot.Emails.EmailScheduler.AccountScheduler do
   their sending limit.
 
   Carries no uniqueness of its own:
-  `Tymeslot.Security.SendingBudget.RefusedBookings` inserts it in the
+  `Tymeslot.AccountLimits.SendingBudget.RefusedBookings` inserts it in the
   transaction that claims the owner's 24-hour notice window, which is the
   guarantee that the owner hears of such refusals at most once a day.
   """

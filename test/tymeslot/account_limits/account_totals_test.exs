@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.AccountTotalsTest do
+defmodule Tymeslot.AccountLimits.AccountTotalsTest do
   @moduledoc """
   Each create path refuses a new record once the account holds its total of
   that kind, writes nothing, and says why; records the account has tidied
@@ -17,6 +17,7 @@ defmodule Tymeslot.Security.AccountTotalsTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.ClockHelpers
 
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CallbackPersistence
   alias Tymeslot.Integrations.Calendar.Creation
@@ -31,7 +32,6 @@ defmodule Tymeslot.Security.AccountTotalsTest do
   alias Tymeslot.Polls
   alias Tymeslot.Polls.PollSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.AccountTotals
 
   setup :verify_on_exit!
 

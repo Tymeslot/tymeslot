@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar do
 
   @behaviour Tymeslot.Security.EncryptedStorage
 
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.BookingCalendars
   alias Tymeslot.Integrations.Calendar.BookingEligibility
@@ -57,7 +58,6 @@ defmodule Tymeslot.Integrations.Calendar do
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Shared.Providers.Directory
-  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.EncryptedString
 
   @type user_id :: pos_integer()
@@ -424,7 +424,7 @@ defmodule Tymeslot.Integrations.Calendar do
 
   @doc """
   `:ok` while the account may connect another calendar, else the
-  `Tymeslot.Security.AccountTotals` refusal. For a flow that discovers a
+  `Tymeslot.AccountLimits.AccountTotals` refusal. For a flow that discovers a
   server's calendars before creating the integration, so a full account is
   refused before the server is contacted; creation checks the total again.
   """

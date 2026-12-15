@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Video do
   and disconnecting need none.
   """
 
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Auth
   alias Tymeslot.Integrations.HealthCheck.Attention
   alias Tymeslot.Integrations.HealthCheck.Monitor
@@ -33,7 +34,6 @@ defmodule Tymeslot.Integrations.Video do
   alias Tymeslot.Integrations.Video.Urls
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
-  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.EncryptedString
 
   @behaviour Tymeslot.Security.EncryptedStorage
@@ -136,7 +136,7 @@ defmodule Tymeslot.Integrations.Video do
   (`opts[:session_token]`, see the moduledoc). A user already holding their
   total of video integrations is refused with
   `{:error, {:total_reached, :video_integrations}}`
-  (`Tymeslot.Security.AccountTotals`), as is an OAuth connection of a new
+  (`Tymeslot.AccountLimits.AccountTotals`), as is an OAuth connection of a new
   account (`complete_oauth/4`).
   """
   @spec create_integration(

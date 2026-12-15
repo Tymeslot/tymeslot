@@ -8,7 +8,7 @@ defmodule Tymeslot.Integrations.Video.JoinHostRestriction do
   emails the platform sends under its own name. An account anyone could open
   a minute ago is the obvious way to put a phishing page behind that button,
   so while `config :tymeslot, :restrict_new_account_video_hosts` is on, an
-  account whose `Tymeslot.Security.AccountStanding` is `:new` may only point
+  account whose `Tymeslot.AccountLimits.AccountStanding` is `:new` may only point
   one at a known meeting service (`Tymeslot.Integrations.Video.JoinHosts`).
   Older and trusted accounts are not restricted.
 
@@ -22,10 +22,10 @@ defmodule Tymeslot.Integrations.Video.JoinHostRestriction do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AccountLimits.AccountStanding
   alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Video.JoinHosts
   alias Tymeslot.Integrations.Video.ProviderConfig
-  alias Tymeslot.Security.AccountStanding
 
   @doc """
   Checks the addresses `changes` would save on a `provider` integration of

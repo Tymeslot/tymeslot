@@ -16,10 +16,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsComponent do
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Clock
   alias Tymeslot.Invitations
   alias Tymeslot.Invitations.InvitationStatus
-  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Utils.DateTimeUtils
   alias TymeslotWeb.Components.CoreComponents.Feedback
   alias TymeslotWeb.Dashboard.DashboardFormat

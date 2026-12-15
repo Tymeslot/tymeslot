@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.SendingBudget.RefusedBookings do
+defmodule Tymeslot.AccountLimits.SendingBudget.RefusedBookings do
   @moduledoc """
   Tells an account's owner about the bookings its sending budget refused.
 
@@ -18,12 +18,12 @@ defmodule Tymeslot.Security.SendingBudget.RefusedBookings do
 
   require Logger
 
+  alias Tymeslot.AccountLimits.SendingBudget
+  alias Tymeslot.AccountLimits.SendingBudget.RefusedBookingQueries
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Repo
-  alias Tymeslot.Security.SendingBudget
-  alias Tymeslot.Security.SendingBudget.RefusedBookingQueries
 
   @notice_window_hours 24
   @shown_days 7

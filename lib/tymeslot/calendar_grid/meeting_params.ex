@@ -22,7 +22,7 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   (`ReminderValidation.check_policy/2`). `rate_limit/1` is the budget each
   meeting spends, since every one emails its guests, and `invitees/1` the
   addresses it charges to the organiser's sending budget
-  (`Tymeslot.Security.SendingBudget`).
+  (`Tymeslot.AccountLimits.SendingBudget`).
   """
 
   alias Tymeslot.CalendarGrid.CreateParams

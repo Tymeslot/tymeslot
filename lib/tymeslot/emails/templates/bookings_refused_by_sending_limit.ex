@@ -2,7 +2,7 @@ defmodule Tymeslot.Emails.Templates.BookingsRefusedBySendingLimit do
   @moduledoc """
   Tells an organiser that a booking on their pages was refused because the
   guests its visitor brought would have passed their sending limit for
-  invitations (`Tymeslot.Security.SendingBudget.RefusedBookings`). The
+  invitations (`Tymeslot.AccountLimits.SendingBudget.RefusedBookings`). The
   visitor was told and asked to book without their guests; the organiser
   would otherwise never know.
 

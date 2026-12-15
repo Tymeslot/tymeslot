@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.AccountTotals do
+defmodule Tymeslot.AccountLimits.AccountTotals do
   @moduledoc """
   The most of each kind of record one account may hold at once.
 

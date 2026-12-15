@@ -20,13 +20,13 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
   import Tymeslot.SeatCheckoutTestHelpers
   import Tymeslot.StripeConnectTestHelpers, only: [enable_meeting_payments: 1]
 
+  alias Tymeslot.AccountLimits.SendingBudget.RefusedBookings
   alias Tymeslot.Bookings.Create
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
-  alias Tymeslot.Security.SendingBudget.RefusedBookings
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.Test.JobRefusal

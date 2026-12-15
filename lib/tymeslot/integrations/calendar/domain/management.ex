@@ -8,6 +8,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Availability
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationActivationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
@@ -24,7 +25,6 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.AccountTotals
   require Logger
 
   @write_unauthorized_message dgettext_noop(
@@ -116,7 +116,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
 
   A user already holding their total of calendar integrations is refused with
   `{:error, {:total_reached, :calendar_integrations}}`
-  (`Tymeslot.Security.AccountTotals`), counted under the same lock so that
+  (`Tymeslot.AccountLimits.AccountTotals`), counted under the same lock so that
   concurrent connections cannot pass it together.
   """
   @spec insert_integration(%{required(:user_id) => user_id(), optional(atom()) => term()}) ::

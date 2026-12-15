@@ -17,8 +17,11 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
   @hour 60 * @minute
   @day 24 * @hour
 
+  # The account standings `config :tymeslot, :sending_budget` has a budget for.
+  @typep standing :: :new | :established | :trusted
+
   # Invitations to addresses the organiser chooses, counted per address
-  # (`Tymeslot.Security.SendingBudget`), with one entry per account standing
+  # (`Tymeslot.AccountLimits.SendingBudget`), with one entry per account standing
   # for the account's budget and one for each address's. The entries of each
   # kind share their prefix and labels, so an account whose standing changes
   # keeps what it has already spent, and an address's count is the same
@@ -27,11 +30,11 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
   # can change them.
 
   @doc false
-  @spec sending_tiers(Tymeslot.Security.AccountStanding.tier()) :: [Limits.tier()]
+  @spec sending_tiers(standing()) :: [Limits.tier()]
   def sending_tiers(standing), do: budget_tiers(standing, :per_hour, :per_day)
 
   @doc false
-  @spec recipient_tiers(Tymeslot.Security.AccountStanding.tier()) :: [Limits.tier()]
+  @spec recipient_tiers(standing()) :: [Limits.tier()]
   def recipient_tiers(standing),
     do: budget_tiers(standing, :per_recipient_hour, :per_recipient_day)
 

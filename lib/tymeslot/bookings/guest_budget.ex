@@ -1,6 +1,6 @@
 defmodule Tymeslot.Bookings.GuestBudget do
   @moduledoc """
-  The host's sending budget (`Tymeslot.Security.SendingBudget`) on the
+  The host's sending budget (`Tymeslot.AccountLimits.SendingBudget`) on the
   guests a visitor brings to a booking.
 
   The booking is the visitor's, but its guests are invited in the host's
@@ -9,7 +9,7 @@ defmodule Tymeslot.Bookings.GuestBudget do
   whole rather than made without its guests: the visitor is told, and can
   book without them, where a booking quietly missing its guests would
   leave them uninvited. The host is told too, on their dashboard and by
-  email (`Tymeslot.Security.SendingBudget.RefusedBookings`).
+  email (`Tymeslot.AccountLimits.SendingBudget.RefusedBookings`).
 
   A booking that counts as it is made is charged then (`reserve/1`). One
   that waits for payment or for its booker to verify their address invites
@@ -34,12 +34,12 @@ defmodule Tymeslot.Bookings.GuestBudget do
   whichever account invites them, and the host's budget is not the cause.
   """
 
+  alias Tymeslot.AccountLimits.SendingBudget
+  alias Tymeslot.AccountLimits.SendingBudget.RefusedBookings
   alias Tymeslot.Bookings.Create.Prepare
   alias Tymeslot.Bookings.CreateGroup
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.Guests
-  alias Tymeslot.Security.SendingBudget
-  alias Tymeslot.Security.SendingBudget.RefusedBookings
 
   @doc """
   Charges the guests of the booking `booking_data` describes to its host's

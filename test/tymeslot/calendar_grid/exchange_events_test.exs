@@ -17,6 +17,7 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
   @moduletag :integrations
   @moduletag :integration
 
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.UndeliveredUpdates
@@ -30,7 +31,6 @@ defmodule Tymeslot.CalendarGrid.ExchangeEventsTest do
   alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Repo
-  alias Tymeslot.Security.SendingBudget
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncExchangeCalendarWorker
 

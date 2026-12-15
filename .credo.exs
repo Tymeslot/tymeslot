@@ -216,22 +216,8 @@
              priority: :normal,
              allowed: [
                {"lib/tymeslot/infrastructure/error_tracking/oban_outcomes.ex", [Tymeslot.Jobs]},
-               {"lib/tymeslot/security/account_standing.ex", [Tymeslot.Auth]},
-               {"lib/tymeslot/security/account_totals.ex",
-                [
-                  Tymeslot.Integrations.Calendar,
-                  Tymeslot.Integrations.Video,
-                  Tymeslot.Invitations,
-                  Tymeslot.MeetingTypes,
-                  Tymeslot.Polls
-                ]},
                {"lib/tymeslot/security/field_validators/integration_name_validator.ex",
-                [Tymeslot.Validation]},
-               {"lib/tymeslot/security/sending_budget/charged_recipient_schema.ex",
-                [Tymeslot.Auth]},
-               {"lib/tymeslot/security/sending_budget/refused_booking_schema.ex",
-                [Tymeslot.Auth]},
-               {"lib/tymeslot/security/sending_budget/refused_bookings.ex", [Tymeslot.Emails]}
+                [Tymeslot.Validation]}
              ]
            ]},
           # The block below mechanises rules that were previously enforced by

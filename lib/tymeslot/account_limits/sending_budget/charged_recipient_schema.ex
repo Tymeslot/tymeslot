@@ -1,7 +1,7 @@
-defmodule Tymeslot.Security.SendingBudget.ChargedRecipientSchema do
+defmodule Tymeslot.AccountLimits.SendingBudget.ChargedRecipientSchema do
   @moduledoc """
   An address an account has been charged to email about a calendar event
-  (`Tymeslot.Security.SendingBudget`).
+  (`Tymeslot.AccountLimits.SendingBudget`).
 
   Neither is stored in clear: the address is kept as the SHA-256 hash of its
   trimmed, lower-cased form, and the event as the hash of its uid. A hash is

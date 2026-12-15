@@ -21,7 +21,7 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
 
   Once its sessions are over, an event is archived (`archive_finished/1`,
   daily), so it stops counting towards the host's total of meeting types
-  (`Tymeslot.Security.AccountTotals`) while it stays listed under events.
+  (`Tymeslot.AccountLimits.AccountTotals`) while it stays listed under events.
   A session planned on it again brings it back (`reopen/1`).
   """
 

@@ -1,13 +1,13 @@
-defmodule Tymeslot.Security.SendingBudget.ChargedRecipientQueries do
+defmodule Tymeslot.AccountLimits.SendingBudget.ChargedRecipientQueries do
   @moduledoc """
   Data access for `sending_budget_recipients`: the hashed addresses each
   account has been charged to email about each calendar event.
   """
   import Ecto.Query
 
+  alias Tymeslot.AccountLimits.SendingBudget.ChargedRecipientSchema
   alias Tymeslot.Clock
   alias Tymeslot.Repo
-  alias Tymeslot.Security.SendingBudget.ChargedRecipientSchema
 
   @doc """
   Which of `hashes` are recorded for the account `user_id` and the event

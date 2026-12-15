@@ -4,6 +4,7 @@ defmodule Tymeslot.Integrations.Calendar.Creation do
   enforcing primary-integration invariants.
   """
 
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Auth
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarEntry
@@ -17,7 +18,6 @@ defmodule Tymeslot.Integrations.Calendar.Creation do
   alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Calendar.Shared.ErrorHandler
   alias Tymeslot.Integrations.Calendar.Shared.PathUtils
-  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Utils.SanitizeMerge
   alias Tymeslot.Workers.SyncIcsCalendarWorker
@@ -145,7 +145,7 @@ defmodule Tymeslot.Integrations.Calendar.Creation do
   Lets a submission that has passed form validation through to a write: it
   needs a recent sign-in, `opts[:session_token]` being the acting browser's
   session token (`Tymeslot.Auth.RecentAuth`), and room under the account's
-  total of calendar integrations (`Tymeslot.Security.AccountTotals`), and is
+  total of calendar integrations (`Tymeslot.AccountLimits.AccountTotals`), and is
   then charged to the write budget (`check_write_budget/1`), so a refused one
   costs nothing.
 

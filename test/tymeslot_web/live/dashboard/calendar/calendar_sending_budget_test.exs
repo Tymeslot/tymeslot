@@ -1,6 +1,6 @@
 defmodule TymeslotWeb.Dashboard.Calendar.CalendarSendingBudgetTest do
   @moduledoc """
-  The organiser's sending budget (`Tymeslot.Security.SendingBudget`) on the
+  The organiser's sending budget (`Tymeslot.AccountLimits.SendingBudget`) on the
   calendar's three ways of inviting people: an event created with guests, a
   guest invited from the side panel, and a quick-add meeting. Each is
   refused before anything is written or sent once the budget is spent, and
@@ -25,15 +25,15 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSendingBudgetTest do
   import TymeslotWeb.CalendarSurfaceHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.AccountLimits.AccountStanding
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.AccountStanding
   alias Tymeslot.Security.RateLimiter
-  alias Tymeslot.Security.SendingBudget
   alias Tymeslot.Workers.CalendarEventDeleteWorker
   alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.Dashboard.Calendar.CalendarSurface

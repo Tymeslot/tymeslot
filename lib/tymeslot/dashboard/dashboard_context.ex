@@ -5,6 +5,7 @@ defmodule Tymeslot.Dashboard.DashboardContext do
 
   require Logger
 
+  alias Tymeslot.AccountLimits.SendingBudget.RefusedBookings
   alias Tymeslot.Agenda
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.EmailSending
@@ -12,7 +13,6 @@ defmodule Tymeslot.Dashboard.DashboardContext do
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Video
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.Security.SendingBudget.RefusedBookings
   alias Tymeslot.Venues
 
   @typep integration_status :: %{

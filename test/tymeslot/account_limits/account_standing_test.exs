@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.AccountStandingTest do
+defmodule Tymeslot.AccountLimits.AccountStandingTest do
   @moduledoc """
   An account's standing: new while it is younger than the configured number
   of days, established after, and whatever a configured resolver says.
@@ -12,7 +12,7 @@ defmodule Tymeslot.Security.AccountStandingTest do
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers
 
-  alias Tymeslot.Security.AccountStanding
+  alias Tymeslot.AccountLimits.AccountStanding
 
   @now ~U[2026-12-10 12:00:00Z]
 

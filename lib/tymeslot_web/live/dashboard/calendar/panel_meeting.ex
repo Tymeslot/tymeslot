@@ -37,11 +37,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeeting do
 
   import Phoenix.Component, only: [assign: 3]
 
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.CalendarGrid.MeetingParams
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.Guests
-  alias Tymeslot.Security.SendingBudget
   alias TymeslotWeb.Dashboard.Calendar.Creation
   alias TymeslotWeb.Dashboard.Calendar.PanelMeetingReminders
   alias TymeslotWeb.Dashboard.Calendar.PanelNew

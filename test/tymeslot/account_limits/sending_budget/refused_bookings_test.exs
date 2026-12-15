@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.SendingBudget.RefusedBookingsTest do
+defmodule Tymeslot.AccountLimits.SendingBudget.RefusedBookingsTest do
   @moduledoc """
   Bookings an account's sending budget refused: counted for the owner's
   dashboard notice until dismissed or a week old, with the owner emailed at
@@ -12,8 +12,8 @@ defmodule Tymeslot.Security.SendingBudget.RefusedBookingsTest do
 
   import Tymeslot.Factory
 
+  alias Tymeslot.AccountLimits.SendingBudget.RefusedBookings
   alias Tymeslot.Security.RateLimiter
-  alias Tymeslot.Security.SendingBudget.RefusedBookings
   alias Tymeslot.Workers.EmailWorker
 
   @t0 ~U[2026-12-10 09:00:00Z]

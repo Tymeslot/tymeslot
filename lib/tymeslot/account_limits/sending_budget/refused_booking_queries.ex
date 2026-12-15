@@ -1,12 +1,12 @@
-defmodule Tymeslot.Security.SendingBudget.RefusedBookingQueries do
+defmodule Tymeslot.AccountLimits.SendingBudget.RefusedBookingQueries do
   @moduledoc """
   Data access for `sending_budget_refused_bookings`: the bookings each
   account's sending budget refused, one row per account.
   """
   import Ecto.Query
 
+  alias Tymeslot.AccountLimits.SendingBudget.RefusedBookingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.SendingBudget.RefusedBookingSchema
 
   @doc "Counts one more refused booking for the account `user_id`, refused at `now`."
   @spec record(pos_integer(), DateTime.t()) :: :ok
