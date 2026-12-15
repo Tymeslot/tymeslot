@@ -141,6 +141,10 @@ defmodule Tymeslot.Test.TagTaxonomy do
       # Fetches IANA's latest time zone release to check the vendored tz data
       # has not gone stale — run with mix test --only tz_freshness
       :tz_freshness,
+      # Fetches the upstream list of throwaway email domains to check
+      # priv/disposable_email/domains.txt has not fallen far behind — run with
+      # mix test --only disposable_freshness
+      :disposable_freshness,
       # Fetches the Cloudron App Store package's Dockerfile to check it has not
       # drifted from Dockerfile.docker — run with
       # mix test --only cloudron_package_freshness

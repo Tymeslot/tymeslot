@@ -636,6 +636,10 @@ config :tymeslot,
 config :tymeslot, registration_enabled: System.get_env("REGISTRATION_ENABLED", "true") == "true"
 config :tymeslot, password_auth_enabled: System.get_env("PASSWORD_AUTH_ENABLED", "true") == "true"
 
+# On unless switched off in so many words, so a mistyped value keeps the check
+config :tymeslot,
+  block_disposable_emails: System.get_env("BLOCK_DISPOSABLE_EMAILS", "true") != "false"
+
 # Social Authentication Configuration
 # These environment variables control whether social login is enabled
 #

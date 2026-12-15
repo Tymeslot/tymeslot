@@ -11,6 +11,7 @@ defmodule Tymeslot.Auth.Registration do
 
   alias Tymeslot.Auth.{
     AdminBootstrap,
+    DisposableEmail,
     ErrorFormatter,
     Helpers.AccountLogging,
     RateLimit,
@@ -188,14 +189,18 @@ defmodule Tymeslot.Auth.Registration do
   ]
 
   defp validate_input(params) do
-    case InputProcessor.validate_form(params, @signup_field_spec) do
-      {:ok, validated_params} ->
-        validate_terms(params, validated_params)
-
+    with {:ok, validated_params} <- InputProcessor.validate_form(params, @signup_field_spec),
+         :ok <- check_permanent_email(validated_params["email"]) do
+      validate_terms(params, validated_params)
+    else
       {:error, errors} ->
         AccountLogging.log_validation_failure("signup", params["email"], errors)
         {:error, :input, errors}
     end
+  end
+
+  defp check_permanent_email(email) do
+    with {:error, message} <- DisposableEmail.check(email), do: {:error, %{email: message}}
   end
 
   defp validate_terms(params, validated_params) do

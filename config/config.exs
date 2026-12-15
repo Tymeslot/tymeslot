@@ -42,6 +42,9 @@ config :tymeslot,
   # On, since anyone can sign up on a public instance; an instance whose users
   # are all known may turn it off.
   reserve_brand_usernames: true,
+  # Whether a throwaway email address is refused at sign-up and on an email
+  # change; see `Tymeslot.Auth.DisposableEmail`.
+  block_disposable_emails: true,
   # Whether meeting payments (booker pays at booking time) is enabled.
   # Self-hosters opt in by setting :meeting_payments_enabled to true.
   # A downstream overlay may override this in its own config.

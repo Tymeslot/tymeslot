@@ -116,6 +116,12 @@ jobs:
       - name: tz_freshness
         if: ${{ !cancelled() }}
         run: mix test --only tz_freshness
+      # Fetches the upstream list of throwaway email domains. It changes daily,
+      # so the test allows some drift and fails once the shipped copy misses a
+      # tenth of it: time to run mix tymeslot.sync_disposable_domains.
+      - name: disposable_freshness
+        if: ${{ !cancelled() }}
+        run: mix test --only disposable_freshness
       # Fetches the Cloudron App Store package's Dockerfile. That package is
       # what Cloudron users run, and it is built from a repository outside ours, so this is the only thing that notices it
       # building with a stale toolchain or dropping a runtime dependency.

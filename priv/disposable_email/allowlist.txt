@@ -1,0 +1,5 @@
+# Domains that are never refused as throwaway, whatever the upstream list says.
+# `mix tymeslot.sync_disposable_domains` leaves them out of domains.txt.
+#
+# To clear a wrongly listed domain, add it here, one per line, and run the
+# task. Public suffixes need no entry: the task leaves those out by itself.
