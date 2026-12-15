@@ -15,6 +15,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Policy do
 
   alias Tymeslot.AppEnv
   alias Tymeslot.Profiles
+  alias Tymeslot.Utils.TextLength
 
   @feedback_reasons ~w(too_expensive missing_features hard_to_use switched_tool no_longer_needed technical_problems other)
   @comment_max_length 500
@@ -108,7 +109,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Policy do
       comment
       |> String.replace("\x00", "")
       |> String.trim()
-      |> String.slice(0, @comment_max_length)
+      |> TextLength.cut(@comment_max_length)
 
     if trimmed == "", do: nil, else: trimmed
   end

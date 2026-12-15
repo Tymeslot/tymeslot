@@ -101,13 +101,6 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
   # an accidental paste of something enormous.
   @max_brand_name_length 60
 
-  # The column is a bare `:string`, i.e. `varchar(255)` — a byte limit, not a
-  # grapheme limit. `validate_length/3` counts graphemes by default, so a
-  # 60-grapheme multi-byte name (emoji, Devanagari, Thai, ...) can pass the
-  # display cap above yet still overflow storage. Validate bytes too so that
-  # case is rejected with a changeset error instead of a Postgres crash.
-  @max_brand_name_bytes 255
-
   schema "app_settings" do
     field(:registration_enabled, :boolean)
     field(:password_auth_enabled, :boolean)
@@ -228,9 +221,7 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
   end
 
   defp validate_brand_name(changeset) do
-    changeset
-    |> validate_length(:email_brand_name, max: @max_brand_name_length)
-    |> validate_length(:email_brand_name, max: @max_brand_name_bytes, count: :bytes)
+    validate_length(changeset, :email_brand_name, max: @max_brand_name_length)
   end
 
   # The stored path is relative to the configured upload directory and is

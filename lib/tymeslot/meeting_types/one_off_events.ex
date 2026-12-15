@@ -33,6 +33,7 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.{FormValidation, MeetingTypeQueries, SlugRules, Slugs}
   alias Tymeslot.Repo
+  alias Tymeslot.Utils.TextLength
   alias Tymeslot.Validation.Constraints
 
   @type location :: {:venue, pos_integer()} | {:video, pos_integer()}
@@ -172,8 +173,8 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   defp suffix(date, n), do: " · #{date} (#{n})"
 
   defp fit(name, suffix) do
-    room = Constraints.name_length_range().last - String.length(suffix)
-    (name |> String.slice(0, room) |> String.trim_trailing()) <> suffix
+    room = Constraints.name_length_range().last - TextLength.count(suffix)
+    (name |> TextLength.cut(room) |> String.trim_trailing()) <> suffix
   end
 
   # The host never chose this link, so one they cannot have is replaced

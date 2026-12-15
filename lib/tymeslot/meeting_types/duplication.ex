@@ -24,6 +24,7 @@ defmodule Tymeslot.MeetingTypes.Duplication do
 
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.Utils.TextLength
   alias Tymeslot.Validation.Constraints
 
   # The settings a copy takes over unchanged. Every schema field is either
@@ -173,7 +174,7 @@ defmodule Tymeslot.MeetingTypes.Duplication do
     suffix = " " <> copy_suffix(number)
     max = Constraints.name_length_range().last
 
-    String.slice(name, 0, max - String.length(suffix)) <> suffix
+    TextLength.cut(name, max - TextLength.count(suffix)) <> suffix
   end
 
   defp copy_suffix(1), do: dgettext("dashboard_meeting_types", "(copy)")

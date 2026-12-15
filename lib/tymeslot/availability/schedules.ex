@@ -22,6 +22,7 @@ defmodule Tymeslot.Availability.Schedules do
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Repo
+  alias Tymeslot.Utils.TextLength
   alias Tymeslot.Utils.TimeRange
   alias Tymeslot.Validation.Constraints
 
@@ -458,7 +459,7 @@ defmodule Tymeslot.Availability.Schedules do
     suffix = " " <> copy_suffix(number)
     max = AvailabilityScheduleSchema.name_max_length()
 
-    String.slice(name, 0, max - String.length(suffix)) <> suffix
+    TextLength.cut(name, max - TextLength.count(suffix)) <> suffix
   end
 
   defp copy_suffix(1), do: dgettext("dashboard_availability", "(copy)")

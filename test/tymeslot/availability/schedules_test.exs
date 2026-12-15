@@ -190,6 +190,16 @@ defmodule Tymeslot.Availability.SchedulesTest do
                ["Working hours (copy)", "Working hours (copy) 2", "Working hours (copy) 3"]
     end
 
+    test "shortens an emoji-heavy source name to the codepoints a name may have", %{
+      profile: profile
+    } do
+      {:ok, source} =
+        Schedules.create(profile.id, %{name: String.duplicate("👨‍👩‍👧‍👦", 8)})
+
+      assert {:ok, copy} = Schedules.duplicate(source)
+      assert copy.name == String.duplicate("👨‍👩‍👧‍👦", 7) <> " (copy)"
+    end
+
     test "shortens a source name at the length limit so every copy stays distinct and valid",
          %{profile: profile} do
       max = AvailabilityScheduleSchema.name_max_length()
