@@ -287,7 +287,10 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
                )
 
       refute_enqueued(worker: WebhookWorker)
-      refute_enqueued(worker: EmailWorker)
+
+      # Its people are sent the link and nothing else.
+      assert [%{args: %{"action" => "send_video_link_emails"}}] =
+               all_enqueued(worker: EmailWorker)
     end
   end
 

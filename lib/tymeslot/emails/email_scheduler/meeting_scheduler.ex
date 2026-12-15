@@ -33,6 +33,21 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   end
 
   @doc """
+  Schedules the email that brings the join link to the people of a meeting
+  announced before its video room existed
+  (`Tymeslot.Notifications.Email.VideoLinkEmails`). Not deduplicated: the
+  caller, `Tymeslot.Meetings.VideoRoomAttachment`, schedules it in the
+  transaction that settles the announcement owing it.
+  """
+  @spec schedule_video_link_emails(binary()) :: :ok | {:error, term()}
+  def schedule_video_link_emails(meeting_id) do
+    %{"action" => "send_video_link_emails", "meeting_id" => meeting_id}
+    |> EmailWorker.new(queue: :emails, priority: 0)
+    |> Helpers.insert(meeting_id: meeting_id)
+    |> Helpers.ok()
+  end
+
+  @doc """
   Schedules the invitations for guests a host added to a meeting after it was
   booked.
 

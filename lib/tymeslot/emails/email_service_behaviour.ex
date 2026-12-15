@@ -59,6 +59,10 @@ defmodule Tymeslot.Emails.EmailServiceBehaviour do
               {:ok, any()} | {:error, any()}
   @callback send_reschedule_email_to_attendee(String.t(), appointment_details()) ::
               {:ok, any()} | {:error, any()}
+  @callback send_video_link_to_attendee(String.t(), appointment_details()) ::
+              {:ok, any()} | {:error, any()}
+  @callback send_guest_video_link(String.t(), appointment_details()) ::
+              {:ok, any()} | {:error, any()}
   @callback send_end_change_to_attendee(String.t(), appointment_details()) ::
               {:ok, any()} | {:error, any()}
   @callback send_guest_end_change(String.t(), appointment_details()) ::

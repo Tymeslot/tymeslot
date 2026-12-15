@@ -83,6 +83,21 @@ defmodule Tymeslot.Bookings.RescheduleTest do
       assert updated_meeting.calendar_sync_status_dismissed_at == nil
     end
 
+    # Else a room made before the move is announced would be followed by the
+    # link on its own as well as by the move's email, which carries it.
+    test "a reschedule settles an announcement made without a join link" do
+      %{meeting: meeting, new_params: new_params} = setup_reschedule_test()
+
+      meeting
+      |> Changeset.change(announced_without_link_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      assert {:ok, _updated} =
+               Reschedule.execute(meeting.uid, new_params, meeting.organizer_user_id)
+
+      refute Repo.reload!(meeting).announced_without_link_at
+    end
+
     test "updates meeting times correctly" do
       %{meeting: meeting, new_params: new_params} = setup_reschedule_test()
 

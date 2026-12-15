@@ -174,6 +174,7 @@ msgstr "Entrar a la reunión"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
+#: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Join Video Meeting"
 msgstr "Entrar a la videollamada"
@@ -194,6 +195,7 @@ msgstr "Será un gusto conocerte."
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
+#: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "MEETING DETAILS:"
 msgstr "DATOS DE LA REUNIÓN:"
@@ -217,6 +219,7 @@ msgstr "Reunión reprogramada"
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
+#: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting with %{name}"
 msgstr "Reunión con %{name}"
@@ -318,6 +321,7 @@ msgid "REMINDER: the meeting is in %{time_until}"
 msgstr "RECORDATORIO: la reunión es en %{time_until}"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
+#: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Ready to join when it's time?"
 msgstr "¿Todo listo para entrar a la hora?"
@@ -720,3 +724,33 @@ msgstr "Reunión programada: %{title} – %{date}"
 #, elixir-autogen, elixir-format
 msgid "Your meeting is set, and everyone on it is invited."
 msgstr "Tu reunión está programada y todos sus participantes recibieron la invitación."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{guest} - the video link for the meeting with %{organizer} wasn't ready earlier, so here it is."
+msgstr "Hola %{guest}: el enlace de video de la reunión con %{organizer} no estaba listo antes. Aquí lo tienes."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{name} - the video link for our meeting wasn't ready earlier, so here it is."
+msgstr "Hola %{name}: el enlace de video de nuestra reunión no estaba listo antes. Aquí lo tienes."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "The time hasn't changed. Open the attached calendar file to add the link to your calendar entry."
+msgstr "El horario no cambió. Abre el archivo de calendario adjunto para agregar el enlace al evento de tu calendario."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Video link"
+msgstr "Enlace de video"
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Your video link - %{date} with %{name}"
+msgstr "Tu enlace de video – %{date} con %{name}"
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Your video link is ready."
+msgstr "Tu enlace de video está listo."

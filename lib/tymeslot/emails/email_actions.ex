@@ -64,6 +64,7 @@ defmodule Tymeslot.Emails.EmailActions do
   alias Tymeslot.Notifications.Email.RescheduleRequestEmails
   alias Tymeslot.Notifications.Email.SeatEmails
   alias Tymeslot.Notifications.Email.SeriesEmails
+  alias Tymeslot.Notifications.Email.VideoLinkEmails
   alias Tymeslot.Notifications.Relevance
 
   @type handler ::
@@ -95,6 +96,8 @@ defmodule Tymeslot.Emails.EmailActions do
       {["meeting_id"], {RescheduleEmails, :handle_reschedule_emails, :with_job_id}},
     "send_end_change_emails" =>
       {["meeting_id", "start_time"], {EndChangeEmails, :handle_end_change_emails, :with_job_id}},
+    "send_video_link_emails" =>
+      {["meeting_id"], {VideoLinkEmails, :handle_video_link_emails, :with_job_id}},
     "send_reminder_emails" =>
       {["meeting_id", "reminder_value", "reminder_unit", "relevant_until"],
        {MeetingEmails, :handle_reminder_emails}},

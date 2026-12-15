@@ -89,6 +89,15 @@ defmodule Tymeslot.Bookings.FollowCalendarTest do
       assert Repo.get!(MeetingSchema, meeting.id).seen_calendar_end_time == new_end
     end
 
+    test "settles an announcement made without a join link", %{user: user} do
+      meeting = insert_future_meeting(user, announced_without_link_at: DateTime.utc_now(:second))
+      {new_start, new_end} = new_times(meeting)
+
+      assert {:ok, _updated} = FollowCalendar.execute(meeting, new_start, new_end)
+
+      refute Repo.reload!(meeting).announced_without_link_at
+    end
+
     test "writes nothing to the calendar", %{user: user} do
       meeting = insert_future_meeting(user)
       {new_start, new_end} = new_times(meeting)
