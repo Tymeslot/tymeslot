@@ -156,9 +156,10 @@ if config_env() == :prod do
   # A default value is used in config/dev.exs and config/test.exs but you
   # want to use a different value for prod and you most likely don't want
   # to check this value into version control, so we use an environment
-  # variable instead.
+  # variable instead. The Docker image generates one when none is set and keeps
+  # it on the data volume, which PersistedSecrets reads.
   secret_key_base =
-    System.get_env("SECRET_KEY_BASE") ||
+    Tymeslot.Infrastructure.PersistedSecrets.secret_key_base() ||
       raise """
       environment variable SECRET_KEY_BASE is missing.
       You can generate one by calling: mix phx.gen.secret
@@ -172,7 +173,7 @@ if config_env() == :prod do
   # old format), so existing deployments upgrade with no change; a malformed
   # value stops the boot (see Tymeslot.Security.Encryption.Keyring). Once a key
   # is set, run the re-encryption sweep (see README, "Data-at-rest encryption").
-  data_encryption_key = System.get_env("DATA_ENCRYPTION_KEY")
+  data_encryption_key = Tymeslot.Infrastructure.PersistedSecrets.data_encryption_key()
   data_encryption_keys = System.get_env("DATA_ENCRYPTION_KEYS")
 
   # Blank counts as unset, as it does for the keyring: Compose passes an unset
