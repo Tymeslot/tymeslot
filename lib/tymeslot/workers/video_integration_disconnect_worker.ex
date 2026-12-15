@@ -26,6 +26,17 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
   Disconnecting on its own leaves them alone, because their join URLs are
   already sitting in attendees' calendar invites and deleting the room would
   break a meeting that is still going ahead.
+
+  ## How long the credentials are kept
+
+  Two separate budgets bound the cleanup, and the row is purged when either
+  runs out, with any rooms left recorded in the log:
+
+    * A provider that is rate limiting is waited out for up to 24 hours from
+      the disconnect. The waits are counted in the job's `meta`, apart from
+      everything else, so a long throttle leaves the other budget untouched.
+    * Every other execution (a failed attempt, an open circuit breaker, a
+      drain continuing in another run) counts towards `max_attempts`.
   """
 
   use Oban.Worker,
@@ -61,6 +72,18 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
   # heavy integration holds.
   @max_pages_per_run 10
 
+  # How long after the disconnect a rate limit is still waited out. Zoom shares
+  # its limits between all apps on the account, and its daily quotas can stay
+  # spent until the next day, so a full day is the shortest wait that always
+  # reaches a reset. It has to stay bounded: see `give_up/4`.
+  @rate_limit_window_seconds 24 * 60 * 60
+
+  # Short at first, for a per-second limit, then hourly for a daily quota.
+  @rate_limit_snooze_ladder [60, 120, 300, 600, 1200, 1800, 3600]
+
+  # The job `meta` key counting the runs that ended in a rate-limit snooze.
+  @rate_limit_waits_key "rate_limit_waits"
+
   # How long a run that used up its pages waits before the next: only long
   # enough to yield the queue.
   @next_run_snooze_seconds 5
@@ -77,7 +100,8 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
     job_changeset =
       new(%{"integration_id" => integration_id},
         unique: [
-          period: 3600,
+          # A job waiting out a rate limit outlives any fixed period.
+          period: :infinity,
           fields: [:args, :queue],
           keys: [:integration_id],
           states: [:available, :scheduled, :executing, :retryable]
@@ -111,8 +135,8 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
     # budget has to count snoozes too: from Oban 2.24 `attempt` alone stops
     # moving, and an indefinitely-open breaker would snooze forever rather
     # than falling through to the purge that stops the credentials being
-    # stranded.
-    executions = SnoozePolicy.executions(job)
+    # stranded. Rate-limit waits have a budget of their own.
+    executions = SnoozePolicy.executions(job) - rate_limit_waits(job)
 
     case VideoIntegrationQueries.get(integration_id) do
       {:ok, %{deleted_at: nil} = integration} ->
@@ -127,7 +151,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
         :ok
 
       {:ok, integration} ->
-        drain(integration, executions)
+        drain_page(integration, job, executions, 1, 0)
 
       {:error, :not_found} ->
         {:discard, @already_removed}
@@ -152,11 +176,9 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
     end
   end
 
-  defp drain(integration, executions), do: drain_page(integration, executions, 1, 0)
-
   # One page of rooms. `drained` counts the rooms deleted on earlier pages of
   # this run, for the purge's log line.
-  defp drain_page(integration, executions, page, drained) do
+  defp drain_page(integration, job, executions, page, drained) do
     limit = drain_page_limit()
 
     {meetings, event_rooms} = rooms_to_drain(integration, limit)
@@ -187,23 +209,61 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
         # forever the way an unconditional snooze would.
         ErrorPolicy.to_result(:circuit_open, executions, integration.provider)
 
-      :rate_limited in results and executions < @max_attempts ->
-        # A provider whose breaker ignores rate limits (Zoom) answers every
-        # further call at once with another 429, so the retry ladder would run
-        # out while the account is still throttled. The snooze counts towards
-        # `@max_attempts`, for the same reason as the circuit-open one.
-        ErrorPolicy.to_result(:rate_limited, executions)
-
       :rate_limited in results ->
-        # Still throttled on the last run: the next page would be refused too.
-        give_up(integration, outcome.total, failures, more_may_remain: outcome.full_page?)
+        # A provider whose breaker ignores rate limits (Zoom) answers every
+        # further call at once with another 429, the next page's included.
+        wait_out_rate_limit(integration, job, outcome)
 
       true ->
-        next_page_or_finish(integration, executions, page, outcome)
+        next_page_or_finish(integration, job, executions, page, outcome)
     end
   end
 
-  defp next_page_or_finish(integration, executions, page, outcome) do
+  defp wait_out_rate_limit(integration, job, outcome) do
+    remaining =
+      @rate_limit_window_seconds -
+        DateTime.diff(DateTime.utc_now(), integration.deleted_at, :second)
+
+    if remaining > 0 do
+      waits = rate_limit_waits(job) + 1
+      record_rate_limit_wait(job, waits)
+
+      # The last wait ends with the window, so the last try comes after any
+      # reset that falls inside it.
+      seconds = min(Backoff.ladder(waits, @rate_limit_snooze_ladder), remaining)
+
+      Logger.warning("Provider is rate limiting room cleanup, snoozing",
+        integration_id: integration.id,
+        snooze_seconds: seconds
+      )
+
+      {:snooze, seconds}
+    else
+      give_up(integration, outcome.total, outcome.failures, more_may_remain: outcome.full_page?)
+    end
+  end
+
+  defp rate_limit_waits(%Oban.Job{meta: %{@rate_limit_waits_key => waits}})
+       when is_integer(waits) and waits > 0,
+       do: waits
+
+  defp rate_limit_waits(_job), do: 0
+
+  # An unrecorded wait counts towards `@max_attempts` instead, which shortens
+  # the cleanup but never unbounds it, so the job carries on.
+  defp record_rate_limit_wait(job, waits) do
+    case Oban.update_job(job, %{meta: Map.put(job.meta, @rate_limit_waits_key, waits)}) do
+      {:ok, _job} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning("Failed to record a rate-limit wait during room cleanup",
+          reason: LogFormat.reason(reason)
+        )
+    end
+  end
+
+  defp next_page_or_finish(integration, job, executions, page, outcome) do
     %{total: total, failures: failures, full_page?: full_page?, progress?: progress?} = outcome
 
     cond do
@@ -211,7 +271,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
         # More rooms on this integration than one page covers. Clearing a room
         # removed every drained meeting from the result set, so the next query
         # returns the next page rather than the same one.
-        drain_page(integration, executions, page + 1, total - failures)
+        drain_page(integration, job, executions, page + 1, total - failures)
 
       full_page? and progress? and executions < @max_attempts ->
         Logger.info("Video room drain continues in the next run",
@@ -279,10 +339,11 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
     {:error, :room_cleanup_incomplete}
   end
 
-  # Last attempt, or last run with rooms still listed. Keeping the row would
-  # strand the user's OAuth credentials indefinitely for the sake of rooms the
-  # provider is refusing to delete (or that one more run might reach), so the
-  # row goes and the orphans are recorded loudly instead.
+  # Last attempt, last run with rooms still listed, or a rate limit that
+  # outlasted its window. Keeping the row would strand the user's OAuth
+  # credentials indefinitely for the sake of rooms the provider is refusing to
+  # delete (or that one more run might reach), so the row goes and the orphans
+  # are recorded loudly instead.
   defp give_up(integration, total, failures, more_may_remain: more_may_remain) do
     Logger.error("Giving up on provider room cleanup, purging integration anyway",
       integration_id: integration.id,
@@ -294,7 +355,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
     purge(integration, total, failures)
   end
 
-  # `integration` was loaded at the start of this attempt, but `drain/2` in
+  # `integration` was loaded at the start of this attempt, but `drain_page/5` in
   # between makes one network call per upcoming meeting — long enough for the
   # user to reconnect the same account, which reactivates this exact row
   # (`is_active: true, deleted_at: nil`, see
