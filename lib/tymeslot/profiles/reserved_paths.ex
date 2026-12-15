@@ -109,8 +109,14 @@ defmodule Tymeslot.Profiles.ReservedPaths do
   end
 
   defp security_paths do
-    ~w(test demo staging production local localhost internal private hidden)
+    ~w(test demo staging production local localhost internal private hidden) ++
+      scanner_probe_paths()
   end
+
+  # `TymeslotWeb.Plugs.RejectScannerProbesPlug` answers 404 under these, so a
+  # host with one as a username would have no booking page. `cgi-bin` is in
+  # `system_words.txt`.
+  defp scanner_probe_paths, do: ~w(wp-admin wp-includes wp-content phpmyadmin)
 
   defp common_paths do
     ~w(

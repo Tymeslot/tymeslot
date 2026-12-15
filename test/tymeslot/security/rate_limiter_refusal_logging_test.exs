@@ -8,7 +8,7 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
   limits whose callers log the refusal themselves: the auth limits, once as a
   security event, the series rule read budget, with one line for the whole
   sync run, the integration OAuth callbacks, the per-host booking cap and the
-  LiveView socket. A second line per refusal would bury the ones worth reading.
+  LiveView socket. The scanner probe limit is itself a log throttle. A second line per refusal would bury the ones worth reading.
   """
 
   use ExUnit.Case, async: true
@@ -23,7 +23,7 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
     altcha_challenge analytics_ip analytics_visitor availability_add_break availability_quick_break
     availability_update_hours booking_slot_read calendar_push calendar_webhook freebusy healthcheck
     meeting_ics payment_initiation poll_link_request poll_register poll_vote stripe_webhook
-    theme_upload custom_sender_test
+    theme_upload custom_sender_test scanner_probe
     telegram_webhook username_change username_check webhook_form webhook_form_validate
     zoom_deauth
   )a

@@ -48,6 +48,12 @@ defmodule TymeslotWeb.EndpointTest do
       assert Endpoint.request_log_level(%Plug.Conn{path_info: ["healthcheck"]}) == :debug
     end
 
+    test "demotes scanner probes to :debug, but never re-enables a token path" do
+      assert Endpoint.request_log_level(%Plug.Conn{path_info: ["wp-login.php"]}) == :debug
+      assert Endpoint.request_log_level(%Plug.Conn{path_info: [".git", "config"]}) == :debug
+      assert Endpoint.request_log_level(%Plug.Conn{path_info: ["invite", "x.php"]}) == false
+    end
+
     test "keeps :info logging for ordinary paths, including look-alikes" do
       for path_info <- [
             [],

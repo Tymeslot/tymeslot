@@ -36,9 +36,10 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
     logged (form keystrokes, public poll voting, settings edits); reads of
     a booking page's times, refused once per click of a script; the
     auth limits, whose refusals the auth flows log once as a
-    `rate_limit_violation` security event (`Tymeslot.Auth.RateLimit`); and
+    `rate_limit_violation` security event (`Tymeslot.Auth.RateLimit`);
     the per-host booking cap and the LiveView socket's cap, whose refusals
-    the booking guard and `TymeslotWeb.LiveSocket` log as security events.
+    the booking guard and `TymeslotWeb.LiveSocket` log as security events; and
+    the scanner probe limit, which exists to keep a scan to one log line.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -532,6 +533,16 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               limit: 30,
               window_ms: @minute,
               operation: "healthcheck",
+              log: false
+            ],
+            # Not a cap: the first hit in a window is the one
+            # `TymeslotWeb.Plugs.RejectScannerProbesPlug` logs.
+            scanner_probe: [
+              prefix: "scanner_probe",
+              scope: :source,
+              limit: 1,
+              window_ms: @hour,
+              operation: "scanner probe",
               log: false
             ],
             # ALTCHA challenges: one booking needs one, but many visitors share an
