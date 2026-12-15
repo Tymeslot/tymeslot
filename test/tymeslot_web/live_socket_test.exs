@@ -37,8 +37,8 @@ defmodule TymeslotWeb.LiveSocketTest do
 
     test "does not count upload chunks" do
       state = connect()
-      # A push to a topic nobody joined, in the binary form an upload chunk has.
-      chunk = <<0, 1, 1, 5, 5, "1", "2", "lvu:0", "chunk", "bytes">>
+      # Nobody joined the topic, so each is answered with an error.
+      chunk = binary_push("lvu:0", "chunk")
 
       for _chunk <- 0..@budget do
         assert {:reply, :error, _frame, _state} =
@@ -46,6 +46,26 @@ defmodule TymeslotWeb.LiveSocketTest do
       end
 
       assert {:reply, :ok, _frame, _state} = send_frame(state)
+    end
+
+    test "counts every binary frame that is not an upload chunk" do
+      state = connect()
+      heartbeat = binary_push("phoenix", "heartbeat")
+
+      for _frame <- 1..@budget do
+        assert {:reply, :ok, _frame, _state} =
+                 LiveSocket.handle_in({heartbeat, opcode: :binary}, state)
+      end
+
+      # A join starts a process, and a chunk is one only on an upload's topic.
+      for {topic, event} <- [
+            {"phoenix", "heartbeat"},
+            {"lv:page", "phx_join"},
+            {"lv:page", "chunk"}
+          ] do
+        assert {:stop, {:shutdown, :event_flood}, ^state} =
+                 LiveSocket.handle_in({binary_push(topic, event), opcode: :binary}, state)
+      end
     end
 
     # Logged addresses are truncated to their network.
@@ -108,6 +128,12 @@ defmodule TymeslotWeb.LiveSocketTest do
 
     {:ok, state} = LiveSocket.init(state)
     state
+  end
+
+  # A client's push in the serializer's binary form, which upload chunks use.
+  defp binary_push(topic, event) do
+    <<0, 1, 1, byte_size(topic), byte_size(event), "1", "2", topic::binary, event::binary,
+      "bytes">>
   end
 
   defp send_frame(state), do: LiveSocket.handle_in({@heartbeat, opcode: :text}, state)

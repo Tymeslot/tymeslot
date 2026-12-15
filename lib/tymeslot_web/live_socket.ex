@@ -10,9 +10,10 @@ defmodule TymeslotWeb.LiveSocket do
   It sits on the connection rather than in an `on_mount` hook because a
   LiveView's `:handle_event` hooks never see an event aimed at one of its
   LiveComponents (`phx-target`), which is most of the dashboard. Every text
-  frame passes through here: events for views and components, live navigation,
-  joins and heartbeats. Binary frames are upload chunks, which cannot carry an
-  event, are bounded by the upload's own size limit, and are not counted.
+  frame is counted: events for views and components, live navigation, joins and
+  heartbeats. So is every binary frame, which can name any topic and event just
+  as a text one can, except an upload's chunks: a fast connection sends more of
+  those than the budget allows, and the upload's own size limit bounds them.
 
   The budget (`:live_socket_frames` in `Tymeslot.Security.RateLimiter.Limits`)
   belongs to the connection, never to the address: an embedded booking page
@@ -40,8 +41,8 @@ defmodule TymeslotWeb.LiveSocket do
   # by the function they are attributed to.
   @spec handle_in({binary(), keyword()}, {map(), Phoenix.Socket.t()}) ::
           {:ok, tuple()} | {:reply, atom(), tuple(), tuple()} | {:stop, term(), tuple()}
-  def handle_in({_payload, opts} = message, state) do
-    case charge(opts[:opcode]) do
+  def handle_in({payload, opts} = message, state) do
+    case charge(opts[:opcode], payload) do
       :ok ->
         super(message, state)
 
@@ -51,9 +52,18 @@ defmodule TymeslotWeb.LiveSocket do
     end
   end
 
+  # An upload chunk, by the header `Phoenix.Socket.V2.JSONSerializer` reads: the
+  # push marker, the sizes of the join ref, ref, topic and event, then those four.
+  defp charge(
+         :binary,
+         <<0, join_ref_size, ref_size, topic_size, 5,
+           _refs::binary-size(join_ref_size + ref_size), "lvu:",
+           _upload_ref::binary-size(topic_size - 4), "chunk", _data::binary>>
+       ),
+       do: :ok
+
   # One process serves one connection, over WebSocket and long polling alike.
-  defp charge(:text), do: RateLimiter.check(:live_socket_frames, inspect(self()))
-  defp charge(_binary), do: :ok
+  defp charge(_opcode, _payload), do: RateLimiter.check(:live_socket_frames, inspect(self()))
 
   defp log_flood({_transport_state, socket}) do
     SecurityLogger.log_security_event(
