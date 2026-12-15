@@ -16,12 +16,10 @@ defmodule Tymeslot.Integrations.HealthCheck.Scheduler do
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.Shared.IntegrationTypes
 
-  alias Tymeslot.Infrastructure.{
-    CalendarCircuitBreaker,
-    ErrorTracking,
-    ProviderBreakers,
-    VideoCircuitBreaker
-  }
+  alias Tymeslot.Infrastructure.ErrorTracking
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
+  alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
 
   alias Tymeslot.Integrations.HealthCheck.ProviderHelpers
   alias Tymeslot.Workers.IntegrationHealthWorker

@@ -186,6 +186,34 @@ defmodule CredoChecks.ContextDirectionTest do
       |> refute_issues()
     end
 
+    test "flags Notifications named from emails" do
+      """
+      defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
+        alias Tymeslot.Notifications.Events.Seats
+        Tymeslot.Notifications.EmailActions.names()
+      end
+      """
+      |> to_source_file("lib/tymeslot/emails/email_scheduler/seat_scheduler.ex")
+      |> run_check(ContextDirection)
+      |> assert_issues(fn issues ->
+        assert Enum.map(issues, & &1.trigger) == [
+                 "Tymeslot.Notifications",
+                 "Tymeslot.Notifications"
+               ]
+      end)
+    end
+
+    test "allows notifications to name Emails" do
+      """
+      defmodule Tymeslot.Notifications.EmailHandlers do
+        alias Tymeslot.Emails.EmailScheduler
+      end
+      """
+      |> to_source_file("lib/tymeslot/notifications/email_handlers.ex")
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+
     test "flags Bookings and Meetings named from content translations" do
       """
       defmodule Tymeslot.ContentTranslations.AttendeeTexts do

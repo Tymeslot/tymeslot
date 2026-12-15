@@ -39,9 +39,9 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
   alias Ecto.Changeset
   alias Phoenix.HTML
   alias Tymeslot.AppSettings
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.ContentTranslations.Languages
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.Guests
@@ -62,7 +62,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
     TestMocks.setup_subscription_mocks()
 
     # The real email service, so the emails the jobs send are the ones a

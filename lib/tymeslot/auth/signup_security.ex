@@ -16,7 +16,7 @@ defmodule Tymeslot.Auth.SignupSecurity do
      reCAPTCHA, a PBKDF2 verification per attempt under ALTCHA). The per-address limit is
      not part of the gate: `Tymeslot.Auth.Registration` charges it once the
      input is valid, and answers it without refusing.
-  4. **Bot check** (`Tymeslot.Security.Captcha`): the instance's provider,
+  4. **Bot check** (`Tymeslot.Captcha`): the instance's provider,
      ALTCHA proof-of-work or reCAPTCHA v3, when the signup check is on.
 
   This module owns the gate decision only. `Tymeslot.Auth.Registration`
@@ -27,7 +27,7 @@ defmodule Tymeslot.Auth.SignupSecurity do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Auth.RateLimit
-  alias Tymeslot.Security.Captcha
+  alias Tymeslot.Captcha
   alias Tymeslot.Security.Honeypot
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger

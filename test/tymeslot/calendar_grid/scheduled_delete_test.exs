@@ -19,8 +19,8 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteTest do
   alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.ScheduledDelete
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter

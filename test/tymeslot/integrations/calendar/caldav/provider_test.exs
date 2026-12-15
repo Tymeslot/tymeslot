@@ -2,8 +2,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ProviderTest do
   use Tymeslot.MockCase, async: true
   @moduletag :integrations
   import ExUnit.CaptureLog
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.CalDAV.Provider
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
 
   setup :verify_on_exit!
 

@@ -75,15 +75,6 @@ defmodule Tymeslot.FeaturesTest do
     def check_access(_user_id, _feature), do: {:error, :feature_disabled}
   end
 
-  defmodule ProRequiredChecker do
-    @moduledoc false
-    @behaviour Tymeslot.Features.CheckerBehaviour
-
-    @impl Tymeslot.Features.CheckerBehaviour
-    @spec check_access(integer(), atom()) :: {:error, :pro_required}
-    def check_access(_user_id, _feature), do: {:error, :pro_required}
-  end
-
   defmodule BogusReturnChecker do
     @moduledoc false
     # Intentionally does not implement CheckerBehaviour — returns an
@@ -224,12 +215,6 @@ defmodule Tymeslot.FeaturesTest do
       refute Features.meeting_payments_allowed?(42)
     end
 
-    test "denies when the checker returns {:error, :pro_required}" do
-      with_config(:tymeslot, :feature_access_checker, ProRequiredChecker)
-
-      refute Features.meeting_payments_allowed?(42)
-    end
-
     test "denies when the checker fails (generic error collapsed to :feature_access_checker_failed)" do
       with_config(:tymeslot, :feature_access_checker, GenericErrorChecker)
 
@@ -251,9 +236,9 @@ defmodule Tymeslot.FeaturesTest do
     end
 
     test "passes the refusal's reason on" do
-      with_config(:tymeslot, :feature_access_checker, ProRequiredChecker)
+      with_config(:tymeslot, :feature_access_checker, InsufficientPlanChecker)
 
-      assert Features.meeting_payments_access(42) == {:error, :pro_required}
+      assert Features.meeting_payments_access(42) == {:error, :insufficient_plan}
     end
   end
 
@@ -267,7 +252,7 @@ defmodule Tymeslot.FeaturesTest do
         end
 
       refusals =
-        returned ++ [:insufficient_plan, :feature_disabled, :pro_required, :stripe_required]
+        returned ++ [:insufficient_plan, :feature_disabled, :stripe_required]
 
       assert Enum.reject(refusals, &access_error?/1) == []
       refute Enum.any?([:not_found, :rate_limited, "insufficient_plan", nil], &access_error?/1)

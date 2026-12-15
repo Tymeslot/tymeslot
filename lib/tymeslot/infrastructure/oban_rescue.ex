@@ -30,7 +30,7 @@ defmodule Tymeslot.Infrastructure.ObanRescue do
   draining up to 500 pages at 30 seconds each, a little over four hours, which
   is what `@longest_job_hours` records.
 
-  Like `Tymeslot.Infrastructure.ObanCron`, the check reads the raw application
+  Like `Tymeslot.Application.ObanCron`, the check reads the raw application
   environment rather than Oban's own normalised state, so it has to know the
   shapes a service key accepts (see that module).
   """

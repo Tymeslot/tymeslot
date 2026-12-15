@@ -52,6 +52,13 @@ defmodule Tymeslot.Polls.ReminderSchedulingTest do
                ])
 
       assert reminder_times(poll.id) == [DateTime.add(ctx.deadline, -1, :day)]
+
+      # A reminder to vote is noise once voting has closed.
+      assert [%{args: %{"relevant_until" => relevant_until}}] =
+               jobs(poll.id, "send_poll_deadline_reminders")
+
+      {:ok, relevant_until, 0} = DateTime.from_iso8601(relevant_until)
+      assert DateTime.diff(relevant_until, ctx.deadline) == 0
     end
 
     test "a reminder still waiting from v1.30.0 is replaced, not doubled", ctx do

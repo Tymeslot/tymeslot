@@ -64,7 +64,7 @@ msgstr "Événement de groupe"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event.ex
 #, elixir-autogen, elixir-format
 msgid "Group events are not included in your plan."
-msgstr "Les événements de groupe ne sont pas inclus dans votre offre."
+msgstr "Les événements de groupe ne sont pas inclus dans votre forfait."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_group_event_fields.ex
 #, elixir-autogen, elixir-format

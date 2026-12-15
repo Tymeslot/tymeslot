@@ -12,14 +12,14 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarPubSubTest do
   import Mox
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
     TestMocks.setup_all_mocks()
     :ok
   end
@@ -76,7 +76,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarPubSubTest do
       {:ok, view, _html} = live(conn, ~p"/#{profile.username}?timezone=America/New_York")
 
       # Clear cache so any re-fetch is detectable
-      AvailabilityCache.clear_all()
+      Cache.clear_all()
 
       Phoenix.PubSub.broadcast(
         Tymeslot.PubSub,
@@ -96,7 +96,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarPubSubTest do
 
       {:ok, view, _html} = live(conn, ~p"/#{profile.username}?timezone=America/New_York")
 
-      AvailabilityCache.clear_all()
+      Cache.clear_all()
 
       Phoenix.PubSub.broadcast(
         Tymeslot.PubSub,
@@ -115,7 +115,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarPubSubTest do
 
       {:ok, view, _html} = live(conn, ~p"/#{profile.username}?timezone=America/New_York")
 
-      AvailabilityCache.clear_all()
+      Cache.clear_all()
 
       for message <- [
             {:calendar_sync_failed, user.id, 1},
@@ -139,7 +139,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarPubSubTest do
       {:ok, view, _html} = live(conn, ~p"/#{profile.username}?timezone=America/New_York")
 
       # Clear cache after initial mount fetch to isolate the broadcast's effect
-      AvailabilityCache.clear_all()
+      Cache.clear_all()
 
       # Broadcast for a different user — should be a no-op
       Phoenix.PubSub.broadcast(

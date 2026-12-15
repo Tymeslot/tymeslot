@@ -34,7 +34,7 @@ defmodule Tymeslot.Meetings.EmailVerification.Seats do
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.MeetingTypeSchema, as: MeetingType
-  alias Tymeslot.MeetingTypes.SeriesSettings
+  alias Tymeslot.MeetingTypes.SeriesAccess
   alias Tymeslot.Repo
 
   @disowned "Unverified seat disowned by its booker"
@@ -328,7 +328,7 @@ defmodule Tymeslot.Meetings.EmailVerification.Seats do
        when is_integer(type_id) and is_integer(user_id) do
     case MeetingTypes.get_meeting_type(type_id, user_id) do
       %MeetingType{is_active: true} = type ->
-        if SeriesSettings.single_allowed?(type), do: :ok, else: {:error, :no_longer_wanted}
+        if SeriesAccess.single_allowed?(type), do: :ok, else: {:error, :no_longer_wanted}
 
       _gone_or_inactive ->
         {:error, :no_longer_wanted}

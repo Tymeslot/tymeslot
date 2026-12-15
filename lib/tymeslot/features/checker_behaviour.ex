@@ -10,6 +10,5 @@ defmodule Tymeslot.Features.CheckerBehaviour do
 
   @callback check_access(user_id :: integer(), feature :: atom()) ::
               :ok
-              | {:error,
-                 :insufficient_plan | :feature_disabled | :pro_required | :stripe_required}
+              | {:error, :insufficient_plan | :feature_disabled | :stripe_required}
 end

@@ -254,7 +254,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest do
 
       view |> element("button", "Add Telegram Account") |> render_click()
 
-      assert render(view) =~ "Pro plans"
+      assert render(view) =~ "Automation is not included in your current plan."
     end
 
     test "a refused shared-bot create leaves a disconnected integration in place", %{
@@ -273,7 +273,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest do
 
       view |> element("button", "Add Telegram Account") |> render_click()
 
-      assert render(view) =~ "Pro plans"
+      assert render(view) =~ "Automation is not included in your current plan."
       assert {:ok, _integration} = Telegram.get_integration(disconnected.id, user.id)
     end
   end

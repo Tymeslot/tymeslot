@@ -12,7 +12,7 @@ defmodule Tymeslot.Workers.OneOffEventArchiveWorkerTest do
   import Tymeslot.Factory
 
   alias Oban.Cron.Expression
-  alias Tymeslot.Infrastructure.ObanCron
+  alias Tymeslot.Application.ObanCron
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo

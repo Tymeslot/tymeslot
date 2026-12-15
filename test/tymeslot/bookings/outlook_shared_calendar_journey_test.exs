@@ -29,11 +29,11 @@ defmodule Tymeslot.Bookings.OutlookSharedCalendarJourneyTest do
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Bookings.Reschedule
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
@@ -202,7 +202,7 @@ defmodule Tymeslot.Bookings.OutlookSharedCalendarJourneyTest do
   end
 
   defp slots(%{profile: profile, meeting_type: meeting_type, date: date}) do
-    AvailabilityCache.invalidate_for_user(profile.user_id)
+    Cache.invalidate_for_user(profile.user_id)
 
     {:ok, slots} =
       Offer.slots_for_date(
@@ -220,7 +220,7 @@ defmodule Tymeslot.Bookings.OutlookSharedCalendarJourneyTest do
   end
 
   defp submit(%{user: user, meeting_type: meeting_type, profile: profile, date: date}, time) do
-    AvailabilityCache.invalidate_for_user(profile.user_id)
+    Cache.invalidate_for_user(profile.user_id)
 
     Orchestrator.submit_booking(
       %{

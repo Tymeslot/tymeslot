@@ -19,9 +19,9 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
   import Mox
   import Tymeslot.Test.CalendarGridHelpers
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.UndeliveredUpdates
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Workers.CalendarEventDeleteWorker
@@ -212,8 +212,8 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
           {:error, :smtp}
         )
 
-      key = AvailabilityCache.booking_window_events_key(user.id)
-      :ok = AvailabilityCache.put(key, :stale)
+      key = Cache.booking_window_events_key(user.id)
+      :ok = Cache.put(key, :stale)
       expect_404_then_lookup(unquote(address), {:error, :not_found})
 
       assert run_delete(user, clicked, unquote(scope), notify_attendees: true) == :deleted
@@ -222,7 +222,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
       assert Map.get(args, "event_series", false) == unquote(whole_series?)
       assert Enum.map(rows, &cached?/1) == unquote(kept)
       assert UndeliveredUpdates.list_for_event(user.id, google.id, clicked.uid) == []
-      assert AvailabilityCache.get_or_compute(key, fn -> :recomputed end) == :recomputed
+      assert Cache.get_or_compute(key, fn -> :recomputed end) == :recomputed
     end
 
     test "a delete (#{scope}) of a series moved to another calendar fails", %{

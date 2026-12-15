@@ -9,9 +9,9 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.AppSettings.Choices
+  alias Tymeslot.Captcha
+  alias Tymeslot.Captcha.Altcha
   alias Tymeslot.Locales
-  alias Tymeslot.Security.Captcha
-  alias Tymeslot.Security.Captcha.Altcha
   alias TymeslotWeb.Endpoint
 
   @doc "Human-readable label for an `AppSettings` key."

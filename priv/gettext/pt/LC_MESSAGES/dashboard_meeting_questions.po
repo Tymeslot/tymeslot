@@ -52,7 +52,7 @@ msgstr "Mudar o tipo apaga a configuração que você definiu (opções, texto, 
 msgid "Controls how the booker enters their answer."
 msgstr "Controla como quem agenda digita a resposta."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/custom_questions_section.ex
+#: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Custom booking questions are not available on your current plan."
 msgstr "As perguntas personalizadas de agendamento não estão disponíveis no seu plano atual."

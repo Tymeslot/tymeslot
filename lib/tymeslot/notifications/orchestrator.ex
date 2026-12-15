@@ -17,7 +17,7 @@ defmodule Tymeslot.Notifications.Orchestrator do
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.MeetingDeliveryQueries
-  alias Tymeslot.Notifications.Events.Seats
+  alias Tymeslot.Meetings.Seats
 
   alias Tymeslot.Notifications.{
     Recipients,

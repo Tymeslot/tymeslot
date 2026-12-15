@@ -24,10 +24,10 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
   import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.CalendarMock
   alias Tymeslot.Clock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
@@ -100,7 +100,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
       week = grid_week(view)
 
       # The next week then reads the calendar rather than the cached events.
-      AvailabilityCache.invalidate_for_user(user.id)
+      Cache.invalidate_for_user(user.id)
 
       # The first fetch waits inside the calendar read until the second click
       # cancels it: a task killed in the middle of a database query would take
@@ -182,7 +182,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
       # A sync drops the host's cached events before it tells open pages
       # (`SyncReconciliation`).
-      AvailabilityCache.invalidate_for_user(user.id)
+      Cache.invalidate_for_user(user.id)
       send(view.pid, {:calendar_events_updated, user.id, []})
       render_async(view)
 

@@ -57,10 +57,34 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.CreationTest do
       assert socket.assigns.form_errors[:duration] == ["Duration must be a valid number"]
     end
 
-    test "flashes the plan message for a gated feature without marking a field" do
-      socket = Creation.apply_result({:error, :insufficient_plan}, mock_socket())
+    test "names the plan's refusal of custom questions, under the form" do
+      message = "Custom booking questions are not available on your current plan."
+      socket = Creation.apply_result({:error, :custom_questions_not_allowed}, mock_socket())
 
-      assert_receive {:flash, {:error, "Custom booking questions are available on Pro plans."}}
+      assert_receive {:flash, {:error, ^message}}
+      assert socket.assigns.form_errors == %{base: [message]}
+    end
+
+    test "names the plan's refusal of meeting payments, beside the payment toggle" do
+      message = "Meeting payments are not included in your current plan."
+      socket = Creation.apply_result({:error, :meeting_payments_not_allowed}, mock_socket())
+
+      assert_receive {:flash, {:error, ^message}}
+      assert socket.assigns.form_errors == %{payment_required: [message]}
+    end
+
+    test "says payments are switched off for everyone, beside the payment toggle" do
+      message = "Meeting payments are not enabled for this account."
+      socket = Creation.apply_result({:error, :meeting_payments_disabled}, mock_socket())
+
+      assert_receive {:flash, {:error, ^message}}
+      assert socket.assigns.form_errors == %{payment_required: [message]}
+    end
+
+    test "asks to try again when the access check could not be made, without marking a field" do
+      socket = Creation.apply_result({:error, :feature_access_checker_failed}, mock_socket())
+
+      assert_receive {:flash, {:error, "Unable to verify subscription status. Please try again."}}
       assert socket.assigns.form_errors == %{}
     end
 

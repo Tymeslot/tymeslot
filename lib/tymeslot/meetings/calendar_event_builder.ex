@@ -20,7 +20,7 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.Reminders
   alias Tymeslot.Utils.MapKeys
-  alias TymeslotWeb.Endpoint
+  alias Tymeslot.Utils.UrlBuilder
 
   # Tymeslot's own reminder pipeline sends the reminder emails, so alarms
   # written out to a provider are always `:popup`. An EMAIL alarm would make
@@ -207,7 +207,7 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
   end
 
   defp attachment_url(nil), do: nil
-  defp attachment_url(path), do: Endpoint.url() <> "/uploads/" <> path
+  defp attachment_url(path), do: UrlBuilder.build_url("/uploads/" <> path)
 
   # A plain-text "Attachments" block of download links. This is the universal
   # fallback that renders in every calendar client and provider (CalDAV, Google

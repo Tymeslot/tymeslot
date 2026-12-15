@@ -22,8 +22,8 @@ defmodule Tymeslot.CalendarGrid.EventDeletionRecoveryTest do
 
   import Mox
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarGrid.Changes
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Meetings.MeetingCalendarQueries
   alias Tymeslot.Meetings.MeetingQueries
@@ -97,11 +97,11 @@ defmodule Tymeslot.CalendarGrid.EventDeletionRecoveryTest do
         raise "database unavailable"
       end)
 
-      key = AvailabilityCache.booking_window_events_key(user.id)
-      :ok = AvailabilityCache.put(key, :stale)
+      key = Cache.booking_window_events_key(user.id)
+      :ok = Cache.put(key, :stale)
 
       assert {:ok, _result} = Changes.delete_event(user.id, event)
-      assert AvailabilityCache.get_or_compute(key, fn -> :recomputed end) == :recomputed
+      assert Cache.get_or_compute(key, fn -> :recomputed end) == :recomputed
     end
   end
 

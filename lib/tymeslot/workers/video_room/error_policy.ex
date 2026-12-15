@@ -25,7 +25,7 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
 
   require Logger
 
-  alias Tymeslot.Infrastructure.VideoCircuitBreaker
+  alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Workers.SnoozePolicy
 

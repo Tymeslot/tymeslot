@@ -586,10 +586,10 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
   # none. Of those, only meeting payments can be switched off by the operator.
   defp duplicate_error_message(reason)
        when reason in [
-              :insufficient_plan,
-              :pro_required,
+              :custom_questions_not_allowed,
               :group_bookings_not_allowed,
-              :recurring_bookings_not_allowed
+              :recurring_bookings_not_allowed,
+              :meeting_payments_not_allowed
             ],
        do:
          dgettext(

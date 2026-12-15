@@ -18,9 +18,9 @@ defmodule Tymeslot.CalendarGrid.EventMoveTest do
   import Tymeslot.Test.CalendarGridHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.ExchangeFixtures
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Exchange.EventNormaliser
@@ -361,11 +361,11 @@ defmodule Tymeslot.CalendarGrid.EventMoveTest do
       expect_create(&created/1)
       expect_delete(:ok)
 
-      key = AvailabilityCache.booking_window_events_key(user.id)
-      :ok = AvailabilityCache.put(key, :stale)
+      key = Cache.booking_window_events_key(user.id)
+      :ok = Cache.put(key, :stale)
 
       assert {:ok, _moved} = move(user, event, destination)
-      assert AvailabilityCache.get_or_compute(key, fn -> :recomputed end) == :recomputed
+      assert Cache.get_or_compute(key, fn -> :recomputed end) == :recomputed
     end
   end
 

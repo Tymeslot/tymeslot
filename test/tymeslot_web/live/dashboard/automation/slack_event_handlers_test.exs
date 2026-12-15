@@ -452,7 +452,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
       })
       |> render_submit()
 
-      assert render(view) =~ "Pro plans"
+      assert render(view) =~ "Automation is not included in your current plan."
       assert Slack.list_integrations(user.id) == []
     end
   end

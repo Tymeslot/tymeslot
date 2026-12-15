@@ -21,7 +21,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Integrations.Shared.OAuthConfig
-  alias TymeslotWeb.Endpoint
+  alias Tymeslot.Utils.UrlBuilder
 
   @type user_id :: pos_integer()
 
@@ -205,7 +205,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
   # The authorisation request and the code exchange must name the same URI, so
   # both are built here.
   defp redirect_uri(provider) when is_map_key(@providers, provider),
-    do: "#{Endpoint.url()}/auth/#{provider}/calendar/callback"
+    do: UrlBuilder.build_url("/auth/#{provider}/calendar/callback")
 
   defp url_helper(provider) do
     %{helper: helper, url_helper: key} = Map.fetch!(@providers, provider)

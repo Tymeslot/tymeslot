@@ -54,7 +54,7 @@
 import { HeldSubmit } from './held_submit';
 
 // Posted in the widget's field after a widget `error`; the server
-// (Tymeslot.Security.Captcha.Altcha) answers it with "please try again".
+// (Tymeslot.Captcha.Altcha) answers it with "please try again".
 export const UNREACHABLE_MARKER = 'ALTCHA_CHALLENGE_UNREACHABLE';
 
 // Posted in the widget's field on a page that is not a secure context, where

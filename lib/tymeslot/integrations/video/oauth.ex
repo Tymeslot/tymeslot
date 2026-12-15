@@ -22,7 +22,7 @@ defmodule Tymeslot.Integrations.Video.OAuth do
   alias Tymeslot.Integrations.Shared.OAuthConfig
   alias Tymeslot.Integrations.Video.Teams.TeamsOAuthHelper
   alias Tymeslot.Integrations.Video.Zoom.ZoomOAuthHelper
-  alias TymeslotWeb.Endpoint
+  alias Tymeslot.Utils.UrlBuilder
 
   @typedoc "A video provider that authenticates over OAuth."
   @type provider :: :google_meet | :teams | :zoom
@@ -81,7 +81,7 @@ defmodule Tymeslot.Integrations.Video.OAuth do
   @spec redirect_uri(provider()) :: String.t()
   def redirect_uri(provider) do
     %{callback: callback} = Map.fetch!(@providers, provider)
-    "#{Endpoint.url()}/auth/#{callback}/video/callback"
+    UrlBuilder.build_url("/auth/#{callback}/video/callback")
   end
 
   # Each provider's helper takes its options last; Google additionally needs

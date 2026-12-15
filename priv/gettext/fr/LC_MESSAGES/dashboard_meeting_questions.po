@@ -52,7 +52,7 @@ msgstr "Changer le type effacera la configuration que vous avez définie (option
 msgid "Controls how the booker enters their answer."
 msgstr "Détermine comment la personne qui réserve saisit sa réponse."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/custom_questions_section.ex
+#: lib/tymeslot_web/helpers/context_errors.ex
 #, elixir-autogen, elixir-format
 msgid "Custom booking questions are not available on your current plan."
 msgstr "Les questions de réservation personnalisées ne sont pas disponibles avec votre forfait actuel."

@@ -8,8 +8,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerSupervisorTest do
   alias Tymeslot.Infrastructure.CircuitBreakerRegistry
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Infrastructure.DynamicCircuitBreakerSupervisor
-  alias Tymeslot.Infrastructure.ProviderBreakers
   alias Tymeslot.Integrations.Calendar.ProviderConfig, as: CalendarProviderConfig
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Video.ProviderConfig, as: VideoProviderConfig
 
   @static_breakers [:email_service_breaker]
@@ -74,13 +74,27 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerSupervisorTest do
 
     # Its existing integrations keep making room calls, and without a breaker
     # every one of them would fail with `:breaker_not_found`.
-    test "keeps its breaker when the application starts" do
+    test "still gets a provider breaker" do
       Application.put_env(:tymeslot, :video_providers, %{zoom: %{enabled: false}})
       refute :zoom in VideoProviderConfig.all_providers()
 
-      {:ok, {_flags, children}} = CircuitBreakerSupervisor.init([])
+      assert :video_breaker_zoom in Enum.map(ProviderBreakers.child_specs(:video), & &1.id)
+    end
+  end
 
-      assert :video_breaker_zoom in Enum.map(children, & &1.id)
+  describe "init/1" do
+    test "supervises the provider breakers it is given beside its own children" do
+      spec =
+        Supervisor.child_spec({CircuitBreaker, name: :given_breaker, config: %{}},
+          id: :given_breaker
+        )
+
+      {:ok, {_flags, children}} = CircuitBreakerSupervisor.init(provider_breakers: [spec])
+      ids = Enum.map(children, & &1.id)
+
+      assert :given_breaker in ids
+      assert :email_service_breaker in ids
+      refute :video_breaker_zoom in ids
     end
   end
 

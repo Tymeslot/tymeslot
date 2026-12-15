@@ -18,10 +18,9 @@ defmodule Tymeslot.MeetingTypes.OfferedTimesBookingTest do
   import Tymeslot.AvailabilityTestHelpers, only: [create_bookable_profile: 1]
   import Tymeslot.Factory
 
-  alias Tymeslot.Availability.{Offer, TimeSlots}
+  alias Tymeslot.Availability.{Cache, Offer, TimeSlots}
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Bookings.Reschedule
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.Cancellation
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.OfferedTimes
@@ -64,7 +63,7 @@ defmodule Tymeslot.MeetingTypes.OfferedTimesBookingTest do
   end
 
   defp offered(ctx, date \\ nil) do
-    AvailabilityCache.invalidate_for_user(ctx.profile.user_id)
+    Cache.invalidate_for_user(ctx.profile.user_id)
     request = %{profile: ctx.profile, user_timezone: "Etc/UTC", meeting_type: ctx.meeting_type}
     {:ok, slots} = Offer.slots_for_date(request, Date.to_iso8601(date || ctx.day), 30)
     slots
@@ -179,7 +178,7 @@ defmodule Tymeslot.MeetingTypes.OfferedTimesBookingTest do
     request = %{profile: ctx.profile, user_timezone: "Asia/Tokyo", meeting_type: ctx.meeting_type}
     next = Date.to_iso8601(Date.add(ctx.day, 1))
 
-    AvailabilityCache.invalidate_for_user(ctx.profile.user_id)
+    Cache.invalidate_for_user(ctx.profile.user_id)
     assert {:ok, ["5:30 AM"]} = Offer.slots_for_date(request, next, 30)
   end
 end

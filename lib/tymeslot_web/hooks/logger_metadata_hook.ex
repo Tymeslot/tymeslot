@@ -8,11 +8,14 @@ defmodule TymeslotWeb.Hooks.LoggerMetadataHook do
   has a `correlation_id` (generated fresh per mount) and, when available, a `user_id`,
   in its Logger metadata and in the context ErrorTracker stores with any exception
   the LiveView raises, matching the context that Plug-based requests get via
-  `CorrelationId` and `SetLoggerMetadata`.
+  `TymeslotWeb.Plugs.CorrelationId` and `SetLoggerMetadata`. The id is kept in
+  the socket's `:correlation_id` assign.
   """
 
   import Phoenix.LiveView, only: [connected?: 1]
 
+  alias Phoenix.Component
+  alias Phoenix.LiveView.Socket
   alias Tymeslot.Infrastructure.CorrelationId
   alias Tymeslot.Infrastructure.ErrorTracking
 
@@ -22,11 +25,11 @@ defmodule TymeslotWeb.Hooks.LoggerMetadataHook do
 
   Always returns `{:cont, socket}` — purely observational, never halts navigation.
   """
-  @spec on_mount(atom(), map(), map(), Phoenix.LiveView.Socket.t()) ::
-          {:cont, Phoenix.LiveView.Socket.t()}
+  @spec on_mount(atom(), map(), map(), Socket.t()) ::
+          {:cont, Socket.t()}
   def on_mount(:default, _params, _session, socket) do
     # On the initial HTTP (dead) render the LiveView mounts in the same process
-    # as the Plug pipeline, where `CorrelationId` has already set a correlation
+    # as the Plug pipeline, where `Plugs.CorrelationId` has already set a correlation
     # id in the process dictionary. Adopt it so the request's start and stop log
     # lines share one id. The adopted id is checked against the same format the
     # plug enforces, so nothing that fails it can reach the socket or the logs.
@@ -39,7 +42,7 @@ defmodule TymeslotWeb.Hooks.LoggerMetadataHook do
     # mount matches the module's documented intent.
     {socket, correlation_id} =
       if connected?(socket) do
-        CorrelationId.ensure(socket)
+        ensure_correlation_id(socket)
       else
         adopt_request_correlation_id(socket)
       end
@@ -57,9 +60,21 @@ defmodule TymeslotWeb.Hooks.LoggerMetadataHook do
     existing = CorrelationId.get_from_process()
 
     if CorrelationId.valid?(existing) do
-      {CorrelationId.put_in_socket(socket, existing), existing}
+      {Component.assign(socket, :correlation_id, existing), existing}
     else
-      CorrelationId.ensure(socket)
+      ensure_correlation_id(socket)
+    end
+  end
+
+  # Keeps an id the socket already carries, and otherwise assigns a new one.
+  defp ensure_correlation_id(%Socket{} = socket) do
+    case socket.assigns[:correlation_id] do
+      nil ->
+        correlation_id = CorrelationId.generate()
+        {Component.assign(socket, :correlation_id, correlation_id), correlation_id}
+
+      existing_id ->
+        {socket, existing_id}
     end
   end
 

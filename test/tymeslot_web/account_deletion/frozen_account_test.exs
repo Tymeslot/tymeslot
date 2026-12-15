@@ -9,8 +9,7 @@ defmodule TymeslotWeb.AccountDeletion.FrozenAccountTest do
   import Tymeslot.AuthTestHelpers
   import Tymeslot.Factory
 
-  alias Tymeslot.Auth.{UserQueries, UserSchema}
-  alias Tymeslot.Infrastructure.PubSub
+  alias Tymeslot.Auth.{Events, UserQueries, UserSchema}
   alias Tymeslot.Repo
   alias Tymeslot.Workers.AccountDeletionWorker
 
@@ -191,7 +190,7 @@ defmodule TymeslotWeb.AccountDeletion.FrozenAccountTest do
        %{conn: conn, user: user} do
     {:ok, view, _html} = conn |> log_in_user(user) |> live(~p"/dashboard/account")
 
-    PubSub.broadcast_account_deletion_requested(user.id)
+    Events.broadcast_account_deletion_requested(user.id)
 
     assert_redirect(view, "/auth/login")
   end

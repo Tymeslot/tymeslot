@@ -111,6 +111,32 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormPaymentsTest do
 
       assert has_element?(view, "[aria-live='polite']", "Couldn't save changes")
     end
+
+    test "payments switched off while the form is open say so beside the toggle",
+         %{conn: conn, user: user} do
+      meeting_type = insert(:meeting_type, user: user, name: "Stale Tab")
+      view = open_editor(conn, meeting_type)
+
+      view
+      |> element("input[phx-click='toggle_payment_required']")
+      |> render_click()
+
+      with_scoped_config(:tymeslot, :meeting_payments_enabled, false)
+
+      view
+      |> element("input[phx-change='change_payment_price']")
+      |> render_change(%{"meeting_type" => %{"price_input" => "25.00"}})
+
+      refute MeetingTypes.get_meeting_type(meeting_type.id, user.id).payment_required
+
+      assert has_element?(
+               view,
+               "#meeting-type-form-tabs-panel-booking",
+               "Meeting payments are not enabled for this account."
+             )
+
+      refute render(view) =~ "Failed to save meeting type"
+    end
   end
 
   describe "Email verification" do

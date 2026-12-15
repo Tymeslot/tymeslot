@@ -14,7 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SeriesRuleSyncTest do
 
   import Mox
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI, as: GoogleAPI
   alias Tymeslot.Integrations.Calendar.Google.SeriesMaster
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema

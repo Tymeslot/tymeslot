@@ -25,7 +25,6 @@ defmodule TymeslotWeb.OAuthCSRFProtectionTest do
   alias Phoenix.Flash
   alias Tymeslot.AppEnv
   alias Tymeslot.Factory
-  alias Tymeslot.Infrastructure.DashboardCache
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
@@ -40,8 +39,6 @@ defmodule TymeslotWeb.OAuthCSRFProtectionTest do
       outlook_oauth: with_state_secret(:outlook_oauth, @outlook_secret),
       video_providers: %{teams: %{enabled: true}}
     )
-
-    if is_nil(Process.whereis(DashboardCache)), do: DashboardCache.start_link([])
 
     :ok
   end

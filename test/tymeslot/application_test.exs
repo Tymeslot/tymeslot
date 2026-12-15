@@ -3,14 +3,11 @@ defmodule Tymeslot.ApplicationTest do
   @moduletag :infrastructure
   @moduletag sync: :breaker
 
+  alias Tymeslot.Availability.Cache, as: AvailabilityCache
   alias Tymeslot.CalendarGrid.WriteGuardianSupervisor
 
-  alias Tymeslot.Infrastructure.{
-    AvailabilityCache,
-    CircuitBreaker,
-    CircuitBreakerSupervisor,
-    DashboardCache
-  }
+  alias Tymeslot.Infrastructure.{CircuitBreaker, CircuitBreakerSupervisor}
+  alias Tymeslot.Integrations.Calendar.Shared.DiscoveryCache
 
   alias Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer
   alias Tymeslot.Payments.Webhooks.IdempotencyCache
@@ -28,12 +25,12 @@ defmodule Tymeslot.ApplicationTest do
       end
     end
 
-    test "infrastructure caches are started and serve reads" do
+    test "the caches are started and serve reads" do
       key = {:application_test, System.unique_integer([:positive])}
 
-      assert :ok = DashboardCache.put(key, :cached)
-      assert DashboardCache.get_or_compute(key, fn -> :recomputed end) == :cached
-      DashboardCache.invalidate(key)
+      assert :ok = DiscoveryCache.put(key, :cached)
+      assert DiscoveryCache.get_or_compute(key, fn -> :recomputed end) == :cached
+      DiscoveryCache.invalidate(key)
 
       assert :ok = AvailabilityCache.put(key, :cached)
       assert AvailabilityCache.get_or_compute(key, fn -> :recomputed end) == :cached
@@ -125,7 +122,7 @@ defmodule Tymeslot.ApplicationTest do
             CircuitBreakerSupervisor,
             RateLimit,
             AvailabilityCache,
-            DashboardCache,
+            DiscoveryCache,
             IdempotencyCache,
             RequestCoalescer,
             Tymeslot.Repo

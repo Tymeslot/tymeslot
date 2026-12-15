@@ -38,8 +38,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifier do
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Infrastructure.AdminAlerts.PIIScrubber
   alias Tymeslot.Infrastructure.DeploymentType
+  alias Tymeslot.Utils.UrlBuilder
   alias Tymeslot.Workers.EmailWorker.AdminAlertScheduler
-  alias TymeslotWeb.Endpoint
 
   @impl Tymeslot.Infrastructure.AdminAlerts
   def send_alert(type, metadata) do
@@ -159,11 +159,11 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifier do
   # The public domain this deployment serves. It is what actually identifies the
   # instance to an operator running more than one of them; `hostname/0` below
   # reports the container name, which is an opaque id under Docker and Cloudron.
-  # Endpoint.host/0 raises when the endpoint is not running, which an alert
+  # UrlBuilder.host/0 raises when the endpoint is not running, which an alert
   # raised during boot or shutdown can hit, so this degrades to "unknown" rather
   # than losing the alert to the rescue in `AdminAlerts.send_alert/2`.
   defp domain do
-    Endpoint.host()
+    UrlBuilder.host()
   rescue
     exception ->
       Logger.warning("Admin alert could not resolve the deployment domain",

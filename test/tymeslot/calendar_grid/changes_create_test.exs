@@ -15,9 +15,9 @@ defmodule Tymeslot.CalendarGrid.ChangesCreateTest do
   import Mox
   import Tymeslot.Factory
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.CreateParams
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
@@ -213,7 +213,7 @@ defmodule Tymeslot.CalendarGrid.ChangesCreateTest do
     written()
 
     key =
-      AvailabilityCache.availability_range_key(
+      Cache.availability_range_key(
         user.id,
         ~D[2026-10-01],
         ~D[2026-10-31],
@@ -223,11 +223,11 @@ defmodule Tymeslot.CalendarGrid.ChangesCreateTest do
         nil
       )
 
-    assert "stale" == AvailabilityCache.get_or_compute(key, fn -> "stale" end)
+    assert "stale" == Cache.get_or_compute(key, fn -> "stale" end)
 
     {:ok, _created} = Changes.create_event(user.id, payload(integration))
 
-    assert "fresh" == AvailabilityCache.get_or_compute(key, fn -> "fresh" end)
+    assert "fresh" == Cache.get_or_compute(key, fn -> "fresh" end)
   end
 
   test "a create the calendar refused caches nothing", %{user: user, integration: integration} do

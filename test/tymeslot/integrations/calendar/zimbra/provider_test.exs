@@ -2,7 +2,7 @@ defmodule Tymeslot.Integrations.Calendar.Zimbra.ProviderTest do
   use Tymeslot.MockCase, async: true
   @moduletag :integrations
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Zimbra.Provider
 
   setup :verify_on_exit!

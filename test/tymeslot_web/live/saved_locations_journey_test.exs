@@ -37,9 +37,9 @@ defmodule TymeslotWeb.SavedLocationsJourneyTest do
   import Tymeslot.Factory
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.Templates.AppointmentConfirmation
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.CalendarEventBuilder
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
@@ -616,7 +616,7 @@ defmodule TymeslotWeb.SavedLocationsJourneyTest do
       assert kept.address_to_arrange == false
 
       RateLimiter.clear_all()
-      AvailabilityCache.invalidate_for_user(ctx.profile.user_id)
+      Cache.invalidate_for_user(ctx.profile.user_id)
 
       next = navigate_to_booking_form(ctx.conn, ctx.profile, nil)
       assert has_element?(next, "[data-testid='location-stated']", @note)

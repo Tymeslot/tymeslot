@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.CustomQuestionsS
   alias Tymeslot.CustomFields.FieldDefinition
   alias TymeslotWeb.Dashboard.Languages.TranslationStatus
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm
+  alias TymeslotWeb.Helpers.ContextErrors
 
   @impl Phoenix.LiveComponent
   def update(assigns, socket) do
@@ -38,10 +39,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.CustomQuestionsS
     <section>
       <.card class="text-center">
         <p class="text-token-sm text-tymeslot-500">
-          {dgettext(
-            "dashboard_meeting_questions",
-            "Custom booking questions are not available on your current plan."
-          )}
+          {ContextErrors.custom_questions_not_allowed_message()}
         </p>
       </.card>
     </section>

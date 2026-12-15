@@ -142,7 +142,7 @@ defmodule Tymeslot.Webhooks.WebhookSchema do
 
   @doc """
   Returns the list of encrypted credential field atoms on this schema. Used by
-  `Tymeslot.Security.CredentialReencryption` so the authoritative list lives in
+  `Tymeslot.CredentialReencryption` so the authoritative list lives in
   one place.
   """
   @spec encrypted_credential_fields() :: [atom()]

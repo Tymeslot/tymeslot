@@ -5,11 +5,11 @@ defmodule Tymeslot.Notifications.EmailHandlers do
   email: who receives it, what makes it stale, how a retry avoids a second
   send. `Tymeslot.Workers.EmailWorker` stays the thin Oban side: timeout,
   snoozes and the outcome it hands Oban. The action table is
-  `Tymeslot.Emails.EmailActions`.
+  `Tymeslot.Notifications.EmailActions`.
   """
 
-  alias Tymeslot.Emails.EmailActions
   alias Tymeslot.Notifications.Email.SeatJobs
+  alias Tymeslot.Notifications.EmailActions
 
   @doc """
   Whether `reason`, from a discard one of the handlers returned, is an
