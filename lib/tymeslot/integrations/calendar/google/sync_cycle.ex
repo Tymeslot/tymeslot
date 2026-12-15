@@ -30,6 +30,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Google.CacheSweep
   alias Tymeslot.Integrations.Calendar.Google.CalendarCopies
+  alias Tymeslot.Integrations.Calendar.Google.CancelledBookings
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
   alias Tymeslot.Integrations.Calendar.Google.SeriesMaster
   alias Tymeslot.Integrations.Calendar.Selection
@@ -203,7 +204,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
     refs = Enum.map(cancelled, &cancelled_ref/1)
     copies = CalendarCopies.release(copies, refs)
     booking_id = Defaults.booking_calendar_id(integration)
-    Sync.reconcile_deletions(integration, refs, delete_cache: false)
+    CancelledBookings.reconcile(integration, refs)
 
     # A listing (the bootstrap's) changed nothing; a delta did.
     with :ok <- cache_events(copies, active, booking_id, not is_list(listed)) do

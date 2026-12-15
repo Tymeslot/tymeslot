@@ -328,5 +328,44 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
       assert :ok = sync(integration, [cancelled()], %{@shared => [copy("Colleague's")]})
       assert status(meeting) == :cancelled
     end
+
+    test "stands when it was booked into another calendar that still holds its event" do
+      integration = integration([calendar(@booking), calendar(@own)])
+      meeting = booking(integration, @own)
+      cached(integration, @booking)
+
+      expect(GoogleCalendarAPIMock, :get_event, fn _integration, @own, "planning" ->
+        {:ok, copy("Booked")}
+      end)
+
+      assert :ok = sync(integration, [cancelled()], %{@own => [copy("Booked")]})
+
+      assert status(meeting) == :confirmed
+      assert row(integration) == {@own, "Booked"}
+    end
+
+    test "is cancelled when the other calendar it was booked into has lost it too" do
+      integration = integration([calendar(@booking), calendar(@own)])
+      meeting = booking(integration, @own)
+
+      expect(GoogleCalendarAPIMock, :get_event, fn _integration, @own, "planning" ->
+        {:ok, cancelled()}
+      end)
+
+      assert :ok = sync(integration, [cancelled()], %{@own => []})
+      assert status(meeting) == :cancelled
+    end
+
+    test "stands when the other calendar it was booked into cannot be read" do
+      integration = integration([calendar(@booking), calendar(@own)])
+      meeting = booking(integration, @own)
+
+      expect(GoogleCalendarAPIMock, :get_event, fn _integration, @own, "planning" ->
+        {:error, :network_error, "Google returned 500"}
+      end)
+
+      assert :ok = sync(integration, [cancelled()], %{@own => []})
+      assert status(meeting) == :confirmed
+    end
   end
 end

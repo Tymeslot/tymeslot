@@ -99,6 +99,14 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
     |> Enum.map(& &1.id)
   end
 
+  @doc """
+  Whether two calendar ids name the same calendar of the integration, given
+  that `"primary"` names the account's default calendar.
+  """
+  @spec same_calendar?(CalendarIntegrationSchema.t(), String.t(), String.t()) :: boolean()
+  def same_calendar?(integration, one, other),
+    do: canonical_id(integration, one) == canonical_id(integration, other)
+
   defp canonical_id(integration, @primary_alias),
     do: Defaults.primary_id(integration.calendar_list) || @primary_alias
 
@@ -190,7 +198,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
   @doc """
   Deletes the rows `release/2` recorded that no calendar has written since
   the run began: no selected calendar is known to hold their events. Meetings
-  are not reconciled (`Sync.reconcile_deletions/3`).
+  are not reconciled (`Google.CancelledBookings`).
   """
   @spec drop_released(t()) :: :ok
   def drop_released(%__MODULE__{integration: integration} = copies) do
