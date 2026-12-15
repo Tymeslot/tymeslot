@@ -14,9 +14,10 @@ defmodule Tymeslot.Security.RateLimiter do
       RateLimiter.consume(:poll_host_invitations, user_id, length(addresses))
 
   A caller outside this application, which cannot add to that table, uses
-  `check_bucket/2` with its own key and budget. Login and connection tests
-  keep their own functions: one charges several related buckets and a
-  failure-only throttle, the other picks its bucket from the provider.
+  `check_bucket/2` with its own key and budget, as does a throttle that refuses
+  nobody, such as one on a log line. Login and connection tests keep their own
+  functions: one charges several related buckets and a failure-only throttle,
+  the other picks its bucket from the provider.
 
   Every check answers `:ok` or `{:error, :rate_limited, message}`, where the
   message tells the person which limit stopped them and for how long. A
@@ -52,7 +53,8 @@ defmodule Tymeslot.Security.RateLimiter do
 
   @doc """
   Charges one hit against a bucket defined by the caller, for code outside
-  this application that cannot add to `Limits`.
+  this application that cannot add to `Limits`, and for a throttle that
+  refuses nobody.
 
   Options: `:limit` and `:window_ms` (required, by name, so they cannot be
   swapped), `:operation` (required, the English name the log line carries),

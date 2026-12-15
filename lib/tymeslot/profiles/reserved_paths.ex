@@ -101,6 +101,7 @@ defmodule Tymeslot.Profiles.ReservedPaths do
       uploads downloads files images icons fonts scripts styles
       meeting meetings meeting-request verify-booking schedule user users www home app
       guest seat invite series embed-unavailable free-busy
+      wp-admin wp-includes wp-content phpmyadmin
     )
   end
 

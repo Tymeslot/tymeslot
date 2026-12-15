@@ -219,6 +219,11 @@ defmodule TymeslotWeb.Endpoint do
     clients: {__MODULE__, :remote_ip_clients, []},
     proxies: {__MODULE__, :remote_ip_proxies, []}
 
+  # After RemoteIp, so a probe is logged under the client's own address. Before
+  # telemetry, which would write two request log lines per probe, and before
+  # the trailing-slash redirect, which would answer `/wp-admin/` with a 301.
+  plug TymeslotWeb.Plugs.RejectScannerProbesPlug
+
   plug Plug.Telemetry,
     event_prefix: [:phoenix, :endpoint],
     log: {__MODULE__, :request_log_level, []}
