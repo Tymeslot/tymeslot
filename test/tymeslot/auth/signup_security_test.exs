@@ -11,7 +11,7 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
   @moduletag :unit
   @moduletag sync: [:logger, :system_env, :app_env]
 
-  import Tymeslot.ConfigTestHelpers, only: [setup_config: 3]
+  import Tymeslot.ConfigTestHelpers, only: [setup_config: 3, with_scoped_config: 3]
   import Tymeslot.Test.ClockHelpers
 
   alias Tymeslot.Auth.SignupSecurity
@@ -27,9 +27,17 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
   end
 
   describe "gate/2" do
-    test "returns :honeypot when the hidden field is filled" do
+    test "returns :honeypot when the hidden field is filled, and logs it" do
       params = %{"email" => "real@example.com", "website" => "http://bot.example"}
-      assert :honeypot = SignupSecurity.gate(params, @meta)
+
+      LogCapture.with_capture([logger_level: :info], fn ->
+        assert :honeypot = SignupSecurity.gate(params, @meta)
+      end)
+
+      assert_receive {:captured_log, %{meta: %{event_type: "signup_honeypot_triggered"} = meta}}
+      # Logged as its network: the redactor truncates every client IP.
+      assert meta.ip_address == "203.0.113.0/24"
+      assert meta.user_agent == "tymeslot-test/1.0"
     end
 
     test "treats an empty honeypot as not tripped" do
@@ -92,6 +100,46 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
       opts = [form_shown_at: shown_at, bot_checks: false] ++ @meta
 
       assert :ok = SignupSecurity.gate(params, opts)
+    end
+  end
+
+  describe "gate/2 — headless browsers" do
+    @headless "Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/159.0.0.0 Safari/537.36"
+    @headless_meta [ip: "203.0.113.5", user_agent: @headless]
+
+    setup do
+      with_scoped_config(:tymeslot, :refuse_headless_signups, true)
+      %{params: %{"email" => "headless@example.com"}}
+    end
+
+    test "answers a declared headless browser as a tripped honeypot, and logs it",
+         %{params: params} do
+      LogCapture.with_capture([logger_level: :info], fn ->
+        assert :honeypot = SignupSecurity.gate(params, @headless_meta)
+      end)
+
+      assert_receive {:captured_log, %{meta: %{event_type: "signup_headless_browser"} = meta}}
+      # Logged as its network: the redactor truncates every client IP.
+      assert meta.ip_address == "203.0.113.0/24"
+      assert meta.user_agent == @headless
+    end
+
+    test "lets an ordinary browser and one without a user agent through", %{params: params} do
+      chrome = "Mozilla/5.0 (X11; Linux x86_64) Chrome/159.0.0.0 Safari/537.36"
+
+      for user_agent <- [chrome, "unknown", nil] do
+        assert :ok = SignupSecurity.gate(params, ip: "203.0.113.5", user_agent: user_agent)
+      end
+    end
+
+    test "bot_checks: false skips the check", %{params: params} do
+      assert :ok = SignupSecurity.gate(params, [bot_checks: false] ++ @headless_meta)
+    end
+
+    test "lets a headless browser through when the check is off", %{params: params} do
+      with_scoped_config(:tymeslot, :refuse_headless_signups, false)
+
+      assert :ok = SignupSecurity.gate(params, @headless_meta)
     end
   end
 

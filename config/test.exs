@@ -354,6 +354,10 @@ config :tymeslot, :captcha, signup_enabled: false, booking_enabled: false, provi
 # render; tests of the check turn it on themselves.
 config :tymeslot, Tymeslot.Security.SubmitTiming, min_ms: 0
 
+# The browser suite signs up in headless Chromium, so headless browsers are let
+# through in tests; tests of the check turn it on themselves.
+config :tymeslot, refuse_headless_signups: false
+
 # Payment system configuration for tests
 config :tymeslot, :subscription_manager, Tymeslot.Payments.SubscriptionManagerMock
 

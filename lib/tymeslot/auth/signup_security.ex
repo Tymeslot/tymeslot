@@ -7,16 +7,24 @@ defmodule Tymeslot.Auth.SignupSecurity do
 
   1. **Honeypot** — a hidden form field that legitimate browsers leave empty;
      bots that auto-fill all fields trip it.
-  2. **Time to submit** (`Tymeslot.Security.SubmitTiming`): a form sent
+  2. **Headless browser** (`Tymeslot.Security.HeadlessBrowser`): a user agent
+     that declares one is answered as the honeypot is, since an error would
+     tell the script what to change. Switched by `:refuse_headless_signups`,
+     which is off in development and tests, where headless browsers sign up.
+     An AI agent signing someone up through a headless browser is caught too:
+     it is told the account was created, but there is none and no email
+     follows. That is deliberate, since its user agent is the one a scanner
+     sends. An agent working in an ordinary browser window passes.
+  3. **Time to submit** (`Tymeslot.Security.SubmitTiming`): a form sent
      faster after it appeared than a person or an agent reading it could is
      refused with an error the visitor can retry. Checked before the rate
      limit, so the retry is not charged for it.
-  3. **Rate limit** — fast per-IP gate that runs before the bot check, so
+  4. **Rate limit** — fast per-IP gate that runs before the bot check, so
      bots cannot spend unlimited attempts on it (Google API quota under
      reCAPTCHA, a PBKDF2 verification per attempt under ALTCHA). The per-address limit is
      not part of the gate: `Tymeslot.Auth.Registration` charges it once the
      input is valid, and answers it without refusing.
-  4. **Bot check** (`Tymeslot.Captcha`): the instance's provider,
+  5. **Bot check** (`Tymeslot.Captcha`): the instance's provider,
      ALTCHA proof-of-work or reCAPTCHA v3, when the signup check is on.
 
   This module owns the gate decision only. `Tymeslot.Auth.Registration`
@@ -26,8 +34,10 @@ defmodule Tymeslot.Auth.SignupSecurity do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Auth.RateLimit
   alias Tymeslot.Captcha
+  alias Tymeslot.Security.HeadlessBrowser
   alias Tymeslot.Security.Honeypot
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
@@ -53,12 +63,13 @@ defmodule Tymeslot.Auth.SignupSecurity do
   `opts` carries the request context (`:ip`, `:user_agent`), the form's
   `Tymeslot.Security.SubmitTiming.start/0` reading as `:form_shown_at` (left
   out, the submit is not timed), and `:bot_checks` (default `true`): `false`
-  skips the honeypot, the time to submit and the bot check, which only a browser
-  form can satisfy, for trusted server-side callers. The rate limit always
-  applies.
+  skips the honeypot, the headless browser check, the time to submit and the bot
+  check, which are meant for a browser form, for trusted server-side callers.
+  The rate limit always applies.
 
   Returns:
-  - `:honeypot` — bot-filled honeypot, caller should fake success
+  - `:honeypot` — bot-filled honeypot or declared headless browser, caller
+    should fake success
   - `:ok` — human submission within rate limits, caller may register
   - `{:error, kind, message}` — rejected by the time to submit, the rate
     limiter or the bot check
@@ -68,15 +79,26 @@ defmodule Tymeslot.Auth.SignupSecurity do
     metadata = opts |> Keyword.take([:ip, :user_agent]) |> Map.new()
     bot_checks? = Keyword.get(opts, :bot_checks, true)
 
-    if bot_checks? and Honeypot.tripped?(user_params) do
-      log_honeypot_signup(metadata)
-      :honeypot
-    else
-      with :ok <- check_submit_timing(bot_checks?, opts[:form_shown_at], metadata),
-           :ok <- check_rate_limit(user_params, metadata) do
-        if bot_checks?, do: verify_captcha(user_params, metadata), else: :ok
-      end
+    cond do
+      bot_checks? and Honeypot.tripped?(user_params) ->
+        log_decoyed_signup("signup_honeypot_triggered", metadata)
+        :honeypot
+
+      bot_checks? and refused_headless?(metadata[:user_agent]) ->
+        log_decoyed_signup("signup_headless_browser", metadata)
+        :honeypot
+
+      true ->
+        with :ok <- check_submit_timing(bot_checks?, opts[:form_shown_at], metadata),
+             :ok <- check_rate_limit(user_params, metadata) do
+          if bot_checks?, do: verify_captcha(user_params, metadata), else: :ok
+        end
     end
+  end
+
+  defp refused_headless?(user_agent) do
+    AppEnv.get_env(:tymeslot, :refuse_headless_signups, true) and
+      HeadlessBrowser.declared?(user_agent)
   end
 
   defp check_submit_timing(false, _shown_at, _metadata), do: :ok
@@ -92,8 +114,9 @@ defmodule Tymeslot.Auth.SignupSecurity do
   end
 
   @doc """
-  Logs a honeypot-triggered "resend verification" attempt — the bot has
-  followed the decoy success path and is requesting another email.
+  Logs a "resend verification" attempt from the decoy success screen, which a
+  tripped honeypot and a declared headless browser both lead to. The event is
+  `signup_honeypot_resend` for either; its user agent tells them apart.
   """
   @spec log_honeypot_resend(metadata() | keyword()) :: :ok
   def log_honeypot_resend(metadata) do
@@ -103,8 +126,8 @@ defmodule Tymeslot.Auth.SignupSecurity do
     })
   end
 
-  defp log_honeypot_signup(metadata) do
-    SecurityLogger.log_security_event("signup_honeypot_triggered", %{
+  defp log_decoyed_signup(event_type, metadata) do
+    SecurityLogger.log_security_event(event_type, %{
       ip_address: metadata[:ip],
       user_agent: metadata[:user_agent]
     })

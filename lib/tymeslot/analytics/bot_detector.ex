@@ -17,6 +17,8 @@ defmodule Tymeslot.Analytics.BotDetector do
   without the cost and footprint of a full UA-parsing library.
   """
 
+  alias Tymeslot.Security.HeadlessBrowser
+
   @bot_patterns [
     ~r/bot/i,
     ~r/crawler/i,
@@ -29,8 +31,6 @@ defmodule Tymeslot.Analytics.BotDetector do
     ~r/go-http-client/i,
     ~r/java\//i,
     ~r/httpclient/i,
-    ~r/headlesschrome/i,
-    ~r/phantomjs/i,
     ~r/facebookexternalhit/i,
     ~r/twitterbot/i,
     ~r/linkedinbot/i,
@@ -44,7 +44,8 @@ defmodule Tymeslot.Analytics.BotDetector do
   def bot?(""), do: true
 
   def bot?(user_agent) when is_binary(user_agent) do
-    Enum.any?(@bot_patterns, &Regex.match?(&1, user_agent))
+    HeadlessBrowser.declared?(user_agent) or
+      Enum.any?(@bot_patterns, &Regex.match?(&1, user_agent))
   end
 
   @spec ua_family(String.t() | nil) :: String.t()

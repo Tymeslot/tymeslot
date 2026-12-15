@@ -45,6 +45,10 @@ config :tymeslot,
   # Whether a throwaway email address is refused at sign-up and on an email
   # change; see `Tymeslot.Auth.DisposableEmail`.
   block_disposable_emails: true,
+  # Whether the signup form turns away a browser whose user agent declares it
+  # headless (`HeadlessChrome`), answering as if it had signed up; see
+  # `Tymeslot.Auth.SignupSecurity`.
+  refuse_headless_signups: true,
   # Whether meeting payments (booker pays at booking time) is enabled.
   # Self-hosters opt in by setting :meeting_payments_enabled to true.
   # A downstream overlay may override this in its own config.
