@@ -37,6 +37,22 @@ defmodule TymeslotWeb.Endpoint do
   # its socket on the first frame. Limited to 2.0.0, it is refused at connect.
   @socket_serializers [{Phoenix.Socket.V2.JSONSerializer, "~> 2.0.0"}]
 
+  # The most a client may send in one WebSocket frame, in bytes. The largest
+  # frames a page sends are forms: every change sends the whole form,
+  # URL-encoded, so a full 2,000-character answer takes up to 24 KB (an emoji is
+  # 12 bytes) and this leaves room for forty of them. Upload chunks are 64 KB.
+  # A form over the limit cannot recover: the client reconnects and sends it
+  # again, so keep this far above what a form can hold.
+  #
+  # Bandit holds a message split over several frames to the same size, which
+  # only its own option can set, so the number lives there.
+  @max_frame_size Application.compile_env!(:tymeslot, [
+                    TymeslotWeb.Endpoint,
+                    :http,
+                    :websocket_options,
+                    :max_fragmented_message_size
+                  ])
+
   socket "/live", TymeslotWeb.LiveSocket,
     websocket: [
       connect_info: [
@@ -49,6 +65,7 @@ defmodule TymeslotWeb.Endpoint do
       ],
       # 60 seconds keepalive timeout
       timeout: 60_000,
+      max_frame_size: @max_frame_size,
       # Reduce noise from disconnection logs
       transport_log: false,
       serializer: @socket_serializers
@@ -74,6 +91,7 @@ defmodule TymeslotWeb.Endpoint do
         :user_agent
       ],
       timeout: 60_000,
+      max_frame_size: @max_frame_size,
       transport_log: false,
       serializer: @socket_serializers
     ],

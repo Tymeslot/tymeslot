@@ -423,6 +423,9 @@ config :tymeslot, :pseudo_locale_enabled, false
 config :tymeslot, TymeslotWeb.Endpoint,
   url: [host: "localhost", scheme: "http"],
   adapter: Bandit.PhoenixAdapter,
+  # Merged into the address and port each environment sets. The endpoint's
+  # LiveView sockets take the same number as their `max_frame_size`.
+  http: [websocket_options: [max_fragmented_message_size: 1_000_000]],
   render_errors: [
     formats: [html: TymeslotWeb.ErrorHTML, json: TymeslotWeb.ErrorJSON],
     layout: false

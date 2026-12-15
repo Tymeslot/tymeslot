@@ -13,6 +13,7 @@ defmodule TymeslotWeb.LiveSocketTest do
 
   @budget 1_500
   @connects 600
+  @max_message_bytes 1_000_000
   @heartbeat Jason.encode!([nil, "1", "phoenix", "heartbeat", %{}])
 
   describe "handle_in/2" do
@@ -143,6 +144,51 @@ defmodule TymeslotWeb.LiveSocketTest do
     end
   end
 
+  # Over a real connection, as the limits are the web server's to enforce.
+  describe "message size" do
+    @describetag :capture_log
+
+    setup do
+      server =
+        start_supervised!(
+          {Bandit,
+           plug: Endpoint,
+           ip: :loopback,
+           port: 0,
+           startup_log: false,
+           websocket_options: Endpoint.config(:http)[:websocket_options]}
+        )
+
+      {:ok, {_address, port}} = ThousandIsland.listener_info(server)
+      %{port: port}
+    end
+
+    for path <- ["/live", "/embed-live"] do
+      test "#{path} answers a frame of the largest size and closes on a larger one",
+           %{port: port} do
+        client = open_websocket(port, unquote(path))
+
+        :ok = :gen_tcp.send(client, frame(:final, :text, heartbeat_of(@max_message_bytes - 100)))
+        assert {:text, reply} = receive_frame(client)
+        assert reply =~ ~s("status":"ok")
+
+        # Refused on the length its header gives, before the body arrives.
+        :ok = :gen_tcp.send(client, frame_header(:final, :text, @max_message_bytes + 1))
+        assert {:close, <<1009::16, _reason::binary>>} = receive_frame(client)
+      end
+
+      test "#{path} closes on a message that adds up to more over several frames",
+           %{port: port} do
+        client = open_websocket(port, unquote(path))
+        half = String.duplicate("a", div(@max_message_bytes, 2) + 1)
+
+        :ok = :gen_tcp.send(client, frame(:more, :text, half))
+        :ok = :gen_tcp.send(client, frame(:more, :continuation, half))
+        assert {:close, <<1009::16, _reason::binary>>} = receive_frame(client)
+      end
+    end
+  end
+
   test "serves both LiveView sockets" do
     sockets = for {path, module, _opts} <- Endpoint.__sockets__(), do: {path, module}
 
@@ -174,6 +220,56 @@ defmodule TymeslotWeb.LiveSocketTest do
       peer_data: %{address: {127, 0, 0, 1}, port: 0, ssl_cert: nil},
       x_headers: [{"x-forwarded-for", ip}]
     }
+  end
+
+  defp open_websocket(port, path) do
+    {:ok, client} = :gen_tcp.connect(~c"localhost", port, [:binary, :inet, active: false])
+
+    :ok =
+      :gen_tcp.send(client, """
+      GET #{path}/websocket?vsn=2.0.0 HTTP/1.1\r
+      Host: localhost\r
+      Connection: Upgrade\r
+      Upgrade: websocket\r
+      Sec-WebSocket-Version: 13\r
+      Sec-WebSocket-Key: #{Base.encode64("0123456789abcdef")}\r
+      \r
+      """)
+
+    assert read_response_head(client) =~ "HTTP/1.1 101"
+    client
+  end
+
+  defp read_response_head(client, head \\ "") do
+    if String.ends_with?(head, "\r\n\r\n") do
+      head
+    else
+      {:ok, byte} = :gen_tcp.recv(client, 1, 5_000)
+      read_response_head(client, head <> byte)
+    end
+  end
+
+  defp frame(fin, opcode, payload),
+    do: [frame_header(fin, opcode, byte_size(payload)), payload]
+
+  # A client has to mask what it sends; an all-zero mask leaves it as it is.
+  defp frame_header(fin, opcode, size) do
+    fin = if fin == :final, do: 1, else: 0
+    opcode = if opcode == :continuation, do: 0, else: 1
+
+    <<fin::1, 0::3, opcode::4, 1::1, 127::7, size::64, 0::32>>
+  end
+
+  # Only for the server's short, unmasked frames.
+  defp receive_frame(client) do
+    {:ok, <<1::1, 0::3, opcode::4, 0::1, size::7>>} = :gen_tcp.recv(client, 2, 5_000)
+    {:ok, payload} = :gen_tcp.recv(client, size, 5_000)
+    {if(opcode == 8, do: :close, else: :text), payload}
+  end
+
+  defp heartbeat_of(size) do
+    padding = String.duplicate("a", size - byte_size(@heartbeat))
+    Jason.encode!([nil, "1", "phoenix", "heartbeat", %{"pad" => padding}])
   end
 
   # A client's push in the serializer's binary form, which upload chunks use.

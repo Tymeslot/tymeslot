@@ -46,6 +46,9 @@ defmodule TymeslotWeb.LiveSocket do
   Refusals are logged as a `liveview_connect_flood` security event, at most
   once a minute for each address (`:live_socket_connect_log`), since a client
   needs no login to cause one.
+
+  The size of a frame is bounded where the sockets are declared, in
+  `TymeslotWeb.Endpoint`.
   """
 
   use Phoenix.LiveView.Socket
