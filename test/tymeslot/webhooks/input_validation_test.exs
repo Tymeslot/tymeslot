@@ -152,7 +152,7 @@ defmodule Tymeslot.Webhooks.InputValidationTest do
       assert {:ok, %{name: ^name}} =
                InputValidation.validate_webhook_form(params, stored_name: name)
 
-      assert {:error, %{name: _}} =
+      assert {:error, %{name: _message}} =
                InputValidation.validate_webhook_form(params, stored_name: "Other")
     end
 

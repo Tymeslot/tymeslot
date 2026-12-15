@@ -256,7 +256,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
       {:ok, []}
     else
       case relist_booking_calendar(copies, :calendar) do
-        {:ok, _copies, [_ | _] = listed} -> {:ok, listed}
+        {:ok, _copies, [_first | _rest] = listed} -> {:ok, listed}
         _refused_or_failed -> :unread
       end
     end
