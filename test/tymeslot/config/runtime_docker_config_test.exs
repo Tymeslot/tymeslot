@@ -1,7 +1,8 @@
-defmodule Tymeslot.Config.RuntimeEndpointUrlConfigTest do
+defmodule Tymeslot.Config.RuntimeDockerConfigTest do
   @moduledoc """
-  Pins the URL a Docker deployment generates links with, by evaluating the
-  production block of `config/runtime.exs` under a controlled environment.
+  Pins the URL a Docker deployment generates links with and the WebSocket
+  origins it accepts, by evaluating the production block of
+  `config/runtime.exs` under a controlled environment.
 
   The process environment is replaced wholesale for each read, so whatever
   the developer's shell exports cannot change the outcome, and restored
@@ -67,7 +68,44 @@ defmodule Tymeslot.Config.RuntimeEndpointUrlConfigTest do
     end
   end
 
-  defp url_config(extra_env) do
+  describe "the accepted WebSocket origins" do
+    for host <- ["localhost", "127.0.0.1", "::1"], port <- ["4000", "8080"] do
+      test "cover every loopback name on the listening port for PHX_HOST=#{host} PORT=#{port}" do
+        origins = origins(%{"PHX_HOST" => unquote(host), "PORT" => unquote(port)})
+
+        for name <- ["localhost", "127.0.0.1", "[::1]"], scheme <- ["http", "https"] do
+          assert "#{scheme}://#{name}:#{unquote(port)}" in origins
+        end
+
+        assert "http://localhost:4000" in origins
+        # Phoenix raises on an origin it can read no host from.
+        assert Enum.filter(origins, &(URI.parse(&1).host in [nil, ""])) == []
+      end
+    end
+
+    test "for any other host are the host itself and localhost:4000" do
+      assert origins(%{"PHX_HOST" => "cal.example.com", "PORT" => "8080"}) == [
+               "https://cal.example.com",
+               "http://cal.example.com",
+               "http://localhost:4000",
+               "https://localhost:4000"
+             ]
+    end
+
+    test "are WS_ALLOWED_ORIGINS alone when it is set" do
+      assert origins(%{
+               "PHX_HOST" => "localhost",
+               "PORT" => "8080",
+               "WS_ALLOWED_ORIGINS" => "https://a.example.com, https://b.example.com"
+             }) == ["https://a.example.com", "https://b.example.com"]
+    end
+  end
+
+  defp url_config(extra_env), do: docker_config(extra_env)[TymeslotWeb.Endpoint][:url]
+
+  defp origins(extra_env), do: docker_config(extra_env)[TymeslotWeb.Endpoint][:check_origin]
+
+  defp docker_config(extra_env) do
     original = System.get_env()
 
     replace_env(
@@ -79,7 +117,7 @@ defmodule Tymeslot.Config.RuntimeEndpointUrlConfigTest do
 
     try do
       {config, _log} = with_log(fn -> Reader.read!(@runtime_exs, env: :prod) end)
-      config[:tymeslot][TymeslotWeb.Endpoint][:url]
+      config[:tymeslot]
     after
       replace_env(original)
     end

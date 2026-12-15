@@ -201,6 +201,30 @@ if config_env() == :prod do
 
   port = String.to_integer(System.get_env("PORT") || "4000")
 
+  # A loopback host (the quick start's PHX_HOST=localhost) is reached directly on
+  # the container's port, with no TLS-terminating proxy in front, so its URLs
+  # default to http on that port. Any other host is assumed to sit behind a
+  # reverse proxy (nginx, Caddy, Traefik, ...) on the standard ports, so it
+  # defaults to https and its generated URLs carry no port (https://example.com,
+  # not :443).
+  loopback_host? = host in ["localhost", "127.0.0.1", "::1"]
+
+  # An IPv6 address needs brackets in an origin; without them it parses to no
+  # host, which Phoenix raises on.
+  origin_host = if host == "::1", do: "[::1]", else: host
+
+  # A browser sends its origin with the port, so a loopback host is accepted on
+  # the listening port, by any of its names. Port 4000 stays accepted whatever
+  # PORT says, for a container published there through a port mapping.
+  loopback_origins =
+    if loopback_host? do
+      for name <- ["localhost", "127.0.0.1", "[::1]"], scheme <- ["http", "https"] do
+        "#{scheme}://#{name}:#{port}"
+      end
+    else
+      []
+    end
+
   # Allowed origins for LiveView WebSocket (align with CSP 'connect-src' and site origin)
   # Both Cloudron and Docker build an allow-list from the host
   check_origin_config =
@@ -211,12 +235,14 @@ if config_env() == :prod do
       "docker" ->
         case System.get_env("WS_ALLOWED_ORIGINS") do
           nil ->
-            [
-              "https://#{host}",
-              "http://#{host}",
-              "http://localhost:4000",
-              "https://localhost:4000"
-            ]
+            Enum.uniq(
+              [
+                "https://#{origin_host}",
+                "http://#{origin_host}",
+                "http://localhost:4000",
+                "https://localhost:4000"
+              ] ++ loopback_origins
+            )
 
           list ->
             list
@@ -224,13 +250,6 @@ if config_env() == :prod do
             |> Enum.map(&String.trim/1)
         end
     end
-
-  # A loopback host (the quick start's PHX_HOST=localhost) is reached directly on
-  # the container's port, with no TLS-terminating proxy in front, so it defaults
-  # to http on that port. Any other host is assumed to sit behind a reverse proxy
-  # (nginx, Caddy, Traefik, ...) on the standard ports, so it defaults to https
-  # and its generated URLs carry no port (https://example.com, not :443).
-  loopback_host? = host in ["localhost", "127.0.0.1", "::1"]
 
   # URL scheme: Cloudron always uses https; Docker can override the default.
   url_scheme =
