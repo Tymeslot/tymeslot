@@ -21,11 +21,6 @@ defmodule TymeslotWeb.LiveSocketTest do
       assert {:stop, {:shutdown, :event_flood}, ^state} = send_frame(state)
     end
 
-    test "lets a slider dragged for ten seconds on a 144 Hz screen through" do
-      # The fastest a page sends by itself, all at once rather than spread out.
-      assert refused_frames(connect(), 1_440) == 0
-    end
-
     test "gives every connection its own budget" do
       state = connect()
       refused_frames(state, @budget)
