@@ -74,6 +74,9 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
     opts = [form_shown_at: SubmitClock.shown_at(socket)] ++ ClientIP.request_opts(socket)
 
     case Auth.register_user(user_params, opts) do
+      {:ok, %{verified_at: %DateTime{}}, message} ->
+        {:noreply, to_login(socket, message, user_params)}
+
       {:ok, user, message} ->
         {:noreply, answer_signup(socket, message, user_params, %{id: user.id, email: user.email})}
 
@@ -114,6 +117,16 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
     socket
     |> to_verify_email(:verify_email, message, user_params)
     |> bind_pending_verification(pending)
+  end
+
+  # The install's first account on an instance that discards email is created
+  # verified (`Auth.register_user/2`), so there is no link to wait for.
+  defp to_login(socket, message, user_params) do
+    socket
+    |> StateHelper.transition_state(:login, :signup)
+    |> put_flash(:info, message)
+    |> assign(:form_data, %{email: user_params["email"]})
+    |> push_patch(to: ~p"/auth/login")
   end
 
   # The domain has already spent the verification allowance a real sign-up's

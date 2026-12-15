@@ -878,3 +878,8 @@ msgstr "Bezpečnostní ověření vyžaduje zabezpečené připojení (HTTPS), t
 #, elixir-autogen, elixir-format
 msgid "Please use a permanent email address."
 msgstr "Použijte prosím trvalou e-mailovou adresu."
+
+#: lib/tymeslot/auth/registration.ex
+#, elixir-autogen, elixir-format
+msgid "Account created successfully. You can now log in."
+msgstr "Účet byl vytvořen. Nyní se můžete přihlásit."

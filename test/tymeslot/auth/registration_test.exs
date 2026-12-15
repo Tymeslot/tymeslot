@@ -283,6 +283,38 @@ defmodule Tymeslot.Auth.RegistrationTest do
     end
   end
 
+  # The suite's own mailer adapter is the one that discards. An instance that
+  # delivers is covered in `TymeslotWeb.AuthLiveFirstAccountTest`, since the
+  # adapter cannot be overridden for one async test.
+  describe "the first account when the instance discards email" do
+    setup :reopen_admin_bootstrap
+
+    test "is created verified, with no verification email" do
+      assert {:ok, user, message} = sign_up("owner@example.com")
+
+      assert Repo.reload!(user).verified_at
+      assert message == "Account created successfully. You can now log in."
+      refute_enqueued(worker: EmailWorker, args: %{"user_id" => user.id})
+    end
+
+    test "leaves the next account to verify its address" do
+      {:ok, _owner, _message} = sign_up("owner@example.com")
+
+      assert {:ok, next, message} = sign_up("next@example.com")
+
+      refute Repo.reload!(next).verified_at
+      assert message =~ "check your email"
+      assert_enqueued(worker: EmailWorker, args: %{"user_id" => next.id})
+    end
+
+    defp sign_up(email) do
+      Registration.register_user(
+        %{"email" => email, "password" => "ValidPassword123!", "terms_accepted" => "true"},
+        isolated_request_opts()
+      )
+    end
+  end
+
   describe "password storage" do
     test "passwords are hashed before storage" do
       plain = "SecurePassword123!"

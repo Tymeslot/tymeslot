@@ -82,7 +82,7 @@ With the slim image, which runs no database of its own, `--tmpfs /run/postgresql
 
 > **Keep `tymeslot_pg:/var/lib/postgresql/data` as a named volume.** Swapping it for a host path (e.g. `./pgdata:/var/lib/postgresql/data`) can break first-run initialization on Docker Desktop, rootless Docker, userns-remap, or SELinux-enforcing hosts because the mount arrives with ownership the container can't change. If you need the database on a specific host path, use an [external PostgreSQL](#using-an-external-database) instead.
 
-> ⚠️ **Email defaults to silent discard.** Without email configuration, `EMAIL_ADAPTER` defaults to `test`, which **drops every message** — password resets, booking confirmations and reminders all vanish with no error. Configure SMTP, Postmark, SendGrid, Mailgun or AhaSend (below) before going live. To try Tymeslot without email, leave the `EMAIL_*` and `SMTP_*` options out of the command above, sign up, and take the link that verifies your account from the log: `docker logs tymeslot 2>&1 | grep -oE 'https?://[^/ ]+/auth/verify-complete/[A-Za-z0-9_-]+' | tail -1`. See **<https://tymeslot.app/docs/email-smtp>** and **<https://tymeslot.app/docs/email-postmark>**.
+> ⚠️ **Email defaults to silent discard.** Without email configuration, `EMAIL_ADAPTER` defaults to `test`, which **drops every message** — password resets, booking confirmations and reminders all vanish with no error. Configure SMTP, Postmark, SendGrid, Mailgun or AhaSend (below) before going live. To try Tymeslot without email, leave the `EMAIL_*` and `SMTP_*` options out of the command above, sign up, and log in: while messages are discarded, the first account, which becomes admin, needs no verification. Accounts after it still have to follow a link from an email, so they cannot log in until email works. Whoever signs up first owns the instance, so configure email before you put the server on the public internet. See **<https://tymeslot.app/docs/email-smtp>** and **<https://tymeslot.app/docs/email-postmark>**.
 
 ### Option B — Build from source (Docker Compose)
 
@@ -369,7 +369,7 @@ POSTMARK_API_KEY=your-postmark-api-key
 
 Swap in `sendgrid`, `mailgun` or `ahasend` with the variables from the table above. Whichever you choose, Tymeslot validates the credentials once at startup (without sending anything) and logs the result, so a bad key shows up in the container logs immediately rather than on the first booking.
 
-**Development/Testing Only**: You can use `EMAIL_ADAPTER=test` to skip email configuration during development. Emails will be logged to console instead of being sent.
+**Development/Testing Only**: You can use `EMAIL_ADAPTER=test` to skip email configuration during development. Every email is discarded instead of being sent.
 
 ### Behind a CDN or load balancer
 

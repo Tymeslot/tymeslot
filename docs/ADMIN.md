@@ -12,7 +12,9 @@ target, since that step happens outside the UI.
 
 * The very first user to register on a fresh install is **automatically
   promoted to admin** (in the same database transaction as the insert). This
-  only ever fires when the `users` table is empty.
+  only ever fires when the `users` table is empty. While email is discarded
+  (`EMAIL_ADAPTER=test`), that account is also created verified, since no
+  verification link could reach it.
 * Once any user exists, the auto-promotion gate stays closed permanently.
   Subsequent admins must be promoted explicitly.
 * Demoting all admins does **not** reopen the gate — you must run the

@@ -876,3 +876,8 @@ msgstr "Die Sicherheitsprüfung erfordert eine sichere Verbindung (HTTPS), diese
 #, elixir-autogen, elixir-format
 msgid "Please use a permanent email address."
 msgstr "Bitte verwenden Sie eine dauerhafte E-Mail-Adresse."
+
+#: lib/tymeslot/auth/registration.ex
+#, elixir-autogen, elixir-format
+msgid "Account created successfully. You can now log in."
+msgstr "Konto erfolgreich erstellt. Sie können sich jetzt anmelden."

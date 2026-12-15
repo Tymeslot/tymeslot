@@ -207,7 +207,9 @@ defmodule Tymeslot.Auth do
   `{:existing_account, message}` when the address was already registered or
   has used up its own sign-up allowance, or `{:honeypot, message}` when a bot
   was caught. The message is identical in all three, and the owner of a taken
-  address is emailed instead.
+  address is emailed instead. The one exception is an install's first account
+  on an instance that discards email: it is returned verified, with a message
+  to log in (see `Tymeslot.Auth.Registration.register_user/2`).
   """
   @spec register_user(map(), keyword()) ::
           {:ok, Tymeslot.Auth.UserSchema.t(), String.t()}

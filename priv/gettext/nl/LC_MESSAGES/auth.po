@@ -876,3 +876,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Please use a permanent email address."
 msgstr ""
+
+#: lib/tymeslot/auth/registration.ex
+#, elixir-autogen, elixir-format
+msgid "Account created successfully. You can now log in."
+msgstr ""
