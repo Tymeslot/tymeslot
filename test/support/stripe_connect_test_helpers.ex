@@ -8,6 +8,7 @@ defmodule Tymeslot.StripeConnectTestHelpers do
   import ExUnit.Assertions, only: [assert: 1, flunk: 1]
   import ExUnit.Callbacks, only: [on_exit: 1]
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.RecentAuthHelpers, only: [recent_auth: 1]
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
@@ -29,7 +30,7 @@ defmodule Tymeslot.StripeConnectTestHelpers do
   @doc "Starts onboarding for the user and returns the OAuth `state` value."
   @spec started_state(map()) :: String.t()
   def started_state(user) do
-    {:ok, %{url: url}} = ConnectAccounts.start_onboarding(user)
+    {:ok, %{url: url}} = ConnectAccounts.start_onboarding(user, recent_auth(user))
     url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query() |> Map.fetch!("state")
   end
 

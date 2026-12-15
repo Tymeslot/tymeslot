@@ -1,15 +1,17 @@
 defmodule Tymeslot.Auth.RecentAuth do
   @moduledoc """
   Recent authentication for changes that could send a user's mail,
-  bookings or credentials somewhere else: saving or switching on a custom
+  bookings, credentials or money somewhere else: saving or switching on a custom
   sender, connecting a calendar or video account or changing where an
-  existing one points, and adding a webhook, Slack or Telegram destination
-  for booking notifications or changing where one points.
+  existing one points, adding a webhook, Slack or Telegram destination for
+  booking notifications or changing where one points, and connecting the
+  Stripe account that paid bookings pay out to.
 
   Such a change is allowed only while the browser making it signed in, or
   confirmed who it is, within the last `:recent_auth_window_minutes`
   (15 by default). A stolen session cookie or an unattended browser is then
-  not enough on its own to redirect a host's booking emails or calendar.
+  not enough on its own to redirect a host's booking emails, calendar or
+  payments.
 
   The proof is the acting browser's session token. The web layer reads it
   from the signed session cookie on the server and hands it to the context,

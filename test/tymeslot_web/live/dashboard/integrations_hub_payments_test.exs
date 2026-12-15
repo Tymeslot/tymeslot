@@ -84,7 +84,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
 
       refute has_element?(view, "button[phx-click='change_currency']")
       refute has_element?(view, "#stripe-connect")
-      refute has_element?(view, "#stripe-connect-form")
+      refute has_element?(view, "#stripe-connect-start")
       refute render(view) =~ "Total received"
     end
 
@@ -160,7 +160,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
       |> render_click()
 
       assert MeetingPayments.get_connect_account_for_user(user.id) == nil
-      refute has_element?(view, "#stripe-connect-form")
+      refute has_element?(view, "#stripe-connect-start")
     end
 
     # Without onboarding there is nothing to refund from, so the notice
@@ -188,7 +188,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
       assert html =~ ~s(data-tab-panel="payments")
       assert has_element?(view, "#outstanding-refunds", "Refund in Stripe")
       refute has_element?(view, "#payments-settle-only", "You can still refund")
-      refute has_element?(view, "#stripe-connect-form")
+      refute has_element?(view, "#stripe-connect-start")
     end
   end
 

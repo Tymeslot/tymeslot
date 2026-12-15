@@ -350,8 +350,6 @@ defmodule TymeslotWeb.Router do
       live "/dashboard/payments", DashboardLive, :payments
     end
 
-    post "/dashboard/payments/connect", Dashboard.PaymentsController, :connect
-
     # Where Stripe sends the host back; must equal `StripeConnectOAuth.redirect_uri/0`.
     get "/dashboard/payments/connect/callback", Dashboard.PaymentsController, :callback
 
