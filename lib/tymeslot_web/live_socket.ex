@@ -17,10 +17,12 @@ defmodule TymeslotWeb.LiveSocket do
 
   The budget (`:live_socket_frames` in `Tymeslot.Security.RateLimiter.Limits`)
   belongs to the connection, never to the address: an embedded booking page
-  may have a whole company behind one address. It has to stay above the
-  fastest a page sends by itself, which is a range slider with an undebounced
-  `phx-change`: one frame per display refresh while it is dragged, so 1,440 in
-  ten seconds on a 144 Hz screen. A held key repeats far more slowly.
+  may have a whole company behind one address. It has to stay well
+  above the fastest a page sends by itself, which is a key held down in a field
+  with an undebounced `phx-change`: around 30 frames a second at the usual
+  repeat rate, so 300 in ten seconds. An input that can fire once per display
+  refresh, such as a range slider, needs a `phx-debounce`: dragged for ten
+  seconds on a 240 Hz screen it could send 2,400.
 
   A connection over its budget is logged once, as a `liveview_event_flood`
   security event, and closed. The LiveView client reconnects by itself and

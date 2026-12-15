@@ -8,8 +8,7 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
   limits whose callers log the refusal themselves: the auth limits, once as a
   security event, the series rule read budget, with one line for the whole
   sync run, the integration OAuth callbacks, the per-host booking cap and the
-  LiveView socket. A
-  second line per refusal would bury the ones worth reading.
+  LiveView socket. A second line per refusal would bury the ones worth reading.
   """
 
   use ExUnit.Case, async: true
