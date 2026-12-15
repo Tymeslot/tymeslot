@@ -65,7 +65,7 @@ ADMIN_ALERT_EMAIL=you@example.com
 
 Both must be set. If `ADMIN_ALERT_EMAIL` is missing or invalid, no email is sent even when the flag is on.
 
-When enabled, Tymeslot will email you a structured report whenever an alert is raised — failed webhooks, calendar sync errors, stuck Oban queues, broken integrations, and similar issues. Each report includes the alert category, severity, message, and a context table containing your Tymeslot version, deployment type, hostname, timestamp, and any relevant identifiers.
+When enabled, Tymeslot will email you a structured report whenever an alert is raised — failed webhooks, calendar sync errors, stuck Oban queues, broken integrations, bursts of failed logins or bot submissions, and similar issues. Each report includes the alert category, severity, message, and a context table containing your Tymeslot version, deployment type, hostname, timestamp, and any relevant identifiers.
 
 Identical alerts are deduplicated within a 24-hour window, so a persistent issue produces at most one email per day for the same content — you won't be spammed by a tight error loop.
 
