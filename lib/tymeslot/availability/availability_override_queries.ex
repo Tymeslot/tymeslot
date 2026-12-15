@@ -151,17 +151,6 @@ defmodule Tymeslot.Availability.AvailabilityOverrideQueries do
   end
 
   @doc """
-  Updates an availability override.
-  """
-  @spec update_override(AvailabilityOverrideSchema.t(), map()) ::
-          {:ok, AvailabilityOverrideSchema.t()} | {:error, Ecto.Changeset.t()}
-  def update_override(%AvailabilityOverrideSchema{} = override, attrs) when is_map(attrs) do
-    override
-    |> AvailabilityOverrideSchema.changeset(attrs)
-    |> Repo.update()
-  end
-
-  @doc """
   Deletes a schedule's override on `date`, if it has one. Returns how many
   rows went (0 or 1). The date's extra times (`list_extra_on/2`) are not
   its override, and stay.

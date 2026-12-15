@@ -34,10 +34,6 @@ defmodule Tymeslot.Integrations.Shared.MicrosoftConfig do
   @spec client_id!() :: String.t()
   def client_id!, do: OAuthConfig.fetch!(:microsoft, :client_id)
 
-  @doc "The client secret; raises when it is not configured."
-  @spec client_secret!() :: String.t()
-  def client_secret!, do: OAuthConfig.fetch!(:microsoft, :client_secret)
-
   @impl OAuthConfig
   def fetch_client_id, do: OAuthConfig.fetch(:microsoft, :client_id)
 

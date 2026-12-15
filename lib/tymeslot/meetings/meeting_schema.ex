@@ -618,7 +618,4 @@ defmodule Tymeslot.Meetings.MeetingSchema do
   """
   @spec group?(t()) :: boolean
   def group?(%__MODULE__{capacity: capacity}), do: capacity > 1
-
-  @doc "Whether only the host manages the meeting; see `Tymeslot.Meetings.HostManaged`."
-  defdelegate managed_by_host?(meeting), to: Tymeslot.Meetings.HostManaged, as: :managed?
 end
