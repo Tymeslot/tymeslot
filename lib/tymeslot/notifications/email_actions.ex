@@ -19,9 +19,10 @@ defmodule Tymeslot.Notifications.EmailActions do
   `"relevant_until"` among its required args: the job carries that moment
   (`Tymeslot.Emails.EmailScheduler.Helpers.relevant_until/1`), or an
   explicit `nil` for a variant that stays owed (a decline sharing an action
-  with an expiry), and `relevant?/2` is false once it has passed, so `Tymeslot.Workers.EmailWorker` drops the job
-  unsent. A sweep catching up on old rows, a restored backup or a long mail
-  outage would otherwise deliver news nobody can use.
+  with an expiry), and `relevant?/2` is false once it has passed, so
+  `Tymeslot.Workers.EmailWorker` drops the job unsent. A sweep catching up
+  on old rows, a restored backup or a long mail outage would otherwise
+  deliver news nobody can use.
 
   A moment that can move after the job is queued is not frozen into it. A
   reschedule request (`send_reschedule_request`, `send_seat_reschedule_request`)
