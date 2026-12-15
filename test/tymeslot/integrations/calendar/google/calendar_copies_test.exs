@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
   import Mox
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.BookabilityOverrideQueries
   alias Tymeslot.Integrations.Calendar.BookabilityOverrideSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
@@ -356,14 +357,80 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
       assert status(meeting) == :cancelled
     end
 
-    test "stands when the other calendar it was booked into cannot be read" do
+    for gone <- [:not_found, :gone] do
+      test "is cancelled when the other calendar answers #{gone} for its event" do
+        integration = integration([calendar(@booking), calendar(@own)])
+        meeting = booking(integration, @own)
+
+        expect(GoogleCalendarAPIMock, :get_event, fn _integration, @own, "planning" ->
+          {:error, unquote(gone), "No such event"}
+        end)
+
+        assert :ok = sync(integration, [cancelled()], %{@own => []})
+        assert status(meeting) == :cancelled
+      end
+    end
+
+    test "stands when Google refuses to show the other calendar it was booked into" do
       integration = integration([calendar(@booking), calendar(@own)])
       meeting = booking(integration, @own)
 
       expect(GoogleCalendarAPIMock, :get_event, fn _integration, @own, "planning" ->
-        {:error, :network_error, "Google returned 500"}
+        {:error, :refused, "Forbidden"}
       end)
 
+      assert :ok = sync(integration, [cancelled()], %{@own => []})
+      assert status(meeting) == :confirmed
+    end
+
+    test "is cancelled by the retry when the other calendar could not be read at first" do
+      integration = integration([calendar(@booking), calendar(@own)])
+      meeting = booking(integration, @own)
+
+      expect(GoogleCalendarAPIMock, :get_event, fn _integration, @own, "planning" ->
+        {:error, :server_error, "HTTP 503"}
+      end)
+
+      # Nothing else is read, and the token that reports the cancellation stays.
+      assert {:error, :server_error} = sync(integration, [cancelled()], %{})
+      assert status(meeting) == :confirmed
+      assert reload(integration).google_sync_token == "valid-token"
+
+      expect(GoogleCalendarAPIMock, :get_event, fn _integration, @own, "planning" ->
+        {:error, :not_found, "No such event"}
+      end)
+
+      assert :ok = sync(integration, [cancelled()], %{@own => []})
+      assert status(meeting) == :cancelled
+      assert reload(integration).google_sync_token == "next-token"
+    end
+
+    test "stands when it names no calendar and the default one still holds its event" do
+      integration =
+        integration([calendar("me@example.com", primary: true), calendar(@booking)])
+
+      meeting = booking(integration, nil)
+
+      expect(GoogleCalendarAPIMock, :get_event, fn _integration, "primary", "planning" ->
+        {:ok, copy("Booked")}
+      end)
+
+      assert :ok = sync(integration, [cancelled()], %{"me@example.com" => [copy("Booked")]})
+      assert status(meeting) == :confirmed
+    end
+
+    test "is not looked up once it is over" do
+      integration = integration([calendar(@booking), calendar(@own)])
+      meeting = booking(integration, @own)
+
+      meeting
+      |> Changeset.change(
+        start_time: DateTime.add(DateTime.utc_now(:second), -2, :hour),
+        end_time: DateTime.add(DateTime.utc_now(:second), -1, :hour)
+      )
+      |> Repo.update!()
+
+      # A lookup would fail the test: none is expected.
       assert :ok = sync(integration, [cancelled()], %{@own => []})
       assert status(meeting) == :confirmed
     end

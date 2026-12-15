@@ -204,10 +204,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
     refs = Enum.map(cancelled, &cancelled_ref/1)
     copies = CalendarCopies.release(copies, refs)
     booking_id = Defaults.booking_calendar_id(integration)
-    CancelledBookings.reconcile(integration, refs)
 
     # A listing (the bootstrap's) changed nothing; a delta did.
-    with :ok <- cache_events(copies, active, booking_id, not is_list(listed)) do
+    with :ok <- CancelledBookings.reconcile(integration, refs),
+         :ok <- cache_events(copies, active, booking_id, not is_list(listed)) do
       {:ok, if(is_list(listed), do: CalendarCopies.listed(copies, booking_id), else: copies)}
     end
   end
