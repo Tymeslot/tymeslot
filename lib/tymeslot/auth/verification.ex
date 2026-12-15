@@ -160,8 +160,9 @@ defmodule Tymeslot.Auth.Verification do
   session-bound unverified user), never one typed into a form.
 
   `opts` carries the client (`:ip`, `:user_agent`) and `:honeypot`, `true`
-  when the resend comes from the decoy screen a honeypot-caught sign-up was
-  shown; such resends are audited as bot traffic.
+  when the resend comes from the decoy screen shown to a sign-up caught by the
+  honeypot or the headless browser check; such resends are audited as bot
+  traffic.
   """
   @spec resend_verification_email_by_email(String.t() | nil, keyword()) ::
           :ok | {:error, :rate_limited, String.t()}
@@ -179,10 +180,10 @@ defmodule Tymeslot.Auth.Verification do
     result
   end
 
-  # A resend from the decoy screen a honeypot-caught sign-up lands on is a bot
-  # following the fake success path. A refused one is recorded separately too,
-  # since it is the limiter rejecting traffic already known to be a bot; there
-  # is no account to name it by.
+  # A resend from the decoy screen, where a sign-up caught by the honeypot or
+  # the headless browser check lands, is a bot following the fake success path.
+  # A refused one is recorded separately too, since it is the limiter rejecting
+  # traffic already known to be a bot; there is no account to name it by.
   defp audit_honeypot_resend(:ok, opts), do: SignupSecurity.log_honeypot_resend(opts)
 
   defp audit_honeypot_resend({:error, :rate_limited, _message}, opts) do

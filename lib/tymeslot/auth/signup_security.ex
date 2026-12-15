@@ -11,6 +11,10 @@ defmodule Tymeslot.Auth.SignupSecurity do
      that declares one is answered as the honeypot is, since an error would
      tell the script what to change. Switched by `:refuse_headless_signups`,
      which is off in development and tests, where headless browsers sign up.
+     An AI agent signing someone up through a headless browser is caught too:
+     it is told the account was created, but there is none and no email
+     follows. That is deliberate, since its user agent is the one a scanner
+     sends. An agent working in an ordinary browser window passes.
   3. **Time to submit** (`Tymeslot.Security.SubmitTiming`): a form sent
      faster after it appeared than a person or an agent reading it could is
      refused with an error the visitor can retry. Checked before the rate
@@ -110,8 +114,9 @@ defmodule Tymeslot.Auth.SignupSecurity do
   end
 
   @doc """
-  Logs a honeypot-triggered "resend verification" attempt — the bot has
-  followed the decoy success path and is requesting another email.
+  Logs a "resend verification" attempt from the decoy success screen, which a
+  tripped honeypot and a declared headless browser both lead to. The event is
+  `signup_honeypot_resend` for either; its user agent tells them apart.
   """
   @spec log_honeypot_resend(metadata() | keyword()) :: :ok
   def log_honeypot_resend(metadata) do
