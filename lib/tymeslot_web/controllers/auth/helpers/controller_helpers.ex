@@ -60,6 +60,9 @@ defmodule TymeslotWeb.AuthControllerHelpers do
   def format_oauth_error_for_flash(:invalid_email),
     do: dgettext("auth", "Please provide a valid email address.")
 
+  def format_oauth_error_for_flash(:disposable_email),
+    do: Auth.error_message(:disposable_email)
+
   def format_oauth_error_for_flash(:terms_not_accepted),
     do: dgettext("auth", "You must accept the terms to continue.")
 
@@ -95,6 +98,7 @@ defmodule TymeslotWeb.AuthControllerHelpers do
   def format_oauth_error_for_params(%Ecto.Changeset{}), do: "validation_failed"
   def format_oauth_error_for_params(:email_required), do: "email_required"
   def format_oauth_error_for_params(:invalid_email), do: "invalid_email"
+  def format_oauth_error_for_params(:disposable_email), do: "disposable_email"
   def format_oauth_error_for_params(:terms_not_accepted), do: "terms_not_accepted"
   def format_oauth_error_for_params(:email_already_taken), do: "email_taken"
   def format_oauth_error_for_params(_unknown_error), do: "unknown_error"

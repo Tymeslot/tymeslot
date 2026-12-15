@@ -363,6 +363,7 @@ defmodule TymeslotWeb.OAuthController do
               reason in [
                 :email_required,
                 :invalid_email,
+                :disposable_email,
                 :terms_not_accepted,
                 :email_already_taken
               ] do

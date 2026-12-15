@@ -198,10 +198,16 @@ defmodule Mix.Tasks.Tymeslot.SyncBrandNames do
     end
   end
 
-  # The public suffix rules, as `{rules, wildcards, exceptions}`. Rules
-  # outside ASCII are skipped: the official websites Wikidata gives are
-  # written in ASCII, an internationalised domain in its punycode form.
-  defp fetch_public_suffixes! do
+  @doc """
+  Fetches the public suffix rules, as `{rules, wildcards, exceptions}`.
+
+  Rules outside ASCII are skipped: the domains they are compared with here
+  and in `mix tymeslot.sync_disposable_domains` are written in ASCII, an
+  internationalised one in its punycode form.
+  """
+  @spec fetch_public_suffixes!() ::
+          {MapSet.t(String.t()), MapSet.t(String.t()), MapSet.t(String.t())}
+  def fetch_public_suffixes! do
     lines =
       @public_suffix_url
       |> get!()

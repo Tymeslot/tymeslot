@@ -1,5 +1,6 @@
 defmodule Tymeslot.Auth.RegistrationTest do
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :auth
 
@@ -9,7 +10,9 @@ defmodule Tymeslot.Auth.RegistrationTest do
   alias Tymeslot.Auth.{Registration, UserSchema, UserTokenQueries}
   alias Tymeslot.Repo
   alias Tymeslot.Security.Token
+  alias Tymeslot.Workers.EmailWorker
   import Tymeslot.AuthTestHelpers, only: [isolated_request_opts: 0]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
 
   describe "registration security" do
@@ -69,6 +72,35 @@ defmodule Tymeslot.Auth.RegistrationTest do
 
       {:ok, user, _conn} = Registration.register_user(params, conn)
       assert is_nil(user.verified_at)
+    end
+  end
+
+  describe "a throwaway address" do
+    setup do
+      %{
+        params: %{
+          "email" => "someone@mailinator.com",
+          "password" => "ValidPassword123!",
+          "terms_accepted" => "true"
+        }
+      }
+    end
+
+    test "is refused beside the email field, creating and sending nothing", %{params: params} do
+      for email <- ["someone@mailinator.com", "someone@mx.mailinator.com"] do
+        assert {:error, :input, %{email: "Please use a permanent email address."}} =
+                 Registration.register_user(%{params | "email" => email}, isolated_request_opts())
+      end
+
+      assert Repo.aggregate(UserSchema, :count, :id) == 0
+      assert all_enqueued(worker: EmailWorker) == []
+    end
+
+    test "registers where the instance turns the check off", %{params: params} do
+      with_scoped_config(:tymeslot, :block_disposable_emails, false)
+
+      assert {:ok, %UserSchema{email: "someone@mailinator.com"}, _message} =
+               Registration.register_user(params, isolated_request_opts())
     end
   end
 

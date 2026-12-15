@@ -176,6 +176,27 @@ defmodule TymeslotWeb.AuthLiveTest do
       assert has_element?(view, "#signup-form input[name='user[terms_accepted]'][required]")
     end
 
+    test "a throwaway address is refused as it is typed and on submit", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/auth/signup")
+
+      form =
+        form(view, "#signup-form", %{
+          "user" => %{
+            "email" => "someone@mailinator.com",
+            "password" => "ValidPassword123!",
+            "terms_accepted" => "true"
+          }
+        })
+
+      assert view
+             |> element("#signup-form input[name='user[email]']")
+             |> render_change(%{"user" => %{"email" => "someone@mailinator.com"}}) =~
+               "Please use a permanent email address."
+
+      assert render_submit(form) =~ "Please use a permanent email address."
+      refute Auth.get_user_by_email("someone@mailinator.com")
+    end
+
     test "validation errors on registration", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/auth/signup")
 

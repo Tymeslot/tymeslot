@@ -77,6 +77,32 @@ defmodule Tymeslot.Auth.EmailChangeTest do
       )
     end
 
+    test "refuses a throwaway address, recording and sending nothing", %{user: user} do
+      assert {:error, errors} =
+               Auth.request_email_change(
+                 user,
+                 "someone@mailinator.com",
+                 "Password123!",
+                 ClientIP.request_opts(%Plug.Conn{})
+               )
+
+      assert errors == %{new_email: "Please use a permanent email address."}
+      assert Repo.get!(UserSchema, user.id).pending_email == nil
+      assert all_enqueued(worker: EmailWorker) == []
+    end
+
+    test "a user already on a throwaway domain can move off it" do
+      user = insert(:user, email: "someone@mailinator.com")
+
+      assert {:ok, %{pending_email: "permanent@example.com"}, _message} =
+               Auth.request_email_change(
+                 user,
+                 "permanent@example.com",
+                 "Password123!",
+                 ClientIP.request_opts(%Plug.Conn{})
+               )
+    end
+
     for address <- ["crypto0xabc@example.com", "jean--paul@example.com"] do
       test "holds and mails #{address} exactly as typed", %{user: user} do
         address = unquote(address)

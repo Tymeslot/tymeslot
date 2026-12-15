@@ -46,7 +46,7 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
     form_data = Map.merge(socket.assigns[:form_data] || %{}, %{email: email})
 
     errors =
-      case Auth.validate_email(email, metadata) do
+      case Auth.validate_signup_email(email, metadata) do
         {:ok, _sanitized} -> %{}
         {:error, message} -> %{email: message}
       end

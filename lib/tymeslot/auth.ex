@@ -106,6 +106,14 @@ defmodule Tymeslot.Auth do
   defdelegate validate_email(email, metadata \\ %{}), to: Validation
 
   @doc """
+  Validates the email address of a new account, for instant feedback: the
+  rules `validate_email/2` applies, and that the address is not a throwaway
+  one. Returns the sanitised address or a translated message.
+  """
+  @spec validate_signup_email(term(), map()) :: {:ok, String.t()} | {:error, String.t()}
+  defdelegate validate_signup_email(email, metadata \\ %{}), to: Validation
+
+  @doc """
   Validates an email address typed to find an existing account (password
   reset), for instant feedback: presence and length only, the same rule the
   lookup applies, so an account whose address predates the format rules is
