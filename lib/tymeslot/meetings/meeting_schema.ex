@@ -511,6 +511,9 @@ defmodule Tymeslot.Meetings.MeetingSchema do
   @doc "The longest note an organiser may leave for the guest; see `Tymeslot.Meetings.MeetingRules`."
   defdelegate organizer_note_max_length, to: MeetingRules
 
+  @doc "The longest title a meeting may have; see `Tymeslot.Meetings.MeetingRules`."
+  defdelegate title_max_length, to: MeetingRules
+
   @doc """
   Changeset for a solo meeting, and for updates to any meeting.
 

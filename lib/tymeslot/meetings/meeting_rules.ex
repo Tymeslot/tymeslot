@@ -24,6 +24,7 @@ defmodule Tymeslot.Meetings.MeetingRules do
   alias Tymeslot.Validation.Constraints
 
   @organizer_note_max_length 2000
+  @title_max_length 255
 
   @doc """
   The longest note an organiser may leave for the guest. Anything that
@@ -31,6 +32,10 @@ defmodule Tymeslot.Meetings.MeetingRules do
   """
   @spec organizer_note_max_length() :: pos_integer()
   def organizer_note_max_length, do: @organizer_note_max_length
+
+  @doc "The longest title a meeting may have, in codepoints: what its column holds."
+  @spec title_max_length() :: pos_integer()
+  def title_max_length, do: @title_max_length
 
   @doc """
   Derives, validates and constrains a cast meeting changeset, requiring
@@ -55,6 +60,10 @@ defmodule Tymeslot.Meetings.MeetingRules do
     )
     |> validate_number(:capacity, greater_than: 0)
     |> TimeOrder.validate_time_order(:start_time, :end_time)
+    |> validate_length(:title, max: @title_max_length)
+    # An ad hoc meeting's title is written to these two as well.
+    |> validate_length(:summary, max: @title_max_length)
+    |> validate_length(:meeting_type, max: @title_max_length)
     |> validate_length(:utm_source, max: 255)
     |> validate_length(:utm_medium, max: 255)
     |> validate_length(:utm_campaign, max: 255)
